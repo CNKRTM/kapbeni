@@ -24,6 +24,11 @@ router.post('/', authMiddleware, async (req,res)=>{
   const {rows:il}=await query('SELECT id,user_id,baslik,ilan_durum,pazarlik,teklife_acik FROM ilanlar WHERE uuid=$1',[ilan_uuid]);
   if(!il[0]) return res.status(404).json({hata:'İlan bulunamadı'});
   if(il[0].user_id===req.user.id) return res.status(400).json({hata:'Kendi ilanınıza teklif veremezsiniz'});
+  // G3: Blockade + Stundenbremse für neue Konten
+  const dl=require('../lib/dolandiricilik');
+  if(await dl.engelliMi({query},req.user.id,il[0].user_id)) return res.status(403).json({hata:dl.ENGEL_HATA,engelli:true});
+  const lim=await dl.limit({query},req.user.id,'teklif');
+  if(lim) return res.status(429).json({hata:lim.hata,limit:lim.limit});
   // Stufe A (Punkt 8): Teklif nur bei „Pazarlık payı var“. Sabit fiyat (pazarlik=false) oder
   // teklife_acik=false -> abgelehnt, auch wenn jemand die API direkt aufruft.
   if(!il[0].pazarlik || il[0].teklife_acik===false)

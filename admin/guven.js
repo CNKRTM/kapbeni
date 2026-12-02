@@ -5,6 +5,8 @@
 //  - Kurumsal kontrol (G2): Kurumsal-Konten mit Formatprüfung je Feld, fehlende Pflichtangaben,
 //    Abzeichen „Kayıtlı satıcı“ und Änderungsverlauf. Nur lesen – keine Vorabprüfung von İlanlar,
 //    keine Abfrage bei Behörden (Modul „musteriler“).
+//  - Riskli Hesaplar (G3): Signale je Konto (riskante Nachrichten, Dolandırıcılık-Şikayet, Blockaden,
+//    doppelte Fotos, Stundenbremse), nur Liste + „incelendi“, keine Automatik (Modul „musteriler“).
 //  Rechte: admin/yetki.js (Modul „degerlendirmeler“), Protokoll: Y.adminLog (admin_log).
 // ════════════════════════════════════════════════════════════════════════════
 const dgLib = require('../api/src/lib/degerlendirme');
@@ -120,6 +122,57 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
       const { rows } = await q(`SELECT g.alan, g.eski, g.yeni, g.degistiren, g.ip, g.created_at FROM kurumsal_bilgi_gecmisi g
         WHERE g.user_id=$1 ORDER BY g.created_at DESC, g.id DESC LIMIT 300`, [Number(req.params.id)]);
       res.json(rows.map((r) => ({ ...r, etiket: r.alan === 'kayitli_satici' ? 'Kayıtlı satıcı' : (kurumsalLib.ETIKET[r.alan] || r.alan) })));
+    } catch (e) { hataYanit(res, e); }
+  });
+
+  // ── RİSKLİ HESAPLAR (G3) ──────────────────────────────────────────────────
+  // Signale der letzten 30 Tage je Konto; Punkte nur zur Sortierung (keine Automatik, kein Sperren).
+  const RISK_SQL = `
+    WITH s AS (
+      SELECT u.id,
+        (u.created_at > NOW() - INTERVAL '7 days') AS yeni,
+        (SELECT count(*)::int FROM mesajlar m WHERE m.gonderen_id=u.id AND m.tehlikeli AND m.created_at > NOW() - INTERVAL '30 days') AS tehlikeli_mesaj,
+        (SELECT count(*)::int FROM sikayet k WHERE k.sikayet_edilen_id=u.id AND k.sikayet_tipi='dolandiricilik' AND k.created_at > NOW() - INTERVAL '30 days') AS dol_sikayet,
+        (SELECT count(*)::int FROM sikayet k WHERE k.sikayet_edilen_id=u.id AND k.created_at > NOW() - INTERVAL '30 days') AS sikayet,
+        (SELECT count(*)::int FROM kullanici_engeller e WHERE e.engellenen=u.id) AS engelleyen,
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='foto_tekrar' AND NOT r.cozuldu) AS foto_tekrar,
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='limit' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS limit_asimi
+      FROM users u WHERE u.silindi_at IS NULL
+    )
+    SELECT s.*, (s.tehlikeli_mesaj*2 + s.dol_sikayet*3 + (s.sikayet - s.dol_sikayet) + s.engelleyen*2 + s.foto_tekrar*3 + s.limit_asimi + CASE WHEN s.yeni THEN 1 ELSE 0 END) AS puan,
+      u.musteri_no, u.cinsiyet, u.hesap_tipi, u.ad, u.soyad, u.firma_adi, u.email, u.created_at, u.durum, u.test_verisi
+    FROM s JOIN users u ON u.id=s.id
+    WHERE (s.tehlikeli_mesaj + s.dol_sikayet + s.sikayet + s.engelleyen + s.foto_tekrar + s.limit_asimi) > 0`;
+  app.get('/admin/api/riskli-hesaplar', adminAuth, async (req, res) => {
+    try {
+      const w = []; if (req.query.test === '0') w.push('test_verisi IS NOT TRUE'); if (req.query.test === '1') w.push('test_verisi IS TRUE');
+      if (req.query.yeni === '1') w.push('yeni');
+      const { rows } = await q(`SELECT * FROM (${RISK_SQL}) x ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY puan DESC, created_at DESC LIMIT 300`);
+      res.json(rows);
+    } catch (e) { hataYanit(res, e); }
+  });
+  app.get('/admin/api/riskli-hesaplar/:id', adminAuth, async (req, res) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata: 'Bulunamadı' });
+      const id = Number(req.params.id);
+      const [b, m, k] = await Promise.all([
+        q(`SELECT r.id, r.tip, r.aciklama, r.kaynak, r.cozuldu, r.olusturma_tarihi, i.uuid ilan_uuid, i.baslik FROM risk_bayraklari r LEFT JOIN ilanlar i ON i.id=r.ilan_id
+           WHERE r.kullanici_id=$1 ORDER BY r.olusturma_tarihi DESC LIMIT 50`, [id]),
+        q(`SELECT id, metin, tehlike_turu, created_at FROM mesajlar WHERE gonderen_id=$1 AND tehlikeli ORDER BY id DESC LIMIT 20`, [id]),
+        q(`SELECT id, sikayet_tipi, aciklama, created_at, konusma_id FROM sikayet WHERE sikayet_edilen_id=$1 ORDER BY id DESC LIMIT 20`, [id]),
+      ]);
+      res.json({ bayraklar: b.rows, mesajlar: m.rows, sikayetler: k.rows });
+    } catch (e) { hataYanit(res, e); }
+  });
+  // Markierungen (foto_tekrar/limit) als geprüft abhaken – Begründung Pflicht
+  app.patch('/admin/api/riskli-hesaplar/:id/cozuldu', adminAuth, async (req, res) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata: 'Bulunamadı' });
+      const sebep = String(req.body?.sebep || '').trim().slice(0, 500);
+      if (!sebep) return res.status(400).json({ hata: 'Açıklama zorunludur.' });
+      const r = await q(`UPDATE risk_bayraklari SET cozuldu=true, admin_id=$2 WHERE kullanici_id=$1 AND NOT cozuldu`, [Number(req.params.id), req.admin.id]);
+      await Y.adminLog(req, { olay: 'risk.incelendi', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: Number(req.params.id), sonraki: { kapatilan: r.rowCount }, sebep });
+      res.json({ ok: true, kapatilan: r.rowCount });
     } catch (e) { hataYanit(res, e); }
   });
 };

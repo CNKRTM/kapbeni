@@ -4,9 +4,14 @@
 //  zweispaltig. Echte API (/mesajlar/konusmalar, /konusma/:id, /konusma/:id/mesaj).
 //  Kopf im Chat = das İlan (Foto, Titel, Preis) → Klick öffnet die Detailseite.
 //  Kein „Hemen Al“-Vorschlagstext mehr (Stufe 4).
+//  G3 (09): fester Sicherheitshinweis, Warnung je Muster (IBAN/Link/Telefon/Kapora/Kodu),
+//  Engelle und Şikayet (Dolandırıcılık şüphesi) im Chat-Kopf, „Yeni üye“ beim Gegenüber.
 // ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef } from 'react'
-import { mesajlarApi, zamanOnce } from '../api'
+import { mesajlarApi, zamanOnce, engelApi } from '../api'
+import OnayModal from '../components/OnayModal'
+import { useGeriKapat } from '../lib/geriTusu'
+import { yeniUyeMi } from '../components/kb/GuvenRozeti'
 import { useAuth } from '../context/AuthContext'
 import { bildirimYenile } from '../lib/bildirimOzet'
 import { formatFiyat } from '../components/ProductCard'
@@ -27,6 +32,69 @@ interface MessagesProps {
   onGiris?: () => void
 }
 
+// Warntext je Muster/KI-Kategorie (nur beim Empfänger). Ehrlich „olabilir“, nie „dolandırıcı“.
+const UYARI: Record<string, string> = {
+  pesin_odeme: 'Bu mesaj kapora, IBAN veya ön ödeme isteği içeriyor olabilir. Kapora göndermeyin, ürünü görmeden ödeme yapmayın.',
+  iletisim_yonlendirme: 'Bu mesaj sizi platform dışına (bağlantı, telefon, WhatsApp) yönlendiriyor olabilir. Tanımadığınız bağlantılara tıklamayın.',
+  sahte_odeme: 'Bu mesaj sizden bir kod (kargo, SMS, onay kodu) veya ödeme bildirimi istiyor olabilir. Kodları kimseyle paylaşmayın.',
+  sahte_acele: 'Bu mesaj acele ettirmeye çalışıyor olabilir. Ürünü görmeden karar vermeyin.',
+}
+const SIKAYET_NEDEN: [string, string][] = [
+  ['dolandiricilik', 'Dolandırıcılık şüphesi'], ['taciz', 'Hakaret veya taciz'], ['sahte_hesap', 'Sahte hesap / başkası adına'], ['diger', 'Diğer'],
+]
+
+/** Şikayet aus dem Chat: eigenes Fenster (kb-sheet), eigener History-Eintrag. */
+function SohbetSikayet({ konusmaId, onKapat }: { konusmaId: string | number | null; onKapat: () => void }) {
+  const offen = konusmaId != null
+  const kapat = useGeriKapat(offen, onKapat, { escape: true })
+  const [neden, setNeden] = useState('dolandiricilik')
+  const [metin, setMetin] = useState('')
+  const [laeuft, setLaeuft] = useState(false)
+  const [ok, setOk] = useState(false)
+  const [hata, setHata] = useState<string | null>(null)
+  useEffect(() => { if (offen) { setNeden('dolandiricilik'); setMetin(''); setOk(false); setHata(null) } }, [offen])
+  if (!offen) return null
+  const gonder = async () => {
+    setLaeuft(true); setHata(null)
+    try { await engelApi.sohbetSikayet(konusmaId!, neden, metin.trim() || undefined); setOk(true) }
+    catch (e: any) { setHata(e?.message || 'Şikayet gönderilemedi.') } finally { setLaeuft(false) }
+  }
+  return (
+    <div className="kb-ov" onClick={kapat}>
+      <div className="kb-sheet" role="dialog" aria-modal="true" aria-label="Kullanıcıyı şikayet et" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label="Kapat" onClick={kapat}><i className="ti ti-x" /></button>
+        {ok ? (
+          <div className="kb-det-ok">
+            <span><i className="ti ti-check" /></span>
+            <h3>Şikayetin alındı</h3>
+            <p>Ekibimiz konuşmaya bakacak. İstersen kullanıcıyı engelleyebilirsin.</p>
+            <button type="button" className="kb-btn kb-btn-red" onClick={kapat}>Kapat</button>
+          </div>
+        ) : (
+          <>
+            <h3>Kullanıcıyı şikayet et</h3>
+            <div className="kb-det-radio">
+              {SIKAYET_NEDEN.map(([v, l]) => (
+                <label key={v} className={neden === v ? 'on' : ''}>
+                  <input type="radio" name="sh-neden" value={v} checked={neden === v} onChange={() => setNeden(v)} /><span>{l}</span>
+                </label>
+              ))}
+            </div>
+            <textarea className="kb-inp kb-ta" rows={3} maxLength={1000} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Ne oldu? (isteğe bağlı)" />
+            <p className="kb-hs-not" style={{ margin: '6px 0 0' }}>Şikayetler ekibimiz tarafından incelenir. Ekip, gerekirse bu konuşmadaki mesajları görüntüleyebilir.</p>
+            {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
+            <div className="kb-det-mbtn">
+              <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>Vazgeç</button>
+              <button type="button" className="kb-btn kb-btn-red" disabled={laeuft} onClick={gonder}>{laeuft ? 'Gönderiliyor…' : 'Gönder'}</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 const saat = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '')
 
 export default function Messages({ initialChatId, onChatChange, onCloseChat, onIlanAc, onKesfet, onGiris }: MessagesProps = {}) {
@@ -40,6 +108,11 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   const [sendet, setSendet] = useState(false)
   const [sendeFehler, setSendeFehler] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // G3: Engelle / Şikayet
+  const [engelOnay, setEngelOnay] = useState(false)
+  const [engelLaeuft, setEngelLaeuft] = useState(false)
+  const [sikayetId, setSikayetId] = useState<string | number | null>(null)
+  const [menu, setMenu] = useState(false)
   const bodyRef = useRef<HTMLDivElement | null>(null)
 
   // Aus der URL vorgegebene Konversation oeffnen bzw. schliessen (Zurück im Browser)
@@ -106,6 +179,20 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
     } finally { setSendet(false) }
   }
 
+  const engelUmschalten = async () => {
+    if (!activeChat?.karsi_uuid) return
+    setEngelLaeuft(true)
+    try {
+      if (activeChat.engelledim) await engelApi.kaldir(activeChat.karsi_uuid)
+      else await engelApi.engelle(activeChat.karsi_uuid)
+      const neu = { ...activeChat, engelledim: !activeChat.engelledim }
+      setActiveChat(neu)
+      setChats((cs) => cs.map((c) => (c.id === neu.id ? neu : c)))
+      setEngelOnay(false)
+    } catch (e: any) { setSendeFehler(e?.message || 'İşlem yapılamadı.'); setEngelOnay(false) } finally { setEngelLaeuft(false) }
+  }
+  const engelli = !!(activeChat?.engelledim || activeChat?.engellendim)
+
   const oeffne = (chat: any) => { setActiveChat(chat); onChatChange?.(String(chat.id)) }
   const schliesse = () => { if (onCloseChat) onCloseChat(); else { setActiveChat(null); onChatChange?.(null) } }
 
@@ -170,7 +257,22 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                     {activeChat.ilan_durum && activeChat.ilan_durum !== 'aktif' ? ' · yayında değil' : ''}</small>
                 </span>
               </button>
+              {yeniUyeMi(activeChat.karsi_kayit) && <span className="kb-yeniuye" title="Son 30 gün içinde üye oldu">Yeni üye</span>}
+              <div className="kb-msg-men">
+                <button className="kb-iconbtn" aria-label="Diğer işlemler" aria-expanded={menu} onClick={() => setMenu(!menu)}><i className="ti ti-dots-vertical" /></button>
+                {menu && (
+                  <div className="kb-msg-menl" role="menu" onClick={() => setMenu(false)}>
+                    <button role="menuitem" onClick={() => setSikayetId(activeChat.id)}><i className="ti ti-flag" /> Şikayet et</button>
+                    <button role="menuitem" onClick={() => (activeChat.engelledim ? engelUmschalten() : setEngelOnay(true))} disabled={!activeChat.karsi_uuid}>
+                      <i className="ti ti-ban" /> {activeChat.engelledim ? 'Engeli kaldır' : 'Kullanıcıyı engelle'}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+            {/* G3: fester Sicherheitshinweis – Kap Beni nimmt kein Geld und ist nicht Partei */}
+            <div className="kb-msg-guv"><i className="ti ti-shield-exclamation" aria-hidden="true" />
+              <span><b>Kapora göndermeyin, ürünü görmeden ödeme yapmayın.</b> Kap Beni ödeme almaz ve satışa taraf değildir; kod (SMS, kargo) paylaşmayın.</span></div>
             <div className="kb-msg-b" ref={bodyRef}>
               {messages.length === 0 && <div className="kb-msg-bos" style={{ padding: 12 }}>İlk mesajı yazın. Ödeme ve teslimatı kendi aranızda kararlaştırırsınız.</div>}
               {messages.map((msg) => {
@@ -181,20 +283,33 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                     {/* KI-Pruefung hat die Nachricht als Betrugsmuster markiert — Warnung nur beim Empfaenger */}
                     {!isMine && msg.tehlikeli && (
                       <span className="kb-msg-warn"><i className="ti ti-alert-triangle" />
-                        <span>Dikkat: Bu mesaj dolandırıcılık belirtisi taşıyor olabilir. Kapora veya IBAN ile ön ödeme yapmayın.</span></span>
+                        <span>Dikkat: {UYARI[msg.tehlike_turu] || 'Bu mesaj dolandırıcılık belirtisi taşıyor olabilir. Kapora veya IBAN ile ön ödeme yapmayın.'}</span></span>
                     )}
+                    {isMine && msg.tehlikeli && <span className="kb-msg-not">Bu mesaj karşı tarafa güvenlik uyarısıyla gösterilir.</span>}
                     <time>{saat(msg.created_at)}</time>
                   </div>
                 )
               })}
             </div>
             {sendeFehler && <p role="alert" className="kb-hs-hata" style={{ margin: '8px 12px 0' }}>{sendeFehler}</p>}
-            <div className="kb-msg-f">
-              <textarea rows={1} placeholder="Mesaj yazın…" value={input} aria-label="Mesaj"
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }} />
-              <button onClick={sendMessage} disabled={!input.trim() || sendet} aria-label="Gönder"><i className="ti ti-send" /></button>
-            </div>
+            {engelli ? (
+              <div className="kb-msg-engel">
+                {activeChat.engelledim
+                  ? <>Bu kullanıcıyı engelledin. Mesaj gönderemez, teklif veremez. <button className="kb-lnk" onClick={engelUmschalten} disabled={engelLaeuft}>Engeli kaldır</button></>
+                  : 'Bu kullanıcıyla iletişim kurulamıyor.'}
+              </div>
+            ) : (
+              <div className="kb-msg-f">
+                <textarea rows={1} placeholder="Mesaj yazın…" value={input} aria-label="Mesaj" maxLength={2000}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }} />
+                <button onClick={sendMessage} disabled={!input.trim() || sendet} aria-label="Gönder"><i className="ti ti-send" /></button>
+              </div>
+            )}
+            <OnayModal offen={engelOnay} titel="Kullanıcıyı engelle" icon="ban" bestaetigen="Engelle" laeuft={engelLaeuft}
+              text={`${getName(activeChat)} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.`}
+              onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelOnay(false)} />
+            <SohbetSikayet konusmaId={sikayetId} onKapat={() => setSikayetId(null)} />
           </>
         ) : (
           <div className="kb-msg-bos"><div><i className="ti ti-messages" />Bir konuşma seçin</div></div>

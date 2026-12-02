@@ -82,6 +82,7 @@ app.use('/api/dogrulama',   require('./routes/hesap-dogrulama')); // overnight5:
 app.use('/api/favoriler',   require('./routes/favoriler'));
 app.use('/api/users',       require('./routes/users'));
 app.use('/api/sikayet',       require('./routes/sikayet'));
+app.use('/api/engel',         require('./routes/engel'));
 app.use('/api/ayarlar',       require('./routes/ayarlar'));
 app.use('/api/adresler',      require('./routes/adresler'));
 app.use('/api/abonelik',      require('./routes/abonelik'));

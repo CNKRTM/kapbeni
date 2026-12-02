@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.53.0 — 2026-12-02
+
+Stufe G3: Betrugsschutz (Chat-Warnungen, Engelle, Şikayet aus dem Chat, Bremsen für neue Konten, doppelte Fotos, Riskli Hesaplar)
+
 ## 1.52.0 — 2026-12-02
 
 Stufe G2: Kurumsal = Kayıtlı satıcı (Pflichtangaben, Verlauf, Künye, Güven rozeti, Admin Kurumsal kontrol)

@@ -87,6 +87,15 @@ export const mesajlarApi = {
     ve.post(`/mesajlar/konusma/${id}/mesaj`, { metin: text }),
 }
 
+// ---- Engelle + Şikayet aus dem Chat (Stufe G3) ----
+export const engelApi = {
+  liste: () => ve.get<{ engellenenler: { id: string; ad: string; created_at: string }[] }>('/engel'),
+  engelle: (kullaniciId: string) => ve.post('/engel', { kullanici_id: kullaniciId }),
+  kaldir: (kullaniciId: string) => ve.del(`/engel/${kullaniciId}`),
+  sohbetSikayet: (konusmaId: string | number, sikayet_tipi: string, aciklama?: string) =>
+    ve.post('/sikayet', { konusma_id: Number(konusmaId), sikayet_tipi, aciklama }),
+}
+
 // ---- Bildirimler (v1.35) ----
 export interface Bildirim {
   id: number

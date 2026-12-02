@@ -917,3 +917,11 @@ html:has([aria-modal="true"]){overflow:hidden}
 .kb-au-ek[open] summary{margin-bottom:6px}
 .kb-kur-eksik{background:#FFF4D6;color:#7A5600;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
 .kb-kur-ok{background:#E7F6EE;color:var(--green);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700}
+/* G3: Chat-Menü (Şikayet/Engelle), eigene markierte Nachricht, gesperrter Chat */
+.kb-msg-men{position:relative;margin-left:auto;flex:none}
+.kb-msg-menl{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border-radius:12px;box-shadow:var(--sh2);min-width:200px;padding:6px;display:flex;flex-direction:column}
+.kb-msg-menl button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ink);text-align:left}
+.kb-msg-menl button:hover{background:var(--bg)}.kb-msg-menl button:disabled{opacity:.5}
+.kb-msg-not{display:block;font-size:11px;opacity:.8;margin-top:4px}
+.kb-msg-engel{padding:12px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2);text-align:center}
+.kb-msg-ch .kb-yeniuye{flex:none}

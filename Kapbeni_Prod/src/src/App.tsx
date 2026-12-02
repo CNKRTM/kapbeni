@@ -600,8 +600,9 @@ export default function App() {
         setActiveTab('messages')
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }
-    } catch {
-      showToast('Sohbet açılamadı. Lütfen tekrar deneyin.')
+    } catch (e: any) {
+      // G3: Blockade/Stundenbremse liefern einen eigenen Text (403/429)
+      showToast(e?.message && /engellen|iletişim kurulam|saatte en fazla/.test(e.message) ? e.message : 'Sohbet açılamadı. Lütfen tekrar deneyin.')
     }
   }
 

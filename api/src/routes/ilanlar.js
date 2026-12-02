@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { query, pool, auditLog } = require('../db/pool');
 const { authMiddleware, tcGerekli } = require('../middleware/auth');
+const dlLib = require('../lib/dolandiricilik');
 const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
@@ -451,6 +452,9 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     if (!eldenTeslim && !kargoVar) return res.status(400).json({ hata: 'En az bir teslim şekli seçin.' });
     const fotoDateien = (req.files && req.files.fotograflar) || [];
     const videoDatei = ((req.files && req.files.video) || [])[0] || null;
+    // G3: neue Konten (< 7 Tage) höchstens 3 İlanlar je Stunde
+    const lim = await dlLib.limit({ query }, req.user.id, 'ilan');
+    if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
 
     // Vor dem Anlegen pruefen, sonst stuende ein Inserat ohne Bilder in der DB.
     const pruefung = {};
@@ -472,7 +476,11 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     // ein Inserat ohne Fotos zurueck (Geister-Inserat).
     const bilder = [];
     try {
-      for (const f of fotoDateien) bilder.push(await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar()));
+      for (const f of fotoDateien) {
+        const v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar());
+        v.iz = await dlLib.fotoIzi(f.buffer);   // G3: SHA-256 + dHash des Originals
+        bilder.push(v);
+      }
     } catch (e) {
       console.error('[bild] nicht lesbar:', e.message);
       await medyaAyar.bildFehlerProtokoll(req.user.id, fotoDateien, e).catch(() => {});
@@ -503,8 +511,8 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
       for (let i = 0; i < bilder.length; i++) {
         const basis = `${ilanNeu.uuid}_${i}`;
         dateien.push([`${basis}_lg.webp`, bilder[i].lg], [`${basis}_sm.webp`, bilder[i].sm]);
-        await db.query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,$2,$3,$4)',
-          [ilanNeu.id, `/uploads/ilanlar/${basis}_lg.webp`, i, i===0]);
+        await db.query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto,sha256,dhash) VALUES($1,$2,$3,$4,$5,$6)',
+          [ilanNeu.id, `/uploads/ilanlar/${basis}_lg.webp`, i, i===0, bilder[i].iz?.sha256 || null, bilder[i].iz?.dhash || null]);
       }
       if (!bilder.length && fotoUrlGueltig)
         await db.query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,$2,0,true)', [ilanNeu.id, foto_url]);
@@ -528,6 +536,8 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
       detay: { baslik: ilan.baslik, fiyat: ilan.fiyat, ilan_durum, ai_skor: ai_sonuc.skor ?? null } });
     // Suchindex sofort nachziehen (samt Marke/Zustand), nicht erst beim naechsten Neustart.
     if (ilan_durum === 'aktif') await meiliSync.syncListing(ilan.uuid);
+    // G3: gleiche Fotos bei İlanlar anderer Konten → Risiko-Markierung (nur Admin)
+    if (bilder.length) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
     // ai_sonuc geht nicht mehr an den Kunden (interne Markierung)
     res.status(201).json({ ilan, mesaj: 'İlanınız yayında!' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
@@ -674,6 +684,7 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
       for (const z of ziel) {
         if (z.vorhanden) continue;
         const v = await bildLib.bildVarianten(neueFotos[z.neu].buffer, await medyaAyar.bildAyar());
+        v.iz = await dlLib.fotoIzi(neueFotos[z.neu].buffer);
         fertige.set(z.neu, { fname: `${ilan.uuid}_${stempel}_${z.neu}_lg.webp`, daten: v.lg,
                              fnameSm: `${ilan.uuid}_${stempel}_${z.neu}_sm.webp`, datenSm: v.sm, v });
       }
@@ -723,8 +734,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
             [i, i === 0, ziel[i].vorhanden.id]);
         } else {
           const f = fertige.get(ziel[i].neu);
-          await verbindung.query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,$2,$3,$4)',
-            [ilan.id, `/uploads/ilanlar/${f.fname}`, i, i === 0]);
+          await verbindung.query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto,sha256,dhash) VALUES($1,$2,$3,$4,$5,$6)',
+            [ilan.id, `/uploads/ilanlar/${f.fname}`, i, i === 0, f.v.iz?.sha256 || null, f.v.iz?.dhash || null]);
         }
       }
       await verbindung.query('COMMIT');
@@ -747,6 +758,7 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     if (alteVideoUrl && alteVideoUrl !== neueVideoUrl) await dateienEntfernen([alteVideoUrl, altesPoster].filter(Boolean), ilan.uuid);
 
     await meiliSync.syncListing(ilan.uuid);
+    if (fertige.size) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
     await auditLog('ilan.guncelle', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: ilan.id });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_duzenle', hedefTip: 'ilan', hedefId: ilan.uuid, detay: { baslik: ilan.baslik } });
     const { rows: neu } = await query('SELECT * FROM ilanlar WHERE id=$1', [ilan.id]);

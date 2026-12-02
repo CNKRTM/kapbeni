@@ -741,6 +741,7 @@ const SIDEBAR=[
       {id:'bireysel',icon:'🙋',label:'Bireysel',modul:'musteriler'},
       {id:'kurumsal',icon:'🏢',label:'Kurumsal',modul:'musteriler'},
       {id:'kurumsalonay',icon:'✅',label:'Kayıtlı Satıcılar',modul:'musteriler',yeni:'2026-12-02'},
+      {id:'riskli',icon:'🚩',label:'Riskli Hesaplar',modul:'musteriler',yeni:'2026-12-02'},
       {id:'kimlik',icon:'🆔',label:'Kimlik (T.C.)',modul:'kimlik'},
       {id:'kyc',icon:'🪪',label:'Eski KYC (kapalı)',sayac:'kyc',modul:'kimlik'},
     ]},
@@ -901,7 +902,7 @@ async function sbBauLaden(){
 let _sbTimer=null;
 
 const PAGE_TITLES={
-  dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kayıtlı Satıcılar (Kurumsal kontrol)',
+  dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kayıtlı Satıcılar (Kurumsal kontrol)',riskli:'Riskli Hesaplar',
   riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
@@ -967,7 +968,7 @@ function routeAnwenden(){
   if(r==='musteriler'||r==='bireysel'||r==='kurumsal'){ if(!el('m-tbody')||el('view').dataset.liste!==r){ V(''); el('view').dataset.liste=r; } return vMusteriler(r==='musteriler'?'':r); }
   el('view').dataset.liste='';
   const views={
-    dashboard:vDashboard,kyc:vKyc,kurumsalonay:vKurumsalOnay,
+    dashboard:vDashboard,kyc:vKyc,kurumsalonay:vKurumsalOnay,riskli:vRiskliHesaplar,
     riskliilan:vRiskliIlan,kimlik:vKimlik,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
@@ -1978,6 +1979,55 @@ async function kkGecmis(id,ad){
     <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-secondary" onclick="this.closest('.modal-backdrop').remove()">Kapat</button></div></div>`;
   d.addEventListener('click',e=>{ if(e.target===d) d.remove(); });
   document.body.appendChild(d);
+}
+// Stufe G3: Riskli Hesaplar – Signale der letzten 30 Tage. Nur Hinweise für das Team: keine Automatik,
+// kein Sperren von hier aus (Askıya al bleibt in der Kundenakte, mit Grund).
+async function vRiskliHesaplar(){
+  const {q}=aktuelleRoute();
+  const f={test:q.get('test')||'',yeni:q.get('yeni')||''};
+  Vloading();
+  const qs=new URLSearchParams(Object.entries(f).filter(([,v])=>v)).toString();
+  const l=await api('/riskli-hesaplar'+(qs?'?'+qs:'')).catch(()=>[]);
+  const sel=(k,opts)=>`<select onchange="rhFiltre('${k}',this.value)" style="width:auto">${opts.map(([v,t])=>`<option value="${v}"${f[k]===v?' selected':''}>${t}</option>`).join('')}</select>`;
+  const z=(n,t,c)=>n>0?`<span class="badge ${c||'gray'}" title="${t}">${t}: ${n}</span>`:'';
+  const duz=darf('musteriler','duzenle');
+  V(`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${sel('yeni',[['','Tüm hesaplar'],['1','Yalnız yeni (7 gün)']])}
+      ${sel('test',[['','Test verisi: hepsi'],['0','Test hariç'],['1','Yalnız test']])}
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Son 30 günün sinyalleri: şüpheli mesaj (desen/KI), dolandırıcılık şikayeti, engellenme, başka hesaptaki aynı fotoğraf, yeni hesap saatlik sınırı. Puan yalnızca sıralama içindir; otomatik işlem yapılmaz.</p>
+    </div></div>
+    <div class="card"><div style="overflow-x:auto"><table>
+      <thead><tr><th>Müşteri</th><th style="text-align:center">Puan</th><th>Sinyaller</th><th>Kayıt</th><th style="text-align:center">İşlem</th></tr></thead>
+      <tbody>${(l||[]).length?(l||[]).map(u=>`<tr>
+        <td style="font-size:13px">${noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi)} ${escH(kAd(u))} ${u.test_verisi?'<span class="kp-test">TEST</span>':''}${u.durum==='askida'?' <span class="badge red">Askıda</span>':''}<br><span style="color:#64748b;font-size:12px">${escH(u.email||'')}</span></td>
+        <td style="text-align:center;font-weight:800;color:${u.puan>=6?'#b91c1c':u.puan>=3?'#b45309':'#1a2e4a'}">${u.puan}</td>
+        <td style="font-size:12px;display:flex;gap:4px;flex-wrap:wrap">${u.yeni?'<span class="badge amber">Yeni üye</span>':''}${z(u.tehlikeli_mesaj,'Şüpheli mesaj','red')}${z(u.dol_sikayet,'Dolandırıcılık şikayeti','red')}${z(u.sikayet-u.dol_sikayet,'Diğer şikayet')}${z(u.engelleyen,'Engelleyen','amber')}${z(u.foto_tekrar,'Aynı fotoğraf','red')}${z(u.limit_asimi,'Saatlik sınır','amber')}</td>
+        <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${new Date(u.created_at).toLocaleDateString('tr-TR')}</td>
+        <td style="text-align:center;white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="rhDetay(${u.id})">Ayrıntı</button>
+          ${u.musteri_no?`<a class="btn btn-secondary btn-sm" href="#/musteri/${encodeURIComponent(u.musteri_no)}/ozet">Dosya</a>`:''}
+          ${duz&&(u.foto_tekrar||u.limit_asimi)?`<button class="btn btn-success btn-sm" onclick="rhCozuldu(${u.id})">İncelendi</button>`:''}</td>
+      </tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:32px">Riskli hesap yok</td></tr>'}</tbody>
+    </table></div></div>`);
+}
+function rhFiltre(k,v){ const {q}=aktuelleRoute(); if(v) q.set(k,v); else q.delete(k); const s=q.toString(); location.hash='#/riskli'+(s?'?'+s:''); }
+async function rhCozuldu(id){
+  const sebep=await sebepModal('Sinyalleri incelendi olarak işaretle','Aynı fotoğraf ve saatlik sınır işaretleri kapanır (mesaj ve şikayetler etkilenmez). Açıklama işlem günlüğüne yazılır.','İncelendi');
+  if(sebep==null) return;
+  try{ await apiOk('/riskli-hesaplar/'+id+'/cozuldu',{method:'PATCH',body:JSON.stringify({sebep})}); showToast('İşaretler kapatıldı'); vRiskliHesaplar(); }catch{}
+}
+async function rhDetay(id){
+  const d=await api('/riskli-hesaplar/'+id).catch(()=>({bayraklar:[],mesajlar:[],sikayetler:[]}));
+  const TUR={pesin_odeme:'Ön ödeme / IBAN / kapora',iletisim_yonlendirme:'Platform dışına yönlendirme',sahte_odeme:'Kod / sahte ödeme',sahte_acele:'Acele baskısı'};
+  const m=document.createElement('div'); m.className='modal-backdrop';
+  m.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:720px"><p class="section-title" style="margin-bottom:10px">Risk sinyalleri</p>
+    <div style="max-height:65vh;overflow:auto;font-size:13px">
+      <p style="font-weight:800;margin:6px 0">İşaretler</p>${(d.bayraklar||[]).map(b=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><span class="badge ${b.cozuldu?'gray':'amber'}">${escH(b.tip)}</span> ${new Date(b.olusturma_tarihi).toLocaleString('tr-TR')} · ${escH(b.aciklama||'')}${b.ilan_uuid?` · <a href="/#/ilan/${b.ilan_uuid}" target="_blank" rel="noopener">${escH(b.baslik||'ilan')}</a>`:''}</div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
+      <p style="font-weight:800;margin:10px 0 6px">Şüpheli mesajlar</p>${(d.mesajlar||[]).map(x=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><span class="badge red">${escH(TUR[x.tehlike_turu]||x.tehlike_turu||'')}</span> ${new Date(x.created_at).toLocaleString('tr-TR')}<div style="color:#334155;margin-top:2px">${escH(x.metin||'')}</div></div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
+      <p style="font-weight:800;margin:10px 0 6px">Şikayetler</p>${(d.sikayetler||[]).map(x=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><b>${escH(x.sikayet_tipi||'')}</b> · ${new Date(x.created_at).toLocaleString('tr-TR')}${x.konusma_id?' · sohbetten':''}${x.aciklama?`<div style="color:#64748b">${escH(x.aciklama)}</div>`:''}</div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-secondary" onclick="this.closest('.modal-backdrop').remove()">Kapat</button></div></div>`;
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  document.body.appendChild(m);
 }
 
 // ═══════════════════════════════════════════════

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import KimlikKart from '../components/kb/KimlikKart'
-import { ve } from '../api'
+import { ve, engelApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
@@ -83,6 +83,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const [kurEksik, setKurEksik] = useState<{ alan: string; etiket: string }[] | null>(null)
   const [kayitliSatici, setKayitliSatici] = useState(false)
   const [gecmis, setGecmis] = useState<any[] | null>(null)
+  // G3: eigene Blockliste
+  const [engeller, setEngeller] = useState<{ id: string; ad: string; created_at: string }[] | null>(null)
   const [silmeSonuc, setSilmeSonuc] = useState('')
   const [silmeLaeuft, setSilmeLaeuft] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -142,6 +144,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
 
   useEffect(() => {
     if (section === 'adresler') loadAddresses()
+    if (section === 'gizlilik') engelApi.liste().then((d) => setEngeller(d?.engellenenler || [])).catch(() => setEngeller([]))
   }, [section])
 
   const loadAddresses = async () => {
@@ -607,6 +610,21 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               <p className="text-[11px] text-blue-700 leading-relaxed">
                 Profil görünürlüğünüzü Takma Ad ayarından yönetebilirsiniz. Kişisel verileriniz KVKK kapsamında korunur.
               </p>
+            </div>
+            {/* G3: engellenen kullanıcılar */}
+            <div className="kb-hs-kart">
+              <b style={{ fontSize: 14 }}>Engellenen kullanıcılar</b>
+              <p className="kb-hs-not" style={{ margin: '4px 0 8px' }}>Engellediğin kişiler sana mesaj gönderemez ve ilanlarına teklif veremez. Engellemek için Mesajlar’da konuşmanın menüsünü kullan.</p>
+              {engeller == null ? <p className="text-xs text-gray-500">Yükleniyor…</p> : engeller.length === 0 ? <p className="text-xs text-gray-500">Engellediğin kullanıcı yok.</p> : (
+                <ul className="space-y-2">
+                  {engeller.map((e) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span>{e.ad} <span className="text-xs text-gray-400">· {new Date(e.created_at).toLocaleDateString('tr-TR')}</span></span>
+                      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => (l || []).filter((x) => x.id !== e.id))).catch(() => {})}>Engeli kaldır</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )
