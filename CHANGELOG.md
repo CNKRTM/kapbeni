@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.40.3 — 2026-12-02
+
+fix: Login-Fenster nicht mehr verschwommen (AuthModal relative z-10)
+
+- docs: CLAUDE.md – Umbau Entwurf A (v1.37–v1.40.2)
+
 ## 1.40.2 — 2026-12-02
 
 UI A Stufe 4: Chatbot-Knopf im offenen Chat ausblenden

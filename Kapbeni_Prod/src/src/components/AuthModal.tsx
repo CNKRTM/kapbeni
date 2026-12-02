@@ -262,7 +262,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
-        className={`kb-au bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
+        className={`kb-au relative z-10 bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
         <div className="flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
             <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
