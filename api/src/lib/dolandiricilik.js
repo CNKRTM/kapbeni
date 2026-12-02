@@ -67,8 +67,8 @@ async function limit(db, userId, art) {
   const { rows: [z] } = await db.query(L.sql, [userId]).catch(() => ({ rows: [{ c: 0 }] }));
   if ((z?.c || 0) < L.saat) return null;
   await db.query(`INSERT INTO risk_bayraklari(kullanici_id, tip, aciklama, kaynak)
-    SELECT $1, 'limit', $2, $3 WHERE NOT EXISTS (SELECT 1 FROM risk_bayraklari WHERE kullanici_id=$1 AND tip='limit' AND kaynak=$3 AND olusturma_tarihi > NOW() - INTERVAL '1 hour')`,
-    [userId, `Yeni hesap saatlik ${art} sınırına ulaştı (${L.saat}/saat)`, art]).catch(() => {});
+    SELECT $1::int, 'limit', $2::text, $3::text WHERE NOT EXISTS (SELECT 1 FROM risk_bayraklari WHERE kullanici_id=$1::int AND tip='limit' AND kaynak=$3::text AND olusturma_tarihi > NOW() - INTERVAL '1 hour')`,
+    [userId, `Yeni hesap saatlik ${art} sınırına ulaştı (${L.saat}/saat)`, art]).catch((e) => console.error('[dolandiricilik] limit-Markierung', e.message));
   return { status: 429, hata: L.metin, limit: art };
 }
 

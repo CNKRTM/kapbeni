@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.53.1 — 2026-12-02
+
+Stufe G3: Risiko-Markierung bei Stundenbremse, Test Dolandırıcılık
+
 ## 1.53.0 — 2026-12-02
 
 Stufe G3: Betrugsschutz (Chat-Warnungen, Engelle, Şikayet aus dem Chat, Bremsen für neue Konten, doppelte Fotos, Riskli Hesaplar)
