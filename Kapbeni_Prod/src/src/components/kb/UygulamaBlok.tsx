@@ -1,0 +1,152 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  App-Block (Entwurf A, .kb-sellb): Die Kap-Beni-App ist in Vorbereitung.
+//  Links 4 Schritte, rechts ein Handy, das synchron die Schritte zeigt:
+//  Foto → Kategorie (echte Kategorien aus /api/kategoriler) → Preis
+//  (Sabit fiyat / Pazarlık payı var) → Yayınla. Der Ablauf ist ausdrücklich
+//  als Beispiel gekennzeichnet („Örnek akış · uygulama yakında“).
+//  Store-Badges: Original-Dateien von Google/Apple (public/badge/), ohne Link,
+//  mit „Yakında“-Etikett, solange es die App nicht gibt (Markenregeln).
+// ════════════════════════════════════════════════════════════════════════════
+import { useEffect, useRef, useState } from 'react'
+import { useKategoriAgac } from '../../data/kategoriAgac'
+import KatIcon from './KatIcon'
+
+const SCHRITTE: [string, string, string][] = [
+  ['ti-camera', 'Fotoğrafı direkt çek', 'Uygulama kamerayı açar, galeriden seçmek de mümkün'],
+  ['ti-layout-grid', 'Kategoriyi seç', 'kapbeni.com’daki kategoriler, alt kategoriye kadar'],
+  ['ti-tag', 'Fiyatı yaz', 'Sabit fiyat veya pazarlık payı var'],
+  ['ti-rocket', 'Yayınla', 'İlanın hemen yayında, mesajlar ve teklifler gelir'],
+]
+const FOTO = '/uygulama/sneaker.jpg'
+const PREIS = '1650'
+
+export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
+  const { kategoriler } = useKategoriAgac()
+  const [schritt, setSchritt] = useState(-1)
+  const [treffer, setTreffer] = useState(-1)
+  const [subAn, setSubAn] = useState(false)
+  const [preis, setPreis] = useState('0')
+  const [pazarlik, setPazarlik] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Erst starten, wenn der Block sichtbar ist
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver((en) => {
+      if (en[0].isIntersecting) { setSchritt(0); io.disconnect() }
+    }, { threshold: 0.25 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // Ablauf je Schritt (3 s), danach der nächste
+  useEffect(() => {
+    if (schritt < 0) return
+    const t: number[] = []
+    if (schritt === 1) {
+      setTreffer(-1); setSubAn(false)
+      for (let k = 0; k < 6; k++) t.push(window.setTimeout(() => setTreffer(k), 250 + k * 250))
+      t.push(window.setTimeout(() => setSubAn(true), 1800))
+    }
+    if (schritt === 2) {
+      setPazarlik(false); setPreis('0')
+      PREIS.split('').forEach((_, k) => t.push(window.setTimeout(() => setPreis(PREIS.slice(0, k + 1)), 300 + k * 220)))
+      t.push(window.setTimeout(() => setPazarlik(true), 1700))
+    }
+    t.push(window.setTimeout(() => setSchritt((s) => (s + 1) % 4), 3000))
+    return () => t.forEach(window.clearTimeout)
+  }, [schritt])
+
+  // Sechs echte Hauptkategorien für Schritt 2; zuletzt wird Giyim & Aksesuar „gewählt“ (Sneaker)
+  const giyim = kategoriler.find((k) => k.id === 'giyim-aksesuar')
+  const kats = [...kategoriler.filter((k) => k !== giyim).slice(0, giyim ? 5 : 6), ...(giyim ? [giyim] : [])]
+  const gewaehlt = kats[kats.length - 1]
+  const unter = (gewaehlt?.gruppen || []).slice(0, 3)
+
+  return (
+    <div className="kb-sellb" ref={ref}>
+      <div>
+        <span className="kb-eyebrow">Kap Beni uygulaması · Yakında</span>
+        <h2>Cebinden ilan ver, birkaç dokunuşta yayında.</h2>
+        <p style={{ color: 'var(--ink2)', fontSize: 16, margin: '12px 0 0' }}>
+          Kap Beni uygulaması Google Play ve App Store için hazırlanıyor ve çok yakında indirilebilecek. Uygulamada ilan vermek şöyle olacak:
+        </p>
+        <ol>
+          {SCHRITTE.map(([ic, h, s], k) => (
+            <li key={h} className={k === schritt ? 'on' : ''} onClick={() => setSchritt(k)}>
+              <i><i className={`ti ${ic}`} /></i>
+              <span>{h}<small>{s}</small></span>
+            </li>
+          ))}
+        </ol>
+        <div className="kb-soonrow" aria-label="Uygulama mağazaları (yakında)">
+          <span className="kb-soon">
+            <img className="gp" src="/badge/google-play-tr.png" alt="Google Play'den alın" width={150} height={58} />
+            <span className="kb-yeni">Yakında</span>
+          </span>
+          <span className="kb-soon">
+            <img src="/badge/app-store-tr.svg" alt="App Store'dan İndirin" width={120} height={40} />
+            <span className="kb-yeni">Yakında</span>
+          </span>
+        </div>
+        <p className="kb-soonnote">
+          Uygulama henüz mağazalarda yok; rozetler bu yüzden bağlantısızdır. Google Play ve Google Play logosu Google LLC'nin ticari markalarıdır. Apple, Apple logosu ve App Store, Apple Inc.'in ticari markalarıdır.
+        </p>
+        <p className="kb-webcta">Beklemek istemiyor musun? <button type="button" onClick={onIlanVer}>Şimdi web'den ilan ver</button></p>
+      </div>
+
+      <div className="kb-phone" aria-label="Uygulamada ilan verme adımları (örnek)">
+        <div className="notch" />
+        <div className="scr">
+          <div className={`kb-ps${schritt === 0 ? ' on' : ''}`}>
+            <div className="cam">
+              <img src={FOTO} alt="" loading="lazy" />
+              <div className="hint">Ürünü çerçeveye al</div>
+              <div className="fr"><i /><i /><i /><i /></div>
+              <div className="flash" />
+              <div className="thumb"><img src={FOTO} alt="" loading="lazy" /></div>
+              <div className="shut" />
+            </div>
+          </div>
+          <div className={`kb-ps${schritt === 1 ? ' on' : ''}`}>
+            <div className="lbl">Adım 2 / 4</div>
+            <h6>Kategori seç</h6>
+            <div>
+              {kats.map((k, n) => (
+                <div key={k.id} className={`krow${n === treffer ? ' hit' : ''}`}><KatIcon icon={k.icon} />{k.label}</div>
+              ))}
+            </div>
+            <div className={`sub${subAn ? ' on' : ''}`}>
+              {unter.map((g, n) => <span key={g.id} className={n === 1 ? 'sel' : ''}>{g.label}</span>)}
+            </div>
+          </div>
+          <div className={`kb-ps${schritt === 2 ? ' on' : ''}`}>
+            <div className="lbl">Adım 3 / 4</div>
+            <h6>Fiyat</h6>
+            <div className="pin"><span>{Number(preis).toLocaleString('tr-TR')}</span> ₺<span className="cur" /></div>
+            <div className={`seg${pazarlik ? ' r' : ''}`}><b>Sabit fiyat</b><b>Pazarlık payı var</b></div>
+            <div className="pnote">{pazarlik ? 'Alıcılar teklif verebilir, fiyatta anlaşırsınız.' : 'Alıcılar ilan fiyatını görür.'}</div>
+          </div>
+          <div className={`kb-ps${schritt === 3 ? ' on' : ''}`}>
+            <div className="lbl">Adım 4 / 4</div>
+            <h6>Önizleme</h6>
+            <div className="prev">
+              <img src={FOTO} alt="" loading="lazy" />
+              <span>
+                <b>Süet sneaker, 42 numara</b>
+                <small>{gewaehlt ? `${gewaehlt.label}${unter[1] ? ' › ' + unter[1].label : ''}` : 'Kategori'}<br />1.650 ₺ · Pazarlık payı var</small>
+              </span>
+            </div>
+            <div className="pub">Yayınla</div>
+            <div className="done">
+              <div className="ok"><i className="ti ti-check" /></div>
+              <b style={{ fontSize: 14 }}>İlanın yayında!</b>
+              <p style={{ fontSize: 11, color: 'var(--ink2)', margin: '4px 0 0' }}>Örnek akış · uygulama yakında</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

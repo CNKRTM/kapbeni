@@ -1,0 +1,123 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Kategori gezgini (Entwurf A, UI A Stufe 1).
+//  Handy: Vollbild mit Icon-Leiste links und Gruppen-Karten mit Unterpunkt-Chips.
+//  Desktop (≥ 900 px): Panel mit 260-px-Leiste + Kartenraster, Klick statt Hover.
+//  Daten: GET /api/kategoriler über data/kategoriAgac.ts. Ein Klick auf Gruppe,
+//  Unterpunkt oder „Tüm … ilanları“ ruft onSec(slug) → #/kategori/<slug>.
+//  Eigener History-Eintrag (useGeriKapat): Zurück, ×, Esc und Klick daneben schließen.
+// ════════════════════════════════════════════════════════════════════════════
+import { useEffect, useRef, useState } from 'react'
+import { useKategoriAgac, KATEGORI_FOTO } from '../../data/kategoriAgac'
+import { useGeriKapat } from '../../lib/geriTusu'
+import KatIcon, { YeniEtiket } from './KatIcon'
+
+interface Props {
+  /** Slug der Hauptkategorie, die beim Öffnen gezeigt wird (null = erste) */
+  startId: string | null
+  onKapat: () => void
+  onSec: (slug: string) => void
+}
+
+export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
+  const { kategoriler, loading } = useKategoriAgac()
+  const [aktiv, setAktiv] = useState<string | null>(startId)
+  const kapat = useGeriKapat(true, onKapat, { escape: true })
+  const mainRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLElement>(null)
+
+  // Seite dahinter nicht mitscrollen
+  useEffect(() => {
+    const alt = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = alt }
+  }, [])
+
+  const kat = kategoriler.find((k) => k.id === aktiv) || kategoriler[0]
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+    const b = railRef.current?.querySelector<HTMLElement>(`[data-kc="${kat?.id}"]`)
+    b?.scrollIntoView({ block: 'nearest' })
+  }, [kat?.id])
+
+  // Erst schließen (history.back), dann navigieren — sonst entfernte das Zurück
+  // des Fensters den neuen Eintrag wieder (lib/geriTusu.ts, nachZurueck).
+  const sec = (slug: string) => {
+    kapat()
+    window.setTimeout(() => onSec(slug), 0)
+  }
+
+  return (
+    <div
+      className="kb-kgz"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kategori gezgini"
+      onClick={(e) => { if (e.target === e.currentTarget) kapat() }}
+    >
+      <div className="kb-kgz-p">
+        <div className="kb-kgz-h">
+          <h3>Kategori gezgini<small>Ana kategori seç, alt kategoriye dokun</small></h3>
+          <button type="button" className="kb-kgz-x" onClick={kapat} aria-label="Kapat">×</button>
+        </div>
+        <div className="kb-kgz-b">
+          <nav className="kb-kgz-rail" ref={railRef} aria-label="Ana kategoriler">
+            {kategoriler.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                data-kc={k.id}
+                className={k.id === kat?.id ? 'on' : ''}
+                onClick={() => setAktiv(k.id)}
+              >
+                <KatIcon icon={k.icon} />
+                <span>{k.label}</span>
+                {k.yeni && <YeniEtiket />}
+              </button>
+            ))}
+          </nav>
+          <div className="kb-kgz-main" ref={mainRef}>
+            {!kat ? (
+              <p className="kb-kgz-note">{loading ? 'Kategoriler yükleniyor…' : 'Kategoriler şu anda yüklenemedi.'}</p>
+            ) : (
+              <>
+                <div className="kb-kgz-top">
+                  <div className={`ph${KATEGORI_FOTO[kat.id] ? '' : ' ic'}`}>
+                    {KATEGORI_FOTO[kat.id]
+                      ? <img src={KATEGORI_FOTO[kat.id]} alt="" />
+                      : <i className={`ti ${kat.icon.startsWith('ti-') ? kat.icon : 'ti-category'}`} />}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h4>{kat.label}{kat.yeni && <YeniEtiket />}</h4>
+                    <button type="button" onClick={() => sec(kat.id)}>Tüm {kat.label} ilanları →</button>
+                  </div>
+                </div>
+                <div className="kb-kgz-grid" key={kat.id}>
+                  {kat.gruppen.map((g, n) =>
+                    g.sub.length ? (
+                      <div className="kb-kg" key={g.id} style={{ animationDelay: `${n * 35}ms` }}>
+                        <button type="button" className="kb-kg-h" onClick={() => sec(g.id)}>
+                          {g.label}<span>Tümü →</span>
+                        </button>
+                        <div className="subs">
+                          {g.sub.map((s) => (
+                            <button type="button" key={s.id} onClick={() => sec(s.id)}>{s.label}</button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="kb-kg solo" key={g.id} style={{ animationDelay: `${n * 35}ms` }}>
+                        <button type="button" className="kb-kg-h" onClick={() => sec(g.id)}>{g.label}<span>→</span></button>
+                      </div>
+                    ),
+                  )}
+                </div>
+                <p className="kb-kgz-note">Kategoriler kapbeni.com’daki güncel kategori ağacından alınır.</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

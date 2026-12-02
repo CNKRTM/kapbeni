@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.37.0 — 2026-12-02
+
+UI A Stufe 1: Design-Grundlage, Rahmen, Startseite
+
+- feat(db): Emlak, Kiralama, Fabrika Satışı + özellikler
+- docs: CLAUDE.md – gemeinsames Initialpasswort der Testkunden
+- docs: CLAUDE.md – v1.36.2 Login klappt bei Skript-Füllen auf
+
 ## 1.36.2 — 2026-11-08
 
 Login-Karte klappt auch bei Skript-Füllen (input/change, z. B. Santral Fill) auf

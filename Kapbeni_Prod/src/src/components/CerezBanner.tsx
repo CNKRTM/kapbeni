@@ -1,4 +1,4 @@
-// Cookie-Banner + Tercihler-Fenster (Arbeitspaket D). Aufbau nach Cankartım
+// Cookie-Banner + Tercihler-Fenster (Arbeitspaket D; Optik seit UI A Stufe 1 nach Entwurf A). Aufbau nach Cankartım
 // CookieConsent (Kategorien zorunlu/analitik/pazarlama), Optik nach Styleguide §2.
 //  - Banner unten als Karte; am Handy über der BottomNav (bottom-[72px]), damit die
 //    Navigation bedienbar bleibt. Kein Overlay — die Seite bleibt benutzbar.
@@ -62,40 +62,27 @@ export default function CerezBanner() {
   return (
     <>
       {!karar && !tercihAcik && (
-        <div
-          role="region"
-          aria-label={M.baslik}
-          data-cerez-banner
-          className="fixed z-[90] left-2 right-2 bottom-[72px] md:left-4 md:right-auto md:bottom-4 md:max-w-md bg-white rounded-2xl border border-gray-100 shadow-xl p-4"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <i className="ti ti-cookie text-primary text-lg" />
-            <h2 className="text-sm font-bold text-gray-900">{M.baslik}</h2>
-          </div>
-          <p className="text-xs text-gray-600 leading-relaxed max-h-28 overflow-y-auto">
+        // UI A Stufe 1: Optik nach Entwurf A (.kb-cookie). Reddet und Kabul bleiben gleich groß und gleich gestaltet.
+        <div role="region" aria-label={M.baslik} data-cerez-banner className="kb-cookie">
+          <b className="text-[14px]">{M.baslik}</b>
+          <div className="text-kb-ink2 mt-1 max-h-28 overflow-y-auto">
             {M.aciklama}{' '}
-            <a href={M.politikaLink.href} className="text-primary font-semibold hover:underline">{M.politikaLink.metin}</a>
+            <a href={M.politikaLink.href}>{M.politikaLink.metin}</a>
             {' · '}
-            <a href={M.kvkkLink.href} className="text-primary font-semibold hover:underline">{M.kvkkLink.metin}</a>
-          </p>
-          <div className="grid grid-cols-2 gap-2 mt-3">
-            <button type="button" onClick={() => kaydet(false, false)} className="bg-primary text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all">
-              {M.reddet}
-            </button>
-            <button type="button" onClick={() => kaydet(true, true)} className="bg-primary text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all">
-              {M.tumunuKabul}
-            </button>
+            <a href={M.kvkkLink.href}>{M.kvkkLink.metin}</a>
           </div>
-          <button type="button" onClick={tercihleriAc} className="w-full mt-2 border border-gray-200 hover:border-primary text-gray-800 py-2 rounded-xl font-semibold text-sm transition-colors">
-            {M.tercihler}
-          </button>
+          <div className="row">
+            <button type="button" onClick={() => kaydet(false, false)} className="kb-btn kb-btn-red">{M.reddet}</button>
+            <button type="button" onClick={() => kaydet(true, true)} className="kb-btn kb-btn-red">{M.tumunuKabul}</button>
+            <button type="button" onClick={tercihleriAc} className="kb-btn kb-btn-ghost">{M.tercihler}</button>
+          </div>
         </div>
       )}
 
       {tercihAcik && (
         <div className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center sm:px-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={tercihKapat} />
-          <div role="dialog" aria-modal="true" aria-label={M.baslik} className="relative bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col">
+          <div role="dialog" aria-modal="true" aria-label={M.baslik} className="relative bg-white w-full sm:max-w-lg rounded-t-[22px] sm:rounded-[22px] shadow-kb2 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <i className="ti ti-cookie text-primary text-lg" />
@@ -134,14 +121,10 @@ export default function CerezBanner() {
             </div>
             <div className="px-5 pb-5 pt-3 border-t border-gray-100 space-y-2">
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => kaydet(false, false)} className="bg-primary text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all">
-                  {M.reddet}
-                </button>
-                <button type="button" onClick={() => kaydet(true, true)} className="bg-primary text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all">
-                  {M.tumunuKabul}
-                </button>
+                <button type="button" onClick={() => kaydet(false, false)} className="kb-btn kb-btn-red">{M.reddet}</button>
+                <button type="button" onClick={() => kaydet(true, true)} className="kb-btn kb-btn-red">{M.tumunuKabul}</button>
               </div>
-              <button type="button" onClick={() => kaydet(analitik, pazarlama)} className="w-full bg-gray-100 text-gray-800 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-200 transition-colors">
+              <button type="button" onClick={() => kaydet(analitik, pazarlama)} className="kb-btn kb-btn-ghost w-full">
                 {M.kaydet}
               </button>
             </div>

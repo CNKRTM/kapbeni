@@ -1,31 +1,18 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import {
-  Headphones,
-  ChevronRight,
-  Heart,
-  ChevronUp,
-  CheckCircle,
-  Grid3X3,
-  List,
-  Send,
-  Check,
-  Lightbulb,
-} from 'lucide-react'
+import { Heart, ChevronUp, CheckCircle } from 'lucide-react'
 import { ve, ilanZuListing, ilanlarApi as ilanlarApiEdit, DURUM_ETIKET } from './api'
 
 import Navbar from './components/Navbar'
-import CategoryNav from './components/CategoryNav'
 import BottomNav from './components/BottomNav'
-import HeroSlider from './components/HeroSlider'
-import TrendKategoriler from './components/TrendKategoriler'
-import FeatureKacheln from './components/FeatureKacheln'
-import { BoostedSuperSlider, OneCikanMiniSlider } from './components/OneCikanSliders'
 import StagingBanner from './components/StagingBanner'
 import Footer from './components/Footer'
 import ProductCard from './components/ProductCard'
-import Reviews from './components/Reviews'
 import Chatbot from './components/Chatbot'
+// UI A Stufe 1 (Entwurf A „Pazar“): Kategorie-Leiste, Kategori gezgini, neue Startseite
+import KategoriLeiste from './components/kb/KategoriLeiste'
+import KategoriGezgini from './components/kb/KategoriGezgini'
+import Anasayfa from './pages/Anasayfa'
 
 import Discover from './pages/Discover'
 import Messages from './pages/Messages'
@@ -59,76 +46,6 @@ import { navZuHash, hashZuNav, navSchluessel, legalSlug, type NavState } from '.
 import { useBildirimOzet } from './lib/bildirimOzet'
 import { nachZurueck, popVonOverlay } from './lib/geriTusu'
 import type { Listing } from './api'
-import { MOCK_LISTINGS, MOCK_CHATS } from './data/mockData'
-import type { AppChat } from './data/mockData'
-import IlanResim from './components/IlanResim'
-
-function DestekSection({ onOpen }: { onOpen?: (tab: 'taleplerim' | 'oneriler') => void }) {
-  return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {/* Güvenli Alışveriş Kachel (2 Spalten) */}
-      <div
-        className="md:col-span-2 rounded-3xl text-white flex flex-col justify-between relative overflow-hidden group shadow-md"
-        style={{
-          backgroundImage: 'url(/guvenli-bg.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          minHeight: 280,
-        }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-black/65 via-black/35 to-transparent rounded-3xl" />
-        <div className="relative z-10 p-8 space-y-4 max-w-md">
-          <span className="inline-block bg-white/20 backdrop-blur-md text-white text-[10px] font-bold tracking-wider px-2.5 py-1 rounded">
-            GÜVENLİ ALTYAPI
-          </span>
-          <h2 className="text-2xl md:text-3xl font-extrabold leading-tight tracking-tight drop-shadow-md">
-            Güvenli Alışverişin Adresi
-          </h2>
-          <p className="text-xs md:text-sm text-white/90 leading-relaxed font-medium drop-shadow">
-            Ürünü teslim aldıktan sonra kontrol edin, her şey yolundaysa satıcıya ödeme yapın. KapBeni güvencesiyle alışveriş yapın.
-          </p>
-          <a
-            href="#/nasil-calisir"
-            className="inline-block bg-white hover:bg-gray-100 text-primary px-6 py-2.5 rounded-full font-bold text-xs md:text-sm shadow-md transition-all active:scale-95"
-          >
-            Nasıl Çalışır?
-          </a>
-        </div>
-      </div>
-
-      {/* Destek-Foto-Kachel (Live 1:1) — öffnet das Destek-Merkezi */}
-      <div
-        className="rounded-3xl relative overflow-hidden cursor-pointer group shadow-sm"
-        style={{
-          backgroundImage: 'url(/kacheln/destek.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          minHeight: 260,
-        }}
-        onClick={() => onOpen?.('taleplerim')}
-      >
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 transition-opacity group-hover:from-black/70" />
-        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="bg-white/20 backdrop-blur-sm text-white text-[10px] font-bold px-3 py-1 rounded-full">Aç →</span>
-        </div>
-        <div className="absolute bottom-5 left-4 right-4 flex gap-2">
-          <button
-            onClick={(e) => { e.stopPropagation(); onOpen?.('taleplerim') }}
-            className="flex-1 bg-red-600 hover:bg-red-700 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-full transition-all shadow-lg backdrop-blur-sm"
-          >
-            Destek
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onOpen?.('oneriler') }}
-            className="flex-1 bg-red-600 hover:bg-red-700 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-full transition-all shadow-lg backdrop-blur-sm"
-          >
-            Önerileriniz
-          </button>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 // Einzelnes Inserat aus der API in die Listing-Form bringen — wird gebraucht,
 // wenn eine Detail-URL direkt aufgerufen oder mitten in der Navigation neu
@@ -137,14 +54,12 @@ function DestekSection({ onOpen }: { onOpen?: (tab: 'taleplerim' | 'oneriler') =
 const einzelnesIlanZuListing = ilanZuListing
 
 export default function App() {
-  const [listings, setListings] = useState<Listing[]>(() => {
-    const saved = localStorage.getItem('kapbeni_listings')
-    return saved ? JSON.parse(saved) : MOCK_LISTINGS
-  })
-  const [chats, setChats] = useState<AppChat[]>(() => {
-    const saved = localStorage.getItem('kapbeni_chats')
-    return saved ? JSON.parse(saved) : MOCK_CHATS
-  })
+  // Nur echte İlanlar aus der API (UI A Stufe 1: data/mockData.ts entfernt). Kein
+  // Zwischenspeicher mehr in localStorage — dort lagen bei alten Besuchen noch Musterdaten.
+  const [listings, setListings] = useState<Listing[]>([])
+  useEffect(() => {
+    try { localStorage.removeItem('kapbeni_listings'); localStorage.removeItem('kapbeni_chats') } catch { /* egal */ }
+  }, [])
   const { kategoriler: kategorilerRef } = useKategoriAgac()
   // Anfangszustand synchron aus der URL ableiten. Wuerde das erst ein Effect
   // tun, rendert React zuerst mit tab='home' — der Push-Effect sieht diesen
@@ -154,13 +69,6 @@ export default function App() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
   const [sellerProfileId, setSellerProfileId] = useState<string | null>(initialNav?.saticiId ?? null)
   const [dashboardTab, setDashboardTab] = useState<string | undefined>(initialNav?.panelTab ?? undefined)
-  const [boostedIlanlar, setBoostedIlanlar] = useState<any[]>([])
-  useEffect(() => {
-    fetch('/api/ilanlar/boosted', { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((d) => setBoostedIlanlar(Array.isArray(d) ? d : []))
-      .catch(() => {})
-  }, [])
   const [searchTerm, setSearchTerm] = useState(initialNav?.q ?? '')
   const [selectedCategory, setSelectedCategory] = useState<string | null>(initialNav?.kategori ?? null)
   const [showSellModal, setShowSellModal] = useState(false)
@@ -186,18 +94,12 @@ export default function App() {
   // Vorformulierter Chat-Text aus "Hemen Al" — wird einmalig ins Eingabefeld
   // uebernommen und dann geleert. Kein Checkout, keine Zahlung.
   const [chatVorlage, setChatVorlage] = useState<string | null>(null)
-  const [isGridView, setIsGridView] = useState(true)
+  // Kategori gezgini (Entwurf A): offen + Hauptkategorie, an der er öffnet
+  const [gezgin, setGezgin] = useState<{ id: string | null } | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
 
-  useEffect(() => {
-    localStorage.setItem('kapbeni_listings', JSON.stringify(listings))
-  }, [listings])
-
-  useEffect(() => {
-    localStorage.setItem('kapbeni_chats', JSON.stringify(chats))
-  }, [chats])
 
   useEffect(() => {
     const onScroll = () => {
@@ -208,28 +110,19 @@ export default function App() {
   }, [])
 
   const fetchListings = () => {
+    // Bis zu 48 İlanlar (Grenze der API); Startseite und Keşfet filtern daraus.
+    // Favoriten-Markierung bleibt beim Nachladen erhalten.
     ilanlarApi
-      .getAll()
+      .getAll({ limit: '48' })
       .then((data: any) => {
-        const items = (data && data.ilanlar) || []
-        if (!items.length) return
-        const condMap = DURUM_ETIKET
-        setListings(
-          items.map((item: any, idx: number) => ({
-            id: item.uuid,
-            title: item.baslik,
-            price: Number(item.fiyat) || 0,
-            category: item.kategori_ad || '', categorySlug: item.kategori_slug || '',
-            location: [item.ilce, item.sehir].filter(Boolean).join(', '),
-            date: 'Yeni',
-            image: item.ana_foto || item.foto_url || MOCK_LISTINGS[idx % MOCK_LISTINGS.length].image,
-            description: item.aciklama || '',
-            sellerName: [item.ad, item.soyad].filter(Boolean).join(' ') || 'Satıcı',
-            sellerPhone: item.phone || '',
-            isFavorite: false,
-            condition: condMap[item.durum] || '',
-          })),
-        )
+        const items: any[] = (data && data.ilanlar) || []
+        setListings((prev) => {
+          const fav = new Set(prev.filter((l) => l.isFavorite).map((l) => l.id))
+          return items.map((item) => {
+            const l = ilanZuListing(item)
+            return fav.has(l.id) ? { ...l, isFavorite: true } : l
+          })
+        })
       })
       .catch(() => {})
   }
@@ -679,6 +572,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  // Kategorie öffnen (#/kategori/<slug>) — aus Gezgin, Hero und Startseite
+  const kategoriSec = (slug: string) => {
+    setSearchTerm('')
+    setSelectedCategory(slug)
+    setActiveTab('discover')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   // "Hemen Al" ist ein Kontakt-Shortcut, kein Kaufvorgang: die Route legt die
   // Konversation an oder liefert die bestehende zurueck (idempotent), danach
   // springen wir in den Chat und schlagen den Text vor.
@@ -708,32 +609,6 @@ export default function App() {
     navAnwenden(ziel)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-
-  const filteredListings = useMemo(() => {
-    let result = [...listings]
-    if (searchTerm.trim()) {
-      const lower = searchTerm.toLowerCase()
-      result = result.filter(
-        (l) =>
-          l.title.toLowerCase().includes(lower) ||
-          l.category.toLowerCase().includes(lower),
-      )
-    }
-    if (selectedCategory) {
-      result = result.filter((l) => l.category === selectedCategory)
-    }
-    return result
-  }, [listings, searchTerm, selectedCategory])
-
-  // Boosted nach Typ splitten (wie Live-Bundle): büyük/super → blauer Slider, Rest → türkiser Slider
-  const boostedBuyuk = useMemo(
-    () => boostedIlanlar.filter((z: any) => z.boost_type === 'buyuk_ilan' || z.boost_type === 'super'),
-    [boostedIlanlar]
-  )
-  const boostedKucuk = useMemo(
-    () => boostedIlanlar.filter((z: any) => z.boost_type !== 'buyuk_ilan' && z.boost_type !== 'super'),
-    [boostedIlanlar]
-  )
 
   const favoriteListings = useMemo(() => listings.filter((l) => l.isFavorite), [listings])
 
@@ -766,7 +641,7 @@ export default function App() {
       )
     }
     return (
-      <div className="min-h-screen bg-[#f8f9fa] flex flex-col">
+      <div className="min-h-screen bg-kb-bg flex flex-col">
         <StagingBanner />
         <Navbar
           activeTab={activeTab}
@@ -782,6 +657,7 @@ export default function App() {
           bildirimSayisi={bildirimOzet.bildirim}
           onBildirimDegisti={bildirimOzet.yenile}
           onBildirimGit={(l) => { window.location.hash = ''; bildirimGit(l) }}
+          onSelectIlan={(l) => { window.location.hash = ''; selectProduct(l) }}
         />
         <main className="flex-grow">{legalInhalt}</main>
         <Footer />
@@ -823,7 +699,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa] flex flex-col pb-16 md:pb-0">
+    <div className="min-h-screen bg-kb-bg flex flex-col pb-[76px] min-[900px]:pb-0">
       <StagingBanner />
       <Navbar
         activeTab={activeTab}
@@ -842,20 +718,16 @@ export default function App() {
         bildirimSayisi={bildirimOzet.bildirim}
         onBildirimDegisti={bildirimOzet.yenile}
         onBildirimGit={bildirimGit}
+        onSelectIlan={selectProduct}
       />
 
-      {/* Category Navigation Bar — sticky below navbar */}
+      {/* Kategorie-Leiste (Entwurf A) auf Startseite und Keşfet */}
       {activeTab === 'home' || activeTab === 'discover' ? (
-        <CategoryNav
-          selectedCategory={selectedCategory}
-          onSelectCategory={(catId) => {
-            setSelectedCategory(catId)
-            if (catId) setActiveTab('discover')
-          }}
-        />
+        <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} />
       ) : null}
 
-      <main className="max-w-7xl mx-auto px-4 w-full flex-grow">
+      {/* Startseite läuft volle Breite mit eigenem .kb-wrap; die übrigen Ansichten wie bisher */}
+      <main className={activeTab === 'home' ? 'w-full flex-grow' : 'max-w-7xl mx-auto px-4 w-full flex-grow'}>
         <AnimatePresence mode="wait">
           {activeTab === 'home' && (
             <motion.div
@@ -863,127 +735,17 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="space-y-8 pb-12"
             >
-              <HeroSlider
-                onOpenSellModal={openSell}
-                onExplore={() => {
-                  setActiveTab('discover')
-                  window.scrollTo({ top: 500, behavior: 'smooth' })
-                }}
+              <Anasayfa
+                listings={listings}
+                onSelectProduct={selectProduct}
+                onToggleFavorite={toggleFavorite}
+                onOpenSell={openSell}
+                onGezgin={(id) => setGezgin({ id })}
+                onKategori={kategoriSec}
+                onKesfet={() => { setSelectedCategory(null); setActiveTab('discover'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                onPaketler={() => setShowPackages(true)}
               />
-              {boostedIlanlar.length > 0 && (
-                <section>
-                  <h2 className="text-xl font-bold text-gray-900 tracking-tight mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                    <i className="ti ti-star-filled" style={{ color: '#e53935', marginRight: 6 }} />Öne Çıkan İlanlar
-                  </h2>
-                  <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 8 }} className="hide-scrollbar">
-                    {boostedIlanlar.map((b: any) => (
-                      <div
-                        key={b.id}
-                        onClick={() => selectProduct({ id: String(b.uuid || b.id), title: b.baslik, price: Number(b.fiyat) || 0, category: '', location: b.sehir || '', date: 'Yeni', image: b.ana_foto || 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=600&q=70', description: '', sellerName: b.satici_ad || '', sellerPhone: '', isFavorite: false, condition: 'İkinci El' })}
-                        style={{ flexShrink: 0, width: b.boost_type === 'buyuk_ilan' ? 240 : 190, borderRadius: 12, overflow: 'hidden', cursor: 'pointer', border: '2px solid #e53935', background: '#fff', boxShadow: '0 2px 10px rgba(229,57,53,0.12)' }}
-                      >
-                        <div style={{ height: 130, background: '#f5f5f5', overflow: 'hidden' }}>
-                          {b.ana_foto
-                            ? <IlanResim url={b.ana_foto} alt={b.baslik} sizes="240px" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="ti ti-photo" style={{ fontSize: '2rem', color: '#ccc' }} /></div>}
-                        </div>
-                        <div style={{ padding: 10 }}>
-                          <p style={{ margin: '0 0 4px', fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#1a2e4a', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{b.baslik}</p>
-                          <p style={{ margin: '0 0 4px', color: '#e53935', fontWeight: 700, fontSize: '0.95rem' }}>{b.fiyat ? `${Number(b.fiyat).toLocaleString('tr-TR')} TL` : 'Fiyat sorulur'}</p>
-                          {b.sehir && <p style={{ margin: 0, color: '#888', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: 3 }}><i className="ti ti-map-pin" style={{ fontSize: '0.7rem' }} />{b.sehir}</p>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-              <TrendKategoriler
-                selectedCategory={selectedCategory}
-                onSelectCategory={(cat) => {
-                  setSelectedCategory(cat)
-                  setActiveTab('discover')
-                }}
-                onViewAllCategories={() => {
-                  setSelectedCategory(null)
-                  setActiveTab('discover')
-                }}
-              />
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-gray-900 tracking-tight">
-                    Öne Çıkan İlanlar
-                  </h2>
-                  <div className="flex gap-2 bg-white p-1 rounded-xl border border-gray-100 shadow-2xs">
-                    <button
-                      onClick={() => setIsGridView(true)}
-                      className={`p-2 rounded-lg transition-all cursor-pointer ${isGridView ? 'bg-primary text-white shadow-2xs' : 'text-gray-400 hover:text-gray-600'}`}
-                      title="Kılavuz Görünümü"
-                    >
-                      <Grid3X3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setIsGridView(false)}
-                      className={`p-2 rounded-lg transition-all cursor-pointer ${isGridView ? 'text-gray-400 hover:text-gray-600' : 'bg-primary text-white shadow-2xs'}`}
-                      title="Liste Görünümü"
-                    >
-                      <List className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <BoostedSuperSlider
-                  listings={filteredListings}
-                  rawBoosted={boostedBuyuk}
-                  isGridView={isGridView}
-                  onSelect={selectProduct}
-                  onToggleFavorite={toggleFavorite}
-                />
-                <OneCikanMiniSlider
-                  listings={filteredListings}
-                  rawBoosted={boostedKucuk}
-                  onSelect={selectProduct}
-                  onToggleFavorite={toggleFavorite}
-                />
-              </section>
-
-
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-gray-900 tracking-tight">Son İlanlar</h2>
-                  <button
-                    onClick={() => setActiveTab('discover')}
-                    className="flex items-center gap-1 text-sm font-semibold text-primary hover:opacity-80 transition-opacity"
-                  >
-                    Tümünü Gör <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-                {listings.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {listings.slice(0, 8).map((listing) => (
-                      <ProductCard
-                        key={listing.id}
-                        listing={listing}
-                        isGridView={true}
-                        onSelect={() => selectProduct(listing)}
-                        onToggleFavorite={toggleFavorite}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <FeatureKacheln />
-
-              <DestekSection
-                onOpen={(tab) => {
-                  if (isLoggedIn) { setDestekTab(tab); setDestekOpen(true) }
-                  else setShowAuthModal(true)
-                }}
-              />
-
-              <Reviews />
             </motion.div>
           )}
 
@@ -1231,12 +993,20 @@ export default function App() {
       )}
       {showPackages && <PackagesModal onClose={() => setShowPackages(false)} />}
 
+      {gezgin && (
+        <KategoriGezgini
+          startId={gezgin.id}
+          onKapat={() => setGezgin(null)}
+          onSec={kategoriSec}
+        />
+      )}
+
       <Chatbot />
 
       {showBackToTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-20 right-6 md:bottom-8 md:right-8 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 z-30 cursor-pointer"
+          className="fixed bottom-[156px] right-4 md:bottom-24 md:right-6 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 z-30 cursor-pointer"
         >
           <ChevronUp className="h-5 w-5" />
         </button>

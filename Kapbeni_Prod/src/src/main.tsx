@@ -3,6 +3,8 @@ import { startNachOverlayBereinigung } from './lib/geriTusu'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+// Design-Grundlage Entwurf A (UI A Stufe 1) — nach Tailwind laden, damit Preflight die kb-Klassen nicht überschreibt
+import './styles/kb.css'
 import { AuthProvider } from './context/AuthContext'
 import App from './App'
 // Cookie-Banner liegt ausserhalb von App: erscheint auf jeder Ansicht, auch auf Rechtsseiten

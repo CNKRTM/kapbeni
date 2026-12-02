@@ -244,6 +244,30 @@ export interface Listing {
   sellerPhone: string
   isFavorite: boolean
   condition: string
+  /** Zustandscode (sifir | yeni_gibi | …) — für Filter wie „Sıfır“ (UI A Stufe 1) */
+  durumKod?: string
+  /** Anlagezeit als ISO-Text — Sortierung „Taze ilanlar“ (UI A Stufe 1) */
+  createdAt?: string
+}
+
+/** Anlagezeit aus der API (ISO-Text oder Millisekunden aus Meilisearch) → ISO-Text. */
+function zeitIso(v: unknown): string | undefined {
+  if (v == null || v === '') return undefined
+  const d = new Date(typeof v === 'number' || /^\d+$/.test(String(v)) ? Number(v) : String(v))
+  return isNaN(d.getTime()) ? undefined : d.toISOString()
+}
+
+/** Relative Zeit auf Türkisch: „Bugün“, „Dün“, „3 gün önce“, „2 hafta önce“, sonst Datum. */
+export function zamanOnce(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  const gun = Math.floor((Date.now() - d.getTime()) / 86400000)
+  if (gun <= 0) return 'Bugün'
+  if (gun === 1) return 'Dün'
+  if (gun < 7) return `${gun} gün önce`
+  if (gun < 30) return `${Math.floor(gun / 7)} hafta önce`
+  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /**
@@ -275,21 +299,26 @@ export const DURUM_KISA: Record<string, string> = {
  * API-Antworten Karten bauen (Detail-Direktaufruf, "Benzer Ilanlar"). Zwei
  * Kopien waeren zwei Orte, an denen ein neues Feld vergessen werden kann.
  */
-export const ilanZuListing = (d: any): Listing => ({
+export const ilanZuListing = (d: any): Listing => {
+  const createdAt = zeitIso(d.created_at)
+  return {
   id: String(d.uuid || d.id),
   title: d.baslik || '',
   price: Number(d.fiyat) || 0,
   category: d.kategori_ad || '',
   categorySlug: d.kategori_slug || '',
   location: [d.ilce, d.sehir].filter(Boolean).join(', '),
-  date: 'Yeni',
+  date: zamanOnce(createdAt),
   image: d.ana_foto || d.foto_url || (d.fotograflar && d.fotograflar[0]?.url) || '',
   description: d.aciklama || '',
   sellerName: [d.ad, d.soyad].filter(Boolean).join(' ') || 'Satıcı',
   sellerPhone: d.phone || '',
   isFavorite: false,
   condition: DURUM_ETIKET[d.durum] || '',
-})
+  durumKod: d.durum || '',
+  createdAt,
+  }
+}
 
 export interface Chat {
   id: string

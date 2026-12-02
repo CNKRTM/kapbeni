@@ -24,13 +24,25 @@ export interface SubCategory {
   adet: number      // aktive Inserate inkl. Unterkategorien
 }
 
+/** Ebene 2 mit ihren Ebene-3-Kindern — Grundlage für den Kategori gezgini (UI A Stufe 1). */
+export interface KategoriGrubu {
+  id: string
+  dbId: number
+  label: string
+  adet: number
+  sub: SubCategory[]   // nur Ebene 3
+}
+
 export interface Category {
   id: string        // DB-Slug
   dbId: number      // numerische kategoriler.id
   label: string
-  icon: string      // Tabler-Klasse (ti-*)
+  icon: string      // Tabler-Klasse (ti-*) oder — bei unbekanntem Slug — das Emoji aus der DB
   adet: number
   sub: SubCategory[]
+  gruppen: KategoriGrubu[]
+  /** „Yeni“-Etikett. Kommt aus der API (Feld `yeni`), sobald es dort existiert; fehlt es, false. */
+  yeni: boolean
 }
 
 // Die DB führt für Hauptkategorien nur Emojis. Die gewohnten Tabler-Icons
@@ -52,11 +64,26 @@ const TABLER_ICON: Record<string, string> = {
   'yapi-market-bahce': 'ti-hammer',
   'pet-shop': 'ti-paw',
   'antika': 'ti-building-arch',
+  // Neue Hauptkategorien (Burak 02.12.2026), legt der DB-Agent an
+  'emlak': 'ti-home',
+  'kiralama': 'ti-key',
+  'fabrika-satisi': 'ti-building-factory-2',
 }
+
+/** Kategorie-Fotos für Trend Kategoriler / Gezgin (public/kategori/<slug>.jpg).
+ *  Nur Kategorien mit passendem Foto stehen hier; die übrigen zeigen ihr Icon. */
+export const KATEGORI_FOTO: Record<string, string> = Object.fromEntries(
+  ['araba', 'emlak', 'telefon', 'elektronik', 'ev-yasam', 'giyim-aksesuar', 'anne-bebek-oyuncak',
+    'hobi-kitap-muzik', 'ofis-kirtasiye', 'spor-outdoor', 'diger-araclar', 'yapi-market-bahce']
+    .map((s) => [s, `/kategori/${s}.jpg`]),
+)
 
 interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number }
 interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[] }
-interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[] }
+interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; yeni?: boolean | number | string | null }
+
+/** `yeni` robust lesen: true/1/'1'/'true' = ja, alles andere (auch fehlend) = nein. */
+const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true' || v === 't'
 
 // API-Baum → die Form, die Navigation, Dropdown, Sidebar und Mega-Menü erwarten.
 // Ebene 2 wird selbst zum Eintrag UND zur Gruppenüberschrift ihrer Ebene-3-Kinder;
@@ -66,12 +93,18 @@ export function adapt(api: ApiAna[]): Category[] {
     id: a.slug,
     dbId: a.id,
     label: a.ad,
-    icon: TABLER_ICON[a.slug] || a.icon || 'ti-package',
+    // Liefert die DB schon eine Tabler-Klasse (neue Kategorien), gilt sie; sonst die Zuordnung oben
+    icon: (a.icon && a.icon.startsWith('ti-') ? a.icon : TABLER_ICON[a.slug]) || a.icon || 'ti-package',
     adet: a.adet ?? 0,
     sub: (a.altKategoriler || []).flatMap(al => [
       { id: al.slug, dbId: al.id, label: al.ad, group: al.ad, adet: al.adet ?? 0 },
       ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: d.ad, group: al.ad, adet: d.adet ?? 0 })),
     ]),
+    gruppen: (a.altKategoriler || []).map(al => ({
+      id: al.slug, dbId: al.id, label: al.ad, adet: al.adet ?? 0,
+      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: d.ad, group: al.ad, adet: d.adet ?? 0 })),
+    })),
+    yeni: istYeni(a.yeni),
   }))
 }
 
@@ -128,4 +161,23 @@ export function dbIdVonSlug(kats: Category[], slug: string | null): number | nul
     if (s) return s.dbId
   }
   return null
+}
+
+/** Hauptkategorie zu einem beliebigen Slug (Ebene 1, 2 oder 3). */
+export function hauptKategorie(kats: Category[], slug: string | null | undefined): Category | null {
+  if (!slug) return null
+  for (const k of kats) {
+    if (k.id === slug || k.sub.some(x => x.id === slug)) return k
+  }
+  return null
+}
+
+/** Anzeigename zu einem Slug (Ebene 1–3), sonst der Slug selbst. */
+export function kategoriAdi(kats: Category[], slug: string): string {
+  for (const k of kats) {
+    if (k.id === slug) return k.label
+    const s = k.sub.find(x => x.id === slug)
+    if (s) return s.label
+  }
+  return slug
 }

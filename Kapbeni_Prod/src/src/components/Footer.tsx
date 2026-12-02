@@ -1,9 +1,10 @@
-// Footer.tsx — 1:1 nach Live-Bundle (index-B_ZskGvg.js)
+// Footer.tsx — UI A Stufe 1 (02.12.2026): Optik nach Entwurf A (.kb-ft, hell), Inhalte und
+// Links wie vorher; „Güvenli Alışveriş“ entfernt (Kap Beni ist nur Plattform, Burak 02.12.2026).
 // Spalten: Logo | Kurumsal | Yasal | Paketler (Buttons → PaketModal) | Yardım | İletişim
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
 import { useState } from 'react'
-import { ChevronDown, X, Gift, Bookmark, Sparkles, Building2, Zap, Crown } from 'lucide-react'
+import { X, Gift, Bookmark, Sparkles, Building2, Zap, Crown } from 'lucide-react'
 import { SIRKET, tamAdres } from '../data/sirket'
 import { useGeriKapat } from '../lib/geriTusu'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
@@ -29,7 +30,6 @@ const YASAL_LINKS = [
 
 const YARDIM_LINKS = [
   { label: 'Nasıl Çalışır?', href: '/#/nasil-calisir' },
-  { label: 'Güvenli Alışveriş', href: '/#/guvenli-alisveris' },
   { label: 'İlan Verme Kuralları', href: '/#/ilan-verme-kurallari' },
   { label: 'Yasaklı Ürünler', href: '/#/yasakli-urunler' },
 ]
@@ -137,172 +137,116 @@ export default function Footer() {
   const [contactOpen, setContactOpen] = useState(false)
   const [activePaket, setActivePaket] = useState<Paket | null>(null)
 
+  const linkListe = (liste: { label: string; href: string }[]) => (
+    <ul>
+      {liste.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
+    </ul>
+  )
+  const paketListe = (liste: Paket[]) => (
+    <ul>
+      {liste.map((p) => (
+        <li key={p.title}>
+          <button type="button" onClick={() => setActivePaket(p)}>{p.title}</button>
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
     <>
       {activePaket && <PaketModal paket={activePaket} onClose={() => setActivePaket(null)} />}
-      <footer className="bg-gray-900 text-gray-300 mt-16">
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8">
-
-            {/* Logo + tagline */}
-            <div className="col-span-2 md:col-span-3 lg:col-span-1">
-              <img src="/logo-footer.png" alt="Kap Beni" className="h-[108px] w-auto object-contain mb-4" />
-              <p className="text-sm text-gray-400 leading-relaxed">
-                Türkiye'nin güvenilir ikinci el alışveriş platformu. Beğen, kap, senin olsun.
-              </p>
+      <footer className="kb-ft">
+        <div className="kb-wrap">
+          <div className="cols">
+            <div className="brand">
+              <img src="/logo-navbar.png" alt="Kap Beni" />
+              <p>Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.</p>
+              {/* Betreiber: Compendus */}
+              <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1.5" title={SIRKET.unvan}>
+                <span className="text-xs text-kb-mute">{SIRKET.marka} bir Compendus ürünüdür</span>
+                <img src="/compendus-logo.webp" alt="Compendus" className="h-7 w-auto object-contain self-start" />
+              </a>
             </div>
 
-            {/* Kurumsal */}
             <div>
-              <h3 className="text-white font-semibold mb-4">Kurumsal</h3>
-              <ul className="space-y-2 text-sm">
-                {KURUMSAL_LINKS.map((l) => (
-                  <li key={l.href}>
-                    <a href={l.href} className="hover:text-white transition-colors">{l.label}</a>
-                  </li>
-                ))}
-              </ul>
+              <h5>Kurumsal</h5>
+              {linkListe(KURUMSAL_LINKS)}
             </div>
 
-            {/* Yasal */}
             <div>
-              <h3 className="text-white font-semibold mb-4">Yasal</h3>
-              <ul className="space-y-2 text-sm">
-                {YASAL_LINKS.map((l) => (
-                  <li key={l.href}>
-                    <a href={l.href} className="hover:text-white transition-colors">{l.label}</a>
-                  </li>
-                ))}
-              </ul>
+              <h5>Yasal</h5>
+              {linkListe(YASAL_LINKS)}
             </div>
 
-            {/* Paketler */}
             <div>
-              <h3 className="text-white font-semibold mb-4">Paketler</h3>
-              <p className="text-xs text-gray-500 mb-2 font-medium uppercase tracking-wide">Bireysel</p>
-              <ul className="space-y-1.5 text-sm mb-3">
-                {PAKETLER_BIREYSEL.map((p) => (
-                  <li key={p.title}>
-                    <button
-                      type="button"
-                      onClick={() => setActivePaket(p)}
-                      className="hover:text-white transition-colors text-left flex items-center gap-2 group"
-                    >
-                      <span className="opacity-50 group-hover:opacity-90 transition-opacity" style={{ color: '#fff', display: 'flex' }}>{p.icon}</span>
-                      {p.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-gray-500 mb-2 font-medium uppercase tracking-wide">Kurumsal</p>
-              <ul className="space-y-1.5 text-sm">
-                {PAKETLER_KURUMSAL.map((p) => (
-                  <li key={p.title}>
-                    <button
-                      type="button"
-                      onClick={() => setActivePaket(p)}
-                      className="hover:text-white transition-colors text-left flex items-center gap-2 group"
-                    >
-                      <span className="opacity-50 group-hover:opacity-90 transition-opacity" style={{ color: '#fff', display: 'flex' }}>{p.icon}</span>
-                      {p.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <h5>Paketler</h5>
+              <p className="lab">Bireysel</p>
+              {paketListe(PAKETLER_BIREYSEL)}
+              <p className="lab">Kurumsal</p>
+              {paketListe(PAKETLER_KURUMSAL)}
             </div>
 
-            {/* Yardım */}
             <div>
-              <h3 className="text-white font-semibold mb-4">Yardım</h3>
-              <ul className="space-y-2 text-sm">
-                {YARDIM_LINKS.map((l) => (
-                  <li key={l.href}>
-                    <a href={l.href} className="hover:text-white transition-colors">{l.label}</a>
-                  </li>
-                ))}
-                <li>
-                  <button type="button" onClick={cerezTercihleriniAc} className="hover:text-white transition-colors text-left">
-                    Çerez Tercihleri
-                  </button>
-                </li>
-                <li><a href={`mailto:${SIRKET.destekEposta}`} className="hover:text-white transition-colors">{SIRKET.destekEposta}</a></li>
-                <li><a href={SIRKET.telefonHref} className="hover:text-white transition-colors">{SIRKET.telefon}</a></li>
+              <h5>Yardım</h5>
+              <ul>
+                {YARDIM_LINKS.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
+                <li><button type="button" onClick={cerezTercihleriniAc}>Çerez Tercihleri</button></li>
+                <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
+                <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
               </ul>
             </div>
 
             {/* İletişim + ETBİS */}
-            <div className="col-span-2 md:col-span-1">
-              <h3 className="text-white font-semibold mb-4">İletişim</h3>
-              <button
-                type="button"
-                onClick={() => setContactOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition-colors"
-              >
-                İletişim Bilgileri
-                <ChevronDown size={14} className={`transition-transform ${contactOpen ? 'rotate-180' : ''}`} />
-              </button>
+            <div>
+              <h5>İletişim</h5>
+              <ul>
+                <li>
+                  <button type="button" onClick={() => setContactOpen((v) => !v)} aria-expanded={contactOpen}>
+                    İletişim Bilgileri
+                    <i className={`ti ti-chevron-down transition-transform ${contactOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                </li>
+              </ul>
               {contactOpen && (
-                <address className="not-italic text-sm space-y-1 text-gray-400 mt-3">
-                  <p className="text-gray-300 font-medium">{SIRKET.unvan}</p>
+                <address className="not-italic text-sm space-y-1 text-kb-ink2 mt-2">
+                  <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
                   <p>{tamAdres()}</p>
                   {SIRKET.vkn && <p className="pt-1">VKN: {SIRKET.vkn}</p>}
                   {SIRKET.vergiDairesi && <p>{SIRKET.vergiDairesi}</p>}
                   {SIRKET.mersis && <p>MERSİS: {SIRKET.mersis}</p>}
-                  <p className="pt-1">
-                    <a href={`mailto:${SIRKET.eposta}`} className="hover:text-white">{SIRKET.eposta}</a>
-                  </p>
-                  <p>
-                    <a href={SIRKET.telefonHref} className="hover:text-white">{SIRKET.telefon}</a>
-                  </p>
+                  <p className="pt-1"><a href={`mailto:${SIRKET.eposta}`} className="hover:text-kb-red">{SIRKET.eposta}</a></p>
+                  <p><a href={SIRKET.telefonHref} className="hover:text-kb-red">{SIRKET.telefon}</a></p>
                 </address>
               )}
-              {/* Betreiber: Compendus. Logo auf weissem Feld wie das ETBİS-Siegel,
-                  weil der dunkelblaue Schriftzug auf gray-900 nicht lesbar waere. */}
-              <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex flex-col gap-1.5" title={SIRKET.unvan}>
-                <span className="text-xs text-gray-500">{SIRKET.marka} bir Compendus ürünüdür</span>
-                <span className="bg-white rounded-lg px-3 py-2 inline-flex items-center shadow-sm">
-                  <img src="/compendus-logo.webp" alt="Compendus" className="h-7 w-auto object-contain" />
-                </span>
-              </a>
               {/* ETBİS: Logo/Link erst mit eigener Kayit von kapbeni.com (SIRKET.etbisKayitNo).
                   Bis dahin neutraler Platzhalter, kein fremder QR (Auftragssammlung E). */}
-              {SIRKET.etbisKayitNo ? (
-                <div className="mt-4">
-                <a
-                  href={SIRKET.etbisDogrulamaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="ETBİS - Elektronik Ticaret Bilgi Sistemi"
-                  className="inline-flex flex-col items-center gap-1.5"
-                >
-                  <span className="bg-white rounded-lg px-3 py-2 inline-flex items-center justify-center shadow-sm">
+              <div className="mt-3">
+                {SIRKET.etbisKayitNo ? (
+                  <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" title="ETBİS - Elektronik Ticaret Bilgi Sistemi" className="inline-flex flex-col items-center gap-1.5">
                     <img src="/etbis-logo.png" alt="ETBİS Kayıtlı" className="h-14 w-auto object-contain" />
-                  </span>
-                  <span className="text-xs font-medium text-gray-300">ETBİS'e Kayıtlıdır.</span>
-                </a>
+                    <span className="text-xs font-medium text-kb-ink2">ETBİS'e Kayıtlıdır.</span>
+                  </a>
+                ) : (
+                  <a href="/#/kunye" className="kutu">
+                    <i className="ti ti-clock" />
+                    ETBİS kaydı yapılıyor
+                  </a>
+                )}
               </div>
-              ) : (
-                <a href="/#/kunye" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gray-700 px-3 py-2 text-xs text-gray-400 hover:text-white transition-colors">
-                  <i className="ti ti-clock" />
-                  ETBİS kaydı yapılıyor
-                </a>
-              )}
             </div>
           </div>
 
-          {/* Bottom bar */}
-          <div className="border-t border-gray-800 mt-10 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-500">
-            {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts).
-                Gleiche Zeile, gleiche Groesse, gleiche Farbe wie der Rest der Fusszeile. */}
-            <p>
+          <div className="bot">
+            {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
+            <span>
               © {new Date().getFullYear()} {SIRKET.marka} – {SIRKET.unvan}. Tüm hakları saklıdır.
-              <span className="text-gray-600 ml-2">v{__APP_VERSION__}</span>
-            </p>
-            <p>
-              Faaliyet Kodu: {SIRKET.naceKodu} – {SIRKET.naceAciklama} |{' '}
-              <a href="/#/kvkk" className="hover:text-gray-300 transition-colors">KVKK</a> |{' '}
-              <a href="/#/kunye" className="hover:text-gray-300 transition-colors">Künye</a>
-            </p>
+              <span className="ml-2">v{__APP_VERSION__}</span>
+            </span>
+            <span>
+              Faaliyet Kodu: {SIRKET.naceKodu} – {SIRKET.naceAciklama} ·{' '}
+              <a href="/#/kvkk">KVKK</a> ·{' '}
+              <a href="/#/kunye">Künye</a>
+            </span>
           </div>
         </div>
       </footer>

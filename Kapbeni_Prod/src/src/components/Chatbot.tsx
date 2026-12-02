@@ -149,8 +149,8 @@ export default function Chatbot() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label="KapBeni Bot"
-        className="fixed bottom-6 right-6 w-14 h-14 bg-primary text-white rounded-full shadow-lg flex items-center justify-center z-[70] hover:scale-105 active:scale-95 transition-transform"
-        style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
+        className="fixed right-4 min-[900px]:right-6 bottom-[calc(88px+env(safe-area-inset-bottom))] min-[900px]:bottom-6 w-12 h-12 min-[900px]:w-14 min-[900px]:h-14 bg-primary text-white rounded-full shadow-kb2 flex items-center justify-center z-[44] hover:scale-105 active:scale-95 transition-transform"
+        /* UI A Stufe 1: am Handy über der unteren Leiste (vorher deckte der Knopf sie ab) */
       >
         {open ? <X className="w-6 h-6" /> : <Mail className="w-6 h-6" />}
       </button>
@@ -166,9 +166,9 @@ export default function Chatbot() {
               transition={{ type: 'tween', duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
               className="fixed right-4 sm:right-6 z-[70] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-gray-100"
               style={{
-                bottom: 'calc(5.5rem + env(safe-area-inset-bottom))',
+                bottom: window.innerWidth < 900 ? 'calc(148px + env(safe-area-inset-bottom))' : 'calc(5.5rem + env(safe-area-inset-bottom))',
                 width: 'min(360px, calc(100vw - 2rem))',
-                height: 'min(540px, calc(100vh - 10rem))',
+                height: window.innerWidth < 900 ? 'min(540px, calc(100vh - 220px))' : 'min(540px, calc(100vh - 10rem))',
               }}
             >
               {/* Header */}

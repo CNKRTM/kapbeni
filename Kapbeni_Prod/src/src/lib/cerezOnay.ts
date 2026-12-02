@@ -79,7 +79,7 @@ export const CEREZ_METIN = {
       baslik: 'Zorunlu çerezler',
       aciklama:
         'Oturum açmanız, oturumunuzun güvenle sürdürülmesi, ilan verme ve mesajlaşma gibi temel işlevler ile çerez tercihinizin hatırlanması için gereklidir. Bu çerezler olmadan site çalışmaz; bu nedenle kapatılamaz.',
-      araclar: ['sg_token', 'kapbeni_cookie_consent', 'kapbeni_listings', 'kapbeni_chats'],
+      araclar: ['sg_token', 'kapbeni_cookie_consent'],
     },
     analitik: {
       baslik: 'Analiz çerezleri',
