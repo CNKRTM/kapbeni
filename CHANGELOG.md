@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.55.2 — 2026-12-02
+
+E2E 1: Suche ohne Präfix-Synonyme ev/oto, Şikayet nur angemeldet, Fehlermeldungen im Fenster statt alert()
+
 ## 1.55.1 — 2026-12-02
 
 E2E 1: Login-Fehlermeldung statt Unauthorized, Firmenname im Chat bei Kurumsal, E2E-Skript e2e1_kunde.js

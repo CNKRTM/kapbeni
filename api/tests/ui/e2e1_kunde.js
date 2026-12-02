@@ -599,6 +599,8 @@ const SCHRITTE = {
       const wer = vp.mobil ? 'k1' : 'elif';
       const { ctx, page } = await kontext(vp, wer);
       for (const s of seiten) {
+        // Pause: alle Testbrowser teilen sich eine IP (Limit /api 120/min, /auth/ben 60/min)
+        await page.waitForTimeout(4000);
         await oeffne(page, `${BASIS}/#/${s}`, 2200);
         const t = await textAus(page, 6000);
         const ok = !/yüklenemedi|giriş yapın|Bir hata oluştu/i.test(t) && !await ueberlauf(page);

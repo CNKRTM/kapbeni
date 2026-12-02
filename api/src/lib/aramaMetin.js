@@ -23,8 +23,10 @@ function falten(s) {
 // Gegenseitige Gruppen: jedes Wort einer Gruppe findet die anderen.
 const GRUPPEN = [
   ['telefon', 'cep telefonu', 'akilli telefon'],
-  ['araba', 'otomobil', 'arac', 'oto'],
-  ['daire', 'ev', 'konut'],
+  // E2E 1: kurze Wörter wie 'oto'/'ev' wirken in Meili als Präfix („otomatik“, „Ev & Yaşam“) und brachten
+  // fremde Treffer („daire“ → Airfryer, Taşınma kolisi). Deshalb nur noch einseitig bzw. gar nicht.
+  ['araba', 'otomobil', 'arac'],
+  ['daire', 'konut'],
   ['kiralik', 'kira', 'kiralama'],
   ['satilik', 'satis'],
   ['laptop', 'notebook', 'dizustu'],
@@ -46,6 +48,7 @@ const GRUPPEN = [
 const EINSEITIG = {
   ifon: ['iphone'], ifone: ['iphone'], ayfon: ['iphone'], aifon: ['iphone'],
   samsun: ['samsung'], ipad: ['tablet'],
+  oto: ['araba', 'otomobil'],
 }
 
 function synonymeBauen() {

@@ -86,13 +86,18 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const [teklifGecmisi, setTeklifGecmisi] = useState<any[]>([])
   const [showReport, setShowReport] = useState(false)
   // Teklif- und Şikayet-Fenster mit eigenem History-Eintrag (Zurück schließt, K)
-  const teklifZu = useGeriKapat(teklifModal, () => setTeklifModal(false), { escape: true })
-  const reportZu = useGeriKapat(showReport, () => setShowReport(false), { escape: true })
+  const teklifZu = useGeriKapat(teklifModal, () => { setTeklifModal(false); setTeklifHata('') }, { escape: true })
+  const reportZu = useGeriKapat(showReport, () => { setShowReport(false); setReportHata('') }, { escape: true })
   const teklifRef = useRef<HTMLDivElement>(null)
   const reportRef = useRef<HTMLDivElement>(null)
   const [reportType, setReportType] = useState('')
   const [reportDesc, setReportDesc] = useState('')
   const [reportSent, setReportSent] = useState(false)
+  const [reportHata, setReportHata] = useState('')
+  // E2E 1: Meldungen im Fenster statt alert() (Teklif im Sheet, Takip/Sil als Hinweis unten)
+  const [teklifHata, setTeklifHata] = useState('')
+  const [islemHata, setIslemHata] = useState('')
+  useEffect(() => { if (!islemHata) return; const t = setTimeout(() => setIslemHata(''), 5000); return () => clearTimeout(t) }, [islemHata])
   // Galerie: Fotos und optionales Video kommen aus derselben Detail-Antwort,
   // die weiter unten ohnehin geholt wird — keine zusaetzliche Anfrage.
   // poster/isleniyor/hata: Medya Motoru (v1.28) — Video wird asynchron umgerechnet.
@@ -272,8 +277,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       const d = await ve.post<{ takip: boolean }>(`/ilanlar/${ilanNumId}/takip`)
       setTakip(!!d.takip)
       setTakipSayisi((p) => (d.takip ? p + 1 : Math.max(0, p - 1)))
-    } catch {
-      alert('İşlem tamamlanamadı. Lütfen tekrar deneyin.')
+    } catch (err: any) {
+      setIslemHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'İşlem tamamlanamadı. Lütfen tekrar deneyin.')
     }
   }
 
@@ -287,6 +292,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // overnight6 Phase 3c: Teklif gönder (echtes Backend erwartet ilan_uuid = listing.id, Token-Auth über ve)
   const handleTeklifGonder = async () => {
     if (!teklifFiyat || parseFloat(teklifFiyat) <= 0) return
+    setTeklifHata('')
     try {
       await ve.post('/teklifler', {
         ilan_uuid: listing.id,
@@ -296,8 +302,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       setTeklifGonderildi(true)
       teklifGecmisiYukle()
       setTimeout(() => { teklifZu(); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('') }, 1800)
-    } catch {
-      alert('Teklif gönderilemedi. Lütfen tekrar deneyin.')
+    } catch (err: any) {
+      setTeklifHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'Teklif gönderilemedi. Lütfen tekrar deneyin.')
     }
   }
 
@@ -320,7 +326,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       // Die API schreibt den Grund nach `hata`; der Client liest ihn seit dem
       // Fix in api/index.ts auch aus, statt immer 'Hata oluştu' zu melden.
       setLoeschFrage(false)
-      alert(err?.message === 'Unauthorized'
+      setIslemHata(err?.message === 'Unauthorized'
         ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.'
         : (err?.message || 'İlan silinemedi. Lütfen tekrar deneyin.'))
       setIsDeleting(false)
@@ -335,9 +341,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         sikayet_tipi: reportType,
         aciklama: reportDesc,
       })
-      setReportSent(true)
-    } catch {
-      alert('Şikayet gönderilemedi. Lütfen tekrar deneyin.')
+      setReportSent(true); setReportHata('')
+    } catch (err: any) {
+      // Statt Browser-alert: Meldung im Fenster (z. B. „Bu ilanı zaten şikayet ettiniz“ vom Server)
+      setReportHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'Şikayet gönderilemedi. Lütfen tekrar deneyin.')
     }
   }
 
@@ -559,7 +566,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           </div>
 
           {!isOwner && (
-            <button type="button" className="kb-det-sikayet" onClick={() => setShowReport(true)}>
+            // E2E 1: ohne Anmeldung erst das Anmeldefenster (vorher Formular ausfüllen → Browser-alert „gönderilemedi“)
+            <button type="button" className="kb-det-sikayet" onClick={() => { if (!user) { onStartChat(listing); return } setShowReport(true) }}>
               <i className="ti ti-flag" /> İlanı şikayet et
             </button>
           )}
@@ -611,6 +619,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             </div>
           )}
         </div>,
+        document.body,
+      )}
+
+      {islemHata && createPortal(
+        <div role="alert" className="kb-hs-hata" style={{ position: 'fixed', left: 16, right: 16, bottom: 88, zIndex: 120, maxWidth: 420, margin: '0 auto' }}>{islemHata}</div>,
         document.body,
       )}
 
@@ -669,6 +682,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   placeholder={listing.price ? `ör. ${Math.round(listing.price * 0.9).toLocaleString('tr-TR')}` : 'Tutar gir'} />
                 <label className="kb-det-lbl" htmlFor="teklif-mesaj">Mesaj <span>(isteğe bağlı)</span></label>
                 <textarea id="teklif-mesaj" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder="Kısa bir not ekleyebilirsin…" />
+                {teklifHata && <p role="alert" className="kb-hs-hata">{teklifHata}</p>}
                 <div className="kb-det-mbtn">
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>Vazgeç</button>
                   <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}>Teklifi gönder</button>
@@ -704,6 +718,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   ))}
                 </div>
                 <textarea className="kb-inp kb-ta" rows={3} value={reportDesc} onChange={(e) => setReportDesc(e.target.value)} placeholder="Ek açıklama (isteğe bağlı)…" />
+                {reportHata && <p role="alert" className="kb-hs-hata">{reportHata}</p>}
                 <div className="kb-det-mbtn">
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={reportZu}>Vazgeç</button>
                   <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleReport} disabled={!reportType}>Şikayeti gönder</button>
