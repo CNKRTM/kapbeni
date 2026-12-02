@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.48.1 — 2026-12-02
+
+Stufe D3: Örnek-Etikett im Detail ohne Lücke
+
 ## 1.48.0 — 2026-12-02
 
 Stufe D3: Örnek-İlanlar im Süper-Bereich
