@@ -73,8 +73,12 @@ router.get('/:id/ilanlar', async (req, res) => {
     }
     if (!u.rows[0]) return res.json({ ilanlar: [] })
     const r = await pool.query(
-      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, k.ad AS kategori_ad, k.slug AS kategori_slug,
-              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto
+      // E-Fix #5: test_verisi (Örnek-Abzeichen), pazarlik, Merkmale (Preiseinheit), Foto-Rückfall wie in der Liste
+      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, i.test_verisi, i.pazarlik, i.has_video,
+              (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
+          JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri, k.ad AS kategori_ad, k.slug AS kategori_slug,
+              COALESCE((SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1),
+                       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1)) AS ana_foto
        FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
        WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').oeffentlichSql('i')} ORDER BY i.created_at DESC LIMIT 60`, [u.rows[0].id])
     res.json({ ilanlar: r.rows })

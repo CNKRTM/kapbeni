@@ -75,7 +75,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         <div className="tt" title={title}>{title}</div>
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
         {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{fiyatTuru(listing.pazarlik)}</div>}
-        {ort && <div className="lo"><i className="ti ti-map-pin" />{ort}</div>}
+        {ort && <div className="lo"><i className="ti ti-map-pin" /><span>{ort}</span></div>}
       </div>
     </article>
   )

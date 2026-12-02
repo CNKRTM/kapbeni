@@ -4,7 +4,7 @@ import { Listing, ve, fiyatBirimiEk, fiyatTuru } from '../api'
 import { formatFiyat } from '../components/ProductCard'
 import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
-import BenzerIlanlar from '../components/BenzerIlanlar'
+import BenzerIlanlar, { SaticiDigerIlanlar } from '../components/BenzerIlanlar'
 import PaylasMenu from '../components/PaylasMenu'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
@@ -581,14 +581,14 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             ) : jetzt.art === 'video' ? (
               <video src={jetzt.url} poster={medien.poster || undefined} controls playsInline autoPlay className="max-w-full max-h-full" />
             ) : (
-              <img src={jetzt.url} alt={listing.title} className="max-w-full max-h-full object-contain select-none" referrerPolicy="no-referrer" draggable={false} />
+              <img src={jetzt.url} alt={listing.title} className="w-full h-full object-contain select-none" referrerPolicy="no-referrer" draggable={false} />
             )}
             {stationen.length > 1 && (
               <>
-                <button onClick={() => springe(-1)} aria-label="Önceki" className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                <button onClick={() => springe(-1)} aria-label="Önceki" className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
                   <i className="ti ti-chevron-left" style={{ fontSize: 22 }} />
                 </button>
-                <button onClick={() => springe(1)} aria-label="Sonraki" className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                <button onClick={() => springe(1)} aria-label="Sonraki" className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
                   <i className="ti ti-chevron-right" style={{ fontSize: 22 }} />
                 </button>
               </>
@@ -625,6 +625,12 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         onBestaetigen={handleDelete}
         onAbbrechen={() => setLoeschFrage(false)}
       />
+
+      {/* E-Fix: Reihe mit den übrigen İlanlar des Verkäufers (nicht beim eigenen İlan) */}
+      {onSelectListing && sellerUuid && !isOwner && digerIlan > 0 && (
+        <SaticiDigerIlanlar saticiId={sellerUuid} ausser={listing.id} onSelect={onSelectListing} onToggleFavorite={onToggleFavorite}
+          onAlle={onViewSeller ? () => onViewSeller(sellerUuid) : undefined} />
+      )}
 
       {/* Benzer İlanlar — Auswahl kommt vom Server, siehe components/BenzerIlanlar.tsx */}
       {onSelectListing && onSelectCategory && listing.id && (

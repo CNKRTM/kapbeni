@@ -59,9 +59,10 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
 
   return (
     <div style={{ paddingBlock: '14px 32px' }}>
-      <nav className="kb-crumb" style={{ marginBottom: 10 }}>
-        <button onClick={onBack}><i className="ti ti-arrow-left" /> Geri</button>
-      </nav>
+      {/* E-Fix #22: „Geri“ als Chip wie auf der Detailseite */}
+      <div style={{ marginBottom: 10 }}>
+        <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}><i className="ti ti-chevron-left" /> Geri</button>
+      </div>
 
       <div className="kb-hs-kart">
         <div className="kb-sp-kopf">

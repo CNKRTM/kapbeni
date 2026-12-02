@@ -250,7 +250,8 @@ export default function Dashboard({
       { key: 'genel', label: 'Genel bakış', icon: 'ti-layout-dashboard' },
       { key: 'ilanlarim', label: 'İlanlarım', icon: 'ti-package' },
       { key: 'tekliflerim', label: 'Tekliflerim', icon: 'ti-tag' },
-      { key: 'degerlendirmeler', label: 'Değerlendirmelerim', icon: 'ti-star' },
+      // E-Fix: weiches Trennzeichen (U+00AD), damit die Kachel am Handy an der Silbe umbricht statt mitten im Wort
+      { key: 'degerlendirmeler', label: 'Değerlendir­melerim', icon: 'ti-star' },
       { key: 'aramalar', label: 'Kayıtlı aramalar', icon: 'ti-bookmark' },
       { key: 'paketler', label: 'Kampanyalar & Paketler', icon: 'ti-gift' },
     ] },
@@ -554,23 +555,28 @@ export default function Dashboard({
             <small>{u?.musteri_no || u?.email}</small>
           </div>
         </div>
+        {/* E-Fix: Desktop-Seitenleiste als Kachel-Raster (wie das Handy-Menü) statt langer Textliste */}
         {NAV.map((g) => (
           <div key={g.grup}>
             <div className="kb-hs-grp">{g.grup}</div>
+            <div className="kb-hs-navgrid">
             {g.items.map((it) => (
               <button key={it.key} className={`kb-hs-nav${tab === it.key ? ' on' : ''}`} onClick={() => gehe(it.key)}>
                 <i className={`ti ${it.icon}`} /><span>{it.label}</span>
                 {it.key === 'kimlik' && !tcKayitli && <span className="kb-cnt">!</span>}
               </button>
             ))}
+            </div>
           </div>
         ))}
         <div className="kb-hs-grp">Diğer</div>
+        <div className="kb-hs-navgrid">
         <button className="kb-hs-nav" onClick={onNavigateMessages}><i className="ti ti-message-circle" /><span>Mesajlar</span></button>
         <button className="kb-hs-nav" onClick={() => onNavigateFavorites?.()}><i className="ti ti-heart" /><span>Favoriler</span></button>
         <button className="kb-hs-nav" onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /><span>Ayarlar</span></button>
-        <button className="kb-hs-nav" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /><span>Geri bildirim ver</span></button>
+        <button className="kb-hs-nav" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /><span>Geri bildirim</span></button>
         <button className="kb-hs-nav cik" onClick={() => logout()}><i className="ti ti-logout" /><span>Çıkış</span></button>
+        </div>
       </aside>
 
       <section style={{ minWidth: 0 }}>

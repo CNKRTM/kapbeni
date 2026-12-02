@@ -925,3 +925,54 @@ html:has([aria-modal="true"]){overflow:hidden}
 .kb-msg-not{display:block;font-size:11px;opacity:.8;margin-top:4px}
 .kb-msg-engel{padding:12px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2);text-align:center}
 .kb-msg-ch .kb-yeniuye{flex:none}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Stufe E-Fix (02.12.2026) – Befunde aus dem Review 09-e-review.md
+   ════════════════════════════════════════════════════════════════════════════ */
+/* #1 Hesabım-Karte am Handy: schmale Karte (2 Spalten bei 375 px) → „…“ wandert oben rechts aufs Bild
+   (dort ist kein Favoriten-Herz), Düzenle/Satıldı stehen als Icon über dem Text und werden nie abgeschnitten */
+.kb-hs-ilan{container-type:inline-size}
+@container (max-width:260px){
+ .kb-hs-ilan .alt>button{flex-direction:column;gap:2px;min-height:50px;padding:4px;font-size:11.5px;line-height:1.15;white-space:normal;text-overflow:clip}
+ .kb-hs-ilan .alt>button i{font-size:17px}
+ .kb-hs-ilan .mehr{position:absolute;top:8px;right:8px;z-index:4}
+ .kb-hs-ilan .mehr summary{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:var(--kb-shadow-sm)}
+ .kb-hs-ilan .mehr[open] summary{box-shadow:inset 0 0 0 1.5px var(--ink),var(--kb-shadow-sm)}
+ .kb-hs-ilan .mehr .menu{top:calc(100% + 6px);bottom:auto}
+}
+/* #13 Desktop-Seitenleiste in Hesabım als Kachel-Raster statt langer Textliste */
+@media(min-width:900px){
+ .kb-hs-side{padding:10px 12px 14px}
+ .kb-hs-side .kb-hs-me{padding:8px 4px 14px;margin:0 0 2px}
+ .kb-hs-side .kb-hs-grp{padding:12px 4px 6px}
+ .kb-hs-navgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .kb-hs-navgrid .kb-hs-nav{position:relative;flex-direction:column;justify-content:center;gap:5px;min-height:72px;padding:8px 6px;border-left:0;border-radius:14px;background:var(--bg);font-size:12.5px;font-weight:700;color:var(--ink);text-align:center;line-height:1.2}
+ .kb-hs-navgrid .kb-hs-nav span{overflow-wrap:break-word;min-width:0}
+ .kb-hs-navgrid .kb-hs-nav i{font-size:22px;color:var(--red)}
+ .kb-hs-navgrid .kb-hs-nav:hover{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line),var(--kb-shadow-sm)}
+ .kb-hs-navgrid .kb-hs-nav.on{background:var(--redsoft);color:var(--red2);box-shadow:inset 0 0 0 1.5px var(--red)}
+ .kb-hs-navgrid .kb-hs-nav.on i{color:var(--red)}
+ .kb-hs-navgrid .kb-hs-nav.cik,.kb-hs-navgrid .kb-hs-nav.cik i{color:var(--red2)}
+ .kb-hs-navgrid .kb-hs-nav .kb-cnt{position:absolute;top:6px;right:6px;margin:0}
+}
+/* #11 Kachel-Text: nur an Leerzeichen bzw. am weichen Trennzeichen umbrechen */
+.kb-hs-kacheln button span{overflow-wrap:break-word;hyphens:manual}
+/* #2 Hero-/Vitrin-Pfeile wie alle Slider-Pfeile: rund, rot, weißer Pfeil */
+.kb-arrows button{background:var(--red);color:#fff;box-shadow:0 4px 14px rgba(229,57,53,.35),var(--kb-shadow-sm);transition:background .2s}
+.kb-arrows button:hover{background:var(--red2)}
+/* #3/#4 Schwebende Knöpfe (Chatbot, Nach oben): weichen aus, statt Inhalt zu verdecken (Steuerung lib/fabAusweichen.ts) */
+.kb-fab{transition:opacity .2s,transform .2s!important}
+.kb-fab.weg{opacity:0!important;transform:scale(.6)!important;pointer-events:none!important}
+/* #8 Cookie-Banner: Text scrollt mit sichtbarem Verlauf, Links stehen immer sichtbar darunter */
+.kb-cookie .kb-ck-txt{max-height:7rem;overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);padding-bottom:10px}
+.kb-cookie .kb-ck-lnk{margin-top:4px;font-size:12.5px;font-weight:700}
+/* #16 Ort/Datum in Karten mit „…“ statt hartem Abschneiden */
+.kb-card .lo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* #17 Sheet-Griff nur am Handy (im zentrierten Desktop-Fenster ohne Sinn) */
+@media(min-width:700px){.kb-sheet .grab{display:none}}
+/* #18 Kategorie-Chipleiste: deutlichere Fade-Kante */
+.kb-cats .kb-sl.chips.r .kb-sl-vp{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 72px),transparent)}
+.kb-cats .kb-sl.chips.l.r .kb-sl-vp{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 72px),transparent)}
+/* #19 „Daha fazla“ im Gezgin-Rail (Handy): kleiner Punkt unten rechts statt mittig über dem Text */
+@media(max-width:899px){.kb-kgz-railw .kb-sh-more{left:auto;right:4px;width:28px;min-height:28px;animation-name:kb-shb2}}
+@keyframes kb-shb2{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}

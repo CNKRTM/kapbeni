@@ -65,8 +65,9 @@ export default function CerezBanner() {
         // UI A Stufe 1: Optik nach Entwurf A (.kb-cookie). Reddet und Kabul bleiben gleich groß und gleich gestaltet.
         <div role="region" aria-label={M.baslik} data-cerez-banner className="kb-cookie">
           <b className="text-[14px]">{M.baslik}</b>
-          <div className="text-kb-ink2 mt-1 max-h-28 overflow-y-auto">
-            {M.aciklama}{' '}
+          {/* E-Fix #8: Text scrollt mit Verlauf (Hinweis auf mehr Text), die Links stehen immer sichtbar darunter */}
+          <div className="text-kb-ink2 mt-1 kb-ck-txt">{M.aciklama}</div>
+          <div className="kb-ck-lnk">
             <a href={M.politikaLink.href}>{M.politikaLink.metin}</a>
             {' · '}
             <a href={M.kvkkLink.href}>{M.kvkkLink.metin}</a>

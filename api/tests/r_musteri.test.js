@@ -95,6 +95,9 @@ test('Kundenliste und Akte', async (t) => {
     await q("UPDATE users SET cinsiyet=$1, durum='aktif', ban_sebebi=NULL WHERE id=$2 AND test_verisi", [elif.cinsiyet, elif.id]);
     await q('DELETE FROM admin_kullanici_notlar WHERE id>$1 AND kullanici_id=$2', [notVor, elif.id]);
     await q("DELETE FROM musteri_olaylari WHERE id>$1 AND user_id=$2 AND olay IN ('hesap_askiya','hesap_aktif')", [olayVor, elif.id]);
+    // E-Fix #9: Hinweise aus dem Sperr-/Entsperr-Test nicht im Kundenkonto stehen lassen
+    await q("DELETE FROM bildirimler WHERE user_id=$1 AND tip='admin_uyari' AND (icerik='Test (r_musteri)' OR baslik='Hesabınız yeniden etkin')", [elif.id]);
+    await q("DELETE FROM kullanici_uyarilar WHERE kullanici_id=$1 AND neden='Test (r_musteri)'", [elif.id]);
     if (tok) await adminApi('POST', '/cikis', { token: tok });
   }
 });

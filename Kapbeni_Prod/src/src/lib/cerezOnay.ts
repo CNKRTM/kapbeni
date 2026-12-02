@@ -60,7 +60,7 @@ export function cerezAcDinle(fn: () => void): () => void {
 export const CEREZ_METIN = {
   baslik: 'Çerez Tercihleriniz',
   aciklama:
-    'Kapbeni, sitenin çalışması ve güvenliğiniz için zorunlu çerezler ile benzeri teknolojiler (ör. tarayıcı yerel depolaması) kullanır. Analiz ve pazarlama çerezlerini yalnızca onay vermeniz hâlinde kullanırız; şu an bu tür çerez kullanmıyoruz. Tercihinizi dilediğiniz zaman sayfanın altındaki “Çerez Tercihleri” bağlantısından değiştirebilirsiniz.',
+    'Kap Beni, sitenin çalışması ve güvenliğiniz için zorunlu çerezler ile benzeri teknolojiler (ör. tarayıcı yerel depolaması) kullanır. Analiz ve pazarlama çerezlerini yalnızca onay vermeniz hâlinde kullanırız; şu an bu tür çerez kullanmıyoruz. Tercihinizi dilediğiniz zaman sayfanın altındaki “Çerez Tercihleri” bağlantısından değiştirebilirsiniz.',
   politikaLink: { metin: 'Çerez Politikası', href: '/#/cerez-politikasi' },
   kvkkLink: { metin: 'KVKK Aydınlatma Metni', href: '/#/kvkk' },
   tumunuKabul: 'Tümünü kabul et',

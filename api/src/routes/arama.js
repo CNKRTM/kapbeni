@@ -17,7 +17,7 @@ const router = express.Router()
 const { ilanlarIndex } = require('../lib/meili')
 const { query } = require('../db/pool')
 const { oeffentlichSql } = require('../lib/oeffentlich')
-const { falten, SYNONYME, logBegriff } = require('../lib/aramaMetin')
+const { falten, SYNONYME, logBegriff, praefixErsatz } = require('../lib/aramaMetin')
 const ozellik = require('../lib/ozellik')
 
 const ALAN_RE = /^[a-z0-9_]{1,60}$/
@@ -149,6 +149,14 @@ async function meiliSuche(s, alanlar, strategie = 'all') {
   if (strategie === 'all' && !r.totalHits && qn.includes(' ')) {
     const locker = await meiliSuche(s, alanlar, 'last')
     return { ...locker, gevsek: locker.toplam > 0 }
+  }
+  // E-Fix #12: angefangenes Wort → passender Synonym-Schlüssel („lap“ → „laptop“ → dizüstü)
+  if (!r.totalHits && !s._praefix) {
+    const alt = praefixErsatz(qn)
+    if (alt) {
+      const e = await meiliSuche({ ...s, q: alt, _praefix: true }, alanlar, strategie)
+      if (e.toplam > 0) return e
+    }
   }
   const fd = { ...(r.facetDistribution || {}) }
   extra.forEach((e, i) => { fd[e.feld] = (rest[i] && rest[i].facetDistribution && rest[i].facetDistribution[e.feld]) || {} })
@@ -284,9 +292,17 @@ router.get('/oneri', async (req, res) => {
   try {
     const r = await ilanlarIndex.search(qn, { filter: 'ilan_durum = "aktif"', limit: 6, facets: ['ana_kat'],
       attributesToRetrieve: [...RUECKGABE, 'baslik_n'] })
-    ilanlar = (r.hits || []).map(hitZuIlan)
-    titel = (r.hits || []).map((h) => h.baslik_n || falten(h.baslik))
-    anaKat = (r.facetDistribution && r.facetDistribution.ana_kat) || {}
+    let hits = r.hits || [], fd = r.facetDistribution
+    // E-Fix #12: nichts gefunden → angefangenes Wort über den Synonym-Schlüssel versuchen
+    const alt = !hits.length && praefixErsatz(qn)
+    if (alt) {
+      const r2 = await ilanlarIndex.search(alt, { filter: 'ilan_durum = "aktif"', limit: 6, facets: ['ana_kat'],
+        attributesToRetrieve: [...RUECKGABE, 'baslik_n'] })
+      if ((r2.hits || []).length) { hits = r2.hits; fd = r2.facetDistribution }
+    }
+    ilanlar = hits.map(hitZuIlan)
+    titel = hits.map((h) => h.baslik_n || falten(h.baslik))
+    anaKat = (fd && fd.ana_kat) || {}
   } catch (err) {
     kaynak = 'postgres'
     try {

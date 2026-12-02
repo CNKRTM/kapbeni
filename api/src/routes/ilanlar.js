@@ -394,7 +394,10 @@ router.get('/:uuid/benzer', async (req, res) => {
     const z = ziel[0];
 
     // Reihenfolge wie in der Kategorieliste: bezahlte Platzierung zuerst, dann neu.
+    // E-Fix #5: test_verisi (Örnek-Abzeichen), created_at, pazarlik, Merkmale (Preiseinheit) wie in der Liste
     const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.vitamin_tier,
+        i.test_verisi, i.created_at, i.pazarlik, i.has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
+          JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri,
         k.ad AS kategori_ad, k.slug AS kategori_slug,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto,
@@ -434,7 +437,7 @@ router.get('/:uuid/benzer', async (req, res) => {
       ilanlar: gleich.map(norm),
       diger_ilanlar: diger.map(norm),
     });
-  } catch(e) { res.status(500).json({ hata: e.message }); }
+  } catch(e) { console.error('[ilanlar/benzer]', e.message); res.status(500).json({ hata: 'Benzer ilanlar yüklenemedi' }); }
 });
 
 // Yeni ilan — AI moderasyon entegre

@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.54.0 — 2026-12-02
+
+Stufe E-Fix: Hesabım-Aktionsleiste am Handy, rote Hero-Pfeile, schwebende Knöpfe weichen aus, Örnek auf Benzer/Satıcı, Diğer ilanlar, Satıcının diğer ilanları, Cookie-Banner, Hesabım-Kacheln Desktop, Prefix-Suche lap, Kosmetik
+
+- docs: Chronik Stufe G (v1.51.0–v1.53.2)
+- test(ui): g09 Login-Knopf am Handy über das Menü, falsche VKN mit Prüfziffer
+
 ## 1.53.2 — 2026-12-02
 
 Stufe G: Rozet-Tooltip bleibt im Fenster (375 px), Tests an G1/G2 angepasst, E2E-Skript g09

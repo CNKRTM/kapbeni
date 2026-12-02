@@ -12,7 +12,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import KbSlider from './kb/KbSlider'
-import { ve, ilanZuListing } from '../api'
+import { ve, ilanZuListing, saticiApi } from '../api'
 import type { Listing } from '../api'
 import ProductCard from './ProductCard'
 import { useKategoriAgac, mitAnzahl } from '../data/kategoriAgac'
@@ -85,8 +85,9 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
   return (
     <div className="kb-det-card kb-benzer">
       <div className="kb-benzer-h">
-        <h2>Benzer ilanlar</h2>
-        {daten?.kategori && (
+        {/* E-Fix #6: ohne Treffer in derselben Kategorie heißt die Reihe ehrlich „Diğer ilanlar“ */}
+        <h2>{!laedt && !gleiche.length && andere.length ? 'Diğer ilanlar' : 'Benzer ilanlar'}</h2>
+        {daten?.kategori && gleiche.length > 0 && (
           <span className="kb-benzer-k">{daten.kategori.ad}</span>
         )}
       </div>
@@ -113,7 +114,7 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
                   stuende die Zwischenueberschrift direkt unter der Hauptzeile. */}
               {gleiche.length > 0 && (
                 <div className="px-5 pt-1 pb-0 flex items-center gap-2">
-                  <span className="text-xs font-bold text-gray-500">Diğer İlanlar</span>
+                  <span className="text-xs font-bold text-gray-500">Diğer ilanlar</span>
                   <span className="h-px flex-1 bg-gray-100" />
                 </div>
               )}
@@ -144,6 +145,35 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** E-Fix (logische Erweiterung): Reihe „Satıcının diğer ilanları“ auf der Detailseite – vorher gab es nur
+ *  einen Knopf ins Profil. Nur aktive İlanlar desselben Verkäufers, ohne das gerade geöffnete. */
+export function SaticiDigerIlanlar({ saticiId, ausser, onSelect, onToggleFavorite, onAlle }: {
+  saticiId: string
+  ausser: string
+  onSelect: (l: Listing) => void
+  onToggleFavorite: (id: string, e: React.MouseEvent) => void
+  onAlle?: () => void
+}) {
+  const [items, setItems] = useState<Listing[]>([])
+  useEffect(() => {
+    let ab = false
+    saticiApi.getIlanlar(saticiId)
+      .then((d) => { if (!ab) setItems(((d && d.ilanlar) || []).map(ilanZuListing).filter((l: Listing) => l.id !== ausser).slice(0, 12)) })
+      .catch(() => { if (!ab) setItems([]) })
+    return () => { ab = true }
+  }, [saticiId, ausser])
+  if (!items.length) return null
+  return (
+    <div className="kb-det-card kb-benzer">
+      <div className="kb-benzer-h">
+        <h2>Satıcının diğer ilanları</h2>
+        {onAlle && <button type="button" className="kb-link kb-benzer-k" style={{ color: 'var(--red)', fontWeight: 700 }} onClick={onAlle}>Tümünü gör →</button>}
+      </div>
+      <Streifen items={items} onSelect={onSelect} onToggleFavorite={onToggleFavorite} />
     </div>
   )
 }

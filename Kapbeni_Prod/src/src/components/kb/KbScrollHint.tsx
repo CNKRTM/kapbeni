@@ -53,12 +53,16 @@ export default function KbScrollHint({ children, className = '', style, huelle =
   const eigen = useRef<HTMLDivElement>(null)
   const ref = innerRef || eigen
   const { up, dn } = useScrollHint(ref)
+  // E-Fix #19: Hat der Kunde den Bereich einmal gescrollt, kennt er ihn – der Knopf verschwindet
+  // (Fade-Kante bleibt), damit er nicht dauerhaft über Kacheln und Texten liegt
+  const [gesehen, setGesehen] = useState(false)
+  useEffect(() => { if (up) setGesehen(true) }, [up])
   return (
     <div className={`kb-sh-w ${huelle}`} style={huelleStyle}>
       <div ref={ref} className={`kb-sh${up ? ' up' : ''}${dn ? ' dn' : ''} ${className}`} style={style} role={role} aria-label={ariaLabel}>
         {children}
       </div>
-      {knopf && dn && (
+      {knopf && dn && !gesehen && (
         <button type="button" className="kb-sh-more" tabIndex={-1} aria-hidden="true"
           onClick={() => { const el = ref.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
           <span className="t">Daha fazla</span> <i className="ti ti-chevron-down" />
@@ -72,8 +76,10 @@ export default function KbScrollHint({ children, className = '', style, huelle =
  *  0 px hohe Sticky-Zeile – nimmt keinen Platz ein, liegt unten über dem Inhalt, verschwindet am Ende.
  *  `unten` = Abstand vom unteren Rand (z. B. Höhe einer Sticky-Fußleiste). */
 export function KbMehrHinweis({ ziel, unten = 10, abh = [] }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[] }) {
-  const { dn } = useScrollHint(ziel, abh)
-  if (!dn) return null
+  const { up, dn } = useScrollHint(ziel, abh)
+  const [gesehen, setGesehen] = useState(false)
+  useEffect(() => { if (up) setGesehen(true) }, [up])
+  if (!dn || gesehen) return null
   return (
     <div className="kb-sh-sticky" style={{ bottom: unten }} aria-hidden="true">
       <button type="button" className="kb-sh-more" tabIndex={-1}

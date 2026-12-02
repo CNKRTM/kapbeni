@@ -1,3 +1,4 @@
+import { useFabAusweichen } from './lib/fabAusweichen'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronUp, CheckCircle } from 'lucide-react'
@@ -105,6 +106,8 @@ export default function App() {
   const [showFilters, setShowFilters] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  // E-Fix #3/#4: Chatbot- und Nach-oben-Knopf weichen Slider-Pfeilen und Inhalt aus
+  useFabAusweichen()
 
 
   useEffect(() => {
@@ -972,7 +975,8 @@ export default function App() {
       {showBackToTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-[156px] right-4 md:bottom-24 md:right-6 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 z-30 cursor-pointer"
+          aria-label="Yukarı çık"
+          className="kb-fab fixed bottom-[156px] right-4 md:bottom-24 md:right-6 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 z-30 cursor-pointer"
         >
           <ChevronUp className="h-5 w-5" />
         </button>

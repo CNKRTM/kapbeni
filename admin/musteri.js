@@ -327,6 +327,9 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     if (!ASKIDA.includes(u.durum)) return res.status(409).json({ hata: 'Hesap askıda değil' });
     await q("UPDATE users SET durum='aktif', ban_sebebi=NULL WHERE id=$1", [u.id]);
     await require('../api/src/lib/meiliSync').syncNutzer(u.id);
+    // E-Fix #9: Kunde erfährt auch die Aufhebung (vorher stand im aktiven Konto nur „Hesabınız askıya alındı“)
+    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik: 'Hesabınız yeniden etkin',
+      icerik: 'Hesabınızdaki kısıtlama kaldırıldı. Kap Beni’yi yeniden kullanabilirsiniz.', link: '/#/panel' });
     await auditAdmin('user.aktif', req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { onceki: u.durum, sebep: u.ban_sebebi } });
     await olayLib.yaz({ userId: u.id, olay: 'hesap_aktif', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { admin_id: req.admin.id } });
     res.json({ ok: true });

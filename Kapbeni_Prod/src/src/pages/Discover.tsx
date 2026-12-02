@@ -350,6 +350,8 @@ export default function Discover({
         )
       })}
 
+      {/* E-Fix #15: leere Facette „Videolu 0“ ausblenden (außer sie ist gerade gewählt) */}
+      {(videolu || !fc || fc.videolu > 0) && (
       <div className="kb-fg">
         <h4>Diğer</h4>
         <div className="kb-fchips">
@@ -358,6 +360,7 @@ export default function Discover({
           </button>
         </div>
       </div>
+      )}
 
       <div className="kb-fg kb-faktion">
         {isLoggedIn && (

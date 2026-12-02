@@ -65,4 +65,17 @@ function logBegriff(q) {
   return f.length >= 2 ? f : ''
 }
 
-module.exports = { falten, SYNONYME, logBegriff }
+/** E-Fix #12: Meili wendet Synonyme nur auf ganze Wörter an – „lap“ fand weder „laptop“ noch
+ *  über das Synonym „dizüstü“. Ist das letzte Wort (≥ 3 Zeichen) der Anfang eines einwortigen
+ *  Synonym-Schlüssels, liefert die Funktion die Anfrage mit diesem Schlüssel (kürzester zuerst),
+ *  sonst null. Nur als zweiter Versuch, wenn die eigentliche Suche nichts findet. */
+function praefixErsatz(qn) {
+  const w = String(qn || '').split(' ')
+  const letztes = w[w.length - 1]
+  if (!letztes || letztes.length < 3 || SYNONYME[letztes]) return null
+  const k = Object.keys(SYNONYME).filter((x) => !x.includes(' ') && x.length > letztes.length && x.startsWith(letztes))
+    .sort((a, b) => a.length - b.length)[0]
+  return k ? [...w.slice(0, -1), k].join(' ') : null
+}
+
+module.exports = { falten, SYNONYME, logBegriff, praefixErsatz }

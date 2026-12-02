@@ -38,7 +38,7 @@ const ZIELE: Ziel[] = [
     href: (a, t) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(a)}&text=${encodeURIComponent(t)}` },
   { schluessel: 'facebook', etikett: 'Facebook', icon: 'ti-brand-facebook',
     href: (a) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(a)}` },
-  { schluessel: 'eposta', etikett: 'E-Posta', icon: 'ti-mail',
+  { schluessel: 'eposta', etikett: 'E-posta', icon: 'ti-mail',
     href: (a, t) => `mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(`${t}\n${a}`)}` },
 ]
 
@@ -136,7 +136,7 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
             {nativVorhanden && (
               <button onClick={nativTeilen} className={zeile} role="menuitem">
                 <span className={quadrat}><i className="ti ti-share" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
-                <span className={etikett}>Cihazda Paylaş</span>
+                <span className={etikett}>Cihazda paylaş</span>
               </button>
             )}
 
@@ -157,7 +157,7 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
 
             <button onClick={kopieren} className={zeile} role="menuitem">
               <span className={quadrat}><i className="ti ti-link" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
-              <span className={etikett}>Bağlantıyı Kopyala</span>
+              <span className={etikett}>Bağlantıyı kopyala</span>
             </button>
           </div>
 
