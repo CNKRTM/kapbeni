@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.48.0 — 2026-12-02
+
+Stufe D3: Örnek-İlanlar im Süper-Bereich
+
 ## 1.47.0 — 2026-12-02
 
 Stufe D2: Rechtstexte neu

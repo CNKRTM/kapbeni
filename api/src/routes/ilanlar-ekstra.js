@@ -16,7 +16,7 @@ router.get('/boosted', async (req, res) => {
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.ilan_numarasi, i.views,
              (u.ad || ' ' || COALESCE(u.soyad,'')) AS satici_ad,
              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
-             i.created_at, i.durum, i.pazarlik, i.has_video, k.ad AS kategori_ad, k.slug AS kategori_slug
+             i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, k.ad AS kategori_ad, k.slug AS kategori_slug
       FROM ilanlar i JOIN users u ON u.id = i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
       -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
       WHERE ${oeffentlichSql('i')} AND i.boost_type IS NOT NULL

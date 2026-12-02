@@ -17,7 +17,7 @@ const { falten, SYNONYME } = require('./aramaMetin')
 // Ein SELECT für Einzel-Sync und Neuaufbau. Kategoriekette bis 3 Ebenen.
 const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
-         i.pazarlik, i.has_video, i.vitamin_tier, i.boost_type, i.one_cikarildi,
+         i.pazarlik, i.has_video, i.vitamin_tier, i.boost_type, i.one_cikarildi, i.test_verisi,
          ${oeffentlichSql('i')} AS sichtbar,
          u.ad AS u_ad, u.soyad AS u_soyad,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -69,6 +69,8 @@ function toDoc(i) {
     oz,
     pazarlik: !!i.pazarlik,
     has_video: !!i.has_video,
+    // D3: Muster-İlan (Etikett „Örnek“)
+    test_verisi: !!i.test_verisi,
     satici_ad: satici,
     one_cikan: oneCikan,
     created_at: i.created_at ? new Date(i.created_at).getTime() : Date.now(),

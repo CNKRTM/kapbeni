@@ -252,6 +252,8 @@ export interface Listing {
   hasVideo?: boolean
   /** „Pazarlık payı var“ (true) oder „Sabit fiyat“ (false); fehlt bei Quellen ohne das Feld (z. B. Suche) — dann kein Etikett (Stufe A) */
   pazarlik?: boolean
+  /** Muster-/Test-İlan (ilanlar.test_verisi, Stufe D3) — Etikett „Örnek“ auf Karte und Detail */
+  ornek?: boolean
 }
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
@@ -343,6 +345,7 @@ export const ilanZuListing = (d: any): Listing => {
   ozellik: d.ozellik_degerleri && typeof d.ozellik_degerleri === 'object' ? d.ozellik_degerleri : undefined,
   hasVideo: !!d.has_video,
   pazarlik: typeof d.pazarlik === 'boolean' ? d.pazarlik : undefined,
+  ornek: d.test_verisi === true,
   }
 }
 

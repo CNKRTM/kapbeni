@@ -54,6 +54,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           <span className={`kb-badge${sifir ? ' new' : ''}`}>{sifir ? '✦ Sıfır' : listing.condition}</span>
         )}
         {istSuper && <span className="kb-badge sup">★ Süper</span>}
+        {/* D3: Muster-İlan sichtbar kennzeichnen */}
+        {listing.ornek && <span className="kb-badge orn" title="Örnek ilan (test verisi)">Örnek</span>}
         {!favGizle && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}

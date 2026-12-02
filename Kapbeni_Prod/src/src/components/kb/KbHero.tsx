@@ -37,7 +37,7 @@ const HERO_FOTO: Record<string, string> = Object.fromEntries(
 )
 // Begriffe, die nicht auf die Startseite gehören (Burak 02.12.2026). Gleiche Liste wie
 // api/src/lib/yasakliIfadeler.js — bei Änderungen beide Stellen anpassen.
-const VERBOTEN = /g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim/i
+const VERBOTEN = /g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim|en\s+iyi\s+fiyat|tasarruf/i
 // Handy-Zuschnitt eines Vitrin-Bildes (nur eigene Uploads)
 const sliderKlein = (u: string | null) => (u && /^\/uploads\/slider\/slider_\d+_\d+\.webp$/.test(u) ? u.replace(/\.webp$/, '_sm.webp') : null)
 

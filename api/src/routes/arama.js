@@ -116,12 +116,12 @@ function meiliGruppen(s) {
 const filterAus = (g, ohne = []) => ['ilan_durum = "aktif"', ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
-  'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan']
+  'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi']
 const hitZuIlan = (h) => ({
   uuid: h.uuid, baslik: h.baslik, fiyat: h.fiyat, kategori_ad: h.kategori_ad, kategori_slug: h.kategori_slug,
   sehir: h.sehir, ilce: h.ilce, ana_foto: h.ana_foto, durum: h.durum, created_at: h.created_at,
   ozellik_degerleri: h.oz || null, has_video: !!h.has_video, pazarlik: !!h.pazarlik, ad: h.satici_ad || '',
-  aciklama: String(h.aciklama || '').slice(0, 200), one_cikan: h.one_cikan || 0,
+  aciklama: String(h.aciklama || '').slice(0, 200), one_cikan: h.one_cikan || 0, test_verisi: !!h.test_verisi,
 })
 
 async function meiliSuche(s, alanlar, strategie = 'all') {
@@ -211,7 +211,7 @@ async function pgSuche(s, alanlar) {
     : `(CASE WHEN i.vitamin_tier='zirve' OR i.boost_type IS NOT NULL THEN 3 WHEN i.vitamin_tier='plus' THEN 2 WHEN i.one_cikarildi THEN 1 ELSE 0 END) DESC, i.created_at DESC`
   const n = params.length
   const { rows } = await query(`SELECT i.uuid, i.baslik, left(i.aciklama, 200) AS aciklama, i.fiyat, k.ad AS kategori_ad, k.slug AS kategori_slug,
-      i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik,
+      i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik, i.test_verisi,
       (SELECT concat_ws(' ', u.ad, u.soyad) FROM users u WHERE u.id=i.user_id) AS ad,
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id

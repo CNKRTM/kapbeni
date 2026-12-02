@@ -20,6 +20,9 @@ const YASAKLI = [
   ['Treuhand / emanet', /treuhand|emanet\s+hesab/i],
   ['incelenir', /incelen/i],          // „ilan incelenir“, „incelendikten sonra“
   ['selfie', /selfie|[öo]z[çc]ekim/i],
+  // D3: unbelegte Preis-/Spar-Werbung (hero_slider 2 und 7)
+  ['en iyi fiyat', /en\s+iyi\s+fiyat/i],
+  ['tasarruf', /tasarruf/i],
 ];
 
 /** Liefert die gefundenen Begriffe (leer = erlaubt). */

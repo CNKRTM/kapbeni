@@ -65,6 +65,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const [ek, setEk] = useState<null | {
     pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; eldenTeslim: boolean; kargoVar: boolean
     tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean
+    ornek: boolean
   }>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
   const [sellerUuid, setSellerUuid] = useState<string | null>(null)
@@ -204,6 +205,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           anaSlug: String(data.ana_kategori_slug || ''),
           kategoriYolu: String(data.kategori_yolu || ''),
           kiralikArac: data.kiralik_arac === true,
+          ornek: data.test_verisi === true,
         })
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
         setIlanNumId(data.id != null ? Number(data.id) : null)
@@ -390,6 +392,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} />
             )}
             {(durumEtiket || listing.condition) && <span className="kb-badge">{durumEtiket || listing.condition}</span>}
+            {(ek?.ornek || listing.ornek) && <span className="kb-badge orn">Örnek</span>}
             {stationen.length > 1 && (
               <>
                 <button type="button" className="kb-det-pf l" aria-label="Önceki" onClick={() => springe(-1)}><i className="ti ti-chevron-left" /></button>
@@ -465,6 +468,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             {listing.category && <span className="kb-eyebrow">{listing.category}</span>}
             <h1>{listing.title}</h1>
             <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
+            {(ek?.ornek || listing.ornek) && (
+              <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.</p>
+            )}
             {(turEtiket || satildi) && (
               <div className="kb-det-ft">
                 {satildi && <span className="kb-det-tag kur">Satıldı</span>}

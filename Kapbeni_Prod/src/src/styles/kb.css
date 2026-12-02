@@ -64,6 +64,8 @@ html{overflow-x:clip}
 .kb-badge{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink);backdrop-filter:blur(4px);z-index:1}
 .kb-badge.new{background:var(--green);color:#fff}
 .kb-badge.sup{left:auto;bottom:auto;right:52px;top:8px;background:var(--gold);color:#3A2A00}
+/* D3: Örnek-İlan (test_verisi) */
+.kb-badge.orn{bottom:auto;top:8px;background:var(--ink);color:#fff;letter-spacing:.04em}
 .kb-fav{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12);transition:transform .2s;z-index:2;color:var(--ink)}
 .kb-fav i{font-size:18px}.kb-fav.on{color:var(--red)}.kb-fav.pop{animation:kb-pop .45s}
 @keyframes kb-pop{30%{transform:scale(1.35)}60%{transform:scale(.9)}100%{transform:scale(1)}}
@@ -376,6 +378,8 @@ html{overflow-x:clip}
 .kb-det-gal img,.kb-det-gal video{width:100%;height:100%;object-fit:cover;display:block}.kb-det-gal video{object-fit:contain;background:#000}
 .kb-det-gal.zoom img{cursor:zoom-in}
 .kb-det-gal .kb-badge{left:12px;bottom:auto;top:12px}
+.kb-det-gal .kb-badge.orn{top:44px}
+.kb-det-ornek{display:flex;gap:6px;align-items:flex-start;margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);color:var(--ink2);font-size:12.5px;line-height:1.4}
 .kb-det-pf{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;font-size:20px;color:var(--ink);box-shadow:var(--sh)}
 .kb-det-pf.l{left:10px}.kb-det-pf.r{right:10px}
 .kb-det-z{position:absolute;right:12px;bottom:12px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(15,17,23,.62);color:#fff;pointer-events:none}
