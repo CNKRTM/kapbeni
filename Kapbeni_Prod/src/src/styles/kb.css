@@ -748,3 +748,6 @@ html{overflow-x:clip}
 .kb-mehr small{color:var(--mute);font-size:13px}
 .kb-disc-not{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--redsoft);color:var(--ink2);font-size:13.5px}
 .kb-disc-not i{color:var(--red2)}
+/* Stufe D2: Taslak-Hinweis der Rechtstexte (im Text bzw. von HukukSayfasi) */
+.kb-hukuk-not{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--redsoft);color:var(--red2);font-size:14px;line-height:1.5;box-shadow:inset 0 0 0 1px rgba(229,57,53,.25)}
+.kb-hukuk-not strong{color:var(--red2)}

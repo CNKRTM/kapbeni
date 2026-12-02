@@ -15,8 +15,8 @@ const CHROME = fs.readdirSync('/root/.cache/ms-playwright').filter((d) => d.star
   .map((d) => path.join('/root/.cache/ms-playwright', d, 'chrome-linux', 'headless_shell')).find((p) => fs.existsSync(p));
 const BREITEN = [{ name: 'mobil', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }];
 const SLUGS = ['kvkk', 'acik-riza', 'cerez-politikasi', 'gizlilik-politikasi', 'kullanim-kosullari', 'uyelik-sozlesmesi',
-  'ilan-verme-kurallari', 'yasakli-urunler', 'guvenli-alisveris', 'hak-ihlali-bildirimi', 'kurumsal-satici-sozlesmesi',
-  'mesafeli-satis', 'on-bilgilendirme', 'iade-politikasi', 'kunye'];
+  'ilan-verme-kurallari', 'yasakli-urunler', 'alisveris-ipuclari', 'hak-ihlali-bildirimi', 'kurumsal-uyelik-sozlesmesi',
+  'mesafeli-satis', 'on-bilgilendirme', 'iade-ve-cayma', 'kunye'];
 const ANAHTAR = 'kapbeni_cookie_consent';
 const fehler = [];
 const pruefe = (bed, text) => { if (!bed) fehler.push(text); console.log(`${bed ? 'OK  ' : 'FEHL'} ${text}`); };
@@ -43,7 +43,7 @@ const SZENARIEN = {
       const ue = await ueberlauf(page);
       pruefe(h1.length > 3 && hash(page) === `#/${s}`, `${b}: #/${s} lädt („${h1.slice(0, 40)}“)`);
       pruefe(!text.includes('[') && !text.includes('{{'), `${b}: #/${s} ohne rohe Klammer/Token${text.includes('[') ? ' → ' + text.slice(text.indexOf('[') - 30, text.indexOf('[') + 40) : ''}`);
-      pruefe(/Taslak – hukuki inceleme bekleniyor/.test(text), `${b}: #/${s} Taslak-Hinweis`);
+      pruefe(/Taslak – avukat kontrolünden geçmelidir/.test(text), `${b}: #/${s} Taslak-Hinweis`);
       pruefe(ue <= 0, `${b}: #/${s} kein waagerechter Überlauf (${ue})`);
     }
     // Künye: Firmendaten aus SIRKET, leere Felder dezent, ETBİS-Platzhalter, kein fremder QR

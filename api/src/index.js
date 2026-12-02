@@ -52,7 +52,16 @@ app.use('/api/iller',      require('./routes/iller'));
 app.use('/api/bildirimler',                            require('./routes/bildirimler'));
 app.use('/api/sepet',                                  require('./routes/sepet'));
 app.use('/api/tickets',    require('./routes/tickets'));
-app.use('/api/kyc',        require('./routes/kyc'));
+// Stufe D2: alte Selfie-KYC abgeschaltet (410 + Log). routes/kyc.js und der Dienst kapbeni-kyc bleiben
+// erhalten, werden aber nicht mehr aufgerufen. Einzige Prüfung = T.C. (services/tcDogrulama.js).
+app.use('/api/kyc', (req, res) => {
+  console.warn(`[kyc] abgeschaltete Route ${req.method} ${req.originalUrl}`);
+  res.status(410).json({ hata: 'Kimlik fotoğrafı/selfie doğrulaması kullanılmıyor. Tek kontrol T.C. kimlik numarasıdır.' });
+});
+app.use('/api/dogrulama/kyc', (req, res) => {
+  console.warn(`[kyc] abgeschaltete Route ${req.method} ${req.originalUrl}`);
+  res.status(410).json({ hata: 'Kimlik fotoğrafı/selfie doğrulaması kullanılmıyor. Tek kontrol T.C. kimlik numarasıdır.' });
+});
 app.use('/api/kuponlar',    require('./routes/kuponlar'));
 app.use('/api/teklifler',   require('./routes/teklifler'));
 app.use('/api/vitaminler',  require('./routes/vitaminler'));

@@ -19,6 +19,8 @@ export interface HukukMetni {
 
 // Reihenfolge = Reihenfolge im Block „İlgili Metinler“ der Texte
 export const HUKUK_METINLERI: HukukMetni[] = [
+  // Stufe D2 (02.12.2026): Texte v2.0 (Entwurf, Anwalt prüft) — neue Slugs iade-ve-cayma,
+  // kurumsal-uyelik-sozlesmesi; alte Adressen über HUKUK_ALIAS.
   { slug: 'kvkk', baslik: 'KVKK Aydınlatma Metni' },
   { slug: 'acik-riza', baslik: 'Açık Rıza Metni' },
   { slug: 'cerez-politikasi', baslik: 'Çerez Politikası' },
@@ -26,14 +28,14 @@ export const HUKUK_METINLERI: HukukMetni[] = [
   { slug: 'kullanim-kosullari', baslik: 'Kullanım Koşulları' },
   { slug: 'uyelik-sozlesmesi', baslik: 'Üyelik Sözleşmesi' },
   { slug: 'ilan-verme-kurallari', baslik: 'İlan Verme Kuralları' },
-  { slug: 'yasakli-urunler', baslik: 'Yasaklı ve Kısıtlı Ürünler' },
+  { slug: 'yasakli-urunler', baslik: 'Yasaklı Ürünler ve İçerikler' },
   // UI A Stufe 4: frueher guvenli-alisveris („Güvenli Alışveriş Rehberi“), neutral umbenannt
   { slug: 'alisveris-ipuclari', baslik: 'Alışveriş İpuçları' },
-  { slug: 'hak-ihlali-bildirimi', baslik: 'Hak İhlali ve Şikâyet Bildirimi' },
-  { slug: 'kurumsal-satici-sozlesmesi', baslik: 'Kurumsal Satıcı Sözleşmesi' },
-  { slug: 'mesafeli-satis', baslik: 'Mesafeli Satış Sözleşmesi' },
-  { slug: 'on-bilgilendirme', baslik: 'Ön Bilgilendirme Formu' },
-  { slug: 'iade-politikasi', baslik: 'İade ve İptal Politikası' },
+  { slug: 'hak-ihlali-bildirimi', baslik: 'Hak İhlali Bildirimi' },
+  { slug: 'kurumsal-uyelik-sozlesmesi', baslik: 'Kurumsal Üyelik Sözleşmesi' },
+  { slug: 'mesafeli-satis', baslik: 'Mesafeli Satış Sözleşmesi (Paketler)' },
+  { slug: 'on-bilgilendirme', baslik: 'Ön Bilgilendirme Formu (Paketler)' },
+  { slug: 'iade-ve-cayma', baslik: 'İade ve Cayma Koşulları' },
   { slug: 'kunye', baslik: 'Künye ve İletişim' },
 ]
 
@@ -49,10 +51,15 @@ export const HUKUK_ALIAS: Record<string, string> = {
   'kullanim-sartlari': 'kullanim-kosullari',
   'mesafeli-satis-sozlesmesi': 'mesafeli-satis',
   'on-bilgilendirme-formu': 'on-bilgilendirme',
-  'iade': 'iade-politikasi',
-  'iade-iptal-politikasi': 'iade-politikasi',
+  'iade': 'iade-ve-cayma',
+  'iade-iptal-politikasi': 'iade-ve-cayma',
+  'iade-politikasi': 'iade-ve-cayma',
+  'cayma': 'iade-ve-cayma',
+  'kurumsal-satici-sozlesmesi': 'kurumsal-uyelik-sozlesmesi',
+  'kurumsal-sozlesme': 'kurumsal-uyelik-sozlesmesi',
   'impressum': 'kunye',
   'yasakli-ve-kisitli-urunler': 'yasakli-urunler',
+  'yasakli-urunler-ve-icerikler': 'yasakli-urunler',
   'guvenli-alisveris': 'alisveris-ipuclari',
 }
 
@@ -79,6 +86,10 @@ function tokenWert(t: string): string {
     ticaretSicilNo: SIRKET.ticaretSicilNo,
     odaAdi: SIRKET.odaAdi,
     yururluk: YURURLUK_TARIHI,
+    // D2: noch offen (Burak/Anwalt) — bleiben sichtbar als „(eklenecek)“
+    verbis: '', kvkkEposta: '', hakIhlaliEposta: '', odemeKurulusu: '', barindirmaSaglayici: '',
+    epostaSaglayici: '', smsSaglayici: '', konumServisi: '', saklamaTc: '', saklamaMesaj: '',
+    kismiKullanimKurali: '', kurumsalIadeSuresi: '', yetkiliMahkeme: '',
   }
   if (t === 'eposta') return mail(SIRKET.eposta)
   if (t === 'destekEposta') return mail(SIRKET.destekEposta)

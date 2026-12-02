@@ -10,7 +10,7 @@ import { cerezTercihleriniAc } from '../lib/cerezOnay'
 const KURUMSAL_LINKS = [
   { label: 'Hakkımızda', href: '/#/hakkimizda' },
   { label: 'Künye ve İletişim', href: '/#/kunye' },
-  { label: 'Kurumsal Satıcı Sözleşmesi', href: '/#/kurumsal-satici-sozlesmesi' },
+  { label: 'Kurumsal Üyelik Sözleşmesi', href: '/#/kurumsal-uyelik-sozlesmesi' },
   { label: 'Hak İhlali Bildirimi', href: '/#/hak-ihlali-bildirimi' },
 ]
 
@@ -23,7 +23,7 @@ const YASAL_LINKS = [
   { label: 'Üyelik Sözleşmesi', href: '/#/uyelik-sozlesmesi' },
   { label: 'Mesafeli Satış Sözleşmesi', href: '/#/mesafeli-satis' },
   { label: 'Ön Bilgilendirme Formu', href: '/#/on-bilgilendirme' },
-  { label: 'İade ve İptal Politikası', href: '/#/iade-politikasi' },
+  { label: 'İade ve Cayma Koşulları', href: '/#/iade-ve-cayma' },
 ]
 
 const YARDIM_LINKS = [

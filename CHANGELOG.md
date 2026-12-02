@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.47.0 — 2026-12-02
+
+Stufe D2: Rechtstexte neu
+
 ## 1.46.0 — 2026-12-02
 
 Stufe D1: T.C.-Prüfmodul mit Schalter, HMAC, Status

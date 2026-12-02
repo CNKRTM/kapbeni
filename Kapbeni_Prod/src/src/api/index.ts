@@ -144,10 +144,7 @@ export const ayarlarApi = {
   },
 }
 
-// ---- KYC ----
-export const kycApi = {
-  submit: (form: FormData) => ve.postForm<any>('/kyc/submit', form),
-}
+// ---- KYC ---- (Stufe D2: Selfie-KYC entfernt, /api/kyc antwortet 410)
 
 // ---- GSM ----
 export const gsmApi = {

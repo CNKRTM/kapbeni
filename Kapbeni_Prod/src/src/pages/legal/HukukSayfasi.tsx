@@ -4,7 +4,7 @@
 //    weil href="#abschnitt" sonst mit den Hash-Routen (#/kvkk) kollidiert. Die Adresse
 //    wird dabei per replaceState auf #/<slug>?b=<id> gesetzt (Direktlink, kein neuer
 //    History-Eintrag — Zurück verlässt die Seite weiterhin in einem Schritt).
-//  - Solange nicht prod gebaut wird: Hinweis „Taslak – hukuki inceleme bekleniyor“.
+//  - Hinweis „Taslak – avukat kontrolünden geçmelidir“ (kb-hukuk-not), bis Burak die Texte freigibt.
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { HUKUK_METINLERI, metniYukle } from './hukukMetinleri'
@@ -66,11 +66,9 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
           <button onClick={onBack}><ArrowLeft className="h-4 w-4" /> Geri dön</button>
         </nav>
       )}
-      {__KAPBENI_ORTAM__ !== 'prod' && (
-        <div className="mb-4 rounded-2xl px-4 py-3 text-sm flex items-start gap-2" style={{ background: '#FFF4D6', color: '#7A5600' }}>
-          <i className="ti ti-alert-triangle text-base leading-5" />
-          <span><strong>Taslak – hukuki inceleme bekleniyor.</strong> Bu metin henüz hukuki incelemeden geçmemiştir.</span>
-        </div>
+      {/* D2: Die neuen Texte tragen den Hinweis selbst (kb-hukuk-not); für die übrigen hier, bis Burak freigibt */}
+      {html && !html.includes('kb-hukuk-not') && (
+        <div className="kb-hukuk-not" role="note"><strong>Taslak – avukat kontrolünden geçmelidir.</strong> Bu metin henüz bir avukat tarafından incelenmemiştir.</div>
       )}
       <div className="kb-legal-kart">
         {hata && (

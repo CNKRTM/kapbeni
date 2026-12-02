@@ -236,7 +236,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
         <input type="checkbox" checked={sozlesme} onChange={(e) => { setSozlesme(e.target.checked); setBad(bad.filter((x) => x !== 'sozlesme')) }} />
         {/* Rechtstexte im neuen Tab: das Fenster bleibt samt Eingaben stehen (Backlog K) */}
         <span>
-          {kurumsal && <><a href="/#/kurumsal-satici-sozlesmesi" target="_blank" rel="noopener noreferrer">Kurumsal Satıcı Sözleşmesi</a>, </>}
+          {kurumsal && <><a href="/#/kurumsal-uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Kurumsal Üyelik Sözleşmesi</a>, </>}
           <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
           <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı okudum, kabul ediyorum.
           Kişisel verilerim <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.<span className="req">*</span>
