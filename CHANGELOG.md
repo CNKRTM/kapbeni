@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.40.2 — 2026-12-02
+
+UI A Stufe 4: Chatbot-Knopf im offenen Chat ausblenden
+
 ## 1.40.1 — 2026-12-02
 
 UI A Stufe 4: Panel/Ayarlar ohne Anmeldung ohne 401

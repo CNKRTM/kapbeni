@@ -951,7 +951,8 @@ export default function App() {
         />
       )}
 
-      <Chatbot />
+      {/* Im offenen Chat würde der runde Knopf den Senden-Knopf verdecken (UI A Stufe 4) */}
+      {!(activeTab === 'messages' && selectedChatId) && <Chatbot />}
 
       {showBackToTop && (
         <button
