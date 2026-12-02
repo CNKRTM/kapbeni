@@ -735,8 +735,9 @@ html{overflow-x:clip}
 .kb-sugg-son>button:first-child{flex:1;min-width:0}
 .kb-sugg .kb-sugg-son .x{width:36px;height:36px;flex:none;justify-content:center;padding:0;color:var(--mute)}
 .kb-sugg .kb-sugg-son .x:hover{color:var(--ink)}
-.kb-sugg .ic{width:32px;height:32px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--bg);color:var(--ink2)}
-.kb-sugg button.akt .ic,.kb-sugg button:hover .ic{background:#fff}
+.kb-sugg-ic{width:32px;height:32px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--bg);color:var(--ink2)}
+.kb-sugg button.akt .kb-sugg-ic,.kb-sugg button:hover .kb-sugg-ic{background:#fff}
+@media (max-width:719px){.kb-sugg{position:fixed;left:12px;right:12px;top:var(--sugg-top,120px);max-height:calc(100vh - var(--sugg-top,120px) - 90px)}}
 .kb-sugg-in{font-weight:600;color:var(--mute)}
 .kb-fn{font-size:11.5px;font-weight:700;color:var(--mute)}.kb-fchip.on .kb-fn{color:rgba(255,255,255,.75)}
 .kb-fleer{font-size:13px;color:var(--mute)}

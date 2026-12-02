@@ -42,6 +42,15 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
   const [aktivIdx, setAktivIdx] = useState(-1)
   const [son, setSon] = useState<string[]>([])
   const [platzhalter, setPlatzhalter] = useState('Ne arıyorsunuz?')
+  // Handy: Liste über die volle Breite (position:fixed), Oberkante = Unterkante des Feldes
+  const [obenPx, setObenPx] = useState(0)
+  // .kb-top hat backdrop-filter und ist damit Bezugsrahmen für position:fixed → relativ dazu messen
+  const messen = () => {
+    const inp = inputRef.current
+    if (!inp) return
+    const kopf = inp.closest('.kb-top')?.getBoundingClientRect().top || 0
+    setObenPx(Math.round(inp.getBoundingClientRect().bottom - kopf + 6))
+  }
   const inputRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
 
@@ -133,8 +142,8 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
         autoComplete="off"
         placeholder={platzhalter}
         value={text}
-        onChange={(e) => { setText(e.target.value); setOffen(true) }}
-        onFocus={() => { setSon(sonAramalar()); setOffen(true) }}
+        onChange={(e) => { setText(e.target.value); setOffen(true); messen() }}
+        onFocus={() => { setSon(sonAramalar()); setOffen(true); messen() }}
         onKeyDown={(e) => {
           const n = eintraege.length
           if (e.key === 'ArrowDown' && n) { e.preventDefault(); setOffen(true); setAktivIdx((i) => (i + 1) % n) }
@@ -153,7 +162,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
         <i className="ti ti-adjustments-horizontal" />
       </button>
       {zeigen && (
-        <div className="kb-sugg" role="listbox" aria-label="Arama önerileri">
+        <div className="kb-sugg" role="listbox" aria-label="Arama önerileri" style={{ ['--sugg-top' as string]: obenPx + 'px' } as React.CSSProperties}>
           {leer && son.length > 0 && (
             <div className="kb-sugg-h">
               <span>Son aramalar</span>
@@ -164,23 +173,23 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
           {eintraege.map((e, i) => {
             if (e.art === 'son') return (
               <div key={'s' + e.q} className="kb-sugg-son">
-                {knopf(e, i, <><span className="ic"><i className="ti ti-history" aria-hidden="true" /></span><b>{e.q}</b></>, 'sb' + e.q)}
+                {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-history" aria-hidden="true" /></span><b>{e.q}</b></>, 'sb' + e.q)}
                 <button type="button" className="x" aria-label={`${e.q} aramasını sil`} onMouseDown={(ev) => ev.preventDefault()}
                   onClick={() => { sonAramaSil(e.q); setSon(sonAramalar()) }}><i className="ti ti-x" /></button>
               </div>
             )
-            if (e.art === 'begriff') return knopf(e, i, <><span className="ic"><i className="ti ti-search" aria-hidden="true" /></span><b>{e.q}</b></>, 'b' + e.q)
+            if (e.art === 'begriff') return knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-search" aria-hidden="true" /></span><b>{e.q}</b></>, 'b' + e.q)
             if (e.art === 'inkat') return (
               <div key={'k' + e.slug}>
                 {i === abschnitt('inkat') && <div className="kb-sugg-h"><span>Kategorilerde ara</span></div>}
-                {knopf(e, i, <><span className="ic"><i className="ti ti-category" aria-hidden="true" /></span>
+                {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-category" aria-hidden="true" /></span>
                   <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {e.ad}</span></b><small>{e.adet} ilan</small></span></>, 'kb' + e.slug)}
               </div>
             )
             if (e.art === 'kat') return (
               <div key={'c' + e.slug}>
                 {i === abschnitt('kat') && <div className="kb-sugg-h"><span>Kategoriler</span></div>}
-                {knopf(e, i, <><span className="ic"><i className="ti ti-folder" aria-hidden="true" /></span>
+                {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-folder" aria-hidden="true" /></span>
                   <span style={{ minWidth: 0 }}><b>{e.ad}</b>{e.yol && <small>{e.yol}</small>}</span></>, 'cb' + e.slug)}
               </div>
             )

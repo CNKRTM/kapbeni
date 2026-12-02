@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.42.1 — 2026-12-02
+
+Stufe B: Suchvorschläge am Handy volle Breite, Symbole
+
 ## 1.42.0 — 2026-12-02
 
 Stufe B: Suche über Meilisearch, Facetten, alle İlanlar
