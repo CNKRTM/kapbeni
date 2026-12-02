@@ -6,6 +6,7 @@
 //   3. T.C. kimlik girildi    – nur Prüfziffer, neutral grau statt grün
 //  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
 //  Dazu „Yeni üye“ in den ersten 30 Tagen.
+//  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
 
@@ -22,6 +23,14 @@ type Props = { kayitliSatici?: boolean; tcDurumu?: string | null; kayitTarihi?: 
 export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Props) {
   const [auf, setAuf] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
+  const [tipX, setTipX] = useState(0)
+  // Tooltip waagerecht im Fenster halten (8 px Rand)
+  const ausrichten = () => {
+    const b = ref.current, tip = b?.querySelector('.tip') as HTMLElement | null
+    if (!b || !tip) return
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, vw = document.documentElement.clientWidth
+    setTipX(Math.max(8 - r.left, Math.min(0, vw - 8 - w - r.left)))
+  }
   // Tippen außerhalb schließt den Tooltip wieder
   useEffect(() => {
     if (!auf) return
@@ -43,9 +52,10 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
     <>
       {stufe && (
         <button ref={ref} type="button" className={`kb-rozet${stufe === 'girildi' ? ' neutral' : ''}${auf ? ' auf' : ''}`}
-          aria-expanded={auf} onClick={(e) => { e.stopPropagation(); setAuf(!auf) }}>
+          aria-expanded={auf} onPointerEnter={ausrichten} onFocus={ausrichten}
+          onClick={(e) => { e.stopPropagation(); ausrichten(); setAuf(!auf) }}>
           <i className={`ti ${stufe === 'girildi' ? 'ti-id' : 'ti-circle-check-filled'}`} aria-hidden="true" />{text}
-          <span className="tip" role="tooltip">
+          <span className="tip" role="tooltip" style={{ left: tipX }}>
             {tarih ? `Üyelik tarihi: ${tarih}` : 'Üyelik tarihi bilinmiyor'}
             <small>{erklaerung}</small>
           </span>

@@ -6,8 +6,9 @@ const { yasakliBul } = require('../src/lib/yasakliIfadeler');
 
 test.after(() => pool.end());
 
-test('Spalte ilanlar.test_verisi existiert, Örnek nur beim Testkonto', async () => {
-  const { rows } = await q(`SELECT count(*)::int n FROM ilanlar WHERE test_verisi AND user_id<>15`);
+test('Spalte ilanlar.test_verisi existiert, Örnek nur bei Testkonten', async () => {
+  // Seed-Testkunden (users.test_verisi) dürfen Örnek-İlanlar haben, echte Konten nie
+  const { rows } = await q(`SELECT count(*)::int n FROM ilanlar i JOIN users u ON u.id=i.user_id WHERE i.test_verisi AND NOT u.test_verisi`);
   assert.strictEqual(rows[0].n, 0);
 });
 

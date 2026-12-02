@@ -39,12 +39,11 @@ test('API: PATCH /ayarlar normalisiert Telefon und prueft VKN', async () => {
     assert.strictEqual(r.status, 400);
     assert.match(r.body.hata, /cep telefonu/);
 
+    // Seit G2 (v1.52): Gewerbefelder nur für Kurumsal-Konten über lib/kurumsal (Test zzzz_kurumsal);
+    // ein Bireysel-Konto kann keine VKN setzen, das Feld wird ignoriert.
     r = await api('PATCH', '/ayarlar', { token, body: { vkn: '1111111111' } });
-    assert.strictEqual(r.status, 400);
-    assert.match(r.body.hata, /Vergi Kimlik/);
-
-    r = await api('PATCH', '/ayarlar', { token, body: { vkn: '1111111114', vergi_dairesi: 'Test VD' } });
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.strictEqual((await q('SELECT vkn FROM users WHERE id=$1', [TESTKONTO])).rows[0].vkn, vorher.vkn);
 
     r = await api('PUT', '/users/profil', { token, body: { phone: '12345' } });
     assert.strictEqual(r.status, 400);
@@ -68,9 +67,11 @@ test('API: Registrierung (bireysel + kurumsal) speichert E.164, lehnt falsche VK
     assert.strictEqual(u.phone, '+90' + tel1.slice(1));
 
     r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
+      isletme_turu: 'sirket', ticari_adres: 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul', isletme_telefon: '02125554433',
       firma_adi: 'Test Ltd', vkn: '1111111111', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 400);
     r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
+      isletme_turu: 'sirket', ticari_adres: 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul', isletme_telefon: '02125554433',
       firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     const k = (await q('SELECT hesap_tipi, vkn, vergi_dairesi, ad, soyad FROM users WHERE email=$1', [mail2])).rows[0];
@@ -80,6 +81,7 @@ test('API: Registrierung (bireysel + kurumsal) speichert E.164, lehnt falsche VK
     const { rows } = await q("SELECT id FROM users WHERE email = ANY($1) AND email LIKE '%@test.kapbeni.com'", [[mail1, mail2]]);
     for (const { id } of rows) {
       await q('DELETE FROM kullanici_girisler WHERE user_id=$1', [id]);
+      await q('DELETE FROM kurumsal_bilgi_gecmisi WHERE user_id=$1', [id]);
       await q('DELETE FROM users WHERE id=$1', [id]);
     }
   }

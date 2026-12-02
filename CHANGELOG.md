@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.53.2 — 2026-12-02
+
+Stufe G: Rozet-Tooltip bleibt im Fenster (375 px), Tests an G1/G2 angepasst, E2E-Skript g09
+
 ## 1.53.1 — 2026-12-02
 
 Stufe G3: Risiko-Markierung bei Stundenbremse, Test Dolandırıcılık

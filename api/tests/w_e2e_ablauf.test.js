@@ -139,12 +139,14 @@ test('v1.34.0 Satıldı: per uuid, nur Eigentümer, nur aktiv, raus aus dem Inde
 
 test('v1.34.1 Değerlendirmelerim: nur eigene erhaltene Bewertungen', async () => {
   const d = fs.readFileSync(`${FRONT}/pages/Dashboard.tsx`, 'utf8');
-  assert.match(d, /\/degerlendirme\/kullanici\/\$\{u\.id\}/);
+  // seit G1 (v1.51): eigene Bewertungen über /degerlendirme/benim?tur=aldiklarim|verdiklerim
+  assert.match(d, /\/degerlendirme\/benim\?tur=/);
   assert.doesNotMatch(d, /degerlendirmeApi\.getLast/);
-  // API-Seite: liefert nur Bewertungen ueber genau diesen Nutzer (onaylandi)
-  const r = await api('GET', `/degerlendirme/kullanici/${KAEUFER}`);
+  // API-Seite (G1): nur veröffentlichte Bewertungen über genau diesen Nutzer, ohne interne IDs
+  const uuid = (await q('SELECT uuid FROM users WHERE id=$1', [KAEUFER])).rows[0].uuid;
+  const r = await api('GET', `/degerlendirme/kullanici/${uuid}`);
   assert.strictEqual(r.status, 200);
-  assert.ok(Array.isArray(r.body) && r.body.every((x) => x.degerlendirilen === KAEUFER && x.durum === 'onaylandi'));
+  assert.ok(Array.isArray(r.body.degerlendirmeler) && r.body.degerlendirmeler.every((x) => x.durum === 'yayinda' && !('degerlendirilen' in x)));
 });
 
 module.exports = { fremdesTestinserat, KAEUFER, FRONT };
