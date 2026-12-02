@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.43.0 — 2026-12-02
+
+Stufe C1: Admin-Rechte, Log, Sicherheit
+
 ## 1.42.1 — 2026-12-02
 
 Stufe B: Suchvorschläge am Handy volle Breite, Symbole

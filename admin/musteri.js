@@ -30,7 +30,7 @@ const SIRALA = {
   son_giris: 'son_giris', son_ilan: 'son_ilan', ilan: 'ilan_sayisi',
 };
 
-module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, clientIp, arsivZeile, olayLib }) {
+module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, clientIp, arsivZeile, olayLib, Y }) {
   const q = (sql, p) => db.query(sql, p);
   const fehler = (res, e, wo) => { console.error(`[musteri/${wo}]`, e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); };
   async function kunde(no) {
@@ -115,6 +115,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   // ── AKTE: Kopf, Kennzahlen, Gewerbe, Verteilung ──────────────────────────
   app.get('/admin/api/musteriler/:no', adminAuth, mitKunde(async (req, res, u) => {
     const id = u.id;
+    // Lesezugriff auf personenbezogene Daten protokollieren (C1), nicht jede Liste
+    if (Y) Y.adminLog(req, { olay: 'musteri.goruntule', hedefTip: 'musteri', hedefId: u.musteri_no, hedefOzet: u.musteri_no });
     const one = async (sql, p = [id]) => (await q(sql, p)).rows[0];
     const [il, ar, son, mes, tek, sik, kyc, abo, kat, giris] = await Promise.all([
       one(`SELECT count(*)::int toplam, count(*) FILTER (WHERE ilan_durum='aktif')::int aktif, count(*) FILTER (WHERE ilan_durum='satildi')::int satildi,

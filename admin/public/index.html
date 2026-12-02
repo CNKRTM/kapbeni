@@ -291,9 +291,10 @@ async function api(path,opts={}){
     const r=await fetch(API+path,{...opts,headers:{...H(),...(opts.headers||{})}});
     if(r.status===401){logout();throw new Error('401');}
     if(r.status===423){kilitEkrani();throw new Error('401');}
+    if(r.status===403){ const d=await r.json().catch(()=>({})); showToast(d.hata||'Bu işlem için yetkiniz yok','err'); throw new Error('403'); }
     const ct=r.headers.get('content-type')||'';
     return ct.includes('json')?r.json():r.text();
-  }catch(e){if(e.message!=='401')showToast('Bağlantı hatası: '+path,'err'); throw e;}
+  }catch(e){if(e.message!=='401'&&e.message!=='403')showToast('Bağlantı hatası: '+path,'err'); throw e;}
 }
 
 let _toastTimer=null;
@@ -306,7 +307,9 @@ function showToast(msg,type='ok'){
   _toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
 }
 
-let ADMIN=null;
+let ADMIN=null, YETKI=new Set(), ROL_KOD=null;
+// Stufe C1: Menüs/Knöpfe nach Recht ausblenden. Süper Admin darf alles.
+const darf=(m,a='oku')=>ROL_KOD==='super_admin'||YETKI.has(m+':'+a);
 // Abmelden: Sitzung serverseitig schliessen, dann lokal aufraeumen.
 function logout(){
   const t=TOKEN; localStorage.removeItem('admin_token'); TOKEN=''; ADMIN=null; clearInterval(_sbTimer);
@@ -315,7 +318,10 @@ function logout(){
 }
 async function benLaden(){
   try{ const r=await fetch(API+'/ben',{headers:{...H(),'X-Kp-Arka':'1'}}); if(r.status===401){ logout(); return null; }
-    const d=await r.json(); ADMIN=d.admin; const t=el('topbar-admin'); if(t&&ADMIN) t.textContent=(ADMIN.ad_soyad||ADMIN.email)+' · '+(TR_ROL[ADMIN.rol]||ADMIN.rol);
+    const d=await r.json(); ADMIN=d.admin; const vorher=[...YETKI].sort().join()+ROL_KOD; YETKI=new Set(d.yetkiler||[]); ROL_KOD=d.rol_kod||ADMIN?.rol||null;
+    if(ADMIN) TR_ROL[ADMIN.rol]=ADMIN.rol_ad||TR_ROL[ADMIN.rol]||ADMIN.rol;
+    const t=el('topbar-admin'); if(t&&ADMIN) t.textContent=(ADMIN.ad_soyad||ADMIN.email)+' · '+(TR_ROL[ADMIN.rol]||ADMIN.rol);
+    if(vorher!==[...YETKI].sort().join()+ROL_KOD&&el('view')&&!d.kilitli&&!KILITLI){ renderSidebar(); routeAnwenden(); }
     if(d.kilitli){ el('kilit')?.remove(); kilitEkrani(); } else if(KILITLI){ kilitKaldir(); routeAnwenden(); }
     return d; }catch{ return null; }
 }
@@ -613,7 +619,7 @@ async function kilitle(sebep='manuel'){
   kilitEkrani();
   try{ await fetch(API+'/kilitle',{method:'POST',headers:H(),body:JSON.stringify({sebep})}); }catch{}
 }
-const TR_ROL={super_admin:'Süper Admin',admin:'Admin',support:'Destek',moderator:'Moderatör'};
+const TR_ROL={super_admin:'Süper Admin',admin:'Admin',support:'Destek',destek:'Destek',moderator:'Moderatör',muhasebe:'Muhasebe'};
 function kilitEkrani(){
   KILITLI=true; lsSet('kp_kilitli',true);
   const v=el('view'); if(v) v.innerHTML='';           // Daten verschwinden, nicht nur verdeckt (KVKK)
@@ -680,55 +686,62 @@ function kilitCikis(){ kilitKaldir(); logout(); }
 // ═══════════════════════════════════════════════
 const YENI_GUN=14;
 const SIDEBAR=[
-  {id:'temel',label:'Temel',items:[
-    {id:'dashboard',icon:'📊',label:'Dashboard'},
-    {id:'musteriler',icon:'👥',label:'Müşteriler',yeni:'2026-11-08',children:[
-      {id:'bireysel',icon:'🙋',label:'Bireysel'},
-      {id:'kurumsal',icon:'🏢',label:'Kurumsal'},
-      {id:'kurumsalonay',icon:'✅',label:'Kurumsal Onay',sayac:'kurumsalonay'},
-      {id:'kyc',icon:'🪪',label:'KYC İstekleri',sayac:'kyc'},
+  {id:'genel',label:'Genel Bakış',items:[
+    {id:'dashboard',icon:'📊',label:'Dashboard',modul:'dashboard'},
+  ]},
+  {id:'ilanlar',label:'İlanlar',items:[
+    {id:'ilanonay',icon:'🛡️',label:'İlan Onayı',sayac:'ilanonay',modul:'ilanlar'},
+    {id:'ilanlaryayin',icon:'📣',label:'Yayın Yönetimi',modul:'ilanlar'},
+    {id:'ilansikayet',icon:'🚩',label:'İlan Şikayetleri',sayac:'ilansikayet',modul:'sikayetler'},
+  ]},
+  {id:'musteri',label:'Müşteriler',items:[
+    {id:'musteriler',icon:'👥',label:'Müşteriler',modul:'musteriler',children:[
+      {id:'bireysel',icon:'🙋',label:'Bireysel',modul:'musteriler'},
+      {id:'kurumsal',icon:'🏢',label:'Kurumsal',modul:'musteriler'},
+      {id:'kurumsalonay',icon:'✅',label:'Kurumsal Onay',sayac:'kurumsalonay',modul:'musteriler'},
+      {id:'kyc',icon:'🪪',label:'KYC İstekleri',sayac:'kyc',modul:'kimlik'},
     ]},
-    {id:'ilanlar',icon:'📢',label:'İlanlar',children:[
-      {id:'ilanonay',icon:'🛡️',label:'İlan Onayı',sayac:'ilanonay'},
-      {id:'ilanlaryayin',icon:'📣',label:'Yayın Yönetimi'},
-      {id:'ilansikayet',icon:'🚩',label:'İlan Şikayetleri',sayac:'ilansikayet'},
-    ]},
-    {id:'riskmesaj',icon:'⚠️',label:'Riskli Mesajlar',sayac:'riskmesaj'},
-    {id:'degerlendirmeler',icon:'⭐',label:'Değerlendirmeler'},
   ]},
-  {id:'pazaryeri',label:'Pazaryeri',items:[
-    {id:'vitaminler',icon:'✨',label:'Vitaminler'},
-    {id:'slider',icon:'🖼️',label:'Hero Slider'},
-    {id:'kategoriler',icon:'📁',label:'Kategoriler'},
+  {id:'iletisim',label:'İletişim',items:[
+    {id:'riskmesaj',icon:'⚠️',label:'Riskli Mesajlar',sayac:'riskmesaj',modul:'mesajlar'},
+    {id:'destektickets',icon:'🎫',label:'Destek Talepleri',sayac:'destek',modul:'destek'},
+    {id:'oneriler',icon:'💡',label:'Öneriler & Geri Bildirim',modul:'destek'},
+    {id:'degerlendirmeler',icon:'⭐',label:'Değerlendirmeler',modul:'sikayetler'},
   ]},
-  {id:'destek',label:'Destek',items:[
-    {id:'destektickets',icon:'🎫',label:'Destek Talepleri',sayac:'destek'},
-    {id:'oneriler',icon:'💡',label:'Öneriler & Geri Bildirim'},
+  {id:'katalog',label:'Katalog',items:[
+    {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
+    {id:'slider',icon:'🖼️',label:'Hero Slider',modul:'vitrin'},
   ]},
-  {id:'finans',label:'Muhasebe & Finans',items:[
-    {id:'abonelikler',icon:'💳',label:'Abonelikler'},
-    {id:'paketler',icon:'🎁',label:'Paketler'},
-    {id:'kuponlar',icon:'🏷️',label:'Kuponlar'},
+  {id:'finans',label:'Muhasebe',items:[
+    {id:'paketler',icon:'🎁',label:'Paketler',modul:'paketler'},
+    {id:'kuponlar',icon:'🏷️',label:'Kuponlar',modul:'paketler'},
+    {id:'abonelikler',icon:'💳',label:'Abonelikler',modul:'paketler'},
+    {id:'vitaminler',icon:'✨',label:'Vitaminler',modul:'paketler'},
   ]},
   {id:'sistem',label:'Sistem',items:[
-    {id:'entegrasyonlar',icon:'🔌',label:'Entegrasyonlar',yeni:'2026-11-08'},
-    {id:'medya',icon:'🎞️',label:'Medya Motoru',yeni:'2026-11-08'},
-    {id:'yedekleme',icon:'💾',label:'Yedekleme',hazirlaniyor:true,
+    {id:'entegrasyonlar',icon:'🔌',label:'Entegrasyonlar',modul:'ayarlar'},
+    {id:'medya',icon:'🎞️',label:'Medya Motoru',modul:'ayarlar'},
+    {id:'waayar',icon:'📱',label:'WhatsApp Ayarları',modul:'ayarlar'},
+    {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları',modul:'ayarlar'},
+    {id:'yedekleme',icon:'💾',label:'Yedekleme',hazirlaniyor:true,modul:'ayarlar',
       aciklama:'Gece yedeği (veritabanı + yüklemeler + harici kopya), yedek geçmişi ve geri yükleme testi.'},
-    {id:'waayar',icon:'📱',label:'WhatsApp Ayarları'},
-    {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları'},
-  ]},
-  {id:'deploy',label:'GitHub / Deploy',lang:'en',items:[
-    {id:'deployyonetimi',icon:'🚀',label:'Deploy Yönetimi',hazirlaniyor:true,
+    {id:'deployyonetimi',icon:'🚀',label:'Deploy Yönetimi',hazirlaniyor:true,modul:'ayarlar',
       aciklama:'Sürümler, değişiklik günlüğü, geri alma ve GitHub durumu.'},
-    {id:'testsunucu',icon:'🧪',label:'Test Sunucu',hazirlaniyor:true,
+    {id:'testsunucu',icon:'🧪',label:'Test Sunucu',hazirlaniyor:true,modul:'ayarlar',
       aciklama:'Prod ve Staging yan yana: sürüm, commit, sağlık durumu ve geçiş adımları.'},
   ]},
+  {id:'yonetim',label:'Yönetim',items:[
+    {id:'personel',icon:'👤',label:'Personel & Roller',modul:'personel',yeni:'2026-12-02'},
+    {id:'log',icon:'📜',label:'İşlem Günlüğü',modul:'log',yeni:'2026-12-02'},
+  ]},
 ];
+// Sichtbar nur mit Leserecht auf das Modul (Server prüft trotzdem jede Anfrage)
+const sbSichtbar=i=>!i.modul||darf(i.modul,'oku');
+const sbGefiltert=()=>SIDEBAR.map(g=>({...g,items:g.items.filter(sbSichtbar).map(i=>i.children?{...i,children:i.children.filter(sbSichtbar)}:i)})).filter(g=>g.items.length);
 // Alte Adressen, die auf neue Seiten zeigen
 const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar'};
 // Unterseiten, deren Menuepunkt in der Sidebar markiert wird
-const AKTIV_ALIAS={musteri:'musteriler'};
+const AKTIV_ALIAS={musteri:'musteriler',roller:'personel'};
 
 const sbEintraege=()=>{const out=[];SIDEBAR.forEach(g=>g.items.forEach(i=>{out.push(i);(i.children||[]).forEach(c=>out.push(c));}));return out;};
 const sbEintrag=id=>sbEintraege().find(i=>i.id===id);
@@ -750,7 +763,7 @@ function renderSidebar(){
   const daralt=!istMobil()&&lsGet('kp_sb_daralt',false);
   sb.classList.toggle('daralt',daralt);
   sb.style.setProperty('--sb-w',lsGet('kp_sb_genislik',248)+'px');
-  const gruppen=SIDEBAR.map(g=>{
+  const gruppen=sbGefiltert().map(g=>{
     const enthaeltAktiv=g.items.some(i=>i.id===aktiv||(i.children||[]).some(c=>c.id===aktiv));
     const auf=daralt||enthaeltAktiv||offen[g.id]!==false;
     const yeni=g.items.some(i=>yeniSichtbar(i)||(i.children||[]).some(yeniSichtbar));
@@ -850,8 +863,11 @@ const PAGE_TITLES={
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
   vitaminler:'Vitaminler',slider:'Hero Slider',kategoriler:'Kategoriler & Özellikler',
-  waayar:'WhatsApp Ayarları',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları'
+  waayar:'WhatsApp Ayarları',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
+  personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü'
 };
+// Seiten ohne eigenen Sidebar-Eintrag → Modul für die Rechteprüfung
+const SEITE_MODUL={roller:'personel',musteri:'musteriler'};
 
 function renderApp(){
   document.getElementById('app').innerHTML=`
@@ -898,6 +914,8 @@ function routeAnwenden(){
   const eintrag=sbEintrag(r);
   const t=el('topbar-title'); if(t) t.textContent=PAGE_TITLES[r]||eintrag?.label||r;
   window.scrollTo(0,0);
+  if(eintrag&&ROL_KOD&&!sbSichtbar(eintrag)) return vYetkiYok(eintrag);
+  if(SEITE_MODUL[r]&&ROL_KOD&&!darf(SEITE_MODUL[r],'oku')) return vYetkiYok({label:PAGE_TITLES[r]||r});
   if(eintrag?.hazirlaniyor) return vHazirlaniyor(eintrag);
   if(r!=='musteri') akteNeu();
   if(r==='kullanicilar'){ if(arg) return altKundeUmleiten(arg); history.replaceState(null,'','#/musteriler'); return routeAnwenden(); }
@@ -911,7 +929,8 @@ function routeAnwenden(){
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
     vitaminler:vVitaminler,slider:vSlider,kategoriler:vKategoriler,
-    waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya
+    waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,
+    personel:vPersonel,roller:vRoller,log:vLog
   };
   (views[r]||vDashboard)();
 }
@@ -1024,151 +1043,7 @@ async function vDashboard(){
 // ═══════════════════════════════════════════════
 // KULLANICILAR
 // ═══════════════════════════════════════════════
-async function vKullanicilar(){
-  Vloading();
-  const d=await api('/kullanicilar').catch(()=>({kpi:{},kullanicilar:[]}));
-  const kpi=d.kpi||{};
-  V(`
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
-    ${statCard('Toplam',fmt(kpi.toplam),'','#1a2e4a')}
-    ${statCard('Aktif',fmt(kpi.aktif),'','#15803d')}
-    ${statCard('Askıda',fmt(kpi.park),'','#b45309')}
-    ${statCard('Banlı',fmt(kpi.banlı||0),'','#b91c1c')}
-  </div>
-  <div class="card">
-    <div class="card-body" style="padding-bottom:12px">
-      <div style="display:flex;gap:10px;align-items:center">
-        <input id="ksearch" placeholder="🔍  Ad, e-posta veya kullanıcı no..." style="max-width:380px" onkeydown="if(event.key==='Enter')searchK()"/>
-        <button class="btn btn-primary btn-sm" onclick="searchK()">Ara</button>
-      </div>
-    </div>
-    <div style="overflow-x:auto">
-      <table>
-        <thead><tr>
-          <th>Kullanıcı No</th><th>Ad Soyad</th><th>E-posta</th>
-          <th style="text-align:center">İlan</th><th style="text-align:center">Durum</th><th style="text-align:center">İşlem</th>
-        </tr></thead>
-        <tbody id="k-tbody">
-          ${renderKRows(d.kullanicilar||[])}
-        </tbody>
-      </table>
-    </div>
-  </div>`);
-}
-
-function renderKRows(rows){
-  if(!rows.length) return `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Kullanıcı bulunamadı</td></tr>`;
-  return rows.map(u=>{
-    const statusBadge={aktif:'green',park:'amber',askida:'amber',banli:'red'}[u.durum]||'gray';
-    const statusLabel={aktif:'Aktif',park:'Parkta',askida:'Askıda',banli:'Banlı'}[u.durum]||u.durum||'—';
-    return `<tr>
-      <td><code style="font-size:12px;color:#64748b">${u.kullanici_no||'—'}</code></td>
-      <td><span style="font-weight:600;color:#1a2e4a">${[u.ad,u.soyad].filter(Boolean).join(' ')||'İsimsiz'}</span></td>
-      <td style="color:#64748b">${u.email||'—'}</td>
-      <td style="text-align:center;font-weight:700">${u.ilan_sayisi||0}</td>
-      <td style="text-align:center"><span class="badge ${statusBadge}"><div class="dot ${statusBadge}"></div>${statusLabel}</span></td>
-      <td style="text-align:center"><button class="btn btn-secondary btn-sm" onclick="kDetay(${u.id})">Detay →</button></td>
-    </tr>`;
-  }).join('');
-}
-
-async function searchK(){
-  const q=el('ksearch')?.value||'';
-  const d=await api('/kullanicilar?q='+encodeURIComponent(q)).catch(()=>({kullanicilar:[]}));
-  const tbody=document.getElementById('k-tbody');
-  if(tbody) tbody.innerHTML=renderKRows(d.kullanicilar||[]);
-}
-
-function kDetay(id){ location.hash='#/kullanicilar/'+encodeURIComponent(id); }
-async function kDetayGoster(id){
-  Vloading();
-  const [u,g,il]=await Promise.all([
-    api('/kullanicilar/'+id).catch(()=>({})),
-    api('/kullanicilar/'+id+'/girisler').catch(()=>[]),
-    api('/kullanicilar/'+id+'/ilanlar').catch(()=>[])
-  ]);
-  const statusBadge={aktif:'green',park:'amber',askida:'amber',banli:'red'}[u.durum]||'gray';
-  const statusLabel={aktif:'Aktif',park:'Parkta',askida:'Askıda',banli:'Banlı'}[u.durum]||u.durum||'—';
-
-  V(`
-  <button class="btn btn-secondary btn-sm" onclick="route('kullanicilar')" style="margin-bottom:16px">← Kullanıcılara Dön</button>
-
-  <div class="card" style="margin-bottom:20px">
-    <div class="card-body">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap">
-        <div>
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-            <h2 style="font-size:20px;font-weight:800;color:#1a2e4a">${[u.ad,u.soyad].filter(Boolean).join(' ')||'İsimsiz'}</h2>
-            <span class="badge ${statusBadge}">${statusLabel}</span>
-            ${u.e_devlet_dogrulandi?'<span class="badge blue">e-Devlet ✓</span>':''}
-            ${u.hesap_tipi==='kurumsal'?'<span class="badge purple">Kurumsal</span>':''}
-          </div>
-          <p style="color:#64748b;font-size:13.5px">${u.email||''}</p>
-          <p style="color:#94a3b8;font-size:12px;margin-top:2px">No: ${u.kullanici_no||'—'} · Kayıt: ${fmtDate(u.created_at)}</p>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,80px);gap:12px;text-align:center">
-          <div style="background:#f8fafc;border-radius:10px;padding:12px">
-            <div style="font-size:20px;font-weight:800;color:#1a2e4a">${u.ilan_sayisi||0}</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px">İlan</div>
-          </div>
-          <div style="background:#f8fafc;border-radius:10px;padding:12px">
-            <div style="font-size:20px;font-weight:800;color:#1a2e4a">${u.giris_sayisi||0}</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px">Giriş</div>
-          </div>
-          <div style="background:#f8fafc;border-radius:10px;padding:12px">
-            <div style="font-size:20px;font-weight:800;color:${(u.risk_sayisi||0)>3?'#b91c1c':'#1a2e4a'}">${u.risk_sayisi||0}</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px">Risk</div>
-          </div>
-          <div style="background:#f8fafc;border-radius:10px;padding:12px">
-            <div style="font-size:18px">${u.e_devlet_dogrulandi?'✅':'❌'}</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px">e-Dev</div>
-          </div>
-        </div>
-      </div>
-
-      <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9">
-        <p style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">Aksiyonlar</p>
-        <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <button class="btn btn-blue btn-sm" onclick="kAksiyon(${u.id},'e-devlet')">🪪 e-Devlet Doğrula</button>
-          <button class="btn btn-success btn-sm" onclick="kAksiyon(${u.id},'aktifles')">✅ Aktifleştir</button>
-          <button class="btn btn-sm" style="background:#fef3c7;color:#b45309" onclick="kAksiyon(${u.id},'parkla')">⏸ Parkla</button>
-          <button class="btn btn-sm" style="background:#ffedd5;color:#c2410c" onclick="kAksiyon(${u.id},'askiya-al')">⚠️ Askıya Al</button>
-          <button class="btn btn-danger btn-sm" onclick="if(confirm('Bu kullanıcıyı banlamak istediğinize emin misiniz?'))kAksiyon(${u.id},'banla')">🚫 Banla</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-    <div class="card">
-      <div class="card-body">
-        <p class="section-title">Son Giriş IP Geçmişi</p>
-        ${g.length?g.slice(0,10).map(x=>`
-          <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f8fafc;font-size:13px">
-            <span style="color:#334155;font-family:monospace">${x.ip_adresi||'—'}</span>
-            <span style="color:#64748b">${x.sehir||''} ${x.ulke||''}</span>
-            <span style="color:#94a3b8">${fmtDateTime(x.giris_tarihi)}</span>
-          </div>`).join('')
-        :'<p style="color:#94a3b8;font-size:13.5px">Giriş kaydı yok</p>'}
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body">
-        <p class="section-title">İlanları (${il.length})</p>
-        ${il.length?il.slice(0,10).map(x=>{
-          const c={aktif:'green',canli:'green',askida:'amber',sona_erdi:'gray',satildi:'blue'}[x.ilan_durum||x.yayin_durum]||'gray';
-          return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f8fafc">
-            <span style="font-size:13.5px;color:#334155;font-weight:500">${x.baslik||'—'}</span>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:13px;font-weight:700">${fmt(x.fiyat)}₺</span>
-              <span class="badge ${c}" style="font-size:11px">${x.ilan_durum||x.yayin_durum||'—'}</span>
-            </div>
-          </div>`;}).join('')
-        :'<p style="color:#94a3b8;font-size:13.5px">İlan bulunamadı</p>'}
-      </div>
-    </div>
-  </div>`);
-}
+// entfernt in C1 (Altendpunkte /kullanicilar*, manuelles e-Devlet ohne Prüfung)
 
 // ═══════════════════════════════════════════════
 // MÜŞTERİLER — Kundenliste (v1.25) und Kundenakte (v1.26)
@@ -1659,11 +1534,6 @@ async function altKundeUmleiten(id){
   history.replaceState(null,'','#/musteriler'); routeAnwenden();
 }
 
-async function kAksiyon(id,a){
-  await api('/kullanicilar/'+id+'/'+a,{method:'PUT'});
-  showToast('İşlem tamamlandı ✓');
-  kDetayGoster(id);
-}
 
 // ═══════════════════════════════════════════════
 // İLAN YAYIN YÖNETİMİ
@@ -2606,11 +2476,155 @@ function vAyarlar(){
         <div style="margin-top:20px;padding:16px;background:#f8fafc;border-radius:12px;font-size:13.5px;color:#64748b;line-height:1.8">
           <div style="display:flex;justify-content:space-between"><span>Sunucu Adı</span><strong>KapBeni API</strong></div>
           <div style="display:flex;justify-content:space-between"><span>Platform</span><strong>Node.js / PostgreSQL</strong></div>
-          <div style="display:flex;justify-content:space-between"><span>Ortam</span><strong>Production</strong></div>
+          <div style="display:flex;justify-content:space-between"><span>Ortam</span><strong>${el('ortam-banner')?'Staging (test)':'Prod'}</strong></div>
         </div>
       </div>
     </div>
   </div>`);
+}
+
+// ═══════════════════════════════════════════════
+// YÖNETİM: Personel & Roller, İşlem Günlüğü (Stufe C1, 07, 02.12.2026)
+// Daten: admin/personel.js. Rechte: personel.*, log.* (Server prüft jede Anfrage).
+// ═══════════════════════════════════════════════
+function vYetkiYok(i){
+  V(`<div style="max-width:560px"><div class="card"><div class="card-body" style="padding:28px">
+    <p class="section-title" style="margin:0 0 8px">${escH(i.label||'Bu sayfa')}</p>
+    <span class="badge red">Yetkiniz yok</span>
+    <p style="color:#475569;font-size:13.5px;line-height:1.7;margin-top:12px">Bu bölümü görüntüleme yetkiniz bulunmuyor. Yetki için Süper Admin ile görüşün.</p>
+  </div></div></div>`);
+}
+function perKopf(aktiv){
+  return `<nav class="akte-tabs" style="margin-bottom:16px">${[['personel','Personel','#/personel'],['roller','Roller ve yetkiler','#/roller']]
+    .map(([k,t,h])=>`<a class="akte-tab${aktiv===k?' on':''}" href="${h}">${t}</a>`).join('')}</nav>`;
+}
+let _perRoller=[];
+async function vPersonel(){
+  Vloading();
+  const [p,r]=await Promise.all([api('/personel').catch(()=>null),api('/roller').catch(()=>null)]);
+  if(!p) return V(perKopf('personel')+'<p style="color:#94a3b8">Yüklenemedi.</p>');
+  _perRoller=r?.roller||[];
+  const duz=p.duzenleyebilir;
+  const rolSec=(sec,id)=>`<select id="${id}" ${duz?'':'disabled'}>${_perRoller.map(x=>`<option value="${x.id}"${x.id===sec?' selected':''}>${escH(x.ad)}</option>`).join('')}</select>`;
+  V(perKopf('personel')+`
+  ${duz?`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
+    <p class="section-title">Yeni personel</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <div><label for="per-ad">Ad soyad</label><input id="per-ad" maxlength="200"/></div>
+      <div><label for="per-email">E-posta</label><input id="per-email" type="email" maxlength="200"/></div>
+      <div><label for="per-rol">Rol</label>${rolSec(_perRoller.find(x=>x.kod==='destek')?.id,'per-rol')}</div>
+    </div>
+    <p style="font-size:12.5px;color:#64748b;margin-top:10px;line-height:1.6">Kişi şifresini tek kullanımlık bağlantıyla kendisi belirler (24 saat geçerli). E-posta kanalı yoksa bağlantı yalnızca size bir kez gösterilir.</p>
+    <button class="btn btn-primary" style="margin-top:12px" onclick="perEkle()">Personel ekle</button>
+  </div></div>`:''}
+  <div class="card"><div style="overflow-x:auto"><table>
+    <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th></th></tr></thead>
+    <tbody>${p.personel.map(a=>`<tr>
+      <td style="font-weight:600;color:#1a2e4a">${escH(a.ad_soyad||'—')}${a.id===p.ben?' <span class="badge blue">siz</span>':''}${a.test_verisi?' <span class="badge gray">TEST</span>':''}</td>
+      <td style="color:#64748b">${escH(a.email)}</td>
+      <td>${duz&&a.id!==p.ben?rolSec(a.rol_id,'per-r-'+a.id).replace('<select','<select onchange="perGuncelle('+a.id+',{rol_id:+this.value})"'):`<span class="badge ${a.rol_kod==='super_admin'?'red':'blue'}">${escH(a.rol_ad||a.rol_kod||'—')}</span>`}</td>
+      <td>${a.aktif?'<span class="badge green">Aktif</span>':'<span class="badge gray">Pasif</span>'}${a.acik_oturum?` <span style="font-size:12px;color:#64748b">${a.acik_oturum} oturum</span>`:''}</td>
+      <td style="color:#64748b;font-size:12.5px">${fmtDateTime(a.son_giris)}</td>
+      <td style="white-space:nowrap">${duz&&a.id!==p.ben?`<button class="btn btn-secondary btn-sm" onclick="perGuncelle(${a.id},{aktif:${!a.aktif}})">${a.aktif?'Pasif yap':'Aktif yap'}</button>
+        ${a.aktif?`<button class="btn btn-blue btn-sm" onclick="perLink(${a.id})">Şifre bağlantısı</button>`:''}`:''}
+        <a class="btn btn-secondary btn-sm" href="#/log?admin_id=${a.id}">İşlemler</a></td>
+    </tr>`).join('')}</tbody></table></div></div>
+  <p style="font-size:12px;color:#94a3b8;margin-top:10px">Son aktif Süper Admin pasif yapılamaz ve başka role alınamaz. Kimse kendi rolünü değiştiremez. Rol değişikliği açık oturumları kapatır.</p>`);
+}
+function perLinkGoster(d){
+  if(d.link){
+    const m=document.createElement('div'); m.className='modal-backdrop';
+    m.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><p class="section-title">Şifre belirleme bağlantısı</p>
+      <p style="font-size:13px;color:#64748b;line-height:1.6;margin-bottom:10px">E-posta kanalı tanımlı değil. Bağlantıyı kişiye güvenli bir yoldan iletin. Bu pencere kapanınca bağlantı tekrar gösterilmez.</p>
+      <textarea rows="3" readonly onclick="this.select()">${escH(d.link)}</textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" onclick="this.closest('.modal-backdrop').remove()">Kapat</button></div></div>`;
+    m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+    document.body.appendChild(m);
+  } else showToast('Bağlantı e-posta ile gönderildi ✓');
+}
+async function perEkle(){
+  const b={ad_soyad:el('per-ad').value.trim(),email:el('per-email').value.trim(),rol_id:+el('per-rol').value};
+  try{ const d=await apiOk('/personel',{method:'POST',body:JSON.stringify(b)}); showToast('Personel eklendi ✓'); await vPersonel(); perLinkGoster(d); }catch{}
+}
+async function perGuncelle(id,b){
+  try{ await apiOk('/personel/'+id,{method:'PUT',body:JSON.stringify(b)}); showToast('Kaydedildi ✓'); }catch{}
+  vPersonel();
+}
+async function perLink(id){ try{ perLinkGoster(await apiOk('/personel/'+id+'/sifre-linki',{method:'POST'})); }catch{} }
+
+async function vRoller(){
+  Vloading();
+  const r=await api('/roller').catch(()=>null);
+  if(!r) return V(perKopf('roller')+'<p style="color:#94a3b8">Yüklenemedi.</p>');
+  const duz=r.duzenleyebilir, AK={oku:'Görüntüle',duzenle:'Düzenle',sil:'Sil'};
+  V(perKopf('roller')+`
+  <p style="font-size:13px;color:#64748b;margin-bottom:12px;line-height:1.6">Her modül için üç yetki: <b>Görüntüle</b> (menü görünür), <b>Düzenle</b> (ekle, değiştir, gizle, yanıtla), <b>Sil</b> (kalıcı kaldırma). Süper Admin her zaman tüm yetkilere sahiptir. Değişiklik en geç 30 saniye içinde geçerli olur.</p>
+  ${duz?`<div class="card" style="margin-bottom:16px;max-width:640px"><div class="card-body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <div style="flex:1;min-width:200px"><label for="rol-yeni">Yeni rol</label><input id="rol-yeni" maxlength="80" placeholder="örn. Bölge moderatörü"/></div>
+    <button class="btn btn-primary" onclick="rolEkle()">Rol ekle</button></div></div>`:''}
+  <div class="card"><div style="overflow-x:auto"><table class="rol-matris">
+    <thead><tr><th>Modül</th>${r.roller.map(x=>`<th style="text-align:center;min-width:150px">${escH(x.ad)}<div style="font-weight:500;font-size:11px;color:#94a3b8">${x.uye} kişi${x.sistem?' · sistem':''}</div>
+      ${duz&&!x.sistem&&!x.uye?`<button class="btn btn-secondary btn-sm" style="margin-top:4px" onclick="rolSil(${x.id})">Sil</button>`:''}</th>`).join('')}</tr></thead>
+    <tbody>${r.moduller.map(m=>`<tr><td style="font-weight:600;color:#1a2e4a">${escH(m.ad)}</td>${r.roller.map(x=>{
+      const sup=x.kod==='super_admin';
+      return `<td style="text-align:center;white-space:nowrap">${r.aksiyonlar.map(a=>`<label style="display:inline-flex;align-items:center;gap:3px;margin:0 4px;font-size:11.5px;color:#475569;font-weight:500;cursor:${duz&&!sup?'pointer':'default'}" title="${AK[a]}">
+        <input type="checkbox" data-rol="${x.id}" value="${m.kod}:${a}" ${sup||x.yetkiler.includes(m.kod+':'+a)?'checked':''} ${duz&&!sup?'':'disabled'} style="width:16px;height:16px"/>${AK[a].slice(0,3)}</label>`).join('')}</td>`;}).join('')}</tr>`).join('')}
+    <tr><td></td>${r.roller.map(x=>`<td style="text-align:center">${duz&&x.kod!=='super_admin'?`<button class="btn btn-primary btn-sm" onclick="rolKaydet(${x.id})">Kaydet</button>`:''}</td>`).join('')}</tr>
+    </tbody></table></div></div>`);
+}
+async function rolKaydet(id){
+  const y=[...document.querySelectorAll(`input[data-rol="${id}"]:checked`)].map(i=>i.value);
+  try{ await apiOk('/roller/'+id+'/yetkiler',{method:'PUT',body:JSON.stringify({yetkiler:y})}); showToast('Yetkiler kaydedildi ✓'); vRoller(); }catch{}
+}
+async function rolEkle(){ const ad=el('rol-yeni').value.trim(); if(!ad) return; try{ await apiOk('/roller',{method:'POST',body:JSON.stringify({ad})}); showToast('Rol eklendi ✓'); vRoller(); }catch{} }
+async function rolSil(id){ try{ await apiOk('/roller/'+id,{method:'DELETE'}); showToast('Rol silindi'); vRoller(); }catch{} }
+
+// İşlem günlüğü: Filter stehen in der Adresse (#/log?...), Zurück stellt sie wieder her.
+const LOG_MODUL={dashboard:'Dashboard',raporlar:'Raporlar',ilanlar:'İlanlar',musteriler:'Müşteriler',kimlik:'Kimlik',sikayetler:'Şikayetler',mesajlar:'Mesajlar',destek:'Destek',kategoriler:'Kategoriler',vitrin:'Vitrin',paketler:'Muhasebe',icerik:'İçerik',ayarlar:'Ayarlar',personel:'Personel',log:'Günlük',oturum:'Oturum'};
+async function vLog(){
+  const q=aktuelleRoute().q; const f=k=>q.get(k)||'';
+  Vloading();
+  const d=await api('/log?'+q.toString()).catch(()=>null);
+  if(!d) return V('<p style="color:#94a3b8">Yüklenemedi.</p>');
+  const sayfa=d.sayfa||1;
+  const ozet=x=>{ const t=[]; if(x.sebep) t.push('Sebep: '+x.sebep); if(x.onceki) t.push('Önce: '+JSON.stringify(x.onceki)); if(x.sonraki) t.push('Sonra: '+JSON.stringify(x.sonraki)); if(x.olay==='http') t.push((x.yontem||'')+' '+(x.yol||'')+' → '+(x.durum_kodu||'')); return t.join(' · '); };
+  V(`<div class="card" style="margin-bottom:14px"><div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end">
+      <div><label for="lg-admin">Personel</label><select id="lg-admin"><option value="">Tümü</option>${(d.adminler||[]).map(a=>`<option value="${a.id}"${String(a.id)===f('admin_id')?' selected':''}>${escH(a.ad)}</option>`).join('')}</select></div>
+      <div><label for="lg-modul">Modül</label><select id="lg-modul"><option value="">Tümü</option>${Object.entries(LOG_MODUL).filter(([k])=>k!=='oturum').map(([k,v])=>`<option value="${k}"${k===f('modul')?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label for="lg-aks">İşlem</label><select id="lg-aks"><option value="">Tümü</option>${[['oku','Görüntüle'],['duzenle','Düzenle'],['sil','Sil']].map(([k,v])=>`<option value="${k}"${k===f('aksiyon')?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label for="lg-hedef">Hedef (müşteri no, ilan, id)</label><input id="lg-hedef" value="${escH(f('hedef'))}"/></div>
+      <div><label for="lg-bas">Başlangıç</label><input id="lg-bas" type="date" value="${escH(f('bas'))}"/></div>
+      <div><label for="lg-bit">Bitiş</label><input id="lg-bit" type="date" value="${escH(f('bit'))}"/></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="logFiltre(1)">Filtrele</button><button class="btn btn-secondary" onclick="logCsv()">CSV</button></div>
+    </div></div>
+    <div class="card"><div style="overflow-x:auto"><table>
+      <thead><tr><th>Zaman</th><th>Personel</th><th>Modül</th><th>Olay</th><th>Hedef</th><th>Ayrıntı</th><th>IP</th></tr></thead>
+      <tbody>${d.kayitlar.length?d.kayitlar.map(x=>`<tr>
+        <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${fmtTam(x.created_at)}</td>
+        <td style="font-weight:600;color:#1a2e4a">${escH(x.admin_ad)}</td>
+        <td>${x.modul?`<span class="badge ${x.aksiyon==='sil'?'red':x.aksiyon==='duzenle'?'amber':'gray'}">${escH(LOG_MODUL[x.modul]||x.modul)}</span>`:'—'}</td>
+        <td style="font-family:ui-monospace,monospace;font-size:12px">${escH(x.olay)}</td>
+        <td style="font-size:12.5px">${x.hedef_tip==='musteri'&&x.hedef_id?`<a href="#/musteri/${encodeURIComponent(x.hedef_id)}/zaman">${escH(x.hedef_id)}</a>`:escH([x.hedef_tip,x.hedef_ozet||x.hedef_id].filter(Boolean).join(' · ')||'—')}</td>
+        <td style="font-size:12px;color:#475569;max-width:420px;word-break:break-word">${escH(ozet(x)).slice(0,600)}</td>
+        <td style="font-size:12px;color:#94a3b8">${escH(x.ip||'')}</td></tr>`).join('')
+        :'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:28px">Kayıt yok</td></tr>'}</tbody></table></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px">
+        <button class="btn btn-secondary btn-sm" ${sayfa<=1?'disabled':''} onclick="logFiltre(${sayfa-1})">‹ Önceki</button>
+        <span style="font-size:12.5px;color:#64748b">Sayfa ${sayfa}</span>
+        <button class="btn btn-secondary btn-sm" ${d.daha_var?'':'disabled'} onclick="logFiltre(${sayfa+1})">Sonraki ›</button>
+      </div></div>
+    <p style="font-size:12px;color:#94a3b8;margin-top:10px">Kayıtlar yalnızca eklenir, silinemez ve değiştirilemez. Saklama süresi 2 yıl.</p>`);
+}
+function logParam(sayfa){
+  const p=new URLSearchParams();
+  [['admin_id','lg-admin'],['modul','lg-modul'],['aksiyon','lg-aks'],['hedef','lg-hedef'],['bas','lg-bas'],['bit','lg-bit']].forEach(([k,i])=>{ const v=el(i)?.value?.trim(); if(v) p.set(k,v); });
+  if(sayfa>1) p.set('sayfa',sayfa); return p;
+}
+function logFiltre(sayfa){ const p=logParam(sayfa); location.hash='#/log'+(p.toString()?'?'+p:''); }
+async function logCsv(){
+  const p=logParam(1); p.set('bicim','csv');
+  const r=await fetch(API+'/log?'+p,{headers:H()}); if(!r.ok){ showToast('Dışa aktarılamadı','err'); return; }
+  const b=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='islem-gunlugu.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 
 // ═══════════════════════════════════════════════

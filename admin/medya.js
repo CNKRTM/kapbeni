@@ -43,7 +43,7 @@ function ordnerGroesse(dir, tiefe = 3) {
 module.exports = function medyaRouten(app, { db, adminAuth, auditAdmin }) {
   const q = (sql, p) => db.query(sql, p);
   const fehler = (res, e, wo) => { console.error(`[medya/${wo}]`, e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); };
-  const nurSuper = (req, res, next) => req.admin?.rol === 'super_admin' ? next()
+  const nurSuper = (req, res, next) => req.admin?.rolKod === 'super_admin' ? next()
     : res.status(403).json({ hata: 'Bu ayarları yalnızca süper yönetici değiştirebilir.' });
 
   app.get('/admin/api/medya/ozet', adminAuth, async (req, res) => {
@@ -118,7 +118,7 @@ module.exports = function medyaRouten(app, { db, adminAuth, auditAdmin }) {
   app.get('/admin/api/medya/ayarlar', adminAuth, async (req, res) => {
     try {
       res.json({ ayarlar: await medyaAyar.ayarlar({ frisch: true }), standart: medyaAyar.STANDARD, sinirlar: medyaAyar.GRENZEN,
-        duzenleyebilir: req.admin.rol === 'super_admin' });
+        duzenleyebilir: req.admin.rolKod === 'super_admin' });
     } catch (e) { fehler(res, e, 'ayarlar'); }
   });
 

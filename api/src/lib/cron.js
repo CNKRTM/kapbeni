@@ -1,6 +1,30 @@
 const cron = require('node-cron');
 const pool = require('../db/pool'); // exportiert { query, pool, auditLog } → pool.query() ok
 
+// ── Nachholen (Stufe C, 07, 02.12.2026) ─────────────────────────────────────
+// Der Staging-Server läuft nachts oft nicht (Neustart morgens). Ein Lauf um 03:30
+// fiel dann still aus — so wurde z. B. ein fälliger Löschantrag erst Tage später
+// bearbeitet. Jeder Tagesjob wird deshalb in cron_kayit vermerkt; beim Start wird
+// nachgeholt, was seit über 23 h nicht lief. Advisory-Lock je Job gegen Doppelläufe.
+const GOREVLER = [];
+function plan(ad, ausdruck, fn) {
+  const lauf = async () => {
+    const c = await pool.pool.connect().catch(() => null);
+    if (!c) return fn();
+    try {
+      const l = await c.query('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', ['kapbeni_cron_' + ad]);
+      if (!l.rows[0].ok) return;
+      try { await fn(); } finally {
+        await c.query(`INSERT INTO cron_kayit(ad, son_calisma) VALUES($1, now())
+          ON CONFLICT (ad) DO UPDATE SET son_calisma=now()`, [ad]).catch((e) => console.warn('[CRON] cron_kayit:', e.message));
+        await c.query('SELECT pg_advisory_unlock(hashtext($1))', ['kapbeni_cron_' + ad]);
+      }
+    } finally { c.release(); }
+  };
+  GOREVLER.push({ ad, lauf });
+  cron.schedule(ausdruck, lauf, { timezone: 'Europe/Istanbul' });
+}
+
 // Hilfsfunktion: E-Mail senden (Stub — echte SMTP-Implementierung separat)
 function sendEmail(to, subject, text) {
   console.log(`[MAIL] To: ${to} | Subject: ${subject}`);
@@ -8,7 +32,7 @@ function sendEmail(to, subject, text) {
 }
 
 // Täglich 09:00: Ablauf-Checks
-cron.schedule('0 9 * * *', async () => {
+plan('ilan_park', '0 9 * * *', async () => {
   console.log('[CRON] Täglicher İlan-Check startet...');
   try {
     // ── Tag 13: Warnmail ──────────────────────────────────────────────────
@@ -62,10 +86,10 @@ cron.schedule('0 9 * * *', async () => {
   } catch (err) {
     console.error('[CRON] Fehler:', err.message);
   }
-}, { timezone: 'Europe/Istanbul' });
+});
 
 // Täglich 10:00: Süresi dolmuş Teklifler schließen
-cron.schedule('0 10 * * *', async () => {
+plan('teklif_sure', '0 10 * * *', async () => {
   try {
     const { rowCount } = await pool.query(`
       UPDATE teklifler SET status = 'suresi_doldu'
@@ -75,10 +99,10 @@ cron.schedule('0 10 * * *', async () => {
   } catch (err) {
     console.error('[CRON] Teklif cron hatası:', err.message);
   }
-}, { timezone: 'Europe/Istanbul' });
+});
 
 // Täglich 11:00: Kayıtlı Arama Benachrichtigungen (Stub)
-cron.schedule('0 11 * * *', async () => {
+plan('kayitli_arama', '0 11 * * *', async () => {
   try {
     const { rows: searches } = await pool.query(`
       SELECT ks.id, ks.user_id, ks.arama_terimi, u.email
@@ -90,12 +114,12 @@ cron.schedule('0 11 * * *', async () => {
   } catch (err) {
     console.error('[CRON] Kayıtlı arama cron hatası:', err.message);
   }
-}, { timezone: 'Europe/Istanbul' });
+});
 
 // Täglich 03:30: Kontoloeschung — Antraege nach 30 Tagen anonymisieren
 // (Auftragssammlung H, Logik in lib/hesapSilme.js). Ruhige Uhrzeit, damit
 // niemand mitten in einer Sitzung anonymisiert wird.
-cron.schedule('30 3 * * *', async () => {
+plan('hesap_silme', '30 3 * * *', async () => {
   try {
     const { fristAbgelaufenLauf } = require('./hesapSilme');
     const r = await fristAbgelaufenLauf();
@@ -103,11 +127,11 @@ cron.schedule('30 3 * * *', async () => {
   } catch (err) {
     console.error('[CRON] Hesap silme hatası:', err.message);
   }
-}, { timezone: 'Europe/Istanbul' });
+});
 
 // Täglich 04:00: Aufbewahrungsfristen (5651 / Auftragssammlung A, G) — Ereignisprotokoll
 // musteri_olaylari (lib/olay.js) und ilan_arsiv samt Dateien (lib/ilanArsiv.js) nach 2 Jahren loeschen.
-cron.schedule('0 4 * * *', async () => {
+plan('saklama_sureleri', '0 4 * * *', async () => {
   try {
     const n = await require('./olay').eskileriSil();
     console.log(`[CRON] musteri_olaylari: ${n} Einträge älter als 2 Jahre gelöscht`);
@@ -116,7 +140,33 @@ cron.schedule('0 4 * * *', async () => {
   } catch (err) {
     console.error('[CRON] Olay-Aufbewahrung hatası:', err.message);
   }
-}, { timezone: 'Europe/Istanbul' });
+});
+
+// Täglich 08:00: İlan-Ablauf (vorher cron/ilanExpiry.js, wurde nie geladen). Nur İlanlar mit
+// gesetztem son_gecerlilik laufen ab (heute vergibt die API keins → nichts läuft ab, bis eine
+// Laufzeitregel kommt). Abgelaufene fliegen sofort aus der Suche (syncListing).
+plan('ilan_sure', '0 8 * * *', async () => {
+  try {
+    const { syncListing } = require('./meiliSync');
+    const { rows } = await pool.query(`UPDATE ilanlar SET yayin_durum='sona_erdi'
+       WHERE COALESCE(yayin_durum,'canli')='canli' AND son_gecerlilik IS NOT NULL AND son_gecerlilik < NOW() RETURNING uuid`);
+    for (const r of rows) await syncListing(String(r.uuid));
+    console.log(`[CRON] İlan süresi: ${rows.length} ilan sona erdi`);
+  } catch (err) { console.error('[CRON] İlan süresi hatası:', err.message); }
+});
+
+// Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
+setTimeout(async () => {
+  try {
+    const { rows } = await pool.query("SELECT ad FROM cron_kayit WHERE son_calisma > now() - interval '23 hours'");
+    const frisch = new Set(rows.map((r) => r.ad));
+    for (const g of GOREVLER) {
+      if (frisch.has(g.ad)) continue;
+      console.log('[CRON] Nachholen:', g.ad);
+      await g.lauf().catch((e) => console.error('[CRON] Nachholen', g.ad, e.message));
+    }
+  } catch (e) { console.warn('[CRON] Nachholen übersprungen:', e.message); }
+}, 90000).unref();
 
 console.log('[CRON] Scheduler başlatıldı (timezone: Europe/Istanbul)');
 module.exports = {};
