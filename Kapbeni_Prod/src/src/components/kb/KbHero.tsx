@@ -10,6 +10,9 @@
 //    „Sattım Gitti“, unbelegte Größenangaben wie „Milyonlara ulaş“/„en büyük“), werden nicht gezeigt — die DB-Texte pflegt der Admin.
 //  - „Hemen Al“ als Knopftext wird zu „İlanları gör“ (Hemen Al entfällt).
 //  - Preis-Popup: das neueste echte İlan der Slide-Kategorie mit Foto, falls vorhanden.
+//  - Stufe C3: Slides pflegt der Admin unter „Vitrin / Slider“. Hochgeladene Bilder gibt es in
+//    zwei Zuschnitten (/uploads/slider/<x>.webp 21:9 und <x>_sm.webp 4:5 fürs Handy).
+//    Musterinhalte (ornek) tragen das Etikett „Örnek“. Zeitraum und Begriffsfilter prüft auch der Server.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ve, type Listing } from '../../api'
@@ -26,13 +29,17 @@ interface ApiSlide {
   bg_renk_1: string | null
   bg_renk_2: string | null
   gorsel_url: string | null
+  ornek?: boolean
 }
 
 const HERO_FOTO: Record<string, string> = Object.fromEntries(
   ['araba', 'emlak', 'diger-araclar', 'elektronik', 'ev-yasam', 'spor-outdoor'].map((s) => [s, `/hero/${s}.jpg`]),
 )
-// Begriffe, die nicht mehr auf die Startseite gehören (Burak 02.12.2026)
-const VERBOTEN = /g[üu]ven|c[üu]zdan|taksit|satt[ıi]m gitti|milyon|en büyük/i
+// Begriffe, die nicht auf die Startseite gehören (Burak 02.12.2026). Gleiche Liste wie
+// api/src/lib/yasakliIfadeler.js — bei Änderungen beide Stellen anpassen.
+const VERBOTEN = /g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim/i
+// Handy-Zuschnitt eines Vitrin-Bildes (nur eigene Uploads)
+const sliderKlein = (u: string | null) => (u && /^\/uploads\/slider\/slider_\d+_\d+\.webp$/.test(u) ? u.replace(/\.webp$/, '_sm.webp') : null)
 
 interface Props {
   listings: Listing[]
@@ -55,7 +62,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   }, [])
 
   const sichtbar = useMemo(
-    () => (slides || []).filter((s) => !VERBOTEN.test(`${s.baslik} ${s.alt_baslik || ''}`)),
+    () => (slides || []).filter((s) => !VERBOTEN.test(`${s.baslik} ${s.alt_baslik || ''} ${s.cta_text || ''}`)),
     [slides],
   )
   const n = sichtbar.length
@@ -91,6 +98,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
         const ilanVer = /\/ilan-ver/.test(s.cta_link || '')
         const ctaText = !s.cta_text || /hemen al/i.test(s.cta_text) ? 'İlanları gör' : s.cta_text
         const cta = () => (ilanVer ? onIlanVer() : slug ? onKategori(slug) : onIlanlar())
+        const klein = sliderKlein(s.gorsel_url)
         const pop = haupt
           ? listings.find((l) => l.image && hauptKategorie(kategoriler, l.categorySlug)?.id === haupt.id)
           : undefined
@@ -101,7 +109,12 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
             style={foto ? undefined : { background: `linear-gradient(135deg, ${s.bg_renk_1 || '#B61722'}, ${s.bg_renk_2 || '#E53935'})` }}
             aria-hidden={k !== cur}
           >
-            {foto && <img src={foto} alt="" loading={k ? 'lazy' : 'eager'} />}
+            {foto && (klein ? (
+              <picture>
+                <source media="(min-width: 700px)" srcSet={foto} />
+                <img src={klein} alt="" loading={k ? 'lazy' : 'eager'} />
+              </picture>
+            ) : <img src={foto} alt="" loading={k ? 'lazy' : 'eager'} />)}
             {pop && (
               <button type="button" className="kb-price-pop" tabIndex={k === cur ? 0 : -1} onClick={() => onIlan(pop)}>
                 <img src={kleinUrl(pop.image) || pop.image} alt="" />
@@ -109,7 +122,10 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
               </button>
             )}
             <div className="kb-cap">
-              <span className="kb-eyebrow" style={{ color: '#fff' }}>{haupt?.label || 'Kap Beni'}</span>
+              <span className="kb-eyebrow" style={{ color: '#fff' }}>
+                {haupt?.label || 'Kap Beni'}
+                {s.ornek && <span className="kb-ornek">Örnek</span>}
+              </span>
               <h1>{s.baslik}</h1>
               {s.alt_baslik ? <p>{s.alt_baslik}</p> : <p />}
               <div className="row">

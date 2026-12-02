@@ -33,6 +33,28 @@ tailwind.config={theme:{extend:{colors:{
 .kpi-spark{display:flex;align-items:flex-end;gap:2px;height:64px}.kpi-spark i{flex:1;background:#cbd5e1;border-radius:2px 2px 0 0;min-height:2px}
 .gun-sec{display:flex;gap:6px;flex-wrap:wrap}.gun-sec button{border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:700;color:#475569;cursor:pointer}
 .gun-sec button.on{background:#1a2e4a;color:#fff;border-color:#1a2e4a}
+/* Stufe C3: Vitrin-Vorschau — gleiche Bildaufteilung wie .kb-slider auf der Website (21:9 Desktop, 4:5 Handy) */
+.vt-on{position:relative;border-radius:16px;overflow:hidden;background:#222;color:#fff;font-family:inherit;container-type:inline-size}
+.vt-on.d{aspect-ratio:21/9;width:100%}.vt-on.m{aspect-ratio:4/5;width:100%;max-width:200px}
+.vt-on img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vt-on::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,18,.78),rgba(10,12,18,.2) 60%,transparent)}
+.vt-on.m::after{background:linear-gradient(0deg,rgba(10,12,18,.82),rgba(10,12,18,.15) 60%,transparent)}
+.vt-on.verlauf::after{background:linear-gradient(0deg,rgba(10,12,18,.35),transparent 70%)}
+.vt-cap{position:absolute;z-index:2;left:6%;right:6%;top:50%;transform:translateY(-50%);max-width:62%}
+.vt-on.m .vt-cap{top:auto;bottom:10%;transform:none;max-width:none}
+.vt-cap .e{font-size:clamp(6px,1.4cqw,12px);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.vt-cap .h{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:4px 0 0;font-size:clamp(9px,4.4cqw,40px);overflow-wrap:anywhere}
+.vt-on.m .vt-cap .h{font-size:8.5cqw}.vt-on.m .vt-cap .p{font-size:5.2cqw}.vt-on.m .vt-cap .b{font-size:4.6cqw}
+.vt-cap .p{color:#E3E5EA;margin:4px 0 6px;font-size:clamp(7px,1.5cqw,15px)}
+.vt-cap .b{display:inline-block;background:#E53935;color:#fff;border-radius:999px;padding:.35em .9em;font-size:clamp(7px,1.3cqw,13px);font-weight:700;margin-right:4px}
+.vt-cap .b.w{background:#fff;color:#1a2e4a}
+.vt-orn{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);font-size:8px}
+.vt-grid{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:12px;align-items:end}
+@media(max-width:600px){.vt-grid{grid-template-columns:1fr}.vt-on.m{max-width:160px}}
+.vt-zeile{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.vt-zeile .vt-th{flex:0 0 220px;max-width:100%}.vt-zeile .vt-tx{flex:1 1 220px;min-width:0}
+.vt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.vt-form input[type=color]{height:40px;padding:3px;cursor:pointer}
+.vt-form label{font-size:12px;font-weight:700;color:#475569;display:flex;flex-direction:column;gap:4px}
 .ri-kart{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}.ri-kart .ri-txt{flex:1 1 260px;min-width:0}.ri-kart .ri-akt{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
 @media(max-width:600px){.ri-kart .ri-akt{flex-direction:row;flex-wrap:wrap;width:100%}}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:600}
@@ -723,7 +745,7 @@ const SIDEBAR=[
   ]},
   {id:'katalog',label:'Katalog',items:[
     {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
-    {id:'slider',icon:'🖼️',label:'Hero Slider',modul:'vitrin'},
+    {id:'vitrin',icon:'🖼️',label:'Vitrin / Slider',modul:'vitrin'},
   ]},
   {id:'finans',label:'Muhasebe',items:[
     {id:'paketler',icon:'🎁',label:'Paketler',modul:'paketler'},
@@ -752,7 +774,7 @@ const SIDEBAR=[
 const sbSichtbar=i=>!i.modul||darf(i.modul,'oku');
 const sbGefiltert=()=>SIDEBAR.map(g=>({...g,items:g.items.filter(sbSichtbar).map(i=>i.children?{...i,children:i.children.filter(sbSichtbar)}:i)})).filter(g=>g.items.length);
 // Alte Adressen, die auf neue Seiten zeigen
-const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan'};
+const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan',slider:'vitrin'};
 // Unterseiten, deren Menuepunkt in der Sidebar markiert wird
 const AKTIV_ALIAS={musteri:'musteriler',roller:'personel'};
 
@@ -875,7 +897,7 @@ const PAGE_TITLES={
   riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
-  vitaminler:'Vitaminler',slider:'Hero Slider',kategoriler:'Kategoriler & Özellikler',
+  vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
   waayar:'WhatsApp Ayarları',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
   personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü'
 };
@@ -941,7 +963,7 @@ function routeAnwenden(){
     riskliilan:vRiskliIlan,kimlik:vKimlik,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
-    vitaminler:vVitaminler,slider:vSlider,kategoriler:vKategoriler,
+    vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
     waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,
     personel:vPersonel,roller:vRoller,log:vLog
   };
@@ -1080,7 +1102,8 @@ function sebepModal(baslik,aciklama,btn,{zorunlu=true,tehlike=true}={}){
   });
 }
 // Fehler der Admin-API sichtbar machen (api() wirft nur bei Netz/401/423)
-async function apiOk(path,opts){ const r=await fetch(API+path,{...opts,headers:{...H(),...(opts?.headers||{})}}); const d=await r.json().catch(()=>({}));
+async function apiOk(path,opts){ const hd={...H(),...(opts?.headers||{})}; if(opts?.body instanceof FormData) delete hd['Content-Type'];   // Multipart: Browser setzt die Grenze selbst
+  const r=await fetch(API+path,{...opts,headers:hd}); const d=await r.json().catch(()=>({}));
   if(r.status===401){ logout(); throw new Error('401'); } if(r.status===423){ kilitEkrani(); throw new Error('423'); }
   if(!r.ok){ showToast(d.hata||'İşlem yapılamadı','err'); throw new Error(d.hata||r.status); } return d; }
 
@@ -2091,19 +2114,130 @@ async function vVitaminler(){
 // ═══════════════════════════════════════════════
 // HERO SLIDER
 // ═══════════════════════════════════════════════
-async function vSlider(){
+// ═══════════════════════════════════════════════
+// VİTRİN / SLIDER (Stufe C3) — Slides der Startseite (KbHero), Daten /admin/api/vitrin
+// ═══════════════════════════════════════════════
+let VT=null;
+const VT_DURUM={yayinda:['Yayında','green'],planli:['Planlı','blue'],bitti:['Süresi doldu','gray'],kapali:['Kapalı','gray']};
+const vtBild=u=>u&&/^\/uploads\/slider\//.test(u)?API.replace(/\/api$/,'')+u:(u||'');
+const vtKlein=u=>u&&/^\/uploads\/slider\/slider_\d+_\d+\.webp$/.test(u)?vtBild(u.replace(/\.webp$/,'_sm.webp')):vtBild(u);
+function vtHedefAd(l){ if(!l) return 'Tüm ilanlar'; if(l==='/ilan-ver') return 'İlan ver'; if(l==='/ilanlar') return 'Tüm ilanlar';
+  const m=l.match(/^\/kategori\/([a-z0-9-]+)/); const k=m&&(VT?.kategoriler||[]).find(x=>x.slug===m[1]); return k?k.ad:(m?m[1]:l); }
+// Vorschau wie auf der Website: Desktop 21:9, Handy 4:5 (eigener Zuschnitt)
+function vtVorschau(x,mobil,bildUrl){
+  const ilanVer=x.cta_link==='/ilan-ver'; const kat=(x.cta_link||'').match(/^\/kategori\/([a-z0-9-]+)/);
+  const eyebrow=kat?vtHedefAd(x.cta_link):'Kap Beni';
+  const bild=bildUrl!==undefined?bildUrl:(mobil?vtKlein(x.gorsel_url):vtBild(x.gorsel_url));
+  const cta=!x.cta_text||/hemen al/i.test(x.cta_text)?'İlanları gör':x.cta_text;
+  return `<div class="vt-on ${mobil?'m':'d'}${bild?'':' verlauf'}" style="${bild?'':`background:linear-gradient(135deg,${escH(x.bg_renk_1||'#B61722')},${escH(x.bg_renk_2||'#E53935')})`}">
+    ${bild?`<img src="${escH(bild)}" alt="">`:''}
+    <div class="vt-cap"><div class="e">${escH(eyebrow)}${x.ornek?'<span class="vt-orn">Örnek</span>':''}</div><div class="h">${escH(x.baslik||'Başlık')}</div>${x.alt_baslik?`<div class="p">${escH(x.alt_baslik)}</div>`:'<div class="p"></div>'}
+      <span class="b">${escH(cta)} →</span>${ilanVer?'':'<span class="b w">+ İlan ver</span>'}</div></div>`;
+}
+async function vVitrin(){
   Vloading();
-  const d=await api('/slider').catch(()=>[]);
+  VT=await api('/vitrin').catch(()=>null); if(!VT) return;
+  const yaz=darf('vitrin','duzenle'), sil=darf('vitrin','sil'), L=VT.slaytlar;
   V(`<div style="display:flex;flex-direction:column;gap:12px">
-    ${(d||[]).length? (d||[]).map(s=>`<div class="card" style="overflow:hidden">
-      <div style="background:linear-gradient(120deg,${s.bg_renk_1||'#e53935'},${s.bg_renk_2||'#1a2e4a'});padding:20px 24px;color:#fff">
-        <p style="font-size:20px;font-weight:800">${s.baslik||'—'}</p>
-        <p style="opacity:.85;font-size:14px;margin-top:4px">${s.alt_baslik||''}</p>
-        ${s.buton_text?`<div style="margin-top:12px;background:rgba(255,255,255,.2);display:inline-block;padding:6px 16px;border-radius:8px;font-size:13px;font-weight:600">${s.buton_text}</div>`:''}
-      </div>
-    </div>`).join('')
-    :`<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Slider kaydı bulunamadı</div></div>`}
+    <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
+      <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">Vitrin nedir?</p>
+      Ana sayfanın en üstündeki büyük, kayan görsel alanıdır (slider). Her slayt bir görsel, başlık, kısa metin ve bir hedeften oluşur: bir kategori, „İlan ver“ veya tüm ilanlar.
+      Sitede yalnızca <b>açık</b> ve <b>tarih aralığındaki</b> slaytlar, aşağıdaki sırayla gösterilir. Görsel masaüstünde geniş (21:9), telefonda dikey (4:5) kırpılır; önizleme ikisini de gösterir.
+      Kap Beni yalnızca platformdur: güvence, güvenli ödeme, taksit, cüzdan, kargo takibi, „Hemen Al“, „incelenir“ gibi ifadeler sunucu tarafından reddedilir.
+    </div></div>
+    ${yaz?'<div><button class="btn btn-primary btn-sm" id="vt-yeni" onclick="vtForm()">+ Yeni slayt</button></div>':''}
+    <div id="vt-form-box"></div>
+    ${L.length?L.map((x,i)=>{ const [dt,dc]=VT_DURUM[x.durum]||['—','gray'];
+      return `<div class="card"><div class="card-body"><div class="vt-zeile">
+        <div class="vt-th">${vtVorschau(x,false)}</div>
+        <div class="vt-tx">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+            <span class="badge ${dc}"><div class="dot ${dc}"></div>${dt}</span>
+            ${x.ornek?'<span class="kp-test">ÖRNEK</span>':''}
+            ${x.yasakli.length?`<span class="badge red"><div class="dot red"></div>Yasaklı ifade: ${escH(x.yasakli.join(', '))}</span>`:''}
+            <span style="font-size:12px;color:#64748b">Sıra ${i+1} · Hedef: ${escH(vtHedefAd(x.cta_link))}</span>
+          </div>
+          <p style="font-weight:700;color:#1a2e4a;margin:0;overflow-wrap:anywhere">${escH(x.baslik)}</p>
+          <p style="font-size:12.5px;color:#64748b;margin:2px 0 6px;overflow-wrap:anywhere">${escH(x.alt_baslik||'')}</p>
+          <p style="font-size:11.5px;color:#94a3b8;margin:0">${x.baslangic_tarihi||x.bitis_tarihi?`Yayın: ${x.baslangic_tarihi?fmtDate(x.baslangic_tarihi):'…'} – ${x.bitis_tarihi?fmtDate(x.bitis_tarihi):'…'} · `:''}${x.gorsel_url?'Görsel var':'Görsel yok (renk geçişi)'}${x.guncellendi_at?' · Son değişiklik '+fmtDate(x.guncellendi_at)+(x.guncelleyen_ad?' · '+escH(x.guncelleyen_ad):''):''}</p>
+          ${x.aciklama_admin?`<p style="font-size:12px;color:#475569;margin:6px 0 0">📝 ${escH(x.aciklama_admin)}</p>`:''}
+          ${yaz?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn btn-secondary btn-sm" ${i===0?'disabled':''} onclick="vtSira(${i},-1)" aria-label="Yukarı">↑</button>
+            <button class="btn btn-secondary btn-sm" ${i===L.length-1?'disabled':''} onclick="vtSira(${i},1)" aria-label="Aşağı">↓</button>
+            <button class="btn ${x.aktif?'btn-secondary':'btn-success'} btn-sm vt-schalter" data-id="${+x.id}" onclick="vtAktif(${+x.id},${!x.aktif})">${x.aktif?'Kapat':'Aç'}</button>
+            <button class="btn btn-secondary btn-sm" onclick="vtForm(${+x.id})">Düzenle</button>
+            ${sil?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="vtSil(${+x.id})">Sil</button>`:''}
+          </div>`:''}
+        </div></div></div></div>`; }).join(''):'<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:40px">Henüz slayt yok</div></div>'}
   </div>`);
+}
+function vtForm(id){
+  const x=id?VT.slaytlar.find(s=>s.id===id):{aktif:true,ornek:false};
+  const d=v=>v?String(v).slice(0,10):'';
+  const opt=[['/ilanlar','Tüm ilanlar'],['/ilan-ver','İlan ver'],...VT.kategoriler.map(k=>['/kategori/'+k.slug,k.ad])];
+  if(x.cta_link&&!opt.some(o=>o[0]===x.cta_link)) opt.unshift([x.cta_link,vtHedefAd(x.cta_link)+' ('+x.cta_link+')']);   // vorhandener Link mit Filter bleibt wählbar
+  el('vt-form-box').innerHTML=`<div class="card" id="vt-form"><div class="card-body" style="display:flex;flex-direction:column;gap:12px">
+    <p style="font-weight:800;color:#1a2e4a;margin:0">${id?'Slaytı düzenle':'Yeni slayt'}</p>
+    <div class="vt-form">
+      <label>Başlık *<input id="vt-baslik" maxlength="80" value="${escH(x.baslik||'')}" oninput="vtCanli()"></label>
+      <label>Kısa metin<input id="vt-alt" maxlength="160" value="${escH(x.alt_baslik||'')}" oninput="vtCanli()"></label>
+      <label>Düğme metni<input id="vt-cta" maxlength="30" value="${escH(x.cta_text||'')}" placeholder="İlanları gör" oninput="vtCanli()"></label>
+      <label>Hedef<select id="vt-link" onchange="vtCanli()">${opt.map(([v,l])=>`<option value="${escH(v)}" ${(x.cta_link||'/ilanlar')===v?'selected':''}>${escH(l)}</option>`).join('')}</select></label>
+      <label>Başlangıç<input type="date" id="vt-bas" value="${d(x.baslangic_tarihi)}"></label>
+      <label>Bitiş<input type="date" id="vt-bit" value="${d(x.bitis_tarihi)}"></label>
+      <label>Renk 1 (görsel yoksa)<input type="color" id="vt-r1" value="${escH(x.bg_renk_1||'#b61722')}" oninput="vtCanli()"></label>
+      <label>Renk 2<input type="color" id="vt-r2" value="${escH(x.bg_renk_2||'#e53935')}" oninput="vtCanli()"></label>
+      <label>Görsel (JPG/PNG/WebP, en fazla 8 MB)<input type="file" id="vt-gorsel" accept="image/jpeg,image/png,image/webp" onchange="vtCanli()"></label>
+      <label>Dahili not (sitede görünmez)<input id="vt-not" maxlength="500" value="${escH(x.aciklama_admin||'')}"></label>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px">
+      ${id?'':'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-aktif" checked> Hemen yayınla</label>'}
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-ornek" ${x.ornek?'checked':''} onchange="vtCanli()"> Örnek içerik (sitede „Örnek“ etiketi)</label>
+      ${id&&x.gorsel_url?'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-gsil" onchange="vtCanli()"> Görseli kaldır</label>':''}
+    </div>
+    <p style="font-size:12px;font-weight:700;color:#475569;margin:0">Önizleme (sitedeki gibi)</p>
+    <div class="vt-grid" id="vt-canli"></div>
+    <p id="vt-uyari" style="color:#b91c1c;font-size:12.5px;margin:0"></p>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" id="vt-kaydet" onclick="vtKaydet(${id||0})">Kaydet</button><button class="btn btn-secondary btn-sm" onclick="el('vt-form-box').innerHTML=''">Vazgeç</button></div>
+  </div></div>`;
+  VT._alt=x; vtCanli(); el('vt-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+// Live-Vorschau + Hinweis auf verbotene Begriffe schon beim Tippen (Server prüft verbindlich)
+const VT_YASAK=/g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim/i;
+let _vtObj=null;
+function vtCanli(){
+  const x={baslik:el('vt-baslik').value,alt_baslik:el('vt-alt').value,cta_text:el('vt-cta').value,cta_link:el('vt-link').value,
+    bg_renk_1:el('vt-r1').value,bg_renk_2:el('vt-r2').value,ornek:el('vt-ornek').checked,gorsel_url:VT._alt?.gorsel_url||null};
+  if(el('vt-gsil')?.checked) x.gorsel_url=null;
+  const f=el('vt-gorsel').files[0]; if(_vtObj){ URL.revokeObjectURL(_vtObj); _vtObj=null; }
+  let bild; if(f){ _vtObj=URL.createObjectURL(f); bild=_vtObj; }
+  el('vt-canli').innerHTML=`<div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Masaüstü</p>${vtVorschau(x,false,bild)}</div><div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Telefon</p>${vtVorschau(x,true,bild)}</div>`;
+  const m=`${x.baslik} ${x.alt_baslik} ${x.cta_text}`.match(VT_YASAK);
+  el('vt-uyari').textContent=m?`„${m[0]}“ ifadesi kullanılamaz; kayıt reddedilir.`:'';
+}
+async function vtKaydet(id){
+  const fd=new FormData();
+  fd.append('baslik',el('vt-baslik').value); fd.append('alt_baslik',el('vt-alt').value); fd.append('cta_text',el('vt-cta').value);
+  fd.append('cta_link',el('vt-link').value); fd.append('baslangic_tarihi',el('vt-bas').value); fd.append('bitis_tarihi',el('vt-bit').value);
+  fd.append('bg_renk_1',el('vt-r1').value); fd.append('bg_renk_2',el('vt-r2').value); fd.append('aciklama_admin',el('vt-not').value);
+  fd.append('ornek',el('vt-ornek').checked?'true':'false');
+  if(!id) fd.append('aktif',el('vt-aktif').checked?'true':'false');
+  if(el('vt-gsil')?.checked) fd.append('gorsel_sil','true');
+  const f=el('vt-gorsel').files[0]; if(f) fd.append('gorsel',f);
+  const b=el('vt-kaydet'); b.disabled=true;
+  try{ await apiOk(id?'/vitrin/'+id:'/vitrin',{method:id?'PUT':'POST',body:fd}); showToast('Slayt kaydedildi ✓'); vVitrin(); }
+  catch{ b.disabled=false; }
+}
+async function vtAktif(id,aktif){ await apiOk('/vitrin/'+id+'/aktif',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({aktif})}); showToast(aktif?'Slayt açıldı ✓':'Slayt kapatıldı'); vVitrin(); }
+async function vtSira(i,yon){
+  const ids=VT.slaytlar.map(x=>x.id); const j=i+yon; [ids[i],ids[j]]=[ids[j],ids[i]];
+  await apiOk('/vitrin/sira',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})}); vVitrin();
+}
+async function vtSil(id){
+  const x=VT.slaytlar.find(s=>s.id===id);
+  const s2=await sebepModal('Slaytı sil','„'+(x?.baslik||'')+'“ ve görseli kalıcı olarak silinir. Yalnızca gizlemek için „Kapat“ yeterlidir.','Sil',{zorunlu:false});
+  if(s2==null) return;
+  await apiOk('/vitrin/'+id,{method:'DELETE'}); showToast('Slayt silindi'); vVitrin();
 }
 
 // ═══════════════════════════════════════════════
@@ -2233,11 +2367,22 @@ async function vKategoriler(){
   V(katKopf('kategoriler')+`<p style="font-size:13.5px;color:#64748b;margin-bottom:16px">${ana.length} ana kategori · ${d.length} kategori toplam</p>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px" id="kat-grid">
     ${ana.map(k=>{ const a=alle(k.id); const ilan=k.ilan+a.reduce((s,x)=>s+x.ilan,0);
-      return `<a class="card" href="#/kategoriler/ozellikler?k=${k.id}" style="text-decoration:none"><div class="card-body" style="padding:16px">
-      <p style="font-weight:700;color:#1a2e4a;font-size:14px">${escH(k.ad)}</p>
+      const abgelaufen=k.yeni&&k.yeni_bitis&&k.yeni_bitis<new Date().toISOString().slice(0,10);
+      return `<div class="card"><div class="card-body" style="padding:16px">
+      <p style="font-weight:700;color:#1a2e4a;font-size:14px">${escH(k.ad)} ${k.yeni&&!abgelaufen?'<span class="badge red" style="margin-left:4px">YENİ</span>':''}</p>
       <p style="font-size:12px;color:#94a3b8;margin-top:2px">${kinder(k.id).length} alt kategori · ${a.length} toplam · ${ilan} ilan</p>
-      <p style="font-size:12px;color:#b61722;font-weight:700;margin-top:8px">Özellikler →</p></div></a>`; }).join('')}
+      ${darf('kategoriler','duzenle')?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px">
+        <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> „Yeni“ etiketi</label>
+        <label style="display:flex;gap:5px;align-items:center;margin:0">bitiş <input type="date" id="kat-yb-${k.id}" value="${escH(k.yeni_bitis||'')}" style="padding:3px 6px;font-size:12px" onchange="katYeni(${k.id})"></label>
+      </div>${abgelaufen?'<p style="font-size:11px;color:#b45309;margin:4px 0 0">Süresi doldu, sitede gösterilmiyor</p>':''}`:''}
+      <a href="#/kategoriler/ozellikler?k=${k.id}" style="display:inline-block;font-size:12px;color:#b61722;font-weight:700;margin-top:8px;text-decoration:none">Özellikler →</a></div></div>`; }).join('')}
   </div>`);
+}
+// Stufe C3: „Yeni“-Etikett einer Hauptkategorie mit Ablaufdatum (leer = unbegrenzt)
+async function katYeni(id){
+  const yeni=document.querySelector('.kat-yeni[data-id="'+id+'"]').checked, bitis=el('kat-yb-'+id).value||null;
+  await apiOk('/kategoriler/'+id+'/yeni',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yeni,yeni_bitis:bitis})});
+  showToast(yeni?'„Yeni“ etiketi kaydedildi ✓':'„Yeni“ etiketi kaldırıldı'); vKategoriler();
 }
 async function vOzellikler(){
   const {q}=aktuelleRoute(); const kid=+(q.get('k')||0);

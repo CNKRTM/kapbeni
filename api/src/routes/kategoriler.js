@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
               COALESCE(parent_id, ust_id) AS parent_id,
               COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level,
               COALESCE(sort_order, sira) AS sort_order,
-              COALESCE(yeni, false) AS yeni
+              (COALESCE(yeni, false) AND (yeni_bitis IS NULL OR yeni_bitis >= CURRENT_DATE)) AS yeni   -- Stufe C3: Ablauf
        FROM kategoriler WHERE aktif=true
        ORDER BY COALESCE(sort_order, sira), id`
     );
@@ -88,7 +88,7 @@ router.get('/flat', async (req, res) => {
     const { rows } = await query(
       `SELECT id, ad, slug, COALESCE(icon,ikon) AS icon, COALESCE(parent_id,ust_id) AS parent_id,
               COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level,
-              COALESCE(yeni, false) AS yeni
+              (COALESCE(yeni, false) AND (yeni_bitis IS NULL OR yeni_bitis >= CURRENT_DATE)) AS yeni
        FROM kategoriler WHERE ${cond.join(' AND ')} ORDER BY COALESCE(sort_order,sira), id`, params);
     res.json(rows);
   } catch (e) { res.status(500).json({ hata: e.message }); }

@@ -17,12 +17,27 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
 
   app.get('/admin/api/kategoriler', adminAuth, async (req, res) => {
     try {
-      const { rows } = await q(`SELECT k.id, k.ad, k.slug, COALESCE(k.parent_id, k.ust_id) AS ust_id, k.icon, k.ikon, k.aktif, k.sira, k.sort_order,
+      const { rows } = await q(`SELECT k.id, k.ad, k.slug, COALESCE(k.parent_id, k.ust_id) AS ust_id, k.icon, k.ikon, k.aktif, k.sira, k.sort_order, COALESCE(k.yeni,false) AS yeni, to_char(k.yeni_bitis,'YYYY-MM-DD') AS yeni_bitis,
           (SELECT count(*) FROM ilanlar i WHERE i.kategori_id=k.id)::int AS ilan,
           (SELECT count(*) FROM kategori_ozellik_tanimlari t WHERE t.kategori_id=k.id)::int AS ozellik
         FROM kategoriler k ORDER BY COALESCE(k.sort_order, k.sira, 0), k.id`);
       res.json(rows);
     } catch (e) { fehler(res, e, 'liste'); }
+  });
+
+  // Stufe C3: Etikett „Yeni“ mit Ablaufdatum (bis einschließlich yeni_bitis; leer = unbegrenzt).
+  // Die Website wertet den Ablauf in api/src/routes/kategoriler.js aus.
+  app.patch('/admin/api/kategoriler/:id(\\d+)/yeni', adminAuth, async (req, res) => {
+    try {
+      const yeni = req.body?.yeni === true;
+      const bitis = req.body?.yeni_bitis ? String(req.body.yeni_bitis) : null;
+      if (bitis && (!/^\d{4}-\d{2}-\d{2}$/.test(bitis) || isNaN(new Date(bitis).getTime()))) return res.status(400).json({ hata: 'Geçersiz tarih' });
+      const alt = (await q('SELECT id, ad, yeni, yeni_bitis FROM kategoriler WHERE id=$1', [req.params.id])).rows[0];
+      if (!alt) return res.status(404).json({ hata: 'Kategori bulunamadı' });
+      await q('UPDATE kategoriler SET yeni=$1, yeni_bitis=$2 WHERE id=$3', [yeni, yeni ? bitis : null, alt.id]);
+      await auditAdmin('kategori.yeni', req.admin.id, { hedefTip: 'kategori', hedefId: alt.id, detay: { ad: alt.ad, onceki: { yeni: alt.yeni, yeni_bitis: alt.yeni_bitis }, sonraki: { yeni, yeni_bitis: yeni ? bitis : null } } });
+      res.json({ ok: true });
+    } catch (e) { fehler(res, e, 'yeni'); }
   });
 
   // Merkmale einer Kategorie: eigene + geerbte (Elternkette), mit Werten und Verwendung

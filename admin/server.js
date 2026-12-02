@@ -32,6 +32,8 @@ app.use('/admin', express.static(path.join(__dirname, 'public'), { index: false,
 // Inseratsbilder fuer Kundenakte/İlan Onayı auch unter dem Admin-Pfad (LAN :3002 kennt /uploads nicht).
 // Nur der ohnehin oeffentliche Ordner ilanlar — Archiv/KYC/Belege bleiben gesperrt.
 app.use('/admin/uploads/ilanlar', express.static(path.join(process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads', 'ilanlar'), { index: false, redirect: false, fallthrough: false }));
+// Stufe C3: Vitrin-Bilder (öffentlich ohnehin unter /uploads/slider) für die Vorschau im Admin
+app.use('/admin/uploads/slider', express.static(path.join(process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads', 'slider'), { index: false, redirect: false, fallthrough: false }));
 
 // ── Brute-Force-Schutz fuer den Admin-Login ───────────────────────────────
 // Analog zu api/src/index.js: 20 Versuche je 15 Minuten.
@@ -560,7 +562,7 @@ app.get('/admin/api/odemeler', adminAuth, async (req,res)=>{
   res.json((await db.query(`SELECT o.*, u.ad,u.soyad FROM odemeler o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100`)).rows);
 });
 // Kategoriler/Slider/Vitaminler (Verwaltung, read)
-app.get('/admin/api/slider', adminAuth, async (req,res)=>{ res.json((await db.query('SELECT * FROM hero_slider ORDER BY sira')).rows); });
+// /admin/api/slider → admin/vitrin.js (/admin/api/vitrin, Stufe C3)
 app.get('/admin/api/vitaminler', adminAuth, async (req,res)=>{ res.json((await db.query('SELECT * FROM vitamin_paketler ORDER BY id')).rows); });
 
 
@@ -835,7 +837,8 @@ require('./kategori')(app, { db, adminAuth, auditAdmin });
 // ── MEDYA MOTORU (v1.29, admin/medya.js) ──
 require('./medya')(app, { db, adminAuth, auditAdmin });
 // ── PERSONEL & ROLLER, İŞLEM GÜNLÜĞÜ (Stufe C1, admin/personel.js) ──
-require('./kontrol')(app, { db, adminAuth, Y, hataYanit });   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
+require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
+require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────

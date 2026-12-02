@@ -128,6 +128,37 @@ const SZENARIEN = {
     pruefe(!konsole.length, `${b.name} destek: Konsole sauber ${konsole.slice(0, 2).join(' | ')}`);
     await ctx.close();
   },
+  // Stufe C3: Vitrin/Slider-Seite (Beschreibung, Liste, Formular mit Vorschau, Begriffswarnung), Yeni-Schalter
+  async vitrin(browser, b) {
+    const { ctx, page, konsole } = await seite(browser, b, 'super');
+    await oeffne(page, '#/slider');
+    await page.waitForTimeout(800);
+    pruefe(page.url().includes('#/vitrin'), `${b.name}: #/slider → #/vitrin`);
+    const t = await page.locator('#view').innerText();
+    pruefe(/Vitrin nedir?/.test(t) && /ana sayfanın en üstündeki/i.test(t), `${b.name}: Beschreibung sichtbar`);
+    pruefe(await page.locator('.vt-zeile').count() >= 8 && (t.match(/ÖRNEK/g) || []).length >= 5, `${b.name}: Slides inkl. 5 Örnek`);
+    pruefe(/Yasaklı ifade/.test(t) && /Kapalı/.test(t), `${b.name}: abgeschaltete Regelverstöße markiert`);
+    await foto(page, 'vitrin-liste', b);
+    await page.click('#vt-yeni'); await page.waitForTimeout(400);
+    await page.fill('#vt-baslik', 'Taksitle güvenli alışveriş'); await page.waitForTimeout(200);
+    pruefe(/kullanılamaz/.test(await page.locator('#vt-uyari').innerText()), `${b.name}: Warnung bei verbotenem Begriff`);
+    await page.fill('#vt-baslik', 'Bahar temizliği: fazlalıkları ilana koy'); await page.fill('#vt-alt', 'Kullanmadığın eşyalar başkasının işine yarar.');
+    await page.selectOption('#vt-link', '/kategori/ev-yasam'); await page.waitForTimeout(300);
+    pruefe(await page.locator('#vt-canli .vt-on.d').count() === 1 && await page.locator('#vt-canli .vt-on.m').count() === 1, `${b.name}: Vorschau Desktop + Handy`);
+    pruefe(/Bahar temizliği/.test(await page.locator('#vt-canli').innerText()) && !(await page.locator('#vt-uyari').innerText()), `${b.name}: Live-Vorschau ohne Warnung`);
+    await page.locator('#vt-form').scrollIntoViewIfNeeded();
+    await foto(page, 'vitrin-form', b);
+    pruefe(await kein_ueberlauf(page), `${b.name}: Vitrin ohne seitliches Scrollen`);
+    await page.goto(BASIS + '#/kategoriler'); await page.waitForTimeout(1200);
+    pruefe(await page.locator('.kat-yeni').count() >= 15 && await page.locator('.kat-yeni:checked').count() >= 3, `${b.name}: Yeni-Schalter in Kategoriler`);
+    await foto(page, 'kategoriler-yeni', b);
+    pruefe(!konsole.length, `${b.name}: Konsole sauber ${konsole.slice(0, 2).join(' | ')}`);
+    await ctx.close();
+    const m = await seite(browser, b, 'muhasebe');
+    await oeffne(m.page, '#/vitrin'); await m.page.waitForTimeout(600);
+    pruefe(/Yetkiniz yok/.test(await m.page.locator('#view').innerText()), `${b.name} muhasebe: #/vitrin → „Yetkiniz yok“`);
+    await m.ctx.close();
+  },
 };
 
 (async () => {

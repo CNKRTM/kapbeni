@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.45.0 — 2026-12-02
+
+Stufe C3: Vitrin/Slider, Yeni-Schalter
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
 ## 1.44.0 — 2026-12-02
 
 Stufe C2: KPI-Dashboard, Kundensteuerung, keine Vorabprüfung
