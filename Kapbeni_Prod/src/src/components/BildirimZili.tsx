@@ -4,6 +4,7 @@
 // (Navigation ueber App, nicht per location.hash — die App fuehrt ihre History selbst).
 // Das Fenster liegt per Portal in <body> (fixed): im Header waere es hinter der
 // sticky Kategorieleiste verschwunden (eigener Stapelkontext des Headers).
+// Optik „Entwurf A Pazar“ (UI A Stufe 4): kb-Tokens, Zähler kb-cnt; Verhalten unverändert.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell } from 'lucide-react'
@@ -94,8 +95,7 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   }
 
   const rozet = sayi > 0 && (
-    <span data-testid="bildirim-sayi"
-      className="absolute -top-1 -right-1 bg-primary text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center">
+    <span data-testid="bildirim-sayi" className="kb-cnt absolute -top-1 -right-1" style={{ margin: 0 }}>
       {sayi > 99 ? '99+' : sayi}
     </span>
   )
@@ -104,16 +104,16 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
     <div className="relative" ref={kutu}>
       {gorunum === 'masaustu' ? (
         <button onClick={() => setAcik((v) => !v)} aria-label="Bildirimler" aria-expanded={acik} title="Bildirimler"
-          className={`relative w-9 h-9 rounded-full flex items-center justify-center ${acik ? 'text-primary bg-primary/5' : 'text-gray-500 hover:text-primary'}`}>
+          className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${acik ? 'text-[var(--red2)] bg-[var(--redsoft)]' : 'text-[var(--ink2)] hover:bg-[var(--bg)] hover:text-[var(--ink)]'}`}>
           <Bell className="h-5 w-5" />{rozet}
         </button>
       ) : (
         <button onClick={() => setAcik((v) => !v)} aria-label="Bildirimler" aria-expanded={acik}
-          className={`w-full flex items-center gap-3 px-2 py-3 text-sm font-semibold rounded-lg ${acik ? 'text-primary bg-primary/5' : 'text-gray-600'}`}>
+          className={`w-full flex items-center gap-3 px-2 py-3 min-h-[44px] text-sm font-semibold rounded-xl ${acik ? 'text-[var(--red)] bg-[var(--redsoft)]' : 'text-[var(--ink2)]'}`}>
           <Bell className="h-5 w-5" />
           Bildirimler
           {sayi > 0 && (
-            <span data-testid="bildirim-sayi" className="ml-auto bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+            <span data-testid="bildirim-sayi" className="kb-cnt ml-auto">
               {sayi > 99 ? '99+' : sayi}
             </span>
           )}
@@ -123,35 +123,39 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
       {acik && createPortal(
         <div role="dialog" aria-label="Bildirimler" ref={fenster}
           style={pos ? { top: pos.top, right: pos.right } : undefined}
-          className={`fixed z-[60] bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden ${pos ? 'w-[360px] max-w-[calc(100vw-24px)]' : 'left-3 right-3 top-[84px]'}`}>
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <span className="font-semibold text-sm text-gray-800">Bildirimler</span>
+          className={`fixed z-[60] bg-white rounded-[var(--r)] shadow-[var(--sh2)] overflow-hidden text-[var(--ink)] ${pos ? 'w-[360px] max-w-[calc(100vw-24px)]' : 'left-3 right-3 top-[84px]'}`}>
+          <div className="flex items-center justify-between gap-2 px-4 py-2 min-h-[52px] border-b border-[var(--line)]">
+            <span className="font-extrabold text-[15px]">Bildirimler</span>
             {liste && liste.some((b) => !b.okundu) && (
-              <button onClick={tumunuOku} className="text-xs font-semibold text-primary hover:underline">Tümünü okundu işaretle</button>
+              <button onClick={tumunuOku} className="kb-lnk" style={{ fontSize: 12.5, minHeight: 40 }}>Tümünü okundu işaretle</button>
             )}
           </div>
           <div className="max-h-[60vh] md:max-h-[420px] overflow-y-auto">
             {liste === null ? (
-              <p className="px-4 py-8 text-center text-sm text-gray-400">Yükleniyor...</p>
+              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">Yükleniyor...</p>
             ) : hata && liste.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-gray-400">Bildirimler yüklenemedi.</p>
+              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">Bildirimler yüklenemedi.</p>
             ) : liste.length === 0 ? (
-              <div className="px-4 py-10 text-center text-gray-400">
-                <Bell className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p className="text-sm">Henüz bildiriminiz yok</p>
-                <p className="text-xs mt-1">Mesaj, teklif ve ilan durumları burada görünür.</p>
+              <div className="px-4 py-10 text-center text-[var(--ink2)]">
+                <span className="w-14 h-14 rounded-full grid place-items-center mx-auto mb-3 bg-[var(--redsoft)] text-[var(--red2)]">
+                  <Bell className="h-6 w-6" />
+                </span>
+                <p className="text-sm font-bold text-[var(--ink)]">Henüz bildiriminiz yok</p>
+                <p className="text-xs mt-1 text-[var(--mute)]">Mesaj, teklif ve ilan durumları burada görünür.</p>
               </div>
             ) : (
               liste.map((b) => (
                 <button key={b.id} onClick={() => tikla(b)} data-testid="bildirim-satir"
-                  className={`w-full text-left px-4 py-3 flex gap-3 items-start border-b border-gray-50 hover:bg-gray-50 ${b.okundu ? '' : 'bg-red-50/60'}`}>
-                  <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg mt-0.5 ${b.okundu ? 'text-gray-400' : 'text-primary'}`} />
-                  <span className="flex-1 min-w-0">
-                    <span className={`block text-sm truncate ${b.okundu ? 'text-gray-700' : 'font-semibold text-gray-900'}`}>{b.baslik}</span>
-                    {b.icerik && <span className="block text-xs text-gray-500 line-clamp-2">{b.icerik}</span>}
-                    <span className="block text-[11px] text-gray-400 mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
+                  className={`w-full text-left px-4 py-3 flex gap-3 items-start border-b border-[var(--line)] last:border-b-0 transition-colors hover:bg-[var(--bg)] ${b.okundu ? '' : 'bg-[var(--redsoft)]'}`}>
+                  <span className={`w-9 h-9 rounded-full grid place-items-center flex-none ${b.okundu ? 'bg-[var(--bg)] text-[var(--mute)]' : 'bg-white text-[var(--red)] shadow-[var(--sh)]'}`}>
+                    <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
                   </span>
-                  {!b.okundu && <span className="w-2 h-2 rounded-full bg-primary mt-2 flex-shrink-0" aria-label="okunmadı" />}
+                  <span className="flex-1 min-w-0">
+                    <span className={`block text-sm truncate ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`}>{b.baslik}</span>
+                    {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2">{b.icerik}</span>}
+                    <span className="block text-[11px] text-[var(--mute)] mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
+                  </span>
+                  {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label="okunmadı" />}
                 </button>
               ))
             )}

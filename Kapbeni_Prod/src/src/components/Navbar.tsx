@@ -49,7 +49,6 @@ export default function Navbar({
 
   const handleDrawerNavigate = (tab: string) => {
     if (tab === 'profil') { onProfileClick('profil'); return }
-    if (tab === 'kyc') { onProfileClick('kyc'); return }
     if (tab === 'gsm') { onProfileClick('gsm'); return }
     if (tab === 'kampanyalar') { onProfileClick('kampanyalar'); return }
     if (tab === 'ayarlar') { onProfileClick('ayarlar'); return }

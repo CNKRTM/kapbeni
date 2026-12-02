@@ -5,9 +5,9 @@
 //  Leiste, schreibt "kapbeni.com says…" darüber und hat mit dem Rest der
 //  Oberfläche nichts gemein. Auf iOS lässt es sich zudem unterdrücken.
 //
-//  Optik ist keine neue Erfindung, sondern dieselbe wie beim Şikayet-Dialog in
-//  pages/Details.tsx: dunkler Überzug, weiße Karte mit rounded-2xl, zwei
-//  gleich breite Knöpfe (grau abbrechen, farbig bestätigen) in rounded-xl.
+//  Optik „Entwurf A Pazar“ (UI A Stufe 4): wie Teklif-/Şikayet-Fenster in
+//  pages/Details.tsx — kb-ov + kb-sheet (am Handy Bottom-Sheet, ab 700 px
+//  zentriert), zwei runde kb-btn (ghost abbrechen, rot bestätigen).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef } from 'react'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -46,36 +46,31 @@ export default function OnayModal({
   if (!offen) return null
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[90] p-4"
-      onClick={abbrechenGeri}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="bg-white rounded-2xl p-6 w-full max-w-md"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-3 mb-4">
+    // z-index 90 wie bisher: liegt auch über der Verkaufsmaske und anderen Fenstern (kb-ov = 80)
+    <div className="kb-ov" style={{ zIndex: 90 }} onClick={abbrechenGeri} role="dialog" aria-modal="true" aria-label={titel}>
+      <div className="kb-sheet" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <div className="flex items-start gap-3">
           {icon && (
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-              gefaehrlich ? 'bg-red-50' : 'bg-primary/8'
-            }`}>
-              <i className={`ti ti-${icon}`} style={{ fontSize: 20, color: gefaehrlich ? '#dc2626' : 'var(--color-primary)' }} />
+            <div
+              className="w-11 h-11 rounded-[14px] grid place-items-center flex-none"
+              style={{ background: 'var(--redsoft)', color: gefaehrlich ? 'var(--red2)' : 'var(--red)' }}
+            >
+              <i className={`ti ti-${icon}`} style={{ fontSize: 22 }} />
             </div>
           )}
-          <div>
-            <h3 className="font-bold text-gray-900 text-base mb-1">{titel}</h3>
-            <p className="text-sm text-gray-600 leading-relaxed">{text}</p>
+          <div className="min-w-0">
+            <h3>{titel}</h3>
+            <p className="text-sm leading-relaxed mt-1 mb-0 text-[var(--ink2)]">{text}</p>
           </div>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-2 mt-5">
           <button
             type="button"
             onClick={abbrechenGeri}
             disabled={laeuft}
-            className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer disabled:opacity-50"
+            className="kb-btn kb-btn-ghost flex-1 disabled:opacity-50"
           >
             {abbrechen}
           </button>
@@ -84,9 +79,8 @@ export default function OnayModal({
             type="button"
             onClick={onBestaetigen}
             disabled={laeuft}
-            className={`flex-1 text-white py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer disabled:opacity-50 ${
-              gefaehrlich ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/95'
-            }`}
+            className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
+            style={gefaehrlich ? { background: 'var(--red2)' } : undefined}
           >
             {laeuft ? 'Siliniyor…' : bestaetigen}
           </button>

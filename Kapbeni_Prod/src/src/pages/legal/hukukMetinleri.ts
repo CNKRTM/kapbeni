@@ -27,7 +27,8 @@ export const HUKUK_METINLERI: HukukMetni[] = [
   { slug: 'uyelik-sozlesmesi', baslik: 'Üyelik Sözleşmesi' },
   { slug: 'ilan-verme-kurallari', baslik: 'İlan Verme Kuralları' },
   { slug: 'yasakli-urunler', baslik: 'Yasaklı ve Kısıtlı Ürünler' },
-  { slug: 'guvenli-alisveris', baslik: 'Güvenli Alışveriş Rehberi' },
+  // UI A Stufe 4: frueher guvenli-alisveris („Güvenli Alışveriş Rehberi“), neutral umbenannt
+  { slug: 'alisveris-ipuclari', baslik: 'Alışveriş İpuçları' },
   { slug: 'hak-ihlali-bildirimi', baslik: 'Hak İhlali ve Şikâyet Bildirimi' },
   { slug: 'kurumsal-satici-sozlesmesi', baslik: 'Kurumsal Satıcı Sözleşmesi' },
   { slug: 'mesafeli-satis', baslik: 'Mesafeli Satış Sözleşmesi' },
@@ -52,6 +53,7 @@ export const HUKUK_ALIAS: Record<string, string> = {
   'iade-iptal-politikasi': 'iade-politikasi',
   'impressum': 'kunye',
   'yasakli-ve-kisitli-urunler': 'yasakli-urunler',
+  'guvenli-alisveris': 'alisveris-ipuclari',
 }
 
 // Inkrafttreten: erst nach der juristischen Prüfung setzen (Burak)

@@ -19,13 +19,15 @@ interface Props {
   onToggleFavorite: (id: string, e: React.MouseEvent) => void
   super?: boolean
   className?: string
+  /** Eigene İlanlar (Panel, Profil): kein Herz (UI A Stufe 4) */
+  favGizle?: boolean
 }
 
 export function formatFiyat(p: number) {
   return p ? new Intl.NumberFormat('tr-TR').format(p) + ' ₺' : 'Fiyat sorulur'
 }
 
-export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '' }: Props) {
+export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '', favGizle = false }: Props) {
   const [pop, setPop] = useState(false)
   const title = listing.title || ''
   const isFav = listing.isFavorite || false
@@ -52,7 +54,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           <span className={`kb-badge${sifir ? ' new' : ''}`}>{sifir ? '✦ Sıfır' : listing.condition}</span>
         )}
         {istSuper && <span className="kb-badge sup">★ Süper</span>}
-        <button
+        {!favGizle && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}
           aria-label={isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
@@ -60,7 +62,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           onClick={fav}
         >
           <i className={`ti ${isFav ? 'ti-heart-filled' : 'ti-heart'}`} />
-        </button>
+        </button>}
       </div>
       <div className="bd">
         <div className="pr">{formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{fiyatBirimiEk(listing.ozellik)}</small> : null}</div>

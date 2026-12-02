@@ -1,120 +1,116 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Satıcı-Profil (öffentlich) – UI A Stufe 4, Route #/satici/<id>.
+//  Kopf: Name, Kurumsal-Kennzeichen, „T.C. kimlik doğrulandı“ NUR bei echter
+//  Prüfung (API-Feld tc_dogrulandi = KYC oder e-Devlet, wie satici_tc_dogrulandi
+//  in Stufe 2; Prüfziffer/OTP-Simulation zählen nicht). Danach İlanlar-Raster
+//  und Değerlendirmeler. Keine erfundenen Werte.
+// ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect } from 'react'
-import { saticiApi, Listing } from '../api'
+import { saticiApi, ilanZuListing, type Listing } from '../api'
 import ProductCard from '../components/ProductCard'
-import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
+import { UyelikChip } from '../components/UyeRozeti'
 
 interface Props {
   sellerId: string
   onBack: () => void
   onSelectProduct: (l: Listing) => void
+  onToggleFavorite?: (id: string, e: React.MouseEvent) => void
+  /** Favoriten-Zustand aus App.tsx (Herz auf den Karten) */
+  favIds?: Set<string>
 }
 
-export default function SellerProfile({ sellerId, onBack, onSelectProduct }: Props) {
+const tarih = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) : '')
+
+export default function SellerProfile({ sellerId, onBack, onSelectProduct, onToggleFavorite, favIds }: Props) {
   const [profil, setProfil] = useState<any>(null)
   const [ilanlar, setIlanlar] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
+  const [reiter, setReiter] = useState<'ilanlar' | 'degerlendirmeler'>('ilanlar')
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([
-      saticiApi.getProfil(sellerId),
-      saticiApi.getIlanlar(sellerId),
-    ]).then(([p, d]: [any, any]) => {
-      setProfil(p)
-      const arr: Listing[] = ((d && d.ilanlar) || []).map((l: any) => ({
-        id: String(l.uuid || l.id), title: l.baslik || '',
-        price: Number(l.fiyat) || 0, category: l.kategori_ad || '', categorySlug: l.kategori_slug || '',
-        location: [l.ilce, l.sehir].filter(Boolean).join(', '),
-        date: 'Yeni',
-        image: l.ana_foto || 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=600&q=70',
-        description: l.aciklama || '', sellerName: p?.ad || '',
-        sellerPhone: '', isFavorite: false, condition: 'İkinci El',
-      }))
-      setIlanlar(arr)
-    }).catch(() => {}).finally(() => setLoading(false))
+    Promise.all([saticiApi.getProfil(sellerId), saticiApi.getIlanlar(sellerId)])
+      .then(([p, d]: [any, any]) => {
+        setProfil(p)
+        setIlanlar(((d && d.ilanlar) || []).map((l: any) => ({ ...ilanZuListing(l), sellerName: p?.ad || '' })))
+      })
+      .catch(() => setProfil(null))
+      .finally(() => setLoading(false))
   }, [sellerId])
 
-  const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" }
+  if (loading) return <div className="kb-bos" style={{ marginBlock: 24 }}>Yükleniyor…</div>
+  if (!profil) return (
+    <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
+      <p>Kullanıcı bulunamadı.</p>
+      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}>Geri dön</button>
+    </div>
+  )
 
-  if (loading) return <div style={{ textAlign: 'center', padding: 60, ...font, color: '#9ca3af' }}>Yükleniyor...</div>
-  if (!profil) return <div style={{ textAlign: 'center', padding: 60, ...font, color: '#9ca3af' }}>Kullanıcı bulunamadı</div>
+  const kurumsal = profil.hesap_tipi === 'kurumsal'
+  const ad: string = kurumsal && profil.firma_adi ? profil.firma_adi : profil.ad || 'Üye'
+  const yorumlar: any[] = Array.isArray(profil.son_degerlendirmeler) ? profil.son_degerlendirmeler : []
+  const ort = Number(profil.degerlendirme_ortalama) || 0
 
   return (
-    <div style={{ maxWidth: 900, margin: '0 auto', padding: '16px 0' }}>
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 16, background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', ...font, fontSize: 13 }}>
-        <i className="ti ti-arrow-left" style={{ fontSize: 16 }} />Geri
-      </button>
+    <div style={{ paddingBlock: '14px 32px' }}>
+      <nav className="kb-crumb" style={{ marginBottom: 10 }}>
+        <button onClick={onBack}><i className="ti ti-arrow-left" /> Geri</button>
+      </nav>
 
-      <div style={{ background: '#fff', borderRadius: 16, padding: 24, border: '1px solid #f0f0f0', marginBottom: 20 }}>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#fff5f5', color: '#e53935', fontWeight: 800, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
-            {profil.avatar_url
-              ? <img src={profil.avatar_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
-              : (profil.ad?.[0] || '?')}
-          </div>
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ ...font, fontWeight: 700, fontSize: 18, color: '#1a2e4a' }}>{profil.ad}</span>
-              {profil.kyc_onaylandi && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 20, background: '#f0fdf4', color: '#15803d', fontSize: 11, fontWeight: 700, ...font }}>
-                  <i className="ti ti-shield-check" style={{ fontSize: 11 }} />Doğrulandı
-                </span>
-              )}
-              {profil.hesap_tipi === 'kurumsal' && profil.firma_adi && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 20, background: '#eff6ff', color: '#1d4ed8', fontSize: 11, fontWeight: 700, ...font }}>
-                  <i className="ti ti-building" style={{ fontSize: 11 }} />{profil.firma_adi}
-                </span>
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-              <UyelikChip tarih={profil.kayit_tarihi} />
-              <MusteriNo no={profil.musteri_no} />
-            </div>
-            {profil.sehir && <div style={{ ...font, fontSize: 12, color: '#6b7280', marginTop: 4 }}><i className="ti ti-map-pin" style={{ fontSize: 12 }} /> {profil.sehir}</div>}
-            {profil.hakkinda && <div style={{ ...font, fontSize: 13, color: '#374151', marginTop: 8 }}>{profil.hakkinda}</div>}
-            <div style={{ display: 'flex', gap: 24, marginTop: 14 }}>
-              <div>
-                <div style={{ ...font, fontWeight: 800, fontSize: 20, color: '#1a2e4a' }}>{profil.ilan_sayisi}</div>
-                <div style={{ ...font, fontSize: 11, color: '#9ca3af' }}>Aktif İlan</div>
-              </div>
-              {profil.degerlendirme_sayisi > 0 && (
-                <div>
-                  <div style={{ ...font, fontWeight: 800, fontSize: 20, color: '#1a2e4a', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <i className="ti ti-star-filled" style={{ color: '#f59e0b', fontSize: 18 }} />{profil.degerlendirme_ortalama}
-                  </div>
-                  <div style={{ ...font, fontSize: 11, color: '#9ca3af' }}>{profil.degerlendirme_sayisi} Değerlendirme</div>
-                </div>
-              )}
+      <div className="kb-hs-kart">
+        <div className="kb-sp-kopf">
+          <span className="kb-hs-av lg">{profil.avatar_url ? <img src={profil.avatar_url} alt="" /> : (ad[0] || '?').toUpperCase()}</span>
+          <div>
+            <h1>{ad}</h1>
+            {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}>{profil.ad}</div>}
+            <div className="tags">
+              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> Kurumsal</span>}
+              {profil.tc_dogrulandi === true && <span className="kb-hs-tag ok"><i className="ti ti-id" /> T.C. kimlik doğrulandı</span>}
+              {profil.kayit_tarihi && <UyelikChip tarih={profil.kayit_tarihi} />}
             </div>
           </div>
         </div>
+        <div className="kb-sp-zahlen">
+          <span><b>{profil.ilan_sayisi ?? ilanlar.length}</b> ilan</span>
+          {profil.degerlendirme_sayisi > 0 && <span><b>{ort}</b> / 5 · {profil.degerlendirme_sayisi} değerlendirme</span>}
+          {profil.sehir && <span><i className="ti ti-map-pin" /> {profil.sehir}</span>}
+        </div>
+        {profil.hakkinda && <p style={{ fontSize: 14, color: 'var(--ink2)', margin: '12px 0 0', overflowWrap: 'anywhere' }}>{profil.hakkinda}</p>}
+      </div>
 
-        {profil.son_degerlendirmeler?.length > 0 && (
-          <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #f3f4f6' }}>
-            <div style={{ ...font, fontWeight: 700, fontSize: 12, color: '#6b7280', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Son Değerlendirmeler</div>
-            {profil.son_degerlendirmeler.map((d: any, i: number) => (
-              <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid #f9fafb' }}>
-                <div style={{ display: 'flex', gap: 2, marginBottom: 2 }}>
-                  {Array.from({ length: 5 }, (_, j) => (
-                    <i key={j} className={`ti ti-star${j < d.puan ? '-filled' : ''}`} style={{ color: j < d.puan ? '#f59e0b' : '#d1d5db', fontSize: 13 }} />
-                  ))}
-                </div>
-                {d.yorum && <div style={{ ...font, fontSize: 12.5, color: '#374151' }}>{d.yorum}</div>}
-              </div>
+      <div className="kb-hscroll" style={{ marginBlock: '14px 6px' }}>
+        <button className={`kb-chip kb-chip-sm${reiter === 'ilanlar' ? ' on' : ''}`} onClick={() => setReiter('ilanlar')}>İlanlar ({ilanlar.length})</button>
+        <button className={`kb-chip kb-chip-sm${reiter === 'degerlendirmeler' ? ' on' : ''}`} onClick={() => setReiter('degerlendirmeler')}>Değerlendirmeler ({profil.degerlendirme_sayisi || 0})</button>
+      </div>
+
+      {reiter === 'ilanlar' ? (
+        ilanlar.length === 0 ? <div className="kb-bos">Bu satıcının yayında ilanı yok.</div> : (
+          <div className="kb-grid">
+            {ilanlar.map((l) => (
+              <ProductCard key={l.id} listing={{ ...l, isFavorite: !!favIds?.has(l.id) }} isGridView
+                onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite || (() => {})} favGizle={!onToggleFavorite} />
             ))}
           </div>
-        )}
-      </div>
-
-      <div style={{ ...font, fontWeight: 700, fontSize: 14, color: '#1a2e4a', marginBottom: 12 }}>
-        {profil.ad} İlanları ({ilanlar.length})
-      </div>
-      {ilanlar.length === 0
-        ? <div style={{ textAlign: 'center', padding: 40, color: '#9ca3af', ...font }}>Aktif ilan yok</div>
-        : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-            {ilanlar.map(l => <ProductCard key={l.id} listing={l} isGridView={true} onSelect={() => onSelectProduct(l)} onToggleFavorite={() => {}} />)}
+        )
+      ) : (
+        yorumlar.length === 0 ? <div className="kb-bos">Henüz değerlendirme yok.</div> : (
+          <div className="kb-hs-kart">
+            {yorumlar.map((d, i) => (
+              <div key={i} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
+                <span className="ic"><i className="ti ti-user" /></span>
+                <div className="tx">
+                  <b>{d.yorum_sahibi_ad || 'Üye'}</b>
+                  <small>
+                    <span className="kb-hs-stars">{Array.from({ length: 5 }, (_, j) => <i key={j} className={`ti ti-star-filled${j < Number(d.puan) ? '' : ' off'}`} />)}</span> {tarih(d.created_at)}
+                  </small>
+                  {d.yorum && <p>{d.yorum}</p>}
+                </div>
+              </div>
+            ))}
+            {profil.degerlendirme_sayisi > yorumlar.length && <p className="kb-hs-not" style={{ marginTop: 8 }}>Son {yorumlar.length} değerlendirme gösteriliyor.</p>}
           </div>
-      }
+        )
+      )}
     </div>
   )
 }

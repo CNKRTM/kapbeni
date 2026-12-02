@@ -1,13 +1,12 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Heart, ChevronUp, CheckCircle } from 'lucide-react'
+import { ChevronUp, CheckCircle } from 'lucide-react'
 import { ve, ilanZuListing, ilanlarApi as ilanlarApiEdit, DURUM_ETIKET } from './api'
 
 import Navbar from './components/Navbar'
 import BottomNav from './components/BottomNav'
 import StagingBanner from './components/StagingBanner'
 import Footer from './components/Footer'
-import ProductCard from './components/ProductCard'
 import Chatbot from './components/Chatbot'
 // UI A Stufe 1 (Entwurf A „Pazar“): Kategorie-Leiste, Kategori gezgini, neue Startseite
 import KategoriLeiste from './components/kb/KategoriLeiste'
@@ -22,12 +21,12 @@ import Dashboard from './pages/Dashboard'
 import AdminPanel from './pages/AdminPanel'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
+import Favoriler from './pages/Favoriler'
 
 import SellModal from './components/SellModal'
 import type { IlanVorgabe, IlanAenderung, IlanEkstra } from './components/SellModal'
 import AuthModal from './components/AuthModal'
 import DestekMerkezi from './components/DestekMerkezi'
-import KYCModal from './modals/KYCModal'
 import GSMModal from './modals/GSMModal'
 import EditProfileModal from './modals/EditProfileModal'
 import PackagesModal from './modals/PackagesModal'
@@ -83,7 +82,6 @@ export default function App() {
   const destekOpen = ekRoute === 'destek'
   const setDestekOpen = (an: boolean) => { if (an) setEkRoute('destek'); else zurueck(() => setEkRoute(null)) }
   const [destekTab, setDestekTab] = useState<'taleplerim' | 'yeni' | 'oneriler'>('taleplerim')
-  const [showKYCModal, setShowKYCModal] = useState(false)
   const [showGSMModal, setShowGSMModal] = useState(false)
   const [showEditProfile, setShowEditProfile] = useState(false)
   const showPackages = ekRoute === 'paketler'
@@ -98,9 +96,8 @@ export default function App() {
     setShowSellModal(true)
   }
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialNav?.sohbetId ?? null)
-  // Vorformulierter Chat-Text aus "Hemen Al" — wird einmalig ins Eingabefeld
-  // uebernommen und dann geleert. Kein Checkout, keine Zahlung.
-  const [chatVorlage, setChatVorlage] = useState<string | null>(null)
+  // Startbereich der Ayarlar (z. B. 'kimlik'), UI A Stufe 4
+  const [ayarBereich, setAyarBereich] = useState<string | null>(null)
   // Kategori gezgini (Entwurf A): offen + Hauptkategorie, an der er öffnet
   const [gezgin, setGezgin] = useState<{ id: string | null } | null>(null)
   const [showFilters, setShowFilters] = useState(false)
@@ -137,6 +134,18 @@ export default function App() {
   useEffect(() => {
     fetchListings()
   }, [])
+
+  // Herz-Zustand aus den echten Favoriten (UI A Stufe 4): vorher war isFavorite nur lokal
+  // und nach jedem Neuladen leer.
+  const [favIds, setFavIds] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (!isLoggedIn) { setFavIds(new Set()); return }
+    favorilerApi.getAll().then((d) => setFavIds(new Set((Array.isArray(d) ? d : []).map((l) => l.id)))).catch(() => {})
+  }, [isLoggedIn])
+  useEffect(() => {
+    setListings((prev) => prev.some((l) => !!l.isFavorite !== favIds.has(l.id)) ? prev.map((l) => ({ ...l, isFavorite: favIds.has(l.id) })) : prev)
+    setSelectedListing((prev) => (prev && !!prev.isFavorite !== favIds.has(prev.id) ? { ...prev, isFavorite: favIds.has(prev.id) } : prev))
+  }, [favIds, listings])
 
   const [hash, setHash] = useState(typeof window !== 'undefined' ? window.location.hash : '')
   // Kam der Nutzer aus der App auf eine Rechtsseite? Dann fuehrt „Geri" per
@@ -428,6 +437,12 @@ export default function App() {
     catch { showToast('İlan yüklenemedi.') }
   }
 
+  /** İlan per uuid öffnen (Chat-Kopf in Mesajlar, Stufe 4) – Detail aus der API. */
+  const zeigeIlan = async (uuid: string) => {
+    try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
+    catch { showToast('İlan yüklenemedi.') }
+  }
+
   /**
    * Bearbeiten oeffnen. Die Anfangswerte kommen aus GET /api/ilanlar/:uuid und
    * NICHT aus der Liste: nur der Detailaufruf liefert kategori_slug, den
@@ -551,16 +566,16 @@ export default function App() {
       setShowAuthModal(true)
       return
     }
-    const listing = listings.find((l) => l.id === id)
-    const newFav = !(listing?.isFavorite)
-    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, isFavorite: newFav } : l)))
-    if (selectedListing && selectedListing.id === id) {
-      setSelectedListing((prev) => (prev ? { ...prev, isFavorite: newFav } : null))
-    }
+    const newFav = !favIds.has(id)
+    const setze = (an: boolean) => setFavIds((prev) => { const n = new Set(prev); if (an) n.add(id); else n.delete(id); return n })
+    setze(newFav)
     try {
       newFav ? await favorilerApi.add(id) : await favorilerApi.remove(id)
-    } catch {}
-    showToast(newFav ? 'Favorilere eklendi!' : 'Favorilerden çıkarıldı')
+      showToast(newFav ? 'Favorilere eklendi!' : 'Favorilerden çıkarıldı')
+    } catch {
+      setze(!newFav)
+      showToast('İşlem yapılamadı. Lütfen tekrar deneyin.')
+    }
   }
 
   // Chat nur noch ueber die echte Konversation der API (v1.30). Frueher legte
@@ -594,25 +609,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  // "Hemen Al" ist ein Kontakt-Shortcut, kein Kaufvorgang: die Route legt die
-  // Konversation an oder liefert die bestehende zurueck (idempotent), danach
-  // springen wir in den Chat und schlagen den Text vor.
-  const HEMEN_AL_TEXT = 'Bu ürünü hemen satın almak istiyorum.'
-  const hemenAl = async (listing: Listing) => {
-    if (!isLoggedIn) { setShowAuthModal(true); return }
-    try {
-      const k = await ve.post<any>('/mesajlar/konusma', { ilan_uuid: listing.id })
-      if (k && k.id != null) {
-        setSelectedChatId(String(k.id))
-        setChatVorlage(HEMEN_AL_TEXT)
-        setActiveTab('messages')
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      }
-    } catch {
-      showToast('Sohbet açılamadı. Lütfen tekrar deneyin.')
-    }
-  }
-
   // Mesajlar-Abzeichen = echte ungelesene Chat-Nachrichten (v1.35; vorher Mock-Daten aus `chats`)
   const bildirimOzet = useBildirimOzet(!!isLoggedIn)
   const unreadCount = bildirimOzet.mesaj
@@ -623,8 +619,6 @@ export default function App() {
     navAnwenden(ziel)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-
-  const favoriteListings = useMemo(() => listings.filter((l) => l.isFavorite), [listings])
 
   // Rechtsseiten: Slug aus dem Hash (Abschnitt ?b=… gehoert zur selben Seite)
   let legalInhalt: React.ReactNode = null
@@ -646,7 +640,6 @@ export default function App() {
         setShowAuthModal(true)
         return
       }
-      if (action === 'kyc') { setShowKYCModal(true); return }
       if (action === 'gsm') { setShowGSMModal(true); return }
       if (action === 'profil') { setShowEditProfile(true); return }
       setActiveTab(
@@ -679,37 +672,27 @@ export default function App() {
     )
   }
 
+  const panelAc = (t?: string) => { setDashboardTab(t || undefined); setActiveTab('dashboard'); window.scrollTo({ top: 0 }) }
   const handleProfileClick = (action?: string) => {
     if (action === 'login') { setShowAuthModal(true); return }
     if (!isLoggedIn) { setShowAuthModal(true); return }
-    if (action === 'kyc') { setShowKYCModal(true); return }
     if (action === 'gsm') { setShowGSMModal(true); return }
     if (action === 'profil') { setShowEditProfile(true); return }
-    if (action === 'ayarlar') { setActiveTab('ayarlar'); return }
+    if (action === 'profilim') { setActiveTab('profile'); return }
+    if (action === 'ayarlar') { setAyarBereich(null); setActiveTab('ayarlar'); return }
     if (action === 'kampanyalar' || action === 'paketler') { setShowPackages(true); return }
-    if (action === 'hesabim') { setDashboardTab(undefined); setActiveTab('dashboard'); return }
+    if (action === 'hesabim') { panelAc(); return }
     if (action === 'admin') { setActiveTab('admin'); return }
-    // overnight8-fix: Profil-Menü-Einträge aufs Sidebar-Dashboard umleiten (passender Tab vorgewählt)
+    if (action === 'yardim') { setDestekOpen(true); return }
+    if (action === 'favoriler') { setActiveTab('favorites'); return }
+    if (action === 'mesajlar') { setActiveTab('messages'); return }
+    // UI A Stufe 4: Selfie-KYC/„Satıcı Doğrulama“ entfallen → Kimlik (T.C.) im Panel
+    if (action === 'kimlik' || action === 'kyc') { panelAc('kimlik'); return }
     const dashMap: Record<string, string> = {
-      ilanlarim: 'ilanlarim', tekliflerim: 'tekliflerim', degerlendirmeler: 'degerlendirmeler',
-      aramalar: 'aramalar', favoriler: 'favorilerim',
+      ilanlarim: 'ilanlarim', tekliflerim: 'tekliflerim', degerlendirmeler: 'degerlendirmeler', aramalar: 'aramalar',
     }
-    if (dashMap[action ?? '']) { setDashboardTab(dashMap[action as string]); setActiveTab('dashboard'); return }
-    setActiveTab(
-      ({
-        favoriler: 'favorites',
-        mesajlar: 'messages',
-        ilanlarim: 'profile',
-        profil: 'profile',
-        islemlerim: 'profile',
-        tekliflerim: 'profile',
-        degerlendirmeler: 'profile',
-        aramalar: 'profile',
-        kampanyalar: 'profile',
-        ayarlar: 'profile',
-        yardim: 'profile',
-      } as Record<string, string>)[action ?? ''] || 'profile',
-    )
+    if (dashMap[action ?? '']) { panelAc(dashMap[action as string]); return }
+    setActiveTab('profile')
   }
 
   return (
@@ -793,72 +776,22 @@ export default function App() {
                 initialChatId={selectedChatId}
                 onChatChange={setSelectedChatId}
                 onCloseChat={() => zurueck(() => setSelectedChatId(null))}
-                initialText={chatVorlage}
-                onTextUebernommen={() => setChatVorlage(null)}
+                onIlanAc={zeigeIlan}
+                onKesfet={() => { setSelectedCategory(null); setActiveTab('discover') }}
+                onGiris={() => setShowAuthModal(true)}
               />
             </motion.div>
           )}
 
           {activeTab === 'favorites' && (
-            <motion.div
-              key="favorites"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="py-6 space-y-6"
-            >
-              <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900 tracking-tight">
-                    Favori İlanlarım
-                  </h2>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {favoriteListings.length} kaydedilmiş ilan
-                  </p>
-                </div>
-                {favoriteListings.length > 0 && (
-                  <button
-                    onClick={() => {
-                      setListings((prev) => prev.map((l) => ({ ...l, isFavorite: false })))
-                      showToast('Tüm favoriler temizlendi!')
-                    }}
-                    className="text-primary hover:text-primary-container text-xs font-bold cursor-pointer"
-                  >
-                    Tümünü Temizle
-                  </button>
-                )}
-              </div>
-
-              {favoriteListings.length > 0 ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {favoriteListings.map((listing) => (
-                    <ProductCard
-                      key={listing.id}
-                      listing={listing}
-                      isGridView={true}
-                      onSelect={() => selectProduct(listing)}
-                      onToggleFavorite={toggleFavorite}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-2xs max-w-lg mx-auto space-y-4">
-                  <div className="w-16 h-16 bg-red-50 text-primary rounded-full flex items-center justify-center mx-auto">
-                    <Heart className="h-8 w-8 text-primary" />
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900">Favori İlanınız Yok</h3>
-                  <p className="text-sm text-gray-500 max-w-xs mx-auto">
-                    Gezinirken beğendiğiniz ilanların üzerindeki kalp ikonuna tıklayarak
-                    favorilerinize ekleyebilirsiniz!
-                  </p>
-                  <button
-                    onClick={() => setActiveTab('discover')}
-                    className="bg-primary hover:bg-primary/95 text-white font-bold text-xs py-2.5 px-6 rounded-full shadow-sm cursor-pointer"
-                  >
-                    İlanları Keşfet
-                  </button>
-                </div>
-              )}
+            <motion.div key="favorites" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <Favoriler
+                angemeldet={!!isLoggedIn}
+                onSelectProduct={selectProduct}
+                onEntfernt={(id) => setFavIds((prev) => { const n = new Set(prev); n.delete(id); return n })}
+                onKesfet={() => { setSelectedCategory(null); setActiveTab('discover') }}
+                onGiris={() => setShowAuthModal(true)}
+              />
             </motion.div>
           )}
 
@@ -899,6 +832,8 @@ export default function App() {
                 sellerId={sellerProfileId}
                 onBack={() => zurueck(() => setActiveTab(selectedListing ? 'details' : 'home'))}
                 onSelectProduct={selectProduct}
+                onToggleFavorite={toggleFavorite}
+                favIds={favIds}
               />
             </motion.div>
           )}
@@ -908,10 +843,12 @@ export default function App() {
               <Dashboard
                 onOpenSell={openSell}
                 onSelectProduct={selectProduct}
-                onOpenKyc={() => setShowKYCModal(true)}
                 onOpenGsm={() => setShowGSMModal(true)}
                 onNavigateMessages={() => setActiveTab('messages')}
-                onNavigateSettings={() => setActiveTab('ayarlar')}
+                onNavigateSettings={() => { setAyarBereich(null); setActiveTab('ayarlar') }}
+                onNavigateFavorites={() => setActiveTab('favorites')}
+                onOpenPaketler={() => setShowPackages(true)}
+                onAramaAc={(q) => { setSelectedCategory(null); setSearchTerm(q); setActiveTab('discover'); window.scrollTo({ top: 0 }) }}
                 initialTab={dashboardTab}
                 onTabChange={setDashboardTab}
                 onEditListing={oeffneBearbeiten}
@@ -934,10 +871,13 @@ export default function App() {
               exit={{ opacity: 0 }}
             >
               <Profile
-                onOpenKyc={() => setShowKYCModal(true)}
                 onOpenGsm={() => setShowGSMModal(true)}
                 onEditProfile={() => setShowEditProfile(true)}
                 onSelectProduct={selectProduct}
+                onPanel={panelAc}
+                onAyarlar={() => { setAyarBereich(null); setActiveTab('ayarlar') }}
+                onSatici={(id) => { setSellerProfileId(id); setActiveTab('satici') }}
+                onOpenSell={openSell}
               />
             </motion.div>
           )}
@@ -950,7 +890,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               className="pb-12"
             >
-              <Settings onBack={() => zurueck(() => setActiveTab('profile'))} />
+              <Settings key={ayarBereich || 'ayar'} initialSection={ayarBereich} onOpenGsm={() => setShowGSMModal(true)} onBack={() => zurueck(() => setActiveTab('profile'))} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -991,15 +931,10 @@ export default function App() {
         />
       )}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
-      <KYCModal isOpen={showKYCModal} onClose={() => setShowKYCModal(false)} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (
         <EditProfileModal
           onClose={() => setShowEditProfile(false)}
-          onOpenKyc={() => {
-            setShowEditProfile(false)
-            setShowKYCModal(true)
-          }}
           onOpenGsm={() => {
             setShowEditProfile(false)
             setShowGSMModal(true)

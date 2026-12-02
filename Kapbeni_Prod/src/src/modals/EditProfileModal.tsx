@@ -1,10 +1,9 @@
 import { createPortal } from 'react-dom'
 import { useState, useRef, useCallback } from 'react'
-import { X, User, Camera, ShieldCheck, ShieldAlert, Smartphone, Check, Info, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
+import { X, User, Camera, Check, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { profileApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
-
 import TelefonInput from '../components/TelefonInput'
 import { telefonNormalize, TELEFON_HATA } from '../lib/dogrula'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -107,9 +106,9 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-gray-500 text-center">Kaydırarak konumlandırın, yakınlaştırın veya döndürün.</p>
+      <p className="text-xs text-[var(--ink2)] text-center m-0">Kaydırarak konumlandırın, yakınlaştırın veya döndürün.</p>
       <div
-        className="relative mx-auto rounded-full overflow-hidden bg-gray-100 border-2 border-primary/30 cursor-move select-none touch-none"
+        className="relative mx-auto rounded-full overflow-hidden bg-[var(--bg)] cursor-move select-none touch-none"
         style={{ width: CROP_SIZE, height: CROP_SIZE }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -139,7 +138,7 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
         <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-black/10 shadow-[inset_0_0_0_9999px_rgba(0,0,0,0.04)]" />
       </div>
       <div className="flex items-center gap-3 px-2">
-        <ZoomOut className="h-4 w-4 text-gray-400 flex-shrink-0" />
+        <ZoomOut className="h-4 w-4 text-[var(--mute)] flex-shrink-0" />
         <input
           type="range"
           min={1}
@@ -147,14 +146,15 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
           step={0.01}
           value={zoom}
           onChange={(e) => changeZoom(parseFloat(e.target.value))}
-          className="flex-1 accent-[var(--color-primary)]"
+          className="flex-1 min-w-0 accent-[var(--red)]"
         />
-        <ZoomIn className="h-4 w-4 text-gray-400 flex-shrink-0" />
+        <ZoomIn className="h-4 w-4 text-[var(--mute)] flex-shrink-0" />
         <button
           type="button"
           onClick={rotate}
           title="Döndür"
-          className="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 flex-shrink-0"
+          aria-label="Döndür"
+          className="kb-iconbtn flex-shrink-0"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
@@ -163,14 +163,14 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5"
+          className="kb-btn kb-btn-ghost flex-1"
         >
           <X className="h-4 w-4" /> Vazgeç
         </button>
         <button
           type="button"
           onClick={crop}
-          className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+          className="kb-btn kb-btn-red flex-1"
         >
           <Check className="h-4 w-4" /> Kırp & Kullan
         </button>
@@ -181,14 +181,15 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
 
 interface Props {
   onClose: () => void
-  onOpenKyc: () => void
-  onOpenGsm: () => void
+  /** Öffnet die (optionale) GSM-Bestätigung. Fehlt der Wert, gibt es keinen Knopf. */
+  onOpenGsm?: () => void
 }
 
-const INPUT_CLS = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all'
-const LABEL_CLS = 'block text-xs font-bold text-gray-700 mb-1.5'
+// Felder im Stil „Entwurf A Pazar“ (kb-inp aus styles/kb.css)
+const INPUT_CLS = 'kb-inp'
+const LABEL_CLS = 'block text-[13px] font-extrabold mb-1.5 text-[var(--ink)]'
 
-export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOpenGsm }: Props) {
+export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Props) {
   // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
   const onClose = useGeriKapat(true, onCloseProp, { escape: true })
   const { user, refreshUser } = useAuth()
@@ -208,7 +209,6 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOp
   const [phone, setPhone] = useState(user?.phone || '')
   const [hakkinda, setHakkinda] = useState(user?.hakkinda || '')
 
-  const isKyc = user?.kyc_durum === 'onaylandi' || user?.kyc_durumu === 'onaylandi'
   const isPhone = user?.phone_verified === true
   const avatarUrl = user?.avatar_url
 
@@ -262,42 +262,38 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOp
   }
 
   return createPortal(
-    <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[80] p-0 md:p-4 overflow-y-auto"
-      onClick={onClose}
-    >
+    <div className="kb-ov" onClick={onClose}>
       <div
-        className="bg-white rounded-none md:rounded-3xl w-full max-w-lg shadow-2xl relative h-[100dvh] md:h-auto md:max-h-[92vh] flex flex-col"
+        className="kb-sheet"
+        style={{ paddingBottom: 0 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Profili düzenle"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
-          <h2 className="text-lg font-bold text-gray-900">Profili Düzenle</h2>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><X className="h-5 w-5" /></button>
+        <h3 className="pr-11">Profili düzenle</h3>
 
-        {/* Body */}
-        <div className="p-6 space-y-5 overflow-y-auto flex-grow">
+        <div className="mt-4 space-y-4">
           {cropFile ? (
-            <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onCropped={handleCropped} />
+            <div className="pb-5">
+              <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onCropped={handleCropped} />
+            </div>
           ) : (
             <>
-              {/* Avatar */}
-              <div className="flex flex-col items-center gap-2">
+              {/* Profilfoto */}
+              <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="relative w-24 h-24 rounded-full bg-primary/5 border-2 border-primary/20 overflow-hidden flex items-center justify-center group"
+                  aria-label={avatarUrl ? 'Fotoğrafı değiştir' : 'Profil fotoğrafı ekle'}
+                  className="relative w-20 h-20 rounded-full overflow-hidden flex-none grid place-items-center group bg-[var(--redsoft)]"
                 >
                   {avatarUrl ? (
                     <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <User className="h-10 w-10 text-primary/40" />
+                    <User className="h-9 w-9 text-[var(--red2)]" />
                   )}
                   <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                     <Camera className="h-6 w-6 text-white" />
@@ -308,17 +304,18 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOp
                     </span>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                >
-                  <Camera className="h-3.5 w-3.5" />{' '}
-                  {avatarUrl ? 'Fotoğrafı Değiştir' : 'Profil Fotoğrafı Ekle'}
-                </button>
-                <p className="text-[11px] text-gray-400 text-center">
-                  Fotoğrafı kırpabilir, yakınlaştırabilir ve döndürebilirsiniz.
-                </p>
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="kb-btn kb-btn-ghost kb-btn-sm"
+                    style={{ minHeight: 40 }}
+                  >
+                    <Camera className="h-4 w-4" />
+                    {avatarUrl ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}
+                  </button>
+                  <p className="kb-f-hint">Kırpabilir, yakınlaştırabilir ve döndürebilirsiniz.</p>
+                </div>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -328,86 +325,39 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOp
                 />
               </div>
 
-              {/* Verification rows */}
-              <div className="rounded-2xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3">
-                  {isKyc ? (
-                    <ShieldCheck className="h-5 w-5 text-green-600 flex-shrink-0" />
-                  ) : (
-                    <ShieldAlert className="h-5 w-5 text-amber-500 flex-shrink-0" />
-                  )}
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-gray-800">Kimlik (Fotoğraf) Doğrulama</p>
-                    <p className={`text-xs ${isKyc ? 'text-green-600' : 'text-amber-600'}`}>
-                      {isKyc ? 'Doğrulandı' : 'Doğrulanmadı'}
-                    </p>
-                  </div>
-                  {!isKyc && (
-                    <button onClick={onOpenKyc} className="text-xs font-bold bg-primary text-white px-3 py-1.5 rounded-full">
-                      Doğrula
-                    </button>
-                  )}
-                  {isKyc && <Check className="h-4 w-4 text-green-600" />}
+              {/* Ad / Soyad */}
+              <div className="kb-row2" style={{ gap: 12 }}>
+                <div className="min-w-0">
+                  <label className={LABEL_CLS} htmlFor="ep-ad">Ad</label>
+                  <input id="ep-ad" value={ad} onChange={(e) => setAd(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Adınız" />
                 </div>
-                <div className="flex items-center gap-3 px-4 py-3">
-                  {isPhone ? (
-                    <ShieldCheck className="h-5 w-5 text-green-600 flex-shrink-0" />
-                  ) : (
-                    <Smartphone className="h-5 w-5 text-amber-500 flex-shrink-0" />
-                  )}
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-gray-800">GSM (Telefon) Doğrulama</p>
-                    <p className={`text-xs ${isPhone ? 'text-green-600' : 'text-amber-600'}`}>
-                      {isPhone ? 'Doğrulandı' : 'Doğrulanmadı'}
-                    </p>
-                  </div>
-                  {!isPhone && (
-                    <button onClick={onOpenGsm} className="text-xs font-bold bg-primary text-white px-3 py-1.5 rounded-full">
-                      Doğrula
-                    </button>
-                  )}
-                  {isPhone && <Check className="h-4 w-4 text-green-600" />}
+                <div className="min-w-0">
+                  <label className={LABEL_CLS} htmlFor="ep-soyad">Soyad</label>
+                  <input id="ep-soyad" value={soyad} onChange={(e) => setSoyad(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Soyadınız" />
                 </div>
               </div>
 
-              {/* Name fields */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL_CLS}>Ad</label>
-                  <input value={ad} onChange={(e) => setAd(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Adınız" />
-                </div>
-                <div>
-                  <label className={LABEL_CLS}>Soyad</label>
-                  <input value={soyad} onChange={(e) => setSoyad(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Soyadınız" />
-                </div>
-              </div>
-
-              {/* Nickname */}
+              {/* Takma ad */}
               <div>
-                <label className={LABEL_CLS}>Takma Ad (Nickname)</label>
-                <input value={takmaAd} onChange={(e) => setTakmaAd(e.target.value)} maxLength={60} className={INPUT_CLS} placeholder="Örn: burako_34" />
-                <label className="flex items-start gap-2 mt-2 cursor-pointer select-none">
+                <label className={LABEL_CLS} htmlFor="ep-takma">
+                  Takma ad <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">isteğe bağlı</span>
+                </label>
+                <input id="ep-takma" value={takmaAd} onChange={(e) => setTakmaAd(e.target.value)} maxLength={60} className={INPUT_CLS} placeholder="Örn: burako_34" />
+                <label className="kb-chk" style={{ marginTop: 10 }}>
                   <input
                     type="checkbox"
                     checked={takmaAdAktif}
                     onChange={(e) => setTakmaAdAktif(e.target.checked)}
-                    className="mt-0.5 accent-[var(--color-primary)] w-4 h-4"
                   />
-                  <span className="text-xs text-gray-600">
-                    <span className="font-semibold text-gray-800">Takma adım herkese görünsün</span>{' '}
-                    — İlanlarınızda ve profilinizde gerçek ad-soyad yerine takma adınız gösterilir.
+                  <span>
+                    <b className="text-[var(--ink)]">Takma adım herkese görünsün</b>{' '}
+                    — İlanlarınızda ve profilinizde ad-soyad yerine takma adınız gösterilir. Kapalıysa adınız ve soyadınız görünür.
                   </span>
                 </label>
-                <div className="mt-2 flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">
-                  <Info className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-[11px] text-blue-700 leading-relaxed">
-                    Gizliliğiniz için gerçek adınızı paylaşmak istemiyorsanız bir takma ad kullanabilirsiniz. Kapalıysa profilinizde adınız ve soyadınız görünür.
-                  </p>
-                </div>
               </div>
 
-              {/* City/District */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* İl / İlçe */}
+              <div className="kb-row2" style={{ gap: 12 }}>
                 <IlIlceAlanlari
                   il={sehir}
                   ilce={ilce}
@@ -415,57 +365,75 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenKyc, onOp
                   onIlce={setIlce}
                   inputCls={INPUT_CLS}
                   labelCls={LABEL_CLS}
+                  inputStyle={{ paddingRight: 36 }}
                 />
               </div>
 
-              {/* Phone */}
+              {/* Telefon; Bestätigung nur als Angebot, nie Pflicht */}
               <div>
-                <label className={LABEL_CLS}>GSM Numarası</label>
-                <TelefonInput value={phone} onChange={setPhone} className={INPUT_CLS} />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  0532…, 532… veya +90 532… yazabilirsiniz; her durumda <strong>+90 5XX XXX XX XX</strong> olarak kaydedilir.
+                <label className={LABEL_CLS} htmlFor="ep-tel">GSM numarası</label>
+                <TelefonInput id="ep-tel" value={phone} onChange={setPhone} className={INPUT_CLS} />
+                <p className="kb-f-hint">
+                  0532…, 532… veya +90 532… yazabilirsiniz; <b>+90 5XX XXX XX XX</b> olarak kaydedilir.
                 </p>
-                {!isPhone && !!telefonNormalize(phone) && telefonNormalize(phone) !== telefonNormalize(user?.phone || '') && (
-                  <p className="text-[11px] text-amber-600 mt-1">
-                    Numaranızı değiştirdiyseniz tekrar GSM doğrulaması yapmanız gerekir.
+                {isPhone ? (
+                  <p className="flex items-center gap-1.5 text-[13px] font-bold mt-2 mb-0" style={{ color: 'var(--green)' }}>
+                    <i className="ti ti-circle-check" /> Telefon doğrulandı
                   </p>
-                )}
+                ) : onOpenGsm ? (
+                  <button
+                    type="button"
+                    onClick={onOpenGsm}
+                    className="kb-btn kb-btn-ghost kb-btn-sm mt-2"
+                    style={{ minHeight: 40 }}
+                  >
+                    <i className="ti ti-device-mobile" /> Telefonu doğrula (isteğe bağlı)
+                  </button>
+                ) : null}
               </div>
 
-              {/* About */}
+              {/* Hakkında */}
               <div>
-                <label className={LABEL_CLS}>
-                  Hakkında <span className="text-gray-400 font-normal">(opsiyonel)</span>
+                <label className={LABEL_CLS} htmlFor="ep-hakkinda">
+                  Hakkında <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">isteğe bağlı</span>
                 </label>
                 <textarea
+                  id="ep-hakkinda"
                   rows={3}
                   value={hakkinda}
                   onChange={(e) => setHakkinda(e.target.value.slice(0, 200))}
                   maxLength={200}
-                  className={INPUT_CLS + ' resize-none'}
+                  className="kb-inp kb-ta"
                   placeholder="Kendinizden kısaca bahsedin..."
                 />
-                <p className="text-[11px] text-gray-400 mt-1 text-right">{hakkinda.length}/200</p>
+                <p className="kb-f-hint text-right">{hakkinda.length}/200</p>
               </div>
 
-              {saveErr && <p className="text-red-500 text-sm">{saveErr}</p>}
+              {/* T.C. kimlik no: einzige Prüfung, wird im Panel gepflegt (kein Link nötig) */}
+              <div className="kb-det-not">
+                <i className="ti ti-id" />
+                <p>T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.</p>
+              </div>
+
+              {saveErr && <div className="kb-au-hata" role="alert">{saveErr}</div>}
             </>
           )}
         </div>
 
-        {/* Footer */}
+        {/* Fuß bleibt beim Scrollen unten sichtbar */}
         {!cropFile && (
-          <div className="p-5 border-t border-gray-100 flex gap-3 flex-shrink-0">
-            <button
-              onClick={onClose}
-              className="w-1/3 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm"
-            >
+          <div
+            className="sticky bottom-0 flex gap-2 bg-white mt-4 pt-3 border-t border-[var(--line)]"
+            style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
+          >
+            <button type="button" onClick={onClose} className="kb-btn kb-btn-ghost">
               Vazgeç
             </button>
             <button
+              type="button"
               onClick={handleSave}
               disabled={saving}
-              className="flex-1 bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+              className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
             >
               {saved ? (
                 <><Check className="h-4 w-4" /> Kaydedildi</>

@@ -39,6 +39,9 @@ router.get('/:id/profil', async (req, res) => {
       musteri_no: u.musteri_no || null,
       kayit_tarihi: u.created_at,
       kyc_onaylandi: u.kyc_durumu === 'onaylandi',
+      // UI A Stufe 4: dieselbe Regel wie satici_tc_dogrulandi in ilanlar.js (Stufe 2) —
+      // nur echte Pruefung (KYC oder e-Devlet), simulierte OTP und Pruefziffer zaehlen nicht.
+      tc_dogrulandi: !!(u.kyc_dogrulandi || (u.e_devlet_dogrulandi && !['', 'otp_simule'].includes(String(u.kimlik_dogrulama_tipi || '')))),
       gsm_onaylandi: !!u.phone_verified,
       ilan_sayisi: Number(ilanRes.rows[0]?.c) || 0,
       degerlendirme_ortalama: parseFloat(degRes.rows[0]?.ort) || 0,
@@ -61,7 +64,7 @@ router.get('/:id/ilanlar', async (req, res) => {
     }
     if (!u.rows[0]) return res.json({ ilanlar: [] })
     const r = await pool.query(
-      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, k.ad AS kategori_ad,
+      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, k.ad AS kategori_ad, k.slug AS kategori_slug,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto
        FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
        WHERE i.user_id = $1 AND i.ilan_durum='aktif' ORDER BY i.created_at DESC LIMIT 60`, [u.rows[0].id])

@@ -1,6 +1,18 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Paketler (UI A Stufe 4, Optik „Entwurf A Pazar“).
+//
+//  Pakete kommen weiter aus GET /abonelik/paketler, Kupon-Prüfung über
+//  GET /abonelik/kupon-kontrol (nur lesend).
+//
+//  Kaufen ist bewusst abgeschaltet: POST /abonelik/satin-al legte bisher ohne
+//  jede Zahlung sofort ein aktives Abonnement an (mit odeme_tutari, zählte den
+//  Kupon hoch) und die Maske meldete „Satın Alma Başarılı!“. Eine Zahlungs-
+//  anbindung (iyzico) ist nicht eingerichtet. Bis dahin: Knopf „Yakında“,
+//  deaktiviert, mit neutralem Hinweis. Keine Wirkungs- oder Garantieversprechen,
+//  angezeigt wird nur, was die API je Paket liefert (Name, Preis, İlan hakkı, Süre).
+// ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useState, useEffect } from 'react'
-import { X, Gift, Check, Tag, LogIn } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 
@@ -11,18 +23,19 @@ interface Props {
 export default function PackagesModal({ onClose }: Props) {
   const { isLoggedIn } = useAuth()
   const [packages, setPackages] = useState<any[]>([])
+  const [yukleniyor, setYukleniyor] = useState(false)
   const [couponCode, setCouponCode] = useState('')
   const [coupon, setCoupon] = useState<any>(null)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [selected, setSelected] = useState<any>(null)
-  const [buying, setBuying] = useState(false)
-  const [success, setSuccess] = useState(false)
 
   useEffect(() => {
     if (isLoggedIn) {
+      setYukleniyor(true)
       ve.get('/abonelik/paketler')
         .then((d: any) => setPackages(Array.isArray(d) ? d : []))
         .catch(() => {})
+        .finally(() => setYukleniyor(false))
     }
   }, [isLoggedIn])
 
@@ -49,21 +62,6 @@ export default function PackagesModal({ onClose }: Props) {
     return Math.max(0, pkg.fiyat - coupon.indirim_degeri)
   }
 
-  const purchase = async () => {
-    if (!selected) return
-    setBuying(true)
-    try {
-      await ve.post('/abonelik/satin-al', {
-        paket_id: selected.id,
-        kupon_kodu: coupon?.gecerli ? couponCode.trim() : undefined,
-      })
-      setSuccess(true)
-    } catch {
-    } finally {
-      setBuying(false)
-    }
-  }
-
   const bireysel = packages.filter((p) => p.hesap_tipi === 'bireysel')
   const kurumsal = packages.filter((p) => p.hesap_tipi === 'kurumsal')
 
@@ -72,20 +70,23 @@ export default function PackagesModal({ onClose }: Props) {
     return (
       <button
         key={pkg.id}
+        type="button"
         onClick={() => setSelected(pkg)}
-        className={`text-left p-4 rounded-2xl border-2 transition-all ${isSelected ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'}`}
+        aria-pressed={isSelected}
+        className="text-left p-4 rounded-[var(--r)] bg-white transition-shadow min-w-0"
+        style={{ boxShadow: isSelected ? 'inset 0 0 0 2px var(--red)' : 'inset 0 0 0 1.5px var(--line)' }}
       >
-        <div className="flex items-start justify-between mb-2">
-          <p className="font-bold text-gray-900">{pkg.isim}</p>
-          {isSelected && <Check className="w-5 h-5 text-primary" />}
+        <div className="flex items-start justify-between gap-2 mb-1">
+          <p className="font-extrabold text-[var(--ink)] m-0 min-w-0 break-words">{pkg.isim}</p>
+          {isSelected && <i className="ti ti-circle-check-filled text-xl text-[var(--red)] flex-none" />}
         </div>
-        <p className="text-primary font-bold text-lg">
+        <p className="font-extrabold text-lg text-[var(--ink)] m-0">
           {calcPrice(pkg)}₺{' '}
           {coupon?.gecerli && (
-            <span className="text-gray-400 text-sm font-normal line-through">{pkg.fiyat}₺</span>
+            <span className="text-sm font-semibold line-through text-[var(--mute)]">{pkg.fiyat}₺</span>
           )}
         </p>
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-xs text-[var(--ink2)] mt-1 mb-0">
           {pkg.ilan_hakki} ilan hakkı · {pkg.sure_gun} gün
         </p>
       </button>
@@ -93,128 +94,92 @@ export default function PackagesModal({ onClose }: Props) {
   }
 
   return createPortal(
-    <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[80] p-4"
-      onClick={onClose}
-    >
+    <div className="kb-ov" onClick={onClose}>
       <div
-        className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative"
+        className="kb-sheet"
+        style={{ maxWidth: 640 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paketler"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Gift className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-gray-900">Paketler & Abonelikler</h2>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><i className="ti ti-x" /></button>
+        <h3 className="pr-11">Paketler</h3>
+        <p className="text-sm text-[var(--ink2)] mt-1 mb-0">İlan hakkı ve süresi pakete göre değişir.</p>
+
+        {!isLoggedIn ? (
+          <div className="kb-bos mt-4" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
+            <span className="kb-bos-ic"><i className="ti ti-login-2" /></span>
+            <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">Giriş yapın</p>
+            <p className="m-0">Paketleri görmek için lütfen önce giriş yapın.</p>
           </div>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        ) : (
+          <>
+            {yukleniyor && <p className="text-sm text-[var(--mute)] mt-4">Paketler yükleniyor…</p>}
+            {!yukleniyor && packages.length === 0 && (
+              <div className="kb-bos mt-4" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
+                Şu anda gösterilecek paket yok.
+              </div>
+            )}
 
-        {/* Body */}
-        <div className="overflow-y-auto flex-1 p-5 space-y-6">
-          {!isLoggedIn ? (
-            <div className="text-center py-10">
-              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                <LogIn className="w-8 h-8 text-primary" />
-              </div>
-              <h3 className="font-bold text-gray-900 text-lg mb-1">Giriş yapın</h3>
-              <p className="text-sm text-gray-500">Paket satın almak için lütfen önce giriş yapın.</p>
-            </div>
-          ) : success ? (
-            <div className="text-center py-10">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Check className="w-8 h-8 text-green-600" />
-              </div>
-              <h3 className="font-bold text-gray-900 text-lg mb-1">Satın Alma Başarılı!</h3>
-              <p className="text-sm text-gray-600 mb-2">Paketiniz hesabınıza tanımlanmıştır.</p>
-              <p className="text-xs text-gray-400 mb-5">Ödeme entegrasyonu yakında (Param).</p>
-              <button
-                onClick={onClose}
-                className="bg-primary hover:bg-primary/95 text-white px-6 py-2.5 rounded-xl font-bold text-sm active:scale-95 transition-all"
-              >
-                Kapat
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Promo banner */}
-              <div className="bg-gradient-to-r from-primary to-rose-500 rounded-2xl p-4 text-white flex items-center gap-3">
-                <Gift className="w-7 h-7 flex-shrink-0" />
-                <div>
-                  <p className="font-bold">İlk 3 Ay Ücretsiz! 🎉</p>
-                  <p className="text-xs text-red-100">Yeni üyeler için geçerli. Kredi kartı gerekmez.</p>
+            {bireysel.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">Bireysel</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {bireysel.map(PackageCard)}
                 </div>
               </div>
+            )}
 
-              {/* Bireysel packages */}
-              {bireysel.length > 0 && (
-                <div>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Bireysel</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {bireysel.map(PackageCard)}
-                  </div>
+            {kurumsal.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">Kurumsal</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {kurumsal.map(PackageCard)}
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Kurumsal packages */}
-              {kurumsal.length > 0 && (
-                <div>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Kurumsal</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {kurumsal.map(PackageCard)}
-                  </div>
-                </div>
-              )}
-
-              {/* Coupon */}
-              <div>
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                  <Tag className="w-4 h-4" /> Kupon Kodu
-                </p>
+            {packages.length > 0 && (
+              <div className="kb-f">
+                <label htmlFor="paket-kupon">Kupon kodu <span className="opt">isteğe bağlı</span></label>
                 <div className="flex gap-2">
                   <input
+                    id="paket-kupon"
+                    className="kb-inp flex-1 min-w-0"
+                    style={{ minHeight: 44 }}
                     value={couponCode}
                     onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCoupon(null) }}
-                    placeholder="KUPON10"
-                    className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none"
+                    placeholder="Kupon kodu"
                   />
                   <button
+                    type="button"
                     onClick={checkCoupon}
                     disabled={checkingCoupon || !couponCode.trim()}
-                    className="bg-gray-900 text-white rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50"
+                    className="kb-btn kb-btn-ghost disabled:opacity-50"
                   >
-                    {checkingCoupon ? '...' : 'Uygula'}
+                    {checkingCoupon ? '…' : 'Uygula'}
                   </button>
                 </div>
                 {coupon && (
-                  <p className={`text-xs mt-1.5 ${coupon.gecerli ? 'text-green-600' : 'text-red-500'}`}>
+                  <p className="text-xs font-semibold mt-1.5 mb-0" style={{ color: coupon.gecerli ? 'var(--green)' : 'var(--red2)' }}>
                     {coupon.gecerli
-                      ? `✓ ${coupon.indirim_tipi === 'yuzde' ? `%${coupon.indirim_degeri}` : `${coupon.indirim_degeri}₺`} indirim uygulandı`
-                      : `✗ ${coupon.mesaj}`}
+                      ? `${coupon.indirim_tipi === 'yuzde' ? `%${coupon.indirim_degeri}` : `${coupon.indirim_degeri}₺`} indirim uygulanır`
+                      : coupon.mesaj}
                   </p>
                 )}
               </div>
-            </>
-          )}
-        </div>
+            )}
 
-        {/* Footer */}
-        {isLoggedIn && !success && (
-          <div className="px-5 py-4 border-t border-gray-100">
-            <button
-              onClick={purchase}
-              disabled={!selected || buying}
-              className="w-full bg-primary hover:bg-primary/95 text-white rounded-xl py-3 text-sm font-bold disabled:opacity-50 active:scale-95 transition-all"
-            >
-              {buying ? 'İşleniyor...' : selected ? `${calcPrice(selected)}₺ – Satın Al` : 'Paket Seçin'}
-            </button>
-            <p className="text-center text-xs text-gray-400 mt-2">Fiyatlara KDV dahildir.</p>
-          </div>
+            {/* Kaufen: Zahlungsanbindung fehlt → deaktiviert (siehe Kopfkommentar) */}
+            <div className="mt-5 pt-4 border-t border-[var(--line)]">
+              <button type="button" disabled className="kb-btn kb-btn-red w-full opacity-60 cursor-not-allowed">
+                {selected ? `${calcPrice(selected)}₺ · Yakında` : 'Yakında'}
+              </button>
+              <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Ödeme altyapısı henüz aktif değil.</p>
+            </div>
+          </>
         )}
       </div>
     </div>,

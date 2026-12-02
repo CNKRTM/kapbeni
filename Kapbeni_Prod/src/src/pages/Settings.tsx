@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  User, MapPin, CreditCard, Lock, Bell, Mail, ShieldCheck,
+  User, MapPin, Lock, Bell, Mail, ShieldCheck,
   AlertTriangle, ChevronRight, ArrowLeft, Check, PenLine, Trash2,
   Building2, Info, LogOut, Plus,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import KimlikKart from '../components/kb/KimlikKart'
 import { ve } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
@@ -13,11 +14,15 @@ import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib
 
 interface Props {
   onBack?: () => void
+  /** optional: GSM-Bestätigung (nie Pflicht) */
+  onOpenGsm?: () => void
+  /** Startbereich, z. B. 'kimlik' */
+  initialSection?: string | null
 }
 
-const INPUT_CLS =
-  'w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all'
-const LABEL_CLS = 'block text-xs font-bold text-gray-700 mb-1.5'
+// UI A Stufe 4: Felder im Stil von Entwurf A (styles/kb.css .kb-inp)
+const INPUT_CLS = 'kb-inp'
+const LABEL_CLS = 'block text-[13px] font-extrabold text-[var(--ink)] mb-1.5'
 
 /** Adressen speichern noch die alte Schreibweise; fuer das Profil gilt E.164. */
 function normalizePhone(n: string) {
@@ -62,9 +67,9 @@ const DEFAULT_NOTIFS = {
   bildirim_email: true, bildirim_sms: false,
 }
 
-export default function Settings({ onBack }: Props) {
+export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const { user, refreshUser, logout } = useAuth()
-  const [section, setSection] = useState<string | null>(null)
+  const [section, setSection] = useState<string | null>(initialSection ?? null)
   const [profile, setProfile] = useState({ ...DEFAULT_PROFILE })
   const [notifs, setNotifs] = useState({ ...DEFAULT_NOTIFS })
   const [addresses, setAddresses] = useState<any[]>([])
@@ -244,11 +249,11 @@ export default function Settings({ onBack }: Props) {
   const NAV_ITEMS = [
     { key: 'profil', icon: User, label: 'Profil Ayarları', desc: 'Ad, soyad, GSM, bio' },
     { key: 'adresler', icon: MapPin, label: 'Teslimat & Fatura Adreslerim', desc: 'Kayıtlı adresleriniz' },
-    { key: 'kartlar', icon: CreditCard, label: 'Kayıtlı Kartlarım', desc: 'Ödeme yöntemleri' },
+    { key: 'kimlik', icon: ShieldCheck, label: 'Kimlik (T.C.)', desc: 'T.C. kimlik no, telefon onayı (isteğe bağlı)' },
     { key: 'gizlilik', icon: Lock, label: 'Gizlilik', desc: 'Şifre, profil görünürlüğü' },
     { key: 'bildirimler', icon: Bell, label: 'Bildirimler', desc: 'Mesaj, teklif, ilan bildirimleri' },
     { key: 'iletisim', icon: Mail, label: 'İletişim Tercihleri', desc: 'E-posta, SMS tercihleri' },
-    { key: 'sohbet', icon: ShieldCheck, label: 'Sohbet Güvenliği İpuçları', desc: 'Güvenli alışveriş rehberi' },
+    { key: 'ipuclari', icon: Info, label: 'Alışveriş İpuçları', desc: 'Buluşma ve ödeme önerileri' },
     { key: 'hesap', icon: AlertTriangle, label: 'Hesap İşlemleri', desc: 'Çıkış, hesap silme' },
   ]
 
@@ -326,7 +331,7 @@ export default function Settings({ onBack }: Props) {
                 value={profile.hakkinda}
                 onChange={(e) => patchProfile({ hakkinda: e.target.value.slice(0, 200) })}
                 maxLength={200}
-                className={INPUT_CLS + ' resize-none'}
+                className={'kb-inp kb-ta'}
                 placeholder="Kendinizden kısaca bahsedin..."
               />
               <p className="text-[11px] text-gray-400 mt-1 text-right">{profile.hakkinda.length}/200</p>
@@ -392,7 +397,7 @@ export default function Settings({ onBack }: Props) {
             <button
               onClick={handleSaveProfile}
               disabled={saving}
-              className="w-full bg-primary hover:bg-primary/95 text-white rounded-xl py-3 text-sm font-bold disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+              className="w-full bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-3 text-sm font-bold disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-1.5"
             >
               {saved ? (
                 <><Check className="w-4 h-4" /> Kaydedildi</>
@@ -483,7 +488,7 @@ export default function Settings({ onBack }: Props) {
                     rows={2}
                     value={editAddress.adres_satiri || ''}
                     onChange={(e) => setEditAddress({ ...editAddress, adres_satiri: e.target.value })}
-                    className={INPUT_CLS + ' resize-none'}
+                    className={'kb-inp kb-ta'}
                     placeholder="Mahalle, sokak, no, daire"
                   />
                 </div>
@@ -509,7 +514,7 @@ export default function Settings({ onBack }: Props) {
                   <button
                     onClick={handleSaveAddress}
                     disabled={savingAddress}
-                    className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-xl font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
+                    className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-full font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
                   >
                     {savingAddress ? 'Kaydediliyor...' : 'Kaydet'}
                   </button>
@@ -528,25 +533,15 @@ export default function Settings({ onBack }: Props) {
           </div>
         )
 
-      case 'kartlar':
-        return (
-          <div className="text-center py-8">
-            <div className="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-center mx-auto mb-3">
-              <CreditCard className="w-7 h-7 text-gray-300" />
-            </div>
-            <p className="text-sm font-bold text-gray-700">Kart saklama yakında</p>
-            <p className="text-xs text-gray-400 mt-1">Param entegrasyonu</p>
-          </div>
-        )
+      case 'kimlik':
+        return <KimlikKart kompakt onGsm={onOpenGsm} />
 
       case 'gizlilik':
         return (
           <div className="space-y-4">
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-800">
-              Şifrenizi değiştirmek için e-posta adresinize bir sıfırlama bağlantısı göndeririz.
-            </div>
-            <button className="w-full border border-gray-200 rounded-xl py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2">
-              <Lock className="w-4 h-4" /> Şifre Sıfırlama E-postası Gönder
+            {/* Kein Reset-Endpunkt und kein Mailversand (Stufe 2) → ehrlich „Yakında“ */}
+            <button disabled className="kb-btn kb-btn-ghost w-full opacity-60 cursor-not-allowed">
+              <Lock className="w-4 h-4" /> Şifre değiştirme · Yakında
             </button>
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3">
               <Info className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
@@ -599,13 +594,13 @@ export default function Settings({ onBack }: Props) {
           </div>
         )
 
-      case 'sohbet':
+      case 'ipuclari':
         return (
           <div className="space-y-3">
             {[
               {
                 title: 'Halka açık yerde buluşun',
-                body: 'Tanımadığınız kişilerle buluşurken AVM, kafe gibi kalabalık ve güvenli alanları tercih edin.',
+                body: 'Tanımadığınız kişilerle buluşurken AVM, kafe gibi kalabalık ve aydınlık yerleri tercih edin.',
               },
               {
                 title: 'Ürünü teslim almadan ödeme yapmayın',
@@ -616,17 +611,13 @@ export default function Settings({ onBack }: Props) {
                 body: '"Şikayet Et" butonunu kullanarak şüpheli ilan ve kullanıcıları ekibimize bildirin.',
               },
               {
-                title: 'İzlenebilir ödeme kullanın',
-                body: 'Banka havalesi, EFT veya dijital cüzdan gibi kayıt altına alınan ödeme yöntemlerini tercih edin.',
-              },
-              {
-                title: 'Anlaşma Notunu Kullanın',
-                body: 'Fiyat, ürün ve teslimat yöntemi üzerine anlaştıktan sonra Anlaşma Notu ile bunu sohbete sabitleyin.',
+                title: 'Kapora ve ön ödeme göndermeyin',
+                body: 'Ürünü görmeden kapora, IBAN ile ön ödeme veya "rezervasyon bedeli" istenirse dikkatli olun. Kap Beni ödeme veya kargo hizmeti sunmaz; ödeme ve teslimatı kendi aranızda kararlaştırırsınız.',
               },
             ].map((tip, idx) => (
               <div key={idx} className="bg-gray-50 border border-gray-100 rounded-2xl p-4">
                 <p className="font-bold text-gray-900 text-sm mb-1 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" /> {tip.title}
+                  <Info className="w-4 h-4 text-primary flex-shrink-0" /> {tip.title}
                 </p>
                 <p className="text-xs text-gray-600 leading-relaxed">{tip.body}</p>
               </div>
@@ -672,30 +663,30 @@ export default function Settings({ onBack }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-[env(safe-area-inset-bottom)]">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
+    <div className="pb-[env(safe-area-inset-bottom)]">
+      {/* Kopf (UI A Stufe 4) */}
+      <div>
+        <div className="max-w-5xl mx-auto pt-5 pb-1 flex items-center gap-3">
           <button
             onClick={() => {
               if (section) { setSection(null); setEditAddress(null) }
               else onBack?.()
             }}
-            className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-600 flex-shrink-0"
+            className="kb-x"
             aria-label="Geri"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-bold text-gray-900">{currentLabel}</h1>
+          <h1 className="text-[clamp(21px,4vw,28px)] font-extrabold tracking-tight text-[var(--ink)] m-0">{currentLabel}</h1>
         </div>
       </div>
 
       {/* Body */}
-      <div className="max-w-5xl mx-auto px-4 py-6">
+      <div className="max-w-5xl mx-auto py-4">
         <div className="flex gap-6">
           {/* Sidebar */}
           <div className={`w-full md:w-72 flex-shrink-0 ${section ? 'hidden md:block' : 'block'}`}>
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="kb-hs-kart" style={{ padding: '6px 0' }}>
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon
                 const active = section === item.key
@@ -703,13 +694,13 @@ export default function Settings({ onBack }: Props) {
                   <button
                     key={item.key}
                     onClick={() => { setSection(item.key); setEditAddress(null) }}
-                    className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors border-b border-gray-50 last:border-0 ${active ? 'bg-primary/5' : 'hover:bg-gray-50'}`}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${active ? 'bg-[var(--redsoft)]' : 'hover:bg-[var(--bg)]'}`}
                   >
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${active ? 'bg-primary/10' : 'bg-gray-50'}`}>
-                      <Icon className={`w-5 h-5 ${active ? 'text-primary' : 'text-gray-500'}`} />
+                    <div className="kb-ki" style={{ width: 36, height: 36 }}>
+                      <Icon className={`w-[18px] h-[18px] ${active ? 'text-[var(--red)]' : 'text-[var(--ink)]'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-bold truncate ${active ? 'text-primary' : 'text-gray-900'}`}>{item.label}</p>
+                      <p className={`text-sm font-bold truncate ${active ? 'text-[var(--red)]' : 'text-[var(--ink)]'}`}>{item.label}</p>
                       <p className="text-xs text-gray-400 truncate">{item.desc}</p>
                     </div>
                     <ChevronRight className={`w-4 h-4 flex-shrink-0 ${active ? 'text-primary' : 'text-gray-300'}`} />
@@ -722,11 +713,11 @@ export default function Settings({ onBack }: Props) {
           {/* Content */}
           <div className={`flex-1 min-w-0 ${section ? 'block' : 'hidden md:block'}`}>
             {section ? (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+              <div className="kb-hs-kart">
                 {renderSection()}
               </div>
             ) : (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center text-gray-400">
+              <div className="kb-bos" style={{ padding: 40 }}>
                 <p className="text-sm">Soldaki menüden bir bölüm seçin</p>
               </div>
             )}
@@ -751,7 +742,7 @@ export default function Settings({ onBack }: Props) {
               <>
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-gray-700 mb-5">{silmeSonuc}</div>
                 <button onClick={() => { setShowDeleteDialog(false); setSilmeSonuc(''); logout() }}
-                  className="w-full bg-primary hover:bg-primary/95 text-white rounded-xl py-2.5 text-sm font-bold">
+                  className="w-full bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-2.5 text-sm font-bold">
                   Tamam
                 </button>
               </>
@@ -768,10 +759,10 @@ export default function Settings({ onBack }: Props) {
                   <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-600 mb-4">{silmeHata}</div>
                 )}
                 <div className="flex gap-3">
-                  <button onClick={() => setShowDeleteDialog(false)} disabled={silmeLaeuft} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-2.5 text-sm font-bold disabled:opacity-50">
+                  <button onClick={() => setShowDeleteDialog(false)} disabled={silmeLaeuft} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full py-2.5 text-sm font-bold disabled:opacity-50">
                     Vazgeç
                   </button>
-                  <button onClick={handleDeleteAccount} disabled={silmeLaeuft} className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-xl py-2.5 text-sm font-bold active:scale-95 transition-all disabled:opacity-50">
+                  <button onClick={handleDeleteAccount} disabled={silmeLaeuft} className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-full py-2.5 text-sm font-bold active:scale-95 transition-all disabled:opacity-50">
                     {silmeLaeuft ? 'İşleniyor…' : 'Hesabı Sil'}
                   </button>
                 </div>
@@ -799,10 +790,10 @@ export default function Settings({ onBack }: Props) {
               Telefon ve bilgisayar dahil tüm cihazlardaki oturumlarınız kapatılacaktır.
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setShowLogoutDialog(false)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl py-2.5 text-sm font-bold">
+              <button onClick={() => setShowLogoutDialog(false)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full py-2.5 text-sm font-bold">
                 İptal
               </button>
-              <button onClick={handleLogoutAll} className="flex-1 bg-primary hover:bg-primary/95 text-white rounded-xl py-2.5 text-sm font-bold active:scale-95 transition-all">
+              <button onClick={handleLogoutAll} className="flex-1 bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-2.5 text-sm font-bold active:scale-95 transition-all">
                 Çıkış Yap
               </button>
             </div>

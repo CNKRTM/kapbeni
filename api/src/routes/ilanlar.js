@@ -268,6 +268,16 @@ router.get('/benim', authMiddleware, async (req, res) => {
   } catch(e){ res.status(500).json({ hata: e.message }); }
 });
 
+// Eigene beendete İlanlar aus dem Archiv (UI A Stufe 4, Panel „İlanlarım › Arşiv“).
+// Nur Textfelder: die Archivbilder sind bewusst nie oeffentlich (/uploads/archiv → 404).
+router.get('/benim/arsiv', authMiddleware, async (req, res) => {
+  try {
+    const { rows } = await query(`SELECT id, ilan_uuid, baslik, fiyat, kategori_ad, sehir, ilce, grund,
+        ilan_created_at, created_at FROM ilan_arsiv WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100`, [req.user.id]);
+    res.json({ ilanlar: rows });
+  } catch (e) { console.error('[benim/arsiv]', e.message); res.status(500).json({ hata: 'Arşiv yüklenemedi' }); }
+});
+
 // Tek ilan detay
 router.get('/:uuid', async (req, res) => {
   try {

@@ -1,0 +1,117 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  „Kimlik (T.C.)“ – UI A Stufe 4 (Panel, Profil, Ayarlar).
+//  Ersetzt Satıcı Doğrulama / Selfie-KYC / Güven Puanı. Die einzige Prüfung bei
+//  Kap Beni ist die T.C. kimlik no des Verkäufers (bei Kurumsal die des Yetkili).
+//  Ist sie hinterlegt, zeigt die Karte nur die Maske (*********12). Sonst kann
+//  sie über PUT /api/auth/tc nachgetragen werden (Stufe 3: Prüfziffer + Alter ≥ 18,
+//  gespeichert werden nur Hash und Maske, nie die Nummer im Klartext).
+//  GSM-Bestätigung ist optional und nirgends Pflicht.
+// ════════════════════════════════════════════════════════════════════════════
+import { useState } from 'react'
+import { ve } from '../../api'
+import { useAuth } from '../../context/AuthContext'
+import { tcknGecerli, TCKN_HATA } from '../../lib/dogrula'
+
+interface Props {
+  /** optional: GSM-Bestätigung anbieten (nie Pflicht) */
+  onGsm?: () => void
+  /** kompakt = ohne Überschrift (z. B. in Ayarlar) */
+  kompakt?: boolean
+}
+
+const BU_YIL = new Date().getFullYear()
+const YILLAR = Array.from({ length: 90 }, (_, i) => String(BU_YIL - 18 - i))
+
+export default function KimlikKart({ onGsm, kompakt = false }: Props) {
+  const { user, refreshUser } = useAuth()
+  const u = user as any
+  const kayitli = !!(u?.tc_kayitli || u?.tc_maske)
+  const maske: string = u?.tc_maske || ''
+  const kurumsal = u?.hesap_tipi === 'kurumsal'
+  const gsmOnay = u?.phone_verified === true
+  const [acik, setAcik] = useState(false)
+  const [tc, setTc] = useState('')
+  const [yil, setYil] = useState('')
+  const [hata, setHata] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [ok, setOk] = useState(false)
+
+  const kaydet = async () => {
+    setHata(null)
+    const temiz = tc.replace(/\D/g, '')
+    if (!tcknGecerli(temiz)) { setHata(TCKN_HATA); return }
+    if (!yil) { setHata('Doğum yılınızı seçin.'); return }
+    setLaeuft(true)
+    try {
+      await ve.put('/auth/tc', { tc_no: temiz, dogum_yili: yil })
+      setTc(''); setAcik(false); setOk(true)
+      await refreshUser().catch(() => {})
+    } catch (e: any) {
+      setHata(e?.message || 'Kaydedilemedi. Lütfen tekrar deneyin.')
+    } finally { setLaeuft(false) }
+  }
+
+  return (
+    <div className="kb-hs-kart" data-testid="kimlik-kart">
+      {!kompakt && <h2><i className="ti ti-id" style={{ color: 'var(--red)' }} /> Kimlik (T.C.)</h2>}
+      <div className="kb-hs-row">
+        <span className="ic"><i className="ti ti-id-badge-2" /></span>
+        <div className="tx">
+          <b>{kurumsal ? 'Yetkili T.C. kimlik no' : 'T.C. kimlik no'}</b>
+          <small>{kayitli ? `Kayıtlı: ${maske || '***********'}` : 'Henüz eklenmedi'}</small>
+        </div>
+        {kayitli
+          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Kayıtlı</span>
+          : !acik && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setAcik(true); setOk(false) }}>Ekle</button>}
+      </div>
+
+      {ok && kayitli && <p className="kb-hs-not" style={{ marginTop: 8 }}>T.C. kimlik numaranız kaydedildi.</p>}
+
+      {!kayitli && acik && (
+        <div style={{ marginTop: 4 }}>
+          <div className="kb-row2">
+            <div className="kb-f">
+              <label htmlFor="kk_tc">T.C. kimlik no</label>
+              <div className="kb-in">
+                <input id="kk_tc" inputMode="numeric" autoComplete="off" maxLength={11} value={tc}
+                  onChange={(e) => setTc(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 haneli" />
+              </div>
+            </div>
+            <div className="kb-f">
+              <label htmlFor="kk_yil">Doğum yılı</label>
+              <div className="kb-in">
+                <select id="kk_yil" value={yil} onChange={(e) => setYil(e.target.value)}>
+                  <option value="">Seçin</option>
+                  {YILLAR.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+          {hata && <div className="kb-hs-hata" role="alert">{hata}</div>}
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { setAcik(false); setHata(null) }} disabled={laeuft}>Vazgeç</button>
+            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={kaydet} disabled={laeuft}>{laeuft ? 'Kaydediliyor…' : 'Kaydet'}</button>
+          </div>
+        </div>
+      )}
+
+      <p className="kb-hs-not" style={{ marginTop: 10 }}>
+        Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan veren kişinin T.C. kimlik
+        numarasıdır{kurumsal ? ' (kurumsal hesaplarda yetkili kişinin)' : ''}. Numara açık olarak saklanmaz ve kimseye gösterilmez.
+      </p>
+
+      {onGsm && (
+        <div className="kb-hs-row" style={{ marginTop: 6 }}>
+          <span className="ic"><i className="ti ti-device-mobile" /></span>
+          <div className="tx">
+            <b>Telefon onayı <span style={{ color: 'var(--mute)', fontWeight: 600, fontSize: 12 }}>(isteğe bağlı)</span></b>
+            <small>{gsmOnay ? 'Telefon numaranız onaylı' : 'SMS ile onaylayabilirsiniz, zorunlu değildir'}</small>
+          </div>
+          {gsmOnay
+            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Onaylı</span>
+            : <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onGsm}>Onayla</button>}
+        </div>
+      )}
+    </div>
+  )
+}

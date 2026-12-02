@@ -29,7 +29,7 @@ router.post('/konusma', authMiddleware, async (req, res) => {
 router.get('/konusmalar', authMiddleware, async (req, res) => {
   try {
     const { rows } = await query(
-      `SELECT k.*, i.baslik, i.uuid as ilan_uuid,
+      `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ilan_foto,
               ua.ad as alici_ad, us.ad as satici_ad,
               (SELECT metin FROM mesajlar WHERE konusma_id=k.id ORDER BY id DESC LIMIT 1) as son_mesaj,

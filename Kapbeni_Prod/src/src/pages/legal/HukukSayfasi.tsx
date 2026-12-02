@@ -60,23 +60,19 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="kb-wrap kb-legal" style={{ maxWidth: 920 }}>
       {onBack && (
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-gray-600 hover:text-primary font-bold transition-colors cursor-pointer group mb-6"
-        >
-          <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
-          Geri Dön
-        </button>
+        <nav className="kb-crumb" style={{ marginBottom: 12 }}>
+          <button onClick={onBack}><ArrowLeft className="h-4 w-4" /> Geri dön</button>
+        </nav>
       )}
       {__KAPBENI_ORTAM__ !== 'prod' && (
-        <div className="mb-6 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 flex items-start gap-2">
+        <div className="mb-4 rounded-2xl px-4 py-3 text-sm flex items-start gap-2" style={{ background: '#FFF4D6', color: '#7A5600' }}>
           <i className="ti ti-alert-triangle text-base leading-5" />
           <span><strong>Taslak – hukuki inceleme bekleniyor.</strong> Bu metin henüz hukuki incelemeden geçmemiştir.</span>
         </div>
       )}
-      <div className="bg-white rounded-3xl p-5 sm:p-8 md:p-10 border border-gray-100 shadow-sm">
+      <div className="kb-legal-kart">
         {hata && (
           <div className="text-sm text-gray-600">
             Metin yüklenemedi. Lütfen sayfayı yenileyin.

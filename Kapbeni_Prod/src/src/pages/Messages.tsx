@@ -1,60 +1,66 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Mesajlar – UI A Stufe 4 (Entwurf A „Pazar“).
+//  Handy: Liste → Chat im Vollbild (Zurück per Browser-History); ab 900 px
+//  zweispaltig. Echte API (/mesajlar/konusmalar, /konusma/:id, /konusma/:id/mesaj).
+//  Kopf im Chat = das İlan (Foto, Titel, Preis) → Klick öffnet die Detailseite.
+//  Kein „Hemen Al“-Vorschlagstext mehr (Stufe 4).
+// ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef } from 'react'
-import { mesajlarApi } from '../api'
+import { mesajlarApi, zamanOnce } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { bildirimYenile } from '../lib/bildirimOzet'
+import { formatFiyat } from '../components/ProductCard'
+import IlanResim from '../components/IlanResim'
 
 interface MessagesProps {
   /** Konversation, die beim Eintritt geoeffnet werden soll (aus der URL). */
   initialChatId?: string | null
   /** Meldet die Auswahl nach oben — App.tsx braucht sie fuer die Browser-History. */
   onChatChange?: (id: string | null) => void
-  /** Mobiler Zurueck-Pfeil: soll eine History-Station zurueckgehen statt eine neue anzulegen. */
+  /** Zurueck-Pfeil im Chat: eine History-Station zurueck statt eine neue anzulegen. */
   onCloseChat?: () => void
-  /** Vorformulierter Text (z.B. aus "Hemen Al") — landet im Eingabefeld, wird NICHT automatisch gesendet. */
-  initialText?: string | null
-  /** Meldet zurueck, dass der Vorschlagstext uebernommen wurde. */
-  onTextUebernommen?: () => void
+  /** İlan-Kopf im Chat angeklickt → Detailseite (uuid) */
+  onIlanAc?: (uuid: string) => void
+  /** Leerzustand → Startseite/Keşfet */
+  onKesfet?: () => void
+  /** nicht angemeldet → Anmeldung öffnen */
+  onGiris?: () => void
 }
 
-export default function Messages({ initialChatId, onChatChange, onCloseChat, initialText, onTextUebernommen }: MessagesProps = {}) {
+const saat = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '')
+
+export default function Messages({ initialChatId, onChatChange, onCloseChat, onIlanAc, onKesfet, onGiris }: MessagesProps = {}) {
   const { user } = useAuth()
   const [chats, setChats] = useState<any[]>([])
   const [activeChat, setActiveChat] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(true)
+  const [ladeFehler, setLadeFehler] = useState(false)
+  const [sendet, setSendet] = useState(false)
   const [sendeFehler, setSendeFehler] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
 
-  // Vorformulierten Text einmalig ins Eingabefeld uebernehmen, sobald die
-  // passende Konversation offen ist. Bewusst nur vorausfuellen: der Nutzer
-  // soll den Text anpassen und selbst absenden koennen.
+  // Aus der URL vorgegebene Konversation oeffnen bzw. schliessen (Zurück im Browser)
   useEffect(() => {
-    if (!initialText || !activeChat) return
-    setInput(initialText)
-    onTextUebernommen?.()
-  }, [initialText, activeChat])
-
-  // Aus der URL vorgegebene Konversation oeffnen, sobald die Liste geladen ist.
-  useEffect(() => {
-    if (!initialChatId || !chats.length) return
+    if (!initialChatId) { if (activeChat) setActiveChat(null); return }
+    if (!chats.length) return
     if (activeChat && String(activeChat.id) === String(initialChatId)) return
     const treffer = chats.find((c: any) => String(c.id) === String(initialChatId))
     if (treffer) setActiveChat(treffer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialChatId, chats])
-  const bottomRef = useRef<HTMLDivElement | null>(null)
 
-  const getName = (chat: any) =>
-    (user && chat.alici_id === user.id ? chat.satici_ad : chat.alici_ad) || 'Kullanıcı'
+  const benAlici = (chat: any) => user && String(chat.alici_id) === String(user.id)
+  const getName = (chat: any) => (benAlici(chat) ? chat.satici_ad : chat.alici_ad) || 'Üye'
 
   const loadChats = async () => {
     try {
       const data = await mesajlarApi.getChats()
       setChats(Array.isArray(data) ? data : [])
-    } catch {
-    } finally {
-      setLoading(false)
-    }
+      setLadeFehler(false)
+    } catch { setLadeFehler(true) } finally { setLoading(false) }
   }
 
   const loadMessages = async (chatId: string | number) => {
@@ -66,148 +72,132 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, ini
         if (neu.length !== alt.length || alt.length === 0) bildirimYenile()
         return neu
       })
-    } catch {}
+    } catch { /* naechster Abruf versucht es erneut */ }
   }
 
-  useEffect(() => {
-    if (user) loadChats()
-  }, [user])
+  useEffect(() => { if (user) loadChats() }, [user])
 
   useEffect(() => {
     if (!activeChat) return
+    setMessages([])
     loadMessages(activeChat.id)
-    // In der Liste sofort als gelesen zeigen
     setChats((cs) => cs.map((c) => (c.id === activeChat.id ? { ...c, okunmamis: 0 } : c)))
-    pollRef.current = setInterval(() => loadMessages(activeChat.id), 5000)
+    pollRef.current = setInterval(() => { if (document.visibilityState === 'visible') loadMessages(activeChat.id) }, 5000)
     return () => { if (pollRef.current) clearInterval(pollRef.current) }
   }, [activeChat])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const el = bodyRef.current
+    if (el) el.scrollTop = el.scrollHeight
   }, [messages.length])
 
   const sendMessage = async () => {
-    if (!input.trim() || !activeChat) return
-    const text = input
-    setInput('')
-    setSendeFehler(null)
+    if (!input.trim() || !activeChat || sendet) return
+    const text = input.trim()
+    setInput(''); setSendeFehler(null); setSendet(true)
     try {
       await mesajlarApi.sendMessage(String(activeChat.id), text)
-      loadMessages(activeChat.id)
+      await loadMessages(activeChat.id)
       loadChats()
     } catch (err: any) {
-      // Text zurueck ins Feld UND sichtbar melden — vorher scheiterte das Senden still
+      // Text zurueck ins Feld UND sichtbar melden
       setInput(text)
       setSendeFehler('Mesaj gönderilemedi' + (err?.message ? ': ' + err.message : '. Lütfen tekrar deneyin.'))
-    }
+    } finally { setSendet(false) }
   }
+
+  const oeffne = (chat: any) => { setActiveChat(chat); onChatChange?.(String(chat.id)) }
+  const schliesse = () => { if (onCloseChat) onCloseChat(); else { setActiveChat(null); onChatChange?.(null) } }
 
   if (!user) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
-        <span className="text-4xl">💬</span>
-        <p>Mesajları görmek için giriş yapın</p>
+      <div className="kb-wrap" style={{ paddingBlock: 24 }}>
+        <div className="kb-bos" style={{ padding: 36 }}>
+          <i className="ti ti-message-circle" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--mute)' }} />
+          <p>Mesajlarınızı görmek için giriş yapın.</p>
+          {onGiris && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onGiris}>Giriş yap</button>}
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="flex h-[calc(100vh-140px)] bg-white rounded-xl shadow overflow-hidden">
-      {/* Chat list */}
-      <div className={`w-80 border-r flex flex-col flex-shrink-0 ${activeChat ? 'hidden md:flex' : 'flex'}`}>
-        <div className="px-4 py-3 border-b font-semibold text-gray-800">Mesajlar</div>
+    <div className="kb-msg">
+      {/* Liste */}
+      <div className={`kb-msg-l${activeChat ? ' zu' : ''}`}>
+        <div className="kb-msg-lh">Mesajlar</div>
         {loading ? (
-          <div className="flex-1 flex items-center justify-center text-gray-400 text-sm">Yükleniyor...</div>
+          <div className="kb-msg-bos">Yükleniyor…</div>
+        ) : ladeFehler ? (
+          <div className="kb-msg-bos"><div><i className="ti ti-wifi-off" />Mesajlar yüklenemedi.<br /><button className="kb-lnk" onClick={loadChats}>Tekrar dene</button></div></div>
         ) : chats.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center text-gray-400 text-sm text-center px-4">
-            Henüz mesajınız yok
-          </div>
+          <div className="kb-msg-bos"><div>
+            <i className="ti ti-message-circle" />Henüz mesajınız yok.<br />Bir ilanda „Mesaj gönder“e dokunarak satıcıya yazabilirsiniz.
+            {onKesfet && <div style={{ marginTop: 12 }}><button className="kb-btn kb-btn-red kb-btn-sm" onClick={onKesfet}>İlanları keşfet</button></div>}
+          </div></div>
         ) : (
-          <div className="flex-1 overflow-y-auto">
+          <div className="kb-msg-ls">
             {chats.map((chat) => (
-              <button
-                key={chat.id}
-                onClick={() => { setActiveChat(chat); onChatChange?.(String(chat.id)) }}
-                className={`w-full px-4 py-3 flex gap-3 items-start hover:bg-gray-50 border-b text-left ${activeChat?.id === chat.id ? 'bg-red-50 border-l-2 border-l-[var(--color-primary)]' : ''}`}
-              >
-                <div className="w-10 h-10 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white font-bold flex-shrink-0">
-                  {getName(chat)[0].toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <span className="flex items-center gap-2">
-                    <span className={`text-sm truncate block flex-1 ${chat.okunmamis > 0 ? 'font-bold text-gray-900' : 'font-medium'}`}>{getName(chat)}</span>
-                    {chat.okunmamis > 0 && (
-                      <span className="bg-[var(--color-primary)] text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center">{chat.okunmamis}</span>
-                    )}
-                  </span>
-                  <p className="text-xs text-gray-500 truncate">{chat.baslik}</p>
-                  <p className="text-xs text-gray-400 truncate">{chat.son_mesaj || '–'}</p>
-                </div>
+              <button key={chat.id} onClick={() => oeffne(chat)}
+                className={`kb-msg-li${activeChat?.id === chat.id ? ' on' : ''}${chat.okunmamis > 0 ? ' yeni' : ''}`}>
+                <span className="th">{chat.ilan_foto ? <IlanResim url={chat.ilan_foto} sizes="52px" /> : <i className="ti ti-photo" />}</span>
+                <span className="tx">
+                  <b>{getName(chat)}</b>
+                  <small>{chat.baslik}</small>
+                  <em>{chat.son_mesaj || '–'}</em>
+                </span>
+                <span className="zm">
+                  {chat.son_mesaj_zaman ? zamanOnce(chat.son_mesaj_zaman) : ''}
+                  {chat.okunmamis > 0 && <span className="kb-cnt" style={{ margin: 0 }}>{chat.okunmamis}</span>}
+                </span>
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Chat window */}
-      <div className={`flex-1 flex flex-col ${activeChat ? 'flex' : 'hidden md:flex'}`}>
+      {/* Chat */}
+      <div className={`kb-msg-c${activeChat ? ' auf' : ''}`}>
         {activeChat ? (
           <>
-            <div className="px-4 py-3 border-b flex items-center gap-3">
-              <button onClick={() => { if (onCloseChat) { onCloseChat() } else { setActiveChat(null); onChatChange?.(null) } }} className="md:hidden text-gray-500 mr-1">←</button>
-              <div className="w-9 h-9 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white font-bold text-sm">
-                {getName(activeChat)[0].toUpperCase()}
-              </div>
-              <div>
-                <p className="font-semibold text-sm">{getName(activeChat)}</p>
-                <p className="text-xs text-gray-500">{activeChat.baslik}</p>
-              </div>
+            <div className="kb-msg-ch">
+              <button className="kb-x min-[900px]:hidden" onClick={schliesse} aria-label="Geri"><i className="ti ti-arrow-left" /></button>
+              <button className="kb-msg-ilan" onClick={() => activeChat.ilan_uuid && onIlanAc?.(activeChat.ilan_uuid)} disabled={!onIlanAc} title="İlanı aç">
+                <span className="th">{activeChat.ilan_foto ? <IlanResim url={activeChat.ilan_foto} sizes="44px" /> : <i className="ti ti-photo" />}</span>
+                <span className="tx">
+                  <b>{activeChat.baslik}</b>
+                  <small>{activeChat.ilan_fiyat != null && <strong>{formatFiyat(Number(activeChat.ilan_fiyat) || 0)}</strong>} · {getName(activeChat)}{benAlici(activeChat) ? ' (satıcı)' : ' (alıcı)'}
+                    {activeChat.ilan_durum && activeChat.ilan_durum !== 'aktif' ? ' · yayında değil' : ''}</small>
+                </span>
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50/50">
+            <div className="kb-msg-b" ref={bodyRef}>
+              {messages.length === 0 && <div className="kb-msg-bos" style={{ padding: 12 }}>İlk mesajı yazın. Ödeme ve teslimatı kendi aranızda kararlaştırırsınız.</div>}
               {messages.map((msg) => {
-                const isMine = msg.gonderen_id === user?.id
+                const isMine = String(msg.gonderen_id) === String(user?.id)
                 return (
-                  <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm ${isMine ? 'bg-[var(--color-primary)] text-white rounded-br-sm' : 'bg-white border text-gray-800 rounded-bl-sm'}`}>
-                      <p>{msg.metin}</p>
-                      {/* KI-Pruefung (mesajKontrol) hat die Nachricht als Betrugsmuster
-                          markiert — Warnung nur beim Empfaenger, der Absender sieht nichts. */}
-                      {!isMine && msg.tehlikeli && (
-                        <p className="mt-2 pt-2 border-t border-gray-100 text-xs font-semibold text-[var(--color-primary)] flex items-start gap-1.5">
-                          <i className="ti ti-alert-triangle mt-0.5" />
-                          <span>Dikkat: Bu mesaj dolandırıcılık belirtisi taşıyor. Kapora/IBAN ile ön ödeme yapmayın, görüşmeyi site dışına taşımayın.</span>
-                        </p>
-                      )}
-                    </div>
+                  <div key={msg.id} className={`kb-msg-m ${isMine ? 'ben' : 'o'}`}>
+                    {msg.metin}
+                    {/* KI-Pruefung hat die Nachricht als Betrugsmuster markiert — Warnung nur beim Empfaenger */}
+                    {!isMine && msg.tehlikeli && (
+                      <span className="kb-msg-warn"><i className="ti ti-alert-triangle" />
+                        <span>Dikkat: Bu mesaj dolandırıcılık belirtisi taşıyor olabilir. Kapora veya IBAN ile ön ödeme yapmayın.</span></span>
+                    )}
+                    <time>{saat(msg.created_at)}</time>
                   </div>
                 )
               })}
-              <div ref={bottomRef} />
             </div>
-            {sendeFehler && (
-              <p role="alert" className="px-4 pt-2 text-xs font-semibold text-[var(--color-primary)]">{sendeFehler}</p>
-            )}
-            <div className="px-4 py-3 border-t flex gap-2">
-              <input
-                className="flex-1 border rounded-xl px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
-                placeholder="Mesaj yazın..."
-                value={input}
+            {sendeFehler && <p role="alert" className="kb-hs-hata" style={{ margin: '8px 12px 0' }}>{sendeFehler}</p>}
+            <div className="kb-msg-f">
+              <textarea rows={1} placeholder="Mesaj yazın…" value={input} aria-label="Mesaj"
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); sendMessage() } }}
-              />
-              <button
-                onClick={sendMessage}
-                className="bg-[var(--color-primary)] text-white px-4 py-2 rounded-xl text-sm font-medium hover:opacity-90"
-              >
-                Gönder
-              </button>
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }} />
+              <button onClick={sendMessage} disabled={!input.trim() || sendet} aria-label="Gönder"><i className="ti ti-send" /></button>
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-gray-400 gap-3 flex-col">
-            <span className="text-5xl">💬</span>
-            <p>Bir konuşma seçin</p>
-          </div>
+          <div className="kb-msg-bos"><div><i className="ti ti-messages" />Bir konuşma seçin</div></div>
         )}
       </div>
     </div>

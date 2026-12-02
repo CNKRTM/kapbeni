@@ -4,14 +4,13 @@
 // keine SMS-/Selfie-/Firmenprüfung, kein „ayrıca incelenir“. Die T.C. geht nur an die API und wird dort
 // gehasht + maskiert gespeichert (nie Klartext).
 // Login-Effekte nach Santral (v1.36) bleiben: Glaskarte, Lichtstreifen, Schütteln, Einklappen beim Login.
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 import TelefonInput from './TelefonInput'
 import { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA } from '../lib/dogrula'
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { useGeriKapat } from '../lib/geriTusu'
-import { einklappen, lichtFolgt, lichtstreifen, schuetteln } from '../lib/girisEfekt'
 
 const GoogleIcon = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -79,27 +78,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const [vergiDairesi, setVergiDairesi] = useState('')
   const [yetkili, setYetkili] = useState('')
   const [bad, setBad] = useState<string[]>([])
-
-  // Login-Effekte (v1.36): Glaskarte, Lichtstreifen, Schütteln; Einklappen nur beim Login.
-  const flaecheRef = useRef<HTMLDivElement>(null)
-  const hintergrundRef = useRef<HTMLDivElement>(null)
-  const karteRef = useRef<HTMLDivElement>(null)
-  const klappRef = useRef<{ auf: () => void }>({ auf: () => {} })
-  const fehlerRef = useRef('')
-  fehlerRef.current = error
-  useEffect(() => {
-    if (!isOpen) return
-    const streifenWeg = lichtstreifen(hintergrundRef.current, 9)
-    const lichtWeg = lichtFolgt(flaecheRef.current, karteRef.current)
-    const k = tab === 'giris' ? einklappen(karteRef.current, () => !!fehlerRef.current) : null
-    klappRef.current = k ?? { auf: () => {} }
-    return () => { streifenWeg(); lichtWeg(); k?.aufraeumen() }
-  }, [isOpen, tab])
-  useEffect(() => {
-    if (!error) return
-    klappRef.current.auf()
-    schuetteln(karteRef.current)
-  }, [error])
 
   if (!isOpen) return null
 
@@ -281,13 +259,11 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const istGiris = tab === 'giris'
 
   return (
-    <div ref={flaecheRef} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div ref={hintergrundRef} className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={karteRef} data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
-        className={`kp-glas kb-au w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
-        <span className="kp-ecke tl" /><span className="kp-ecke tr" /><span className="kp-ecke bl" /><span className="kp-ecke br" />
-        {istGiris && <div className="kp-intro" aria-hidden="true"><span className="kp-raute"><img src="/kapbeni-ikon.webp" alt="" /></span><span className="kp-kugel" /></div>}
-        <div className="kp-inhalt flex flex-col min-h-0 flex-1">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
+        className={`kb-au bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
+        <div className="flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
             <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
               <button type="button" role="tab" aria-selected={tab === 'giris'} className={tab === 'giris' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>
@@ -314,7 +290,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
                   <button type="button" className="kb-lnk" disabled title="Yakında">Şifremi unuttum <span className="kb-yakinda">Yakında</span></button>
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
                 {googleKnopf('devam et')}
                 <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
               </form>
@@ -332,7 +308,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
                 {tcBlock('satıcının')}
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
                 {googleKnopf('kayıt ol')}
                 <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
               </form>
@@ -352,7 +328,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
                 {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Kurumsal hesap oluştur'}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Kurumsal hesap oluştur'}</button>
                 <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
               </form>
             )}
