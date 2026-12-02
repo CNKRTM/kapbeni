@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Listing, ve, fiyatBirimiEk } from '../api'
+import { Listing, ve, fiyatBirimiEk, fiyatTuru } from '../api'
 import { formatFiyat } from '../components/ProductCard'
 import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
@@ -60,6 +60,12 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Kundennummer + Registrierung des Verkaeufers (Auftragssammlung L)
   const [ozellikler, setOzellikler] = useState<{ tanim_id: number; alan_adi: string; etiket: string; deger: string; tip?: string }[]>([])
   const [durumEtiket, setDurumEtiket] = useState<string | null>(null)
+  // Stufe A (07): Fiyat türü, Teklif-Freigabe, Teslim şekli, Kategorie-Pfad, Satıcı-T.C. hinterlegt.
+  // null = Detail-Antwort noch nicht da (dann weder Teklif-Knopf noch Etikett, kein Flackern).
+  const [ek, setEk] = useState<null | {
+    pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; eldenTeslim: boolean; kargoVar: boolean
+    tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean
+  }>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
   const [sellerUuid, setSellerUuid] = useState<string | null>(null)
   const [ilanNumId, setIlanNumId] = useState<number | null>(null)
@@ -168,6 +174,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     setOzellikler([])
     setTcDogrulandi(false)
     setDurumEtiket(null)
+    setEk(null)
     setMedien({ fotos: [], video: null })
     setAktiv(0)
     if (!listing?.id) return
@@ -186,6 +193,18 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         setSaticiBilgi({ no: data.satici_musteri_no || null, kayit: data.satici_kayit_tarihi || null })
         setOzellikler(Array.isArray(data.ozellikler) ? data.ozellikler : [])
         setDurumEtiket(data.durum_etiket || null)
+        setEk({
+          pazarlik: data.pazarlik === true,
+          teklifeAcik: data.teklife_acik !== false,
+          ilanDurum: String(data.ilan_durum || ''),
+          eldenTeslim: data.elden_teslim !== false,
+          kargoVar: data.kargo_var !== false,
+          tcKayitli: data.satici_tc_kayitli === true,
+          aktifIlan: Number(data.satici_aktif_ilan) || 0,
+          anaSlug: String(data.ana_kategori_slug || ''),
+          kategoriYolu: String(data.kategori_yolu || ''),
+          kiralikArac: data.kiralik_arac === true,
+        })
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
         setIlanNumId(data.id != null ? Number(data.id) : null)
         // sira kommt sortiert aus der API; ana_foto nach vorn, falls doch nicht.
@@ -318,6 +337,18 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     return Number.isFinite(n) ? n.toLocaleString('tr-TR') : o.deger
   }
   const kurumsalMi = kurumsal?.hesap_tipi === 'kurumsal'
+  // Kiralama (und „Kiralık Araçlar“ unter Araba, ohne Umleitung): fester Preis, kein Teklif,
+  // keine Buchung — Details klären ilan sahibi und Interessent in Mesajlar (Punkte 5, 7).
+  const kiraArt = !!ek && (ek.anaSlug === 'kiralama' || ek.kiralikArac)
+  // Teklif nur bei „Pazarlık payı var“ und aktivem İlan (Punkt 8; die API prüft dasselbe)
+  const teklifMoeglich = !!ek && ek.pazarlik && ek.teklifeAcik && ek.ilanDurum === 'aktif' && !kiraArt
+  const satildi = ek?.ilanDurum === 'satildi'
+  const turEtiket = ek && listing.price ? fiyatTuru(ek.pazarlik && !kiraArt) : ''
+  // Teslim şekli nur bei Waren (nicht Emlak/Kiralama)
+  const teslimText = ek && ek.anaSlug && !kiraArt && ek.anaSlug !== 'emlak'
+    ? [ek.eldenTeslim && 'Elden teslim', ek.kargoVar && 'Kargo ile gönderim'].filter(Boolean).join(' · ')
+    : ''
+  const digerIlan = ek ? Math.max(0, ek.aktifIlan - (ek.ilanDurum === 'aktif' ? 1 : 0)) : 0
   const saticiAdi = (kurumsalMi && kurumsal?.firma_adi) || listing.sellerName
 
   return (
@@ -405,7 +436,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-kv">
               {(durumEtiket || listing.condition) && <div>Durum<b>{durumEtiket || listing.condition}</b></div>}
               {ozellikler.map((o) => <div key={o.tanim_id}>{o.etiket}<b>{sayiGoster(o)}</b></div>)}
-              {listing.category && <div>Kategori<b>{listing.category}</b></div>}
+              {turEtiket && <div>Fiyat türü<b>{turEtiket}</b></div>}
+              {teslimText && <div>Teslim şekli<b>{teslimText}</b></div>}
+              {(ek?.kategoriYolu || listing.category) && <div>Kategori<b>{ek?.kategoriYolu || listing.category}</b></div>}
               {listing.date && <div>İlan tarihi<b>{listing.date}</b></div>}
               {ilanNo && <div>İlan no<b>#{ilanNo}</b></div>}
             </div>
@@ -432,22 +465,33 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             {listing.category && <span className="kb-eyebrow">{listing.category}</span>}
             <h1>{listing.title}</h1>
             <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
+            {(turEtiket || satildi) && (
+              <div className="kb-det-ft">
+                {satildi && <span className="kb-det-tag kur">Satıldı</span>}
+                {turEtiket && <span className={`kb-det-tag${ek?.pazarlik && !kiraArt ? ' vhb' : ''}`}><i className={`ti ${ek?.pazarlik && !kiraArt ? 'ti-arrows-exchange' : 'ti-lock'}`} /> {turEtiket}</span>}
+              </div>
+            )}
             <div className="kb-det-meta">
               {listing.location && <span><i className="ti ti-map-pin" />{listing.location}</span>}
               {listing.date && <span><i className="ti ti-clock" />{listing.date}</span>}
             </div>
 
             {!isOwner && (
-              <div className="kb-det-knopf">
+              <div className={`kb-det-knopf${teklifMoeglich ? '' : ' tek'}`}>
                 <button type="button" className="kb-btn kb-btn-red" onClick={() => onStartChat(listing)}>
                   <i className="ti ti-message-circle" /> Mesaj gönder
                 </button>
-                <button type="button" className="kb-btn kb-btn-ghost"
-                  onClick={() => { if (!user) { onStartChat(listing); return } setTeklifModal(true); teklifGecmisiYukle() }}>
-                  <i className="ti ti-tag" /> Teklif ver
-                </button>
+                {teklifMoeglich && (
+                  <button type="button" className="kb-btn kb-btn-ghost"
+                    onClick={() => { if (!user) { onStartChat(listing); return } setTeklifModal(true); teklifGecmisiYukle() }}>
+                    <i className="ti ti-tag" /> Teklif ver
+                  </button>
+                )}
               </div>
             )}
+            {!isOwner && ek && !satildi && (kiraArt
+              ? <p className="kb-det-hint">Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.</p>
+              : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.</p>)}
             {user && !isOwner && ilanNumId && (
               <button type="button" className={`kb-det-takip${takip ? ' on' : ''}`} onClick={handleTakip} aria-pressed={takip}>
                 <i className={`ti ${takip ? 'ti-bell-ringing' : 'ti-bell'}`} />
@@ -464,7 +508,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small>{listing.sellerName}</small>}
                 <div className="tags">
                   <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? 'Kurumsal satıcı' : 'Bireysel satıcı'}</span>
-                  {tcDogrulandi && <span className="kb-det-tag tc"><i className="ti ti-id-badge-2" /> T.C. kimlik doğrulandı</span>}
+                  {tcDogrulandi
+                    ? <span className="kb-det-tag tc"><i className="ti ti-id-badge-2" /> T.C. kimlik doğrulandı</span>
+                    // Heute nur hinterlegt (Prüfziffer), keine Abfrage beim Amt -> ehrlich „girildi“, nicht „doğrulandı“
+                    : ek?.tcKayitli && <span className="kb-det-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmıyor."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi</span>}
                 </div>
               </div>
             </div>
@@ -475,7 +522,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-det-sbtn">
               {sellerUuid && onViewSeller && !isOwner && (
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onViewSeller(sellerUuid)}>
-                  <i className="ti ti-user" /> Satıcının diğer ilanları
+                  <i className="ti ti-user" /> {digerIlan > 0 ? `Satıcının diğer ilanları (${digerIlan})` : 'Satıcı profili'}
                 </button>
               )}
               {!isOwner && listing.sellerPhone && (
@@ -489,7 +536,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           {/* Neutraler Hinweis: Kap Beni ist nur Plattform (kein Treuhand, keine Zahlung/Lieferung) */}
           <div className="kb-det-not">
             <i className="ti ti-info-circle" />
-            <p>Kap Beni yalnızca ilan platformudur. Ödeme ve teslimatı alıcı ile satıcı kendi aralarında yapar; Kap Beni satışa taraf değildir.</p>
+            <p>{kiraArt
+              ? 'Kap Beni yalnızca ilan platformudur ve kiralamaya taraf değildir. Tarih, ödeme ve teslimi ilan sahibi ile kiracı kendi aralarında belirler.'
+              : 'Kap Beni yalnızca ilan platformudur. Ödeme ve teslimatı alıcı ile satıcı kendi aralarında yapar; Kap Beni satışa taraf değildir.'}</p>
           </div>
 
           {!isOwner && (

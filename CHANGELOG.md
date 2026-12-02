@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.41.0 — 2026-12-02
+
+Stufe A: Sabit fiyat/Teklif, Kiralama-Preis, Detail vollständig
+
 ## 1.40.3 — 2026-12-02
 
 fix: Login-Fenster nicht mehr verschwommen (AuthModal relative z-10)

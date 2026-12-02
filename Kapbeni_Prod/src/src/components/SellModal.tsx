@@ -8,7 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
-import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET } from '../api'
+import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category } from '../data/kategoriAgac'
 import Combobox from './Combobox'
 import IlIlceAlanlari from './IlIlceAlanlari'
@@ -61,6 +61,9 @@ export interface IlanVorgabe {
   /** Kategorie-Merkmale { tanim_id: wert } aus GET /api/ilanlar/:uuid */
   ozellikler?: Record<string, string>
   pazarlik?: boolean
+  /** Teslim şekli (Stufe A) — nur bei Waren (nicht Emlak/Kiralama) */
+  eldenTeslim?: boolean
+  kargoVar?: boolean
 }
 
 /** Was die Maske zusaetzlich zum Listing an App.tsx gibt (Neu anlegen). */
@@ -68,6 +71,8 @@ export interface IlanEkstra {
   durum: string
   ozellikler: Record<string, string>
   pazarlik: boolean
+  eldenTeslim?: boolean
+  kargoVar?: boolean
 }
 
 /** Ein Merkmal-Feld aus GET /api/ilanlar/ozellikler/:kategori_id */
@@ -95,6 +100,8 @@ export interface IlanAenderung {
   sirala: string[]
   ozellikler: Record<string, string>
   pazarlik: boolean
+  eldenTeslim?: boolean
+  kargoVar?: boolean
   neueDateien: File[]
   video: File | null
   videoEntfernen: boolean
@@ -226,6 +233,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [title, setTitle] = useState(vorgabe?.baslik || '')
   const [price, setPrice] = useState(vorgabe ? nurZiffern(String(Math.round(Number(vorgabe.fiyat) || 0) || '')) : '')
   const [pazarlik, setPazarlik] = useState(!!vorgabe?.pazarlik)
+  const [eldenTeslim, setEldenTeslim] = useState(vorgabe?.eldenTeslim !== false)
+  const [kargoVar, setKargoVar] = useState(vorgabe?.kargoVar !== false)
   const [city, setCity] = useState(vorgabe?.sehir || '')
   const [district, setDistrict] = useState(vorgabe?.ilce || '')
   const [condition, setCondition] = useState(vorgabe ? (DURUM_ALT[vorgabe.durum] || vorgabe.durum || '') : '')
@@ -315,6 +324,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const maske: 'emlak' | 'kira' | 'fab' | 'gen' =
     hauptId === 'emlak' ? 'emlak' : hauptId === 'kiralama' ? 'kira' : hauptId === 'fabrika-satisi' ? 'fab' : 'gen'
   const durumNoetig = !!hauptId && !OHNE_DURUM.has(hauptId)
+  // Stufe A (Punkte 5, 7): Kiralama und „Kiralık Araçlar“ (unter Araba, ohne Umleitung) = ein fester
+  // Preis (+ Einheit), keine Wahl Sabit/Pazarlık, kein Teklif, kein Takvim. Alles Weitere klären
+  // ilan sahibi und kiracı in Mesajlar.
+  const kiraArt = maske === 'kira' || /^kiralik-araclar(-|$)/.test(slug)
+  // Teslim şekli nur bei Waren (allgemein + Fabrika Satışı)
+  const teslimSichtbar = (maske === 'gen' || maske === 'fab') && !kiraArt
+  const pazarlikAktiv = pazarlik && !kiraArt
   const ilanTipi = wertVon('ilan_tipi')
   const satisBirimi = wertVon('satis_birimi')
 
@@ -493,6 +509,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (n === 3) {
       if (!(Number(price) > 0)) b.push('fiyat')
       preisFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
+      if (teslimSichtbar && !eldenTeslim && !kargoVar) b.push('teslim')
     }
     if (n === 4 && !bearbeiten) {
       if (!tcKayitli) {
@@ -536,7 +553,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     setErrors((p) => { const { speichern, ...rest } = p; return rest })
     const ozellikler = ozellikPaket()
     const fiyat = Number(price)
-    const pazarlikWert = pazarlik && maske !== 'kira'   // Kiralama hat keine Wahl Sabit/Pazarlık
+    const pazarlikWert = pazarlikAktiv   // Kiralama hat keine Wahl Sabit/Pazarlık (Server erzwingt das ebenfalls)
+    const teslim = teslimSichtbar ? { eldenTeslim, kargoVar } : {}
     try {
       if (bearbeiten && vorgabe && onSave) {
         const neueDateien: File[] = []
@@ -547,7 +565,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         })
         await Promise.resolve(onSave({
           uuid: vorgabe.uuid, baslik: title.trim(), aciklama: description.trim(), fiyat, kategoriSlug: slug,
-          durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik: pazarlikWert,
+          durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik: pazarlikWert, ...teslim,
           neueDateien, video, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
         }))
         return
@@ -573,7 +591,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         isFavorite: false,
         condition: DURUM_ETIKET[condition] || '',
       }
-      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert })
+      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif' })
       nachOben()
     } catch (err: any) {
@@ -686,7 +704,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <div className="bd">
           <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : 'Fiyat'} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
           <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>İlan başlığı</span>}</div>
-          <div className="lo">{[district, city].filter(Boolean).join(', ') || 'Konum'} · {haupt?.label || 'Kategori'}{pazarlik && maske !== 'kira' ? ' · Pazarlık payı var' : ''}</div>
+          <div className="lo">{[district, city].filter(Boolean).join(', ') || 'Konum'} · {haupt?.label || 'Kategori'}{Number(price) > 0 ? ` · ${fiyatTuru(pazarlikAktiv)}` : ''}</div>
           {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((t, i) => <span key={i}>{t}</span>)}</div>}
         </div>
       </div>
@@ -768,12 +786,6 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               </div>
             )}
             {bilgiFelder.map(feld)}
-            {maske === 'kira' && (
-              <div className="iv-f">
-                {lab('Müsaitlik takvimi', false)}
-                <div className="iv-soon"><i className="ti ti-calendar-off" aria-hidden="true" />Takvim yakında: dolu günleri işaretleyebileceksin. Şimdilik müsaitliği açıklamada belirt.</div>
-              </div>
-            )}
           </div>
         </div>
         <div className="iv-box">
@@ -884,21 +896,37 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               value={fmtZahl(price)} onChange={(e) => { setPrice(nurZiffern(e.target.value).slice(0, 11)); badWeg('fiyat') }} />
             <u>{preisInfo.u}</u>
           </div>
-          {maske === 'kira' && <div className="iv-hint">Farklı süreler için fiyatları açıklamada belirtebilirsin.</div>}
+          {kiraArt && <div className="iv-hint">Tek bir sabit fiyat{maske === 'kira' ? ' ve birim (günlük, haftalık, aylık)' : ''} girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.</div>}
         </div>
         {preisFelder.filter((t) => t.alan_adi !== 'fiyat_birimi').map(feld)}
       </div>
-      {maske !== 'kira' && (
+      {!kiraArt && (
         <div className="iv-f" style={{ marginTop: 18 }}>
           {lab('Fiyat türü', true)}
           <div className={`iv-seg${pazarlik ? ' r' : ''}`} role="radiogroup" aria-label="Fiyat türü">
             <button type="button" role="radio" aria-checked={!pazarlik} onClick={() => setPazarlik(false)}>Sabit fiyat</button>
             <button type="button" role="radio" aria-checked={pazarlik} onClick={() => setPazarlik(true)}>Pazarlık payı var</button>
           </div>
-          <div className="iv-pnote">{pazarlik ? 'Alıcılar teklif verebilir, fiyatta kendi aranızda anlaşırsınız.' : 'Alıcılar ilan fiyatını görür.'}</div>
+          <div className="iv-pnote">{pazarlik
+            ? 'Alıcılar teklif verebilir, fiyatta kendi aranızda anlaşırsınız.'
+            : 'İlanda “Sabit fiyat” yazar, teklif verilemez. Alıcılar sorularını Mesajlar üzerinden iletir.'}</div>
         </div>
       )}
-      <p className="iv-note">Kap Beni satışa taraf değildir: ödemeyi ve teslimatı alıcıyla kendi aranızda belirlersiniz.</p>
+      {teslimSichtbar && (
+        <div className={`iv-f${bad.has('teslim') ? ' bad' : ''}`} style={{ marginTop: 18 }} data-f="teslim">
+          {lab('Teslim şekli', true)}
+          <div className="iv-chs" role="group" aria-label="Teslim şekli">
+            <button type="button" role="checkbox" aria-checked={eldenTeslim} className={`iv-ch${eldenTeslim ? ' on' : ''}`}
+              onClick={() => { setEldenTeslim(!eldenTeslim); badWeg('teslim') }}>Elden teslim</button>
+            <button type="button" role="checkbox" aria-checked={kargoVar} className={`iv-ch${kargoVar ? ' on' : ''}`}
+              onClick={() => { setKargoVar(!kargoVar); badWeg('teslim') }}>Kargo ile gönderim</button>
+          </div>
+          {bad.has('teslim') && <div className="iv-err">En az bir teslim şekli seç.</div>}
+        </div>
+      )}
+      <p className="iv-note">{kiraArt
+        ? 'Kap Beni kiralamaya taraf değildir: tarih, süre, teslim ve ödemeyi kiracıyla Mesajlar üzerinden kendi aranızda konuşursunuz.'
+        : 'Kap Beni satışa taraf değildir: ödemeyi ve teslimatı alıcıyla kendi aranızda belirlersiniz.'}</p>
     </div>
   )
 
@@ -947,7 +975,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             </span>
           </label>
         )}
-        <p className="iv-note">Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.</p>
+        <p className="iv-note">{kiraArt
+          ? 'Kap Beni yalnızca ilan sahibi ile kiracıyı buluşturan bir platformdur. Detayları Mesajlar üzerinden kendi aranızda konuşursunuz.'
+          : 'Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.'}</p>
         {errors.speichern && <div className="iv-alert" role="alert">{errors.speichern}</div>}
         {bearbeiten && onDelete && (
           <button type="button" className="iv-del" onClick={() => setLoeschFrage(true)}><i className="ti ti-trash" aria-hidden="true" />İlanı sil</button>
@@ -965,7 +995,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div className="ok"><i className="ti ti-check" aria-hidden="true" /></div>
       <h2>{fertig?.aktif ? 'İlanın yayında!' : 'İlanın kaydedildi'}</h2>
       <p>{fertig?.aktif
-        ? 'Alıcılar sana mesaj yazabilir veya teklif verebilir. İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.'
+        ? `${pazarlikAktiv ? 'İlgilenenler sana mesaj yazabilir veya teklif verebilir.' : 'İlgilenenler sana Mesajlar üzerinden yazabilir.'} İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.`
         : 'İlanın kısa süre içinde yayına girecek. Durumunu “Hesabım › İlanlarım” bölümünden görebilirsin.'}</p>
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       <div className="row">

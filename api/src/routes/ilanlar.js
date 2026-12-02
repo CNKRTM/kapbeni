@@ -39,6 +39,20 @@ const VIDEO_ANNAHME_BYTE = 100 * 1024 * 1024;   // so viel nimmt der Server an
 const VIDEO_ZIEL_BYTE = videoLib.ZIEL_BYTE;     // 20 MB — darueber wird umgerechnet
 const TMP_DIR = `${process.env.UPLOAD_DIR}/tmp`;
 
+// Stufe A (07, 02.12.2026): Kiralama hat einen festen Preis + Einheit, keine Wahl
+// Sabit/Pazarlık und damit kein Teklif.
+// Kiralama-Hauptkategorie und die alte Unterkategorie „Kiralık Araçlar“ unter Araba (keine Umleitung, Punkt 5)
+const KIRALAMA_SLUGS = new Set(['kiralama', 'kiralik-araclar']);
+async function kiralamaMi(kategoriId) {
+  if (kategoriId == null || kategoriId === '' || isNaN(Number(kategoriId))) return false;
+  const { rows } = await query(`SELECT k.slug, k2.slug AS s2, k3.slug AS s3 FROM kategoriler k
+      LEFT JOIN kategoriler k2 ON k2.id=k.ust_id LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id WHERE k.id=$1`, [Number(kategoriId)]);
+  return !!rows[0] && [rows[0].slug, rows[0].s2, rows[0].s3].some((x) => KIRALAMA_SLUGS.has(x));
+}
+// Formularwert (Text aus multipart) -> boolean; fehlt er, gilt der Standard.
+const jaNein = (v, standard) => (v === undefined || v === null || v === '' ? standard
+  : ['1', 'true', 'evet', 'on'].includes(String(v).toLowerCase()));
+
 // Bilder bleiben im Arbeitsspeicher (klein, sharp arbeitet ohnehin auf Puffern).
 // Das VIDEO geht auf die Platte: bei memoryStorage laege eine 100-MB-Datei
 // vollstaendig im RAM des einen API-Prozesses, und die Maschine hat knapp 3 GB.
@@ -299,10 +313,18 @@ router.get('/:uuid', async (req, res) => {
                  AND COALESCE(u.kimlik_dogrulama_tipi,'') NOT IN ('','otp_simule'))) as satici_tc_dogrulandi,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
-              kc.durum as satici_kyc
+              kc.durum as satici_kyc,
+              -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
+              (u.tc_no_hash IS NOT NULL) as satici_tc_kayitli,
+              (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND x.ilan_durum='aktif') as satici_aktif_ilan,
+              COALESCE(k3.slug, k2.slug, k.slug) as ana_kategori_slug,
+              (SELECT string_agg(z.ad, ' › ' ORDER BY z.tiefe DESC) FROM (VALUES (k3.ad,3),(k2.ad,2),(k.ad,1)) z(ad,tiefe) WHERE z.ad IS NOT NULL) as kategori_yolu,
+              ('kiralik-araclar' IN (k.slug, COALESCE(k2.slug,''), COALESCE(k3.slug,''))) as kiralik_arac
        FROM ilanlar i
        JOIN users u ON u.id=i.user_id
        LEFT JOIN kategoriler k ON k.id=i.kategori_id
+       LEFT JOIN kategoriler k2 ON k2.id=k.ust_id
+       LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id
        LEFT JOIN kyc_results kc ON kc.user_id=u.id
        WHERE i.uuid=$1`, [req.params.uuid]
     );
@@ -411,7 +433,12 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
   try {
     const { baslik, aciklama, fiyat, durum, kategori_id, sehir, ilce, kargo_var, elden_teslim, kargo_ucreti, foto_url } = req.body;
     // Pazarlık payı (Spalte ilanlar.pazarlik, Stufe 3): '1'/'true' = ja
-    const pazarlik = ['1', 'true', 'evet'].includes(String(req.body.pazarlik || '').toLowerCase());
+    // Stufe A: Sabit fiyat -> kein Teklif (teklife_acik = pazarlik); Kiralama immer fester Preis.
+    const kiralama = await kiralamaMi(kategori_id);
+    const pazarlik = !kiralama && jaNein(req.body.pazarlik, false);
+    // Teslim şekli (elden/kargo): vorher kam jeder Text als true an ("0" !== false)
+    const eldenTeslim = jaNein(elden_teslim, true), kargoVar = jaNein(kargo_var, true);
+    if (!eldenTeslim && !kargoVar) return res.status(400).json({ hata: 'En az bir teslim şekli seçin.' });
     const fotoDateien = (req.files && req.files.fotograflar) || [];
     const videoDatei = ((req.files && req.files.video) || [])[0] || null;
 
@@ -453,12 +480,12 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
       await db.query('BEGIN');
       ({ rows } = await db.query(
       `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,
-        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik,teklife_acik)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
       // durum '' = Kategorie ohne Zustand (Emlak/Kiralama/Fabrika, Stufe 3) -> NULL; fehlt das Feld, bleibt der alte Standard
       [req.user.id, kategori_id, baslik, aciklama, fiyat, durum === '' ? null : (durum||'kullanilmis'), ilan_durum,
-       sehir, ilce, kargo_var!==false, elden_teslim!==false, kargo_ucreti||0,
-       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik]
+       sehir, ilce, kargoVar, eldenTeslim, kargo_ucreti||0,
+       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik, pazarlik]
       ));
       const ilanNeu = rows[0];
       if (ozellikListe.length) await ozellik.ozellikleriYaz(db, ilanNeu.id, ozellikListe);
@@ -603,7 +630,20 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     if (b.kategori_id !== undefined && b.kategori_id !== '' && !isNaN(Number(b.kategori_id))) dazu('kategori_id', Number(b.kategori_id));
     dazu('durum', feld(b.durum));
     // Pazarlık payı nur aendern, wenn mitgeschickt (Stufe 3)
-    if (b.pazarlik !== undefined) dazu('pazarlik', ['1', 'true', 'evet'].includes(String(b.pazarlik).toLowerCase()));
+    // Stufe A: teklife_acik folgt immer pazarlik; Kiralama (auch nach Kategoriewechsel) = fester Preis.
+    {
+      const kiralama = await kiralamaMi(zielKategorie);
+      if (b.pazarlik !== undefined || kiralama) {
+        const pz = !kiralama && jaNein(b.pazarlik, !!ilan.pazarlik);
+        dazu('pazarlik', pz); dazu('teklife_acik', pz);
+      }
+    }
+    // Teslim şekli nur aendern, wenn mitgeschickt
+    if (b.elden_teslim !== undefined || b.kargo_var !== undefined) {
+      const el = jaNein(b.elden_teslim, ilan.elden_teslim !== false), kg = jaNein(b.kargo_var, ilan.kargo_var !== false);
+      if (!el && !kg) return res.status(400).json({ hata: 'En az bir teslim şekli seçin.' });
+      dazu('elden_teslim', el); dazu('kargo_var', kg);
+    }
     dazu('sehir', feld(b.sehir));
     // ilce darf ausdruecklich geleert werden, deshalb nicht ueber dazu()
     if (b.ilce !== undefined) { setzen.push(`ilce=$${p++}`); werte.push(b.ilce || null); }

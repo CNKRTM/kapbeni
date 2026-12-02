@@ -50,7 +50,7 @@ test('Ereignisse aus den Routen', async () => {
     r = await rufe('POST', '/auth/giris', { body: { email: `olay1-${z}@test.kapbeni.com`, password: 'Test-1234!' }, ip: '176.33.10.8' });
     assert.strictEqual(r.status, 200);
     // Inserat von B (direkt, ohne KI-Moderation), A bietet und beschwert sich; B bearbeitet
-    const ilan = (await q(`INSERT INTO ilanlar(user_id,baslik,fiyat,durum,ilan_durum) VALUES($1,'TEST olay',100,'sifir','aktif') RETURNING id, uuid`, [b.user.id])).rows[0];
+    const ilan = (await q(`INSERT INTO ilanlar(user_id,baslik,fiyat,durum,ilan_durum,pazarlik,teklife_acik) VALUES($1,'TEST olay',100,'sifir','aktif',true,true) RETURNING id, uuid`, [b.user.id])).rows[0];
     r = await rufe('POST', '/teklifler', { token: a.token, body: { ilan_uuid: ilan.uuid, teklif_fiyat: 90 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     r = await rufe('POST', '/sikayet', { token: a.token, body: { ilan_uuid: ilan.uuid, sikayet_tipi: 'diger', aciklama: 'test' } });

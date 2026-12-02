@@ -8,7 +8,7 @@
 //  bleibt (z. B. „Düzenle“ im Panel).
 // ════════════════════════════════════════════════════════════════════════════
 import { useState } from 'react'
-import { fiyatBirimiEk, type Listing } from '../api'
+import { fiyatBirimiEk, fiyatTuru, type Listing } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
 
@@ -67,6 +67,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
       <div className="bd">
         <div className="pr">{formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{fiyatBirimiEk(listing.ozellik)}</small> : null}</div>
         <div className="tt" title={title}>{title}</div>
+        {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
+        {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{fiyatTuru(listing.pazarlik)}</div>}
         {ort && <div className="lo"><i className="ti ti-map-pin" />{ort}</div>}
       </div>
     </article>

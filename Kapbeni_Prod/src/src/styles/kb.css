@@ -56,6 +56,7 @@ html{overflow-x:clip}
 .kb-card .bd{padding:10px 12px 12px;min-width:0}
 .kb-card .pr{font-weight:800;font-size:17px;letter-spacing:-.01em;color:var(--ink)}
 .kb-card .tt{font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 6px}
+.kb-card .ft{font-size:11.5px;font-weight:700;color:var(--mute);margin:-3px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kb-card .ft.vhb{color:var(--green)}
 .kb-card .lo{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb-card .lo i{font-size:13px}
 .kb-card.liste{display:grid;grid-template-columns:140px 1fr}.kb-card.liste .ph{aspect-ratio:auto;height:100%;min-height:110px}
@@ -366,6 +367,8 @@ html{overflow-x:clip}
 .kb-det-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media(min-width:960px){.kb-det-grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}.kb-det-r{position:sticky;top:150px}}
 .kb-det-l,.kb-det-r{display:grid;gap:14px;min-width:0}
+/* Stufe A: am Handy Titel/Preis/Knöpfe direkt unter die Galerie (vorher erst nach Açıklama/Özellikler/Konum) */
+@media(max-width:959.98px){.kb-det-grid{display:flex;flex-direction:column;gap:14px}.kb-det-l,.kb-det-r{display:contents}.kb-det-l>*,.kb-det-r>*{order:10;min-width:0}.kb-det-gal{order:1}.kb-det-th{order:2}.kb-det-hata{order:3}.kb-det-kopf{order:4}.kb-det-sikayet{align-self:flex-start}}
 .kb-det-gal{position:relative;border-radius:var(--r);overflow:hidden;aspect-ratio:4/3;background:#EEF0F3;box-shadow:var(--sh)}
 .kb-det-gal img,.kb-det-gal video{width:100%;height:100%;object-fit:cover;display:block}.kb-det-gal video{object-fit:contain;background:#000}
 .kb-det-gal.zoom img{cursor:zoom-in}
@@ -393,6 +396,9 @@ html{overflow-x:clip}
 .kb-det-fiyat{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 .kb-det-meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:13px;margin-top:6px}.kb-det-meta span{display:inline-flex;align-items:center;gap:4px}
 .kb-det-knopf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.kb-det-knopf.tek{grid-template-columns:minmax(0,1fr)}
+.kb-det-ft{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kb-det-hint{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}
 .kb-det-takip{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:40px;margin-top:8px;border-radius:999px;font-weight:700;font-size:13.5px;color:var(--ink2);background:var(--bg)}
 .kb-det-takip.on{background:var(--redsoft);color:var(--red2)}
 .kb-det-satici{display:flex;align-items:center;gap:12px}
@@ -400,7 +406,7 @@ html{overflow-x:clip}
 .kb-det-satici b{display:block;font-size:15px;overflow-wrap:anywhere}.kb-det-satici small{display:block;color:var(--mute);font-size:12.5px}
 .kb-det-satici .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .kb-det-tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--ink2)}
-.kb-det-tag.kur{background:var(--ink);color:#fff}.kb-det-tag.tc{background:#E8F6EE;color:var(--green)}
+.kb-det-tag.kur{background:var(--ink);color:#fff}.kb-det-tag.tc,.kb-det-tag.vhb{background:#E8F6EE;color:var(--green)}
 .kb-det-uye{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
 .kb-det-sbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .kb-det-not{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:12px 14px;color:var(--ink2);font-size:13px;line-height:1.5}

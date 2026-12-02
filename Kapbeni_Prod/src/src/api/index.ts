@@ -253,6 +253,13 @@ export interface Listing {
   ozellik?: Record<string, string>
   /** İlan hat ein Video (Filter „Videolu“) */
   hasVideo?: boolean
+  /** „Pazarlık payı var“ (true) oder „Sabit fiyat“ (false); fehlt bei Quellen ohne das Feld (z. B. Suche) — dann kein Etikett (Stufe A) */
+  pazarlik?: boolean
+}
+
+/** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
+export function fiyatTuru(pazarlik?: boolean): string {
+  return pazarlik === undefined ? '' : pazarlik ? 'Pazarlık payı var' : 'Sabit fiyat'
 }
 
 /** Anlagezeit aus der API (ISO-Text oder Millisekunden aus Meilisearch) → ISO-Text. */
@@ -312,7 +319,10 @@ export function fiyatBirimiEk(oz?: Record<string, string> | null): string {
   const M: Record<string, string> = { 'Günlük': '/gün', 'Haftalık': '/hafta', 'Aylık': '/ay' }
   if (b) return M[b] || '/ ' + b.toLocaleLowerCase('tr-TR')
   const s = String(oz.satis_birimi || '').trim()
-  return s ? '/ ' + s.toLocaleLowerCase('tr-TR') : ''
+  if (s) return '/ ' + s.toLocaleLowerCase('tr-TR')
+  // Emlak (Stufe A): Kiralık = Monatsmiete, Günlük Kiralık = Tagespreis — wie die Beschriftung in İlan ver
+  const t = String(oz.ilan_tipi || '').trim()
+  return t === 'Kiralık' ? '/ay' : t === 'Günlük Kiralık' ? '/gün' : ''
 }
 
 export const ilanZuListing = (d: any): Listing => {
@@ -335,6 +345,7 @@ export const ilanZuListing = (d: any): Listing => {
   createdAt,
   ozellik: d.ozellik_degerleri && typeof d.ozellik_degerleri === 'object' ? d.ozellik_degerleri : undefined,
   hasVideo: !!d.has_video,
+  pazarlik: typeof d.pazarlik === 'boolean' ? d.pazarlik : undefined,
   }
 }
 

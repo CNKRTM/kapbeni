@@ -20,8 +20,8 @@ test.before(async () => {
   SATICI = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
   assert.ok(SATICI && SATICI !== 1 && KAEUFER !== 1);
   maxBildirim = (await q('SELECT coalesce(max(id),0)::int m FROM bildirimler')).rows[0].m;
-  ilan = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce)
-    VALUES($1,3,'Test Bildirim x_bildirim','Benachrichtigungs-Test, wird sofort entfernt.',1500,'kullanilmis','aktif','İstanbul','Kadıköy')
+  ilan = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,pazarlik,teklife_acik)
+    VALUES($1,3,'Test Bildirim x_bildirim','Benachrichtigungs-Test, wird sofort entfernt.',1500,'kullanilmis','aktif','İstanbul','Kadıköy',true,true)
     RETURNING id, uuid`, [SATICI])).rows[0];
 });
 

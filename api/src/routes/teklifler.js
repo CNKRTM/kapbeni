@@ -18,11 +18,21 @@ router.get('/', authMiddleware, async (req,res)=>{
 });
 router.post('/', authMiddleware, async (req,res)=>{
   const {ilan_uuid,teklif_fiyat,mesaj}=req.body;
-  const {rows:il}=await query('SELECT id,user_id,baslik FROM ilanlar WHERE uuid=$1',[ilan_uuid]);
+  // Ungueltige Kennung -> 404 statt 500 mit rohem Postgres-Text
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(ilan_uuid||'')))
+    return res.status(404).json({hata:'İlan bulunamadı'});
+  const {rows:il}=await query('SELECT id,user_id,baslik,ilan_durum,pazarlik,teklife_acik FROM ilanlar WHERE uuid=$1',[ilan_uuid]);
   if(!il[0]) return res.status(404).json({hata:'İlan bulunamadı'});
   if(il[0].user_id===req.user.id) return res.status(400).json({hata:'Kendi ilanınıza teklif veremezsiniz'});
+  // Stufe A (Punkt 8): Teklif nur bei „Pazarlık payı var“. Sabit fiyat (pazarlik=false) oder
+  // teklife_acik=false -> abgelehnt, auch wenn jemand die API direkt aufruft.
+  if(!il[0].pazarlik || il[0].teklife_acik===false)
+    return res.status(400).json({hata:'Bu ilan sabit fiyatlı, teklif verilemez. Sorularınızı ilan sahibine Mesajlar üzerinden iletebilirsiniz.', sabit_fiyat:true});
+  if(il[0].ilan_durum!=='aktif') return res.status(400).json({hata:'Bu ilan şu anda teklife açık değil.'});
+  const tf=Number(teklif_fiyat);
+  if(!Number.isFinite(tf) || tf<=0 || tf>99999999.99) return res.status(400).json({hata:'Lütfen geçerli bir teklif tutarı girin.'});
   const {rows}=await query(`INSERT INTO teklifler(ilan_id,alici_id,satici_id,teklif_fiyat,mesaj)
-    VALUES($1,$2,$3,$4,$5) RETURNING *`,[il[0].id,req.user.id,il[0].user_id,teklif_fiyat,mesaj||null]);
+    VALUES($1,$2,$3,$4,$5) RETURNING *`,[il[0].id,req.user.id,il[0].user_id,tf,mesaj||null]);
   await auditLog('teklif.olustur','api',{userId:req.user.id,detay:{ilan:ilan_uuid,fiyat:teklif_fiyat}});
   require('../lib/olay').kaydet(req,{userId:req.user.id,olay:'teklif',hedefTip:'teklif',hedefId:rows[0].id,detay:{ilan:ilan_uuid,fiyat:teklif_fiyat}});
   const {rows:ben}=await query('SELECT ad FROM users WHERE id=$1',[req.user.id]);

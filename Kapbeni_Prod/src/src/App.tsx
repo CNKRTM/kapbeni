@@ -392,6 +392,9 @@ export default function App() {
       // Leer = Kategorie ohne Zustand (Emlak, Kiralama, Fabrika) -> API speichert NULL
       form.append('durum', ekstra?.durum || '')
       form.append('pazarlik', ekstra?.pazarlik ? '1' : '0')
+      // Teslim şekli (Stufe A) nur bei Waren; Emlak/Kiralama schicken nichts (API-Standard)
+      if (ekstra?.eldenTeslim !== undefined) form.append('elden_teslim', ekstra.eldenTeslim ? '1' : '0')
+      if (ekstra?.kargoVar !== undefined) form.append('kargo_var', ekstra.kargoVar ? '1' : '0')
       if (ekstra?.ozellikler) form.append('ozellikler', JSON.stringify(ekstra.ozellikler))
       form.append('sehir', sehir || '')
       form.append('ilce', ilce || '')
@@ -467,6 +470,8 @@ export default function App() {
         fotograflar: (d.fotograflar || []).map((f: any) => f.url).filter(Boolean),
         videoUrl: d.video_url || null,
         pazarlik: !!d.pazarlik,
+        eldenTeslim: d.elden_teslim !== false,
+        kargoVar: d.kargo_var !== false,
       })
     } catch (err: any) {
       showToast(err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : (err?.message || 'İlan yüklenemedi.'))
@@ -481,6 +486,8 @@ export default function App() {
       form.append('fiyat', String(a.fiyat))
       form.append('durum', a.durum || '')
       form.append('pazarlik', a.pazarlik ? '1' : '0')
+      if (a.eldenTeslim !== undefined) form.append('elden_teslim', a.eldenTeslim ? '1' : '0')
+      if (a.kargoVar !== undefined) form.append('kargo_var', a.kargoVar ? '1' : '0')
       form.append('ozellikler', JSON.stringify(a.ozellikler || {}))
       form.append('sehir', a.sehir)
       form.append('ilce', a.ilce)
