@@ -6,9 +6,11 @@
 //  Sichtbar = ilan_durum 'aktif'
 //           UND yayin_durum nicht askida/sona_erdi/kaldirildi (Admin-Ausblenden, Şikayet-Sperre, Ablauf)
 //           UND nicht geparkt (Ablauf über cron.js)
-//           UND der Verkäufer ist nicht gesperrt (banlı/banli/askida).
+//           UND der Verkäufer ist nicht gesperrt (banlı/banli/askida/parked).
+//  parked (Stufe C2): vom Admin „geparktes“ Konto — die Kundenakte zeigt es schon immer als
+//  askıda (musteri.js ASKIDA), also gilt dieselbe Sperrlogik: İlanlar unsichtbar, „Askıyı kaldır“ holt sie zurück.
 // ════════════════════════════════════════════════════════════════════════════
-const GESPERRTE_NUTZER = `'banlı','banli','askida'`
+const GESPERRTE_NUTZER = `'banlı','banli','askida','parked'`
 
 /** SQL-Bedingung für die Tabelle ilanlar mit dem Alias `a` (Standard i). */
 function oeffentlichSql(a = 'i') {

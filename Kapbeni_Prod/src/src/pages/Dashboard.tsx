@@ -66,6 +66,7 @@ const DURUM_ROZET: Record<string, [string, string]> = {
   reddedildi: ['Yayınlanmadı', 'red'],
   pasif: ['Yayında değil', ''],
   askida: ['Beklemede', ''],
+  gizli: ['Yayından kaldırıldı', 'red'],   // Stufe C2: vom Admin ausgeblendet, Grund kommt als Bildirim
 }
 const TEKLIF_DURUM: Record<string, [string, string]> = {
   bekliyor: ['Cevap bekliyor', 'gold'], kabul: ['Kabul edildi', 'ok'], reddedildi: ['Reddedildi', 'red'], suresi_doldu: ['Süresi doldu', ''], 'suresi-doldu': ['Süresi doldu', ''],

@@ -18,15 +18,11 @@ router.post('/', authenticateToken, async (req, res) => {
       'UPDATE ilanlar SET sikayet_sayisi=COALESCE(sikayet_sayisi,0)+1 WHERE uuid=$1 RETURNING sikayet_sayisi, user_id, baslik',
       [ilan_uuid]);
     const ilan = result.rows[0];
-    if (ilan && ilan.sikayet_sayisi >= 3) {
-      await pool.query("UPDATE ilanlar SET yayin_durum='askida' WHERE uuid=$1", [ilan_uuid]);
-      await require('../lib/meiliSync').syncListing(String(ilan_uuid));   // Stufe B: gesperrt → aus der Suche
-      const satici = await pool.query('SELECT email, ad FROM users WHERE id=$1', [ilan.user_id]);
-      if (satici.rows[0]) {
-        await sendMail({ to: satici.rows[0].email, subject: 'İlanınız Askıya Alındı – Kap Beni',
-          html: `<p>Merhaba ${satici.rows[0].ad},</p><p>"${ilan.baslik}" başlıklı ilanınız birden fazla kullanıcı tarafından şikayet edildiği için geçici olarak askıya alınmıştır.</p><p>Kap Beni Ekibi</p>` });
-        await sendWhatsApp(`Ilan askiya alindi: "${ilan.baslik}" (${ilan.sikayet_sayisi} sikayet)`);
-      }
+    // Stufe C2: keine Automatik mehr (vorher: ab 3 Şikayet yayin_durum='askida' + Mail „askıya alındı“).
+    // Ein Mensch entscheidet: ab 3 Şikayet steht das İlan im Admin mit Priorität „yüksek“
+    // (İlan Şikayetleri, Riskli İlanlar, Dashboard). Nur interner Hinweis, keine Mail an den Verkäufer.
+    if (ilan && ilan.sikayet_sayisi === 3) {
+      try { await sendWhatsApp(`Ilan 3 sikayete ulasti, inceleyin: "${ilan.baslik}"`); } catch {}
     }
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -42,8 +38,11 @@ router.get('/admin', requireAdmin, async (req, res) => {
 });
 
 router.patch('/:id', requireAdmin, async (req, res) => {
-  try { await pool.query('UPDATE sikayet SET durum=$1 WHERE id=$2', [req.body.durum, req.params.id]); res.json({ ok: true }); }
-  catch (err) { res.status(500).json({ error: err.message }); }
+  try {
+    if (!['beklemede', 'incelendi', 'kapatildi'].includes(req.body.durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
+    if (!/^d+$/.test(req.params.id)) return res.status(400).json({ hata: 'Geçersiz id' });
+    await pool.query('UPDATE sikayet SET durum=$1 WHERE id=$2', [req.body.durum, req.params.id]); res.json({ ok: true });
+  } catch (err) { console.error('[sikayet/patch]', err.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
 });
 
 // GET /api/sikayet/benim — eigene Beschwerden des eingeloggten Nutzers

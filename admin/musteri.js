@@ -317,6 +317,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     if (['silindi', 'silme_bekliyor'].includes(u.durum)) return res.status(409).json({ hata: 'Bu hesap silme sürecinde; askıya alınamaz' });
     await q("UPDATE users SET durum='askida', ban_sebebi=$1 WHERE id=$2", [sebep, u.id]);
     await require('../api/src/lib/meiliSync').syncNutzer(u.id);   // Stufe B: İlanlar gesperrter Konten aus der Suche
+    // Stufe C2: Hinweis an den Kunden (Verlauf in kullanici_uyarilar; Login zeigt den Grund erst nach richtigem Passwort)
+    await uyariYaz(req, u, sebep, 'askiya');
     await auditAdmin('user.askida', req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { sebep } });
     await olayLib.yaz({ userId: u.id, olay: 'hesap_askiya', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { sebep, admin_id: req.admin.id } });
     res.json({ ok: true });
@@ -327,6 +329,27 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     await require('../api/src/lib/meiliSync').syncNutzer(u.id);
     await auditAdmin('user.aktif', req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { onceki: u.durum, sebep: u.ban_sebebi } });
     await olayLib.yaz({ userId: u.id, olay: 'hesap_aktif', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { admin_id: req.admin.id } });
+    res.json({ ok: true });
+  }));
+  // ── HINWEISE AN DEN KUNDEN (Stufe C2) ───────────────────────────────────
+  // Eintrag in kullanici_uyarilar + Benachrichtigung im Kundenkonto (bildirimler, tip admin_uyari).
+  async function uyariYaz(req, u, neden, tip) {
+    await q('INSERT INTO kullanici_uyarilar(kullanici_id, admin_id, neden, tip) VALUES($1,$2,$3,$4)', [u.id, req.admin.id, neden, tip]);
+    const baslik = tip === 'askiya' ? 'Hesabınız askıya alındı' : 'Kap Beni ekibinden bilgilendirme';
+    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik, icerik: neden, link: '/#/panel' });
+    await Y.adminLog(req, { olay: 'musteri.uyari', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: u.musteri_no, sebep: neden, sonraki: { tip } });
+  }
+  app.get('/admin/api/musteriler/:no/uyarilar', adminAuth, mitKunde(async (req, res, u) => {
+    const { rows } = await q(`SELECT w.id, w.neden, w.tip, w.olusturma_tarihi, w.okundu_at, COALESCE(a.ad_soyad, a.email) admin
+      FROM kullanici_uyarilar w LEFT JOIN admin_users a ON a.id=w.admin_id WHERE w.kullanici_id=$1 ORDER BY w.olusturma_tarihi DESC LIMIT 100`, [u.id]);
+    res.json({ uyarilar: rows });
+  }));
+  app.post('/admin/api/musteriler/:no/uyari', adminAuth, mitKunde(async (req, res, u) => {
+    const neden = String(req.body?.neden || '').trim();
+    if (!neden) return res.status(400).json({ hata: 'Mesaj boş olamaz' });
+    if (neden.length > 1000) return res.status(400).json({ hata: 'Mesaj en fazla 1000 karakter olabilir' });
+    if (u.durum === 'silindi') return res.status(409).json({ hata: 'Hesap silinmiş' });
+    await uyariYaz(req, u, neden, 'uyari');
     res.json({ ok: true });
   }));
   app.put('/admin/api/musteriler/:no/cinsiyet', adminAuth, mitKunde(async (req, res, u) => {

@@ -135,13 +135,15 @@ router.post('/giris', async (req, res) => {
     // Fehlversuche ins Ereignisprotokoll (nur bei bekanntem Konto, sonst ohne Bezug)
     const fehlversuch = (sebep) => olay.kaydet(req, { userId: rows[0].id, olay: 'giris_basarisiz', detay: { sebep } });
     // silme_bekliyor darf sich anmelden — die Anmeldung widerruft den Antrag (s. u.).
-    if (!['aktif', 'silme_bekliyor'].includes(rows[0].durum)) {
-      fehlversuch('hesap_' + rows[0].durum);
-      return res.status(403).json({ hata: 'Hesabınız askıya alındı', sebep: rows[0].ban_sebebi });
-    }
+    // Stufe C2: erst das Passwort, dann die Sperre — vorher bekam jeder, der nur die E-Mail kannte,
+    // den Sperrgrund (ban_sebebi) zu sehen.
     if (!await bcrypt.compare(password, rows[0].password_hash)) {
       fehlversuch('sifre');
       return res.status(401).json({ hata: 'Şifre hatalı' });
+    }
+    if (!['aktif', 'silme_bekliyor'].includes(rows[0].durum)) {
+      fehlversuch('hesap_' + rows[0].durum);
+      return res.status(403).json({ hata: 'Hesabınız askıya alındı', sebep: rows[0].ban_sebebi || null });
     }
     // Auftragssammlung H: Anmeldung innerhalb der 30 Tage hebt die Loeschung auf.
     let bilgi = null;

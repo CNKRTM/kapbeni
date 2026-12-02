@@ -1,0 +1,214 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Express-Admin Stufe C2 (07, 02.12.2026): KPI-Dashboard, Riskli İlanlar,
+//  İlan ausblenden/zeigen, Şikayet-Status, Kimlik-Übersicht.
+//
+//  Regeln: Kap Beni prüft İlanlar NICHT vorab. Neue İlanlar gehen sofort live,
+//  die KI markiert nur. Ein Mensch entscheidet hier: „Sorun yok“ (Markierung weg)
+//  oder „Gizle“ (ilan_durum='gizli', aus Liste/Suche/Direktlink, Hinweis an den
+//  Eigentümer). Şikayet-Automatik markiert nur (api/src/routes/sikayet.js).
+//  T.C.: nur Maske/Abzeichen, nie Hash oder Klartext.
+//  Rechte kommen aus admin/yetki.js (ROUTEN), hier nur Logik.
+// ════════════════════════════════════════════════════════════════════════════
+const meiliSync = require('../api/src/lib/meiliSync');
+const bildirimLib = require('../api/src/lib/bildirim');
+const olayLib = require('../api/src/lib/olay');
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIKAYET_DURUM = ['beklemede', 'incelendi', 'kapatildi'];
+
+// Warum ist ein aktives İlan „riskant“? Eine Stelle für Liste und Sidebar-Zähler.
+// Neue Şikayet nach einem „Sorun yok“ markiert das İlan wieder (Vergleich mit admin_kontrol_at).
+const RISKLI_SQL = `(i.ilan_durum='aktif' AND (
+  (i.admin_kontrol_at IS NULL AND (i.ai_karar IN ('ret','reddedildi','hata') OR i.ai_score < 40))
+  OR EXISTS (SELECT 1 FROM sikayet s WHERE s.ilan_uuid=i.uuid AND COALESCE(s.durum,'beklemede')='beklemede'
+             AND (i.admin_kontrol_at IS NULL OR s.created_at > i.admin_kontrol_at))))`;
+
+module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
+  const q = (sql, p) => db.query(sql, p);
+  const sayi = async (sql, p) => { try { return (await q(sql, p)).rows[0].c; } catch (e) { console.error('[kpi]', e.message); return null; } };
+
+  // ── KPI-DASHBOARD ─────────────────────────────────────────────────────────
+  // Nur echte Zahlen aus der DB; Testkonten (test_verisi) werden getrennt ausgewiesen.
+  // Kacheln je Modulrecht: wer ein Modul nicht lesen darf, bekommt null.
+  app.get('/admin/api/dashboard/kpi', adminAuth, async (req, res) => {
+    try {
+      const gun = [1, 7, 30, 90].includes(Number(req.query.gun)) ? Number(req.query.gun) : 7;
+      const ab = `NOW() - interval '${gun} days'`;   // gun ist aus der Whitelist
+      const d = (m) => Y.darf(req, m, 'oku');
+      const out = { gun, olusturma: new Date().toISOString() };
+
+      if (d('musteriler')) {
+        const k = (await q(`SELECT
+            count(*) FILTER (WHERE created_at >= ${ab} AND NOT COALESCE(test_verisi,false))::int yeni,
+            count(*) FILTER (WHERE created_at >= ${ab} AND COALESCE(test_verisi,false))::int yeni_test,
+            count(*) FILTER (WHERE durum='aktif')::int aktif,
+            count(*) FILTER (WHERE durum IN ('askida','banli','banlı','parked'))::int askida,
+            count(*) FILTER (WHERE durum='silme_bekliyor')::int silme_bekliyor,
+            count(*) FILTER (WHERE durum='silindi')::int silindi,
+            count(*) FILTER (WHERE hesap_tipi='kurumsal' AND durum<>'silindi')::int kurumsal,
+            count(*) FILTER (WHERE durum<>'silindi')::int toplam,
+            count(*) FILTER (WHERE COALESCE(test_verisi,false) AND durum<>'silindi')::int test
+          FROM users`)).rows[0];
+        out.musteriler = k;
+        out.kayit_gunluk = (await q(`SELECT to_char(g::date,'YYYY-MM-DD') gun, count(u.id)::int n
+          FROM generate_series((CURRENT_DATE - ($1::int-1)), CURRENT_DATE, interval '1 day') g
+          LEFT JOIN users u ON u.created_at::date = g::date GROUP BY g ORDER BY g`, [Math.max(gun, 7)])).rows;
+      }
+      if (d('kimlik') || d('musteriler')) {
+        out.kimlik = (await q(`SELECT count(*) FILTER (WHERE tc_no_hash IS NOT NULL)::int tc_kayitli,
+            count(*) FILTER (WHERE tc_no_hash IS NULL)::int tc_yok,
+            count(*) FILTER (WHERE COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))::int dogrulandi
+          FROM users WHERE durum<>'silindi'`)).rows[0];
+      }
+      if (d('ilanlar')) {
+        out.ilan_durum = (await q(`SELECT COALESCE(ilan_durum,'—') durum, count(*)::int n FROM ilanlar GROUP BY 1 ORDER BY 2 DESC`)).rows;
+        out.ilan_yeni = await sayi(`SELECT count(*)::int c FROM ilanlar WHERE created_at >= ${ab}`);
+        out.ilan_kategori = (await q(`WITH RECURSIVE k AS (
+              SELECT id, id kok, ad FROM kategoriler WHERE ust_id IS NULL
+              UNION ALL SELECT c.id, k.kok, k.ad FROM kategoriler c JOIN k ON c.ust_id=k.id)
+            SELECT COALESCE(k.ad,'Kategorisiz') kategori, count(i.id)::int n FROM ilanlar i
+            LEFT JOIN k ON k.id=i.kategori_id WHERE i.ilan_durum='aktif' GROUP BY 1 ORDER BY 2 DESC LIMIT 12`)).rows;
+        out.ilan_gunluk = (await q(`SELECT to_char(g::date,'YYYY-MM-DD') gun, count(i.id)::int n
+          FROM generate_series((CURRENT_DATE - ($1::int-1)), CURRENT_DATE, interval '1 day') g
+          LEFT JOIN ilanlar i ON i.created_at::date = g::date GROUP BY g ORDER BY g`, [Math.max(gun, 7)])).rows;
+        out.riskli_ilan = await sayi(`SELECT count(*)::int c FROM ilanlar i WHERE ${RISKLI_SQL}`);
+        out.moderasyonda = await sayi(`SELECT count(*)::int c FROM ilanlar WHERE ilan_durum='moderasyonda'`);
+        out.gizli = await sayi(`SELECT count(*)::int c FROM ilanlar WHERE ilan_durum='gizli'`);
+        // Suchbegriffe (arama_log: begriff, treffer_sayisi, zaman)
+        out.arama_top = (await q(`SELECT lower(trim(begriff)) begriff, count(*)::int n, round(avg(treffer_sayisi))::int ort_treffer
+          FROM arama_log WHERE zaman >= ${ab} AND trim(COALESCE(begriff,''))<>'' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`)).rows;
+        out.arama_sifir = (await q(`SELECT lower(trim(begriff)) begriff, count(*)::int n, max(zaman) son
+          FROM arama_log WHERE zaman >= ${ab} AND COALESCE(treffer_sayisi,0)=0 AND trim(COALESCE(begriff,''))<>''
+          GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`)).rows;
+        out.arama_toplam = await sayi(`SELECT count(*)::int c FROM arama_log WHERE zaman >= ${ab}`);
+      }
+      if (d('sikayetler')) out.sikayet_acik = await sayi(`SELECT count(*)::int c FROM sikayet WHERE COALESCE(durum,'beklemede')='beklemede'`);
+      if (d('destek')) out.destek_acik = await sayi(`SELECT count(*)::int c FROM support_tickets WHERE durum='acik'`);
+      if (d('mesajlar')) out.riskli_mesaj = await sayi(`SELECT count(*)::int c FROM mesajlar WHERE tehlikeli=true AND created_at >= ${ab}`);
+      if (d('log')) {
+        out.personel = (await q(`SELECT a.id, COALESCE(a.ad_soyad,a.email) ad, count(l.id)::int islem, max(l.created_at) son
+          FROM admin_log l JOIN admin_users a ON a.id=l.admin_id WHERE l.created_at >= ${ab} AND l.aksiyon IN ('duzenle','sil')
+          GROUP BY a.id ORDER BY 3 DESC LIMIT 10`)).rows;
+      }
+      res.json(out);
+    } catch (e) { hataYanit(res, e, 'kpi'); }
+  });
+
+  // ── RISKLI İLANLAR ────────────────────────────────────────────────────────
+  // Aktive İlanlar mit KI-Markierung oder offener Şikayet, die noch kein Admin angesehen hat.
+  // Dazu die Alt-Warteschlange 'moderasyonda' (aus der Zeit vor C2) mit Freigabe per Klick.
+  app.get('/admin/api/riskli-ilanlar', adminAuth, async (req, res) => {
+    try {
+      const sutun = `i.id, i.uuid, i.ilan_no, i.baslik, i.fiyat, i.aciklama, i.ilan_durum, i.ai_score, i.ai_karar, i.ai_not, i.created_at,
+        i.gizli_sebep, i.gizli_at, u.musteri_no, u.ad, u.soyad, u.firma_adi, u.hesap_tipi, u.cinsiyet, COALESCE(u.test_verisi,false) test_verisi,
+        k.ad kategori_ad,
+        (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira LIMIT 1) ana_foto,
+        (SELECT count(*)::int FROM sikayet s WHERE s.ilan_uuid=i.uuid AND COALESCE(s.durum,'beklemede')='beklemede') sikayet_acik`;
+      const bas = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id`;
+      const [riskli, bekleyen, gizli] = await Promise.all([
+        q(`SELECT ${sutun} ${bas} WHERE ${RISKLI_SQL} ORDER BY sikayet_acik DESC, COALESCE(i.ai_score,0) ASC, i.created_at DESC LIMIT 200`),
+        q(`SELECT ${sutun} ${bas} WHERE i.ilan_durum='moderasyonda' ORDER BY i.created_at ASC LIMIT 100`),
+        q(`SELECT ${sutun} ${bas} WHERE i.ilan_durum='gizli' ORDER BY i.gizli_at DESC NULLS LAST LIMIT 100`),
+      ]);
+      res.json({ riskli: riskli.rows, bekleyen: bekleyen.rows, gizli: gizli.rows });
+    } catch (e) { hataYanit(res, e, 'riskli'); }
+  });
+
+  async function ilanHol(uuid) {
+    if (!UUID_RE.test(String(uuid))) return null;
+    return (await q('SELECT id, uuid, user_id, baslik, ilan_durum, gizli_oncesi_durum, ai_karar FROM ilanlar WHERE uuid=$1', [uuid])).rows[0] || null;
+  }
+
+  // Ausblenden: aus Liste, Suche, Direktlink (VERBORGEN in ilanlar.js); Eigentümer sieht es mit Grund.
+  async function gizle(req, ilan, sebep, kaynak) {
+    await q(`UPDATE ilanlar SET gizli_oncesi_durum=ilan_durum, ilan_durum='gizli', gizli_sebep=$1, gizli_admin_id=$2,
+      gizli_at=NOW(), gizli_kaynak=$3, admin_kontrol_at=NOW(), admin_kontrol_id=$2 WHERE id=$4`, [sebep, req.admin.id, kaynak, ilan.id]);
+    await meiliSync.deleteListing(String(ilan.uuid));
+    await bildirimLib.gonder({ userId: ilan.user_id, tip: 'ilan_red', kaynakTip: 'ilan', kaynakId: ilan.id,
+      baslik: 'İlanınız yayından kaldırıldı', icerik: `"${bildirimLib.kisalt(ilan.baslik, 80)}" — Sebep: ${sebep}`, link: '/#/panel/ilanlarim' });
+    await olayLib.yaz({ userId: ilan.user_id, olay: 'ilan_kaldirildi', hedefTip: 'ilan', hedefId: ilan.uuid, ip: null, userAgent: '', detay: { sebep, gizli: true, admin_id: req.admin.id } });
+    await Y.adminLog(req, { olay: 'ilan.gizle', hedefTip: 'ilan', hedefId: ilan.uuid, hedefOzet: ilan.baslik,
+      onceki: { ilan_durum: ilan.ilan_durum }, sonraki: { ilan_durum: 'gizli' }, sebep });
+  }
+
+  app.post('/admin/api/ilanlar/:uuid/gizle', adminAuth, async (req, res) => {
+    try {
+      const sebep = String(req.body?.sebep || '').trim().slice(0, 500);
+      if (!sebep) return res.status(400).json({ hata: 'Sebep zorunludur' });
+      const ilan = await ilanHol(req.params.uuid);
+      if (!ilan) return res.status(404).json({ hata: 'İlan bulunamadı' });
+      if (ilan.ilan_durum === 'gizli') return res.status(409).json({ hata: 'İlan zaten gizli' });
+      await gizle(req, ilan, sebep, 'admin');
+      res.json({ ok: true });
+    } catch (e) { hataYanit(res, e, 'gizle'); }
+  });
+
+  app.post('/admin/api/ilanlar/:uuid/goster', adminAuth, async (req, res) => {
+    try {
+      const ilan = await ilanHol(req.params.uuid);
+      if (!ilan) return res.status(404).json({ hata: 'İlan bulunamadı' });
+      if (ilan.ilan_durum !== 'gizli') return res.status(409).json({ hata: 'İlan gizli değil' });
+      const zurueck = ['aktif', 'satildi', 'pasif'].includes(ilan.gizli_oncesi_durum) ? ilan.gizli_oncesi_durum : 'aktif';
+      await q(`UPDATE ilanlar SET ilan_durum=$1, gizli_oncesi_durum=NULL, gizli_sebep=NULL, gizli_admin_id=NULL, gizli_at=NULL, gizli_kaynak=NULL,
+        admin_kontrol_at=NOW(), admin_kontrol_id=$2 WHERE id=$3`, [zurueck, req.admin.id, ilan.id]);
+      await meiliSync.syncListing(String(ilan.uuid));
+      await bildirimLib.gonder({ userId: ilan.user_id, tip: 'ilan_onay', kaynakTip: 'ilan', kaynakId: ilan.id,
+        baslik: 'İlanınız tekrar yayında', icerik: `"${bildirimLib.kisalt(ilan.baslik, 80)}"`, link: `/#/ilan/${ilan.uuid}` });
+      await Y.adminLog(req, { olay: 'ilan.goster', hedefTip: 'ilan', hedefId: ilan.uuid, hedefOzet: ilan.baslik,
+        onceki: { ilan_durum: 'gizli' }, sonraki: { ilan_durum: zurueck } });
+      res.json({ ok: true, ilan_durum: zurueck });
+    } catch (e) { hataYanit(res, e, 'goster'); }
+  });
+
+  // „Sorun yok“: Markierung entfernen, İlan bleibt wie es ist. Offene Şikayetler → incelendi.
+  app.post('/admin/api/ilanlar/:uuid/sorun-yok', adminAuth, async (req, res) => {
+    try {
+      const ilan = await ilanHol(req.params.uuid);
+      if (!ilan) return res.status(404).json({ hata: 'İlan bulunamadı' });
+      await q(`UPDATE ilanlar SET admin_kontrol_at=NOW(), admin_kontrol_id=$1, ai_karar='admin_ok' WHERE id=$2`, [req.admin.id, ilan.id]);
+      const s = await q(`UPDATE sikayet SET durum='incelendi' WHERE ilan_uuid=$1 AND COALESCE(durum,'beklemede')='beklemede'`, [ilan.uuid]);
+      await Y.adminLog(req, { olay: 'ilan.sorun_yok', hedefTip: 'ilan', hedefId: ilan.uuid, hedefOzet: ilan.baslik,
+        onceki: { ai_karar: ilan.ai_karar }, sonraki: { ai_karar: 'admin_ok', sikayet_incelendi: s.rowCount } });
+      res.json({ ok: true, sikayet_incelendi: s.rowCount });
+    } catch (e) { hataYanit(res, e, 'sorun-yok'); }
+  });
+
+  // ── ŞİKAYET-STATUS (ersetzt den alten PATCH ohne Whitelist) ──────────────
+  app.patch('/admin/api/ilan-sikayet/:id', adminAuth, async (req, res) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ hata: 'Geçersiz id' });
+      const durum = String(req.body?.durum || '');
+      if (!SIKAYET_DURUM.includes(durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
+      const alt = (await q('SELECT id, ilan_uuid, durum FROM sikayet WHERE id=$1', [req.params.id])).rows[0];
+      if (!alt) return res.status(404).json({ hata: 'Şikayet bulunamadı' });
+      await q('UPDATE sikayet SET durum=$1 WHERE id=$2', [durum, alt.id]);
+      await Y.adminLog(req, { olay: 'sikayet.durum', hedefTip: 'sikayet', hedefId: alt.id, onceki: { durum: alt.durum }, sonraki: { durum } });
+      // optional: İlan gleich mit ausblenden (braucht ilanlar:duzenle)
+      const sebep = String(req.body?.gizle_sebep || '').trim().slice(0, 500);
+      if (sebep && alt.ilan_uuid) {
+        if (!Y.darf(req, 'ilanlar', 'duzenle')) return res.status(403).json({ hata: 'İlanı gizlemek için yetkiniz yok', durum_kaydedildi: true });
+        const ilan = await ilanHol(alt.ilan_uuid);
+        if (ilan && ilan.ilan_durum !== 'gizli') await gizle(req, ilan, sebep, 'sikayet');
+      }
+      res.json({ ok: true });
+    } catch (e) { hataYanit(res, e, 'sikayet'); }
+  });
+
+  // ── KİMLİK-ÜBERSICHT (nur Maske/Abzeichen) ────────────────────────────────
+  app.get('/admin/api/kimlik', adminAuth, async (req, res) => {
+    try {
+      const f = String(req.query.durum || 'hepsi');
+      const w = { kayitli: 'tc_no_hash IS NOT NULL', yok: 'tc_no_hash IS NULL',
+        dogrulandi: '(COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))' }[f] || 'true';
+      const { rows } = await q(`SELECT musteri_no, ad, soyad, firma_adi, hesap_tipi, cinsiyet, durum, COALESCE(test_verisi,false) test_verisi,
+          tc_maske, (tc_no_hash IS NOT NULL) tc_kayitli, (COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false)) dogrulandi, created_at
+        FROM users WHERE durum<>'silindi' AND ${w} ORDER BY created_at DESC LIMIT 300`);
+      const ozet = (await q(`SELECT count(*) FILTER (WHERE tc_no_hash IS NOT NULL)::int kayitli, count(*) FILTER (WHERE tc_no_hash IS NULL)::int yok,
+          count(*) FILTER (WHERE COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))::int dogrulandi FROM users WHERE durum<>'silindi'`)).rows[0];
+      res.json({ ozet, kullanicilar: rows, nvi: false });
+    } catch (e) { hataYanit(res, e, 'kimlik'); }
+  });
+
+  return { RISKLI_SQL };
+};
+module.exports.RISKLI_SQL = RISKLI_SQL;

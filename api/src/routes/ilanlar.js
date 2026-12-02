@@ -344,7 +344,7 @@ router.get('/:uuid', async (req, res) => {
     // aus Chat, Link und Favoriten weiter ansehen koennen. 'moderasyonda'
     // betrifft frisch angelegte Inserate. Eine Sperre auf !== 'aktif' nahm
     // genau diesen Leuten die Seite weg.
-    const VERBORGEN = ['pasif'];
+    const VERBORGEN = ['pasif', 'gizli'];   // gizli = vom Admin ausgeblendet (Stufe C2)
     const betrachter = optionalerNutzer(req);
     const istEigentuemer = betrachter != null && betrachter === rows[0].user_id;
     if (VERBORGEN.includes(rows[0].ilan_durum) && !istEigentuemer)
@@ -455,9 +455,9 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     let ozellikListe = [];
     try { ozellikListe = await ozellik.ozellikleriPruefe(kategori_id, req.body.ozellikler); }
     catch (e) { if (e instanceof ozellik.OzellikHatasi) return res.status(400).json({ hata: e.message }); throw e; }
-    // KI-Moderation (Claude Haiku, services/ai.service.js). Aktiv nur, wenn die
-    // Pruefung lief, das Inserat freigab UND der Vertrauenswert >= 40 ist.
-    // Ausfall der Pruefung -> Warteschlange 'moderasyonda', Freigabe im Admin.
+    // KI-Moderation (Claude Haiku, services/ai.service.js) — seit Stufe C2 KEINE Vorabprüfung mehr
+    // (Regel: Kap Beni prüft İlanlar nicht vorab). Das İlan geht sofort live; das KI-Ergebnis
+    // (ai_score/ai_karar/ai_not) wird nur gespeichert und markiert es im Admin unter „Riskli İlanlar“.
     // Bilder VOR dem Anlegen in beide Groessen bringen (v1.27). Das Dekodieren
     // durch sharp ist zugleich die Inhaltspruefung: eine Datei, die nur
     // vorgibt ein Bild zu sein, scheitert hier — und es entsteht kein Inserat.
@@ -475,7 +475,7 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     // jeder Freitext als Bildpfad durch (Backlog: ilan_fotograflar ids 11/13).
     const fotoUrlGueltig = typeof foto_url === 'string' && /^(https:\/\/|\/uploads\/ilanlar\/)[^\s"'<>]{1,480}$/.test(foto_url);
     const ai_sonuc = await ai.moderasyonYap(baslik, aciklama||'', fiyat);
-    const ilan_durum = (!ai_sonuc.hata && ai_sonuc.onaylandi && Number(ai_sonuc.skor) >= 40) ? 'aktif' : 'moderasyonda';
+    const ilan_durum = 'aktif';
     // Inserat, Merkmale und Fotozeilen in EINER Transaktion; Dateien erst nach dem COMMIT.
     const db = await pool.connect();
     let rows; const dateien = []; let videoJob = null;
@@ -521,7 +521,8 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
       detay: { baslik: ilan.baslik, fiyat: ilan.fiyat, ilan_durum, ai_skor: ai_sonuc.skor ?? null } });
     // Suchindex sofort nachziehen (samt Marke/Zustand), nicht erst beim naechsten Neustart.
     if (ilan_durum === 'aktif') await meiliSync.syncListing(ilan.uuid);
-    res.status(201).json({ ilan, ai_sonuc, mesaj: ilan_durum==='aktif' ? 'İlanınız yayında!' : 'İlanınız incelemeye alındı' });
+    // ai_sonuc geht nicht mehr an den Kunden (interne Markierung)
+    res.status(201).json({ ilan, mesaj: 'İlanınız yayında!' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
 });
 
@@ -806,8 +807,10 @@ router.put('/:id/yeniden', authMiddleware, async (req, res) => {
   // Stufe B: ungueltige Kennung → 404 statt unbehandeltem Fehler; Suchindex nachziehen
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata:'İlan bulunamadı' });
   try {
-    const { rows } = await query("UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE id=$1 AND user_id=$2 RETURNING id, uuid",[req.params.id, req.user.id]);
-    if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı' });
+    const { rows } = await query("UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE id=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid",[req.params.id, req.user.id]);
+    // Stufe C2: nur pasif/satildi dürfen zurück — vorher konnte der Eigentümer ein vom Admin
+    // ausgeblendetes (gizli), abgelehntes oder wartendes İlan selbst wieder freischalten.
+    if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' });
     await meiliSync.syncListing(String(rows[0].uuid));
     res.json({ ok:true });
   } catch (e) { console.error('[ilanlar/yeniden]', e.message); res.status(500).json({ hata:'İşlem yapılamadı' }); }
@@ -833,12 +836,18 @@ router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
     const r = await query('SELECT * FROM ilanlar WHERE uuid=$1 AND user_id=$2', [req.params.uuid, req.user.id]);
     if (!r.rows.length) return res.status(404).json({ error: 'İlan bulunamadı.' });
     const ilan = r.rows[0];
+    if (['gizli', 'reddedildi', 'moderasyonda'].includes(ilan.ilan_durum)) return res.status(409).json({ error: 'Bu ilan uzatılamaz.' });
     if ((ilan.uzatma_sayisi || 0) >= (ilan.max_uzatma || 10))
       return res.status(400).json({ error: 'Maksimum uzatma sınırına ulaşıldı.' });
-    const yeni = new Date(ilan.son_gecerlilik || new Date());
+    // Stufe C2: Basis ist das spätere von heute und dem alten Ablauf (vorher: alter, längst
+    // vergangener Ablauf + 30 Tage → sofort wieder abgelaufen). Ein vom Admin gesetztes
+    // yayin_durum (askida/kaldirildi) bleibt; nur sona_erdi wird wieder canli.
+    const alt = ilan.son_gecerlilik ? new Date(ilan.son_gecerlilik) : null;
+    const yeni = new Date(Math.max(Date.now(), alt ? alt.getTime() : 0));
     yeni.setDate(yeni.getDate() + 30);
     await query(`UPDATE ilanlar SET son_gecerlilik=$1, uzatma_sayisi=COALESCE(uzatma_sayisi,0)+1,
-       yayin_durum='canli', hatirlama_gonderildi=false WHERE uuid=$2`, [yeni, req.params.uuid]);
+       yayin_durum=CASE WHEN COALESCE(yayin_durum,'canli') IN ('askida','kaldirildi') THEN yayin_durum ELSE 'canli' END,
+       hatirlama_gonderildi=false WHERE uuid=$2`, [yeni, req.params.uuid]);
     await meiliSync.syncListing(String(req.params.uuid));
     res.json({ ok: true, son_gecerlilik: yeni, uzatma_sayisi: (ilan.uzatma_sayisi||0)+1 });
   } catch (err) { res.status(500).json({ error: err.message }); }

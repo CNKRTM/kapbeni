@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.44.0 — 2026-12-02
+
+Stufe C2: KPI-Dashboard, Kundensteuerung, keine Vorabprüfung
+
 ## 1.43.0 — 2026-12-02
 
 Stufe C1: Admin-Rechte, Log, Sicherheit

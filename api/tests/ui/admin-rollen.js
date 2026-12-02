@@ -54,8 +54,8 @@ const SZENARIEN = {
   async rollen(browser, b) {
     const erwartet = {
       super: { ja: ['dashboard', 'personel', 'log', 'paketler', 'entegrasyonlar', 'kategoriler'], nein: [] },
-      destek: { ja: ['dashboard', 'musteriler', 'destektickets', 'riskmesaj', 'ilanonay'], nein: ['personel', 'log', 'paketler', 'entegrasyonlar', 'kategoriler', 'slider', 'vitrin'] },
-      muhasebe: { ja: ['dashboard', 'paketler', 'kuponlar', 'abonelikler', 'log'], nein: ['personel', 'destektickets', 'riskmesaj', 'ilanonay', 'entegrasyonlar', 'kategoriler'] },
+      destek: { ja: ['dashboard', 'musteriler', 'destektickets', 'riskmesaj', 'riskliilan', 'kimlik'], nein: ['personel', 'log', 'paketler', 'entegrasyonlar', 'kategoriler', 'slider', 'vitrin'] },
+      muhasebe: { ja: ['dashboard', 'paketler', 'kuponlar', 'abonelikler', 'log'], nein: ['personel', 'destektickets', 'riskmesaj', 'riskliilan', 'kimlik', 'entegrasyonlar', 'kategoriler'] },
     };
     for (const rolle of Object.keys(erwartet)) {
       const { ctx, page, konsole } = await seite(browser, b, rolle);
@@ -91,6 +91,41 @@ const SZENARIEN = {
     await foto(page, 'log', b);
     pruefe(await kein_ueberlauf(page) || b.width < 768, `${b.name}: Seite ohne waagerechtes Scrollen (Tabelle scrollt in der Karte)`);
     pruefe(!konsole.length, `${b.name}: Konsole sauber ${konsole.slice(0, 2).join(' | ')}`);
+    await ctx.close();
+  },
+  // Stufe C2: KPI-Dashboard, Riskli İlanlar, Kimlik, Akte-Hinweise
+  async kontrol(browser, b) {
+    for (const rolle of ['super', 'muhasebe']) {
+      const { ctx, page, konsole } = await seite(browser, b, rolle);
+      await oeffne(page, '#/dashboard?gun=30');
+      await page.waitForSelector('.kpi-grid', { timeout: 8000 }).catch(() => {});
+      const t = await page.locator('#view').innerText();
+      pruefe(await page.locator('.kpi-grid .stat-card').count() >= (rolle === 'super' ? 6 : 2), `${b.name} ${rolle}: KPI-Kacheln`);
+      if (rolle === 'super') pruefe(/En çok aranan/.test(t) && /Sonuçsuz aramalar/.test(t), `${b.name}: Suchbegriffe im Dashboard`);
+      else pruefe(!/En çok aranan/.test(t) && !/Riskli ilan/.test(t), `${b.name} muhasebe: keine İlan-/Suchkacheln`);
+      await foto(page, 'dashboard-' + rolle, b);
+      pruefe(await kein_ueberlauf(page), `${b.name} ${rolle}: Dashboard ohne seitliches Scrollen`);
+      pruefe(!konsole.length, `${b.name} ${rolle}: Konsole sauber ${konsole.slice(0, 2).join(' | ')}`);
+      await ctx.close();
+    }
+    const { ctx, page, konsole } = await seite(browser, b, 'destek');
+    await oeffne(page, '#/ilanonay');
+    await page.waitForTimeout(600);
+    pruefe(page.url().includes('#/riskliilan'), `${b.name}: #/ilanonay → #/riskliilan`);
+    const t = await page.locator('#view').innerText();
+    pruefe(/İşaretli ilanlar/.test(t) && /ön onay olmadan/.test(t), `${b.name}: Riskli İlanlar mit Erklärung`);
+    await foto(page, 'riskli', b);
+    pruefe(await kein_ueberlauf(page), `${b.name}: Riskli ohne seitliches Scrollen`);
+    await page.goto(BASIS + '#/kimlik'); await page.waitForTimeout(1000);
+    const k = await page.locator('#view').innerText();
+    pruefe(/T.C. kayıtlı/.test(k) && /NVİ sorgusu henüz bağlı değil/.test(k) && !/[0-9a-f]{64}/.test(k), `${b.name}: Kimlik-Übersicht nur Maske`);
+    await foto(page, 'kimlik', b);
+    await page.goto(BASIS + '#/musteri/KP-2026-0000065/notlar'); await page.waitForTimeout(1400);
+    const a = await page.locator('#view').innerText();
+    pruefe(/T.C.:/.test(a) && /Müşteriye giden bildirimler/.test(a), `${b.name}: Akte mit T.C.-Maske und Bildirim-Verlauf`);
+    pruefe(await page.locator('#akte-uyari').count() === 0, `${b.name}: Destek ohne „Bildirim gönder“ (nur oku)`);
+    await foto(page, 'akte', b);
+    pruefe(!konsole.length, `${b.name} destek: Konsole sauber ${konsole.slice(0, 2).join(' | ')}`);
     await ctx.close();
   },
 };

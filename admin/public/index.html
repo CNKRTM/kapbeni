@@ -23,6 +23,18 @@ tailwind.config={theme:{extend:{colors:{
 .nav-section{font-size:10px;font-weight:700;color:#475569;letter-spacing:.08em;padding:16px 14px 4px;text-transform:uppercase}
 .stat-card{background:#fff;border-radius:14px;padding:20px;border:1px solid #e2e8f0}
 .stat-card .val{font-size:28px;font-weight:800;line-height:1.1;margin-top:4px}
+/* Stufe C2: Dashboard-Raster — passt sich der Breite an (kein Überlauf bei 375 px) */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:16px}
+.kpi-grid .stat-card{padding:14px 16px;min-width:0}.kpi-grid .stat-card .val{font-size:24px}
+.kpi-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;margin-bottom:16px}
+.kpi-bar{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0}.kpi-bar .l{flex:0 0 38%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}
+.kpi-bar .b{flex:1;height:8px;background:#f1f5f9;border-radius:4px;overflow:hidden}.kpi-bar .b i{display:block;height:100%;background:#1a2e4a;border-radius:4px}
+.kpi-bar .n{flex:0 0 auto;font-weight:700;color:#1a2e4a;min-width:28px;text-align:right}
+.kpi-spark{display:flex;align-items:flex-end;gap:2px;height:64px}.kpi-spark i{flex:1;background:#cbd5e1;border-radius:2px 2px 0 0;min-height:2px}
+.gun-sec{display:flex;gap:6px;flex-wrap:wrap}.gun-sec button{border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:700;color:#475569;cursor:pointer}
+.gun-sec button.on{background:#1a2e4a;color:#fff;border-color:#1a2e4a}
+.ri-kart{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}.ri-kart .ri-txt{flex:1 1 260px;min-width:0}.ri-kart .ri-akt{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+@media(max-width:600px){.ri-kart .ri-akt{flex-direction:row;flex-wrap:wrap;width:100%}}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:600}
 .badge.green{background:#dcfce7;color:#15803d}
 .badge.red{background:#fee2e2;color:#b91c1c}
@@ -690,7 +702,7 @@ const SIDEBAR=[
     {id:'dashboard',icon:'📊',label:'Dashboard',modul:'dashboard'},
   ]},
   {id:'ilanlar',label:'İlanlar',items:[
-    {id:'ilanonay',icon:'🛡️',label:'İlan Onayı',sayac:'ilanonay',modul:'ilanlar'},
+    {id:'riskliilan',icon:'🛡️',label:'Riskli İlanlar',sayac:'riskliilan',modul:'ilanlar'},
     {id:'ilanlaryayin',icon:'📣',label:'Yayın Yönetimi',modul:'ilanlar'},
     {id:'ilansikayet',icon:'🚩',label:'İlan Şikayetleri',sayac:'ilansikayet',modul:'sikayetler'},
   ]},
@@ -699,6 +711,7 @@ const SIDEBAR=[
       {id:'bireysel',icon:'🙋',label:'Bireysel',modul:'musteriler'},
       {id:'kurumsal',icon:'🏢',label:'Kurumsal',modul:'musteriler'},
       {id:'kurumsalonay',icon:'✅',label:'Kurumsal Onay',sayac:'kurumsalonay',modul:'musteriler'},
+      {id:'kimlik',icon:'🆔',label:'Kimlik (T.C.)',modul:'kimlik'},
       {id:'kyc',icon:'🪪',label:'KYC İstekleri',sayac:'kyc',modul:'kimlik'},
     ]},
   ]},
@@ -739,7 +752,7 @@ const SIDEBAR=[
 const sbSichtbar=i=>!i.modul||darf(i.modul,'oku');
 const sbGefiltert=()=>SIDEBAR.map(g=>({...g,items:g.items.filter(sbSichtbar).map(i=>i.children?{...i,children:i.children.filter(sbSichtbar)}:i)})).filter(g=>g.items.length);
 // Alte Adressen, die auf neue Seiten zeigen
-const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar'};
+const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan'};
 // Unterseiten, deren Menuepunkt in der Sidebar markiert wird
 const AKTIV_ALIAS={musteri:'musteriler',roller:'personel'};
 
@@ -859,7 +872,7 @@ let _sbTimer=null;
 
 const PAGE_TITLES={
   dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kurumsal Onay',
-  ilanonay:'İlan Onayı',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
+  riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
   vitaminler:'Vitaminler',slider:'Hero Slider',kategoriler:'Kategoriler & Özellikler',
@@ -925,7 +938,7 @@ function routeAnwenden(){
   el('view').dataset.liste='';
   const views={
     dashboard:vDashboard,kyc:vKyc,kurumsalonay:vKurumsalOnay,
-    ilanonay:vIlanOnay,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
+    riskliilan:vRiskliIlan,kimlik:vKimlik,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
     vitaminler:vVitaminler,slider:vSlider,kategoriler:vKategoriler,
@@ -965,79 +978,46 @@ function statCard(title,value,sub='',color='#1a2e4a',icon=''){
 // DASHBOARD
 // ═══════════════════════════════════════════════
 async function vDashboard(){
+  // Stufe C2: KPI-Dashboard aus echten DB-Zahlen; Kacheln je Leserecht (Server liefert null ohne Recht)
   Vloading();
-  const [s,m]=await Promise.all([
-    api('/dashboard/stats').catch(()=>({})),
-    api('/dashboard/metrics').catch(()=>({}))
-  ]);
-
-  // pending badge
-  const pending=(s.bekleyen_onay||0)+(s.acik_destek||0);
-  const badge=document.getElementById('topbar-badge');
-  const badgeText=document.getElementById('topbar-badge-text');
-  if(badge&&badgeText&&pending>0){
-    badge.style.display='';
-    badgeText.textContent=`${pending} bekleyen`;
-  }
-
-  V(`
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
-    ${statCard('Toplam Kullanıcı',fmt(s.toplam_kullanici),'Kayıtlı hesaplar','#1a2e4a','👥')}
-    ${statCard('Aktif İlan',fmt(s.aktif_ilan),'Yayında olan ilanlar','#1a2e4a','📢')}
-    ${statCard('Bugün Yeni Kayıt','+'+fmt(s.bugun_yeni_kullanici),'','#15803d','📈')}
-    ${statCard('Bugün Yeni İlan','+'+fmt(s.yeni_ilan),'','#15803d','✅')}
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
-    ${statCard('Bekleyen Onay',fmt(s.bekleyen_onay),'İlan onayı bekliyor','#b45309','⏳')}
-    ${statCard('Açık Destek',fmt(s.acik_destek),'Yanıt bekleyen','#b91c1c','🎫')}
-    ${statCard('CPU',m.cpu??'—','Sunucu yükü','#1a2e4a','🖥️')}
-    ${statCard('RAM',m.ram!=null?m.ram+'%':'—','Bellek kullanımı','#1a2e4a','💾')}
-  </div>
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-    <!-- Hızlı İşlemler -->
-    <div class="card">
-      <div class="card-body">
-        <p class="section-title">Hızlı İşlemler</p>
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <button class="btn btn-secondary" style="justify-content:flex-start" onclick="route('musteriler')">
-            👥 Müşteriler →
-          </button>
-          <button class="btn btn-secondary" style="justify-content:flex-start" onclick="route('ilanlaryayin')">
-            📢 İlan Yayın Yönetimi →
-          </button>
-          <button class="btn btn-secondary" style="justify-content:flex-start" onclick="route('destektickets')">
-            🎫 Açık Destek Talepleri →
-          </button>
-          <button class="btn btn-secondary" style="justify-content:flex-start" onclick="route('ilansikayet')">
-            🚩 İlan Şikayetleri →
-          </button>
-          <button class="btn btn-secondary" style="justify-content:flex-start" onclick="route('kurumsalonay')">
-            🏢 Kurumsal Onay Bekleyenler →
-          </button>
-        </div>
-      </div>
+  const gun=[1,7,30,90].includes(+aktuelleRoute().q.get('gun'))?+aktuelleRoute().q.get('gun'):7;
+  const k=await api('/dashboard/kpi?gun='+gun).catch(()=>null);
+  if(!k){ V('<div class="card"><div class="card-body" style="color:#b91c1c">Dashboard yüklenemedi.</div></div>'); return; }
+  const bekl=(k.riskli_ilan||0)+(k.sikayet_acik||0)+(k.destek_acik||0);
+  const badge=el('topbar-badge'), bt=el('topbar-badge-text');
+  if(badge&&bt){ badge.style.display=bekl>0?'':'none'; bt.textContent=bekl+' bekleyen'; }
+  const kart=(t,v,sub,renk,icon,ziel)=>v==null?'':`<div class="stat-card"${ziel?` style="cursor:pointer" onclick="route('${ziel}')"`:''}>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px"><p style="font-size:12px;font-weight:600;color:#64748b;margin:0">${t}</p>${icon?`<span style="font-size:18px">${icon}</span>`:''}</div>
+    <div class="val" style="color:${renk||'#1a2e4a'}">${typeof v==='number'?fmt(v):escH(v)}</div>${sub?`<p style="font-size:11.5px;color:#94a3b8;margin-top:4px">${sub}</p>`:''}</div>`;
+  const balken=(rows,lab,wert)=>{ const max=Math.max(1,...rows.map(r=>r[wert]||0)); return rows.map(r=>`<div class="kpi-bar"><span class="l" title="${escH(r[lab])}">${escH(r[lab])}</span><span class="b"><i style="width:${Math.round((r[wert]||0)/max*100)}%"></i></span><span class="n">${fmt(r[wert])}</span></div>`).join('')||'<p style="color:#94a3b8;font-size:13px">Veri yok</p>'; };
+  const spark=(rows)=>{ const max=Math.max(1,...rows.map(r=>r.n)); return `<div class="kpi-spark">${rows.map(r=>`<i title="${r.gun}: ${r.n}" style="height:${Math.max(3,Math.round(r.n/max*100))}%;${r.n?'background:#1a2e4a':''}"></i>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px"><span>${rows[0]?.gun||''}</span><span>${rows[rows.length-1]?.gun||''}</span></div>`; };
+  const karte=(titel,inhalt)=>`<div class="card"><div class="card-body"><p class="section-title">${titel}</p>${inhalt}</div></div>`;
+  const m=k.musteriler, ki=k.kimlik, ilD=Object.fromEntries((k.ilan_durum||[]).map(x=>[x.durum,x.n]));
+  const DUR={aktif:'Yayında',moderasyonda:'Eski onay kuyruğu',gizli:'Gizlendi (admin)',pasif:'Pasif',satildi:'Satıldı',reddedildi:'Reddedildi'};
+  V(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <p style="margin:0;font-size:12.5px;color:#64748b">Tüm sayılar veritabanından canlı hesaplanır. Dönem: son ${gun} gün.</p>
+      <div class="gun-sec" role="group" aria-label="Dönem">${[1,7,30,90].map(g=>`<button class="${g===gun?'on':''}" onclick="location.hash='#/dashboard?gun=${g}'">${g===1?'Bugün':g+' gün'}</button>`).join('')}</div>
     </div>
-
-    <!-- Servis Durumu -->
-    <div class="card">
-      <div class="card-body">
-        <p class="section-title">Servis Durumu</p>
-        ${await api('/dashboard/servisler').catch(()=>({})).then(sv=>
-          Object.entries(sv).length
-          ? Object.entries(sv).map(([k,v])=>`
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f1f5f9">
-              <span style="font-size:13.5px;color:#334155;font-weight:500">${k}</span>
-              <span class="badge ${v==='active'?'green':'red'}">
-                <div class="dot ${v==='active'?'green':'red'}"></div>
-                ${v==='active'?'Çalışıyor':'Durdu'}
-              </span>
-            </div>`).join('')
-          : '<p style="color:#94a3b8;font-size:13.5px">Servis durumu alınamadı</p>'
-        )}
-      </div>
+    <div class="kpi-grid">
+      ${m?kart('Yeni müşteri',m.yeni,(m.yeni_test?m.yeni_test+' test hesabı ayrıca':'test hesapları hariç'),'#15803d','📈','musteriler'):''}
+      ${m?kart('Aktif hesap',m.aktif,m.toplam+' toplam · '+m.kurumsal+' kurumsal','#1a2e4a','👥','musteriler'):''}
+      ${m?kart('Askıda',m.askida,m.silme_bekliyor+' silme bekliyor · '+m.silindi+' silindi','#b45309','⛔'):''}
+      ${ki?kart('T.C. kayıtlı',ki.tc_kayitli,ki.tc_yok+' hesapta yok · '+ki.dogrulandi+' doğrulandı','#1a2e4a','🆔',darf('kimlik','oku')?'kimlik':''):''}
+      ${k.ilan_durum?kart('Yayında ilan',ilD.aktif||0,'+'+fmt(k.ilan_yeni)+' yeni ilan (dönem)','#1a2e4a','📢','ilanlaryayin'):''}
+      ${k.riskli_ilan!=null?kart('Riskli ilan',k.riskli_ilan,(k.moderasyonda?k.moderasyonda+' eski kuyrukta · ':'')+(k.gizli||0)+' gizli',k.riskli_ilan?'#b91c1c':'#15803d','🛡️','riskliilan'):''}
+      ${kart('Açık şikayet',k.sikayet_acik,'İlan şikayetleri',k.sikayet_acik?'#b45309':'#15803d','🚩','ilansikayet')}
+      ${kart('Açık destek',k.destek_acik,'support_tickets',k.destek_acik?'#b91c1c':'#15803d','🎫','destektickets')}
+      ${kart('Riskli mesaj',k.riskli_mesaj,'Dönem içinde işaretlenen',k.riskli_mesaj?'#b45309':'#15803d','⚠️','riskmesaj')}
     </div>
-  </div>`);
+    <div class="kpi-2">
+      ${k.kayit_gunluk?karte('Günlük yeni kayıt',spark(k.kayit_gunluk)):''}
+      ${k.ilan_gunluk?karte('Günlük yeni ilan',spark(k.ilan_gunluk)):''}
+      ${k.ilan_durum?karte('İlanlar durumuna göre',balken(k.ilan_durum.map(x=>({...x,durum:DUR[x.durum]||x.durum})),'durum','n')):''}
+      ${k.ilan_kategori?karte('Yayındaki ilanlar · ana kategori',balken(k.ilan_kategori,'kategori','n')):''}
+      ${k.arama_top?karte('En çok aranan (son '+gun+' gün · '+fmt(k.arama_toplam)+' arama)',balken(k.arama_top,'begriff','n')):''}
+      ${k.arama_sifir?karte('Sonuçsuz aramalar',k.arama_sifir.length?balken(k.arama_sifir,'begriff','n')+'<p style="font-size:11.5px;color:#94a3b8;margin-top:8px">Aranıp bulunamayan kelimeler: kategori veya içerik eksiği olabilir.</p>':'<p style="color:#94a3b8;font-size:13px">Sonuçsuz arama yok</p>'):''}
+      ${k.personel?karte('Personel aktivitesi (değişiklikler)',k.personel.length?balken(k.personel,'ad','islem'):'<p style="color:#94a3b8;font-size:13px">Bu dönemde değişiklik yok</p>'):''}
+    </div>`);
 }
 
 // ═══════════════════════════════════════════════
@@ -1213,13 +1193,14 @@ function akteRahmen(d){
             ${u.test_verisi?'<span class="kp-test">TEST VERİSİ</span>':''}
           </div>
           <div class="akte-meta"><span>${typ}</span>${kur&&u.yetkili_kisi?`<span>Yetkili: ${escH(u.yetkili_kisi)}</span>`:''}<span>Üyelik: ${fmtDate(u.created_at)}</span>
-            <span>${escH([u.sehir,u.ilce].filter(Boolean).join(' / ')||'—')}</span><span>${escH(telGoster(u.phone))}</span><span>${escH(u.email||'')}</span><span>KYC: ${escH(kyc)}</span></div>
+            <span>${escH([u.sehir,u.ilce].filter(Boolean).join(' / ')||'—')}</span><span>${escH(telGoster(u.phone))}</span><span>${escH(u.email||'')}</span><span>KYC: ${escH(kyc)}</span><span title="Yalnızca maske gösterilir">T.C.: ${u.tc_kayitli?escH(u.tc_maske||'kayıtlı')+((u.kyc_dogrulandi||u.e_devlet_dogrulandi)?' ✓ doğrulandı':' · kayıtlı'):'kayıtlı değil'}</span></div>
           <div style="margin-top:6px;font-size:11.5px;color:#93c5fd">${hinweis}${askida&&u.ban_sebebi?` · <span style="color:#fdba74">Askı sebebi: ${escH(u.ban_sebebi)}</span>`:''}</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="akte-kbtn" onclick="location.hash='#/musteri/'+encodeURIComponent('${escH(u.musteri_no)}')+'/notlar'">Not ekle</button>
         ${u.durum==='silindi'||u.durum==='silme_bekliyor'?'':askida?`<button type="button" class="akte-kbtn" id="akte-aktifle" onclick="akteAktifle()">Askıyı kaldır</button>`:`<button type="button" class="akte-kbtn rot" id="akte-askiya" onclick="akteAskiya()">Askıya al</button>`}
+        ${u.durum==='silindi'||!darf('musteriler','duzenle')?'':'<button type="button" class="akte-kbtn" id="akte-uyari" onclick="akteUyari()">Bildirim gönder</button>'}
         <button type="button" class="akte-kbtn" onclick="akteDisaAktar('json')">Dışa aktar (JSON)</button>
         <button type="button" class="akte-kbtn" onclick="akteDisaAktar('csv')">CSV</button>
       </div>
@@ -1230,8 +1211,14 @@ function akteRahmen(d){
     <div id="akte-inhalt" data-no="${escH(u.musteri_no)}"></div>
   </div>`);
 }
+async function akteUyari(){
+  const s=await sebepModal('Müşteriye bildirim gönder','Metin müşterinin hesabındaki bildirimlere düşer ve kayıt altına alınır.','Gönder',{tehlike:false}); if(s==null) return;
+  await apiOk('/musteriler/'+encodeURIComponent(AKTE.no)+'/uyari',{method:'POST',body:JSON.stringify({neden:s})});
+  showToast('Bildirim gönderildi ✓');
+  if(el('akte-inhalt')?.dataset.reiter==='notlar') aNotlar(AKTE.no,el('akte-inhalt'));
+}
 async function akteAskiya(){
-  const s=await sebepModal('Hesabı askıya al','Müşteri giriş yapamaz, mevcut oturumları geçersiz olur. Sebep denetim kaydına yazılır.','Askıya al');
+  const s=await sebepModal('Hesabı askıya al','Müşteri giriş yapamaz; ilanları listeden ve aramadan kalkar. Sebep müşteriye bildirim olarak iletilir (girişte de gösterilir) ve denetim kaydına yazılır.','Askıya al');
   if(s==null) return;
   await apiOk('/musteriler/'+encodeURIComponent(AKTE.no)+'/askiya-al',{method:'POST',body:JSON.stringify({sebep:s})});
   showToast('Hesap askıya alındı'); akteNeu(); routeAnwenden();
@@ -1516,11 +1503,15 @@ async function aIzinler(no,box){
 }
 // ── Notlar ──
 async function aNotlar(no,box){
-  const d=await api('/musteriler/'+encodeURIComponent(no)+'/notlar');
+  const [d,w]=await Promise.all([api('/musteriler/'+encodeURIComponent(no)+'/notlar'),api('/musteriler/'+encodeURIComponent(no)+'/uyarilar').catch(()=>({uyarilar:[]}))]);
   box.innerHTML=`<div class="card"><div class="card-body" style="display:flex;flex-direction:column;gap:10px">
     <label for="akte-not" style="font-weight:700;margin:0">Dahili not (müşteri görmez)</label><textarea id="akte-not" rows="3" maxlength="4000"></textarea>
     <div><button class="btn btn-primary btn-sm" id="akte-not-kaydet" onclick="akteNotKaydet()">Not ekle</button></div>
     ${(d.notlar||[]).map(n=>`<div style="border-left:3px solid #1a2e4a;padding:6px 10px;background:#f8fafc;border-radius:0 8px 8px 0"><div style="font-size:11.5px;color:#475569">${fmtTam(n.olusturma_tarihi)} · ${escH(n.ad_soyad||n.email||'admin')}</div><div style="margin-top:2px;white-space:pre-wrap;font-size:13px">${escH(n.not_metni)}</div></div>`).join('')||'<p style="color:#94a3b8;font-size:13px">Henüz not yok</p>'}
+  </div></div>
+  <div class="card" style="margin-top:12px"><div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+    <p style="font-weight:700;margin:0">Müşteriye giden bildirimler</p>
+    ${(w.uyarilar||[]).map(x=>`<div style="border-left:3px solid ${x.tip==='askiya'?'#b91c1c':'#b45309'};padding:6px 10px;background:#fffbeb;border-radius:0 8px 8px 0"><div style="font-size:11.5px;color:#475569">${fmtTam(x.olusturma_tarihi)} · ${escH(x.admin||'admin')} · ${x.tip==='askiya'?'Askıya alma':'Bildirim'}</div><div style="margin-top:2px;white-space:pre-wrap;font-size:13px">${escH(x.neden)}</div></div>`).join('')||'<p style="color:#94a3b8;font-size:13px">Henüz bildirim gönderilmedi</p>'}
   </div></div>`;
   setTimeout(()=>el('akte-not')?.focus(),30);
 }
@@ -1598,49 +1589,59 @@ async function ilanYayinDurum(uuid,durum){
 // GET /ilanlar?durum=moderasyonda, POST /ilanlar/:id/onayla und /reddet.
 // Nutzertexte werden escaped, weil sie per innerHTML eingesetzt werden.
 // ═══════════════════════════════════════════════
-async function vIlanOnay(){
+// Stufe C2: Keine Vorabprüfung mehr. Neue İlanlar sind sofort online; die KI markiert nur.
+// Hier entscheidet ein Mensch: „Sorun yok“ (Markierung weg) oder „Gizle“ (aus Liste/Suche, Hinweis an den Eigentümer).
+// Die Alt-Warteschlange 'moderasyonda' (vor C2) bleibt sichtbar und lässt sich per Klick freigeben.
+function riGrund(i){
+  const g=[];
+  if(i.sikayet_acik) g.push(`<span class="badge red"><div class="dot red"></div>${i.sikayet_acik} açık şikayet</span>`);
+  if(i.ai_karar==='hata') g.push('<span class="badge gray"><div class="dot gray"></div>KI kontrolü yapılamadı</span>');
+  else if(i.ai_score!=null){ const c=i.ai_score<40?'red':i.ai_score<70?'amber':'green'; g.push(`<span class="badge ${c}"><div class="dot ${c}"></div>KI güven ${i.ai_score}</span>`); }
+  if(i.test_verisi) g.push('<span class="kp-test">TEST VERİSİ</span>');
+  return g.join(' ');
+}
+function riKart(i,akt){
+  return `<div class="card"><div class="card-body"><div class="ri-kart">
+    ${i.ana_foto?`<img ${imgKlein(i.ana_foto,'84px')} alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex-shrink:0">`:''}
+    <div class="ri-txt">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">${riGrund(i)}<span style="font-size:12px;color:#64748b">${escH(i.kategori_ad||'Kategori yok')} · ${fmtDate(i.created_at)}</span></div>
+      <p style="font-weight:700;color:#1a2e4a;margin:0 0 2px;overflow-wrap:anywhere">${escH(i.baslik)} — ${fmt(i.fiyat)}₺</p>
+      <p style="font-size:12.5px;color:#64748b;margin:0 0 8px">${noRozet(i.musteri_no,i.cinsiyet,i.hesap_tipi)} ${escH(i.hesap_tipi==='kurumsal'&&i.firma_adi?i.firma_adi:[i.ad,i.soyad].filter(Boolean).join(' '))}</p>
+      ${i.ai_not?`<p style="margin:0 0 6px;font-size:12.5px;color:#b91c1c">🤖 ${escH(i.ai_not)}</p>`:''}
+      ${i.gizli_sebep?`<p style="margin:0 0 6px;font-size:12.5px;color:#b45309">Gizleme sebebi: ${escH(i.gizli_sebep)} · ${fmtDate(i.gizli_at)}</p>`:''}
+      <details><summary style="font-size:12.5px;color:#475569;cursor:pointer">Açıklama</summary><div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13px;color:#334155;white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:6px">${escH(i.aciklama||'')}</div></details>
+    </div>
+    <div class="ri-akt">${akt}</div>
+  </div></div></div>`;
+}
+async function vRiskliIlan(){
   Vloading();
-  const d=await api('/ilanlar?durum=moderasyonda&limit=100').catch(()=>[]);
-  if(!(d||[]).length){V(`<div class="card"><div class="card-body" style="text-align:center;padding:48px;color:#94a3b8">🎉 Onay bekleyen ilan yok</div></div>`);return;}
+  const d=await api('/riskli-ilanlar').catch(()=>null); if(!d) return;
+  const yaz=darf('ilanlar','duzenle'), u=i=>escH(i.uuid);
+  const bak=i=>`<a class="btn btn-secondary btn-sm" href="https://kapbeni.com/#/ilan/${u(i)}" target="_blank" rel="noopener">👁 Görüntüle</a>`;
+  const bos=t=>`<div class="card"><div class="card-body" style="text-align:center;padding:28px;color:#94a3b8">${t}</div></div>`;
   V(`<div style="display:flex;flex-direction:column;gap:12px">
-    ${d.map(i=>{
-      const hata=i.ai_karar==='hata';
-      const sk=i.ai_score;
-      const skC=hata||sk==null?'gray':sk<40?'red':sk<70?'amber':'green';
-      return `<div class="card"><div class="card-body">
-        <div style="display:flex;align-items:flex-start;gap:16px">
-          ${i.ana_foto?`<img ${imgKlein(i.ana_foto,'84px')} style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex-shrink:0">`:''}
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-              <span class="badge ${skC}"><div class="dot ${skC}"></div>${hata?'KI-Prüfung ausgefallen':'KI-Güven '+(sk??'—')}</span>
-              <span style="font-size:12px;color:#64748b">${escH(i.kategori_ad||'Kategori yok')} · ${fmtDate(i.created_at)}</span>
-            </div>
-            <p style="font-weight:700;color:#1a2e4a;margin-bottom:2px">${escH(i.baslik)} — ${fmt(i.fiyat)}₺</p>
-            <p style="font-size:12.5px;color:#64748b;margin-bottom:8px">${noRozet(i.musteri_no,i.cinsiyet,i.hesap_tipi)} ${escH(i.hesap_tipi==='kurumsal'&&i.firma_adi?i.firma_adi:[i.ad,i.soyad].filter(Boolean).join(' '))} · ${escH(i.email)} · ${escH(i.sehir||'')}${i.marka?' · '+escH(i.marka):''}${i.durum?' · '+escH(ZUSTAND[i.durum]||i.durum):''}</p>
-            <div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13.5px;color:#334155;white-space:pre-wrap;max-height:140px;overflow:auto">${escH(i.aciklama||'')}</div>
-            ${i.ai_not?`<p style="margin-top:8px;font-size:12.5px;color:${hata?'#64748b':'#b91c1c'}">🤖 ${escH(i.ai_not)}</p>`:''}
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
-            <a class="btn btn-secondary btn-sm" href="https://kapbeni.com/#/ilan/${escH(i.uuid)}" target="_blank" rel="noopener">👁 Ansehen</a>
-            <button class="btn btn-success btn-sm" onclick="ilanOnayla(${+i.id})">✅ Onayla</button>
-            <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="ilanReddet(${+i.id})">✕ Reddet</button>
-          </div>
-        </div>
-      </div></div>`;
-    }).join('')}
+    <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.6">İlanlar ön onay olmadan hemen yayına girer. Yapay zekâ ve kullanıcı şikayetleri yalnızca <b>işaretler</b>; karar burada verilir. <b>Sorun yok</b> işareti kaldırır, <b>Gizle</b> ilanı listeden ve aramadan kaldırır ve satıcıya sebebiyle bildirim gönderir.</div></div>
+    <p class="section-title" style="margin:6px 0 0">İşaretli ilanlar (${d.riskli.length})</p>
+    ${d.riskli.length?d.riskli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="riSorunYok('${u(i)}')">✓ Sorun yok</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="riGizle('${u(i)}')">Gizle</button>`:''))).join(''):bos('✓ İşaretli ilan yok')}
+    ${d.bekleyen.length?`<p class="section-title" style="margin:10px 0 0">Eski onay kuyruğu (${d.bekleyen.length})</p><p style="margin:0;font-size:12.5px;color:#64748b">Ön onay kaldırılmadan önce bekletilen ilanlar. Yayına almak için tıklayın.</p>`+d.bekleyen.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="ilanOnayla(${+i.id})">✅ Yayına al</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="ilanReddet(${+i.id})">✕ Reddet</button>`:''))).join(''):''}
+    ${d.gizli.length?`<p class="section-title" style="margin:10px 0 0">Gizlenen ilanlar (${d.gizli.length})</p>`+d.gizli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-secondary btn-sm" onclick="riGoster('${u(i)}')">↩ Tekrar yayınla</button>`:''))).join(''):''}
   </div>`);
 }
+async function riSorunYok(uuid){ await apiOk('/ilanlar/'+uuid+'/sorun-yok',{method:'POST'}); showToast('İşaret kaldırıldı ✓'); sbSayacLaden(); vRiskliIlan(); }
+async function riGizle(uuid){
+  const s=await sebepModal('İlanı gizle','İlan listeden, aramadan ve doğrudan bağlantıdan kaldırılır. Sebep satıcıya bildirim olarak gider. Geri alınabilir.','Gizle'); if(s==null) return;
+  await apiOk('/ilanlar/'+uuid+'/gizle',{method:'POST',body:JSON.stringify({sebep:s})}); showToast('İlan gizlendi'); sbSayacLaden(); vRiskliIlan();
+}
+async function riGoster(uuid){ await apiOk('/ilanlar/'+uuid+'/goster',{method:'POST'}); showToast('İlan tekrar yayında ✓'); sbSayacLaden(); vRiskliIlan(); }
 async function ilanOnayla(id){
-  await api('/ilanlar/'+id+'/onayla',{method:'POST'});
-  showToast('İlan yayına alındı ✓');
-  vIlanOnay();
+  await apiOk('/ilanlar/'+id+'/onayla',{method:'POST'});
+  showToast('İlan yayına alındı ✓'); sbSayacLaden(); vRiskliIlan();
 }
 async function ilanReddet(id){
-  const sebep=prompt('Red sebebi (satıcıya gösterilir):','');
-  if(sebep===null) return;
-  await api('/ilanlar/'+id+'/reddet',{method:'POST',body:JSON.stringify({sebep})});
-  showToast('İlan reddedildi');
-  vIlanOnay();
+  const sebep=await sebepModal('İlanı reddet','Sebep satıcıya gösterilir.','Reddet'); if(sebep==null) return;
+  await apiOk('/ilanlar/'+id+'/reddet',{method:'POST',body:JSON.stringify({sebep})});
+  showToast('İlan reddedildi'); sbSayacLaden(); vRiskliIlan();
 }
 
 // Riskli Mesajlar — von der KI-Pruefung (mesajKontrol, Claude) markierte
@@ -1673,11 +1674,12 @@ async function vIlanSikayet(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     ${(d||[]).map(s=>{
       const c={beklemede:'amber',incelendi:'blue',kapatildi:'gray'}[s.durum]||'gray';
+      const sTxt={beklemede:'Beklemede',incelendi:'İncelendi',kapatildi:'Kapatıldı'}[s.durum]||s.durum||'—';
       return `<div class="card"><div class="card-body">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
           <div style="flex:1">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <span class="badge ${c}"><div class="dot ${c}"></div>${s.durum||'—'}</span>
+              <span class="badge ${c}"><div class="dot ${c}"></div>${escH(sTxt)}</span>
               <span style="font-size:12px;color:#64748b;background:#f1f5f9;padding:3px 8px;border-radius:6px">${(s.sebep||s.sikayet_tipi||'').toString().replace(/_/g,' ')}</span>
             </div>
             <p style="font-weight:700;color:#1a2e4a;margin-bottom:4px">İlan: #${escH(s.ilan_no||'')} — ${escH(s.ilan_baslik||'')}</p>
@@ -1686,8 +1688,9 @@ async function vIlanSikayet(){
             ${s.aciklama?`<div style="margin-top:10px;background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13.5px;color:#334155">${escH(s.aciklama)}</div>`:''}
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
-            <button class="btn btn-blue btn-sm" onclick="sikayetDurum(${s.id},'incelendi')">👁 İncelendi</button>
-            <button class="btn btn-secondary btn-sm" onclick="sikayetDurum(${s.id},'kapatildi')">✓ Kapat</button>
+            ${darf('sikayetler','duzenle')?`<label style="font-size:11.5px;color:#64748b;margin:0">Durum
+              <select class="input" style="margin-top:4px" onchange="sikayetDurum(${+s.id},this.value)">${[['beklemede','Beklemede'],['incelendi','İncelendi'],['kapatildi','Kapatıldı']].map(([v,l])=>`<option value="${v}" ${(s.durum||'beklemede')===v?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
+            ${darf('ilanlar','duzenle')&&s.ilan_uuid?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="sikayetGizle(${+s.id})">İlanı gizle</button>`:''}
           </div>
         </div>
       </div></div>`;
@@ -1695,9 +1698,14 @@ async function vIlanSikayet(){
   </div>`);
 }
 async function sikayetDurum(id,durum){
-  await api('/ilan-sikayet/'+id,{method:'PATCH',body:JSON.stringify({durum})});
-  showToast('Durum güncellendi ✓');
+  await apiOk('/ilan-sikayet/'+id,{method:'PATCH',body:JSON.stringify({durum})});
+  showToast('Durum güncellendi ✓'); sbSayacLaden();
   vIlanSikayet();
+}
+async function sikayetGizle(id){
+  const s=await sebepModal('İlanı gizle','Şikayet „incelendi“ olur, ilan listeden ve aramadan kaldırılır. Sebep satıcıya bildirim olarak gider.','Gizle'); if(s==null) return;
+  await apiOk('/ilan-sikayet/'+id,{method:'PATCH',body:JSON.stringify({durum:'incelendi',gizle_sebep:s})});
+  showToast('İlan gizlendi'); sbSayacLaden(); vIlanSikayet();
 }
 
 // ═══════════════════════════════════════════════
@@ -1809,6 +1817,28 @@ async function vOneriler(){
 // ═══════════════════════════════════════════════
 // KYC
 // ═══════════════════════════════════════════════
+// Stufe C2: T.C.-Übersicht — nur Maske und Abzeichen, nie Hash/Klartext. NVI-Abfrage gibt es noch nicht.
+async function vKimlik(){
+  Vloading();
+  const f=aktuelleRoute().q.get('durum')||'hepsi';
+  const d=await api('/kimlik?durum='+encodeURIComponent(f)).catch(()=>null); if(!d) return;
+  const o=d.ozet;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="kpi-grid" style="margin:0">
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. kayıtlı</p><div class="val">${fmt(o.kayitli)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. yok</p><div class="val" style="color:#b45309">${fmt(o.yok)}</div><p style="font-size:11.5px;color:#94a3b8;margin-top:4px">İlan vermeden önce girmeleri gerekir</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı (KYC / e-Devlet)</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
+    </div>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Kayıtta yalnızca T.C. kimlik no kontrol hanesi doğrulanır. NVİ sorgusu henüz bağlı değil. T.C. numarası saklanmaz; yalnızca özet (hash) ve son iki hane (maske) tutulur.</div></div>
+    <div class="gun-sec">${[['hepsi','Tümü'],['kayitli','Kayıtlı'],['yok','Kayıtlı değil'],['dogrulandi','Doğrulandı']].map(([v,l])=>`<button class="${v===f?'on':''}" onclick="location.hash='#/kimlik?durum=${v}'">${l}</button>`).join('')}</div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>T.C.</th><th>Durum</th><th>Kayıt</th></tr></thead><tbody>
+      ${d.kullanicilar.map(x=>`<tr><td>${noRozet(x.musteri_no,x.cinsiyet,x.hesap_tipi)}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
+        <td>${escH(x.hesap_tipi==='kurumsal'&&x.firma_adi?x.firma_adi:[x.ad,x.soyad].filter(Boolean).join(' '))}</td>
+        <td style="white-space:nowrap">${x.tc_kayitli?`<span class="badge ${x.dogrulandi?'green':'blue'}"><div class="dot ${x.dogrulandi?'green':'blue'}"></div>${escH(x.tc_maske||'kayıtlı')}${x.dogrulandi?' ✓':''}</span>`:'<span class="badge gray"><div class="dot gray"></div>yok</span>'}</td>
+        <td>${escH(x.durum)}</td><td style="white-space:nowrap">${fmtDate(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
+    </tbody></table></div></div>
+  </div>`);
+}
 async function vKyc(){
   Vloading();
   const d=await api('/kyc').catch(()=>[]);

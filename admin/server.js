@@ -509,7 +509,7 @@ app.get('/admin/api/sidebar-sayac', adminAuth, async (req, res) => {
   ]);
   // Nur Zähler der Module mit Leserecht (Stufe C1)
   const d = (m) => Y.darf(req, m, 'oku');
-  res.json({ ilanonay: d('ilanlar') ? ilanonay : null, riskliilan: d('ilanlar') ? await z(`SELECT count(*)::int c FROM ilanlar i WHERE i.ilan_durum='aktif' AND COALESCE(i.ai_karar,'') NOT IN ('admin_ok') AND (i.ai_karar IN ('ret','reddedildi','hata') OR i.ai_score < 40 OR EXISTS (SELECT 1 FROM sikayet s WHERE s.ilan_uuid=i.uuid AND COALESCE(s.durum,'beklemede')='beklemede'))`) : null,
+  res.json({ ilanonay: d('ilanlar') ? ilanonay : null, riskliilan: d('ilanlar') ? await z(`SELECT count(*)::int c FROM ilanlar i WHERE ${require('./kontrol').RISKLI_SQL}`) : null,
     riskmesaj: d('mesajlar') ? riskmesaj : null, kyc: d('kimlik') ? kyc : null, kurumsalonay: d('musteriler') ? kurumsalonay : null,
     destek: d('destek') ? destek : null, ilansikayet: d('sikayetler') ? ilansikayet : null });
 });
@@ -626,6 +626,7 @@ app.get('/admin/api/ilanlar-yayin', adminAuth, async (req, res) => {
 });
 app.patch('/admin/api/ilanlar-yayin/:uuid/durum', adminAuth, async (req, res) => {
   try {
+    if (!['canli', 'askida', 'kaldirildi', 'sona_erdi'].includes(req.body?.durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
     await db.query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
     await require('../api/src/lib/meiliSync').syncListing(String(req.params.uuid));   // Stufe B: Ausblenden → Suche
     await auditAdmin('ilan.yayin_durum', req.admin.id, { hedefTip:'ilan', detay:{uuid:req.params.uuid, durum:req.body.durum} });
@@ -645,12 +646,7 @@ app.get('/admin/api/ilan-sikayet', adminAuth, async (req, res) => {
     res.json(rows);
   } catch (e) { hataYanit(res, e); }
 });
-app.patch('/admin/api/ilan-sikayet/:id', adminAuth, async (req, res) => {
-  try {
-    await db.query('UPDATE sikayet SET durum=$1 WHERE id=$2', [req.body.durum, req.params.id]);
-    res.json({ ok: true });
-  } catch (e) { hataYanit(res, e); }
-});
+// PATCH /admin/api/ilan-sikayet/:id → admin/kontrol.js (Whitelist, Log, optional ausblenden; Stufe C2)
 
 // ── DEĞERLENDİRMELER ───────────────────────────────────────────────────
 app.get('/admin/api/degerlendirme', adminAuth, async (req, res) => {
@@ -839,6 +835,7 @@ require('./kategori')(app, { db, adminAuth, auditAdmin });
 // ── MEDYA MOTORU (v1.29, admin/medya.js) ──
 require('./medya')(app, { db, adminAuth, auditAdmin });
 // ── PERSONEL & ROLLER, İŞLEM GÜNLÜĞÜ (Stufe C1, admin/personel.js) ──
+require('./kontrol')(app, { db, adminAuth, Y, hataYanit });   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
