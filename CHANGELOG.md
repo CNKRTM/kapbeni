@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.54.1 — 2026-12-02
+
+E-Fix: Rozet-Tooltip schon beim Laden ins Fenster ausrichten (Handy-Layout war 414 statt 375 px breit)
+
 ## 1.54.0 — 2026-12-02
 
 Stufe E-Fix: Hesabım-Aktionsleiste am Handy, rote Hero-Pfeile, schwebende Knöpfe weichen aus, Örnek auf Benzer/Satıcı, Diğer ilanlar, Satıcının diğer ilanları, Cookie-Banner, Hesabım-Kacheln Desktop, Prefix-Suche lap, Kosmetik

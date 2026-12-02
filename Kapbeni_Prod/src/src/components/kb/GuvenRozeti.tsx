@@ -31,6 +31,14 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, vw = document.documentElement.clientWidth
     setTipX(Math.max(8 - r.left, Math.min(0, vw - 8 - w - r.left)))
   }
+  // E-Fix: auch der unsichtbare Tooltip (visibility:hidden) belegt Layout-Breite – stand er rechts über
+  // den Rand, wurde das Handy-Layout 414 statt 375 px breit (Seite herausgezoomt, Footer-Leiste verschoben).
+  // Deshalb schon beim Einhängen und bei Größenänderung ausrichten, nicht erst beim Zeigen.
+  useEffect(() => {
+    ausrichten()
+    addEventListener('resize', ausrichten)
+    return () => removeEventListener('resize', ausrichten)
+  }, [kayitliSatici, tcDurumu, kayitTarihi])
   // Tippen außerhalb schließt den Tooltip wieder
   useEffect(() => {
     if (!auf) return
