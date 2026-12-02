@@ -617,23 +617,34 @@ app.post('/admin/api/entegrasyonlar/:provider/test', adminAuth, nurSuperAdmin, a
 // ── İLANLAR (Yayın durumu / Ampel) ─────────────────────────────────────
 app.get('/admin/api/ilanlar-yayin', adminAuth, async (req, res) => {
   try {
-    const { durum } = req.query;
-    const params = []; let where = '';
-    if (durum && durum !== 'all') { params.push(durum); where = 'WHERE i.yayin_durum = $1'; }
+    // E2E2: Filter nach yayin_durum UND ilan_durum (Satıldı/Pasif stehen in ilan_durum, nicht in yayin_durum)
+    const FILTER = {
+      canli: "i.ilan_durum='aktif' AND COALESCE(i.yayin_durum,'canli')='canli'",
+      askida: "i.yayin_durum='askida'", sona_erdi: "i.yayin_durum='sona_erdi'",
+      satildi: "i.ilan_durum='satildi'", pasif: "i.ilan_durum IN ('pasif','gizli','moderasyonda','reddedildi')",
+    };
+    const where = FILTER[req.query.durum] ? 'WHERE ' + FILTER[req.query.durum] : '';
     const { rows } = await db.query(
-      `SELECT i.uuid, i.ilan_no, i.baslik, i.fiyat, i.yayin_durum, i.sikayet_sayisi,
-              i.son_gecerlilik, i.created_at, k.ad as satici_ad
+      `SELECT i.uuid, i.ilan_no, i.baslik, i.fiyat, i.yayin_durum, i.ilan_durum, i.sikayet_sayisi,
+              i.son_gecerlilik, i.created_at, k.musteri_no as satici_no, k.cinsiyet as satici_cinsiyet, k.hesap_tipi,
+              COALESCE(NULLIF(CASE WHEN k.hesap_tipi='kurumsal' THEN k.firma_adi END,''), trim(k.ad || ' ' || COALESCE(k.soyad,''))) as satici_ad,
+              (COALESCE(i.test_verisi,false) OR COALESCE(k.test_verisi,false)) as test_verisi
        FROM ilanlar i LEFT JOIN users k ON k.id=i.user_id ${where}
-       ORDER BY i.created_at DESC LIMIT 200`, params);
+       ORDER BY i.created_at DESC LIMIT 200`);
     res.json(rows);
   } catch (e) { hataYanit(res, e); }
 });
 app.patch('/admin/api/ilanlar-yayin/:uuid/durum', adminAuth, async (req, res) => {
   try {
     if (!['canli', 'askida', 'kaldirildi', 'sona_erdi'].includes(req.body?.durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.uuid)) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const once = (await db.query('SELECT baslik, yayin_durum FROM ilanlar WHERE uuid=$1', [req.params.uuid])).rows[0];
+    if (!once) return res.status(404).json({ hata: 'İlan bulunamadı' });
     await db.query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
     await require('../api/src/lib/meiliSync').syncListing(String(req.params.uuid));   // Stufe B: Ausblenden → Suche
-    await auditAdmin('ilan.yayin_durum', req.admin.id, { hedefTip:'ilan', detay:{uuid:req.params.uuid, durum:req.body.durum} });
+    // E2E2: in admin_log mit vorher/nachher (vorher nur Auffang-Eintrag „http“)
+    await Y.adminLog(req, { olay: 'ilan.yayin_durum', hedefTip: 'ilan', hedefId: req.params.uuid, hedefOzet: once.baslik,
+      onceki: { yayin_durum: once.yayin_durum || 'canli' }, sonraki: { yayin_durum: req.body.durum } });
     res.json({ ok: true });
   } catch (e) { hataYanit(res, e); }
 });
@@ -644,9 +655,15 @@ app.get('/admin/api/ilan-sikayet', adminAuth, async (req, res) => {
     const { rows } = await db.query(
       `SELECT s.*, k.ad as sikayet_eden_ad, k.musteri_no as eden_no, k.cinsiyet as eden_cinsiyet, k.hesap_tipi as eden_tip,
               i.baslik as ilan_baslik, i.ilan_no, sa.musteri_no as satici_no, sa.cinsiyet as satici_cinsiyet, sa.hesap_tipi as satici_tip,
-              sa.ad as satici_ad, sa.soyad as satici_soyad
+              sa.ad as satici_ad, sa.soyad as satici_soyad, sa.firma_adi as satici_firma,
+              -- E2E2: archivierte İlanlar, Chat-Şikayet gegen eine Person, Testdaten kenntlich
+              (SELECT baslik FROM ilan_arsiv WHERE ilan_uuid=s.ilan_uuid ORDER BY id DESC LIMIT 1) as arsiv_baslik,
+              ed.musteri_no as edilen_no, ed.cinsiyet as edilen_cinsiyet, ed.hesap_tipi as edilen_tip,
+              COALESCE(NULLIF(CASE WHEN ed.hesap_tipi='kurumsal' THEN ed.firma_adi END,''), trim(ed.ad || ' ' || COALESCE(ed.soyad,''))) as edilen_ad,
+              (COALESCE(k.test_verisi,false) OR COALESCE(sa.test_verisi,false)) as test_verisi
        FROM sikayet s LEFT JOIN users k ON k.id=s.sikayet_eden
-       LEFT JOIN ilanlar i ON i.uuid=s.ilan_uuid LEFT JOIN users sa ON sa.id=i.user_id ORDER BY s.created_at DESC`);
+       LEFT JOIN ilanlar i ON i.uuid=s.ilan_uuid LEFT JOIN users sa ON sa.id=i.user_id
+       LEFT JOIN users ed ON ed.id=s.sikayet_edilen_id ORDER BY s.created_at DESC`);
     res.json(rows);
   } catch (e) { hataYanit(res, e); }
 });

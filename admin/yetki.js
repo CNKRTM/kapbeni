@@ -32,7 +32,11 @@ const ROUTEN = [
   [/^\/ilanlar\/[^/]+\/(gizle|goster|sorun-yok)$/, 'ilanlar', 'duzenle'],
   [/^\/(ilanlar|ilanlar-yayin|arsiv|riskli-ilanlar)(\/|$)/, 'ilanlar'],
   [/^\/musteriler\/[^/]+\/disa-aktar$/, 'musteriler', 'oku'],
-  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol|riskli-hesaplar)(\/|$)/, 'musteriler'],
+  // E2E2: Chat-Inhalte und Betrugssignale nur mit „mesajlar“, Bewertungen mit „degerlendirmeler“
+  [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
+  [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],
+  [/^\/riskli-hesaplar(\/|$)/, 'mesajlar'],
+  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol)(\/|$)/, 'musteriler'],
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],
   [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
   [/^\/degerlendirme(\/|$)/, 'degerlendirmeler'],

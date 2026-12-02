@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.56.0 — 2026-12-02
+
+E2E2 Admin: Kundenakte Favoriler/Değerlendirmeler/Engeller, İlan-Ayrıntı, Kayıtlı satıcı statt Onay, Test-İlanlar nicht im KI-Risiko, Rollen (Chats nur mit mesajlar), Yayın Yönetimi und Şikayet-Liste korrigiert
+
 ## 1.55.2 — 2026-12-02
 
 E2E 1: Suche ohne Präfix-Synonyme ev/oto, Şikayet nur angemeldet, Fehlermeldungen im Fenster statt alert()

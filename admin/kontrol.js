@@ -18,8 +18,14 @@ const SIKAYET_DURUM = ['beklemede', 'incelendi', 'kapatildi'];
 
 // Warum ist ein aktives İlan „riskant“? Eine Stelle für Liste und Sidebar-Zähler.
 // Neue Şikayet nach einem „Sorun yok“ markiert das İlan wieder (Vergleich mit admin_kontrol_at).
+// E2E2: Test-İlanlar (ilanlar.test_verisi oder Testkonto) zählen bei der reinen KI-Markierung NICHT
+// als riskant – die KI erkennt „test/örnek“ im Text und meldet sie sonst alle. Eine offene Şikayet zählt weiter.
+const TEST_ILAN_SQL = `(COALESCE(i.test_verisi,false) OR EXISTS (SELECT 1 FROM users tu WHERE tu.id=i.user_id AND tu.test_verisi))`;
+const KI_SQL = `(i.admin_kontrol_at IS NULL AND (i.ai_karar IN ('ret','reddedildi','hata') OR i.ai_score < 40))`;
+const RISKLI_TEST_SQL = `(i.ilan_durum='aktif' AND ${KI_SQL} AND ${TEST_ILAN_SQL} AND NOT EXISTS (SELECT 1 FROM sikayet s WHERE s.ilan_uuid=i.uuid
+  AND COALESCE(s.durum,'beklemede')='beklemede' AND (i.admin_kontrol_at IS NULL OR s.created_at > i.admin_kontrol_at)))`;
 const RISKLI_SQL = `(i.ilan_durum='aktif' AND (
-  (i.admin_kontrol_at IS NULL AND (i.ai_karar IN ('ret','reddedildi','hata') OR i.ai_score < 40))
+  (${KI_SQL} AND NOT ${TEST_ILAN_SQL})
   OR EXISTS (SELECT 1 FROM sikayet s WHERE s.ilan_uuid=i.uuid AND COALESCE(s.durum,'beklemede')='beklemede'
              AND (i.admin_kontrol_at IS NULL OR s.created_at > i.admin_kontrol_at))))`;
 
@@ -101,17 +107,18 @@ module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
   app.get('/admin/api/riskli-ilanlar', adminAuth, async (req, res) => {
     try {
       const sutun = `i.id, i.uuid, i.ilan_no, i.baslik, i.fiyat, i.aciklama, i.ilan_durum, i.ai_score, i.ai_karar, i.ai_not, i.created_at,
-        i.gizli_sebep, i.gizli_at, u.musteri_no, u.ad, u.soyad, u.firma_adi, u.hesap_tipi, u.cinsiyet, COALESCE(u.test_verisi,false) test_verisi,
+        i.gizli_sebep, i.gizli_at, u.musteri_no, u.ad, u.soyad, u.firma_adi, u.hesap_tipi, u.cinsiyet, (COALESCE(u.test_verisi,false) OR COALESCE(i.test_verisi,false)) test_verisi,
         k.ad kategori_ad,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira LIMIT 1) ana_foto,
         (SELECT count(*)::int FROM sikayet s WHERE s.ilan_uuid=i.uuid AND COALESCE(s.durum,'beklemede')='beklemede') sikayet_acik`;
       const bas = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id`;
-      const [riskli, bekleyen, gizli] = await Promise.all([
+      const [riskli, bekleyen, gizli, test] = await Promise.all([
         q(`SELECT ${sutun} ${bas} WHERE ${RISKLI_SQL} ORDER BY sikayet_acik DESC, COALESCE(i.ai_score,0) ASC, i.created_at DESC LIMIT 200`),
         q(`SELECT ${sutun} ${bas} WHERE i.ilan_durum='moderasyonda' ORDER BY i.created_at ASC LIMIT 100`),
         q(`SELECT ${sutun} ${bas} WHERE i.ilan_durum='gizli' ORDER BY i.gizli_at DESC NULLS LAST LIMIT 100`),
+        q(`SELECT ${sutun} ${bas} WHERE ${RISKLI_TEST_SQL} ORDER BY i.created_at DESC LIMIT 100`),
       ]);
-      res.json({ riskli: riskli.rows, bekleyen: bekleyen.rows, gizli: gizli.rows });
+      res.json({ riskli: riskli.rows, bekleyen: bekleyen.rows, gizli: gizli.rows, test: test.rows });
     } catch (e) { hataYanit(res, e, 'riskli'); }
   });
 

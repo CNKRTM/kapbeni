@@ -16,12 +16,16 @@ const OLAY_TUR = {
   giris: 'giris', giris_basarisiz: 'giris', kayit: 'hesap', ilan_olustur: 'ilan', ilan_duzenle: 'ilan', ilan_sil: 'ilan', ilan_kaldirildi: 'ilan',
   ilan_reddedildi: 'ilan', ilan_satildi: 'ilan', ilan_pasif: 'ilan', ilan_yeniden: 'ilan', mesaj: 'mesaj', teklif: 'teklif', teklif_alindi: 'teklif', sikayet: 'sikayet', belge: 'belge',
   hesap_silme_talebi: 'hesap', hesap_silme_iptal: 'hesap', hesap_anonim: 'hesap', hesap_askiya: 'hesap', hesap_aktif: 'hesap',
+  // E2E2: neuere Ereignisse (v1.51–v1.55) bekamen sonst den Rohschlüssel als Titel
+  sifre_sifirlama_talebi: 'hesap', sifre_yenilendi: 'hesap', sifre_degisti: 'hesap', degerlendirme: 'guven', engelle: 'guven', engel_kaldir: 'guven',
 };
 const OLAY_AD = {
   giris: 'Giriş', giris_basarisiz: 'Başarısız giriş', kayit: 'Kayıt oldu', ilan_olustur: 'İlan oluşturdu', ilan_duzenle: 'İlan düzenledi',
   ilan_sil: 'İlanı sildi', ilan_kaldirildi: 'İlan kaldırıldı (admin)', ilan_reddedildi: 'İlan reddedildi', ilan_satildi: 'Satıldı olarak işaretledi', ilan_pasif: 'Yayından kaldırdı', ilan_yeniden: 'Yeniden yayınladı', mesaj: 'Mesaj gönderdi',
   teklif: 'Teklif verdi', teklif_alindi: 'Teklif aldı', sikayet: 'Şikayet etti', belge: 'Belge', hesap_silme_talebi: 'Hesap silme talebi',
   hesap_silme_iptal: 'Silme talebi iptal', hesap_anonim: 'Hesap anonimleştirildi', hesap_askiya: 'Hesap askıya alındı', hesap_aktif: 'Askı kaldırıldı',
+  sifre_sifirlama_talebi: 'Şifre sıfırlama istedi', sifre_yenilendi: 'Şifreyi bağlantıyla yeniledi', sifre_degisti: 'Şifresini değiştirdi',
+  degerlendirme: 'Değerlendirme yaptı', engelle: 'Bir kullanıcıyı engelledi', engel_kaldir: 'Engeli kaldırdı',
 };
 const hesapDurum = (u) => u.durum === 'silindi' ? 'silindi' : u.durum === 'silme_bekliyor' ? 'silme_bekliyor' : ASKIDA.includes(u.durum) ? 'askida' : 'aktif';
 const temizle = (u) => { const o = { ...u }; GEHEIM.forEach((k) => delete o[k]); o.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) || !!(u.tc_no_hash || u.tc_hmac); return o; };
@@ -74,7 +78,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
       const tip = String(req.query.tip || '');
       if (tip === 'bireysel') w.push("COALESCE(hesap_tipi,'bireysel') <> 'kurumsal'");
       if (tip === 'kurumsal') w.push("hesap_tipi = 'kurumsal'");
-      if (tip === 'kurumsal_onay') w.push("hesap_tipi = 'kurumsal' AND kurumsal_onaylandi IS NOT TRUE");
+      if (tip === 'kurumsal_onay') w.push("hesap_tipi = 'kurumsal' AND kayitli_satici IS NOT TRUE");   // E2E2: keine Freigabe mehr, nur Kayıtlı ja/nein
       const d = String(req.query.durum || '');
       if (d === 'aktif') w.push("durum='aktif' AND son_ilan > NOW() - interval '28 days'");
       if (d === 'aktif_degil') w.push("durum='aktif' AND (son_ilan IS NULL OR son_ilan <= NOW() - interval '28 days')");
@@ -99,7 +103,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
           count(*) FILTER (WHERE durum='aktif' AND (son_ilan IS NULL OR son_ilan <= NOW()-interval '28 days'))::int aktif_degil,
           count(*) FILTER (WHERE durum='silme_bekliyor')::int silme_bekliyor, count(*) FILTER (WHERE durum='silindi')::int silindi,
           count(*) FILTER (WHERE durum = ANY($1::text[]))::int askida, count(*) FILTER (WHERE hesap_tipi='kurumsal')::int kurumsal,
-          count(*) FILTER (WHERE hesap_tipi='kurumsal' AND kurumsal_onaylandi IS NOT TRUE)::int kurumsal_onay,
+          count(*) FILTER (WHERE hesap_tipi='kurumsal' AND kayitli_satici IS NOT TRUE)::int kurumsal_onay,
           count(*) FILTER (WHERE test_verisi)::int test FROM x ${testW}`, [ASKIDA])).rows[0];
       res.json({ satirlar: rows.map((r) => { const { toplam, ...o } = r; return { ...o, hesap_durum: hesapDurum(r) }; }),
         toplam: rows[0]?.toplam || 0, sayfa, limit, kpi });
@@ -123,7 +127,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
              count(*) FILTER (WHERE ilan_durum='moderasyonda')::int moderasyonda, round(avg(ai_score))::int ai_ort FROM ilanlar WHERE user_id=$1`),
       one(`SELECT count(DISTINCT ilan_uuid)::int n FROM ilan_arsiv WHERE user_id=$1 AND grund <> 'reddedildi'`),
       one(`SELECT GREATEST((SELECT max(created_at) FROM ilanlar WHERE user_id=$1), (SELECT max(ilan_created_at) FROM ilan_arsiv WHERE user_id=$1)) AS son_ilan`),
-      one(`SELECT count(*)::int n, count(*) FILTER (WHERE tehlikeli)::int riskli FROM mesajlar WHERE gonderen_id=$1`),
+      one(`SELECT count(*)::int n, count(*) FILTER (WHERE tehlikeli)::int riskli,
+             (SELECT count(*)::int FROM konusmalar WHERE alici_id=$1 OR satici_id=$1) konusma FROM mesajlar WHERE gonderen_id=$1`),
       one(`SELECT count(*) FILTER (WHERE alici_id=$1)::int verilen, count(*) FILTER (WHERE satici_id=$1)::int alinan,
              count(*) FILTER (WHERE status='kabul')::int kabul FROM teklifler WHERE alici_id=$1 OR satici_id=$1`),
       one(`SELECT count(*) FILTER (WHERE s.sikayet_eden=$1)::int eden,
@@ -251,6 +256,65 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     res.json({ sikayetler: rows });
   }));
 
+  // ── E2E2: İLAN-AYRINTI (alle Felder eines aktuellen İlans, nur für dieses Konto) ──
+  app.get('/admin/api/musteriler/:no/ilanlar/:uuid', adminAuth, mitKunde(async (req, res, u) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.uuid)) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const i = (await q(`SELECT i.*, k.ad AS kategori_ad, p.ad AS ust_kategori, ab.musteri_no AS alici_no,
+        COALESCE(NULLIF(ab.firma_adi,''), trim(ab.ad || ' ' || COALESCE(ab.soyad,''))) AS alici_ad, ga.ad_soyad AS gizleyen
+      FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id LEFT JOIN kategoriler p ON p.id=k.parent_id
+      LEFT JOIN users ab ON ab.id=i.alici_id LEFT JOIN admin_users ga ON ga.id=i.gizli_admin_id
+      WHERE i.uuid=$1 AND i.user_id=$2`, [req.params.uuid, u.id])).rows[0];
+    if (!i) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const [foto, oz, say, bay] = await Promise.all([
+      q('SELECT url, ana_foto, (sha256 IS NOT NULL) AS hash_var FROM ilan_fotograflar WHERE ilan_id=$1 ORDER BY ana_foto DESC, sira, id', [i.id]),
+      q(`SELECT t.etiket, t.alan_adi, v.deger FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=$1 ORDER BY t.sira, t.id`, [i.id]),
+      q(`SELECT (SELECT count(*)::int FROM favoriler WHERE ilan_id=$1) favori, (SELECT count(*)::int FROM teklifler WHERE ilan_id=$1) teklif,
+          (SELECT count(*)::int FROM konusmalar WHERE ilan_id=$1) konusma, (SELECT count(*)::int FROM sikayet WHERE ilan_uuid=$2) sikayet`, [i.id, i.uuid]),
+      q(`SELECT tip, aciklama, kaynak, cozuldu, olusturma_tarihi FROM risk_bayraklari WHERE ilan_id=$1 ORDER BY olusturma_tarihi DESC LIMIT 20`, [i.id]),
+    ]);
+    // nur unkritische Felder ausgeben (keine internen Hash-Werte)
+    const ALAN = ['uuid', 'ilan_no', 'ilan_numarasi', 'baslik', 'aciklama', 'fiyat', 'pazarlik', 'teklife_acik', 'durum', 'ilan_durum', 'yayin_durum', 'sehir', 'ilce',
+      'elden_teslim', 'teslimat_elden', 'teslimat_kargo', 'kargo_var', 'goruntulenme', 'views', 'favori_sayisi', 'sikayet_sayisi', 'ai_score', 'ai_karar', 'ai_not',
+      'created_at', 'updated_at', 'son_gecerlilik', 'satildi_at', 'alici_no', 'alici_ad', 'gizli_sebep', 'gizli_at', 'gizli_kaynak', 'gizleyen', 'admin_kontrol_at',
+      'test_verisi', 'video_url', 'video_durum', 'kategori_ad', 'ust_kategori'];
+    const ilan = {}; ALAN.forEach((k) => { ilan[k] = i[k] ?? null; });
+    if (Y) Y.adminLog(req, { olay: 'ilan.goruntule', modul: 'musteriler', aksiyon: 'oku', hedefTip: 'ilan', hedefId: i.uuid, hedefOzet: i.baslik });
+    res.json({ ilan, fotolar: foto.rows, ozellikler: oz.rows, sayilar: say.rows[0], bayraklar: bay.rows });
+  }));
+
+  // ── E2E2: FAVORİLER (was das Konto merkt + wie oft seine İlanlar gemerkt werden) ──
+  app.get('/admin/api/musteriler/:no/favoriler', adminAuth, mitKunde(async (req, res, u) => {
+    const [ken, ilan] = await Promise.all([
+      q(`SELECT f.created_at, i.uuid, i.baslik, i.fiyat, i.ilan_durum, s.musteri_no AS satici_no,
+           COALESCE(NULLIF(s.firma_adi,''), trim(s.ad || ' ' || COALESCE(s.soyad,''))) AS satici_ad
+         FROM favoriler f JOIN ilanlar i ON i.id=f.ilan_id JOIN users s ON s.id=i.user_id WHERE f.user_id=$1 ORDER BY f.created_at DESC LIMIT 200`, [u.id]),
+      q(`SELECT i.uuid, i.baslik, count(f.id)::int n, max(f.created_at) son FROM ilanlar i JOIN favoriler f ON f.ilan_id=i.id
+         WHERE i.user_id=$1 GROUP BY i.id ORDER BY n DESC LIMIT 100`, [u.id]),
+    ]);
+    res.json({ kendi: ken.rows, ilanlarina: ilan.rows });
+  }));
+
+  // ── E2E2: DEĞERLENDİRMELER (verdiği und aldığı, inkl. gizlenen) ──
+  app.get('/admin/api/musteriler/:no/degerlendirmeler', adminAuth, mitKunde(async (req, res, u) => {
+    const { rows } = await q(`SELECT d.id, d.rol, d.puan, d.yorum, d.cevap, d.cevap_at, d.durum, d.gizli_sebep, d.gizli_at, d.sikayet_sayisi, d.created_at,
+        CASE WHEN d.degerlendiren=$1 THEN 'verdigi' ELSE 'aldigi' END AS yon,
+        x.musteri_no AS karsi_no, COALESCE(NULLIF(x.firma_adi,''), trim(x.ad || ' ' || COALESCE(x.soyad,''))) AS karsi_ad,
+        COALESCE(i.baslik, (SELECT baslik FROM ilan_arsiv WHERE ilan_uuid=d.ilan_uuid ORDER BY id DESC LIMIT 1)) AS ilan_baslik
+      FROM degerlendirmeler d LEFT JOIN users x ON x.id = CASE WHEN d.degerlendiren=$1 THEN d.degerlendirilen ELSE d.degerlendiren END
+      LEFT JOIN ilanlar i ON i.uuid=d.ilan_uuid
+      WHERE d.degerlendiren=$1 OR d.degerlendirilen=$1 ORDER BY d.created_at DESC LIMIT 200`, [u.id]);
+    res.json({ degerlendirmeler: rows, ozet: { satici: { ort: u.satici_puan_ort, say: u.satici_puan_say }, alici: { ort: u.alici_puan_ort, say: u.alici_puan_say } } });
+  }));
+
+  // ── E2E2: ENGELLER (beide Richtungen; der Blockierte erfährt nichts davon) ──
+  app.get('/admin/api/musteriler/:no/engeller', adminAuth, mitKunde(async (req, res, u) => {
+    const { rows } = await q(`SELECT e.id, e.created_at, CASE WHEN e.engelleyen=$1 THEN 'engelledi' ELSE 'engellendi' END AS yon,
+        x.musteri_no AS karsi_no, COALESCE(NULLIF(x.firma_adi,''), trim(x.ad || ' ' || COALESCE(x.soyad,''))) AS karsi_ad, x.cinsiyet AS karsi_cinsiyet, x.hesap_tipi AS karsi_tip
+      FROM kullanici_engeller e JOIN users x ON x.id = CASE WHEN e.engelleyen=$1 THEN e.engellenen ELSE e.engelleyen END
+      WHERE e.engelleyen=$1 OR e.engellenen=$1 ORDER BY e.created_at DESC LIMIT 200`, [u.id]);
+    res.json({ engeller: rows });
+  }));
+
   // ── IP & CİHAZ ───────────────────────────────────────────────────────────
   app.get('/admin/api/musteriler/:no/ip', adminAuth, mitKunde(async (req, res, u) => {
     const { rows } = await q(`SELECT id, olay, ip, sehir, ulke, isp, cihaz, tarayici, os, created_at, detay FROM musteri_olaylari
@@ -281,7 +345,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
       q('SELECT id, durum, selfie_score, liveness_score, red_sebebi, created_at, updated_at FROM kyc_results WHERE user_id=$1 ORDER BY id DESC', [u.id]),
       q('SELECT id, status, admin_notu, created_at, (kimlik_foto_url IS NOT NULL) AS kimlik_var, (selfie_foto_url IS NOT NULL) AS selfie_var FROM kyc_dogrulama WHERE user_id=$1 ORDER BY id DESC', [u.id]),
     ]);
-    res.json({ belgeler: b.rows, kyc: k.rows, kyc_dogrulama: kd.rows, kurumsal: u.hesap_tipi === 'kurumsal', kurumsal_onaylandi: !!u.kurumsal_onaylandi });
+    res.json({ belgeler: b.rows, kyc: k.rows, kyc_dogrulama: kd.rows, kurumsal: u.hesap_tipi === 'kurumsal', kayitli_satici: !!u.kayitli_satici, kayitli_satici_at: u.kayitli_satici_at || null });
   }));
   app.post('/admin/api/musteriler/:no/belgeler/:id(\\d+)', adminAuth, mitKunde(async (req, res, u) => {
     const karar = req.body?.karar;
@@ -377,7 +441,10 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     }
     const [ilan, mesaj, teklif, sikayet, belge, notlar] = await Promise.all([
       ilanVerileri(u.id),
-      q('SELECT m.* FROM mesajlar m JOIN konusmalar k ON k.id=m.konusma_id WHERE k.alici_id=$1 OR k.satici_id=$1 ORDER BY m.id', [u.id]).then((r) => r.rows),
+      // E2E2: Chat-Inhalte nur mit Leserecht „mesajlar“ (Muhasebe sieht sie nicht)
+      (!Y || Y.darf(req, 'mesajlar', 'oku'))
+        ? q('SELECT m.* FROM mesajlar m JOIN konusmalar k ON k.id=m.konusma_id WHERE k.alici_id=$1 OR k.satici_id=$1 ORDER BY m.id', [u.id]).then((r) => r.rows)
+        : Promise.resolve('yetki yok'),
       q('SELECT * FROM teklifler WHERE alici_id=$1 OR satici_id=$1 ORDER BY id', [u.id]).then((r) => r.rows),
       q('SELECT * FROM sikayet WHERE sikayet_eden=$1 OR ilan_uuid IN (SELECT uuid FROM ilanlar WHERE user_id=$1) ORDER BY id', [u.id]).then((r) => r.rows),
       q('SELECT * FROM musteri_belgeleri WHERE user_id=$1 ORDER BY id', [u.id]).then((r) => r.rows),

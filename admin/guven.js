@@ -46,7 +46,7 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
           LEFT JOIN admin_users au ON au.id=d.gizli_admin_id
          WHERE ${sql} ORDER BY d.created_at DESC LIMIT 300`, p);
       const { rows: k } = await q(`SELECT count(*)::int toplam, count(*) FILTER (WHERE durum='gizli')::int gizli,
-          count(*) FILTER (WHERE sikayet_sayisi>0 AND durum='yayinda')::int sikayetli, ROUND(AVG(puan)::numeric,2) ort
+          count(*) FILTER (WHERE sikayet_sayisi>0 AND durum='yayinda')::int sikayetli, ROUND((AVG(puan) FILTER (WHERE durum='yayinda'))::numeric,2) ort  -- E2E2: Ø nur sichtbare
           FROM degerlendirmeler`);
       res.json({ ozet: k[0], degerlendirmeler: rows });
     } catch (e) { hataYanit(res, e); }
@@ -171,7 +171,7 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
       const sebep = String(req.body?.sebep || '').trim().slice(0, 500);
       if (!sebep) return res.status(400).json({ hata: 'Açıklama zorunludur.' });
       const r = await q(`UPDATE risk_bayraklari SET cozuldu=true, admin_id=$2 WHERE kullanici_id=$1 AND NOT cozuldu`, [Number(req.params.id), req.admin.id]);
-      await Y.adminLog(req, { olay: 'risk.incelendi', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: Number(req.params.id), sonraki: { kapatilan: r.rowCount }, sebep });
+      await Y.adminLog(req, { olay: 'risk.incelendi', modul: 'mesajlar', aksiyon: 'duzenle', hedefTip: 'user', hedefId: Number(req.params.id), sonraki: { kapatilan: r.rowCount }, sebep });
       res.json({ ok: true, kapatilan: r.rowCount });
     } catch (e) { hataYanit(res, e); }
   });
