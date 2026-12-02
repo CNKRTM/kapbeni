@@ -110,11 +110,14 @@ async function anonimlestir(userId, { kaynak = 'cron' } = {}) {
   return true;
 }
 
-/** Taeglicher Lauf: alle Antraege mit abgelaufener Frist anonymisieren. */
-async function fristAbgelaufenLauf() {
+/** Taeglicher Lauf: alle Antraege mit abgelaufener Frist anonymisieren.
+ *  `nurIds` begrenzt den Lauf (Tests: nur das eigene Konto; Stufe B 02.12.2026 — der Test
+ *  hatte sonst auch ein überfälliges Seed-Konto anonymisiert). */
+async function fristAbgelaufenLauf({ nurIds = null } = {}) {
   const { rows } = await pool.query(
-    `SELECT id FROM users WHERE durum='silme_bekliyor' AND silinme_istegi < NOW() - ($1 || ' days')::interval ORDER BY silinme_istegi`,
-    [String(FRIST_TAGE)]);
+    `SELECT id FROM users WHERE durum='silme_bekliyor' AND silinme_istegi < NOW() - ($1 || ' days')::interval
+       AND ($2::int[] IS NULL OR id = ANY($2::int[])) ORDER BY silinme_istegi`,
+    [String(FRIST_TAGE), nurIds]);
   let n = 0;
   for (const { id } of rows) {
     try { if (await anonimlestir(id)) n++; }

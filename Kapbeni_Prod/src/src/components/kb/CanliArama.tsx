@@ -1,11 +1,14 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  Live-Suche im Kopf (Entwurf A): Schreibmaschinen-Platzhalter, Vorschläge
-//  aus der echten Suche GET /api/arama?q= (Meilisearch), Enter bzw. „Tüm
-//  sonuçlar“ öffnet Keşfet mit dem Suchbegriff (#/arama?q=).
-//  Ein Vorschlag öffnet direkt das İlan (#/ilan/<uuid>).
+//  Live-Suche im Kopf (Entwurf A; Stufe B 02.12.2026 wie Amazon/eBay/n11/Hepsiburada,
+//  nur die Funktionen). Leeres Feld + Fokus → „Son aramalar“ (nur im Browser).
+//  Beim Tippen (GET /api/arama/oneri, Meilisearch mit Tippfehler-Toleranz und
+//  Türkisch-Normalisierung): Begriffe, „… in <Kategorie>“, passende Kategorien,
+//  İlanlar mit Bild + Preis. Enter bzw. „Tüm sonuçlar“ öffnet die Ergebnisseite.
+//  Pfeiltasten laufen über alle Einträge.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
-import { ve, ilanZuListing, type Listing } from '../../api'
+import { type Listing } from '../../api'
+import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
 
 interface Props {
@@ -14,18 +17,30 @@ interface Props {
   onIlan: (l: Listing) => void
   onFiltre: () => void
   filtreAktiv: boolean
+  /** Suche innerhalb einer Kategorie („iphone in Elektronik“) */
+  onSucheKategori?: (q: string, slug: string) => void
+  /** Kategorie direkt öffnen (passender Kategoriename) */
+  onKategori?: (slug: string) => void
 }
 
 // Platzhalter sind Suchbeispiele, keine Daten
-const BEISPIELE = ['iPhone ara…', 'Bisiklet ara…', 'Koltuk ara…', 'Notebook ara…', 'Bebek arabası ara…']
+const BEISPIELE = ['iPhone ara…', 'Bisiklet ara…', 'Kiralık daire ara…', 'Notebook ara…', 'Bebek arabası ara…']
 const fiyat = (p: number) => (p ? new Intl.NumberFormat('tr-TR').format(p) + ' ₺' : 'Fiyat sorulur')
 
-export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, filtreAktiv }: Props) {
+type Eintrag =
+  | { art: 'son'; q: string }
+  | { art: 'begriff'; q: string }
+  | { art: 'inkat'; q: string; slug: string; ad: string; adet: number }
+  | { art: 'kat'; slug: string; ad: string; yol: string }
+  | { art: 'ilan'; l: Listing }
+
+export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, filtreAktiv, onSucheKategori, onKategori }: Props) {
   const [text, setText] = useState(suchbegriff)
   const [offen, setOffen] = useState(false)
-  const [treffer, setTreffer] = useState<Listing[] | null>(null)
+  const [oneri, setOneri] = useState<Oneri | null>(null)
   const [laedt, setLaedt] = useState(false)
   const [aktivIdx, setAktivIdx] = useState(-1)
+  const [son, setSon] = useState<string[]>([])
   const [platzhalter, setPlatzhalter] = useState('Ne arıyorsunuz?')
   const inputRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -52,19 +67,17 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
   // Vorschläge mit kurzer Verzögerung holen; späte Antworten verwerfen
   useEffect(() => {
     const q = text.trim()
-    if (q.length < 2) { setTreffer(null); setLaedt(false); return }
+    if (q.length < 2) { setOneri(null); setLaedt(false); return }
     setLaedt(true)
     let gueltig = true
     const t = window.setTimeout(() => {
-      ve.get<any>(`/arama?q=${encodeURIComponent(q)}&limit=6`)
-        .then((d) => { if (gueltig) setTreffer((d?.ilanlar || []).slice(0, 6).map(ilanZuListing)) })
-        .catch(() => { if (gueltig) setTreffer([]) })
+      oneriGetir(q)
+        .then((d) => { if (gueltig) setOneri(d) })
+        .catch(() => { if (gueltig) setOneri({ begriffe: [], kategoriler: [], kategoriAdlari: [], ilanlar: [] }) })
         .finally(() => { if (gueltig) setLaedt(false) })
-    }, 220)
+    }, 200)
     return () => { gueltig = false; window.clearTimeout(t) }
   }, [text])
-
-  useEffect(() => { setAktivIdx(-1) }, [treffer])
 
   // Klick daneben schließt die Liste
   useEffect(() => {
@@ -73,20 +86,41 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
     return () => document.removeEventListener('mousedown', zu)
   }, [])
 
-  const absenden = () => {
-    const q = text.trim()
-    setOffen(false)
-    inputRef.current?.blur()
-    onSuche(q)
+  const leer = text.trim().length < 2
+  const eintraege: Eintrag[] = leer
+    ? son.map((q) => ({ art: 'son' as const, q }))
+    : oneri
+      ? [
+          ...oneri.begriffe.slice(0, 4).map((q) => ({ art: 'begriff' as const, q })),
+          ...(onSucheKategori ? oneri.kategoriler.map((k) => ({ art: 'inkat' as const, q: text.trim(), slug: k.slug, ad: k.ad, adet: k.adet })) : []),
+          ...(onKategori ? oneri.kategoriAdlari.map((k) => ({ art: 'kat' as const, ...k })) : []),
+          ...oneri.ilanlar.slice(0, 6).map((l) => ({ art: 'ilan' as const, l })),
+        ]
+      : []
+  useEffect(() => { setAktivIdx(-1) }, [oneri, leer])
+
+  const schliessen = () => { setOffen(false); inputRef.current?.blur() }
+  const suche = (q: string) => {
+    const t = q.trim()
+    schliessen()
+    if (t) sonAramaEkle(t)
+    setText(t)
+    onSuche(t)
+  }
+  const waehle = (e: Eintrag) => {
+    if (e.art === 'son' || e.art === 'begriff') return suche(e.q)
+    schliessen()
+    if (e.art === 'inkat') { sonAramaEkle(e.q); onSucheKategori?.(e.q, e.slug) }
+    else if (e.art === 'kat') { setText(''); onKategori?.(e.slug) }
+    else onIlan(e.l)
   }
 
-  const waehle = (l: Listing) => {
-    setOffen(false)
-    inputRef.current?.blur()
-    onIlan(l)
-  }
-
-  const zeigen = offen && text.trim().length >= 2
+  const zeigen = offen && (leer ? son.length > 0 : true)
+  const knopf = (e: Eintrag, i: number, inhalt: React.ReactNode, key: string) => (
+    <button key={key} type="button" role="option" aria-selected={i === aktivIdx} className={i === aktivIdx ? 'akt' : ''}
+      onMouseDown={(ev) => ev.preventDefault()} onClick={() => waehle(e)}>{inhalt}</button>
+  )
+  const abschnitt = (art: Eintrag['art']) => eintraege.findIndex((x) => x.art === art)
 
   return (
     <div className="kb-search" ref={boxRef} role="search">
@@ -100,15 +134,15 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
         placeholder={platzhalter}
         value={text}
         onChange={(e) => { setText(e.target.value); setOffen(true) }}
-        onFocus={() => setOffen(true)}
+        onFocus={() => { setSon(sonAramalar()); setOffen(true) }}
         onKeyDown={(e) => {
-          const n = treffer?.length || 0
-          if (e.key === 'ArrowDown' && n) { e.preventDefault(); setAktivIdx((i) => (i + 1) % n) }
+          const n = eintraege.length
+          if (e.key === 'ArrowDown' && n) { e.preventDefault(); setOffen(true); setAktivIdx((i) => (i + 1) % n) }
           else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setAktivIdx((i) => (i <= 0 ? n - 1 : i - 1)) }
           else if (e.key === 'Enter') {
             e.preventDefault()
-            if (aktivIdx >= 0 && treffer && treffer[aktivIdx]) waehle(treffer[aktivIdx])
-            else absenden()
+            if (offen && aktivIdx >= 0 && eintraege[aktivIdx]) waehle(eintraege[aktivIdx])
+            else suche(text)
           } else if (e.key === 'Escape' && offen) {
             // Escape nur für die Liste verbrauchen (kein darunterliegendes Fenster schließen)
             e.preventDefault(); e.nativeEvent.stopPropagation(); setOffen(false)
@@ -120,31 +154,58 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
       </button>
       {zeigen && (
         <div className="kb-sugg" role="listbox" aria-label="Arama önerileri">
-          {laedt && !treffer && <div className="leer">Aranıyor…</div>}
-          {treffer && treffer.length === 0 && !laedt && (
-            <div className="leer">Sonuç yok. Başka bir kelime deneyin.</div>
+          {leer && son.length > 0 && (
+            <div className="kb-sugg-h">
+              <span>Son aramalar</span>
+              <button type="button" className="kb-link-sm" onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { sonAramaSil(); setSon([]) }}>Temizle</button>
+            </div>
           )}
-          {treffer?.map((l, i) => (
-            <button
-              key={l.id}
-              type="button"
-              role="option"
-              aria-selected={i === aktivIdx}
-              className={i === aktivIdx ? 'akt' : ''}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => waehle(l)}
-            >
-              <span className="im">
-                {l.image ? <img src={kleinUrl(l.image) || l.image} alt="" loading="lazy" /> : <i className="ti ti-photo" />}
-              </span>
-              <span style={{ minWidth: 0 }}>
-                <b>{l.title}</b>
-                <small>{fiyat(l.price)}{l.location ? ` · ${l.location}` : ''}</small>
-              </span>
-            </button>
-          ))}
-          {treffer && treffer.length > 0 && (
-            <button type="button" className="alle" onMouseDown={(e) => e.preventDefault()} onClick={absenden}>
+          {eintraege.map((e, i) => {
+            if (e.art === 'son') return (
+              <div key={'s' + e.q} className="kb-sugg-son">
+                {knopf(e, i, <><span className="ic"><i className="ti ti-history" aria-hidden="true" /></span><b>{e.q}</b></>, 'sb' + e.q)}
+                <button type="button" className="x" aria-label={`${e.q} aramasını sil`} onMouseDown={(ev) => ev.preventDefault()}
+                  onClick={() => { sonAramaSil(e.q); setSon(sonAramalar()) }}><i className="ti ti-x" /></button>
+              </div>
+            )
+            if (e.art === 'begriff') return knopf(e, i, <><span className="ic"><i className="ti ti-search" aria-hidden="true" /></span><b>{e.q}</b></>, 'b' + e.q)
+            if (e.art === 'inkat') return (
+              <div key={'k' + e.slug}>
+                {i === abschnitt('inkat') && <div className="kb-sugg-h"><span>Kategorilerde ara</span></div>}
+                {knopf(e, i, <><span className="ic"><i className="ti ti-category" aria-hidden="true" /></span>
+                  <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {e.ad}</span></b><small>{e.adet} ilan</small></span></>, 'kb' + e.slug)}
+              </div>
+            )
+            if (e.art === 'kat') return (
+              <div key={'c' + e.slug}>
+                {i === abschnitt('kat') && <div className="kb-sugg-h"><span>Kategoriler</span></div>}
+                {knopf(e, i, <><span className="ic"><i className="ti ti-folder" aria-hidden="true" /></span>
+                  <span style={{ minWidth: 0 }}><b>{e.ad}</b>{e.yol && <small>{e.yol}</small>}</span></>, 'cb' + e.slug)}
+              </div>
+            )
+            const l = e.l
+            return (
+              <div key={'i' + l.id}>
+                {i === abschnitt('ilan') && <div className="kb-sugg-h"><span>İlanlar</span></div>}
+                {knopf(e, i, <>
+                  <span className="im">
+                    {l.image ? <img src={kleinUrl(l.image) || l.image} alt="" loading="lazy" /> : <i className="ti ti-photo" />}
+                  </span>
+                  <span style={{ minWidth: 0 }}>
+                    <b>{l.title}</b>
+                    <small>{fiyat(l.price)}{l.location ? ` · ${l.location}` : ''}</small>
+                  </span>
+                </>, 'ib' + l.id)}
+              </div>
+            )
+          })}
+          {!leer && laedt && !oneri && <div className="leer">Aranıyor…</div>}
+          {!leer && oneri && eintraege.length === 0 && !laedt && (
+            <div className="leer">Öneri yok. Enter ile tüm ilanlarda arayabilirsiniz.</div>
+          )}
+          {!leer && (
+            <button type="button" className="alle" onMouseDown={(e) => e.preventDefault()} onClick={() => suche(text)}>
               “{text.trim()}” için tüm sonuçlar →
             </button>
           )}

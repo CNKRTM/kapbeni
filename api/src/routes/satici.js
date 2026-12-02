@@ -14,7 +14,7 @@ router.get('/:id/profil', async (req, res) => {
     if (!u) return res.status(404).json({ message: 'Bulunamadı' })
 
     const ilanRes = await pool.query(
-      `SELECT COUNT(*)::int AS c FROM ilanlar WHERE user_id = $1 AND ilan_durum = 'aktif'`, [u.id]
+      `SELECT COUNT(*)::int AS c FROM ilanlar WHERE user_id = $1 AND ${require('../lib/oeffentlich').oeffentlichSql('ilanlar')}`, [u.id]
     ).catch(() => ({ rows: [{ c: 0 }] }))
     const degRes = await pool.query(
       `SELECT ROUND(AVG(puan)::numeric, 1) AS ort, COUNT(*)::int AS say FROM degerlendirmeler WHERE degerlendirilen = $1`, [u.id]
@@ -67,7 +67,7 @@ router.get('/:id/ilanlar', async (req, res) => {
       `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, k.ad AS kategori_ad, k.slug AS kategori_slug,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto
        FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-       WHERE i.user_id = $1 AND i.ilan_durum='aktif' ORDER BY i.created_at DESC LIMIT 60`, [u.rows[0].id])
+       WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').oeffentlichSql('i')} ORDER BY i.created_at DESC LIMIT 60`, [u.rows[0].id])
     res.json({ ilanlar: r.rows })
   } catch (err) {
     console.error('[satici/ilanlar]', err.message)

@@ -33,7 +33,8 @@ async function vitaminAktifle(ilanId, paketId, gun, odemeId){
   await query(`INSERT INTO ilan_vitaminler(ilan_id,paket_id,gun_sayisi,bitis,odeme_id) VALUES($1,$2,$3,NOW()+($3||' days')::interval,$4)`,[ilanId,paketId,gun,odemeId||null]);
   const { rows:pk }=await query('SELECT tip FROM vitamin_paketler WHERE id=$1',[paketId]);
   const tier = (pk[0]?.tip==='zirve')?'zirve':'plus';
-  await query('UPDATE ilanlar SET vitamin_tier=$1, one_cikarildi=true, is_one_cikar=true WHERE id=$2',[tier,ilanId]);
+  const { rows: [v] } = await query('UPDATE ilanlar SET vitamin_tier=$1, one_cikarildi=true, is_one_cikar=true WHERE id=$2 RETURNING uuid',[tier,ilanId]);
+  if (v) await require('../lib/meiliSync').syncListing(String(v.uuid));   // Rang „Önerilen“
 }
 
 // Param Webhook

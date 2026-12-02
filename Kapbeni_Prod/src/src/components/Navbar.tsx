@@ -30,6 +30,9 @@ interface Props {
   onBildirimGit?: (link: string) => void
   /** Vorschlag aus der Live-Suche öffnen (#/ilan/<uuid>) */
   onSelectIlan?: (l: Listing) => void
+  /** Suche in einer Kategorie / Kategorie öffnen (Vorschläge der Live-Suche, Stufe B) */
+  onSucheKategori?: (q: string, slug: string) => void
+  onKategori?: (slug: string) => void
 }
 
 export default function Navbar({
@@ -37,7 +40,7 @@ export default function Navbar({
   onOpenSellModal, unreadCount, showFilters, onToggleFilters,
   onProfileClick, user,
   bildirimSayisi = 0, onBildirimDegisti = () => {}, onBildirimGit = () => {},
-  onSelectIlan,
+  onSelectIlan, onSucheKategori, onKategori,
 }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -93,6 +96,8 @@ export default function Navbar({
               onIlan={(l) => onSelectIlan?.(l)}
               onFiltre={onToggleFilters}
               filtreAktiv={showFilters}
+              onSucheKategori={onSucheKategori ? (q, s) => { setMobileMenuOpen(false); onSucheKategori(q, s) } : undefined}
+              onKategori={onKategori ? (s) => { setMobileMenuOpen(false); onKategori(s) } : undefined}
             />
 
             {/* Desktop */}

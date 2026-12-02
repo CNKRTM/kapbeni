@@ -18,7 +18,9 @@ async function fremdesTestinserat(nicht) {
   return rows[0];
 }
 
-test.after(() => pool.end());
+let tcZurueck = null;
+test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
+test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });
 
 test('v1.33.1 Chat: Website-Pfad = API-Route, Nachricht wird gespeichert', async () => {
   const quelle = fs.readFileSync(`${FRONT}/api/index.ts`, 'utf8');
@@ -89,11 +91,12 @@ test('v1.33.3 İlan Onayı: Freigabe nimmt das Inserat sofort in den Suchindex',
   }
 });
 
-test('v1.33.4 Anlegen: Meldung richtet sich nach ilan_durum', () => {
-  const app = fs.readFileSync(`${FRONT}/App.tsx`, 'utf8');
-  assert.match(app, /sonuc\?\.ilan\?\.ilan_durum === 'moderasyonda'/);
-  assert.match(app, /İlanınız incelemeye alındı/);
-  // Verhalten im Browser: api/tests/ui/e2e.js Schritt „toast“
+test('v1.33.4 → Stufe 3: Erfolgsmeldung neutral, kein „incelemeye alındı“', () => {
+  // Plattformregel seit Entwurf A: nirgends „ilan incelenir“ (SellModal zeigt eine neutrale Erfolgsseite)
+  for (const f of ['App.tsx', 'components/SellModal.tsx']) {
+    const src = fs.readFileSync(`${FRONT}/${f}`, 'utf8');
+    assert.doesNotMatch(src, /incelemeye alındı/, f);
+  }
 });
 
 test('v1.33.5 Detail-Nachfrage ?medya=1 zählt keinen Aufruf', async () => {

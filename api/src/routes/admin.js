@@ -73,6 +73,7 @@ router.delete('/ilanlar/:uuid', async (req, res) => {
 router.patch('/ilanlar/:uuid/durum', async (req, res) => {
   try {
     await pool.query(`UPDATE ilanlar SET ilan_durum = $1 WHERE uuid::text = $2`, [req.body.ilan_durum, req.params.uuid])
+    await require('../lib/meiliSync').syncListing(String(req.params.uuid))   // Stufe B: Status → Suchindex
     res.json({ basarili: true })
   } catch (err) { res.status(500).json({ message: 'Hata' }) }
 })

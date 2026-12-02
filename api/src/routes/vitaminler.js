@@ -13,7 +13,7 @@ router.post('/satin-al', authMiddleware, async (req,res)=>{
   if(!pk[0]) return res.status(404).json({hata:'Paket yok'});
   const {rows}=await query(`INSERT INTO ilan_vitaminler(ilan_id,paket_id,bitis)
     VALUES($1,$2,NOW()+ ($3||' days')::interval) RETURNING *`,[il[0].id,paket_id,pk[0].sure_gun]);
-  if(pk[0].tip==='zirve'||pk[0].tip==='one-cikar') await query('UPDATE ilanlar SET one_cikarildi=true WHERE id=$1',[il[0].id]);
+  if(pk[0].tip==='zirve'||pk[0].tip==='one-cikar') { await query('UPDATE ilanlar SET one_cikarildi=true WHERE id=$1',[il[0].id]); await require('../lib/meiliSync').syncListing(String(ilan_uuid)); }
   res.status(201).json({ok:true, vitamin:rows[0], odeme_gerekli:pk[0].fiyat});
 });
 module.exports=router;

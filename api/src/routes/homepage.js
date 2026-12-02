@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { query } = require('../db/pool');
 const FOTO = `(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
-const BASE = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.ilce,i.durum,i.one_cikarildi,i.vitamin_tier,${FOTO} FROM ilanlar i WHERE i.ilan_durum='aktif'`;
+const BASE = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.ilce,i.durum,i.one_cikarildi,i.vitamin_tier,${FOTO} FROM ilanlar i WHERE ${require('../lib/oeffentlich').oeffentlichSql('i')}`;
 router.get('/', async (req,res)=>{
   try{
     const trend=(await query('SELECT * FROM trend_kategoriler WHERE aktif=true ORDER BY sira')).rows;

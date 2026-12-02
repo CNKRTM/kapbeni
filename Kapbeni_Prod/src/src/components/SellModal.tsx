@@ -351,7 +351,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (ilanTipi === 'Günlük Kiralık') return { label: 'Günlük fiyat', u: '₺ / gün', per: '/ gün' }
       return { label: 'Satış fiyatı', u: '₺', per: '' }
     }
-    if (maske === 'kira') {
+    if (kiraArt) {  // auch Kiralık Araçlar unter Araba (fiyat_birimi seit Stufe B)
       const b = wertVon('fiyat_birimi')
       const M: Record<string, [string, string]> = { 'Günlük': ['gün', 'Günlük fiyat'], 'Haftalık': ['hafta', 'Haftalık fiyat'], 'Aylık': ['ay', 'Aylık fiyat'] }
       const m = M[b]
@@ -896,7 +896,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               value={fmtZahl(price)} onChange={(e) => { setPrice(nurZiffern(e.target.value).slice(0, 11)); badWeg('fiyat') }} />
             <u>{preisInfo.u}</u>
           </div>
-          {kiraArt && <div className="iv-hint">Tek bir sabit fiyat{maske === 'kira' ? ' ve birim (günlük, haftalık, aylık)' : ''} girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.</div>}
+          {kiraArt && <div className="iv-hint">Tek bir sabit fiyat{kiraArt ? ' ve birim (günlük, haftalık, aylık)' : ''} girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.</div>}
         </div>
         {preisFelder.filter((t) => t.alan_adi !== 'fiyat_birimi').map(feld)}
       </div>

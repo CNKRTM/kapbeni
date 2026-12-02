@@ -314,6 +314,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     if (!sebep) return res.status(400).json({ hata: 'Askıya alma sebebi zorunludur' });
     if (['silindi', 'silme_bekliyor'].includes(u.durum)) return res.status(409).json({ hata: 'Bu hesap silme sürecinde; askıya alınamaz' });
     await q("UPDATE users SET durum='askida', ban_sebebi=$1 WHERE id=$2", [sebep, u.id]);
+    await require('../api/src/lib/meiliSync').syncNutzer(u.id);   // Stufe B: İlanlar gesperrter Konten aus der Suche
     await auditAdmin('user.askida', req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { sebep } });
     await olayLib.yaz({ userId: u.id, olay: 'hesap_askiya', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { sebep, admin_id: req.admin.id } });
     res.json({ ok: true });
@@ -321,6 +322,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   app.post('/admin/api/musteriler/:no/aktifle', adminAuth, mitKunde(async (req, res, u) => {
     if (!ASKIDA.includes(u.durum)) return res.status(409).json({ hata: 'Hesap askıda değil' });
     await q("UPDATE users SET durum='aktif', ban_sebebi=NULL WHERE id=$1", [u.id]);
+    await require('../api/src/lib/meiliSync').syncNutzer(u.id);
     await auditAdmin('user.aktif', req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { onceki: u.durum, sebep: u.ban_sebebi } });
     await olayLib.yaz({ userId: u.id, olay: 'hesap_aktif', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { admin_id: req.admin.id } });
     res.json({ ok: true });

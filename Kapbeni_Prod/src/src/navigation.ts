@@ -57,7 +57,8 @@ export function navZuHash(s: NavState): string {
   if (s.tab === 'messages' && s.sohbetId) return `#/mesajlar/${encodeURIComponent(s.sohbetId)}`
   if (s.tab === 'dashboard' && s.panelTab) return `#/panel/${encodeURIComponent(s.panelTab)}`
   if (s.tab === 'discover') {
-    if (s.kategori) return `#/kategori/${encodeURIComponent(s.kategori)}`
+    // Stufe B: Suche innerhalb einer Kategorie → #/kategori/<slug>?q=
+    if (s.kategori) return `#/kategori/${encodeURIComponent(s.kategori)}${s.q ? `?q=${encodeURIComponent(s.q)}` : ''}`
     if (s.q) return `#/arama?q=${encodeURIComponent(s.q)}`
   }
   return '#' + (TAB_ZU_PFAD[s.tab] || '/')
@@ -90,7 +91,7 @@ export function hashZuNav(hash: string): NavState | null {
   switch (kopf) {
     case 'ilan':     return rest ? { tab: 'details', ilanId: rest } : { tab: 'home' }
     case 'satici':   return rest ? { tab: 'satici', saticiId: rest } : { tab: 'home' }
-    case 'kategori': return rest ? { tab: 'discover', kategori: rest } : { tab: 'discover' }
+    case 'kategori': return rest ? { tab: 'discover', kategori: rest, q: params.get('q') ? sicherDecode(params.get('q') || '') : null } : { tab: 'discover' }
     case 'arama':    return { tab: 'discover', q: sicherDecode(params.get('q') || '') }
     case 'mesajlar': return { tab: 'messages', sohbetId: rest }
     case 'panel':    return { tab: 'dashboard', panelTab: rest }

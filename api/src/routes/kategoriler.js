@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
     const { rows: cnt } = await query(
       `SELECT kategori_id, COUNT(*)::int AS n
        FROM ilanlar
-       WHERE ilan_durum='aktif' AND kategori_id IS NOT NULL
+       WHERE ${require('../lib/oeffentlich').oeffentlichSql('ilanlar')} AND kategori_id IS NOT NULL
        GROUP BY kategori_id`
     );
     const direkt = new Map(cnt.map(c => [c.kategori_id, c.n]));

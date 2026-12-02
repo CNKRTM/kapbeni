@@ -17,7 +17,8 @@ router.post('/satin-al', authMiddleware, async (req, res) => {
        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
       [ilan[0].id, req.user.id, ilan[0].user_id, ilan[0].fiyat, komisyon, satici_alacak, kargo_son]
     );
-    await query("UPDATE ilanlar SET ilan_durum='askida' WHERE id=$1", [ilan[0].id]);
+    const { rows: [ia] } = await query("UPDATE ilanlar SET ilan_durum='askida' WHERE id=$1 RETURNING uuid", [ilan[0].id]);
+    if (ia) await require('../lib/meiliSync').syncListing(String(ia.uuid));
     await auditLog('islem.baslat', 'api', { userId: req.user.id, hedefTip:'islem', hedefId: rows[0].id });
     res.status(201).json({ islem: rows[0], mesaj: 'Ödeme bekleniyor. İyzico ödeme linki burada olacak.' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
@@ -49,7 +50,8 @@ router.post('/:uuid/onayla', authMiddleware, async (req, res) => {
     await query(
       `UPDATE islemler SET durum='tamamlandi',teslim_tarihi=NOW() WHERE uuid=$1`, [req.params.uuid]
     );
-    await query(`UPDATE ilanlar SET ilan_durum='satildi', toplam_satis=toplam_satis+1 WHERE id=(SELECT ilan_id FROM islemler WHERE uuid=$1)`, [req.params.uuid]);
+    const { rows: [is_] } = await query(`UPDATE ilanlar SET ilan_durum='satildi', toplam_satis=toplam_satis+1 WHERE id=(SELECT ilan_id FROM islemler WHERE uuid=$1) RETURNING uuid`, [req.params.uuid]);
+    if (is_) await require('../lib/meiliSync').syncListing(String(is_.uuid));
     await query('UPDATE users SET toplam_satis=toplam_satis+1 WHERE id=$1', [rows[0].satici_id]);
     await auditLog('islem.tamamlandi', 'api', { userId: req.user.id, hedefTip:'islem', hedefId: rows[0].id });
     res.json({ mesaj: 'Teslim onaylandı. Para satıcıya aktarılıyor.' });

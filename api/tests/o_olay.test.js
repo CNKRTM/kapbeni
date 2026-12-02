@@ -34,7 +34,9 @@ test('Ereignisse aus den Routen', async () => {
   const ids = [];
   try {
     const kayit = async (n) => {
-      const r = await rufe('POST', '/auth/kayit', { body: { email: `olay${n}-${z}@test.kapbeni.com`, phone: '0597' + String(z + n).slice(-7), password: 'Test-1234!', ad: 'Olay Test' } });
+      const r = await rufe('POST', '/auth/kayit', { body: { email: `olay${n}-${z}@test.kapbeni.com`, phone: '0597' + String(z + n).slice(-7), password: 'Test-1234!',
+        // seit UI A Stufe 2 Pflicht: Ad, Soyad, T.C. (Pruefziffer) + Doğum yılı (Stufe B: Test angepasst)
+        ad: 'Olay', soyad: 'Test', tc_no: require('./_hilfe').testTc(z + n), dogum_yili: 1990 } });
       assert.strictEqual(r.status, 201, JSON.stringify(r.body)); ids.push(r.body.user.id);
       await q('UPDATE users SET test_verisi=true WHERE id=$1', [r.body.user.id]);
       return r.body;

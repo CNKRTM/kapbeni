@@ -8,6 +8,8 @@ const { authMiddleware, tcGerekli } = require('../middleware/auth');
 const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
+// Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
+const { oeffentlichSql } = require('../lib/oeffentlich');
 // Zustand (4 Stufen) und Kategorie-Merkmale/Marke — Auftragssammlung M
 const ozellik = require('../lib/ozellik');
 const videoLib = require('../lib/video');
@@ -195,10 +197,11 @@ router.get('/', async (req, res) => {
     const { kategori, kategori_slug, alt_kategori, il, ilce, fiyat_min, fiyat_max, min_fiyat, max_fiyat,
       q, kelime, ilan_tarihi, satici_puani, plus_ilan, videolu, cuzdan_guvende, ucretsiz_kargo,
       elden_al, kuponlu, durum, siralama='varsayilan', sayfa=1, sehir } = req.query;
-    const limit = Math.min(+(req.query.limit||24), 48);
+    // Seitengroesse hoechstens 48; weitere Seiten ueber `sayfa` (Stufe B: kein festes Gesamtlimit mehr)
+    const limit = Math.max(1, Math.min(+(req.query.limit||24) || 24, 48));
     const offset = (Math.max(1,+sayfa)-1)*limit;
     const slug = kategori_slug || kategori;
-    const where = ["i.ilan_durum='aktif'"]; const params=[]; let p=1;
+    const where = [oeffentlichSql('i')]; const params=[]; let p=1;
     if (slug) { where.push(`(k.slug=$${p} OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$${p}) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$${p})))`); params.push(slug); p++; }
     if (alt_kategori){ where.push(`(k.slug=$${p} OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$${p}))`); params.push(alt_kategori); p++; }
     if (il){ where.push(`i.sehir ILIKE $${p}`); params.push('%'+(await ilAd(il))+'%'); p++; }
@@ -239,7 +242,7 @@ router.get('/', async (req, res) => {
     let zirve=[], plus=[];
     if (slug) {
       const stripFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
-        WHERE i.ilan_durum='aktif' AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))`;
+        WHERE ${oeffentlichSql('i')} AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))`;
       const stripSel = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.durum,i.vitamin_tier,(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
       zirve = (await query(`${stripSel} ${stripFrom} AND i.vitamin_tier='zirve' ORDER BY i.created_at DESC LIMIT 20`,[slug])).rows;
       plus  = (await query(`${stripSel} ${stripFrom} AND i.vitamin_tier IN ('plus','zirve') ORDER BY i.created_at DESC LIMIT 10`,[slug])).rows;
@@ -261,7 +264,7 @@ router.get('/kategori-sayilar', async (req,res)=>{
       SELECT alt.id, alt.ad, alt.slug, COUNT(i.id)::int as ilan_sayisi
       FROM kategoriler alt
       LEFT JOIN kategoriler d ON d.ust_id=alt.id
-      LEFT JOIN ilanlar i ON (i.kategori_id=alt.id OR i.kategori_id=d.id) AND i.ilan_durum='aktif'
+      LEFT JOIN ilanlar i ON (i.kategori_id=alt.id OR i.kategori_id=d.id) AND ${oeffentlichSql('i')}
       WHERE alt.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
       GROUP BY alt.id, alt.ad, alt.slug ORDER BY alt.sira`,[slug]);
     res.json(rows);
@@ -316,7 +319,7 @@ router.get('/:uuid', async (req, res) => {
               kc.durum as satici_kyc,
               -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
               (u.tc_no_hash IS NOT NULL) as satici_tc_kayitli,
-              (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND x.ilan_durum='aktif') as satici_aktif_ilan,
+              (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND ${oeffentlichSql('x')}) as satici_aktif_ilan,
               COALESCE(k3.slug, k2.slug, k.slug) as ana_kategori_slug,
               (SELECT string_agg(z.ad, ' › ' ORDER BY z.tiefe DESC) FROM (VALUES (k3.ad,3),(k2.ad,2),(k.ad,1)) z(ad,tiefe) WHERE z.ad IS NOT NULL) as kategori_yolu,
               ('kiralik-araclar' IN (k.slug, COALESCE(k2.slug,''), COALESCE(k3.slug,''))) as kiralik_arac
@@ -389,7 +392,7 @@ router.get('/:uuid/benzer', async (req, res) => {
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-      WHERE i.ilan_durum='aktif' AND i.id <> $1`;
+      WHERE ${oeffentlichSql('i')} AND i.id <> $1`;
     const ORD = `ORDER BY CASE i.vitamin_tier WHEN 'zirve' THEN 2 WHEN 'plus' THEN 1 ELSE 0 END DESC,
         i.created_at DESC LIMIT $%L%`;
 
@@ -800,9 +803,14 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
 });
 // Yeniden yayınla (+30 gün)
 router.put('/:id/yeniden', authMiddleware, async (req, res) => {
-  const { rows } = await query("UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id, req.user.id]);
-  if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı' });
-  res.json({ ok:true });
+  // Stufe B: ungueltige Kennung → 404 statt unbehandeltem Fehler; Suchindex nachziehen
+  if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata:'İlan bulunamadı' });
+  try {
+    const { rows } = await query("UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE id=$1 AND user_id=$2 RETURNING id, uuid",[req.params.id, req.user.id]);
+    if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı' });
+    await meiliSync.syncListing(String(rows[0].uuid));
+    res.json({ ok:true });
+  } catch (e) { console.error('[ilanlar/yeniden]', e.message); res.status(500).json({ hata:'İşlem yapılamadı' }); }
 });
 
 // Kategori-Attribute (dynamische Özellikler) — inkl. Ana-Kategorie-Attribute (Parent-Walk)
@@ -831,14 +839,18 @@ router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
     yeni.setDate(yeni.getDate() + 30);
     await query(`UPDATE ilanlar SET son_gecerlilik=$1, uzatma_sayisi=COALESCE(uzatma_sayisi,0)+1,
        yayin_durum='canli', hatirlama_gonderildi=false WHERE uuid=$2`, [yeni, req.params.uuid]);
+    await meiliSync.syncListing(String(req.params.uuid));
     res.json({ ok: true, son_gecerlilik: yeni, uzatma_sayisi: (ilan.uzatma_sayisi||0)+1 });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // PATCH /admin/:uuid/durum – yayın durumu değiştir
 router.patch('/admin/:uuid/durum', _reqAdmin, async (req, res) => {
-  await query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
-  res.json({ ok: true });
+  try {
+    await query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
+    await meiliSync.syncListing(String(req.params.uuid));   // Ausblenden/Einblenden wirkt sofort in der Suche
+    res.json({ ok: true });
+  } catch (e) { console.error('[ilanlar/admin/durum]', e.message); res.status(400).json({ hata: 'Geçersiz istek' }); }
 });
 
 // GET /admin/all – tüm ilanlar (durum filtreli)

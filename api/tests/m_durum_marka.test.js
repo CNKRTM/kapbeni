@@ -17,7 +17,7 @@ test('GET /ilanlar/ozellikler: Marke erbt auf Unterkategorien, Antika ohne Marke
   const auto = (await api('GET', `/ilanlar/ozellikler/${await katId('araba-araba')}`)).body;
   assert.strictEqual(auto[0].alan_adi, 'marka');
   assert.ok(auto[0].serbest && auto[0].secenekler.includes('Togg') && auto[0].secenekler.at(-1) === 'Diğer');
-  assert.deepStrictEqual(auto.filter((t) => t.zorunlu).map((t) => t.alan_adi).sort(), ['km', 'model', 'yil']);
+  assert.deepStrictEqual(auto.filter((t) => t.zorunlu).map((t) => t.alan_adi).sort(), ['kimden', 'km', 'model', 'vites', 'yakit', 'yil']);
   const teile = (await api('GET', `/ilanlar/ozellikler/${await katId('oto-yedek-parca')}`)).body;
   assert.ok(teile.some((t) => t.alan_adi === 'marka') && !teile.some((t) => t.alan_adi === 'km'), 'Ersatzteile erben KM');
   const beyaz = (await api('GET', `/ilanlar/ozellikler/${await katId('beyaz-esya')}`)).body;
@@ -48,21 +48,21 @@ test('POST/PUT Inserat: Zustand geprueft, Merkmale gespeichert und angezeigt', a
     assert.strictEqual(r.status, 400, 'Pflichtfelder Modell/Yıl/KM fehlen');
     assert.match(r.body.hata, /Zorunlu alan/);
     r = await api('POST', '/ilanlar', { token, form: form({ ...basis, durum: 'yeni_gibi',
-      ozellikler: JSON.stringify({ [id('marka')]: 'togg', [id('model')]: 'T10X', [id('yil')]: '2024', [id('km')]: '12.000' }) }) });
+      ozellikler: JSON.stringify({ [id('marka')]: 'togg', [id('model')]: 'T10X', [id('yil')]: '2024', [id('km')]: '12.000', [id('yakit')]: 'Elektrik', [id('vites')]: 'Otomatik', [id('kimden')]: 'Sahibinden' }) }) });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     uuid = r.body.ilan.uuid;
     assert.strictEqual(r.body.ilan.durum, 'yeni_gibi');
 
     let d = (await api('GET', `/ilanlar/${uuid}`, { token })).body;
     const o = Object.fromEntries(d.ozellikler.map((x) => [x.alan_adi, x.deger]));
-    assert.deepStrictEqual(o, { marka: 'Togg', model: 'T10X', yil: '2024', km: '12000' });
+    assert.deepStrictEqual(o, { marka: 'Togg', model: 'T10X', yil: '2024', km: '12000', yakit: 'Elektrik', vites: 'Otomatik', kimden: 'Sahibinden' });
     assert.strictEqual(d.durum_etiket, 'Yeni gibi');
     assert.match(d.satici_musteri_no, /^KP-/);
 
     // PUT: freie Marke, Zustand aendern
     const f = new FormData();
     f.append('durum', 'az_kullanilmis');
-    f.append('ozellikler', JSON.stringify({ [id('marka')]: 'Eigenbau', [id('model')]: 'X', [id('yil')]: '2020', [id('km')]: '5' }));
+    f.append('ozellikler', JSON.stringify({ [id('marka')]: 'Eigenbau', [id('model')]: 'X', [id('yil')]: '2020', [id('km')]: '5', [id('yakit')]: 'Benzin', [id('vites')]: 'Manuel', [id('kimden')]: 'Sahibinden' }));
     r = await api('PUT', `/ilanlar/${uuid}`, { token, form: f });
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     d = (await api('GET', `/ilanlar/${uuid}`, { token })).body;
@@ -88,4 +88,6 @@ test('POST/PUT Inserat: Zustand geprueft, Merkmale gespeichert und angezeigt', a
   }
 });
 
-test.after(() => pool.end());
+let tcZurueck = null;
+test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
+test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });

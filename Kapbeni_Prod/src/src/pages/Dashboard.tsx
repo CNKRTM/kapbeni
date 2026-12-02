@@ -10,7 +10,7 @@
 import { useState, useEffect, useRef } from 'react'
 import FehlerGrenze, { Inhalt } from '../components/FehlerGrenze'
 import { useAuth } from '../context/AuthContext'
-import { ilanlarApi, ve, ilanZuListing, zamanOnce, type Listing } from '../api'
+import { ilanlarApi, ve, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing } from '../api'
 import ProductCard, { formatFiyat } from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
 import HizliIlanModal from '../components/HizliIlanModal'
@@ -18,6 +18,21 @@ import IlanResim from '../components/IlanResim'
 import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
 import { useGeriKapat } from '../lib/geriTusu'
+
+// Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
+function aramaOzet(a: any): string {
+  const f = a.filtreler || {}
+  const min = f.min ?? a.fiyat_min, max = f.max ?? a.fiyat_max
+  const teile = [
+    a.arama_terimi && a.kategori_ad ? a.kategori_ad : '',
+    [f.il, f.ilce].filter(Boolean).join(' / '),
+    min || max ? `${min ? formatFiyat(Number(min)) : '0'} – ${max ? formatFiyat(Number(max)) : '∞'}` : '',
+    Array.isArray(f.durum) && f.durum.length ? f.durum.map((d: string) => DURUM_ETIKET[d] || d).join(', ') : '',
+    f.videolu ? 'Videolu' : '',
+    ...Object.entries(f.oz || {}).map(([, w]) => (Array.isArray(w) ? w.join(', ') : '')),
+  ].filter(Boolean)
+  return teile.join(' · ') || 'Tüm ilanlar'
+}
 
 type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'sikayetlerim'
 const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'sikayetlerim']
@@ -31,7 +46,8 @@ interface Props {
   onNavigateFavorites?: () => void
   onOpenPaketler?: () => void
   /** Kayıtlı arama erneut ausführen (#/arama?q=) */
-  onAramaAc?: (q: string) => void
+  /** Gespeicherte Suche öffnen (Begriff, Kategorie, alle Filter; Stufe B) */
+  onAramaAc?: (a: { arama_terimi?: string | null; kategori_slug?: string | null; filtreler?: any }) => void
   initialTab?: string
   /** Meldet den Reiterwechsel nach oben — App.tsx braucht ihn fuer die Browser-History. */
   onTabChange?: (tab: string) => void
@@ -382,9 +398,9 @@ export default function Dashboard({
           {aramalar.map((a: any) => (
             <div key={a.id} className="kb-hs-row">
               <span className="ic"><i className="ti ti-search" /></span>
-              <button className="tx" style={{ textAlign: 'left' }} disabled={!a.arama_terimi || !onAramaAc} onClick={() => a.arama_terimi && onAramaAc?.(a.arama_terimi)}>
-                <b>{a.arama_terimi || 'Filtre araması'}</b>
-                <small>{[a.fiyat_min ? `En az ${formatFiyat(Number(a.fiyat_min))}` : '', a.fiyat_max ? `En çok ${formatFiyat(Number(a.fiyat_max))}` : ''].filter(Boolean).join(' · ') || 'Tüm fiyatlar'}</small>
+              <button className="tx" style={{ textAlign: 'left' }} disabled={!onAramaAc} onClick={() => onAramaAc?.(a)}>
+                <b>{a.arama_terimi || a.kategori_ad || 'Filtre araması'}</b>
+                <small>{aramaOzet(a)}</small>
               </button>
               <button className="kb-iconbtn" aria-label="Aramayı sil" onClick={() => aramaSil(a.id)}><i className="ti ti-trash" /></button>
             </div>

@@ -6,6 +6,8 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db/pool'); // { query, pool, auditLog } → pool.query()
 const { authMiddleware } = require('../middleware/auth');
+const { oeffentlichSql } = require('../lib/oeffentlich');
+const meiliSync = require('../lib/meiliSync');
 
 // ── Boosted İlanlar für Homepage ──────────────────────────────────────────
 router.get('/boosted', async (req, res) => {
@@ -13,9 +15,11 @@ router.get('/boosted', async (req, res) => {
     const { rows } = await pool.query(`
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.ilan_numarasi, i.views,
              (u.ad || ' ' || COALESCE(u.soyad,'')) AS satici_ad,
-             (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto
-      FROM ilanlar i JOIN users u ON u.id = i.user_id
-      WHERE i.parked = FALSE AND i.boost_type IS NOT NULL
+             (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
+             i.created_at, i.durum, i.pazarlik, i.has_video, k.ad AS kategori_ad, k.slug AS kategori_slug
+      FROM ilanlar i JOIN users u ON u.id = i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
+      -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
+      WHERE ${oeffentlichSql('i')} AND i.boost_type IS NOT NULL
       ORDER BY RANDOM() LIMIT 20
     `);
     res.json(rows);
@@ -75,7 +79,8 @@ router.patch('/:id/fiyat', authMiddleware, async (req, res) => {
     const eskiFiyat = parseFloat(ilan.fiyat);
     const yeniFiyat = parseFloat(fiyat);
     if (!(yeniFiyat > 0)) return res.status(400).json({ error: 'Geçersiz fiyat' });
-    await pool.query(`UPDATE ilanlar SET fiyat=$1 WHERE id=$2`, [yeniFiyat, ilan_id]);
+    const { rows: [neu] } = await pool.query(`UPDATE ilanlar SET fiyat=$1 WHERE id=$2 RETURNING uuid`, [yeniFiyat, ilan_id]);
+    if (neu) await meiliSync.syncListing(String(neu.uuid));
     require('../lib/olay').kaydet(req, { userId: user_id, olay: 'ilan_duzenle', hedefTip: 'ilan', hedefId: ilan_id,
       detay: { baslik: ilan.baslik, fiyat_eski: eskiFiyat, fiyat_yeni: yeniFiyat } });
     if (yeniFiyat < eskiFiyat) {

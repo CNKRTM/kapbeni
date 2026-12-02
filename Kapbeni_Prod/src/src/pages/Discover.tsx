@@ -1,25 +1,25 @@
-// Discover.tsx — Ergebnisseite im Stil „Entwurf A Pazar“ (UI A Stufe 2, 02.12.2026)
-// Routen #/kesfet, #/kategori/<slug>, #/arama?q= (Routing in App.tsx/navigation.ts).
-// Aufbau: Brotkrumen → Titel + Anzahl → Unterkategorien der aktuellen Ebene als Chips →
-// Werkzeugleiste (Filtre-Knopf am Handy, Sıralama, Raster/Liste) → aktive Filter als Chips → Karten.
-// Filter: Desktop linke Spalte, Handy Bottom-Sheet (eigener History-Eintrag, Zurück schließt).
-// Fachfilter kommen aus den özellikler der gewählten Kategorie (GET /ilanlar/ozellikler/:id):
-// secim → Mehrfachauswahl-Chips, sayi → von–bis. Gefiltert wird im Browser über
-// Listing.ozellik (GET /ilanlar liefert ozellik_degerleri je İlan mit).
-// Bewusst nicht mehr da: Elden/Kargo-Schalter (keine Daten, klang nach Versand über Kap Beni),
-// Satıcı puanı und „Süper İlanlar“-Schalter (wirkten nie).
+// Discover.tsx — Ergebnisseite im Stil „Entwurf A Pazar“ (UI A Stufe 2; Stufe B 02.12.2026: serverseitig)
+// Routen #/kesfet, #/kategori/<slug>[?q=], #/arama?q= (Routing in App.tsx/navigation.ts).
+// Aufbau: Brotkrumen → Titel + Anzahl → Unterkategorien mit Zählern → Werkzeugleiste (Filtre am Handy,
+// Sıralama, Raster/Liste) → aktive Filter als Chips → Karten → „Daha fazla yükle“.
+// Stufe B: Suchen, Filtern, Zählen und Sortieren macht der Server (GET /api/arama, Meilisearch, Rückfall
+// Postgres). Facetten zeigen Zähler (Kategorie, İl/İlçe, Fiyat-Spanne, Durum, özellikler der Kategorie);
+// Zähler einer Gruppe mit aktivem Filter zählen ohne diesen Filter (Mehrfachauswahl wie bei eBay).
+// Kein festes Limit mehr: 24 je Seite, weitere über „Daha fazla yükle“.
 
-import { useState, useMemo, useEffect, useCallback } from 'react'
-import { Listing, ve, DURUM_SECENEKLERI, ilanZuListing } from '../api'
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { Listing, ve, DURUM_SECENEKLERI } from '../api'
+import { aramaYap, oneriGetir, SIRALAMALAR, type AramaFiltre, type AramaSonuc, type AramaAlan, type Siralama } from '../api/arama'
 import ProductCard from '../components/ProductCard'
 import { useKategoriAgac, type Category } from '../data/kategoriAgac'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
-import { tuerkischFalten } from '../data/iller'
 import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
+import { ilanZuListing } from '../api'
 
 interface Props {
-  listings: Listing[]
+  /** Favoriten-Kennungen (Herz-Zustand der Karten) */
+  favIds?: Set<string>
   selectedCategory: string | null
   onSelectCategory: (cat: string | null) => void
   onSelectProduct: (listing: Listing) => void
@@ -27,6 +27,8 @@ interface Props {
   searchTerm: string
   /** Suchbegriff entfernen (Chip „Arama“) — setzt den Zustand in App.tsx zurück */
   onClearSearch?: () => void
+  /** Gespeicherte Suche öffnen: Filter übernehmen (n wechselt je Aufruf) */
+  vorgabe?: { filtreler: AramaFiltre | null; n: number } | null
 }
 
 // ── Kategoriebaum: Pfad zur gewählten Kategorie (Haupt › Gruppe › Unterpunkt) ──
@@ -47,39 +49,13 @@ function pfadVon(kats: Category[], slug: string | null): Pfad {
   return leer
 }
 
-// ── Fachfilter-Definitionen (özellikler) mit Modul-Cache ─────────────────────
-interface OzTanim { id: number; alan_adi: string; etiket: string; tip: 'secim' | 'sayi' | 'metin'; secenekler: string[] }
-const ozCache = new Map<number, Promise<OzTanim[]>>()
-function ozLaden(id: number): Promise<OzTanim[]> {
-  if (!ozCache.has(id)) {
-    ozCache.set(id, ve.get<OzTanim[]>(`/ilanlar/ozellikler/${id}`)
-      .then((d) => (Array.isArray(d) ? d : []))
-      .catch(() => { ozCache.delete(id); return [] }))
-  }
-  return ozCache.get(id)!
-}
-/** Felder mehrerer Kategorien zusammenführen (Hauptkategorie: Felder hängen oft an den Gruppen). */
-function ozVereinen(listen: OzTanim[][]): OzTanim[] {
-  const m = new Map<string, OzTanim>()
-  for (const l of listen) for (const t of l) {
-    if (t.tip === 'metin') continue           // Freitext (Ada no, Parsel …) eignet sich nicht als Filter
-    const da = m.get(t.alan_adi)
-    if (!da) m.set(t.alan_adi, { ...t, secenekler: [...(t.secenekler || [])] })
-    else if (da.tip === 'secim') for (const s of t.secenekler || []) if (!da.secenekler.includes(s)) da.secenekler.push(s)
-  }
-  return [...m.values()]
-}
-
-const SORTLAR = [
-  { v: 'latest', l: 'En yeni' },
-  { v: 'priceAsc', l: 'Fiyat: artan' },
-  { v: 'priceDesc', l: 'Fiyat: azalan' },
-]
-const sayiVon = (v: string) => { const n = Number(String(v).replace(/[.\s]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : NaN }
-const fmt = (v: string) => { const n = sayiVon(v); return Number.isFinite(n) ? n.toLocaleString('tr-TR') : v }
+const LIMIT = 24
+const zahl = (v: string) => { const n = Number(String(v).replace(/\D/g, '')); return v && Number.isFinite(n) ? n : null }
+const fmtN = (n: number) => n.toLocaleString('tr-TR')
+const fmt = (v: string) => { const n = zahl(v); return n != null ? fmtN(n) : v }
 
 export default function Discover({
-  listings, selectedCategory, onSelectCategory, onSelectProduct, onToggleFavorite, searchTerm, onClearSearch,
+  favIds, selectedCategory, onSelectCategory, onSelectProduct, onToggleFavorite, searchTerm, onClearSearch, vorgabe,
 }: Props) {
   const { isLoggedIn } = useAuth()
   const { kategoriler } = useKategoriAgac()
@@ -92,10 +68,9 @@ export default function Discover({
   const [ilce, setIlce] = useState('')
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
-  const [durum, setDurum] = useState('')
-  const [kelime, setKelime] = useState('')
+  const [durum, setDurum] = useState<string[]>([])
   const [videolu, setVideolu] = useState(false)
-  const [sort, setSort] = useState('latest')
+  const [sort, setSort] = useState<Siralama>('onerilen')
   const [ozSecim, setOzSecim] = useState<Record<string, string[]>>({})
   const [ozAralik, setOzAralik] = useState<Record<string, { min: string; max: string }>>({})
   const [geoLoading, setGeoLoading] = useState(false)
@@ -105,17 +80,83 @@ export default function Discover({
   // Fachfilter gehören zur Kategorie: beim Wechsel zurücksetzen
   useEffect(() => { setOzSecim({}); setOzAralik({}) }, [selectedCategory])
 
-  // ── Fachfilter-Definitionen der gewählten Kategorie ───────────
-  const [tanimlar, setTanimlar] = useState<OzTanim[]>([])
+  // Gespeicherte Suche: Filter übernehmen (nach dem Zurücksetzen oben, deshalb hier deklariert)
   useEffect(() => {
-    let aktiv = true
-    const knoten = blatt || gruppe || haupt
-    if (!knoten) { setTanimlar([]); return }
-    // Hauptkategorie: eigene Felder + die der Gruppen (Emlak, Kiralama, Telefon, Araba …)
-    const ids = [knoten.dbId, ...(!gruppe && haupt ? haupt.gruppen.slice(0, 16).map((g) => g.dbId) : [])].filter(Boolean)
-    Promise.all(ids.map(ozLaden)).then((l) => { if (aktiv) setTanimlar(ozVereinen(l)) })
-    return () => { aktiv = false }
-  }, [haupt, gruppe, blatt])
+    if (!vorgabe) return
+    const f = vorgabe.filtreler || {}
+    setIl(f.il || ''); setIlce(f.ilce || '')
+    setMinPrice(f.min != null ? String(f.min) : ''); setMaxPrice(f.max != null ? String(f.max) : '')
+    setDurum(f.durum || []); setVideolu(!!f.videolu); setSort(f.siralama || 'onerilen')
+    setOzSecim(f.oz || {})
+    setOzAralik(Object.fromEntries(Object.entries(f.ozAralik || {}).map(([k, r]) => [k, { min: r.min != null ? String(r.min) : '', max: r.max != null ? String(r.max) : '' }])))
+  }, [vorgabe?.n]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Aktueller Filter als ein Objekt (für die Abfrage und „Aramayı kaydet“)
+  const filtre: AramaFiltre = useMemo(() => ({
+    kategori: selectedCategory, il, ilce, min: zahl(minPrice), max: zahl(maxPrice), durum, videolu, siralama: sort,
+    oz: Object.fromEntries(Object.entries(ozSecim).filter(([, w]) => w.length)),
+    ozAralik: Object.fromEntries(Object.entries(ozAralik).map(([k, r]) => [k, { min: zahl(r.min), max: zahl(r.max) }])
+      .filter(([, r]) => (r as any).min != null || (r as any).max != null)),
+  }), [selectedCategory, il, ilce, minPrice, maxPrice, durum, videolu, sort, ozSecim, ozAralik])
+
+  // ── Abfrage gegen den Server ──────────────────────────────────
+  const [sonuc, setSonuc] = useState<AramaSonuc | null>(null)
+  const [ilanlar, setIlanlar] = useState<Listing[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [laedt, setLaedt] = useState(true)
+  const [mehrLaedt, setMehrLaedt] = useState(false)
+  const [fehler, setFehler] = useState(false)
+  const [alanlar, setAlanlar] = useState<AramaAlan[]>([])
+  const anfrageNr = useRef(0)
+  const geloggt = useRef('')
+  const schluessel = JSON.stringify([searchTerm, filtre])
+
+  useEffect(() => {
+    const nr = ++anfrageNr.current
+    setLaedt(true); setFehler(false)
+    const t = window.setTimeout(() => {
+      // Begriff nur einmal je neuem Suchbegriff protokollieren (nicht bei jedem Filterklick)
+      const log = !!searchTerm.trim() && geloggt.current !== searchTerm.trim()
+      if (log) geloggt.current = searchTerm.trim()
+      aramaYap(searchTerm, filtre, 1, LIMIT, log)
+        .then((d) => {
+          if (nr !== anfrageNr.current) return
+          setSonuc(d); setIlanlar(d.ilanlar); setSayfa(1)
+          if (d.alanlar) setAlanlar(d.alanlar)
+        })
+        .catch(() => { if (nr === anfrageNr.current) { setFehler(true); setIlanlar([]); setSonuc(null) } })
+        .finally(() => { if (nr === anfrageNr.current) setLaedt(false) })
+    }, 220)
+    return () => window.clearTimeout(t)
+  }, [schluessel]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mehrLaden = () => {
+    if (mehrLaedt || !sonuc) return
+    const nr = anfrageNr.current
+    setMehrLaedt(true)
+    aramaYap(searchTerm, filtre, sayfa + 1, LIMIT)
+      .then((d) => {
+        if (nr !== anfrageNr.current) return
+        setIlanlar((alt) => [...alt, ...d.ilanlar.filter((x) => !alt.some((a) => a.id === x.id))])
+        setSayfa(d.sayfa || sayfa + 1)
+      })
+      .catch(() => {})
+      .finally(() => setMehrLaedt(false))
+  }
+
+  const toplam = sonuc?.toplam ?? 0
+  const fc = sonuc?.facetler
+  const mitFav = (l: Listing) => (favIds?.has(l.id) ? { ...l, isFavorite: true } : l)
+
+  // Bei 0 Treffern: passende Kategorien vorschlagen (z. B. „kiralik daire“ → Kiralık Daire)
+  const [katVorschlag, setKatVorschlag] = useState<{ slug: string; ad: string; yol: string }[]>([])
+  useEffect(() => {
+    setKatVorschlag([])
+    if (laedt || toplam > 0 || searchTerm.trim().length < 2) return
+    let ok = true
+    oneriGetir(searchTerm).then((o) => { if (ok) setKatVorschlag(o.kategoriAdlari) }).catch(() => {})
+    return () => { ok = false }
+  }, [laedt, toplam, searchTerm])
 
   // ── Süper/Öne çıkan İlanlar (bezahlte Hervorhebung) ───────────
   const [superIlanlar, setSuperIlanlar] = useState<Listing[]>([])
@@ -143,7 +184,7 @@ export default function Discover({
     )
   }
 
-  // ── Aramayı kaydet (wie bisher: POST /kayitli-aramalar) ───────
+  // ── Aramayı kaydet: alle Filter (POST /kayitli-aramalar, nur angemeldet) ──
   const [kayit, setKayit] = useState<'' | 'laeuft' | 'ok' | 'hata'>('')
   const aramayiKaydet = useCallback(async () => {
     if (!isLoggedIn || kayit === 'laeuft') return
@@ -151,71 +192,25 @@ export default function Discover({
     try {
       const kat = blatt || gruppe || haupt
       await ve.post('/kayitli-aramalar', {
-        arama_terimi: searchTerm || kelime || null,
+        arama_terimi: searchTerm || null,
         kategori_id: kat ? kat.dbId : null,
-        fiyat_min: minPrice ? Number(minPrice) : null,
-        fiyat_max: maxPrice ? Number(maxPrice) : null,
+        fiyat_min: filtre.min ?? null,
+        fiyat_max: filtre.max ?? null,
+        filtreler: filtre,
       })
       setKayit('ok')
     } catch { setKayit('hata') }
     setTimeout(() => setKayit(''), 3000)
-  }, [isLoggedIn, kayit, searchTerm, kelime, minPrice, maxPrice, haupt, gruppe, blatt])
-
-  // ── Filtern (im Browser; die App hält alle aktiven İlanlar, max. 48) ──
-  const filtered = useMemo(() => {
-    let arr = [...listings]
-    if (searchTerm.trim()) {
-      const q = tuerkischFalten(searchTerm)
-      arr = arr.filter((l) => tuerkischFalten(`${l.title} ${l.description} ${l.category}`).includes(q))
-    }
-    if (kelime.trim()) {
-      const k = tuerkischFalten(kelime)
-      arr = arr.filter((l) => tuerkischFalten(`${l.title} ${l.sellerName}`).includes(k))
-    }
-    if (selectedCategory) {
-      // Kategorie samt allen Unterkategorien (Vergleich über den DB-Slug)
-      let erlaubt: Set<string>
-      if (blatt) erlaubt = new Set([blatt.id])
-      else if (gruppe) erlaubt = new Set([gruppe.id, ...gruppe.sub.map((s) => s.id)])
-      else if (haupt) erlaubt = new Set([haupt.id, ...haupt.sub.map((s) => s.id)])
-      else erlaubt = new Set([selectedCategory])
-      arr = arr.filter((l) => erlaubt.has(l.categorySlug || ''))
-    }
-    if (il.trim()) arr = arr.filter((l) => tuerkischFalten(l.location).includes(tuerkischFalten(il)))
-    if (ilce.trim()) arr = arr.filter((l) => tuerkischFalten(l.location).includes(tuerkischFalten(ilce)))
-    if (durum) arr = arr.filter((l) => l.durumKod === durum)
-    if (minPrice) arr = arr.filter((l) => l.price >= parseFloat(minPrice))
-    if (maxPrice) arr = arr.filter((l) => l.price <= parseFloat(maxPrice))
-    if (videolu) arr = arr.filter((l) => l.hasVideo)
-    // Fachfilter: İlanlar ohne Wert für ein aktives Feld fallen heraus
-    for (const [alan, werte] of Object.entries(ozSecim)) {
-      if (!werte.length) continue
-      arr = arr.filter((l) => { const v = l.ozellik?.[alan]; return v != null && werte.includes(String(v)) })
-    }
-    for (const [alan, r] of Object.entries(ozAralik)) {
-      const mn = r.min ? sayiVon(r.min) : NaN, mx = r.max ? sayiVon(r.max) : NaN
-      if (!Number.isFinite(mn) && !Number.isFinite(mx)) continue
-      arr = arr.filter((l) => {
-        const v = sayiVon(l.ozellik?.[alan] ?? '')
-        if (!Number.isFinite(v)) return false
-        return (!Number.isFinite(mn) || v >= mn) && (!Number.isFinite(mx) || v <= mx)
-      })
-    }
-    if (sort === 'priceAsc') arr.sort((a, b) => a.price - b.price)
-    else if (sort === 'priceDesc') arr.sort((a, b) => b.price - a.price)
-    else arr.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    return arr
-  }, [listings, searchTerm, kelime, selectedCategory, haupt, gruppe, blatt, il, ilce, durum, minPrice, maxPrice, videolu, ozSecim, ozAralik, sort])
+  }, [isLoggedIn, kayit, searchTerm, filtre, haupt, gruppe, blatt])
 
   // ── Aktive Filter als entfernbare Chips ───────────────────────
-  const tanimEtiket = (alan: string) => tanimlar.find((t) => t.alan_adi === alan)?.etiket || alan
+  const tanimEtiket = (alan: string) => alanlar.find((t) => t.alan_adi === alan)?.etiket || alan
   const aktive: { k: string; l: string; weg: () => void }[] = []
   if (searchTerm) aktive.push({ k: 'q', l: `“${searchTerm}”`, weg: () => onClearSearch?.() })
   if (il.trim()) aktive.push({ k: 'il', l: il.trim(), weg: () => { setIl(''); setIlce('') } })
   if (ilce) aktive.push({ k: 'ilce', l: ilce, weg: () => setIlce('') })
   if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${maxPrice ? fmt(maxPrice) : '∞'} ₺`, weg: () => { setMinPrice(''); setMaxPrice('') } })
-  if (durum) aktive.push({ k: 'durum', l: DURUM_SECENEKLERI.find((d) => d.kod === durum)?.etiket || durum, weg: () => setDurum('') })
-  if (kelime) aktive.push({ k: 'kelime', l: `Kelime: ${kelime}`, weg: () => setKelime('') })
+  for (const d of durum) aktive.push({ k: 'durum-' + d, l: DURUM_SECENEKLERI.find((x) => x.kod === d)?.etiket || d, weg: () => setDurum((p) => p.filter((x) => x !== d)) })
   if (videolu) aktive.push({ k: 'video', l: 'Videolu', weg: () => setVideolu(false) })
   for (const [alan, werte] of Object.entries(ozSecim)) for (const w of werte)
     aktive.push({ k: `oz-${alan}-${w}`, l: `${tanimEtiket(alan)}: ${w}`, weg: () => setOzSecim((p) => ({ ...p, [alan]: (p[alan] || []).filter((x) => x !== w) })) })
@@ -224,7 +219,7 @@ export default function Discover({
   const filtreSayisi = aktive.filter((a) => a.k !== 'q').length
 
   const filtreTemizle = () => {
-    setIl(''); setIlce(''); setMinPrice(''); setMaxPrice(''); setDurum(''); setKelime(''); setVideolu(false)
+    setIl(''); setIlce(''); setMinPrice(''); setMaxPrice(''); setDurum([]); setVideolu(false)
     setOzSecim({}); setOzAralik({})
   }
 
@@ -233,16 +228,22 @@ export default function Discover({
     return { ...p, [alan]: a.includes(w) ? a.filter((x) => x !== w) : [...a, w] }
   })
 
-  // ── Unterkategorien der aktuellen Ebene ───────────────────────
+  // ── Unterkategorien der aktuellen Ebene (Zähler aus der Suche) ──
   type Chip = { id: string; label: string; adet: number; yeni?: boolean; icon?: string; on?: boolean }
+  const zaehler = (id: string, standard: number) => (fc ? fc.kat[id] || 0 : standard)
   let ebene: Chip[] = []
   let tuemue: { label: string; ziel: string | null } | null = null
-  if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: m.adet, yeni: m.yeni, icon: m.icon }))
-  else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: g.adet })); tuemue = { label: 'Tüm kategoriler', ziel: null } }
-  else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: s.adet })); tuemue = { label: `Tüm ${haupt.label}`, ziel: haupt.id } }
-  else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: s.adet, on: s.id === blatt.id })); tuemue = { label: `Tüm ${gruppe.label}`, ziel: gruppe.id } }
+  if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: zaehler(m.id, m.adet), yeni: m.yeni, icon: m.icon }))
+  else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: zaehler(g.id, g.adet) })); tuemue = { label: 'Tüm kategoriler', ziel: null } }
+  else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: `Tüm ${haupt.label}`, ziel: haupt.id } }
+  else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === blatt.id })); tuemue = { label: `Tüm ${gruppe.label}`, ziel: gruppe.id } }
+  // Bei einer Suche nur Kategorien mit Treffern; sonst nach Zahl, bekannte Reihenfolge bei Gleichstand
+  if (searchTerm || filtreSayisi) ebene = ebene.filter((c) => c.adet > 0 || c.on)
 
   const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? `“${searchTerm}” için sonuçlar` : 'Tüm ilanlar')
+  const sehirListe = fc ? Object.entries(fc.sehir).sort((a, b) => b[1] - a[1]).slice(0, 10) : []
+  const ilceListe = fc && il ? Object.entries(fc.ilce).sort((a, b) => b[1] - a[1]).slice(0, 14) : []
+  const fiyatSpanne = sonuc?.istatistik?.fiyat
 
   // ── Filter-Inhalt (Desktop-Spalte und Handy-Sheet) ────────────
   const filterInhalt = (
@@ -257,58 +258,93 @@ export default function Discover({
           <IlIlceAlanlari ohneLabel il={il} ilce={ilce} onIl={(v) => { setIl(v); if (!v.trim()) setIlce('') }} onIlce={setIlce}
             inputCls="kb-inp" inputStyle={{ paddingRight: 30 }} />
         </div>
+        {!il && sehirListe.length > 1 && (
+          <div className="kb-fchips" style={{ marginTop: 8 }}>
+            {sehirListe.map(([s, n]) => (
+              <button key={s} type="button" className="kb-fchip" onClick={() => { setIl(s); setIlce('') }}>{s} <span className="kb-fn">{n}</span></button>
+            ))}
+          </div>
+        )}
+        {il && ilceListe.length > 0 && (
+          <div className="kb-fchips" style={{ marginTop: 8 }}>
+            {ilceListe.map(([s, n]) => {
+              const on = ilce === s
+              return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setIlce(on ? '' : s)}>{s} <span className="kb-fn">{n}</span></button>
+            })}
+          </div>
+        )}
       </div>
 
       <div className="kb-fg">
         <h4>Fiyat (₺)</h4>
         <div className="kb-row2">
-          <input className="kb-inp" inputMode="numeric" placeholder="En az" aria-label="En az fiyat" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
-          <input className="kb-inp" inputMode="numeric" placeholder="En çok" aria-label="En çok fiyat" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder={fiyatSpanne ? `En az ${fmtN(Math.floor(fiyatSpanne.min))}` : 'En az'} aria-label="En az fiyat" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder={fiyatSpanne ? `En çok ${fmtN(Math.ceil(fiyatSpanne.max))}` : 'En çok'} aria-label="En çok fiyat" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
         </div>
       </div>
 
       <div className="kb-fg">
         <h4>Durum</h4>
         <div className="kb-fchips">
-          {DURUM_SECENEKLERI.map((d) => (
-            <button key={d.kod} type="button" className={`kb-fchip${durum === d.kod ? ' on' : ''}`} aria-pressed={durum === d.kod}
-              onClick={() => setDurum(durum === d.kod ? '' : d.kod)}>{d.etiket}</button>
-          ))}
+          {DURUM_SECENEKLERI.map((d) => {
+            const on = durum.includes(d.kod)
+            const n = fc?.durum[d.kod] || 0
+            if (fc && !n && !on) return null
+            return (
+              <button key={d.kod} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on}
+                onClick={() => setDurum((p) => (on ? p.filter((x) => x !== d.kod) : [...p, d.kod]))}>
+                {d.etiket}{fc && <span className="kb-fn">{n}</span>}
+              </button>
+            )
+          })}
+          {fc && !DURUM_SECENEKLERI.some((d) => fc.durum[d.kod] || durum.includes(d.kod)) && <span className="kb-fleer">Bu sonuçlarda durum bilgisi yok</span>}
         </div>
       </div>
 
-      {tanimlar.map((t) => (
-        <div className="kb-fg" key={t.alan_adi}>
-          <h4>{t.etiket}</h4>
-          {t.tip === 'secim' ? (
-            <div className={`kb-fchips${t.secenekler.length > 12 ? ' lang' : ''}`}>
-              {t.secenekler.map((s) => {
-                const on = (ozSecim[t.alan_adi] || []).includes(s)
-                return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(t.alan_adi, s)}>{s}</button>
-              })}
+      {alanlar.map((t) => {
+        if (t.tip === 'secim') {
+          const z = fc?.oz[t.alan_adi] || {}
+          const secili = ozSecim[t.alan_adi] || []
+          const opts = t.secenekler.filter((s) => (z[s] || 0) > 0 || secili.includes(s))
+          // Werte, die im Bestand vorkommen, aber nicht (mehr) in der Liste stehen (z. B. freie Marke)
+          for (const s of Object.keys(z)) if (!opts.includes(s)) opts.push(s)
+          if (!opts.length) return null
+          return (
+            <div className="kb-fg" key={t.alan_adi}>
+              <h4>{t.etiket}</h4>
+              <div className={`kb-fchips${opts.length > 12 ? ' lang' : ''}`}>
+                {opts.map((s) => {
+                  const on = secili.includes(s)
+                  return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(t.alan_adi, s)}>{s} <span className="kb-fn">{z[s] || 0}</span></button>
+                })}
+              </div>
             </div>
-          ) : (
+          )
+        }
+        const st = sonuc?.istatistik?.oz?.[t.alan_adi]
+        const r = ozAralik[t.alan_adi]
+        if (!st && !(r && (r.min || r.max))) return null
+        return (
+          <div className="kb-fg" key={t.alan_adi}>
+            <h4>{t.etiket}</h4>
             <div className="kb-row2">
               {(['min', 'max'] as const).map((k) => (
-                <input key={k} className="kb-inp" inputMode="numeric" placeholder={k === 'min' ? 'En az' : 'En çok'} aria-label={`${t.etiket} ${k === 'min' ? 'en az' : 'en çok'}`}
-                  value={ozAralik[t.alan_adi]?.[k] || ''}
+                <input key={k} className="kb-inp" inputMode="numeric"
+                  placeholder={st ? `${k === 'min' ? 'En az' : 'En çok'} ${fmtN(k === 'min' ? Math.floor(st.min) : Math.ceil(st.max))}` : (k === 'min' ? 'En az' : 'En çok')}
+                  aria-label={`${t.etiket} ${k === 'min' ? 'en az' : 'en çok'}`}
+                  value={r?.[k] || ''}
                   onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setOzAralik((p) => ({ ...p, [t.alan_adi]: { min: p[t.alan_adi]?.min || '', max: p[t.alan_adi]?.max || '', [k]: v } })) }} />
               ))}
             </div>
-          )}
-        </div>
-      ))}
-
-      <div className="kb-fg">
-        <h4>Kelime</h4>
-        <input className="kb-inp" placeholder="Başlık veya satıcı adı" aria-label="Kelime ile filtrele" value={kelime} onChange={(e) => setKelime(e.target.value)} />
-      </div>
+          </div>
+        )
+      })}
 
       <div className="kb-fg">
         <h4>Diğer</h4>
         <div className="kb-fchips">
           <button type="button" className={`kb-fchip${videolu ? ' on' : ''}`} aria-pressed={videolu} onClick={() => setVideolu(!videolu)}>
-            <i className="ti ti-video" /> Videolu
+            <i className="ti ti-video" /> Videolu{fc && <span className="kb-fn">{fc.videolu}</span>}
           </button>
         </div>
       </div>
@@ -344,7 +380,7 @@ export default function Discover({
 
         <div className="kb-disc-h">
           <h1>{titel} {haupt?.yeni && !gruppe && <span className="kb-yeni">Yeni</span>}</h1>
-          <p>{filtered.length} ilan</p>
+          <p>{laedt && !sonuc ? 'Yükleniyor…' : `${fmtN(toplam)} ilan`}{searchTerm && (haupt) ? ` · “${searchTerm}”` : ''}</p>
         </div>
 
         {/* Unterkategorien der aktuellen Ebene */}
@@ -375,8 +411,8 @@ export default function Discover({
           <div className="kb-tool-r">
             <label className="kb-selw">
               <span className="kb-sr">Sıralama</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sıralama">
-                {SORTLAR.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+              <select value={sort} onChange={(e) => setSort(e.target.value as Siralama)} aria-label="Sıralama">
+                {SIRALAMALAR.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
               </select>
               <i className="ti ti-chevron-down" />
             </label>
@@ -399,29 +435,56 @@ export default function Discover({
           </div>
         )}
 
+        {sonuc?.gevsek && (
+          <p className="kb-disc-not"><i className="ti ti-info-circle" /> Tüm kelimeleri içeren ilan bulunamadı, benzer sonuçlar gösteriliyor.</p>
+        )}
+
         {/* Süper İlanlar (bezahlte Hervorhebung) */}
         {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
           <div className="kb-disc-sup">
             <div className="kb-disc-st"><span className="kb-eyebrow">Süper ilanlar</span></div>
             <div className="kb-hscroll kb-sup-row">
               {superIlanlar.map((l) => (
-                <ProductCard key={l.id} listing={l} isGridView super onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
+                <ProductCard key={l.id} listing={mitFav(l)} isGridView super onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
               ))}
             </div>
           </div>
         )}
 
-        {filtered.length > 0 ? (
-          <div className={`kb-grid kb-disc-grid${isGridView ? '' : ' list'}`}>
-            {filtered.map((l) => (
-              <ProductCard key={l.id} listing={l} isGridView={isGridView} onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
-            ))}
-          </div>
+        {ilanlar.length > 0 ? (
+          <>
+            <div className={`kb-grid kb-disc-grid${isGridView ? '' : ' list'}`} style={laedt ? { opacity: 0.55, transition: 'opacity .2s' } : undefined} aria-busy={laedt}>
+              {ilanlar.map((l) => (
+                <ProductCard key={l.id} listing={mitFav(l)} isGridView={isGridView} onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
+              ))}
+            </div>
+            <div className="kb-mehr">
+              <small>{fmtN(ilanlar.length)} / {fmtN(toplam)} ilan gösteriliyor</small>
+              {ilanlar.length < toplam && (
+                <button type="button" className="kb-btn kb-btn-ghost" onClick={mehrLaden} disabled={mehrLaedt}>
+                  {mehrLaedt ? 'Yükleniyor…' : 'Daha fazla yükle'}
+                </button>
+              )}
+            </div>
+          </>
+        ) : laedt ? (
+          <div className="kb-bos">İlanlar yükleniyor…</div>
+        ) : fehler ? (
+          <div className="kb-bos">Arama şu anda yapılamadı. Lütfen biraz sonra tekrar deneyin.</div>
         ) : (
           <div className="kb-bos kb-disc-bos">
             <span className="kb-bos-ic"><i className="ti ti-search-off" /></span>
-            <h3>Bu filtrelerle ilan bulunamadı</h3>
-            <p>Filtreleri azaltmayı ya da üst kategoriye geçmeyi dene.{isLoggedIn ? ' Aramayı kaydedersen yeni ilanları panelinden takip edebilirsin.' : ''}</p>
+            <h3>{searchTerm ? `“${searchTerm}” için ilan bulunamadı` : 'Bu filtrelerle ilan bulunamadı'}</h3>
+            <p>{searchTerm ? 'Yazımı kontrol et, daha genel bir kelime dene ya da filtreleri azalt.' : 'Filtreleri azaltmayı ya da üst kategoriye geçmeyi dene.'}{isLoggedIn ? ' Aramayı kaydedersen yeni ilanları panelinden takip edebilirsin.' : ''}</p>
+            {katVorschlag.length > 0 && (
+              <div className="kb-bos-row">
+                {katVorschlag.map((k) => (
+                  <button key={k.slug} type="button" className="kb-chip" onClick={() => { onClearSearch?.(); onSelectCategory(k.slug) }}>
+                    <i className="ti ti-folder" /> {k.ad}{k.yol && <span className="kb-sub-n">{k.yol}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="kb-bos-row">
               {filtreSayisi > 0 && <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={filtreTemizle}>Filtreleri temizle</button>}
               {(haupt || searchTerm) && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { onSelectCategory(gruppe ? haupt!.id : null); if (!gruppe) onClearSearch?.() }}>{gruppe ? `Tüm ${haupt!.label}` : 'Tüm ilanlar'}</button>}
@@ -441,7 +504,7 @@ export default function Discover({
             {filterInhalt}
             <div className="kb-fsheet-f">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={filtreTemizle}>Temizle</button>
-              <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{filtered.length} ilanı göster</button>
+              <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{laedt ? 'Yükleniyor…' : `${fmtN(toplam)} ilanı göster`}</button>
             </div>
           </div>
         </div>

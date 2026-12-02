@@ -70,6 +70,8 @@ export default function App() {
   const [dashboardTab, setDashboardTab] = useState<string | undefined>(initialNav?.panelTab ?? undefined)
   const [searchTerm, setSearchTerm] = useState(initialNav?.q ?? '')
   const [selectedCategory, setSelectedCategory] = useState<string | null>(initialNav?.kategori ?? null)
+  // Gespeicherte Suche aus dem Panel: Filter an die Ergebnisseite (n wechselt je Aufruf)
+  const [aramaVorgabe, setAramaVorgabe] = useState<{ filtreler: any; n: number } | null>(null)
   const [showSellModal, setShowSellModal] = useState(false)
   // Bearbeiten benutzt dieselbe Maske; gesetzte Vorgabe = Bearbeiten-Modus.
   const [bearbeiteVorgabe, setBearbeiteVorgabe] = useState<IlanVorgabe | null>(null)
@@ -114,7 +116,8 @@ export default function App() {
   }, [])
 
   const fetchListings = () => {
-    // Bis zu 48 İlanlar (Grenze der API); Startseite und Keşfet filtern daraus.
+    // Die 48 neuesten İlanlar nur noch für Hero und schnelles Öffnen bekannter İlanlar.
+    // Startseite (Süper/Taze) und Ergebnisseite laden selbst seitenweise über /api/arama (Stufe B).
     // Favoriten-Markierung bleibt beim Nachladen erhalten.
     ilanlarApi
       .getAll({ limit: '48' })
@@ -186,7 +189,7 @@ export default function App() {
     saticiId: activeTab === 'satici' ? sellerProfileId : null,
     panelTab: activeTab === 'dashboard' ? (dashboardTab ?? null) : null,
     sohbetId: activeTab === 'messages' ? selectedChatId : null,
-    q: activeTab === 'discover' && !selectedCategory ? (searchTerm || null) : null,
+    q: activeTab === 'discover' ? (searchTerm || null) : null,
     ek: ekRoute,
   }
   const vonPopstate = useRef(false)
@@ -723,6 +726,8 @@ export default function App() {
         onBildirimDegisti={bildirimOzet.yenile}
         onBildirimGit={bildirimGit}
         onSelectIlan={selectProduct}
+        onSucheKategori={(q, slug) => { setSearchTerm(q); setSelectedCategory(slug); setActiveTab('discover'); window.scrollTo({ top: 0 }) }}
+        onKategori={kategoriSec}
       />
 
       {/* Kategorie-Leiste (Entwurf A) auf Startseite und Keşfet */}
@@ -742,6 +747,7 @@ export default function App() {
             >
               <Anasayfa
                 listings={listings}
+                favIds={favIds}
                 onSelectProduct={selectProduct}
                 onToggleFavorite={toggleFavorite}
                 onOpenSell={openSell}
@@ -761,7 +767,8 @@ export default function App() {
               exit={{ opacity: 0 }}
             >
               <Discover
-                listings={listings}
+                favIds={favIds}
+                vorgabe={aramaVorgabe}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
                 onSelectProduct={selectProduct}
@@ -855,7 +862,7 @@ export default function App() {
                 onNavigateSettings={() => { setAyarBereich(null); setActiveTab('ayarlar') }}
                 onNavigateFavorites={() => setActiveTab('favorites')}
                 onOpenPaketler={() => setShowPackages(true)}
-                onAramaAc={(q) => { setSelectedCategory(null); setSearchTerm(q); setActiveTab('discover'); window.scrollTo({ top: 0 }) }}
+                onAramaAc={(a) => { setSelectedCategory(a.kategori_slug || a.filtreler?.kategori || null); setSearchTerm(a.arama_terimi || ''); setAramaVorgabe((v) => ({ filtreler: a.filtreler || null, n: (v?.n || 0) + 1 })); setActiveTab('discover'); window.scrollTo({ top: 0 }) }}
                 initialTab={dashboardTab}
                 onTabChange={setDashboardTab}
                 onEditListing={oeffneBearbeiten}

@@ -61,4 +61,24 @@ async function adminGiris() {
   return r.body.token;
 }
 
-module.exports = { api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };
+/** Pruefziffer-gueltige Test-T.C. (beginnt mit 9, Rest aus dem Seed). Nur fuer lokale Tests der
+ *  Registrierung (wird nur gehasht, geht an keinen fremden Dienst). Stufe B, 07. */
+function testTc(seed) {
+  const d = ('9' + String(Math.abs(Math.floor(Number(seed) || Date.now()))).padStart(8, '0').slice(-8)).split('').map(Number);
+  const d10 = ((((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10) + 10) % 10;
+  d.push(d10); d.push(d.reduce((x, y) => x + y, 0) % 10);
+  return d.join('');
+}
+
+/**
+ * Seit Stufe 3 braucht İlan-Anlegen eine hinterlegte T.C. (tcGerekli). Testkonto ohne T.C.
+ * bekommt einen Platzhalter-Hash (kein T.C.-Klartext, keine NVI); die Rückgabe stellt den
+ * vorigen Zustand wieder her. Nur für test_verisi-Konten, nie für id=1.
+ */
+async function tcSicher(userId) {
+  if (Number(userId) === 1) throw new Error('id=1 wird nicht angefasst.');
+  const r = await pool.query("UPDATE users SET tc_no_hash='test-platzhalter-'||id, tc_maske='*********00' WHERE id=$1 AND test_verisi AND tc_no_hash IS NULL RETURNING id", [userId]);
+  return async () => { if (r.rowCount) await pool.query("UPDATE users SET tc_no_hash=NULL, tc_maske=NULL WHERE id=$1 AND tc_no_hash='test-platzhalter-'||id", [userId]); };
+}
+
+module.exports = { tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };

@@ -193,4 +193,6 @@ test('Video: Job → 720p H.264/AAC/faststart + WebP-Poster; kaputte Datei → h
   }
 });
 
-test.after(() => pool.end());
+let tcZurueck = null;
+test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
+test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });

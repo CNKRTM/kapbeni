@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const d = require('../src/lib/dogrula');
-const { api, tokenFuer, q, pool, TESTKONTO } = require('./_hilfe');
+const { api, tokenFuer, q, pool, TESTKONTO, testTc } = require('./_hilfe');
 
 test('telefonNormalize: Beispiele aus Auftragssammlung F', () => {
   for (const roh of ['5319414803', '05319414803', '905319414803', '+90 531 941 48 03', '0090 531 941 48 03', '(0531) 941-48-03'])
@@ -62,16 +62,16 @@ test('API: Registrierung (bireysel + kurumsal) speichert E.164, lehnt falsche VK
     let r = await api('POST', '/auth/kayit', { body: { email: mail1, phone: '12', password: 'Test-1234!', ad: 'Test' } });
     assert.strictEqual(r.status, 400);
 
-    r = await api('POST', '/auth/kayit', { body: { email: mail1, phone: tel1, password: 'Test-1234!', ad: 'Test Kişi' } });
+    r = await api('POST', '/auth/kayit', { body: { email: mail1, phone: tel1, password: 'Test-1234!', ad: 'Test', soyad: 'Kişi', tc_no: testTc(zeit), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     const u = (await q('SELECT phone FROM users WHERE email=$1', [mail1])).rows[0];
     assert.strictEqual(u.phone, '+90' + tel1.slice(1));
 
     r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
-      firma_adi: 'Test Ltd', vkn: '1111111111', yetkili_kisi: 'Ayşe Test' } });
+      firma_adi: 'Test Ltd', vkn: '1111111111', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 400);
     r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
-      firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test' } });
+      firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     const k = (await q('SELECT hesap_tipi, vkn, vergi_dairesi, ad, soyad FROM users WHERE email=$1', [mail2])).rows[0];
     assert.deepStrictEqual([k.hesap_tipi, k.vkn, k.vergi_dairesi, k.soyad], ['kurumsal', '1111111114', 'Kadıköy', 'Test']);

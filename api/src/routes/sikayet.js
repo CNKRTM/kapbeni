@@ -20,6 +20,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const ilan = result.rows[0];
     if (ilan && ilan.sikayet_sayisi >= 3) {
       await pool.query("UPDATE ilanlar SET yayin_durum='askida' WHERE uuid=$1", [ilan_uuid]);
+      await require('../lib/meiliSync').syncListing(String(ilan_uuid));   // Stufe B: gesperrt → aus der Suche
       const satici = await pool.query('SELECT email, ad FROM users WHERE id=$1', [ilan.user_id]);
       if (satici.rows[0]) {
         await sendMail({ to: satici.rows[0].email, subject: 'İlanınız Askıya Alındı – Kap Beni',

@@ -343,12 +343,14 @@ app.get('/admin/api/users', adminAuth, async (req, res) => {
 app.post('/admin/api/users/:id/ban', adminAuth, async (req, res) => {
   const { sebep } = req.body;
   await db.query("UPDATE users SET durum='banlı', ban_sebebi=$1 WHERE id=$2", [sebep, req.params.id]);
+  await require('../api/src/lib/meiliSync').syncNutzer(+req.params.id);   // Stufe B: İlanlar des Gesperrten aus der Suche
   await auditAdmin('user.ban', req.admin.id, { hedefTip:'user', hedefId:+req.params.id, detay:{sebep} });
   res.json({ mesaj: 'Kullanıcı banlandı' });
 });
 
 app.post('/admin/api/users/:id/aktifle', adminAuth, async (req, res) => {
   await db.query("UPDATE users SET durum='aktif', ban_sebebi=NULL WHERE id=$1", [req.params.id]);
+  await require('../api/src/lib/meiliSync').syncNutzer(+req.params.id);
   await auditAdmin('user.aktifle', req.admin.id, { hedefTip:'user', hedefId:+req.params.id });
   res.json({ mesaj: 'Kullanıcı aktifleştirildi' });
 });
@@ -649,7 +651,7 @@ app.get('/admin/api/kullanicilar/:id/girisler', adminAuth, async (req,res)=>{
 app.get('/admin/api/kullanicilar/:id/ilanlar', adminAuth, async (req,res)=>{
   res.json((await db.query('SELECT id,uuid,baslik,fiyat,ilan_durum,created_at FROM ilanlar WHERE user_id=$1 ORDER BY id DESC',[req.params.id])).rows);
 });
-const setDurum=(durum)=>async(req,res)=>{ await db.query('UPDATE users SET durum=$1 WHERE id=$2',[durum,req.params.id]); await auditAdmin('user.'+durum,req.admin.id,{hedefTip:'user',hedefId:+req.params.id}); res.json({ok:true}); };
+const setDurum=(durum)=>async(req,res)=>{ await db.query('UPDATE users SET durum=$1 WHERE id=$2',[durum,req.params.id]); await require('../api/src/lib/meiliSync').syncNutzer(+req.params.id); await auditAdmin('user.'+durum,req.admin.id,{hedefTip:'user',hedefId:+req.params.id}); res.json({ok:true}); };
 app.put('/admin/api/kullanicilar/:id/parkla', adminAuth, setDurum('parked'));
 app.put('/admin/api/kullanicilar/:id/askiya-al', adminAuth, setDurum('askida'));
 app.put('/admin/api/kullanicilar/:id/banla', adminAuth, setDurum('banli'));
@@ -749,6 +751,7 @@ app.get('/admin/api/ilanlar-yayin', adminAuth, async (req, res) => {
 app.patch('/admin/api/ilanlar-yayin/:uuid/durum', adminAuth, async (req, res) => {
   try {
     await db.query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
+    await require('../api/src/lib/meiliSync').syncListing(String(req.params.uuid));   // Stufe B: Ausblenden → Suche
     await auditAdmin('ilan.yayin_durum', req.admin.id, { hedefTip:'ilan', detay:{uuid:req.params.uuid, durum:req.body.durum} });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ hata: e.message }); }

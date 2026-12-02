@@ -3,16 +3,18 @@
 //   1. Hero-Slider            GET /api/slider                     (components/kb/KbHero)
 //   2. Laufband               feste Aussagen ohne Zahlen
 //   3. Trend Kategoriler      /api/kategoriler, nur mit Foto      (Tap öffnet den Gezgin)
-//   4. Süper İlanlar          GET /api/ilanlar/boosted            (Quelle wie früher OneCikanSliders)
-//   5. Taze ilanlar           Liste aus App.tsx (/api/ilanlar), neueste zuerst,
-//                             Filter-Chips mit echten Slugs, Kılavuz/Liste
+//   4. Süper İlanlar          GET /api/ilanlar/boosted; solange weniger als 8 hervorgehoben sind,
+//                             mit den neuesten online İlanlar aufgefüllt (nur echte tragen „Süper“)
+//   5. Taze ilanlar           GET /api/arama (En yeni), seitenweise mit „Daha fazla yükle“,
+//                             Chips = Hauptkategorien mit Zählern aus der Suche + Sıfır (Stufe B)
 //   6. Nasıl çalışır?         4 Schritte                          (components/kb/NasilCalisirAkis)
 //   7. Tüm kategoriler        Kacheln mit Icon, Name, ersten 3 Gruppen → Gezgin
 //   8. App-Block              Handy-Animation + Original-Badges   (components/kb/UygulamaBlok)
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState } from 'react'
 import { ve, ilanZuListing, type Listing } from '../api'
-import { useKategoriAgac, hauptKategorie, KATEGORI_FOTO } from '../data/kategoriAgac'
+import { aramaYap, type AramaFiltre } from '../api/arama'
+import { useKategoriAgac, KATEGORI_FOTO } from '../data/kategoriAgac'
 import ProductCard from '../components/ProductCard'
 import KbHero from '../components/kb/KbHero'
 import KatIcon, { YeniEtiket } from '../components/kb/KatIcon'
@@ -20,7 +22,9 @@ import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
 
 interface Props {
+  /** Die neuesten İlanlar aus App.tsx (Hero, Favoriten-Zustand) */
   listings: Listing[]
+  favIds?: Set<string>
   onSelectProduct: (l: Listing) => void
   onToggleFavorite: (id: string, e: React.MouseEvent) => void
   onOpenSell: () => void
@@ -40,39 +44,77 @@ const LAUFBAND: [string, string][] = [
   ['ti-map-pin', 'Türkiye’nin her yerinden ilanlar'],
 ]
 
-export default function Anasayfa({ listings, onSelectProduct, onToggleFavorite, onOpenSell, onGezgin, onKategori, onKesfet, onPaketler }: Props) {
+export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct, onToggleFavorite, onOpenSell, onGezgin, onKategori, onKesfet, onPaketler }: Props) {
   const { kategoriler } = useKategoriAgac()
   const [boosted, setBoosted] = useState<Listing[] | null>(null)
   const [filtre, setFiltre] = useState<string>('all')
   const [raster, setRaster] = useState(true)
   const [filtreZaehler, setFiltreZaehler] = useState(0)
 
-  // Süper/Öne çıkan: dieselbe Quelle wie früher (OneCikanSliders), ohne Auffüllen mit normalen İlanlar
+  // Süper/Öne çıkan: bezahlte Hervorhebung zuerst; fehlen Plätze, die neuesten online İlanlar dahinter
+  const SUPER_PLAETZE = 8
   useEffect(() => {
+    let ok = true
     ve.get<any[]>('/ilanlar/boosted')
-      .then((d) => setBoosted((Array.isArray(d) ? d : []).map((x) => ({ ...ilanZuListing(x), _super: x.boost_type === 'buyuk_ilan' || x.boost_type === 'super' } as Listing & { _super?: boolean }))))
-      .catch(() => setBoosted([]))
+      .then(async (d) => {
+        const echte = (Array.isArray(d) ? d : []).map((x) => ({ ...ilanZuListing(x), _super: true } as Listing & { _super?: boolean }))
+        let liste = echte
+        if (echte.length < SUPER_PLAETZE) {
+          try {
+            const neu = await aramaYap('', { siralama: 'en-yeni' }, 1, SUPER_PLAETZE + echte.length)
+            const ids = new Set(echte.map((l) => l.id))
+            liste = [...echte, ...neu.ilanlar.filter((l) => !ids.has(l.id))].slice(0, SUPER_PLAETZE)
+          } catch { /* nur die echten */ }
+        }
+        if (ok) setBoosted(liste)
+      })
+      .catch(() => { if (ok) setBoosted([]) })
+    return () => { ok = false }
   }, [])
 
-  const favIds = useMemo(() => new Set(listings.filter((l) => l.isFavorite).map((l) => l.id)), [listings])
+  const favIds = useMemo(() => favIdsProp || new Set(listings.filter((l) => l.isFavorite).map((l) => l.id)), [favIdsProp, listings])
   const mitFav = (l: Listing) => (favIds.has(l.id) ? { ...l, isFavorite: true } : l)
 
-  // Taze ilanlar: neueste zuerst
-  const taze = useMemo(
-    () => [...listings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
-    [listings],
-  )
-  const hauptVon = (l: Listing) => hauptKategorie(kategoriler, l.categorySlug)?.id || null
-  // Filter-Chips nur für Hauptkategorien, die gerade İlanlar haben (echte Slugs)
-  const chipKats = useMemo(() => {
-    const vorhanden = new Set(taze.map(hauptVon).filter(Boolean) as string[])
-    return kategoriler.filter((k) => vorhanden.has(k.id))
+  // Taze ilanlar: serverseitig, neueste zuerst, 12 je Seite
+  const TAZE_LIMIT = 12
+  const [taze, setTaze] = useState<Listing[]>([])
+  const [tazeToplam, setTazeToplam] = useState(0)
+  const [tazeSayfa, setTazeSayfa] = useState(1)
+  const [tazeLaedt, setTazeLaedt] = useState(true)
+  const [anaKatZahl, setAnaKatZahl] = useState<Record<string, number>>({})
+  const [sifirZahl, setSifirZahl] = useState(0)
+  const tazeFiltre = (f: string): AramaFiltre => ({
+    siralama: 'en-yeni',
+    ...(f === 'sifir' ? { durum: ['sifir'] } : f !== 'all' ? { kategori: f } : {}),
+  })
+  useEffect(() => {
+    let ok = true
+    setTazeLaedt(true)
+    aramaYap('', tazeFiltre(filtre), 1, TAZE_LIMIT)
+      .then((d) => {
+        if (!ok) return
+        setTaze(d.ilanlar); setTazeToplam(d.toplam); setTazeSayfa(1)
+        // Chip-Zähler aus der ungefilterten Abfrage (beim ersten Laden „Tümü“)
+        if (filtre === 'all') { setAnaKatZahl(d.facetler?.ana_kat || {}); setSifirZahl(d.facetler?.durum?.sifir || 0) }
+      })
+      .catch(() => { if (ok) { setTaze([]); setTazeToplam(0) } })
+      .finally(() => { if (ok) setTazeLaedt(false) })
+    return () => { ok = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taze, kategoriler])
-  const hatSifir = taze.some((l) => l.durumKod === 'sifir')
-  const gefiltert = taze.filter((l) =>
-    filtre === 'all' ? true : filtre === 'sifir' ? l.durumKod === 'sifir' : hauptVon(l) === filtre,
-  ).slice(0, 12)
+  }, [filtre])
+  const [tazeMehr, setTazeMehr] = useState(false)
+  const tazeMehrLaden = () => {
+    if (tazeMehr) return
+    setTazeMehr(true)
+    aramaYap('', tazeFiltre(filtre), tazeSayfa + 1, TAZE_LIMIT)
+      .then((d) => { setTaze((alt) => [...alt, ...d.ilanlar.filter((x) => !alt.some((a) => a.id === x.id))]); setTazeSayfa(d.sayfa || tazeSayfa + 1) })
+      .catch(() => {})
+      .finally(() => setTazeMehr(false))
+  }
+  // Filter-Chips nur für Hauptkategorien, die gerade İlanlar haben (echte Slugs, Zähler vom Server)
+  const chipKats = kategoriler.filter((k) => (anaKatZahl[k.id] || 0) > 0)
+  const hatSifir = sifirZahl > 0
+  const gefiltert = taze
 
   const setzeFiltre = (f: string) => { setFiltre(f); setFiltreZaehler((n) => n + 1) }
   const trend = kategoriler.filter((k) => KATEGORI_FOTO[k.id])
@@ -82,7 +124,7 @@ export default function Anasayfa({ listings, onSelectProduct, onToggleFavorite, 
     <div className="kb-anim pb-6">
       <section className="kb-hero kb-wrap">
         <KbHero
-          listings={taze}
+          listings={listings}
           onKategori={onKategori}
           onIlanVer={onOpenSell}
           onIlan={onSelectProduct}
@@ -155,14 +197,14 @@ export default function Anasayfa({ listings, onSelectProduct, onToggleFavorite, 
             </button>
           </div>
         </div>
-        {taze.length > 0 && (
+        {(chipKats.length > 0 || hatSifir) && (
           <div className="kb-hscroll" style={{ marginBottom: 10 }}>
             <button type="button" className={`kb-chip${filtre === 'all' ? ' on' : ''}`} onClick={() => setzeFiltre('all')}>Tümü</button>
             {hatSifir && (
-              <button type="button" className={`kb-chip${filtre === 'sifir' ? ' on' : ''}`} onClick={() => setzeFiltre('sifir')}>✦ Sıfır</button>
+              <button type="button" className={`kb-chip${filtre === 'sifir' ? ' on' : ''}`} onClick={() => setzeFiltre('sifir')}>✦ Sıfır <span className="kb-sub-n">{sifirZahl}</span></button>
             )}
             {chipKats.map((k) => (
-              <button type="button" key={k.id} className={`kb-chip${filtre === k.id ? ' on' : ''}`} onClick={() => setzeFiltre(k.id)}>{k.label}</button>
+              <button type="button" key={k.id} className={`kb-chip${filtre === k.id ? ' on' : ''}`} onClick={() => setzeFiltre(k.id)}>{k.label} <span className="kb-sub-n">{anaKatZahl[k.id]}</span></button>
             ))}
           </div>
         )}
@@ -171,7 +213,7 @@ export default function Anasayfa({ listings, onSelectProduct, onToggleFavorite, 
             {gefiltert.map((l) => (
               <ProductCard
                 key={`${l.id}-${filtreZaehler}`}
-                listing={l}
+                listing={mitFav(l)}
                 isGridView={raster}
                 className="enter"
                 onSelect={() => onSelectProduct(l)}
@@ -180,12 +222,18 @@ export default function Anasayfa({ listings, onSelectProduct, onToggleFavorite, 
             ))}
           </div>
         ) : (
-          <div className="kb-bos">{listings.length ? 'Bu filtrede ilan yok.' : 'İlanlar yükleniyor…'}</div>
+          <div className="kb-bos">{tazeLaedt ? 'İlanlar yükleniyor…' : 'Bu filtrede ilan yok.'}</div>
         )}
-        {taze.length > 12 && (
-          <div style={{ textAlign: 'center', marginTop: 18 }}>
-            <button type="button" className="kb-btn kb-btn-ghost" onClick={() => (filtre !== 'all' && filtre !== 'sifir' ? onKategori(filtre) : onKesfet())}>
-              Tüm ilanları gör →
+        {taze.length > 0 && (
+          <div className="kb-mehr">
+            <small>{taze.length.toLocaleString('tr-TR')} / {tazeToplam.toLocaleString('tr-TR')} ilan</small>
+            {taze.length < tazeToplam && (
+              <button type="button" className="kb-btn kb-btn-ghost" onClick={tazeMehrLaden} disabled={tazeMehr}>
+                {tazeMehr ? 'Yükleniyor…' : 'Daha fazla yükle'}
+              </button>
+            )}
+            <button type="button" className="kb-link" onClick={() => (filtre !== 'all' && filtre !== 'sifir' ? onKategori(filtre) : onKesfet())}>
+              Tüm ilanlar ve filtreler →
             </button>
           </div>
         )}

@@ -15,6 +15,8 @@ async function meili(method, path, body) {
     method,
     headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    // Stufe B: nicht ewig warten — die Suche faellt dann auf Postgres zurueck
+    signal: AbortSignal.timeout(4000),
   })
   if (res.status >= 400) {
     const t = await res.text().catch(() => '')
@@ -27,6 +29,8 @@ const ilanlarIndex = {
   addDocuments: (docs) => meili('POST', '/indexes/ilanlar/documents?primaryKey=uuid', docs),
   deleteDocument: (uuid) => meili('DELETE', `/indexes/ilanlar/documents/${encodeURIComponent(uuid)}`),
   search: (q, opts = {}) => meili('POST', '/indexes/ilanlar/search', { q, ...opts }),
+  // Mehrere Abfragen in einem Aufruf (Facetten-Zaehler je Filtergruppe, Stufe B)
+  multiSearch: (queries) => meili('POST', '/multi-search', { queries: queries.map((x) => ({ indexUid: 'ilanlar', ...x })) }),
 }
 
 module.exports = { meili, ilanlarIndex }

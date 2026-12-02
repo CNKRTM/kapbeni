@@ -9,7 +9,7 @@ test('Kontoloeschung End-to-End', async () => {
   const mail = `silme-${zeit}@test.kapbeni.com`, pw = 'Test-1234!';
   let uid = null;
   try {
-    const k = await api('POST', '/auth/kayit', { body: { email: mail, phone: '0596' + String(zeit).slice(-7), password: pw, ad: 'Silme Test' } });
+    const k = await api('POST', '/auth/kayit', { body: { email: mail, phone: '0596' + String(zeit).slice(-7), password: pw, ad: 'Silme', soyad: 'Test', tc_no: require('./_hilfe').testTc(zeit + 2), dogum_yili: 1990 } });
     assert.strictEqual(k.status, 201, JSON.stringify(k.body));
     uid = k.body.user.id;
     await q('UPDATE users SET test_verisi=true WHERE id=$1', [uid]);
@@ -42,7 +42,7 @@ test('Kontoloeschung End-to-End', async () => {
 
     // 4) Frist abgelaufen -> Cron-Lauf anonymisiert
     await q("UPDATE users SET silinme_istegi = NOW() - interval '31 days' WHERE id=$1", [uid]);
-    const lauf = await require('../src/lib/hesapSilme').fristAbgelaufenLauf();
+    const lauf = await require('../src/lib/hesapSilme').fristAbgelaufenLauf({ nurIds: [uid] });
     assert.ok(lauf.anonimlestirildi >= 1);
     u = (await q('SELECT * FROM users WHERE id=$1', [uid])).rows[0];
     assert.strictEqual(u.durum, 'silindi'); assert.ok(u.silindi_at);

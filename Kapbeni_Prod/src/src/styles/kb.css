@@ -727,3 +727,20 @@ html{overflow-x:clip}
 .kb-adim>div{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:18px;min-width:0}
 .kb-adim .no{font-size:12px;font-weight:800;color:var(--red);letter-spacing:.1em}
 .kb-adim h3{font-size:16px;font-weight:800;color:var(--ink);margin:8px 0 4px}.kb-adim p{font-size:13.5px;color:var(--ink2);margin:0;line-height:1.5}
+
+/* ── Stufe B (02.12.2026): Live-Suche, Facetten-Zähler, „Daha fazla yükle“ — nur Tokens ── */
+.kb-sugg-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 4px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.kb-sugg .kb-sugg-h button{width:auto;padding:2px 6px;min-height:0;text-transform:none;letter-spacing:0}
+.kb-sugg-son{display:flex;align-items:center;gap:2px}
+.kb-sugg-son>button:first-child{flex:1;min-width:0}
+.kb-sugg .kb-sugg-son .x{width:36px;height:36px;flex:none;justify-content:center;padding:0;color:var(--mute)}
+.kb-sugg .kb-sugg-son .x:hover{color:var(--ink)}
+.kb-sugg .ic{width:32px;height:32px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--bg);color:var(--ink2)}
+.kb-sugg button.akt .ic,.kb-sugg button:hover .ic{background:#fff}
+.kb-sugg-in{font-weight:600;color:var(--mute)}
+.kb-fn{font-size:11.5px;font-weight:700;color:var(--mute)}.kb-fchip.on .kb-fn{color:rgba(255,255,255,.75)}
+.kb-fleer{font-size:13px;color:var(--mute)}
+.kb-mehr{display:flex;flex-direction:column;align-items:center;gap:10px;margin:22px 0 6px;text-align:center}
+.kb-mehr small{color:var(--mute);font-size:13px}
+.kb-disc-not{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--redsoft);color:var(--ink2);font-size:13.5px}
+.kb-disc-not i{color:var(--red2)}
