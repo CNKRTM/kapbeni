@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.40.1 — 2026-12-02
+
+UI A Stufe 4: Panel/Ayarlar ohne Anmeldung ohne 401
+
 ## 1.40.0 — 2026-12-02
 
 UI A Stufe 4: Konto-Seiten, Mesajlar, Favoriler, Ayarlar, Satıcı, Textbereinigung

@@ -137,6 +137,8 @@ export default function Dashboard({
   })
 
   useEffect(() => {
+    // Ohne Anmeldung nichts laden (vorher 4× 401 bei #/panel ohne Token)
+    if (!user) return
     const key = tab === 'tekliflerim' ? `tekliflerim:${teklifRol}` : tab
     if (loaded.has(key)) return
     setLoading(true); setHata(null)
@@ -178,7 +180,8 @@ export default function Dashboard({
     }
     p.finally(done)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, loaded, teklifRol])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, loaded, teklifRol, !!user])
 
   const teklifStatus = async (id: number | string, status: 'kabul' | 'reddedildi') => {
     try {
@@ -428,6 +431,13 @@ export default function Dashboard({
       )
     }
   }
+
+  if (!user) return (
+    <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
+      <i className="ti ti-user-circle" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
+      <p>Hesabınızı görmek için giriş yapın.</p>
+    </div>
+  )
 
   return (
     <div className="kb-hs">

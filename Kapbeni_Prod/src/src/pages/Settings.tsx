@@ -114,15 +114,18 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     })
   }
 
+  // Ohne Anmeldung nichts laden (vorher 401 bei #/ayarlar ohne Token)
   useEffect(() => {
-    if (user) applyUser(user)
+    if (!user) return
+    applyUser(user)
     ;(async () => {
       try {
         const data = await ve.get('/ayarlar')
         if (data) applyUser(data)
       } catch {}
     })()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!user])
 
   useEffect(() => {
     if (section === 'adresler') loadAddresses()
@@ -661,6 +664,13 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         return null
     }
   }
+
+  if (!user) return (
+    <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
+      <i className="ti ti-settings" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
+      <p>Ayarlarınızı görmek için giriş yapın.</p>
+    </div>
+  )
 
   return (
     <div className="pb-[env(safe-area-inset-bottom)]">
