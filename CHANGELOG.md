@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.52.0 — 2026-12-02
+
+Stufe G2: Kurumsal = Kayıtlı satıcı (Pflichtangaben, Verlauf, Künye, Güven rozeti, Admin Kurumsal kontrol)
+
 ## 1.51.0 — 2026-12-02
 
 Stufe G1: Değerlendirmeler alıcı↔satıcı (Hesabım, profil, kart yıldızları, Admin)

@@ -46,7 +46,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   // ── LISTE (serverseitig: Suche, Filter, Sortierung, Seiten) ──────────────
   const LISTE_BASIS = `
     SELECT u.id, u.musteri_no, u.ad, u.soyad, u.email, u.phone, u.hesap_tipi, u.firma_adi, u.vkn, u.cinsiyet, u.durum, u.ban_sebebi,
-           u.test_verisi, u.created_at, u.silinme_istegi, u.silindi_at, u.kurumsal_onaylandi, u.sehir, u.ilce,
+           u.test_verisi, u.created_at, u.silinme_istegi, u.silindi_at, u.kurumsal_onaylandi, u.kayitli_satici, u.sehir, u.ilce,
            GREATEST((SELECT max(created_at) FROM ilanlar WHERE user_id=u.id), (SELECT max(ilan_created_at) FROM ilan_arsiv WHERE user_id=u.id)) AS son_ilan,
            (SELECT count(*) FROM ilanlar WHERE user_id=u.id)::int AS ilan_sayisi,
            COALESCE((SELECT max(created_at) FROM musteri_olaylari WHERE user_id=u.id AND olay='giris'),

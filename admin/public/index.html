@@ -740,7 +740,7 @@ const SIDEBAR=[
     {id:'musteriler',icon:'👥',label:'Müşteriler',modul:'musteriler',children:[
       {id:'bireysel',icon:'🙋',label:'Bireysel',modul:'musteriler'},
       {id:'kurumsal',icon:'🏢',label:'Kurumsal',modul:'musteriler'},
-      {id:'kurumsalonay',icon:'✅',label:'Kurumsal Onay',sayac:'kurumsalonay',modul:'musteriler'},
+      {id:'kurumsalonay',icon:'✅',label:'Kayıtlı Satıcılar',modul:'musteriler',yeni:'2026-12-02'},
       {id:'kimlik',icon:'🆔',label:'Kimlik (T.C.)',modul:'kimlik'},
       {id:'kyc',icon:'🪪',label:'Eski KYC (kapalı)',sayac:'kyc',modul:'kimlik'},
     ]},
@@ -901,7 +901,7 @@ async function sbBauLaden(){
 let _sbTimer=null;
 
 const PAGE_TITLES={
-  dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kurumsal Onay',
+  dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kayıtlı Satıcılar (Kurumsal kontrol)',
   riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
@@ -1151,7 +1151,7 @@ async function vMusteriler(sabitTip){
   el('m-tbody').innerHTML=rows.length?rows.map(u=>`<tr class="m-row" data-no="${escH(u.musteri_no)}" onclick="location.hash='#/musteri/'+encodeURIComponent(this.dataset.no)">
       <td>${noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi)}</td>
       <td><div style="font-weight:700;color:#1a2e4a">${escH(kAd(u))} ${u.test_verisi?'<span class="kp-test">TEST</span>':''}</div><div style="font-size:12px;color:#64748b">${escH(u.email||'')}${u.hesap_tipi==='kurumsal'&&u.vkn?' · VKN '+escH(u.vkn):''}</div></td>
-      <td>${u.hesap_tipi==='kurumsal'?`<span class="badge amber">Kurumsal</span>${u.kurumsal_onaylandi?'':' <span class="badge gray" title="Kurumsal onay bekliyor">onay bekliyor</span>'}`:'<span class="badge gray">Bireysel</span>'}</td>
+      <td>${u.hesap_tipi==='kurumsal'?`<span class="badge amber">Kurumsal</span>${u.kayitli_satici?' <span class="badge green">Kayıtlı satıcı</span>':' <span class="badge gray" title="Zorunlu kurumsal bilgiler eksik">bilgiler eksik</span>'}`:'<span class="badge gray">Bireysel</span>'}</td>
       <td><div style="display:flex;gap:4px;flex-wrap:wrap">${u.hesap_durum==='silindi'?'':aktifRozet(u.aktif_28)} ${hesapRozet(u)}</div></td>
       <td style="white-space:nowrap;font-size:12.5px">${u.son_giris?fmtDateTime(u.son_giris):'—'}</td>
       <td style="white-space:nowrap;font-size:12.5px">${u.son_ilan?once(u.son_ilan):'—'}</td>
@@ -1926,35 +1926,58 @@ async function kycAksiyon(id,aksiyon){
 // ═══════════════════════════════════════════════
 // KURUMSAL ONAY
 // ═══════════════════════════════════════════════
+// Stufe G2: Kurumsal = „Kayıtlı satıcı“. Nur Formatprüfung (Prüfziffern/Längen) und Vollständigkeit –
+// keine Freigabe, keine Behördenabfrage, keine Vorabprüfung von İlanlar. Abzeichen setzt die API selbst.
+const KK_DURUM={ok:['green','✓'],eksik:['red','eksik'],hatali:['red','hatalı'],yok:['gray','—']};
 async function vKurumsalOnay(){
+  const {q}=aktuelleRoute();
+  const f={durum:q.get('durum')||'',ara:q.get('ara')||'',test:q.get('test')||''};
   Vloading();
-  const d=await api('/kurumsal-bekleyenler').catch(()=>[]);
-  if(!(d||[]).length){V(`<div class="card"><div class="card-body" style="text-align:center;padding:48px;color:#94a3b8">🎉 Onay bekleyen kurumsal hesap yok</div></div>`);return;}
-  V(`<div style="display:flex;flex-direction:column;gap:12px">
-    ${(d||[]).map(u=>`<div class="card"><div class="card-body">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
-        <div>
-          <p style="font-weight:800;color:#1a2e4a;font-size:15px;margin-bottom:4px">${noRozet(u.musteri_no,u.cinsiyet,'kurumsal')} ${escH(u.firma_adi||'—')}</p>
-          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#64748b;margin-bottom:6px">
-            <span>VKN: <strong>${u.vkn||'—'}</strong></span>
-            <span>MERSİS: <strong>${escH(u.mersis_no||'—')}</strong></span>
-            <span>Vergi dairesi: <strong>${escH(u.vergi_dairesi||'—')}</strong></span>
-          </div>
-          <p style="font-size:13px;color:#64748b">${[u.ad,u.soyad].filter(Boolean).join(' ')||'—'} · ${u.email||''}</p>
-          ${u.ticari_adres?`<p style="font-size:12.5px;color:#94a3b8;margin-top:4px">📍 ${u.ticari_adres}</p>`:''}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
-          <button class="btn btn-success btn-sm" onclick="kurumsalAksiyon(${u.id},true)">✅ Onayla</button>
-          <button class="btn btn-danger btn-sm" onclick="kurumsalAksiyon(${u.id},false)">❌ Reddet</button>
-        </div>
+  const qs=new URLSearchParams(Object.entries(f).filter(([,v])=>v)).toString();
+  const d=await api('/kurumsal-kontrol'+(qs?'?'+qs:'')).catch(()=>({kullanicilar:[],ozet:{},etiketler:{}}));
+  const oz=d.ozet||{}, et=d.etiketler||{};
+  const sel=(k,opts)=>`<select onchange="kkFiltre('${k}',this.value)" style="width:auto">${opts.map(([v,l])=>`<option value="${v}"${f[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  const alanlar=['firma_adi','isletme_turu','vergi_dairesi','vkn','mersis_no','ticaret_sicil_no','oda_adi','ticari_adres','isletme_telefon','isletme_eposta','kep_adresi','yetkili_kisi'];
+  const kart=u=>`<div class="card"><div class="card-body">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <p style="font-weight:800;color:#1a2e4a;font-size:15px;margin-bottom:4px">${noRozet(u.musteri_no,u.cinsiyet,'kurumsal')} ${escH(u.firma_adi||'—')} ${u.test_verisi?'<span class="kp-test">TEST</span>':''}</p>
+        <p style="font-size:12.5px;color:#64748b">${escH(u.tur_etiket)} · ${escH(u.email||'')} · kayıt ${new Date(u.created_at).toLocaleDateString('tr-TR')}${u.son_degisiklik?' · son değişiklik '+new Date(u.son_degisiklik).toLocaleString('tr-TR'):''}</p>
       </div>
-    </div></div>`).join('')}
-  </div>`);
+      <div style="text-align:right">${u.kayitli_satici?`<span class="badge green">✓ Kayıtlı satıcı</span><div style="font-size:11.5px;color:#64748b;margin-top:3px">${u.kayitli_satici_at?new Date(u.kayitli_satici_at).toLocaleDateString('tr-TR'):''}</div>`:'<span class="badge amber">Bilgiler eksik</span>'}
+        <div style="margin-top:6px"><button class="btn btn-secondary btn-sm" onclick="kkGecmis(${u.id},'${escH(String(u.firma_adi||'').replace(/'/g,''))}')">Değişiklik geçmişi</button></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px;margin-top:10px;font-size:12.5px">
+      ${alanlar.map(a=>{const k=u.kontrol[a]||'yok',[c,t]=KK_DURUM[k];const w=a==='isletme_turu'?u.tur_etiket:u[a];return `<div style="border-bottom:1px solid #f1f5f9;padding:3px 0"><span style="color:#64748b">${escH(et[a]||a)}</span><br><b style="color:#1a2e4a;overflow-wrap:anywhere">${escH(w||'—')}</b> <span class="badge ${c}" style="font-size:10.5px">${t}</span></div>`;}).join('')}
+      <div style="border-bottom:1px solid #f1f5f9;padding:3px 0"><span style="color:#64748b">Yetkili T.C.</span><br><b>${u.kontrol.tc==='ok'?(u.tc_dogrulama_durumu==='dogrulandi'?'doğrulandı':'girildi (kontrol hanesi)'):'—'}</b> <span class="badge ${KK_DURUM[u.kontrol.tc][0]}" style="font-size:10.5px">${KK_DURUM[u.kontrol.tc][1]}</span></div>
+    </div>
+    ${u.eksikler.length?`<p style="font-size:12.5px;color:#b91c1c;margin-top:8px">Eksik / hatalı: ${u.eksikler.map(e=>escH(e.etiket)).join(', ')}</p>`:''}
+  </div></div>`;
+  V(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px">
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Kurumsal hesap</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.toplam??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Kayıtlı satıcı</p><p style="font-size:22px;font-weight:800;color:#15803d">${oz.kayitli??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Bilgiler eksik</p><p style="font-size:22px;font-weight:800;color:#b45309">${oz.eksik??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Biçim hatalı</p><p style="font-size:22px;font-weight:800;color:#b91c1c">${oz.hatali??0}</p></div>
+    </div>
+    <div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${sel('durum',[['','Tümü'],['kayitli','Kayıtlı satıcı'],['eksik','Bilgiler eksik'],['hatali','Biçim hatalı']])}
+      ${sel('test',[['','Test verisi: hepsi'],['0','Test hariç'],['1','Yalnız test']])}
+      <input value="${escH(f.ara)}" placeholder="Ara: unvan, müşteri no, VKN, e-posta" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')kkFiltre('ara',this.value)">
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">„Kayıtlı satıcı“ rozeti zorunlu bilgiler eksiksiz ve biçimce geçerli olduğunda otomatik verilir. Burada yalnızca biçim (kontrol haneleri, uzunluk) gösterilir; GİB/MERSİS/oda kaydıyla eşleştirme yapılmaz, ilanlar ön incelemeden geçmez.</p>
+    </div></div>
+    <div style="display:flex;flex-direction:column;gap:12px">${(d.kullanicilar||[]).map(kart).join('')||'<div class="card"><div class="card-body" style="text-align:center;padding:40px;color:#94a3b8">Kayıt bulunamadı</div></div>'}</div>`);
 }
-async function kurumsalAksiyon(id,onay){
-  await api('/kurumsal-onayla/'+id,{method:'PATCH',body:JSON.stringify({onay})});
-  showToast(onay?'Kurumsal hesap onaylandı ✓':'Kurumsal hesap reddedildi');
-  vKurumsalOnay();
+function kkFiltre(k,v){ const {q}=aktuelleRoute(); if(v) q.set(k,v); else q.delete(k); const s=q.toString(); location.hash='#/kurumsalonay'+(s?'?'+s:''); }
+async function kkGecmis(id,ad){
+  const l=await api('/kurumsal-kontrol/'+id+'/gecmis').catch(()=>[]);
+  const d=document.createElement('div'); d.className='modal-backdrop';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:720px"><p class="section-title" style="margin-bottom:10px">Değişiklik geçmişi · ${escH(ad)}</p>
+    <div style="max-height:60vh;overflow:auto"><table><thead><tr><th>Zaman</th><th>Alan</th><th>Eski</th><th>Yeni</th><th>Kim</th></tr></thead><tbody>
+    ${(l||[]).map(g=>`<tr><td style="white-space:nowrap;font-size:12px">${new Date(g.created_at).toLocaleString('tr-TR')}</td><td style="font-size:12.5px">${escH(g.etiket)}</td><td style="font-size:12.5px;color:#64748b;overflow-wrap:anywhere">${escH(g.eski??'—')}</td><td style="font-size:12.5px;overflow-wrap:anywhere">${escH(g.yeni??'—')}</td><td style="font-size:12px">${escH(g.degistiren)}${g.ip?'<br><span style="color:#94a3b8">'+escH(g.ip)+'</span>':''}</td></tr>`).join('')||'<tr><td colspan="5" style="color:#94a3b8;text-align:center">Kayıt yok</td></tr>'}
+    </tbody></table></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-secondary" onclick="this.closest('.modal-backdrop').remove()">Kapat</button></div></div>`;
+  d.addEventListener('click',e=>{ if(e.target===d) d.remove(); });
+  document.body.appendChild(d);
 }
 
 // ═══════════════════════════════════════════════

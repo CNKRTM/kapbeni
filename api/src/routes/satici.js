@@ -44,6 +44,11 @@ router.get('/:id/profil', async (req, res) => {
       tc_dogrulandi: u.tc_dogrulama_durumu === 'dogrulandi',
       tc_durumu: ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) ? u.tc_dogrulama_durumu : 'yok',
       gsm_onaylandi: !!u.phone_verified,
+      // G2: Abzeichen „Kayıtlı satıcı“ (vollständige Pflichtangaben) + öffentliche Künye (nur Kurumsal)
+      kayitli_satici: u.hesap_tipi === 'kurumsal' && !!u.kayitli_satici,
+      kunye: require('../lib/kurumsal').kunye(u),
+      // G3: „Yeni üye“ in den ersten 30 Tagen
+      yeni_uye: !!u.created_at && (Date.now() - new Date(u.created_at).getTime()) < 30 * 86400000,
       ilan_sayisi: Number(ilanRes.rows[0]?.c) || 0,
       // Altfelder = Bewertungen als Verkäufer (Karten/Profil), dazu getrennt je Rolle
       degerlendirme_ortalama: puanOzet.satici.ort,

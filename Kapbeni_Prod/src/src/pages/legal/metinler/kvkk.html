@@ -44,7 +44,7 @@
 <li><strong>T.C. kimlik doğrulama verisi:</strong> T.C. kimlik numarasının gizli anahtarlı geri döndürülemez özeti (HMAC), maskelenmiş hâli (son iki hane), doğrulama durumu, yöntemi ve zamanı ile doğum yılı (ayrıntı Bölüm 4).</li>
 <li><strong>İletişim:</strong> e-posta adresi, cep telefonu numarası (verildiyse).</li>
 <li><strong>Üyelik ve hesap:</strong> kullanıcı adı, şifrenin geri döndürülemez özeti, üyelik türü (bireysel/kurumsal), üyelik tarihi, profil fotoğrafı (yüklendiyse), tercihler, Google ile giriş kullanıldığında Google hesabının kimlik numarası ve e-posta adresi.</li>
-<li><strong>Kurumsal üye bilgileri:</strong> işletme unvanı, vergi dairesi ve numarası, adres, yetkili bilgileri (tüzel kişiye ait bilgiler kişisel veri değildir; şahıs işletmelerinde kişisel veri sayılabilir).</li>
+<li><strong>Kurumsal üye bilgileri:</strong> işletme türü, ticaret unvanı veya ad soyad, vergi dairesi ve vergi kimlik numarası (şahıs işletmelerinde T.C. kimlik numarası), MERSİS numarası, ticaret veya esnaf sicil numarası ve kayıtlı olunan oda, açık adres, işletme telefonu ve e-postası, KEP adresi, yetkili kişinin adı soyadı ile bu bilgilerde yapılan değişikliklerin geçmişi (tarih, eski/yeni değer, IP adresi). Tüzel kişiye ait bilgiler kişisel veri değildir; şahıs işletmelerinde kişisel veri sayılabilir.</li>
 <li><strong>İlan verileri:</strong> ilan başlığı, açıklama, fiyat, fotoğraf ve videolar, kategori özellikleri, il/ilçe bilgisi.</li>
 <li><strong>Konum:</strong> “Konumu kullan” özelliği kullanıldığında cihazdan alınan koordinattan türetilen il/ilçe bilgisi. Koordinat kalıcı olarak saklanmaz.</li>
 <li><strong>İletişim içerikleri:</strong> Mesajlar, teklifler, şikâyet ve destek talepleri.</li>
@@ -116,6 +116,8 @@
 <h2 id="ilanlar-mesajlar">10. İlanlar, Mesajlar ve Diğer Üyelerle Paylaşılan Bilgiler</h2>
 <ul>
 <li>İlanlar herkese açıktır. İlanla birlikte kullanıcı adınız (veya kurumsal unvan), il/ilçe, üyelik tarihi ve T.C. kimlik durumu (“bilgi girildi · doğrulama bekliyor” veya “doğrulandı”) gösterilir. T.C. kimlik numaranız, e-posta adresiniz ve telefon numaranız siz paylaşmadıkça gösterilmez.</li>
+<li>Kurumsal üyelerin ticari bilgileri (unvan, işletme türü, vergi dairesi, vergi numarası, MERSİS ve sicil numarası, oda, açık adres, işletme telefonu ve e-postası, KEP adresi, yetkili adı) satıcı profilinde “Satıcı bilgileri” başlığı altında herkese açık gösterilir; şahıs işletmelerinde vergi numarası olarak kullanılan T.C. kimlik numarası maskelenir. Bu bilgiler yalnızca biçim olarak kontrol edilir; resmî kayıtlarla eşleştirilmez.</li>
+<li>Değerlendirmeler (puan, yorum, yanıt) herkese açıktır ve değerlendirenin kısaltılmış adıyla gösterilir.</li>
 <li>Mesajlar yalnızca yazışmanın taraflarınca görülür. Şirket personeli mesajları yalnızca şikâyet, hak ihlali bildirimi, dolandırıcılık şüphesi veya yasal yükümlülük hâlinde ve yetkilendirilmiş kişilerle sınırlı olarak görüntüleyebilir.</li>
 <li>İlanlar, Platform içi arama motorunda dizinlenir; herkese açık ilan sayfaları internet arama motorlarınca da dizinlenebilir.</li>
 </ul>
@@ -125,6 +127,8 @@
 <ul>
 <li>Hesap ve ilan verileri: üyelik süresince; hesap kapatıldıktan sonra olası uyuşmazlıklar için genel zamanaşımı süreleriyle sınırlı olarak.</li>
 <li>T.C. doğrulama kaydı (HMAC özeti, maske, durum): üyelik süresince ve sonrasında {{saklamaTc}}.</li>
+<li>Kurumsal üye bilgileri: üyelik süresince. Hesap kapatıldığında iletişim bilgileri (adres, işletme telefonu ve e-postası, KEP, yetkili adı) silinir; bu bilgilerde yapılan değişikliklerin geçmişi, olası uyuşmazlıklar ve yasal yükümlülükler için hesap kapanışından itibaren en fazla 10 yıl saklanır ve sonra silinir.</li>
+<li>Değerlendirmeler ve değerlendirme şikâyetleri: üyelik süresince; hesap kapatıldığında değerlendirme, kişiyle ilişkilendirilmeden (anonim) kalabilir.</li>
 <li>Trafik ve erişim kayıtları: 5651 sayılı Kanun ve ilgili yönetmelikte öngörülen süre.</li>
 <li>Ücretli hizmetlere ait muhasebe ve fatura kayıtları: vergi ve ticaret mevzuatında öngörülen süre.</li>
 <li>Mesajlar: yazışmanın tarafları sildiğinde veya hesap kapandığında, şikâyet ya da yasal süreç devam etmiyorsa {{saklamaMesaj}} içinde.</li>

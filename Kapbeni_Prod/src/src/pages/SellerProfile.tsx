@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react'
 import { saticiApi, ilanZuListing, type Listing } from '../api'
 import ProductCard from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
+import GuvenRozeti from '../components/kb/GuvenRozeti'
 import { PuanRoller, Yildizlar, puanText } from '../components/kb/Puan'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { useAuth } from '../context/AuthContext'
@@ -70,9 +71,8 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
             {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}>{profil.ad}</div>}
             <div className="tags">
               {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> Kurumsal</span>}
-              {profil.tc_dogrulandi === true
-                ? <span className="kb-hs-tag ok"><i className="ti ti-id" /> T.C. kimlik doğrulandı</span>
-                : profil.tc_durumu === 'bekliyor' && <span className="kb-hs-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmadı."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi · doğrulama bekliyor</span>}
+              <GuvenRozeti kayitliSatici={profil.kayitli_satici === true} kayitTarihi={profil.kayit_tarihi}
+                tcDurumu={profil.tc_dogrulandi === true ? 'dogrulandi' : profil.tc_durumu} />
               {profil.kayit_tarihi && <UyelikChip tarih={profil.kayit_tarihi} />}
             </div>
           </div>
@@ -86,6 +86,23 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
         <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={profil.puan} /></div>
         {profil.hakkinda && <p style={{ fontSize: 14, color: 'var(--ink2)', margin: '12px 0 0', overflowWrap: 'anywhere' }}>{profil.hakkinda}</p>}
       </div>
+
+      {/* G2: Künye „Satıcı bilgileri“ (nur Kurumsal, Angaben des Satıcı; Kap Beni prüft nur das Format) */}
+      {kurumsal && profil.kunye?.satirlar?.length > 0 && (
+        <div className="kb-hs-kart" style={{ marginTop: 12 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 10px' }}><i className="ti ti-building-store" /> Satıcı bilgileri</h2>
+          <dl className="kb-kunye">
+            {profil.kunye.satirlar.map((r: { etiket: string; deger: string }) => (
+              <div key={r.etiket} style={{ display: 'contents' }}><dt>{r.etiket}</dt><dd>{r.deger}</dd></div>
+            ))}
+          </dl>
+          <p className="kb-hs-not" style={{ marginTop: 10 }}>
+            {profil.kunye.kayitli_satici
+              ? 'Bu bilgiler satıcı tarafından girilmiştir ve biçim olarak kontrol edilmiştir. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.'
+              : 'Satıcı zorunlu ticari bilgilerinin bir kısmını henüz girmedi. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.'}
+          </p>
+        </div>
+      )}
 
       <div className="kb-hscroll" style={{ marginBlock: '14px 6px' }}>
         <button className={`kb-chip kb-chip-sm${reiter === 'ilanlar' ? ' on' : ''}`} onClick={() => setReiter('ilanlar')}>İlanlar ({ilanlar.length})</button>

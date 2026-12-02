@@ -32,7 +32,7 @@ const ROUTEN = [
   [/^\/ilanlar\/[^/]+\/(gizle|goster|sorun-yok)$/, 'ilanlar', 'duzenle'],
   [/^\/(ilanlar|ilanlar-yayin|arsiv|riskli-ilanlar)(\/|$)/, 'ilanlar'],
   [/^\/musteriler\/[^/]+\/disa-aktar$/, 'musteriler', 'oku'],
-  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla)(\/|$)/, 'musteriler'],
+  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol)(\/|$)/, 'musteriler'],
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],
   [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
   [/^\/degerlendirme(\/|$)/, 'degerlendirmeler'],

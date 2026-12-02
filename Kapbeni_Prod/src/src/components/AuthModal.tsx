@@ -79,6 +79,14 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const [vkn, setVkn] = useState('')
   const [vergiDairesi, setVergiDairesi] = useState('')
   const [yetkili, setYetkili] = useState('')
+  // G2: weitere Pflicht-/Kann-Angaben für „Kayıtlı satıcı“ (Rest im Hesabım nachtragbar)
+  const [isletmeTuru, setIsletmeTuru] = useState<'sirket' | 'sahis' | 'esnaf'>('sirket')
+  const [adres, setAdres] = useState('')
+  const [isTel, setIsTel] = useState('')
+  const [sicil, setSicil] = useState('')
+  const [oda, setOda] = useState('')
+  const [mersis, setMersis] = useState('')
+  const [kep, setKep] = useState('')
   const [bad, setBad] = useState<string[]>([])
 
   if (!isOpen) return null
@@ -153,8 +161,13 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
     e.preventDefault()
     setError('')
     if (!pruefe([
-      ['firma', !!firmaAdi.trim(), 'Firma adını gir.'],
-      ['vkn', vergiNoGecerli(vkn), VKN_HATA],
+      ['firma', !!firmaAdi.trim(), isletmeTuru === 'sirket' ? 'Ticaret unvanını gir.' : 'Ad soyad / unvan gir.'],
+      ['vkn', vergiNoGecerli(vkn) && (isletmeTuru !== 'sirket' || vkn.length === 10), isletmeTuru === 'sirket' ? 'Şirketler için 10 haneli Vergi Kimlik No gir.' : VKN_HATA],
+      ['vd', vergiDairesi.trim().length >= 2, 'Vergi dairesini gir.'],
+      ['adres', adres.trim().length >= 10, 'Açık adresi mahalle, cadde/sokak, no, ilçe ve il ile gir.'],
+      ['istel', isTel.replace(/\D/g, '').length >= 10 || /^444\d{4}$/.test(isTel.replace(/\D/g, '')), 'İşletme telefonunu gir (ör. 0212 123 45 67).'],
+      ['mersis', !mersis || mersis.length === 16, 'MERSİS No 16 haneli olmalıdır.'],
+      ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), 'KEP adresi „.kep.tr“ ile bitmelidir.'],
       ['yetkili', yetkili.trim().split(/\s+/).length >= 2, 'Yetkili kişinin adını ve soyadını gir.'],
       ...ortakKontrol(),
     ])) return
@@ -162,7 +175,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
     try {
       const d = await ve.post<{ token: string; user: any }>('/auth/kurumsal-kayit', {
         firma_adi: firmaAdi.trim(), vkn, vergi_dairesi: vergiDairesi.trim(), yetkili_kisi: yetkili.trim(),
-        email: email.trim(), phone: telefonNormalize(phone) || '', password,
+        isletme_turu: isletmeTuru, ticari_adres: adres.trim(), isletme_telefon: isTel.trim(), ticaret_sicil_no: sicil.trim(),
+        oda_adi: oda.trim(), mersis_no: mersis, kep_adresi: kep.trim(),
+        email: email.trim(), phone: telefonNormalize(isTel) || '', password,
         tc_no: tc, dogum_yili: yil, hesap_tipi: 'kurumsal', turnstile: tsToken,
       })
       nachKayit(d)
@@ -318,15 +333,37 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
 
             {tab === 'kurumsal' && (
               <form onSubmit={handleKurumsal} noValidate>
-                {feld('firma', 'Firma adı', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', ph: 'ör. Örnek Ticaret Ltd. Şti.' }))}
+                {feld('tur', 'İşletme türü', true, (
+                  <div className="kb-in">
+                    <select id="au_tur" value={isletmeTuru} onChange={(e) => setIsletmeTuru(e.target.value as any)}>
+                      <option value="sirket">Şirket (Ltd., A.Ş. vb.)</option>
+                      <option value="sahis">Şahıs şirketi</option>
+                      <option value="esnaf">Esnaf / sanatkâr</option>
+                    </select>
+                  </div>
+                ))}
+                {feld('firma', isletmeTuru === 'sirket' ? 'Ticaret unvanı' : 'Ad soyad / unvan', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', ph: isletmeTuru === 'sirket' ? 'ör. Örnek Ticaret Ltd. Şti.' : 'ör. Ahmet Yılmaz – Yılmaz Elektrik' }))}
                 <div className="kb-row2">
-                  {feld('vkn', 'Vergi kimlik no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: 11, ph: '10 hane', nurZiffern: true }))}
-                  {feld('vd', 'Vergi dairesi', false, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Mersin', max: 120 }))}
+                  {feld('vkn', isletmeTuru === 'sirket' ? 'Vergi kimlik no' : 'VKN veya T.C. no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: isletmeTuru === 'sirket' ? 10 : 11, ph: isletmeTuru === 'sirket' ? '10 hane' : '10 veya 11 hane', nurZiffern: true }))}
+                  {feld('vd', 'Vergi dairesi', true, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Kadıköy', max: 120 }))}
                 </div>
+                {feld('adres', 'Açık adres', true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: 'Mahalle, cadde/sokak, no, ilçe/il', max: 600 }))}
+                {feld('istel', 'İşletme telefonu', true, eingabe('istel', isTel, setIsTel, { type: 'tel', im: 'numeric', ac: 'tel', ph: '0212 123 45 67 veya 0532 …', max: 20 }))}
                 {feld('yetkili', 'Yetkili kişi (ad soyad)', true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name' }))}
                 {tcBlock('yetkili kişinin')}
-                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }))}
-                {feld('tel', 'Telefon', false, telefonFeld)}
+                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), 'Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).')}
+                <details className="kb-au-ek">
+                  <summary>Sicil, oda, MERSİS, KEP <span className="opt">şimdi veya sonra</span></summary>
+                  <div className="kb-row2">
+                    {feld('sicil', isletmeTuru === 'esnaf' ? 'Esnaf sicil no' : 'Ticaret sicil no', false, eingabe('sicil', sicil, setSicil, { max: 40 }))}
+                    {feld('oda', 'Kayıtlı olduğu oda', false, eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? 'ör. Elektrikçiler Odası' : 'ör. İstanbul Ticaret Odası', max: 160 }))}
+                  </div>
+                  <div className="kb-row2">
+                    {feld('mersis', 'MERSİS no', false, eingabe('mersis', mersis, setMersis, { im: 'numeric', max: 16, ph: '16 hane (varsa)', nurZiffern: true }))}
+                    {feld('kep', 'KEP adresi', false, eingabe('kep', kep, setKep, { type: 'email', im: 'email', ph: 'firma@hs01.kep.tr (varsa)', max: 160 }))}
+                  </div>
+                </details>
+                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> Zorunlu ticari bilgilerin tamamı girildiğinde profilinde „Kayıtlı satıcı“ rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.</p>
                 {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />

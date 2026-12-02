@@ -9,6 +9,7 @@ import PaylasMenu from '../components/PaylasMenu'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
 import { PuanRoller } from '../components/kb/Puan'
+import GuvenRozeti from '../components/kb/GuvenRozeti'
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -196,7 +197,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         setSellerAvatar(data.avatar_url || null)
         setTcDogrulandi(data.satici_tc_dogrulandi === true)
         setIlanNo(data.ilan_no || null)
-        setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi })
+        setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi, kayitli: data.satici_kayitli_satici === true, tcDurumu: data.satici_tc_durumu || null })
         setSaticiBilgi({ no: data.satici_musteri_no || null, kayit: data.satici_kayit_tarihi || null })
         setSaticiPuan({
           satici: { ort: Number(data.satici_puan_ort) || 0, say: Number(data.satici_puan_say) || 0 },
@@ -524,10 +525,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small>{listing.sellerName}</small>}
                 <div className="tags">
                   <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? 'Kurumsal satıcı' : 'Bireysel satıcı'}</span>
-                  {tcDogrulandi
-                    ? <span className="kb-det-tag tc"><i className="ti ti-id-badge-2" /> T.C. kimlik doğrulandı</span>
-                    // Heute nur hinterlegt (Prüfziffer), keine Abfrage beim Amt -> ehrlich „girildi“, nicht „doğrulandı“
-                    : ek?.tcKayitli && <span className="kb-det-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmadı."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi · doğrulama bekliyor</span>}
+                  {/* G2/G3: grünes Abzeichen mit Tooltip „Üyelik tarihi“, ehrlich abgestuft; „Yeni üye“ < 30 Tage */}
+                  <GuvenRozeti kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
+                    tcDurumu={tcDogrulandi ? 'dogrulandi' : ek?.tcKayitli ? 'bekliyor' : null} />
                 </div>
               </div>
             </div>

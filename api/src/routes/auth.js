@@ -54,7 +54,7 @@ const token = (user) => jwt.sign(
 // Gemeinsamer Kern fuer Bireysel- und Kurumsal-Registrierung.
 // Telefon wird hier auf E.164 gebracht (lib/dogrula.js) — vorher landete jede
 // Schreibweise ungeprueft in users.phone, und der Dublettencheck verglich roh.
-async function kayitOlustur(req, res, ekstra = {}) {
+async function kayitOlustur(req, res, ekstra = {}, nachher = null) {
   const { email, phone, password, ad, soyad, sehir, ilce } = req.body;
   if (!email || !password) return res.status(400).json({ hata: 'Gerekli alanlar eksik' });
   if (String(password).length < 8) return res.status(400).json({ hata: 'Şifre en az 8 karakter olmalı.', alan: 'password' });
@@ -74,6 +74,7 @@ async function kayitOlustur(req, res, ekstra = {}) {
   // musteri_no (KP-JJJJ-NNNNNNN) vergibt der DB-Trigger trg_musteri_no beim INSERT.
   await auditLog('user.kayit', 'api', { userId: rows[0].id, ip: req.ip, detay: ekstra.hesap_tipi ? { hesap_tipi: ekstra.hesap_tipi } : undefined });
   await query("UPDATE users SET kullanici_no='SG-'||LPAD(id::TEXT,8,'0') WHERE id=$1",[rows[0].id]);
+  if (nachher) await nachher(rows[0].id).catch((e) => console.error('[auth/kayit nachher]', e.message));
   girisKaydet(query, rows[0].id, req, true, 'kayit');
   res.status(201).json({ token: token(rows[0]),
     user: { id: rows[0].id, email: mail, ad, soyad, musteri_no: rows[0].musteri_no || null } });
@@ -92,33 +93,41 @@ router.post('/kayit', async (req, res) => {
   catch(e) { console.error('[auth/kayit]', e.message); res.status(500).json({ hata: 'Kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
 
-// Kurumsal kayıt — AuthModal rief diese Route schon auf, sie fehlte aber (404).
-// VKN (10) oder TCKN (11, Şahıs şirketi) mit Pruefziffer.
+// Kurumsal kayıt (G2): Pflichtangaben über lib/kurumsal.js. Bei der Kayıt Pflicht: İşletme türü, Unvan,
+// VKN/TCKN (Prüfziffer), Vergi dairesi, Açık adres, Telefon, Yetkili + T.C. Sicil, Oda, MERSİS, KEP können im
+// Hesabım nachgetragen werden; das Abzeichen „Kayıtlı satıcı“ gibt es erst, wenn alles vollständig ist.
+const kurumsalLib = require('../lib/kurumsal');
+const KAYIT_PFLICHT = ['isletme_turu', 'firma_adi', 'vkn', 'vergi_dairesi', 'ticari_adres', 'isletme_telefon', 'yetkili_kisi'];
 router.post('/kurumsal-kayit', async (req, res) => {
   try {
     if (!await turnstileKontrol(req, res)) return;
     const b = req.body || {};
-    const vkn = String(b.vkn || '').replace(/\D/g, '');
-    if (!String(b.firma_adi || '').trim()) return res.status(400).json({ hata: 'Firma adı zorunludur.', alan: 'firma_adi' });
-    if (!vergiNoGecerli(vkn)) return res.status(400).json({ hata: VKN_HATA, alan: 'vkn' });
-    const mersis = String(b.mersis_no || '').replace(/\D/g, '');
-    if (mersis && mersis.length !== 16) return res.status(400).json({ hata: 'MERSİS No 16 haneli olmalıdır.', alan: 'mersis_no' });
-    const yetkili = String(b.yetkili_kisi || '').trim();
-    if (!yetkili) return res.status(400).json({ hata: 'Yetkili kişinin adı soyadı zorunludur.', alan: 'yetkili_kisi' });
+    const eingabe = {};
+    for (const k of kurumsalLib.ALANLAR) if (b[k] !== undefined) eingabe[k] = b[k];
+    if (eingabe.isletme_telefon === undefined) eingabe.isletme_telefon = b.phone || '';
+    if (!String(eingabe.isletme_eposta || '').trim()) eingabe.isletme_eposta = b.email || '';
+    if (eingabe.isletme_turu === undefined) eingabe.isletme_turu = String(b.vkn || '').replace(/\D/g, '').length === 11 ? 'sahis' : 'sirket';
+    const r = kurumsalLib.dogrula(eingabe);
+    if (r.hata) return res.status(400).json({ hata: r.hata, alan: r.alan });
+    const eksik = KAYIT_PFLICHT.find((k) => !r.werte[k]);
+    if (eksik) return res.status(400).json({ hata: `${kurumsalLib.ETIKET[eksik]} zorunludur.`, alan: eksik });
     // Auch bei Kurumsal ist die einzige Pruefung die T.C. des Yetkili.
     const tc = await tcVerisi(b, { kurumsal: true });
     if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
     // Name des Ansprechpartners als ad/soyad uebernehmen, damit Listen nicht leer sind.
-    const teile = yetkili.split(/\s+/).filter(Boolean);
+    const teile = r.werte.yetkili_kisi.split(/\s+/).filter(Boolean);
     req.body.ad = req.body.ad || teile.slice(0, -1).join(' ') || teile[0] || null;
     req.body.soyad = req.body.soyad || (teile.length > 1 ? teile[teile.length - 1] : null);
-    await kayitOlustur(req, res, {
-      hesap_tipi: 'kurumsal', firma_adi: String(b.firma_adi).trim().slice(0, 255), vkn,
-      vergi_dairesi: String(b.vergi_dairesi || '').trim().slice(0, 120) || null,
-      mersis_no: mersis || null, yetkili_kisi: yetkili.slice(0, 255) || null,
-      sektor: String(b.sektor || '').trim().slice(0, 100) || null,
-      ticari_adres: String(b.ticari_adres || '').trim() || null,
-      ...tc.spalten, dogum_yili: tc.dogum_yili,
+    const ekstra = { hesap_tipi: 'kurumsal', ...r.werte, ...tc.spalten, dogum_yili: tc.dogum_yili };
+    const kayitli = kurumsalLib.kayitliMi(ekstra);
+    ekstra.kayitli_satici = kayitli;
+    if (kayitli) ekstra.kayitli_satici_at = new Date();
+    await kayitOlustur(req, res, ekstra, async (uid) => {
+      // Verlauf: Ausgangsstand der Pflichtangaben (ohne T.C.)
+      for (const k of Object.keys(r.werte)) {
+        if (r.werte[k]) await query("INSERT INTO kurumsal_bilgi_gecmisi(user_id, alan, eski, yeni, degistiren, ip) VALUES($1,$2,NULL,$3,'kayit',$4)",
+          [uid, k, r.werte[k], olay.istemciIp(req)]);
+      }
     });
   } catch(e) { console.error('[auth/kurumsal-kayit]', e.message); res.status(500).json({ hata: 'Kurumsal kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });

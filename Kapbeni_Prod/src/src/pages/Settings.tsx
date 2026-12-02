@@ -59,6 +59,7 @@ const DEFAULT_PROFILE = {
   ad: '', soyad: '', phone: '', hakkinda: '', sehir: '', ilce: '',
   hesap_tipi: 'bireysel', firma_adi: '', vkn: '', vergi_dairesi: '', mersis_no: '',
   ticari_adres: '', yetkili_kisi: '', sektor: '', takma_ad: '',
+  isletme_turu: 'sirket', ticaret_sicil_no: '', oda_adi: '', isletme_telefon: '', isletme_eposta: '', kep_adresi: '',
   takma_ad_aktif: false,
 }
 
@@ -78,6 +79,10 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const [phoneError, setPhoneError] = useState('')
   const [saveError, setSaveError] = useState('')
   const [silmeHata, setSilmeHata] = useState('')
+  // G2: fehlende Pflichtangaben für „Kayıtlı satıcı“ + Änderungsverlauf
+  const [kurEksik, setKurEksik] = useState<{ alan: string; etiket: string }[] | null>(null)
+  const [kayitliSatici, setKayitliSatici] = useState(false)
+  const [gecmis, setGecmis] = useState<any[] | null>(null)
   const [silmeSonuc, setSilmeSonuc] = useState('')
   const [silmeLaeuft, setSilmeLaeuft] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -102,9 +107,17 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       ticari_adres: u.ticari_adres || '',
       yetkili_kisi: u.yetkili_kisi || '',
       sektor: u.sektor || '',
+      isletme_turu: u.isletme_turu || 'sirket',
+      ticaret_sicil_no: u.ticaret_sicil_no || '',
+      oda_adi: u.oda_adi || '',
+      isletme_telefon: u.isletme_telefon || '',
+      isletme_eposta: u.isletme_eposta || '',
+      kep_adresi: u.kep_adresi || '',
       takma_ad: u.takma_ad || '',
       takma_ad_aktif: u.takma_ad_aktif === true,
     })
+    if (Array.isArray(u.kurumsal_eksikler)) setKurEksik(u.kurumsal_eksikler)
+    setKayitliSatici(u.kayitli_satici === true)
     setNotifs({
       bildirim_mesaj: u.bildirim_mesaj ?? true,
       bildirim_teklif: u.bildirim_teklif ?? true,
@@ -147,6 +160,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const handleSaveProfile = async () => {
     setSaveError('')
     if (profile.phone && !validatePhone(profile.phone)) return
+    if (profile.hesap_tipi === 'kurumsal' && profile.isletme_turu === 'sirket' && profile.vkn.trim() && profile.vkn.replace(/\D/g, '').length !== 10) {
+      setSaveError('Şirketler için 10 haneli Vergi Kimlik No girin.'); return
+    }
     if (profile.hesap_tipi === 'kurumsal' && profile.vkn.trim() && !vergiNoGecerli(profile.vkn)) {
       setSaveError(VKN_HATA); return
     }
@@ -174,9 +190,18 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         data.ticari_adres = profile.ticari_adres.trim()
         data.yetkili_kisi = profile.yetkili_kisi.trim()
         data.sektor = profile.sektor.trim()
+        data.isletme_turu = profile.isletme_turu
+        data.ticaret_sicil_no = profile.ticaret_sicil_no.trim()
+        data.oda_adi = profile.oda_adi.trim()
+        data.isletme_telefon = profile.isletme_telefon.trim()
+        data.isletme_eposta = profile.isletme_eposta.trim()
+        data.kep_adresi = profile.kep_adresi.trim()
       }
       await saveSettings(data)
       await refreshUser()
+      // Pflichtangaben/Abzeichen neu laden (berechnet die API)
+      ve.get<any>('/ayarlar').then((u) => { if (u) { setKurEksik(Array.isArray(u.kurumsal_eksikler) ? u.kurumsal_eksikler : []); setKayitliSatici(u.kayitli_satici === true) } }).catch(() => {})
+      if (gecmis) ve.get<any>('/ayarlar/kurumsal-gecmis').then((d) => setGecmis(d?.gecmis || [])).catch(() => {})
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (err: any) {
@@ -364,13 +389,30 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 <p className="text-xs font-bold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
                   <Building2 className="w-4 h-4 text-primary" /> Firma Bilgileri
                 </p>
+                {kurEksik && (kayitliSatici
+                  ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> Profilinde „Kayıtlı satıcı“ rozeti görünüyor.</div>
+                  : <div className="kb-kur-eksik"><b>„Kayıtlı satıcı“ rozeti için eksik:</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
+                      Bilgiler yalnızca biçim olarak kontrol edilir (kontrol haneleri, uzunluk). Kap Beni ilanlarını ön incelemeden geçirmez.</div>)}
+                <div>
+                  <label className={LABEL_CLS}>İşletme türü</label>
+                  <select value={profile.isletme_turu} onChange={(e) => patchProfile({ isletme_turu: e.target.value })} className={INPUT_CLS}>
+                    <option value="sirket">Şirket (Ltd., A.Ş. vb.)</option>
+                    <option value="sahis">Şahıs şirketi</option>
+                    <option value="esnaf">Esnaf / sanatkâr</option>
+                  </select>
+                </div>
                 {[
-                  { key: 'firma_adi', label: 'Firma Adı', placeholder: 'Örn: ABC Ticaret Ltd. Şti.' },
-                  { key: 'vkn', label: 'Vergi Kimlik No (VKN) / TCKN', placeholder: '10 haneli VKN veya şahıs şirketi için 11 haneli TCKN', sayi: 11 },
-                  { key: 'vergi_dairesi', label: 'Vergi Dairesi', placeholder: 'Örn: Kadıköy Vergi Dairesi' },
-                  { key: 'mersis_no', label: 'MERSİS No', placeholder: '16 haneli MERSİS numaranız', sayi: 16 },
-                  { key: 'ticari_adres', label: 'Ticari Adres', placeholder: 'Tescilli adresiniz' },
-                  { key: 'yetkili_kisi', label: 'Yetkili Kişi', placeholder: 'Ad Soyad' },
+                  { key: 'firma_adi', label: profile.isletme_turu === 'sirket' ? 'Ticaret unvanı *' : 'Ad soyad / unvan *', placeholder: 'Örn: ABC Ticaret Ltd. Şti.' },
+                  { key: 'vkn', label: profile.isletme_turu === 'sirket' ? 'Vergi Kimlik No (VKN) *' : 'VKN veya T.C. Kimlik No *', placeholder: profile.isletme_turu === 'sirket' ? '10 haneli VKN' : '10 haneli VKN veya 11 haneli T.C. no', sayi: profile.isletme_turu === 'sirket' ? 10 : 11 },
+                  { key: 'vergi_dairesi', label: 'Vergi dairesi *', placeholder: 'Örn: Kadıköy Vergi Dairesi' },
+                  { key: 'ticaret_sicil_no', label: profile.isletme_turu === 'esnaf' ? 'Esnaf sicil no *' : 'Ticaret sicil no *', placeholder: 'Sicil numaranız' },
+                  { key: 'oda_adi', label: profile.isletme_turu === 'esnaf' ? 'Kayıtlı olduğu oda *' : 'Kayıtlı olduğu oda (varsa)', placeholder: 'Örn: İstanbul Ticaret Odası' },
+                  { key: 'mersis_no', label: 'MERSİS No (varsa)', placeholder: '16 haneli MERSİS numaranız', sayi: 16 },
+                  { key: 'ticari_adres', label: 'Açık adres *', placeholder: 'Mahalle, cadde/sokak, no, ilçe/il' },
+                  { key: 'isletme_telefon', label: 'İşletme telefonu *', placeholder: '0212 123 45 67 veya 0532 123 45 67' },
+                  { key: 'isletme_eposta', label: 'İşletme e-postası *', placeholder: 'info@firma.com' },
+                  { key: 'kep_adresi', label: 'KEP adresi (varsa)', placeholder: 'firma@hs01.kep.tr' },
+                  { key: 'yetkili_kisi', label: 'Yetkili kişi (ad soyad) *', placeholder: 'Ad Soyad' },
                   { key: 'sektor', label: 'Sektör', placeholder: 'Örn: Elektronik, Tekstil...' },
                 ].map((field) => {
                   const wert = String((profile as any)[field.key] || '')
@@ -391,6 +433,20 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                     </div>
                   )
                 })}
+                <p className="text-xs text-gray-500">* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.</p>
+                <div>
+                  <button type="button" className="kb-lnk" style={{ fontSize: 13 }}
+                    onClick={() => { if (gecmis) { setGecmis(null); return } ve.get<any>('/ayarlar/kurumsal-gecmis').then((d) => setGecmis(d?.gecmis || [])).catch(() => setGecmis([])) }}>
+                    <i className="ti ti-history" /> {gecmis ? 'Değişiklik geçmişini gizle' : 'Değişiklik geçmişi'}
+                  </button>
+                  {gecmis && (gecmis.length === 0 ? <p className="text-xs text-gray-500 mt-2">Kayıt yok.</p> : (
+                    <ul className="mt-2 space-y-1 text-xs text-gray-600" style={{ maxHeight: 220, overflow: 'auto' }}>
+                      {gecmis.map((g, i) => (
+                        <li key={i}><b>{new Date(g.created_at).toLocaleString('tr-TR')}</b> · {g.etiket}: {g.alan === 'kayitli_satici' ? (g.yeni === 'true' ? 'rozet verildi' : 'rozet kaldırıldı') : `${g.eski || '—'} → ${g.yeni || '—'}`} <span className="text-gray-400">({g.degistiren})</span></li>
+                      ))}
+                    </ul>
+                  ))}
+                </div>
               </div>
             )}
 

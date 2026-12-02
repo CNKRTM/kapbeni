@@ -137,6 +137,10 @@ plan('saklama_sureleri', '0 4 * * *', async () => {
     console.log(`[CRON] musteri_olaylari: ${n} Einträge älter als 2 Jahre gelöscht`);
     const m = await require('./ilanArsiv').eskileriSil();
     console.log(`[CRON] ilan_arsiv: ${m} Snapshots älter als 2 Jahre samt Dateien gelöscht`);
+    // G2: Änderungsverlauf der Kurumsal-Angaben: 10 Jahre nach Kontoschließung (Entwurf KVKK-Text, offen für Anwalt)
+    const k = await pool.query(`DELETE FROM kurumsal_bilgi_gecmisi g USING users u
+       WHERE u.id=g.user_id AND u.silindi_at IS NOT NULL AND u.silindi_at < NOW() - INTERVAL '10 years'`);
+    console.log(`[CRON] kurumsal_bilgi_gecmisi: ${k.rowCount} Einträge (Konto > 10 Jahre geschlossen) gelöscht`);
   } catch (err) {
     console.error('[CRON] Olay-Aufbewahrung hatası:', err.message);
   }

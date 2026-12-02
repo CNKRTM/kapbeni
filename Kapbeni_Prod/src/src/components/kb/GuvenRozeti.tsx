@@ -1,0 +1,57 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Güven rozeti (Stufe G2/G3, 09, 02.12.2026): grünes Häkchen neben dem Satıcı-Namen.
+//  Ehrliche Stufen – „doğrulandı“ nur bei echter Prüfung (tc_dogrulama_durumu='dogrulandi'):
+//   1. Kayıtlı satıcı   – Kurumsal mit vollständigen Pflichtangaben (Format geprüft, keine Behördenabfrage)
+//   2. T.C. kimlik doğrulandı – echter Abgleich (heute nur über KYC/e-Devlet)
+//   3. T.C. kimlik girildi    – nur Prüfziffer, neutral grau statt grün
+//  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
+//  Dazu „Yeni üye“ in den ersten 30 Tagen.
+// ════════════════════════════════════════════════════════════════════════════
+import { useEffect, useRef, useState } from 'react'
+
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+export const uyelikTarihi = (t?: string | null) => {
+  if (!t) return null
+  const d = new Date(t)
+  return isNaN(d.getTime()) ? null : `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}`
+}
+export const yeniUyeMi = (t?: string | null) => !!t && Date.now() - new Date(t).getTime() < 30 * 86400000
+
+type Props = { kayitliSatici?: boolean; tcDurumu?: string | null; kayitTarihi?: string | null }
+
+export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Props) {
+  const [auf, setAuf] = useState(false)
+  const ref = useRef<HTMLButtonElement>(null)
+  // Tippen außerhalb schließt den Tooltip wieder
+  useEffect(() => {
+    if (!auf) return
+    const zu = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setAuf(false) }
+    document.addEventListener('pointerdown', zu)
+    return () => document.removeEventListener('pointerdown', zu)
+  }, [auf])
+
+  const stufe = kayitliSatici ? 'kayitli' : tcDurumu === 'dogrulandi' ? 'tc' : tcDurumu === 'bekliyor' ? 'girildi' : null
+  const tarih = uyelikTarihi(kayitTarihi)
+  const yeni = yeniUyeMi(kayitTarihi)
+  if (!stufe && !yeni) return null
+  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : stufe === 'tc' ? 'T.C. kimlik doğrulandı' : 'T.C. kimlik girildi'
+  const erklaerung = stufe === 'kayitli'
+    ? 'Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.'
+    : stufe === 'tc' ? 'T.C. kimlik numarası resmî kayıtla eşleştirildi.'
+    : 'T.C. kimlik numarasını girdi; kontrol haneleri geçerli. Resmî kayıtla eşleştirme henüz yapılmadı.'
+  return (
+    <>
+      {stufe && (
+        <button ref={ref} type="button" className={`kb-rozet${stufe === 'girildi' ? ' neutral' : ''}${auf ? ' auf' : ''}`}
+          aria-expanded={auf} onClick={(e) => { e.stopPropagation(); setAuf(!auf) }}>
+          <i className={`ti ${stufe === 'girildi' ? 'ti-id' : 'ti-circle-check-filled'}`} aria-hidden="true" />{text}
+          <span className="tip" role="tooltip">
+            {tarih ? `Üyelik tarihi: ${tarih}` : 'Üyelik tarihi bilinmiyor'}
+            <small>{erklaerung}</small>
+          </span>
+        </button>
+      )}
+      {yeni && <span className="kb-yeniuye" title={tarih ? `Üyelik tarihi: ${tarih}` : undefined}><i className="ti ti-sparkles" aria-hidden="true" />Yeni üye</span>}
+    </>
+  )
+}
