@@ -161,7 +161,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
         {activeChat ? (
           <>
             <div className="kb-msg-ch">
-              <button className="kb-x min-[900px]:hidden" onClick={schliesse} aria-label="Geri"><i className="ti ti-arrow-left" /></button>
+              <button className="kb-iconbtn min-[900px]:hidden" onClick={schliesse} aria-label="Geri"><i className="ti ti-arrow-left" /></button>
               <button className="kb-msg-ilan" onClick={() => activeChat.ilan_uuid && onIlanAc?.(activeChat.ilan_uuid)} disabled={!onIlanAc} title="İlanı aç">
                 <span className="th">{activeChat.ilan_foto ? <IlanResim url={activeChat.ilan_foto} sizes="44px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">

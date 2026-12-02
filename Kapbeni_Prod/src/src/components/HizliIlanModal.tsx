@@ -61,7 +61,7 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
   const schliessen = (g: 'ilanver' | null = null) => { grund.current = g; window.history.back() }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[90] p-4"
+    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[90] p-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]"
       onClick={() => schliessen()} role="dialog" aria-modal="true" aria-label="Hızlı İlan Ver">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
@@ -74,8 +74,7 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
               <p className="text-xs text-gray-500">Adım {adim + 1}/3 · {ADIMLAR[adim]}</p>
             </div>
           </div>
-          <button type="button" onClick={() => schliessen()} aria-label="Kapat"
-            className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500">
+          <button type="button" onClick={() => schliessen()} aria-label="Kapat" className="kb-x">
             <X className="h-5 w-5" />
           </button>
         </div>

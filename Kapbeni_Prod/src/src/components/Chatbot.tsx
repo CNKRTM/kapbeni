@@ -155,7 +155,7 @@ export default function Chatbot() {
         className="fixed right-4 min-[900px]:right-6 bottom-[calc(88px+env(safe-area-inset-bottom))] min-[900px]:bottom-6 w-12 h-12 min-[900px]:w-14 min-[900px]:h-14 bg-[var(--red)] hover:bg-[var(--red2)] text-white rounded-full shadow-[0_8px_22px_rgba(229,57,53,.45)] flex items-center justify-center z-[44] hover:scale-105 active:scale-95 transition-transform"
         /* UI A Stufe 1: am Handy über der unteren Leiste (vorher deckte der Knopf sie ab) */
       >
-        {open ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
+        {open ? <X className="w-6 h-6" style={{ color: '#000' }} /> : <MessageCircle className="w-6 h-6" />}
       </button>
 
       {/* Chat window */}
@@ -181,7 +181,7 @@ export default function Chatbot() {
                   <p className="font-extrabold text-sm leading-tight m-0">KapBeni Bot</p>
                   <p className="text-xs text-[var(--mute)] m-0">Otomatik yanıtlar</p>
                 </div>
-                <button onClick={() => setOpen(false)} aria-label="Kapat" className="kb-x ml-auto" style={{ width: 40, height: 40 }}>
+                <button onClick={() => setOpen(false)} aria-label="Kapat" className="kb-x ml-auto">
                   <X className="w-5 h-5" />
                 </button>
               </div>

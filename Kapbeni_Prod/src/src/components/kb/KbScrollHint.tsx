@@ -1,0 +1,85 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  KbScrollHint – senkrecht scrollbarer Bereich mit Hinweis (Stufe E, 02.12.2026).
+//
+//  Burak (Kategori gezgini): „hier weiß der Kunde nicht, dass er nach unten scrollen
+//  kann, bitte auch Handy beachten“. Lösung für alle scrollbaren Bereiche in Fenstern:
+//   - Fade-Verlauf unten (und oben, sobald gescrollt) über mask-image (.kb-sh.up/.dn)
+//   - kleiner Knopf „Daha fazla ↓“, der eine Seite weiterscrollt und am Ende verschwindet
+//   - schmale Scrollleiste nur, wenn wirklich etwas zu scrollen ist (overflow:auto)
+//  `useScrollHint(ref)` liefert nur den Zustand, falls ein Bereich nicht umhüllt werden kann.
+// ════════════════════════════════════════════════════════════════════════════
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
+
+export function useScrollHint(ref: RefObject<HTMLElement>, abh: unknown[] = []) {
+  const [z, setZ] = useState({ up: false, dn: false })
+  const pruefe = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const up = el.scrollTop > 4
+    const dn = el.scrollTop + el.clientHeight < el.scrollHeight - 4
+    setZ((a) => (a.up === up && a.dn === dn ? a : { up, dn }))
+  }, [ref])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    pruefe()
+    el.addEventListener('scroll', pruefe, { passive: true })
+    const ro = new ResizeObserver(pruefe)
+    ro.observe(el)
+    // Inhalt kann sich ändern (Nachladen, Gruppenwechsel) → auch Kinder beobachten
+    const mo = new MutationObserver(pruefe)
+    mo.observe(el, { childList: true, subtree: true })
+    return () => { el.removeEventListener('scroll', pruefe); ro.disconnect(); mo.disconnect() }
+  }, [pruefe, ...abh])
+  return z
+}
+
+interface Props {
+  children: ReactNode
+  className?: string
+  style?: CSSProperties
+  /** Klassen der äußeren Hülle (übernimmt die Rolle des alten Scroll-Containers im Layout) */
+  huelle?: string
+  huelleStyle?: CSSProperties
+  /** Knopf „Daha fazla“ zeigen (Standard ja) */
+  knopf?: boolean
+  innerRef?: RefObject<HTMLDivElement>
+  role?: string
+  ariaLabel?: string
+}
+
+export default function KbScrollHint({ children, className = '', style, huelle = '', huelleStyle, knopf = true, innerRef, role, ariaLabel }: Props) {
+  const eigen = useRef<HTMLDivElement>(null)
+  const ref = innerRef || eigen
+  const { up, dn } = useScrollHint(ref)
+  return (
+    <div className={`kb-sh-w ${huelle}`} style={huelleStyle}>
+      <div ref={ref} className={`kb-sh${up ? ' up' : ''}${dn ? ' dn' : ''} ${className}`} style={style} role={role} aria-label={ariaLabel}>
+        {children}
+      </div>
+      {knopf && dn && (
+        <button type="button" className="kb-sh-more" tabIndex={-1} aria-hidden="true"
+          onClick={() => { const el = ref.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
+          <span className="t">Daha fazla</span> <i className="ti ti-chevron-down" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Für Fenster, deren äußeres Element selbst scrollt (kb-sheet, Maskenkörper): Hinweis als
+ *  0 px hohe Sticky-Zeile – nimmt keinen Platz ein, liegt unten über dem Inhalt, verschwindet am Ende.
+ *  `unten` = Abstand vom unteren Rand (z. B. Höhe einer Sticky-Fußleiste). */
+export function KbMehrHinweis({ ziel, unten = 10, abh = [] }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[] }) {
+  const { dn } = useScrollHint(ziel, abh)
+  if (!dn) return null
+  return (
+    <div className="kb-sh-sticky" style={{ bottom: unten }} aria-hidden="true">
+      <button type="button" className="kb-sh-more" tabIndex={-1}
+        onClick={() => { const el = ziel.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
+        <span className="t">Daha fazla</span> <i className="ti ti-chevron-down" />
+      </button>
+    </div>
+  )
+}

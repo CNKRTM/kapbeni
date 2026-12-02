@@ -53,6 +53,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
   return createPortal(
     <div
       className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[80] p-4"
+      role="dialog" aria-modal="true" aria-label="Telefon doğrulama"
       onClick={onClose}
     >
       <div
@@ -66,7 +67,8 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500"
+            className="kb-x"
+            aria-label="Kapat"
           >
             <X className="h-5 w-5" />
           </button>

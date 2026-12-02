@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Send, RefreshCw, Plus, ChevronLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import KbSlider from './kb/KbSlider'
 import { ve } from '../api'
 
 // ── API-Service (Live: Qs) ─────────────────────────────────────
@@ -309,7 +310,7 @@ function TaleplerimList({ onNew }: { onNew: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <div className="kb-hscroll flex-1 min-w-0" style={{ gap: 6, padding: '2px 2px 4px' }}>
+        <KbSlider chips gap={6} className="flex-1 min-w-0">
           {['hepsi', 'beklemede', 'inceleniyor', 'cevaplandi', 'kapatildi'].map((f) => (
             <button
               key={f} type="button" onClick={() => setFilter(f)}
@@ -320,7 +321,7 @@ function TaleplerimList({ onNew }: { onNew: () => void }) {
               {f === 'hepsi' ? 'Hepsi' : DURUMLAR[f].label}
             </button>
           ))}
-        </div>
+        </KbSlider>
         <button type="button" onClick={load} className="kb-iconbtn flex-none" title="Yenile" aria-label="Yenile">
           <RefreshCw size={16} />
         </button>
@@ -525,11 +526,11 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
                 <h3 className="text-xl font-extrabold tracking-tight m-0">Destek Merkezi</h3>
                 {musteriNo && <span className="text-xs text-[var(--mute)] md:hidden">{musteriNo}</span>}
               </div>
-              <button type="button" onClick={onClose} className="kb-x" aria-label="Kapat" style={{ width: 40, height: 40 }}>
+              <button type="button" onClick={onClose} className="kb-x" aria-label="Kapat">
                 <X size={18} />
               </button>
             </div>
-            <div className="kb-hscroll mt-3" style={{ gap: 6, padding: '2px 2px 2px' }}>
+            <KbSlider chips gap={6} className="mt-3">
               {REITER.map((t) => (
                 <button
                   key={t.id} type="button" onClick={() => setTab(t.id)}
@@ -541,7 +542,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
                   {t.label}
                 </button>
               ))}
-            </div>
+            </KbSlider>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 min-[700px]:p-5">

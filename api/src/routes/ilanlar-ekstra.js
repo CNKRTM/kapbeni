@@ -12,6 +12,11 @@ const meiliSync = require('../lib/meiliSync');
 // ── Boosted İlanlar für Homepage ──────────────────────────────────────────
 router.get('/boosted', async (req, res) => {
   try {
+    // Stufe E: optional ?kategori=<slug> – nur Süper-İlanlar dieser Kategorie samt zwei Unterebenen
+    // (vorher zeigte die Kategorieseite Süper-İlanlar aus allen Kategorien, z. B. Karavan auf Yapı Market)
+    const slug = typeof req.query.kategori === 'string' && /^[a-z0-9-]{1,80}$/.test(req.query.kategori) ? req.query.kategori : null;
+    const katSql = slug ? `AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
+        OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))` : '';
     const { rows } = await pool.query(`
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.ilan_numarasi, i.views,
              (u.ad || ' ' || COALESCE(u.soyad,'')) AS satici_ad,
@@ -19,9 +24,9 @@ router.get('/boosted', async (req, res) => {
              i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, k.ad AS kategori_ad, k.slug AS kategori_slug
       FROM ilanlar i JOIN users u ON u.id = i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
       -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
-      WHERE ${oeffentlichSql('i')} AND i.boost_type IS NOT NULL
+      WHERE ${oeffentlichSql('i')} AND i.boost_type IS NOT NULL ${katSql}
       ORDER BY RANDOM() LIMIT 20
-    `);
+    `, slug ? [slug] : []);
     res.json(rows);
   } catch (err) {
     console.error('[ilanlar/boosted]', err.message);

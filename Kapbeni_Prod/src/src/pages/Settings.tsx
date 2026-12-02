@@ -682,7 +682,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               if (section) { setSection(null); setEditAddress(null) }
               else onBack?.()
             }}
-            className="kb-x"
+            className="kb-iconbtn"
             aria-label="Geri"
           >
             <ArrowLeft className="w-5 h-5" />

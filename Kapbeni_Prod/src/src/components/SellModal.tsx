@@ -14,6 +14,7 @@ import Combobox from './Combobox'
 import IlIlceAlanlari from './IlIlceAlanlari'
 import { illerYukle, ilcelerYukle, tuerkischGleich } from '../data/iller'
 import { useGeriKapat } from '../lib/geriTusu'
+import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import KatIcon, { YeniEtiket } from './kb/KatIcon'
 
@@ -205,20 +206,21 @@ function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: s
 export default function SellModal(props: Props) {
   const onClose = useGeriKapat(true, props.onClose, { escape: true })
   const [runde, setRunde] = useState(0)
+  const ivmRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const alt = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = alt }
   }, [])
   return (
-    <div className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? 'İlanı düzenle' : 'İlan ver'}>
-      <Maske key={runde} {...props} schliessen={onClose} neueRunde={() => setRunde((r) => r + 1)} />
+    <div ref={ivmRef} className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? 'İlanı düzenle' : 'İlan ver'}>
+      <Maske key={runde} {...props} ivmRef={ivmRef} schliessen={onClose} neueRunde={() => setRunde((r) => r + 1)} />
     </div>
   )
 }
 
-function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIlanGoster, schliessen, neueRunde }:
-  Props & { schliessen: () => void; neueRunde: () => void }) {
+function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIlanGoster, schliessen, neueRunde, ivmRef }:
+  Props & { schliessen: () => void; neueRunde: () => void; ivmRef: React.RefObject<HTMLDivElement> }) {
   const bearbeiten = !!vorgabe
   const { kategoriler } = useKategoriAgac()
   const { user, refreshUser } = useAuth()
@@ -850,7 +852,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <div key={b.art === 'bestand' ? b.url : b.vorschau}>
             <img src={quelle(b)} alt={`Fotoğraf ${i + 1}`} />
             {i === 0 ? <span className="cv">Kapak</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>Kapak yap</button>}
-            <button type="button" className="rm" onClick={() => removeImage(i)} aria-label="Fotoğrafı kaldır">×</button>
+            <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label="Fotoğrafı kaldır"><i className="ti ti-x" /></button>
           </div>
         ))}
         {bilder.length < FOTO_MAX && (
@@ -870,7 +872,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <div style={{ position: 'relative' }}>
             <video src={videoVorschau} controls playsInline />
             <button type="button" onClick={removeVideo} aria-label="Videoyu kaldır"
-              style={{ position: 'absolute', right: 6, top: 6, width: 32, height: 32, borderRadius: '50%', background: 'rgba(15,17,23,.66)', color: '#fff' }}>×</button>
+              className="kb-x kb-x-sm" style={{ position: 'absolute', right: 8, top: 8 }}><i className="ti ti-x" /></button>
           </div>
         ) : (
           <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />Video ekle</button>
@@ -1023,7 +1025,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div className="iv-top">
         <div className="kb-wrap">
           <b>{bearbeiten ? 'İlanı düzenle' : 'İlan ver'}</b>
-          <button type="button" className="iv-x" onClick={schliessen} aria-label="Kapat"><i className="ti ti-x" aria-hidden="true" /></button>
+          <button type="button" className="kb-x" onClick={schliessen} aria-label="Kapat"><i className="ti ti-x" aria-hidden="true" /></button>
         </div>
       </div>
       <div className="kb-wrap">
@@ -1053,6 +1055,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 {schritt === 2 && sFotos()}
                 {schritt === 3 && sFiyat()}
                 {schritt === 4 && sYayinla()}
+                <KbMehrHinweis ziel={ivmRef} unten={84} abh={[schritt]} />
                 <div className="iv-act">
                   <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt ? 'visible' : 'hidden' }} onClick={() => geheZu(Math.max(0, schritt - 1))}>‹ Geri</button>
                   <small>{schritt ? `Adım ${schritt + 1} / 5 · ${SCHRITTE[schritt]}` : ''}</small>

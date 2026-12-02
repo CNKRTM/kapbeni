@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useKategoriAgac, KATEGORI_FOTO } from '../../data/kategoriAgac'
 import { useGeriKapat } from '../../lib/geriTusu'
 import KatIcon, { YeniEtiket } from './KatIcon'
+import KbScrollHint from './KbScrollHint'
 
 interface Props {
   /** Slug der Hauptkategorie, die beim Öffnen gezeigt wird (null = erste) */
@@ -23,7 +24,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
   const [aktiv, setAktiv] = useState<string | null>(startId)
   const kapat = useGeriKapat(true, onKapat, { escape: true })
   const mainRef = useRef<HTMLDivElement>(null)
-  const railRef = useRef<HTMLElement>(null)
+  const railRef = useRef<HTMLDivElement>(null)
 
   // Seite dahinter nicht mitscrollen
   useEffect(() => {
@@ -58,10 +59,11 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
       <div className="kb-kgz-p">
         <div className="kb-kgz-h">
           <h3>Kategori gezgini<small>Ana kategori seç, alt kategoriye dokun</small></h3>
-          <button type="button" className="kb-kgz-x" onClick={kapat} aria-label="Kapat">×</button>
+          <button type="button" className="kb-x" onClick={kapat} aria-label="Kapat"><i className="ti ti-x" /></button>
         </div>
         <div className="kb-kgz-b">
-          <nav className="kb-kgz-rail" ref={railRef} aria-label="Ana kategoriler">
+          {/* Stufe E: Scroll-Hinweis (Fade + „Daha fazla“), damit man sieht, dass die Liste weitergeht */}
+          <KbScrollHint innerRef={railRef} className="kb-kgz-rail" huelle="kb-kgz-railw" role="navigation" ariaLabel="Ana kategoriler">
             {kategoriler.map((k) => (
               <button
                 key={k.id}
@@ -75,8 +77,8 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                 {k.yeni && <YeniEtiket />}
               </button>
             ))}
-          </nav>
-          <div className="kb-kgz-main" ref={mainRef}>
+          </KbScrollHint>
+          <KbScrollHint innerRef={mainRef} className="kb-kgz-main" huelle="kb-kgz-mainw">
             {!kat ? (
               <p className="kb-kgz-note">{loading ? 'Kategoriler yükleniyor…' : 'Kategoriler şu anda yüklenemedi.'}</p>
             ) : (
@@ -115,7 +117,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                 <p className="kb-kgz-note">Kategoriler kapbeni.com’daki güncel kategori ağacından alınır.</p>
               </>
             )}
-          </div>
+          </KbScrollHint>
         </div>
       </div>
     </div>

@@ -11,6 +11,8 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { Listing, ve, DURUM_SECENEKLERI } from '../api'
 import { aramaYap, oneriGetir, SIRALAMALAR, type AramaFiltre, type AramaSonuc, type AramaAlan, type Siralama } from '../api/arama'
 import ProductCard from '../components/ProductCard'
+import KbSlider from '../components/kb/KbSlider'
+import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import { useKategoriAgac, type Category } from '../data/kategoriAgac'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import { useAuth } from '../context/AuthContext'
@@ -76,6 +78,7 @@ export default function Discover({
   const [geoLoading, setGeoLoading] = useState(false)
   const [sheet, setSheet] = useState(false)
   const sheetZu = useGeriKapat(sheet, () => setSheet(false), { escape: true })
+  const sheetRef = useRef<HTMLDivElement>(null)
 
   // Fachfilter gehören zur Kategorie: beim Wechsel zurücksetzen
   useEffect(() => { setOzSecim({}); setOzAralik({}) }, [selectedCategory])
@@ -160,11 +163,15 @@ export default function Discover({
 
   // ── Süper/Öne çıkan İlanlar (bezahlte Hervorhebung) ───────────
   const [superIlanlar, setSuperIlanlar] = useState<Listing[]>([])
+  // Stufe E: auf Kategorieseiten nur Süper-İlanlar dieser Kategorie (Server filtert über ?kategori=)
   useEffect(() => {
-    ve.get<any[]>('/ilanlar/boosted')
-      .then((d) => setSuperIlanlar(Array.isArray(d) ? d.slice(0, 10).map(ilanZuListing) : []))
+    let ok = true
+    setSuperIlanlar([])
+    ve.get<any[]>(`/ilanlar/boosted${selectedCategory ? `?kategori=${encodeURIComponent(selectedCategory)}` : ''}`)
+      .then((d) => { if (ok) setSuperIlanlar(Array.isArray(d) ? d.slice(0, 10).map(ilanZuListing) : []) })
       .catch(() => {})
-  }, [])
+    return () => { ok = false }
+  }, [selectedCategory])
 
   // „Konumumu kullan“ über den eigenen Server (GET /api/iller/konum), nicht direkt an Dritte
   const konumuKullan = () => {
@@ -278,12 +285,15 @@ export default function Discover({
       <div className="kb-fg">
         <h4>Fiyat (₺)</h4>
         <div className="kb-row2">
-          <input className="kb-inp" inputMode="numeric" placeholder={fiyatSpanne ? `En az ${fmtN(Math.floor(fiyatSpanne.min))}` : 'En az'} aria-label="En az fiyat" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
-          <input className="kb-inp" inputMode="numeric" placeholder={fiyatSpanne ? `En çok ${fmtN(Math.ceil(fiyatSpanne.max))}` : 'En çok'} aria-label="En çok fiyat" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder="En az" aria-label="En az fiyat" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder="En çok" aria-label="En çok fiyat" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
         </div>
+        {/* Stufe E: Spanne als Hinweis statt im Platzhalter (dort am Desktop abgeschnitten) */}
+        {fiyatSpanne && <small className="kb-fspan">Bu sonuçlarda {fmtN(Math.floor(fiyatSpanne.min))} – {fmtN(Math.ceil(fiyatSpanne.max))} ₺</small>}
       </div>
 
-      <div className="kb-fg">
+      {/* Stufe E: leere Facette ausblenden statt „Bu sonuçlarda durum bilgisi yok“ */}
+      {!(fc && !DURUM_SECENEKLERI.some((d) => fc.durum[d.kod] || durum.includes(d.kod))) && <div className="kb-fg">
         <h4>Durum</h4>
         <div className="kb-fchips">
           {DURUM_SECENEKLERI.map((d) => {
@@ -297,9 +307,8 @@ export default function Discover({
               </button>
             )
           })}
-          {fc && !DURUM_SECENEKLERI.some((d) => fc.durum[d.kod] || durum.includes(d.kod)) && <span className="kb-fleer">Bu sonuçlarda durum bilgisi yok</span>}
         </div>
-      </div>
+      </div>}
 
       {alanlar.map((t) => {
         if (t.tip === 'secim') {
@@ -330,12 +339,13 @@ export default function Discover({
             <div className="kb-row2">
               {(['min', 'max'] as const).map((k) => (
                 <input key={k} className="kb-inp" inputMode="numeric"
-                  placeholder={st ? `${k === 'min' ? 'En az' : 'En çok'} ${fmtN(k === 'min' ? Math.floor(st.min) : Math.ceil(st.max))}` : (k === 'min' ? 'En az' : 'En çok')}
+                  placeholder={k === 'min' ? 'En az' : 'En çok'}
                   aria-label={`${t.etiket} ${k === 'min' ? 'en az' : 'en çok'}`}
                   value={r?.[k] || ''}
                   onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setOzAralik((p) => ({ ...p, [t.alan_adi]: { min: p[t.alan_adi]?.min || '', max: p[t.alan_adi]?.max || '', [k]: v } })) }} />
               ))}
             </div>
+            {st && <small className="kb-fspan">Bu sonuçlarda {fmtN(Math.floor(st.min))} – {fmtN(Math.ceil(st.max))}</small>}
           </div>
         )
       })}
@@ -385,14 +395,14 @@ export default function Discover({
 
         {/* Unterkategorien der aktuellen Ebene */}
         {(ebene.length > 0 || tuemue) && (
-          <div className="kb-hscroll kb-subcats" role="list">
+          <KbSlider chips gap={8} className="kb-subcats" label="Alt kategoriler">
             {tuemue && (
-              <button type="button" role="listitem" className="kb-chip" onClick={() => onSelectCategory(tuemue!.ziel)}>
+              <button type="button" className="kb-chip" onClick={() => onSelectCategory(tuemue!.ziel)}>
                 <i className="ti ti-arrow-left" /> {tuemue.label}
               </button>
             )}
             {ebene.map((c) => (
-              <button key={c.id} type="button" role="listitem" className={`kb-chip${c.on ? ' on' : ''}`} aria-pressed={!!c.on}
+              <button key={c.id} type="button" className={`kb-chip${c.on ? ' on' : ''}`} aria-pressed={!!c.on}
                 onClick={() => onSelectCategory(c.on ? (gruppe?.id ?? null) : c.id)}>
                 {c.icon && c.icon.startsWith('ti-') && <i className={`ti ${c.icon}`} />}
                 {c.label}
@@ -400,7 +410,7 @@ export default function Discover({
                 {c.yeni && <span className="kb-yeni">Yeni</span>}
               </button>
             ))}
-          </div>
+          </KbSlider>
         )}
 
         {/* Werkzeugleiste */}
@@ -428,7 +438,7 @@ export default function Discover({
           <div className="kb-achips">
             {aktive.map((a) => (
               <span key={a.k} className="kb-achip">{a.l}
-                <button type="button" aria-label={`${a.l} filtresini kaldır`} onClick={a.weg}><i className="ti ti-x" /></button>
+                <button type="button" className="kb-x kb-x-xs" aria-label={`${a.l} filtresini kaldır`} onClick={a.weg}><i className="ti ti-x" /></button>
               </span>
             ))}
             {filtreSayisi > 1 && <button type="button" className="kb-link-sm" onClick={filtreTemizle}>Tümünü temizle</button>}
@@ -443,16 +453,20 @@ export default function Discover({
         {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
           <div className="kb-disc-sup">
             <div className="kb-disc-st"><span className="kb-eyebrow">Süper ilanlar</span></div>
-            <div className="kb-hscroll kb-sup-row">
+            <KbSlider min={[150, 220]} label="Süper ilanlar">
               {superIlanlar.map((l) => (
                 <ProductCard key={l.id} listing={mitFav(l)} isGridView super onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
               ))}
-            </div>
+            </KbSlider>
           </div>
         )}
 
         {ilanlar.length > 0 ? (
           <>
+            {/* Stufe E: Süper zählt nicht mit – Ergebnisse klar getrennt beschriften */}
+            {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
+              <div className="kb-disc-st"><span className="kb-eyebrow" style={{ color: 'var(--ink2)' }}>Tüm ilanlar · {fmtN(toplam)}</span></div>
+            )}
             <div className={`kb-grid kb-disc-grid${isGridView ? '' : ' list'}`} style={laedt ? { opacity: 0.55, transition: 'opacity .2s' } : undefined} aria-busy={laedt}>
               {ilanlar.map((l) => (
                 <ProductCard key={l.id} listing={mitFav(l)} isGridView={isGridView} onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
@@ -497,11 +511,12 @@ export default function Discover({
       {/* Handy: Filter als Bottom-Sheet */}
       {sheet && (
         <div className="kb-ov" onClick={sheetZu}>
-          <div className="kb-sheet kb-fsheet" role="dialog" aria-modal="true" aria-label="Filtreler" onClick={(e) => e.stopPropagation()}>
+          <div ref={sheetRef} className="kb-sheet kb-fsheet" role="dialog" aria-modal="true" aria-label="Filtreler" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <button type="button" className="kb-x" aria-label="Kapat" onClick={sheetZu}><i className="ti ti-x" /></button>
             <h3>Filtreler</h3>
             {filterInhalt}
+            <KbMehrHinweis ziel={sheetRef} unten={84} />
             <div className="kb-fsheet-f">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={filtreTemizle}>Temizle</button>
               <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{laedt ? 'Yükleniyor…' : `${fmtN(toplam)} ilanı göster`}</button>

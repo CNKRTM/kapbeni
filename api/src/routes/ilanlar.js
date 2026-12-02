@@ -329,7 +329,7 @@ router.get('/:uuid', async (req, res) => {
        LEFT JOIN kategoriler k2 ON k2.id=k.ust_id
        LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id
        LEFT JOIN kyc_results kc ON kc.user_id=u.id
-       WHERE i.uuid=$1`, [req.params.uuid]
+       WHERE ${/^\d+$/.test(String(req.params.uuid)) ? "i.id=$1::int" : "i.uuid=$1"}`, [req.params.uuid] /* Stufe E: numerische Kennung = id statt 22P02/500 */
     );
     if (!rows[0]) return res.status(404).json({ hata: 'İlan bulunamadı' });
 
@@ -382,7 +382,7 @@ router.get('/:uuid/benzer', async (req, res) => {
 
     const { rows: ziel } = await query(
       `SELECT i.id, i.kategori_id, k.ad AS kategori_ad, k.slug AS kategori_slug, k.ust_id
-       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE i.uuid=$1`, [k]);
+       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${istUuid ? "i.uuid=$1" : "i.id=$1::int"}`, [k]); // Stufe E: numerisch = id
     if (!ziel[0]) return res.status(404).json({ hata: 'İlan bulunamadı' });
     const z = ziel[0];
 
@@ -805,15 +805,35 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
 // Yeniden yayınla (+30 gün)
 router.put('/:id/yeniden', authMiddleware, async (req, res) => {
   // Stufe B: ungueltige Kennung → 404 statt unbehandeltem Fehler; Suchindex nachziehen
-  if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata:'İlan bulunamadı' });
+  // Stufe E: auch uuid (Hesabım kennt nur die uuid)
+  const k = String(req.params.id || '');
+  const istUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k);
+  if (!istUuid && !/^\d{1,10}$/.test(k)) return res.status(404).json({ hata:'İlan bulunamadı' });
   try {
-    const { rows } = await query("UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE id=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid",[req.params.id, req.user.id]);
+    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id]);
     // Stufe C2: nur pasif/satildi dürfen zurück — vorher konnte der Eigentümer ein vom Admin
     // ausgeblendetes (gizli), abgelehntes oder wartendes İlan selbst wieder freischalten.
     if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' });
     await meiliSync.syncListing(String(rows[0].uuid));
+    await auditLog('ilan.yeniden_yayin', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_yeniden', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik } });
     res.json({ ok:true });
   } catch (e) { console.error('[ilanlar/yeniden]', e.message); res.status(500).json({ hata:'İşlem yapılamadı' }); }
+});
+// Stufe E: Yayından kaldır (Eigentümer, aktif → pasif). Vorher gab es dafür keine Route,
+// Hesabım hatte nur Düzenle/Satıldı. Zurück über PUT /:id/yeniden.
+router.put('/:id/pasif', authMiddleware, async (req, res) => {
+  const k = String(req.params.id || '');
+  const istUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k);
+  if (!istUuid && !/^\d{1,10}$/.test(k)) return res.status(404).json({ hata:'İlan bulunamadı' });
+  try {
+    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='pasif' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum='aktif' RETURNING id, uuid, baslik`, [k, req.user.id]);
+    if (!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yayında değil' });
+    await meiliSync.deleteListing(String(rows[0].uuid));
+    await auditLog('ilan.pasif', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_pasif', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik } });
+    res.json({ ok:true });
+  } catch (e) { console.error('[ilanlar/pasif]', e.message); res.status(500).json({ hata:'İşlem yapılamadı' }); }
 });
 
 // Kategori-Attribute (dynamische Özellikler) — inkl. Ana-Kategorie-Attribute (Parent-Walk)

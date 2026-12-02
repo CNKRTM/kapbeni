@@ -4,7 +4,8 @@
 // keine SMS-/Selfie-/Firmenprüfung, kein „ayrıca incelenir“. Die T.C. geht nur an die API und wird dort
 // gehasht + maskiert gespeichert (nie Klartext).
 // Login-Effekte nach Santral (v1.36) bleiben: Glaskarte, Lichtstreifen, Schütteln, Einklappen beim Login.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 import TelefonInput from './TelefonInput'
@@ -46,6 +47,7 @@ function sifreGuc(s: string) {
 export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: Props) {
   // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
   const onClose = useGeriKapat(isOpen, onCloseProp, { escape: true })
+  const bodyRef = useRef<HTMLDivElement>(null)
   const { login, loginWithToken, refreshUser } = useAuth()
   const [tab, setTab] = useState<Tab>(initialTab || 'giris')
   const [showPass, setShowPass] = useState(false)
@@ -259,7 +261,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const istGiris = tab === 'giris'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={istGiris ? 'Giriş yap' : 'Kayıt ol'}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
         className={`kb-au relative z-10 bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
@@ -273,7 +275,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
             <button type="button" className="kb-x" onClick={onClose} aria-label="Kapat"><i className="ti ti-x" /></button>
           </div>
 
-          <div className="kb-au-body">
+          <div ref={bodyRef} className="kb-au-body">
             {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">E-posta adresin ve şifrenle giriş yap.</p></>}
             {tab === 'kayit' && <><h2 className="kb-au-t">Bireysel hesap</h2><p className="kb-au-sub">Evdeki fazlalığı sat, ikinci el al. Ücretsiz.</p></>}
             {tab === 'kurumsal' && <><h2 className="kb-au-t">Kurumsal hesap</h2><p className="kb-au-sub">Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.</p></>}
@@ -332,6 +334,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
                 <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
               </form>
             )}
+            <KbMehrHinweis ziel={bodyRef} abh={[tab]} />
           </div>
         </div>
       </div>

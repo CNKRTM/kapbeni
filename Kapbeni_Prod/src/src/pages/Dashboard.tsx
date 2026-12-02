@@ -17,6 +17,7 @@ import HizliIlanModal from '../components/HizliIlanModal'
 import IlanResim from '../components/IlanResim'
 import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
+import KbSlider from '../components/kb/KbSlider'
 import { useGeriKapat } from '../lib/geriTusu'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
@@ -67,6 +68,12 @@ const DURUM_ROZET: Record<string, [string, string]> = {
   pasif: ['Yayında değil', ''],
   askida: ['Beklemede', ''],
   gizli: ['Yayından kaldırıldı', 'red'],   // Stufe C2: vom Admin ausgeblendet, Grund kommt als Bildirim
+}
+const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil', { titel: string; text: string; ok: string; icon: string }> = {
+  satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan yayından kalkar ve aramalarda görünmez. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
+  pasif: { titel: 'Yayından kaldır', text: 'İlan aramalarda ve vitrinde görünmez, “Yayında değil” sekmesine taşınır. İstediğin zaman yeniden yayınlayabilirsin.', ok: 'Yayından kaldır', icon: 'eye-off' },
+  yeniden: { titel: 'Yeniden yayınla', text: 'İlan 30 gün süreyle yeniden yayına alınır.', ok: 'Yeniden yayınla', icon: 'refresh' },
+  sil: { titel: 'İlanı sil', text: 'İlan kalıcı olarak silinir ve Arşiv sekmesinde kaydı kalır. Bu işlem geri alınamaz.', ok: 'Evet, sil', icon: 'trash' },
 }
 const TEKLIF_DURUM: Record<string, [string, string]> = {
   bekliyor: ['Cevap bekliyor', 'gold'], kabul: ['Kabul edildi', 'ok'], reddedildi: ['Reddedildi', 'red'], suresi_doldu: ['Süresi doldu', ''], 'suresi-doldu': ['Süresi doldu', ''],
@@ -125,10 +132,13 @@ export default function Dashboard({
   const [hata, setHata] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Set<string>>(new Set())
 
-  // „Satıldı olarak işaretle“ (v1.34.0)
-  const [satildiZiel, setSatildiZiel] = useState<string | null>(null)
-  const [satildiLaeuft, setSatildiLaeuft] = useState(false)
-  const [satildiHata, setSatildiHata] = useState<string | null>(null)
+  // İlan-Aktionen mit Bestätigung: Satıldı (v1.34.0), Stufe E zusätzlich Yayından kaldır,
+  // Yeniden yayınla und Sil – ein gemeinsames OnayModal statt je eigener Zustände
+  type IlanAktion = 'satildi' | 'pasif' | 'yeniden' | 'sil'
+  const [aktion, setAktion] = useState<{ art: IlanAktion; id: string } | null>(null)
+  const [aktionLaeuft, setAktionLaeuft] = useState(false)
+  const [aktionHata, setAktionHata] = useState<string | null>(null)
+  const oeffneAktion = (art: IlanAktion, id: string) => { setAktionHata(null); setAktion({ art, id }) }
 
   // Geri bildirim (Fenster mit eigenem History-Eintrag)
   const [gbOffen, setGbOffen] = useState(false)
@@ -246,6 +256,7 @@ export default function Dashboard({
     </div>
   )
 
+  // Stufe E: Karte und Aktionen als ein Block (vorher lagen Düzenle/Satıldı lose unter der Karte)
   const ilanKarte = (l: Listing & { ilanDurum: string }) => (
     <div key={l.id} className="kb-hs-ilan">
       <ProductCard listing={l} isGridView={true} onSelect={() => onSelectProduct(l)} onToggleFavorite={() => {}} favGizle />
@@ -253,12 +264,22 @@ export default function Dashboard({
         <div className="ust"><span className={`kb-hs-tag ${DURUM_ROZET[l.ilanDurum][1] || 'wh'}`}>{DURUM_ROZET[l.ilanDurum][0]}</span></div>
       )}
       <div className="alt">
-        {onEditListing && l.ilanDurum !== 'satildi' && (
+        {onEditListing && !['satildi', 'gizli'].includes(l.ilanDurum) && (
           <button onClick={() => onEditListing(l.id)}><i className="ti ti-pencil" /> Düzenle</button>
         )}
         {l.ilanDurum === 'aktif' && (
-          <button onClick={() => { setSatildiHata(null); setSatildiZiel(l.id) }}><i className="ti ti-circle-check" /> Satıldı</button>
+          <button onClick={() => oeffneAktion('satildi', l.id)}><i className="ti ti-circle-check" /> Satıldı</button>
         )}
+        {(l.ilanDurum === 'pasif' || l.ilanDurum === 'satildi') && (
+          <button onClick={() => oeffneAktion('yeniden', l.id)}><i className="ti ti-refresh" /> Yeniden yayınla</button>
+        )}
+        <details className="mehr">
+          <summary aria-label="Diğer işlemler"><i className="ti ti-dots" /></summary>
+          <div className="menu">
+            {l.ilanDurum === 'aktif' && <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; oeffneAktion('pasif', l.id) }}><i className="ti ti-eye-off" /> Yayından kaldır</button>}
+            <button className="rot" onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; oeffneAktion('sil', l.id) }}><i className="ti ti-trash" /> Sil</button>
+          </div>
+        </details>
       </div>
     </div>
   )
@@ -268,6 +289,21 @@ export default function Dashboard({
     switch (tab) {
       case 'genel': return (
         <>
+          {/* Stufe E: Handy – Konto-Übersicht als Kachel-Menü statt Sidebar/Leiste */}
+          <nav className="kb-hs-kacheln" aria-label="Hesabım menüsü">
+            {NAV.flatMap((g) => g.items).filter((it) => it.key !== 'genel').map((it) => (
+              <button key={it.key} onClick={() => gehe(it.key)}>
+                <i className={`ti ${it.icon}`} /><span>{it.label}</span>
+                {it.key === 'ilanlarim' && stats && <b>{stats.aktif_ilan}</b>}
+                {it.key === 'tekliflerim' && !!gelenBekleyen && <b className="rot">{gelenBekleyen}</b>}
+              </button>
+            ))}
+            <button onClick={onNavigateMessages}><i className="ti ti-message-circle" /><span>Mesajlar</span>{!!mesajOkunmamis && <b className="rot">{mesajOkunmamis}</b>}</button>
+            <button onClick={() => onNavigateFavorites?.()}><i className="ti ti-heart" /><span>Favoriler</span></button>
+            <button onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /><span>Ayarlar</span></button>
+            <button onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /><span>Geri bildirim</span></button>
+            <button className="cik" onClick={() => logout()}><i className="ti ti-logout" /><span>Çıkış</span></button>
+          </nav>
           <div className="kb-hs-stats">
             <button className="kb-hs-stat" onClick={() => gehe('ilanlarim')}><i className="ti ti-package" /><b>{stats ? stats.aktif_ilan : '–'}</b><span>Yayındaki ilan</span></button>
             <button className="kb-hs-stat" onClick={onNavigateMessages}><i className="ti ti-message-circle" /><b>{mesajOkunmamis ?? '–'}</b><span>Okunmamış mesaj</span></button>
@@ -496,14 +532,19 @@ export default function Dashboard({
         </div>
 
         {/* Reiter am Handy als Chip-Leiste */}
-        <div className="kb-hscroll kb-hs-tabs" role="tablist">
-          {NAV.flatMap((g) => g.items).map((it) => (
-            <button key={it.key} role="tab" aria-selected={tab === it.key} className={`kb-chip kb-chip-sm${tab === it.key ? ' on' : ''}`} onClick={() => gehe(it.key)}>
-              <i className={`ti ${it.icon}`} /> {it.label}
-            </button>
-          ))}
-          <button className="kb-chip kb-chip-sm" onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /> Ayarlar</button>
-        </div>
+        {/* Stufe E: auf „Genel bakış“ ersetzt am Handy das Kachel-Menü die Leiste */}
+        {tab !== 'genel' && (
+          <div className="kb-hs-tabs" role="tablist">
+            <KbSlider chips gap={8}>
+              {NAV.flatMap((g) => g.items).map((it) => (
+                <button key={it.key} role="tab" aria-selected={tab === it.key} className={`kb-chip kb-chip-sm${tab === it.key ? ' on' : ''}`} onClick={() => gehe(it.key)}>
+                  <i className={`ti ${it.icon}`} /> {it.label}
+                </button>
+              ))}
+              <button className="kb-chip kb-chip-sm" onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /> Ayarlar</button>
+            </KbSlider>
+          </div>
+        )}
 
         {hata && <div className="kb-hs-hata" role="alert" style={{ marginBottom: 10 }}>{hata}</div>}
 
@@ -512,10 +553,14 @@ export default function Dashboard({
           <Inhalt render={() => <>{icerik()}</>} />
         </FehlerGrenze>
 
-        <div className="kb-hscroll" style={{ marginTop: 18 }}>
-          <button className="kb-chip kb-chip-sm min-[900px]:hidden" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /> Geri bildirim</button>
-          <button className="kb-chip kb-chip-sm min-[900px]:hidden" onClick={() => logout()} style={{ color: 'var(--red2)' }}><i className="ti ti-logout" /> Çıkış</button>
-        </div>
+        {/* nur Handy (am Desktop stehen beide in der Seitenleiste – vorher doppelt, weil .kb-chip
+            die Tailwind-Klasse min-[900px]:hidden überstimmte) */}
+        {tab !== 'genel' && (
+          <div className="kb-hs-mobil" style={{ marginTop: 18 }}>
+            <button className="kb-chip kb-chip-sm" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /> Geri bildirim</button>
+            <button className="kb-chip kb-chip-sm" onClick={() => logout()} style={{ color: 'var(--red2)' }}><i className="ti ti-logout" /> Çıkış</button>
+          </div>
+        )}
       </section>
 
       {gbOffen && (
@@ -552,23 +597,33 @@ export default function Dashboard({
       )}
       {onOpenSell && <HizliIlanModal offen={hizliOffen} onKapat={() => setHizliOffen(false)} onIlanVer={onOpenSell} />}
       <OnayModal
-        offen={satildiZiel != null}
-        titel="Satıldı olarak işaretle"
-        text={satildiHata || 'İlan yayından kalkar ve aramalarda görünmez. Bu işlem geri alınamaz. Ürün satıldı mı?'}
-        bestaetigen="Evet, satıldı"
-        icon="circle-check"
-        laeuft={satildiLaeuft}
-        onAbbrechen={() => { setSatildiZiel(null); setSatildiHata(null) }}
+        offen={aktion != null}
+        titel={aktion ? AKTION_TEXT[aktion.art].titel : ''}
+        text={aktionHata || (aktion ? AKTION_TEXT[aktion.art].text : '')}
+        bestaetigen={aktion ? AKTION_TEXT[aktion.art].ok : ''}
+        icon={aktion ? AKTION_TEXT[aktion.art].icon : 'circle-check'}
+        gefaehrlich={aktion?.art === 'sil'}
+        laeuft={aktionLaeuft}
+        onAbbrechen={() => { setAktion(null); setAktionHata(null) }}
         onBestaetigen={async () => {
-          if (!satildiZiel) return
-          setSatildiLaeuft(true)
+          if (!aktion) return
+          const { art, id } = aktion
+          setAktionLaeuft(true)
           try {
-            await ve.put(`/ilanlar/${satildiZiel}/satildi`, {})
-            setIlanlar((prev) => prev.map((x) => (x.id === satildiZiel ? { ...x, ilanDurum: 'satildi' } : x)))
-            setSatildiZiel(null)
+            if (art === 'sil') {
+              await ve.del(`/ilanlar/${id}`)
+              setIlanlar((prev) => prev.filter((x) => x.id !== id))
+              // Archiv neu laden (gelöschte İlanlar erscheinen dort)
+              ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => {})
+            } else {
+              await ve.put(`/ilanlar/${id}/${art}`, {})
+              const neu = art === 'yeniden' ? 'aktif' : art
+              setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu } : x)))
+            }
+            setAktion(null)
           } catch (err: any) {
-            setSatildiHata('İşaretlenemedi: ' + (err?.message || 'Lütfen tekrar deneyin.'))
-          } finally { setSatildiLaeuft(false) }
+            setAktionHata('İşlem yapılamadı: ' + (err?.message || 'Lütfen tekrar deneyin.'))
+          } finally { setAktionLaeuft(false) }
         }}
       />
     </div>

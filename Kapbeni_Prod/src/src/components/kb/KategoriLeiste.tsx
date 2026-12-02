@@ -3,6 +3,7 @@
 // Ein Chip öffnet den Gezgin an dieser Kategorie (wie im Entwurf).
 import { useKategoriAgac, hauptKategorie } from '../../data/kategoriAgac'
 import KatIcon, { YeniEtiket } from './KatIcon'
+import KbSlider from './KbSlider'
 
 interface Props {
   aktiverSlug: string | null
@@ -15,7 +16,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
   return (
     <div className="kb-cats">
       <div className="kb-wrap">
-        <div className="kb-hscroll">
+        <KbSlider chips gap={8}>
           <button type="button" className="kb-kchip all" onClick={() => onGezgin(null)}>
             <KatIcon icon="ti-layout-grid" />Tüm kategoriler
           </button>
@@ -29,7 +30,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
               <KatIcon icon={k.icon} />{k.label}{k.yeni && <YeniEtiket />}
             </button>
           ))}
-        </div>
+        </KbSlider>
       </div>
     </div>
   )

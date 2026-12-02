@@ -16,7 +16,7 @@ const { yasakliBul } = require('../src/lib/yasakliIfadeler');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 const ORDNER = path.join(process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads', 'slider');
 const ORNEK = [
-  { baslik: 'Sıfır mı, ikinci el mi?', alt: 'Hayalindeki araca en uygun fiyatla ulaş: hızlı ve kolay.', link: '/kategori/araba', foto: 'u1503376780353-7e6692767b70.jpg' },
+  { baslik: 'Sıfır mı, ikinci el mi?', alt: 'Bireysel satıcıdan veya galeriden araç ilanlarına göz at, satıcıyla doğrudan yazış.', link: '/kategori/araba', foto: 'u1503376780353-7e6692767b70.jpg' },
   { baslik: 'Yeni evin burada', alt: 'Satılık ve kiralık daire, villa, arsa, işyeri: sahibinden ve kurumsal emlakçıdan.', link: '/kategori/emlak', foto: 'u1600596542815-ffad4c1539a9.jpg' },
   { baslik: 'Güçlü cihaz, uygun fiyat', alt: 'Laptop, konsol, kulaklık: sıfır veya ikinci el.', link: '/kategori/elektronik', foto: 'u1525547719571-a2d4ac8945e2.jpg' },
   { baslik: 'Evine karakter kat', alt: 'Koltuk, berjer, dekorasyon: beğen, kap, senin olsun.', link: '/kategori/ev-yasam', foto: 'u1524758631624-e2822e304c36.jpg' },

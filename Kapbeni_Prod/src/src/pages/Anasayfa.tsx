@@ -20,6 +20,7 @@ import KbHero from '../components/kb/KbHero'
 import KatIcon, { YeniEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
+import KbSlider from '../components/kb/KbSlider'
 
 interface Props {
   /** Die neuesten İlanlar aus App.tsx (Hero, Favoriten-Zustand) */
@@ -143,7 +144,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             <h2>Trend Kategoriler</h2>
             <button type="button" className="kb-link" onClick={() => onGezgin(null)}>Tümünü Gör →</button>
           </div>
-          <div className="kb-hscroll">
+          <KbSlider min={[120, 150]} label="Trend kategoriler">
             {trend.map((k) => (
               <button type="button" key={k.id} className="kb-tcat" onClick={() => onGezgin(k.id)}>
                 <div className="im">
@@ -154,7 +155,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
                 <b>{k.label}</b>
               </button>
             ))}
-          </div>
+          </KbSlider>
         </section>
       )}
 
@@ -164,7 +165,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           {supers.length > 0 && <button type="button" className="kb-link" onClick={onKesfet}>Tümünü Gör →</button>}
         </div>
         {boosted === null ? null : supers.length ? (
-          <div className="kb-hscroll kb-sup-row">
+          <KbSlider min={[150, 230]} label="Süper ilanlar">
             {supers.map((l) => (
               <ProductCard
                 key={l.id}
@@ -175,7 +176,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
                 onToggleFavorite={onToggleFavorite}
               />
             ))}
-          </div>
+          </KbSlider>
         ) : (
           <div className="kb-bos" style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span className="kb-ki lg" style={{ background: 'var(--redsoft)', color: 'var(--red2)', boxShadow: 'none' }}><i className="ti ti-star" /></span>
@@ -198,7 +199,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           </div>
         </div>
         {(chipKats.length > 0 || hatSifir) && (
-          <div className="kb-hscroll" style={{ marginBottom: 10 }}>
+          <KbSlider chips gap={8} style={{ marginBottom: 10 }}>
             <button type="button" className={`kb-chip${filtre === 'all' ? ' on' : ''}`} onClick={() => setzeFiltre('all')}>Tümü</button>
             {hatSifir && (
               <button type="button" className={`kb-chip${filtre === 'sifir' ? ' on' : ''}`} onClick={() => setzeFiltre('sifir')}>✦ Sıfır <span className="kb-sub-n">{sifirZahl}</span></button>
@@ -206,7 +207,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             {chipKats.map((k) => (
               <button type="button" key={k.id} className={`kb-chip${filtre === k.id ? ' on' : ''}`} onClick={() => setzeFiltre(k.id)}>{k.label} <span className="kb-sub-n">{anaKatZahl[k.id]}</span></button>
             ))}
-          </div>
+          </KbSlider>
         )}
         {gefiltert.length ? (
           <div className={`kb-grid${raster ? '' : ' list'}`}>

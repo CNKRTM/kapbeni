@@ -7,6 +7,7 @@
 //  Pfeiltasten laufen über alle Einträge.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
+import { KbMehrHinweis } from './KbScrollHint'
 import { type Listing } from '../../api'
 import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
@@ -53,6 +54,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
   }
   const inputRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  const suggRef = useRef<HTMLDivElement>(null)
 
   // Von außen geänderter Suchbegriff (Zurück, Deep-Link) übernehmen
   useEffect(() => { setText(suchbegriff) }, [suchbegriff])
@@ -162,7 +164,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
         <i className="ti ti-adjustments-horizontal" />
       </button>
       {zeigen && (
-        <div className="kb-sugg" role="listbox" aria-label="Arama önerileri" style={{ ['--sugg-top' as string]: obenPx + 'px' } as React.CSSProperties}>
+        <div ref={suggRef} className="kb-sugg" role="listbox" aria-label="Arama önerileri" style={{ ['--sugg-top' as string]: obenPx + 'px' } as React.CSSProperties}>
           {leer && son.length > 0 && (
             <div className="kb-sugg-h">
               <span>Son aramalar</span>
@@ -174,7 +176,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
             if (e.art === 'son') return (
               <div key={'s' + e.q} className="kb-sugg-son">
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-history" aria-hidden="true" /></span><b>{e.q}</b></>, 'sb' + e.q)}
-                <button type="button" className="x" aria-label={`${e.q} aramasını sil`} onMouseDown={(ev) => ev.preventDefault()}
+                <button type="button" className="kb-x kb-x-xs" aria-label={`${e.q} aramasını sil`} onMouseDown={(ev) => ev.preventDefault()}
                   onClick={() => { sonAramaSil(e.q); setSon(sonAramalar()) }}><i className="ti ti-x" /></button>
               </div>
             )
@@ -218,6 +220,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
               “{text.trim()}” için tüm sonuçlar →
             </button>
           )}
+          <KbMehrHinweis ziel={suggRef} />
         </div>
       )}
     </div>

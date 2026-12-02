@@ -88,8 +88,8 @@ export default function CerezBanner() {
                 <i className="ti ti-cookie text-primary text-lg" />
                 <h2 className="text-base font-bold text-gray-900">{M.baslik}</h2>
               </div>
-              <button type="button" onClick={tercihKapat} aria-label={M.kapat} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
-                <X size={16} className="text-gray-600" />
+              <button type="button" onClick={tercihKapat} aria-label={M.kapat} className="kb-x">
+                <X size={16} />
               </button>
             </div>
             <div className="px-5 py-4 space-y-3 overflow-y-auto">

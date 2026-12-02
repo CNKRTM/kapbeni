@@ -133,7 +133,7 @@ export default function Navbar({
             <div className="kb-nav-m">
               <button
                 type="button"
-                className="kb-rund"
+                className={`kb-rund${mobileMenuOpen ? ' kb-rund-x' : ''}`}
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-label="Menü"
                 aria-expanded={mobileMenuOpen}

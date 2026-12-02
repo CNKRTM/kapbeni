@@ -10,8 +10,8 @@
 //  Auffüller aus anderen Kategorien. Ohne die Trennung sähe eine dünn besetzte
 //  Kategorie so aus, als wären das alles passende Treffer.
 // ════════════════════════════════════════════════════════════════════════════
-import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import KbSlider from './kb/KbSlider'
 import { ve, ilanZuListing } from '../api'
 import type { Listing } from '../api'
 import ProductCard from './ProductCard'
@@ -30,70 +30,25 @@ interface Antwort {
   diger_ilanlar: any[]
 }
 
-/** Waagerechter Streifen mit Pfeilen — die Karten selbst sind die gewohnten ProductCards. */
+/** Waagerechter Streifen – Stufe E: gemeinsamer KbSlider (nur ganze Karten, Auto-Slide, rote Pfeile) */
 function Streifen({ items, onSelect, onToggleFavorite }: {
   items: Listing[]
   onSelect: (l: Listing) => void
   onToggleFavorite: (id: string, e: React.MouseEvent) => void
 }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [links, setLinks] = useState(false)
-  const [rechts, setRechts] = useState(false)
-
-  const pruefe = () => {
-    const el = box.current
-    if (!el) return
-    setLinks(el.scrollLeft > 4)
-    setRechts(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-  }
-  useEffect(() => {
-    pruefe()
-    const el = box.current
-    if (!el) return
-    el.addEventListener('scroll', pruefe, { passive: true })
-    window.addEventListener('resize', pruefe)
-    return () => { el.removeEventListener('scroll', pruefe); window.removeEventListener('resize', pruefe) }
-  }, [items.length])
-
-  const schiebe = (richtung: number) => {
-    const el = box.current
-    if (!el) return
-    el.scrollBy({ left: richtung * Math.max(200, el.clientWidth * 0.8), behavior: 'smooth' })
-  }
-
-  const Pfeil = ({ seite, aktiv }: { seite: 'l' | 'r'; aktiv: boolean }) => (
-    <button
-      onClick={() => schiebe(seite === 'l' ? -1 : 1)}
-      aria-label={seite === 'l' ? 'Geri kaydır' : 'İleri kaydır'}
-      className={`absolute top-1/2 -translate-y-1/2 ${seite === 'l' ? 'left-1' : 'right-1'} z-10
-        w-9 h-9 rounded-full bg-white/95 border border-gray-100 shadow-sm
-        flex items-center justify-center text-gray-500 hover:text-primary
-        transition-opacity cursor-pointer ${aktiv ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-    >
-      {seite === 'l' ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-    </button>
-  )
-
   return (
-    <div className="relative">
-      <Pfeil seite="l" aktiv={links} />
-      <Pfeil seite="r" aktiv={rechts} />
-      <div
-        ref={box}
-        className="flex gap-3 overflow-x-auto scroll-smooth px-5 py-4"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
+    <div className="px-5 py-4">
+      <KbSlider min={[150, 190]}>
         {items.map((l) => (
-          <div key={l.id} className="w-[168px] sm:w-[190px] flex-shrink-0">
-            <ProductCard
-              listing={l}
-              isGridView={true}
-              onSelect={() => onSelect(l)}
-              onToggleFavorite={onToggleFavorite}
-            />
-          </div>
+          <ProductCard
+            key={l.id}
+            listing={l}
+            isGridView={true}
+            onSelect={() => onSelect(l)}
+            onToggleFavorite={onToggleFavorite}
+          />
         ))}
-      </div>
+      </KbSlider>
     </div>
   )
 }

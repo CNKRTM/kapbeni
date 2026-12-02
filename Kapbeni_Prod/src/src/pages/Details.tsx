@@ -6,6 +6,7 @@ import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
 import BenzerIlanlar from '../components/BenzerIlanlar'
 import PaylasMenu from '../components/PaylasMenu'
+import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
@@ -83,6 +84,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Teklif- und Şikayet-Fenster mit eigenem History-Eintrag (Zurück schließt, K)
   const teklifZu = useGeriKapat(teklifModal, () => setTeklifModal(false), { escape: true })
   const reportZu = useGeriKapat(showReport, () => setShowReport(false), { escape: true })
+  const teklifRef = useRef<HTMLDivElement>(null)
+  const reportRef = useRef<HTMLDivElement>(null)
   const [reportType, setReportType] = useState('')
   const [reportDesc, setReportDesc] = useState('')
   const [reportSent, setReportSent] = useState(false)
@@ -560,7 +563,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" role="dialog" aria-modal="true" aria-label="Fotoğraflar" onClick={lightboxZu}>
           <div className="flex items-center justify-between px-4 py-3 text-white/90 flex-shrink-0">
             <span className="text-sm font-bold">{stationen.length > 1 ? `${i + 1} / ${stationen.length}` : ''}</span>
-            <button onClick={lightboxZu} aria-label="Kapat" className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
+            <button onClick={lightboxZu} aria-label="Kapat" className="kb-x">
               <i className="ti ti-x" style={{ fontSize: 20 }} />
             </button>
           </div>
@@ -623,7 +626,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       {/* Teklif ver — vorhandene API POST /teklifler, Verlauf GET /teklifler?rol=alici&ilan_uuid= */}
       {teklifModal && createPortal(
         <div className="kb-ov" onClick={teklifZu}>
-          <div className="kb-sheet" role="dialog" aria-modal="true" aria-label="Teklif ver" onClick={(e) => e.stopPropagation()}>
+          <div ref={teklifRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label="Teklif ver" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <button type="button" className="kb-x" aria-label="Kapat" onClick={teklifZu}><i className="ti ti-x" /></button>
             {teklifGonderildi ? (
@@ -658,6 +661,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </div>
               </>
             )}
+            <KbMehrHinweis ziel={teklifRef} />
           </div>
         </div>,
         document.body,
@@ -666,7 +670,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       {/* Şikayet */}
       {showReport && createPortal(
         <div className="kb-ov" onClick={reportZu}>
-          <div className="kb-sheet" role="dialog" aria-modal="true" aria-label="İlanı şikayet et" onClick={(e) => e.stopPropagation()}>
+          <div ref={reportRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label="İlanı şikayet et" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <button type="button" className="kb-x" aria-label="Kapat" onClick={reportZu}><i className="ti ti-x" /></button>
             {reportSent ? (
@@ -692,6 +696,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </div>
               </>
             )}
+            <KbMehrHinweis ziel={reportRef} />
           </div>
         </div>,
         document.body,
