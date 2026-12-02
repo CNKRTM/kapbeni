@@ -4,7 +4,27 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { query, auditLog } = require('../db/pool');
 require('dotenv').config({ path: '/etc/kapbeni.env' });
-const { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } = require('../lib/dogrula');
+const { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA } = require('../lib/dogrula');
+const crypto = require('crypto');
+
+// T.C. kimlik no beim Kayıt (UI A Stufe 2): einzige Pruefung der Plattform ist die T.C. des
+// Verkaeufers (bei Kurumsal die des Yetkili). Hier nur Pruefziffer + Doğum yılı — der Abgleich
+// mit dem Nüfus-Register (NVI) ist noch nicht angebunden. Gespeichert wird NIE der Klartext:
+// tc_no_hash (sha256 + gleicher Salt wie routes/dogrulama.js) und tc_maske (nur die letzten 2 Ziffern).
+// Die T.C. wird weder geloggt noch in audit_log/olay geschrieben.
+const TC_SALT = process.env.JWT_SECRET || 'sg_salt';
+function tcVerisi(b) {
+  const tc = String(b?.tc_no || '').replace(/\D/g, '');
+  if (!tcknGecerli(tc)) return { hata: 'Geçerli bir T.C. kimlik numarası girin.', alan: 'tc_no' };
+  const yil = parseInt(String(b?.dogum_yili || ''), 10);
+  const buYil = new Date().getFullYear();
+  if (!(yil >= 1900 && yil <= buYil - 18)) return { hata: 'Doğum yılını seçin (18 yaş ve üzeri).', alan: 'dogum_yili' };
+  return {
+    tc_no_hash: crypto.createHash('sha256').update(tc + TC_SALT).digest('hex'),
+    tc_maske: '*********' + tc.slice(-2),
+    dogum_yili: yil,
+  };
+}
 const hesapSilme = require('../lib/hesapSilme');
 const entegrasyon = require('../lib/entegrasyon');
 const olay = require('../lib/olay');
@@ -35,11 +55,13 @@ const token = (user) => jwt.sign(
 // Schreibweise ungeprueft in users.phone, und der Dublettencheck verglich roh.
 async function kayitOlustur(req, res, ekstra = {}) {
   const { email, phone, password, ad, soyad, sehir, ilce } = req.body;
-  if (!email || !phone || !password) return res.status(400).json({ hata: 'Gerekli alanlar eksik' });
-  const np = telefonNormalize(phone);
-  if (!np) return res.status(400).json({ hata: TELEFON_HATA, alan: 'phone' });
+  if (!email || !password) return res.status(400).json({ hata: 'Gerekli alanlar eksik' });
+  if (String(password).length < 8) return res.status(400).json({ hata: 'Şifre en az 8 karakter olmalı.', alan: 'password' });
+  // Telefon ist freiwillig (keine SMS-Pflicht, UI A Stufe 2); wenn angegeben, dann gueltig.
+  const np = String(phone || '').trim() ? telefonNormalize(phone) : null;
+  if (String(phone || '').trim() && !np) return res.status(400).json({ hata: TELEFON_HATA, alan: 'phone' });
   const mail = String(email).trim().toLowerCase();
-  const mevcut = await query('SELECT id FROM users WHERE lower(email)=$1 OR phone=$2', [mail, np]);
+  const mevcut = await query('SELECT id FROM users WHERE lower(email)=$1 OR ($2::text IS NOT NULL AND phone=$2)', [mail, np]);
   if (mevcut.rows[0]) return res.status(409).json({ hata: 'Email veya telefon zaten kayıtlı' });
   const hash = await bcrypt.hash(password, 12);
   const sp = Object.keys(ekstra);
@@ -58,7 +80,17 @@ async function kayitOlustur(req, res, ekstra = {}) {
 
 // Kayıt
 router.post('/kayit', async (req, res) => {
-  try { if (!await turnstileKontrol(req, res)) return; await kayitOlustur(req, res); }
+  try {
+    if (!await turnstileKontrol(req, res)) return;
+    if (!String(req.body?.ad || '').trim() || !String(req.body?.soyad || '').trim())
+      return res.status(400).json({ hata: 'Ad ve soyad zorunludur.', alan: 'ad' });
+    const tc = tcVerisi(req.body);
+    if (tc.hata) return res.status(400).json(tc);
+    // Eine T.C. = ein Bireysel-Konto (Kurumsal-Konten des Yetkili zaehlen nicht mit)
+    const dup = await query(`SELECT 1 FROM users WHERE tc_no_hash=$1 AND COALESCE(hesap_tipi,'bireysel')<>'kurumsal' AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`, [tc.tc_no_hash]);
+    if (dup.rows[0]) return res.status(409).json({ hata: 'Bu T.C. kimlik numarasıyla kayıtlı bir hesap var.', alan: 'tc_no' });
+    await kayitOlustur(req, res, tc);
+  }
   catch(e) { console.error('[auth/kayit]', e.message); res.status(500).json({ hata: 'Kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
 
@@ -74,6 +106,10 @@ router.post('/kurumsal-kayit', async (req, res) => {
     const mersis = String(b.mersis_no || '').replace(/\D/g, '');
     if (mersis && mersis.length !== 16) return res.status(400).json({ hata: 'MERSİS No 16 haneli olmalıdır.', alan: 'mersis_no' });
     const yetkili = String(b.yetkili_kisi || '').trim();
+    if (!yetkili) return res.status(400).json({ hata: 'Yetkili kişinin adı soyadı zorunludur.', alan: 'yetkili_kisi' });
+    // Auch bei Kurumsal ist die einzige Pruefung die T.C. des Yetkili.
+    const tc = tcVerisi(b);
+    if (tc.hata) return res.status(400).json(tc);
     // Name des Ansprechpartners als ad/soyad uebernehmen, damit Listen nicht leer sind.
     const teile = yetkili.split(/\s+/).filter(Boolean);
     req.body.ad = req.body.ad || teile.slice(0, -1).join(' ') || teile[0] || null;
@@ -84,6 +120,7 @@ router.post('/kurumsal-kayit', async (req, res) => {
       mersis_no: mersis || null, yetkili_kisi: yetkili.slice(0, 255) || null,
       sektor: String(b.sektor || '').trim().slice(0, 100) || null,
       ticari_adres: String(b.ticari_adres || '').trim() || null,
+      ...tc,
     });
   } catch(e) { console.error('[auth/kurumsal-kayit]', e.message); res.status(500).json({ hata: 'Kurumsal kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
@@ -127,6 +164,8 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   );
   const u = rows[0];
   delete u.password_hash;
+  // Geheimnisse/Hashes nicht an den Browser (T.C. nur als tc_maske)
+  delete u.tc_no_hash; delete u.telefon_otp; delete u.email_dogrulama_token;
   res.json(u);
 });
 

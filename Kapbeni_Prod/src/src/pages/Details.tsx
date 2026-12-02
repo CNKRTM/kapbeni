@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { motion } from 'framer-motion'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Heart, Trash2, X, MapPin, MessageSquare, Phone, ShieldCheck, Check, Mail, ChevronDown, AlertTriangle } from 'lucide-react'
-import { Listing, ve } from '../api'
+import { Listing, ve, fiyatBirimiEk } from '../api'
+import { formatFiyat } from '../components/ProductCard'
 import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
 import BenzerIlanlar from '../components/BenzerIlanlar'
@@ -17,8 +16,6 @@ interface Props {
   onBack: () => void
   onToggleFavorite: (id: string, e: React.MouseEvent) => void
   onStartChat: (listing: Listing) => void
-  /** Kontakt-Shortcut: oeffnet den Chat mit vorformulierter Kaufabsicht. Kein Checkout. */
-  onHemenAl?: (listing: Listing) => void
   onViewSeller?: (id: string) => void
   /** Ein Inserat aus "Benzer Ilanlar" oeffnen — erzeugt eine eigene History-Station. */
   onSelectListing?: (listing: Listing) => void
@@ -50,24 +47,24 @@ const REPORT_TYPES = [
   { v: 'diger', l: 'Diğer' },
 ]
 
-export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onHemenAl, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted }: Props) {
+export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted }: Props) {
   const [showPhone, setShowPhone] = useState(false)
   const { user } = useAuth()
   const [isOwner, setIsOwner] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [sellerAvatar, setSellerAvatar] = useState<string | null>(null)
-  const [isVerified, setIsVerified] = useState(false)
+  // „T.C. kimlik doğrulandı“ nur bei echter Prüfung (API: satici_tc_dogrulandi), sonst nichts anzeigen
+  const [tcDogrulandi, setTcDogrulandi] = useState(false)
   const [ilanNo, setIlanNo] = useState<string | null>(null)
   const [kurumsal, setKurumsal] = useState<any>(null)
   // Kundennummer + Registrierung des Verkaeufers (Auftragssammlung L)
-  const [ozellikler, setOzellikler] = useState<{ tanim_id: number; alan_adi: string; etiket: string; deger: string }[]>([])
+  const [ozellikler, setOzellikler] = useState<{ tanim_id: number; alan_adi: string; etiket: string; deger: string; tip?: string }[]>([])
   const [durumEtiket, setDurumEtiket] = useState<string | null>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
   const [sellerUuid, setSellerUuid] = useState<string | null>(null)
   const [ilanNumId, setIlanNumId] = useState<number | null>(null)
   const [takip, setTakip] = useState(false)
   const [takipSayisi, setTakipSayisi] = useState(0)
-  const [teslimat, setTeslimat] = useState<{ elden: boolean; kargo: boolean }>({ elden: false, kargo: false })
   const [teklifModal, setTeklifModal] = useState(false)
   const [teklifFiyat, setTeklifFiyat] = useState('')
   const [teklifMesaj, setTeklifMesaj] = useState('')
@@ -76,10 +73,12 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Gegenangebote — es gibt eine Zeile je abgegebenem Gebot, chronologisch.
   const [teklifGecmisi, setTeklifGecmisi] = useState<any[]>([])
   const [showReport, setShowReport] = useState(false)
+  // Teklif- und Şikayet-Fenster mit eigenem History-Eintrag (Zurück schließt, K)
+  const teklifZu = useGeriKapat(teklifModal, () => setTeklifModal(false), { escape: true })
+  const reportZu = useGeriKapat(showReport, () => setShowReport(false), { escape: true })
   const [reportType, setReportType] = useState('')
   const [reportDesc, setReportDesc] = useState('')
   const [reportSent, setReportSent] = useState(false)
-  const [mapOpen, setMapOpen] = useState(false)
   // Galerie: Fotos und optionales Video kommen aus derselben Detail-Antwort,
   // die weiter unten ohnehin geholt wird — keine zusaetzliche Anfrage.
   // poster/isleniyor/hata: Medya Motoru (v1.28) — Video wird asynchron umgerechnet.
@@ -167,6 +166,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     setKurumsal(null)
     setSaticiBilgi({ no: null, kayit: null })
     setOzellikler([])
+    setTcDogrulandi(false)
     setDurumEtiket(null)
     setMedien({ fotos: [], video: null })
     setAktiv(0)
@@ -180,15 +180,14 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       .then((data: any) => {
         if (!active || !data) return
         setSellerAvatar(data.avatar_url || null)
-        setIsVerified(data.satici_kyc === 'onaylandi')
+        setTcDogrulandi(data.satici_tc_dogrulandi === true)
         setIlanNo(data.ilan_no || null)
-        setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi, vkn: data.vkn })
+        setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi })
         setSaticiBilgi({ no: data.satici_musteri_no || null, kayit: data.satici_kayit_tarihi || null })
         setOzellikler(Array.isArray(data.ozellikler) ? data.ozellikler : [])
         setDurumEtiket(data.durum_etiket || null)
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
         setIlanNumId(data.id != null ? Number(data.id) : null)
-        setTeslimat({ elden: !!data.teslimat_elden, kargo: !!data.teslimat_kargo })
         // sira kommt sortiert aus der API; ana_foto nach vorn, falls doch nicht.
         const fotos = (Array.isArray(data.fotograflar) ? data.fotograflar : [])
           .slice()
@@ -264,7 +263,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       })
       setTeklifGonderildi(true)
       teklifGecmisiYukle()
-      setTimeout(() => { setTeklifModal(false); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('') }, 1800)
+      setTimeout(() => { teklifZu(); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('') }, 1800)
     } catch {
       alert('Teklif gönderilemedi. Lütfen tekrar deneyin.')
     }
@@ -310,500 +309,243 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     }
   }
 
-  const price = `₺${listing.price.toLocaleString('tr-TR')}`
+  // Preis mit Einheit (Kiralama: /gün, /hafta, /ay · Fabrika Satışı: / adet …)
+  const ozMap = Object.fromEntries(ozellikler.map((o) => [o.alan_adi, o.deger]))
+  const birim = listing.price ? fiyatBirimiEk(ozMap) : ''
+  const sayiGoster = (o: { tip?: string; deger: string }) => {
+    if (o.tip !== 'sayi') return o.deger
+    const n = Number(String(o.deger).replace(/[.\s]/g, ''))
+    return Number.isFinite(n) ? n.toLocaleString('tr-TR') : o.deger
+  }
+  const kurumsalMi = kurumsal?.hesap_tipi === 'kurumsal'
+  const saticiAdi = (kurumsalMi && kurumsal?.firma_adi) || listing.sellerName
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      transition={{ duration: 0.3 }}
-      className="py-6 max-w-5xl mx-auto"
-    >
-      {/* Back + Actions */}
-      <div className="flex items-center justify-between mb-6">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-gray-600 hover:text-primary font-bold transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
-          Geri Dön
+    <div className="kb-det">
+      {/* Kopfzeile: Zurück, Aktionen */}
+      <div className="kb-det-top">
+        <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}>
+          <i className="ti ti-chevron-left" /> Geri
         </button>
-        <div className="flex items-center gap-3">
+        <div className="kb-det-act">
           <PaylasMenu ilanId={listing.id} baslik={listing.title} fiyat={listing.price} />
-          <button
-            onClick={(e) => onToggleFavorite(listing.id, e)}
-            className="w-10 h-10 rounded-full border border-gray-200 bg-white flex items-center justify-center text-gray-500 hover:text-primary hover:border-primary transition-all shadow-xs cursor-pointer"
-          >
-            <Heart className={`h-4.5 w-4.5 ${listing.isFavorite ? 'fill-primary text-primary' : 'text-gray-500'}`} />
+          <button type="button" className={`kb-iconbtn${listing.isFavorite ? ' on' : ''}`} aria-pressed={!!listing.isFavorite}
+            aria-label={listing.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'} onClick={(e) => onToggleFavorite(listing.id, e)}>
+            <i className={`ti ${listing.isFavorite ? 'ti-heart-filled' : 'ti-heart'}`} />
           </button>
           {isOwner && onEdit && (
-            <button
-              onClick={() => onEdit(listing.id)}
-              className="h-10 px-3 rounded-full border border-gray-200 bg-white flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-primary hover:border-primary transition-all shadow-xs cursor-pointer"
-            >
-              <i className="ti ti-pencil" style={{ fontSize: 16 }} /> Düzenle
+            <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onEdit(listing.id)}>
+              <i className="ti ti-pencil" /> Düzenle
             </button>
           )}
           {isOwner && (
-            <button
-              onClick={() => setLoeschFrage(true)}
-              disabled={isDeleting}
-              className="h-10 px-3 rounded-full border border-red-200 bg-white flex items-center gap-1.5 text-sm font-semibold text-red-500 hover:text-red-700 hover:border-red-400 transition-all shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              <Trash2 className="h-4 w-4" /> Sil
+            <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm kb-det-sil" onClick={() => setLoeschFrage(true)} disabled={isDeleting}>
+              <i className="ti ti-trash" /> Sil
             </button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left: Image + safety tip */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Galerie — Fotos plus optionales Video. Solange die Detail-Antwort
-              noch unterwegs ist, steht hier das Titelbild aus der Liste, damit
-              es keinen leeren Rahmen und kein Springen gibt. */}
-          <div
-            className={`relative bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm aspect-square md:aspect-video lg:aspect-square flex items-center justify-center ${
-              jetzt?.art === 'foto' ? 'cursor-zoom-in' : ''
-            }`}
-            onTouchStart={wischAnfang}
-            onTouchEnd={wischEnde}
-          >
+      <div className="kb-det-grid">
+        {/* Links: Galerie, Açıklama, Özellikler, Konum */}
+        <div className="kb-det-l">
+          <div className={`kb-det-gal${jetzt?.art === 'foto' ? ' zoom' : ''}`} onTouchStart={wischAnfang} onTouchEnd={wischEnde}>
             {jetzt?.art === 'isleniyor' ? (
               <MedyaIsleniyor />
             ) : jetzt?.art === 'video' ? (
-              <video src={jetzt.url} poster={medien.poster || undefined} preload="metadata" controls playsInline className="w-full h-full object-contain bg-black" />
+              <video src={jetzt.url} poster={medien.poster || undefined} preload="metadata" controls playsInline />
             ) : (
-              // Nur Fotos oeffnen die Lightbox. Beim Video wuerde der Klick mit
-              // den eingebauten Bedienelementen kollidieren.
-              <img
-                alt={listing.title}
-                className="w-full h-full object-cover"
-                src={jetzt?.url || listing.image}
-                referrerPolicy="no-referrer"
-                onClick={() => setLightbox(true)}
-              />
+              // Nur Fotos öffnen die Lightbox; beim Video kollidierte der Klick mit den Bedienelementen.
+              <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} />
             )}
-            {(durumEtiket || listing.condition) && (
-              <span className="absolute top-4 left-4 text-xs font-extrabold tracking-wide uppercase px-3 py-1 bg-primary text-white rounded shadow-sm pointer-events-none">
-                {durumEtiket || listing.condition}
-              </span>
-            )}
+            {(durumEtiket || listing.condition) && <span className="kb-badge">{durumEtiket || listing.condition}</span>}
             {stationen.length > 1 && (
               <>
-                <button
-                  onClick={() => springe(-1)}
-                  aria-label="Önceki"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 border border-gray-100 shadow-sm flex items-center justify-center text-gray-600 hover:text-primary transition-colors cursor-pointer"
-                >
-                  <ChevronDown className="h-4 w-4 rotate-90" />
-                </button>
-                <button
-                  onClick={() => springe(1)}
-                  aria-label="Sonraki"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 border border-gray-100 shadow-sm flex items-center justify-center text-gray-600 hover:text-primary transition-colors cursor-pointer"
-                >
-                  <ChevronDown className="h-4 w-4 -rotate-90" />
-                </button>
-                <span className="absolute bottom-4 right-4 text-[11px] font-bold px-2.5 py-1 rounded-full bg-black/60 text-white pointer-events-none">
-                  {i + 1} / {stationen.length}
-                </span>
+                <button type="button" className="kb-det-pf l" aria-label="Önceki" onClick={() => springe(-1)}><i className="ti ti-chevron-left" /></button>
+                <button type="button" className="kb-det-pf r" aria-label="Sonraki" onClick={() => springe(1)}><i className="ti ti-chevron-right" /></button>
+                <span className="kb-det-z">{i + 1} / {stationen.length}</span>
               </>
+            )}
+            {jetzt?.art === 'foto' && (
+              <button type="button" className="kb-det-lupe" aria-label="Büyüt" onClick={() => setLightbox(true)}><i className="ti ti-arrows-maximize" /></button>
             )}
           </div>
 
           {stationen.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+            <div className="kb-det-th">
               {stationen.map((st, idx) => (
-                <button
-                  key={st.url + idx}
-                  onClick={() => setAktiv(idx)}
-                  aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}
-                  className={`relative w-16 h-16 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
-                    idx === i ? 'border-primary' : 'border-gray-100 hover:border-gray-300'
-                  }`}
-                >
-                  {st.art === 'isleniyor' ? (
-                    <MedyaIsleniyor klein />
-                  ) : st.art === 'video' ? (
-                    <span className="w-full h-full bg-gray-900 flex items-center justify-center relative">
-                      {medien.poster && <img src={medien.poster} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80" />}
-                      <i className="ti ti-player-play-filled relative" style={{ color: '#fff', fontSize: 18 }} />
-                    </span>
-                  ) : (
-                    <IlanResim url={st.url} sizes="64px" className="w-full h-full object-cover" />
-                  )}
+                <button key={st.url + idx} type="button" className={idx === i ? 'on' : ''} onClick={() => setAktiv(idx)}
+                  aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}>
+                  {st.art === 'isleniyor' ? <MedyaIsleniyor klein />
+                    : st.art === 'video' ? (
+                      <span className="vid">
+                        {medien.poster && <img src={medien.poster} alt="" />}
+                        <i className="ti ti-player-play-filled" />
+                      </span>
+                    ) : <IlanResim url={st.url} sizes="72px" />}
                 </button>
               ))}
             </div>
           )}
+
           {medien.hata && isOwner && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 flex gap-2 items-start">
-              <i className="ti ti-alert-triangle text-lg leading-none" />
-              <span><strong>Video işlenemedi.</strong> {medien.hata} İlanınız videosuz yayında; düzenleyerek yeni bir video yükleyebilirsiniz.</span>
+            <div className="kb-det-hata">
+              <i className="ti ti-alert-triangle" />
+              <span><b>Video işlenemedi.</b> {medien.hata} İlanınız videosuz yayında; düzenleyerek yeni bir video yükleyebilirsiniz.</span>
             </div>
           )}
-          {/* İlan Özellikleri */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2">
-              <i className="ti ti-list-details" style={{ color: '#e53935', fontSize: 18 }} />
-              <span className="font-bold text-gray-900 text-sm">İlan Özellikleri</span>
-            </div>
-            <div className="divide-y divide-gray-50">
-              {ilanNo && (
-                <div className="flex items-center justify-between px-5 py-3">
-                  <span className="text-xs text-gray-500 font-medium">İlan No</span>
-                  <span className="text-xs font-bold text-gray-800 font-mono">#{ilanNo}</span>
-                </div>
-              )}
-              {(durumEtiket || listing.condition) && (
-                <div className="flex items-center justify-between px-5 py-3">
-                  <span className="text-xs text-gray-500 font-medium">Durum</span>
-                  <span className="text-xs font-bold text-gray-800">{durumEtiket || listing.condition}</span>
-                </div>
-              )}
-              {/* Kategorie-Merkmale aus ilan_ozellik_degerleri (Marke, Modell, Yıl …) */}
-              {ozellikler.map((o) => (
-                <div key={o.tanim_id} className="flex items-center justify-between px-5 py-3">
-                  <span className="text-xs text-gray-500 font-medium">{o.etiket}</span>
-                  <span className="text-xs font-bold text-gray-800">
-                    {o.alan_adi === 'km' ? Number(o.deger).toLocaleString('tr-TR') : o.deger}
-                  </span>
-                </div>
-              ))}
-              <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-xs text-gray-500 font-medium">Kategori</span>
-                <span className="text-xs font-bold text-gray-800">{listing.category}</span>
-              </div>
-              <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-xs text-gray-500 font-medium">Konum</span>
-                <span className="text-xs font-bold text-gray-800">{listing.location}</span>
-              </div>
-              <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-xs text-gray-500 font-medium">Yayın Tarihi</span>
-                <span className="text-xs font-bold text-gray-800">{listing.date}</span>
-              </div>
+
+          <div className="kb-det-card">
+            <h2>Açıklama</h2>
+            <p className="kb-det-aciklama">{listing.description || 'Satıcı açıklama eklememiş.'}</p>
+          </div>
+
+          <div className="kb-det-card">
+            <h2>Özellikler</h2>
+            <div className="kb-kv">
+              {(durumEtiket || listing.condition) && <div>Durum<b>{durumEtiket || listing.condition}</b></div>}
+              {ozellikler.map((o) => <div key={o.tanim_id}>{o.etiket}<b>{sayiGoster(o)}</b></div>)}
+              {listing.category && <div>Kategori<b>{listing.category}</b></div>}
+              {listing.date && <div>İlan tarihi<b>{listing.date}</b></div>}
+              {ilanNo && <div>İlan no<b>#{ilanNo}</b></div>}
             </div>
           </div>
 
-          {/* Konumu Haritada Gör */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <button
-              onClick={() => setMapOpen(p => !p)}
-              className="w-full flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-gray-50 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center">
-                  <MapPin className="h-4 w-4 text-primary" />
-                </div>
-                <div className="text-left">
-                  <p className="text-sm font-bold text-gray-900">Konumu Haritada Gör</p>
-                  <p className="text-xs text-gray-500">{listing.location}</p>
-                </div>
+          {listing.location && (
+            <div className="kb-det-card kb-det-konum">
+              <span className="kb-det-pin"><i className="ti ti-map-pin" /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2 style={{ margin: 0 }}>Konum</h2>
+                <p>{listing.location}</p>
               </div>
-              <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${mapOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {mapOpen && (
-              <div className="px-5 pb-4">
-                <a
-                  href={`https://www.google.com/maps/search/${encodeURIComponent(listing.location)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-semibold text-primary border border-primary/20 hover:bg-primary/5 transition-colors"
-                >
-                  <MapPin className="h-4 w-4" /> Google Maps'te Aç
-                </a>
-              </div>
-            )}
-          </div>
-
-          {/* Güvenli Alışveriş */}
-          <div className="bg-gradient-to-br from-primary/5 to-red-500/5 rounded-2xl p-5 border border-primary/10 flex gap-4 items-start">
-            <div className="p-2.5 bg-primary/10 rounded-xl text-primary flex-shrink-0">
-              <ShieldCheck className="h-6 w-6" />
+              {/* Bewusst keine eingebettete Karte (kein Drittanbieter-Request beim Seitenaufruf) */}
+              <a className="kb-btn kb-btn-ghost kb-btn-sm" href={`https://www.google.com/maps/search/${encodeURIComponent(listing.location)}`} target="_blank" rel="noopener noreferrer">
+                <i className="ti ti-map-2" /> Haritada gör
+              </a>
             </div>
-            <div>
-              <h4 className="font-bold text-gray-900 text-sm mb-1">Kap Beni Güvenli Alışveriş Tavsiyesi</h4>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Yüz yüze görüşerek ürünü deneyerek satın almanızı tavsiye ederiz. Uzaktan alışverişlerde güvenmediğiniz para transferi taleplerine karşı dikkatli olunuz.
-              </p>
-              <a href="/#/iade-politikasi" className="text-xs text-primary font-semibold hover:underline mt-1.5 inline-block">İade ve Geri Ödeme Politikası</a>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Right: Info + Seller */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Listing details */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-            <div>
-              {ilanNo && <p className="text-xs text-gray-400 mb-1 font-mono">İlan No: #{ilanNo}</p>}
-              <span className="text-[11px] font-extrabold tracking-wider uppercase text-primary bg-primary/5 px-2.5 py-1 rounded">
-                {listing.category}
-              </span>
-              <h1 className="text-2xl font-black text-gray-900 leading-tight mt-3">{listing.title}</h1>
-              <p className="text-3xl font-black text-primary tracking-tight mt-2">{price}</p>
+        {/* Rechts: Titel, Preis, Aktionen, Satıcı */}
+        <aside className="kb-det-r">
+          <div className="kb-det-card kb-det-kopf">
+            {listing.category && <span className="kb-eyebrow">{listing.category}</span>}
+            <h1>{listing.title}</h1>
+            <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
+            <div className="kb-det-meta">
+              {listing.location && <span><i className="ti ti-map-pin" />{listing.location}</span>}
+              {listing.date && <span><i className="ti ti-clock" />{listing.date}</span>}
             </div>
-            <hr className="border-gray-100" />
-            <div>
-              <h3 className="font-bold text-gray-900 text-sm mb-2">Açıklama</h3>
-              <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line bg-gray-50/50 p-4 rounded-xl border border-gray-100">
-                {listing.description}
-              </p>
-            </div>
-            <div className="flex items-center justify-between text-xs text-gray-400 font-semibold pt-1">
-              <span className="flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-gray-400" />
-                {listing.location}
-              </span>
-              <span>Yayınlanma: {listing.date}</span>
-            </div>
-          </div>
-
-          {/* Seller info */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-            <h3 className="font-bold text-gray-900 text-sm">Satıcı Bilgileri</h3>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-primary/5 border border-primary/10 flex items-center justify-center text-primary font-bold text-base shadow-inner overflow-hidden">
-                {sellerAvatar ? (
-                  <img src={sellerAvatar} alt={listing.sellerName} className="w-full h-full object-cover" />
-                ) : listing.sellerName.charAt(0)}
-              </div>
-              <div>
-                <h4 className="font-bold text-gray-900 text-sm">{listing.sellerName}</h4>
-                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                  <UyelikChip tarih={saticiBilgi.kayit} />
-                </div>
-                <MusteriNo no={saticiBilgi.no} className="block mt-1" />
-                {sellerUuid && onViewSeller && !isOwner && (
-                  <button
-                    onClick={() => onViewSeller(sellerUuid)}
-                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#e53935', fontWeight: 700, fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 12, textDecoration: 'underline' }}
-                  >
-                    Satıcı Profilini Gör
-                  </button>
-                )}
-              </div>
-              {isVerified && (
-                <span className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-green-50 text-green-700 border border-green-100">
-                  <ShieldCheck className="h-3 w-3" /> Onaylı Satıcı
-                </span>
-              )}
-            </div>
-
-            {kurumsal?.hesap_tipi === 'kurumsal' && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="bg-blue-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">Kurumsal Satıcı</span>
-                </div>
-                {kurumsal.firma_adi && <p className="text-sm font-semibold text-blue-900">{kurumsal.firma_adi}</p>}
-                {kurumsal.vkn && (
-                  <p className="text-xs text-blue-600 mt-0.5">
-                    VKN: {String(kurumsal.vkn).slice(0, 3)}{'*'.repeat(Math.max(0, String(kurumsal.vkn).length - 5))}{String(kurumsal.vkn).slice(-2)}
-                  </p>
-                )}
-                <p className="text-xs text-blue-400 mt-1.5 leading-relaxed">
-                  TKHK m.48 kapsamında satın almadan itibaren 14 gün cayma hakkınız bulunmaktadır.
-                </p>
-              </div>
-            )}
-
-            <div className="flex flex-col gap-3 pt-2">
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => onStartChat(listing)}
-                  className="w-full bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm shadow-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
-                >
-                  <MessageSquare className="h-4.5 w-4.5" /> Mesaj Gönder
-                </button>
-                {onHemenAl && !isOwner && (
-                  <button
-                    onClick={() => onHemenAl(listing)}
-                    className="w-full bg-tertiary hover:bg-tertiary/95 text-white py-3 rounded-xl font-bold text-sm shadow-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
-                  >
-                    <i className="ti ti-shopping-cart" style={{ fontSize: 17 }} /> Hemen Al
-                  </button>
-                )}
-                <button
-                  onClick={() => setShowPhone(!showPhone)}
-                  className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
-                >
-                  <Phone className="h-4.5 w-4.5 text-gray-500" />
-                  {showPhone ? listing.sellerPhone : 'Numarayı Göster'}
-                </button>
-              </div>
-              {!isOwner && (
-                <a
-                  href="mailto:destek@kapbeni.com"
-                  className="w-full border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer no-underline"
-                >
-                  <Mail className="h-4.5 w-4.5 text-gray-500" /> E-Posta ile İletişim
-                </a>
-              )}
-            </div>
-
-            {user && !isOwner && ilanNumId && (
-              <button
-                onClick={handleTakip}
-                className="w-full mt-3 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer border"
-                style={{
-                  border: takip ? '1.5px solid #e53935' : '1.5px solid #e5e7eb',
-                  background: takip ? '#fff5f5' : '#fff',
-                  color: takip ? '#e53935' : '#374151',
-                }}
-              >
-                <i className={`ti ${takip ? 'ti-heart-filled' : 'ti-heart'}`} style={{ fontSize: 16 }} />
-                {takip ? 'Takip Ediliyor' : 'Takip Et'}{takipSayisi > 0 ? ` · ${takipSayisi}` : ''}
-              </button>
-            )}
-
-            {user && !isOwner && (
-              <button
-                onClick={() => { setTeklifModal(true); teklifGecmisiYukle() }}
-                className="w-full mt-3 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer text-white"
-                style={{ background: '#1a2e4a' }}
-              >
-                <i className="ti ti-tag" style={{ fontSize: 16 }} /> Teklif Yap
-              </button>
-            )}
-
-            {(teslimat.elden || teslimat.kargo) && (
-              <div className="flex flex-wrap gap-2 mt-3">
-                {teslimat.elden && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs" style={{ background: '#e8f5e9', color: '#2e7d32' }}>
-                    <i className="ti ti-hand-stop" /> Elden Teslim
-                  </span>
-                )}
-                {teslimat.kargo && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs" style={{ background: '#e3f2fd', color: '#1565c0' }}>
-                    <i className="ti ti-package" /> Kargo ile Gönderilir
-                  </span>
-                )}
-              </div>
-            )}
 
             {!isOwner && (
-              <div className="flex flex-col gap-2 pt-1">
-                <button
-                  onClick={() => setShowReport(true)}
-                  className="w-full border border-red-200 bg-white hover:bg-red-50 text-red-500 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
-                >
-                  <AlertTriangle className="h-4.5 w-4.5" /> Şikayet Et
+              <div className="kb-det-knopf">
+                <button type="button" className="kb-btn kb-btn-red" onClick={() => onStartChat(listing)}>
+                  <i className="ti ti-message-circle" /> Mesaj gönder
                 </button>
-                <a href="/#/iade-politikasi" className="text-center text-xs text-gray-400 hover:text-primary transition-colors underline-offset-2 hover:underline">
-                  İade ve Geri Ödeme Politikası
-                </a>
+                <button type="button" className="kb-btn kb-btn-ghost"
+                  onClick={() => { if (!user) { onStartChat(listing); return } setTeklifModal(true); teklifGecmisiYukle() }}>
+                  <i className="ti ti-tag" /> Teklif ver
+                </button>
               </div>
+            )}
+            {user && !isOwner && ilanNumId && (
+              <button type="button" className={`kb-det-takip${takip ? ' on' : ''}`} onClick={handleTakip} aria-pressed={takip}>
+                <i className={`ti ${takip ? 'ti-bell-ringing' : 'ti-bell'}`} />
+                {takip ? 'Takip ediliyor' : 'İlanı takip et'}{takipSayisi > 0 ? ` · ${takipSayisi}` : ''}
+              </button>
             )}
           </div>
 
-
-        </div>
-      </div>
-
-      {/* Bilder-Modal (Lightbox).
-          Dieselbe Datenquelle wie die Galerie auf der Seite (stationen) — es
-          gibt bewusst keine zweite Liste, sonst liefen beide auseinander.
-          Ueber createPortal an document.body, wie die uebrigen Overlays des
-          Projekts; sonst haengt es im Detail-Container mit seinen Radien und
-          overflow-hidden fest. */}
-      {lightbox && jetzt && createPortal(
-        <div
-          className="fixed inset-0 z-[100] bg-black/90 flex flex-col"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Fotoğraflar"
-          onClick={lightboxZu}
-        >
-          {/* Kopfzeile: Zaehler links, Schliessen rechts */}
-          <div className="flex items-center justify-between px-4 py-3 text-white/90 flex-shrink-0">
-            <span className="text-sm font-bold">
-              {stationen.length > 1 ? `${i + 1} / ${stationen.length}` : ''}
-            </span>
-            <button
-              onClick={lightboxZu}
-              aria-label="Kapat"
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X className="h-5 w-5" />
-            </button>
+          <div className="kb-det-card">
+            <div className="kb-det-satici">
+              <span className="av">{sellerAvatar ? <img src={sellerAvatar} alt="" /> : (saticiAdi || '?').charAt(0)}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b>{saticiAdi}</b>
+                {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small>{listing.sellerName}</small>}
+                <div className="tags">
+                  <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? 'Kurumsal satıcı' : 'Bireysel satıcı'}</span>
+                  {tcDogrulandi && <span className="kb-det-tag tc"><i className="ti ti-id-badge-2" /> T.C. kimlik doğrulandı</span>}
+                </div>
+              </div>
+            </div>
+            <div className="kb-det-uye">
+              <UyelikChip tarih={saticiBilgi.kayit} />
+              <MusteriNo no={saticiBilgi.no} />
+            </div>
+            <div className="kb-det-sbtn">
+              {sellerUuid && onViewSeller && !isOwner && (
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onViewSeller(sellerUuid)}>
+                  <i className="ti ti-user" /> Satıcının diğer ilanları
+                </button>
+              )}
+              {!isOwner && listing.sellerPhone && (
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setShowPhone(!showPhone)}>
+                  <i className="ti ti-phone" /> {showPhone ? listing.sellerPhone : 'Numarayı göster'}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Bildflaeche. stopPropagation, damit ein Klick auf das Bild selbst
-              nicht schliesst — daneben schon. */}
-          <div
-            className="flex-1 min-h-0 relative flex items-center justify-center px-2"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={wischAnfang}
-            onTouchEnd={wischEnde}
-          >
+          {/* Neutraler Hinweis: Kap Beni ist nur Plattform (kein Treuhand, keine Zahlung/Lieferung) */}
+          <div className="kb-det-not">
+            <i className="ti ti-info-circle" />
+            <p>Kap Beni yalnızca ilan platformudur. Ödeme ve teslimatı alıcı ile satıcı kendi aralarında yapar; Kap Beni satışa taraf değildir.</p>
+          </div>
+
+          {!isOwner && (
+            <button type="button" className="kb-det-sikayet" onClick={() => setShowReport(true)}>
+              <i className="ti ti-flag" /> İlanı şikayet et
+            </button>
+          )}
+        </aside>
+      </div>
+
+      {/* Lightbox – dieselbe Datenquelle wie die Galerie (stationen), per Portal an body */}
+      {lightbox && jetzt && createPortal(
+        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" role="dialog" aria-modal="true" aria-label="Fotoğraflar" onClick={lightboxZu}>
+          <div className="flex items-center justify-between px-4 py-3 text-white/90 flex-shrink-0">
+            <span className="text-sm font-bold">{stationen.length > 1 ? `${i + 1} / ${stationen.length}` : ''}</span>
+            <button onClick={lightboxZu} aria-label="Kapat" className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
+              <i className="ti ti-x" style={{ fontSize: 20 }} />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 relative flex items-center justify-center px-2" onClick={(e) => e.stopPropagation()} onTouchStart={wischAnfang} onTouchEnd={wischEnde}>
             {jetzt.art === 'isleniyor' ? (
               <div className="w-64 h-64 rounded-2xl overflow-hidden"><MedyaIsleniyor /></div>
             ) : jetzt.art === 'video' ? (
               <video src={jetzt.url} poster={medien.poster || undefined} controls playsInline autoPlay className="max-w-full max-h-full" />
             ) : (
-              <img
-                src={jetzt.url}
-                alt={listing.title}
-                className="max-w-full max-h-full object-contain select-none"
-                referrerPolicy="no-referrer"
-                draggable={false}
-              />
+              <img src={jetzt.url} alt={listing.title} className="max-w-full max-h-full object-contain select-none" referrerPolicy="no-referrer" draggable={false} />
             )}
-
             {stationen.length > 1 && (
               <>
-                <button
-                  onClick={() => springe(-1)}
-                  aria-label="Önceki"
-                  className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronDown className="h-5 w-5 rotate-90" />
+                <button onClick={() => springe(-1)} aria-label="Önceki" className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                  <i className="ti ti-chevron-left" style={{ fontSize: 22 }} />
                 </button>
-                <button
-                  onClick={() => springe(1)}
-                  aria-label="Sonraki"
-                  className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronDown className="h-5 w-5 -rotate-90" />
+                <button onClick={() => springe(1)} aria-label="Sonraki" className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                  <i className="ti ti-chevron-right" style={{ fontSize: 22 }} />
                 </button>
               </>
             )}
           </div>
-
-          {/* Vorschaukacheln — gleiche Form wie auf der Seite, nur auf dunklem Grund */}
           {stationen.length > 1 && (
-            <div
-              className="flex gap-2 overflow-x-auto px-4 py-3 flex-shrink-0 justify-start md:justify-center"
-              style={{ scrollbarWidth: 'none' }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="flex gap-2 overflow-x-auto px-4 py-3 flex-shrink-0 justify-start md:justify-center" style={{ scrollbarWidth: 'none' }} onClick={(e) => e.stopPropagation()}>
               {stationen.map((st, idx) => (
-                <button
-                  key={st.url + idx}
-                  onClick={() => setAktiv(idx)}
-                  aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}
-                  className={`relative w-14 h-14 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
-                    idx === i ? 'border-primary' : 'border-white/25 hover:border-white/60'
-                  }`}
-                >
-                  {st.art === 'isleniyor' ? (
-                    <MedyaIsleniyor klein />
-                  ) : st.art === 'video' ? (
-                    <span className="w-full h-full bg-gray-900 flex items-center justify-center relative">
-                      {medien.poster && <img src={medien.poster} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80" />}
-                      <i className="ti ti-player-play-filled relative" style={{ color: '#fff', fontSize: 16 }} />
-                    </span>
-                  ) : (
-                    <IlanResim url={st.url} sizes="56px" className="w-full h-full object-cover" />
-                  )}
+                <button key={st.url + idx} onClick={() => setAktiv(idx)} aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}
+                  className={`relative w-14 h-14 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${idx === i ? 'border-primary' : 'border-white/25 hover:border-white/60'}`}>
+                  {st.art === 'isleniyor' ? <MedyaIsleniyor klein />
+                    : st.art === 'video' ? (
+                      <span className="w-full h-full bg-gray-900 flex items-center justify-center relative">
+                        {medien.poster && <img src={medien.poster} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80" />}
+                        <i className="ti ti-player-play-filled relative" style={{ color: '#fff', fontSize: 16 }} />
+                      </span>
+                    ) : <IlanResim url={st.url} sizes="56px" className="w-full h-full object-cover" />}
                 </button>
               ))}
             </div>
           )}
         </div>,
-        document.body
+        document.body,
       )}
 
       <OnayModal
@@ -820,150 +562,85 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
       {/* Benzer İlanlar — Auswahl kommt vom Server, siehe components/BenzerIlanlar.tsx */}
       {onSelectListing && onSelectCategory && listing.id && (
-        <BenzerIlanlar
-          ilanId={listing.id}
-          onSelect={onSelectListing}
-          onToggleFavorite={onToggleFavorite}
-          onSelectCategory={onSelectCategory}
-        />
+        <BenzerIlanlar ilanId={listing.id} onSelect={onSelectListing} onToggleFavorite={onToggleFavorite} onSelectCategory={onSelectCategory} />
       )}
 
-      {/* Teklif modal (overnight6 Phase 3c) */}
-      {teklifModal && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1001, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setTeklifModal(false) }}
-        >
-          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 'min(400px, 90vw)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+      {/* Teklif ver — vorhandene API POST /teklifler, Verlauf GET /teklifler?rol=alici&ilan_uuid= */}
+      {teklifModal && createPortal(
+        <div className="kb-ov" onClick={teklifZu}>
+          <div className="kb-sheet" role="dialog" aria-modal="true" aria-label="Teklif ver" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <button type="button" className="kb-x" aria-label="Kapat" onClick={teklifZu}><i className="ti ti-x" /></button>
             {teklifGonderildi ? (
-              <div style={{ textAlign: 'center', padding: '24px 0', color: '#15803d' }}>
-                <i className="ti ti-circle-check" style={{ fontSize: '3rem' }} />
-                <p style={{ margin: '12px 0 0', fontWeight: 600 }}>Teklifiniz iletildi!</p>
-              </div>
+              <div className="kb-det-ok"><span><i className="ti ti-check" /></span><h3>Teklifin iletildi</h3><p>Satıcı cevap verdiğinde bildirim alırsın.</p></div>
             ) : (
               <>
-                <h3 style={{ margin: '0 0 20px', color: '#1a2e4a', fontSize: '1.2rem', fontWeight: 700 }}>Teklif Yap</h3>
-
+                <h3>Teklif ver</h3>
+                <p className="kb-det-sub">{listing.title} · İlan fiyatı {formatFiyat(listing.price)}{birim}</p>
                 {teklifGecmisi.length > 0 && (
-                  <div style={{ marginBottom: 18 }}>
-                    <label style={{ display: 'block', marginBottom: 8, fontSize: '0.85rem', color: '#555', fontWeight: 600 }}>
-                      Önceki tekliflerin
-                    </label>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 132, overflowY: 'auto' }}>
-                      {teklifGecmisi.map((t: any) => {
-                        const [renk, arka] = TEKLIF_DURUM_RENK[t.status] || TEKLIF_DURUM_RENK.bekliyor
-                        return (
-                          <div key={t.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100">
-                            <span style={{ fontWeight: 700, color: '#1a2e4a', fontSize: '0.9rem' }}>
-                              ₺{Number(t.teklif_fiyat).toLocaleString('tr-TR')}
-                            </span>
-                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs"
-                              style={{ background: arka, color: renk, fontWeight: 700 }}>
-                              {TEKLIF_DURUM_ETIKET[t.status] || 'Cevap Bekliyor'}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
+                  <div className="kb-det-gecmis">
+                    <b>Önceki tekliflerin</b>
+                    {teklifGecmisi.map((t: any) => {
+                      const [renk, arka] = TEKLIF_DURUM_RENK[t.status] || TEKLIF_DURUM_RENK.bekliyor
+                      return (
+                        <div key={t.id}>
+                          <span>{formatFiyat(Number(t.teklif_fiyat))}</span>
+                          <span className="st" style={{ background: arka, color: renk }}>{TEKLIF_DURUM_ETIKET[t.status] || 'Cevap Bekliyor'}</span>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
-                <label style={{ display: 'block', marginBottom: 6, fontSize: '0.85rem', color: '#555', fontWeight: 600 }}>Teklif Tutarı (TL)</label>
-                <input
-                  type="number" value={teklifFiyat} onChange={(e) => setTeklifFiyat(e.target.value)}
-                  placeholder={listing.price ? `İlan fiyatı: ${Number(listing.price).toLocaleString('tr-TR')} TL` : 'Tutar girin'}
-                  style={{ width: '100%', padding: 11, border: '1px solid #ddd', borderRadius: 8, marginBottom: 14, fontSize: '1rem', boxSizing: 'border-box' }}
-                />
-                <label style={{ display: 'block', marginBottom: 6, fontSize: '0.85rem', color: '#555', fontWeight: 600 }}>Mesaj (isteğe bağlı)</label>
-                <textarea
-                  value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} rows={3}
-                  placeholder="Kısa bir not ekleyebilirsiniz..."
-                  style={{ width: '100%', padding: 11, border: '1px solid #ddd', borderRadius: 8, marginBottom: 18, fontSize: '0.9rem', resize: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
-                />
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button
-                    onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}
-                    style={{ flex: 1, padding: 12, borderRadius: 8, border: 'none', background: teklifFiyat && parseFloat(teklifFiyat) > 0 ? '#e53935' : '#ccc', color: '#fff', fontWeight: 700, cursor: teklifFiyat ? 'pointer' : 'not-allowed', fontSize: '0.95rem' }}
-                  >Gönder</button>
-                  <button
-                    onClick={() => setTeklifModal(false)}
-                    style={{ flex: 1, padding: 12, borderRadius: 8, border: '1px solid #ddd', background: '#fff', color: '#555', cursor: 'pointer', fontSize: '0.95rem' }}
-                  >İptal</button>
+                <label className="kb-det-lbl" htmlFor="teklif-tutar">Teklif tutarı (₺)</label>
+                <input id="teklif-tutar" className="kb-inp" inputMode="numeric" value={teklifFiyat}
+                  onChange={(e) => setTeklifFiyat(e.target.value.replace(/[^\d]/g, ''))}
+                  placeholder={listing.price ? `ör. ${Math.round(listing.price * 0.9).toLocaleString('tr-TR')}` : 'Tutar gir'} />
+                <label className="kb-det-lbl" htmlFor="teklif-mesaj">Mesaj <span>(isteğe bağlı)</span></label>
+                <textarea id="teklif-mesaj" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder="Kısa bir not ekleyebilirsin…" />
+                <div className="kb-det-mbtn">
+                  <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>Vazgeç</button>
+                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}>Teklifi gönder</button>
                 </div>
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {/* Report modal */}
-      {showReport && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[80] p-4"
-          onClick={() => setShowReport(false)}
-        >
-          <div
-            className="bg-white rounded-2xl p-6 w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
-          >
+      {/* Şikayet */}
+      {showReport && createPortal(
+        <div className="kb-ov" onClick={reportZu}>
+          <div className="kb-sheet" role="dialog" aria-modal="true" aria-label="İlanı şikayet et" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <button type="button" className="kb-x" aria-label="Kapat" onClick={reportZu}><i className="ti ti-x" /></button>
             {reportSent ? (
-              <div className="text-center py-4">
-                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Check className="h-6 w-6 text-green-600" />
-                </div>
-                <h3 className="font-bold text-gray-900 mb-1">Şikayetiniz Alındı</h3>
-                <p className="text-sm text-gray-500 mb-4">Ekibimiz en kısa sürede inceleyecektir.</p>
-                <button
-                  onClick={() => { setShowReport(false); setReportSent(false); setReportType(''); setReportDesc('') }}
-                  className="bg-primary text-white px-5 py-2 rounded-xl text-sm"
-                >
-                  Kapat
-                </button>
+              <div className="kb-det-ok">
+                <span><i className="ti ti-check" /></span><h3>Şikayetin alındı</h3><p>Ekibimiz en kısa sürede bakacak.</p>
+                <button type="button" className="kb-btn kb-btn-red" onClick={() => { reportZu(); setReportSent(false); setReportType(''); setReportDesc('') }}>Kapat</button>
               </div>
             ) : (
               <>
-                <h3 className="font-bold text-gray-900 mb-4">İlan Şikayet Et</h3>
-                <div className="space-y-2 mb-4">
+                <h3>İlanı şikayet et</h3>
+                <div className="kb-det-radio">
                   {REPORT_TYPES.map((rt) => (
-                    <label key={rt.v} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="report"
-                        value={rt.v}
-                        checked={reportType === rt.v}
-                        onChange={() => setReportType(rt.v)}
-                        className="accent-primary"
-                      />
-                      <span className="text-sm text-gray-700">{rt.l}</span>
+                    <label key={rt.v} className={reportType === rt.v ? 'on' : ''}>
+                      <input type="radio" name="report" value={rt.v} checked={reportType === rt.v} onChange={() => setReportType(rt.v)} />
+                      <span>{rt.l}</span>
                     </label>
                   ))}
                 </div>
-                <textarea
-                  value={reportDesc}
-                  onChange={(e) => setReportDesc(e.target.value)}
-                  placeholder="Ek açıklama (isteğe bağlı)..."
-                  rows={3}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none resize-none mb-4"
-                />
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setShowReport(false)}
-                    className="flex-1 bg-gray-100 text-gray-800 py-2.5 rounded-xl font-semibold text-sm"
-                  >
-                    Vazgeç
-                  </button>
-                  <button
-                    onClick={handleReport}
-                    disabled={!reportType}
-                    className="flex-1 bg-primary text-white py-2.5 rounded-xl font-semibold text-sm disabled:opacity-50"
-                  >
-                    Şikayet Gönder
-                  </button>
+                <textarea className="kb-inp kb-ta" rows={3} value={reportDesc} onChange={(e) => setReportDesc(e.target.value)} placeholder="Ek açıklama (isteğe bağlı)…" />
+                <div className="kb-det-mbtn">
+                  <button type="button" className="kb-btn kb-btn-ghost" onClick={reportZu}>Vazgeç</button>
+                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleReport} disabled={!reportType}>Şikayeti gönder</button>
                 </div>
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
-    </motion.div>
+    </div>
   )
 }

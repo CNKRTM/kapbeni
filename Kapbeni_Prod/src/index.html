@@ -12,10 +12,8 @@
          Request beim Seitenaufruf. Quelle: npm @tabler/icons-webfont@3.0.0,
          unveraendert. Dateien: public/vendor/tabler-icons/ (CSS + fonts/) -->
     <link rel="stylesheet" href="/vendor/tabler-icons/tabler-icons.min.css" />
-    <!-- Schrift Plus Jakarta Sans wie in docs/ui_entwurf/entwurf-a.html (UI A Stufe 1) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+    <!-- Schrift Plus Jakarta Sans: selbst gehostet (public/fonts, OFL), @font-face in src/styles/kb.css (UI A Stufe 2) -->
+    <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       :root {
         --color-primary: #E53935;

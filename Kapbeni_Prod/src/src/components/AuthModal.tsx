@@ -1,23 +1,20 @@
-// AuthModal.tsx — 1:1 nach Live-Bundle (_w-Komponente)
-// 3 Ansichten: giris | kayit (Bireysel) | kurumsal — mit Google-Button + Kurumsal Kayıt
+// AuthModal.tsx — Giriş / Kayıt im Stil „Entwurf A Pazar“ (UI A Stufe 2, Vorlage docs/ui_entwurf/entwurf-a-giris.html)
+// Reiter: Giriş | Bireysel | Kurumsal. Gegen /api/auth/* (giris, kayit, kurumsal-kayit), Turnstile bleibt.
+// Regel Burak: einzige Prüfung ist die T.C. kimlik no (bei Kurumsal die des Yetkili). Telefon freiwillig,
+// keine SMS-/Selfie-/Firmenprüfung, kein „ayrıca incelenir“. Die T.C. geht nur an die API und wird dort
+// gehasht + maskiert gespeichert (nie Klartext).
+// Login-Effekte nach Santral (v1.36) bleiben: Glaskarte, Lichtstreifen, Schütteln, Einklappen beim Login.
 import { useEffect, useRef, useState } from 'react'
-import { X, Mail, Lock, Eye, EyeOff, User, Phone, Building2, Briefcase } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 import TelefonInput from './TelefonInput'
-import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
+import { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA } from '../lib/dogrula'
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { useGeriKapat } from '../lib/geriTusu'
 import { einklappen, lichtFolgt, lichtstreifen, schuetteln } from '../lib/girisEfekt'
 
-const SEKTORLER = [
-  'Elektronik', 'Beyaz Eşya', 'Mobilya & Dekorasyon', 'Giyim & Tekstil', 'Araç & Vasıta',
-  'Araç Kiralama', 'Emlak', 'İnşaat & Yapı Malzemeleri', 'Spor & Hobi', 'Gıda & Tarım',
-  'Hizmet & Servis', 'Üretim & İmalat', 'Diğer',
-]
-
 const GoogleIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 48 48">
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
     <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.6h12.7c-.6 3-2.3 5.5-4.8 7.2v6h7.7c4.5-4.1 7-10.2 7-17.3z" />
     <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.7-6c-2.1 1.4-4.8 2.3-8.1 2.3-6.2 0-11.5-4.2-13.4-9.9H2.7v6.2C6.5 42.5 14.7 48 24 48z" />
     <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6v-6.2H2.7C1 16.2 0 20 0 24s1 7.8 2.7 10.8l7.9-6.2z" />
@@ -33,15 +30,24 @@ interface Props {
   initialTab?: Tab
 }
 
-const INPUT_ICON = 'w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all'
-const INPUT_PLAIN = 'w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all'
-const INPUT_PASS = 'w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all'
-const LABEL = 'block text-xs font-bold text-gray-600 mb-1'
+const BU_YIL = new Date().getFullYear()
+const YILLAR = Array.from({ length: BU_YIL - 18 - 1925 + 1 }, (_, i) => String(BU_YIL - 18 - i))
+const EPOSTA_OK = (v: string) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v.trim())
+
+/** Grobe Stärke für die Anzeige (0–4), keine Pflicht außer min. 8 Zeichen. */
+function sifreGuc(s: string) {
+  let n = 0
+  if (s.length >= 8) n++
+  if (/\d/.test(s)) n++
+  if (/[A-ZÇĞİÖŞÜ]/.test(s) && /[a-zçğıöşü]/.test(s)) n++
+  if (s.length >= 12 || /[^\wçğıöşüÇĞİÖŞÜ]/.test(s)) n++
+  return n
+}
 
 export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: Props) {
   // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
   const onClose = useGeriKapat(isOpen, onCloseProp, { escape: true })
-  const { login, register, loginWithToken, refreshUser } = useAuth()
+  const { login, loginWithToken, refreshUser } = useAuth()
   const [tab, setTab] = useState<Tab>(initialTab || 'giris')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -54,33 +60,27 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   // Google-Login: sichtbar, aber erst aktiv, wenn Entegrasyonlar es freigibt (v1.21)
   const googleAktif = !!useAuthYapilandirma()?.google?.aktif
 
-  // Login
+  // Giriş
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
 
-  // Bireysel Kayıt
-  const [regAd, setRegAd] = useState('')
-  const [regSoyad, setRegSoyad] = useState('')
-  const [regEmail, setRegEmail] = useState('')
-  const [regPhone, setRegPhone] = useState('')
-  const [regPassword, setRegPassword] = useState('')
-
-  // Kurumsal Kayıt
+  // Gemeinsame Kayıt-Felder (Bireysel und Kurumsal teilen E-posta, Telefon, Şifre, T.C., Doğum yılı)
+  const [ad, setAd] = useState('')
+  const [soyad, setSoyad] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [tc, setTc] = useState('')
+  const [yil, setYil] = useState('')
+  const [sozlesme, setSozlesme] = useState(false)
+  // Kurumsal
   const [firmaAdi, setFirmaAdi] = useState('')
   const [vkn, setVkn] = useState('')
-  const [mersisNo, setMersisNo] = useState('')
   const [vergiDairesi, setVergiDairesi] = useState('')
-  const [yetkiliKisi, setYetkiliKisi] = useState('')
-  const [sektor, setSektor] = useState('')
-  const [kEmail, setKEmail] = useState('')
-  const [kPhone, setKPhone] = useState('')
-  const [kPassword, setKPassword] = useState('')
-  const [ticariAdres, setTicariAdres] = useState('')
+  const [yetkili, setYetkili] = useState('')
+  const [bad, setBad] = useState<string[]>([])
 
-  // Login-Effekte nach Santral (v1.36): Glaskarte, Lichtstreifen auf dem Hintergrund, Schütteln bei Fehler.
-  // Einklappen (Raute + Kugel, Aufklappen bei Maus/Fokus/Tippen) beim Login — auch am Handy
-  // (Burak 08.11.); dort sitzt die Kachel unten mittig und wächst beim Tippen zum Bottom-Sheet.
-  // Die lange Registrierung startet offen.
+  // Login-Effekte (v1.36): Glaskarte, Lichtstreifen, Schütteln; Einklappen nur beim Login.
   const flaecheRef = useRef<HTMLDivElement>(null)
   const hintergrundRef = useRef<HTMLDivElement>(null)
   const karteRef = useRef<HTMLDivElement>(null)
@@ -103,36 +103,68 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
 
   if (!isOpen) return null
 
-  const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null) }
+  const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null); setBad([]) }
+
+  /** Pflichtfelder prüfen: markiert sie rot und meldet den ersten Fehler. */
+  const pruefe = (liste: [string, boolean, string][]) => {
+    const falsch = liste.filter(([, ok]) => !ok)
+    setBad(falsch.map(([k]) => k))
+    if (falsch.length) { setError(falsch[0][2]); return false }
+    return true
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!pruefe([
+      ['l_mail', EPOSTA_OK(loginEmail), 'Geçerli bir e-posta adresi gir.'],
+      ['l_sifre', !!loginPassword, 'Şifreni gir.'],
+    ])) return
     setLoading(true)
     try {
-      const bilgi = await login(loginEmail, loginPassword, tsToken)
-      // Anmeldung hat einen Loeschantrag widerrufen (Auftragssammlung H): Hinweis
-      // sichtbar lassen, dann schliessen.
+      const bilgi = await login(loginEmail.trim(), loginPassword, tsToken)
+      // Anmeldung hat einen Löschantrag widerrufen (Auftragssammlung H): Hinweis zeigen, dann schließen.
       if (bilgi) { setNotice(bilgi); setTimeout(onClose, 4000); return }
       onClose()
     } catch (err: any) {
-      setError(err.message || 'Giriş yapılamadı. Bilgilerinizi kontrol edin.')
+      setError(err.message || 'Giriş yapılamadı. Bilgilerini kontrol et.')
       tsYenile()
     } finally { setLoading(false) }
   }
 
-  const handleRegister = async (e: React.FormEvent) => {
+  // Gemeinsame Prüfungen für beide Kayıt-Arten
+  const ortakKontrol = (): [string, boolean, string][] => [
+    ['tc', tcknGecerli(tc), TCKN_HATA],
+    ['yil', !!yil, 'Doğum yılını seç.'],
+    ['mail', EPOSTA_OK(email), 'Geçerli bir e-posta adresi gir.'],
+    ['tel', !phone.trim() || !!telefonNormalize(phone), TELEFON_HATA],
+    ['sifre', password.length >= 8, 'Şifre en az 8 karakter olmalı.'],
+    ['sozlesme', sozlesme, 'Devam etmek için sözleşmeleri onayla.'],
+  ]
+
+  const nachKayit = (d: { token: string; user: any } | null) => {
+    // Die Routen liefern einen Token — direkt angemeldet weitermachen.
+    if (d?.token) { loginWithToken(d.token, d.user); refreshUser().catch(() => {}) }
+    onClose()
+  }
+
+  const handleBireysel = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!regAd.trim() || !regSoyad.trim()) { setError('Ad ve Soyad zorunludur.'); return }
-    const normalized = telefonNormalize(regPhone)
-    if (!normalized) { setError(TELEFON_HATA); return }
+    if (!pruefe([
+      ['ad', !!ad.trim(), 'Adını gir.'],
+      ['soyad', !!soyad.trim(), 'Soyadını gir.'],
+      ...ortakKontrol(),
+    ])) return
     setLoading(true)
     try {
-      await register(`${regAd.trim()} ${regSoyad.trim()}`, regEmail, normalized, regPassword, tsToken)
-      onClose()
+      const d = await ve.post<{ token: string; user: any }>('/auth/kayit', {
+        ad: ad.trim(), soyad: soyad.trim(), email: email.trim(), phone: telefonNormalize(phone) || '',
+        password, tc_no: tc, dogum_yili: yil, turnstile: tsToken,
+      })
+      nachKayit(d)
     } catch (err: any) {
-      setError(err.message || 'Kayıt olunamadı. Lütfen tekrar deneyin.')
+      setError(err.message || 'Kayıt olunamadı. Lütfen tekrar dene.')
       tsYenile()
     } finally { setLoading(false) }
   }
@@ -140,300 +172,191 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const handleKurumsal = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!vergiNoGecerli(vkn)) { setError(VKN_HATA); return }
-    if (mersisNo && mersisNo.length !== 16) { setError('MERSİS No 16 haneli olmalıdır.'); return }
-    const normalized = telefonNormalize(kPhone)
-    if (!normalized) { setError(TELEFON_HATA); return }
+    if (!pruefe([
+      ['firma', !!firmaAdi.trim(), 'Firma adını gir.'],
+      ['vkn', vergiNoGecerli(vkn), VKN_HATA],
+      ['yetkili', yetkili.trim().split(/\s+/).length >= 2, 'Yetkili kişinin adını ve soyadını gir.'],
+      ...ortakKontrol(),
+    ])) return
     setLoading(true)
     try {
       const d = await ve.post<{ token: string; user: any }>('/auth/kurumsal-kayit', {
-        firma_adi: firmaAdi, vkn, vergi_dairesi: vergiDairesi, mersis_no: mersisNo, yetkili_kisi: yetkiliKisi,
-        sektor, email: kEmail, phone: normalized, password: kPassword,
-        ticari_adres: ticariAdres, hesap_tipi: 'kurumsal', turnstile: tsToken,
+        firma_adi: firmaAdi.trim(), vkn, vergi_dairesi: vergiDairesi.trim(), yetkili_kisi: yetkili.trim(),
+        email: email.trim(), phone: telefonNormalize(phone) || '', password,
+        tc_no: tc, dogum_yili: yil, hesap_tipi: 'kurumsal', turnstile: tsToken,
       })
-      // Die Route liefert wie /kayit einen Token — direkt angemeldet weitermachen.
-      if (d?.token) {
-        loginWithToken(d.token, d.user)
-        refreshUser().catch(() => {})
-      }
-      onClose()
+      nachKayit(d)
     } catch (err: any) {
-      setError(err.message || 'Kurumsal kayıt olunamadı. Lütfen tekrar deneyin.')
+      setError(err.message || 'Kurumsal kayıt olunamadı. Lütfen tekrar dene.')
       tsYenile()
     } finally { setLoading(false) }
   }
 
   const handleGoogle = () => {
-    if (googleAktif) { window.location.href = '/api/auth/google/baslat'; return }
-    setNotice('Google ile giriş yakında aktif olacak.')
-    setTimeout(() => setNotice(''), 4000)
+    if (googleAktif) window.location.href = '/api/auth/google/baslat'
   }
 
-  const Alerts = () => (
+  // ── Bausteine (als Funktionen, nicht als Komponenten — sonst verlöre jedes Feld beim Tippen den Fokus) ──
+  const feld = (k: string, label: string, pflicht: boolean, inhalt: React.ReactNode, hinweis?: string) => (
+    <div className={`kb-f${bad.includes(k) ? ' bad' : ''}`}>
+      <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <span className="opt">isteğe bağlı</span>}</label>
+      {inhalt}
+      {hinweis && <div className="kb-f-hint">{hinweis}</div>}
+    </div>
+  )
+  const eingabe = (k: string, wert: string, setze: (v: string) => void, o: { type?: string; ph?: string; ac?: string; im?: 'numeric' | 'email' | 'text'; max?: number; nurZiffern?: boolean } = {}) => (
+    <div className="kb-in">
+      <input id={`au_${k}`} type={o.type || 'text'} value={wert} placeholder={o.ph} autoComplete={o.ac || 'off'} inputMode={o.im} maxLength={o.max}
+        onChange={(e) => { setze(o.nurZiffern ? e.target.value.replace(/\D/g, '') : e.target.value); if (bad.includes(k)) setBad(bad.filter((x) => x !== k)) }} />
+    </div>
+  )
+  const sifreFeld = (k: string, wert: string, setze: (v: string) => void, ac: string, staerke: boolean) => (
     <>
-      {error && <div className="mb-3 px-3 py-2 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">{error}</div>}
-      {notice && <div className="mb-3 px-3 py-2 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">{notice}</div>}
+      <div className="kb-in">
+        <input id={`au_${k}`} type={showPass ? 'text' : 'password'} value={wert} autoComplete={ac}
+          onChange={(e) => { setze(e.target.value); if (bad.includes(k)) setBad(bad.filter((x) => x !== k)) }} />
+        <button type="button" className="eye" onClick={() => setShowPass(!showPass)} aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'}>
+          {showPass ? 'Gizle' : 'Göster'}
+        </button>
+      </div>
+      {staerke && (
+        <>
+          <div className="kb-pw" aria-hidden="true">{[0, 1, 2, 3].map((n) => <i key={n} className={n < sifreGuc(wert) ? `on g${sifreGuc(wert)}` : ''} />)}</div>
+          <div className="kb-f-hint">En az 8 karakter; bir rakam ve bir büyük harf önerilir.</div>
+        </>
+      )}
+    </>
+  )
+  const telefonFeld = (
+    <div className="kb-in">
+      <TelefonInput id="au_tel" value={phone} onChange={(v) => { setPhone(v); if (bad.includes('tel')) setBad(bad.filter((x) => x !== 'tel')) }}
+        hataGoster={false} placeholder="+90 5XX XXX XX XX" className="kb-in-tel" />
+    </div>
+  )
+  const tcBlock = (kim: string) => (
+    <>
+      <div className="kb-tcb">
+        <span className="ic"><i className="ti ti-id" /></span>
+        <div><b>T.C. kimlik numarası</b>Kap Beni’de tek kontrol {kim} T.C. kimlik numarasıdır. Numara ilanlarda görünmez ve açık olarak saklanmaz.</div>
+      </div>
+      <div className="kb-row2">
+        {feld('tc', 'T.C. kimlik no', true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: '11 haneli numara', nurZiffern: true }))}
+        {feld('yil', 'Doğum yılı', true, (
+          <div className="kb-in">
+            <select id="au_yil" value={yil} onChange={(e) => { setYil(e.target.value); setBad(bad.filter((x) => x !== 'yil')) }}>
+              <option value="">Seç</option>
+              {YILLAR.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+  const sozlesmeBlock = (kurumsal: boolean) => (
+    <>
+      <label className={`kb-chk${bad.includes('sozlesme') ? ' bad' : ''}`}>
+        <input type="checkbox" checked={sozlesme} onChange={(e) => { setSozlesme(e.target.checked); setBad(bad.filter((x) => x !== 'sozlesme')) }} />
+        {/* Rechtstexte im neuen Tab: das Fenster bleibt samt Eingaben stehen (Backlog K) */}
+        <span>
+          {kurumsal && <><a href="/#/kurumsal-satici-sozlesmesi" target="_blank" rel="noopener noreferrer">Kurumsal Satıcı Sözleşmesi</a>, </>}
+          <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
+          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı okudum, kabul ediyorum.
+          Kişisel verilerim <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.<span className="req">*</span>
+        </span>
+      </label>
+      {/* Açık rıza ist freiwillig und deshalb nur verlinkt, nicht „mit angenommen“ */}
+      <p className="kb-au-not">İsteğe bağlı izinler: <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer">Açık Rıza Metni</a>.</p>
+    </>
+  )
+  const googleKnopf = (text: string) => (
+    <>
+      <div className="kb-or">veya</div>
+      <button type="button" className="kb-soc" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'}>
+        <GoogleIcon /> Google ile {text}
+        {!googleAktif && <span className="kb-yakinda">Yakında</span>}
+      </button>
     </>
   )
 
-  const PassToggle = () => (
-    <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2">
-      {showPass ? <EyeOff className="h-4 w-4 text-gray-400" /> : <Eye className="h-4 w-4 text-gray-400" />}
-    </button>
-  )
+  const istGiris = tab === 'giris'
 
-  // ── Giriş ──────────────────────────────────────────────────────
-  if (tab === 'giris') {
-    return (
-      <div ref={flaecheRef} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-        <div ref={hintergrundRef} className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-        <div ref={karteRef} data-testid="giris-karte" className="kp-glas w-full sm:max-w-md sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col">
-          <span className="kp-ecke tl" /><span className="kp-ecke tr" /><span className="kp-ecke bl" /><span className="kp-ecke br" />
-          <div className="kp-intro" aria-hidden="true"><span className="kp-raute"><img src="/kapbeni-ikon.webp" alt="" /></span><span className="kp-kugel" /></div>
-          <div className="kp-inhalt flex flex-col min-h-0 flex-1">
-          <div className="flex items-center justify-between px-5 pt-5 pb-4 flex-shrink-0 border-b border-gray-100">
-            <div>
-              <h2 className="text-lg font-black text-gray-900">Giriş Yap</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Hesabınıza güvenle giriş yapın</p>
-            </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors flex-shrink-0">
-              <X className="h-4 w-4 text-gray-600" />
-            </button>
-          </div>
-          <div className="overflow-y-auto flex-1 px-5 pb-6 pt-4">
-            <Alerts />
-            <form onSubmit={handleLogin} noValidate className="space-y-4">
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="E-posta adresiniz" required className={INPUT_ICON} />
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input type={showPass ? 'text' : 'password'} value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Şifreniz" required className={INPUT_PASS} />
-                <PassToggle />
-              </div>
-              <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-              <button type="submit" disabled={loading} className="kp-btn w-full bg-primary text-white py-3 rounded-xl font-bold text-sm hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-60">
-                {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
-              </button>
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-gray-200" />
-                <span className="text-xs text-gray-400 font-medium">veya</span>
-                <div className="flex-1 h-px bg-gray-200" />
-              </div>
-              <button type="button" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'} className="w-full flex items-center justify-center gap-3 py-3 border-2 border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:border-gray-300 hover:bg-gray-50 transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-white">
-                <GoogleIcon />
-                Google ile Giriş Yap
-                {!googleAktif && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-extrabold uppercase tracking-wide">Yakında</span>}
-              </button>
-              <p className="text-center text-xs text-gray-500 pt-2">
-                Hesabınız yok mu?{' '}
-                <button type="button" onClick={() => switchTab('kayit')} className="text-primary font-bold hover:underline">Kayıt Ol</button>
-                {' '}·{' '}
-                <button type="button" onClick={() => switchTab('kurumsal')} className="text-primary font-bold hover:underline">Kurumsal Kayıt</button>
-              </p>
-            </form>
-          </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // ── Kayıt (Bireysel / Kurumsal) ───────────────────────────────
   return (
     <div ref={flaecheRef} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div ref={hintergrundRef} className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={karteRef} className="kp-glas w-full sm:max-w-lg sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col">
+      <div ref={karteRef} data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
+        className={`kp-glas kb-au w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
         <span className="kp-ecke tl" /><span className="kp-ecke tr" /><span className="kp-ecke bl" /><span className="kp-ecke br" />
+        {istGiris && <div className="kp-intro" aria-hidden="true"><span className="kp-raute"><img src="/kapbeni-ikon.webp" alt="" /></span><span className="kp-kugel" /></div>}
         <div className="kp-inhalt flex flex-col min-h-0 flex-1">
-        <div className="flex items-center justify-between px-5 pt-5 pb-0 flex-shrink-0">
-          <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
-            <button onClick={() => switchTab('kayit')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${tab === 'kayit' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>
-              Bireysel Kayıt
-            </button>
-            <button onClick={() => switchTab('kurumsal')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${tab === 'kurumsal' ? 'bg-primary text-white shadow-sm' : 'text-gray-500'}`}>
-              🏢 Kurumsal
-            </button>
+          <div className="kb-au-kopf">
+            <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
+              <button type="button" role="tab" aria-selected={tab === 'giris'} className={tab === 'giris' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>
+              <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}>Bireysel</button>
+              <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}>Kurumsal</button>
+            </div>
+            <button type="button" className="kb-x" onClick={onClose} aria-label="Kapat"><i className="ti ti-x" /></button>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors flex-shrink-0 ml-2">
-            <X className="h-4 w-4 text-gray-600" />
-          </button>
-        </div>
-        <div className="overflow-y-auto flex-1 px-5 pb-6 pt-4">
-          <Alerts />
 
-          {tab === 'kayit' && (
-            <form onSubmit={handleRegister} noValidate className="space-y-4">
-              <p className="text-center text-xs text-gray-500 mb-1">
-                Zaten hesabınız var mı?{' '}
-                <button type="button" onClick={() => switchTab('giris')} className="text-primary font-bold hover:underline">Giriş Yap</button>
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input type="text" value={regAd} onChange={(e) => setRegAd(e.target.value)} placeholder="Ad" required className={INPUT_ICON} />
-                </div>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input type="text" value={regSoyad} onChange={(e) => setRegSoyad(e.target.value)} placeholder="Soyad" required className={INPUT_ICON} />
-                </div>
-              </div>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input type="email" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="E-posta adresiniz" required className={INPUT_ICON} />
-              </div>
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <TelefonInput
-                  value={regPhone} onChange={setRegPhone} hataGoster={false}
-                  placeholder="Telefon (+90 5XX XXX XX XX)" className={INPUT_ICON}
-                />
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input type={showPass ? 'text' : 'password'} value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="Şifre (min. 6 karakter)" required minLength={6} className={INPUT_PASS} />
-                <PassToggle />
-              </div>
-              <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-              <button type="submit" disabled={loading} className="kp-btn w-full bg-primary text-white py-3 rounded-xl font-bold text-sm hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-60">
-                {loading ? 'Kayıt olunuyor...' : 'Kayıt Ol'}
-              </button>
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-gray-200" />
-                <span className="text-xs text-gray-400 font-medium">veya</span>
-                <div className="flex-1 h-px bg-gray-200" />
-              </div>
-              <button type="button" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'} className="w-full flex items-center justify-center gap-3 py-3 border-2 border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:border-gray-300 hover:bg-gray-50 transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-white">
-                <GoogleIcon />
-                Google ile Kayıt Ol
-                {!googleAktif && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-extrabold uppercase tracking-wide">Yakında</span>}
-              </button>
-              {/* Rechtstexte öffnen in neuem Tab (target=_blank): das Fenster bleibt mit den
-                  Eingaben stehen und liegt nie über einer Rechtsseite (Backlog K). Açık rıza
-                  ist freiwillig und deshalb nur verlinkt, nicht „mit angenommen“. */}
-              <p className="text-xs text-center text-gray-400 leading-relaxed">
-                Kayıt olarak{' '}
-                <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Üyelik Sözleşmesi</a>
-                'ni ve{' '}
-                <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Kullanım Koşulları</a>
-                'nı kabul etmiş olursunuz. Kişisel verileriniz{' '}
-                <a href="/#/kvkk" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">KVKK Aydınlatma Metni</a>
-                {' '}kapsamında işlenir. İsteğe bağlı izinler:{' '}
-                <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Açık Rıza Metni</a>.
-              </p>
-            </form>
-          )}
+          <div className="kb-au-body">
+            {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">E-posta adresin ve şifrenle giriş yap.</p></>}
+            {tab === 'kayit' && <><h2 className="kb-au-t">Bireysel hesap</h2><p className="kb-au-sub">Evdeki fazlalığı sat, ikinci el al. Ücretsiz.</p></>}
+            {tab === 'kurumsal' && <><h2 className="kb-au-t">Kurumsal hesap</h2><p className="kb-au-sub">Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.</p></>}
 
-          {tab === 'kurumsal' && (
-            <form onSubmit={handleKurumsal} noValidate className="space-y-3">
-              <p className="text-center text-xs text-gray-500 mb-1">
-                Zaten hesabınız var mı?{' '}
-                <button type="button" onClick={() => switchTab('giris')} className="text-primary font-bold hover:underline">Giriş Yap</button>
-              </p>
-              <div className="rounded-xl bg-red-50 border border-red-100 px-3 py-2.5 flex gap-2 items-start">
-                <Building2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-gray-600 leading-relaxed">
-                  Kurumsal hesaplar <strong>Vergi Kimlik No</strong> ile doğrulanır. Hesabınız 24–48 saat içinde aktif olur.
-                </p>
-              </div>
-              <div>
-                <label className={LABEL}>Firma Adı *</label>
-                <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input type="text" value={firmaAdi} onChange={(e) => setFirmaAdi(e.target.value)} placeholder="ABC Teknoloji Ltd. Şti." required className={INPUT_ICON} />
+            {error && <div className="kb-au-hata" role="alert">{error}</div>}
+            {notice && <div className="kb-au-bilgi" role="status">{notice}</div>}
+
+            {istGiris && (
+              <form onSubmit={handleLogin} noValidate>
+                {feld('l_mail', 'E-posta', true, eingabe('l_mail', loginEmail, setLoginEmail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
+                {feld('l_sifre', 'Şifre', true, sifreFeld('l_sifre', loginPassword, setLoginPassword, 'current-password', false))}
+                <div className="kb-au-zeile">
+                  {/* Kein Reset-Weg: die API kann (noch) kein Kunden-Reset und kein Mailversand ist eingerichtet */}
+                  <button type="button" className="kb-lnk" disabled title="Yakında">Şifremi unuttum <span className="kb-yakinda">Yakında</span></button>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL}>VKN / TCKN *</label>
-                  <input type="text" inputMode="numeric" maxLength={11} value={vkn} onChange={(e) => setVkn(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="10 hane VKN" required className={INPUT_PLAIN} />
+                <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
+                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
+                {googleKnopf('devam et')}
+                <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
+              </form>
+            )}
+
+            {tab === 'kayit' && (
+              <form onSubmit={handleBireysel} noValidate>
+                <div className="kb-row2">
+                  {feld('ad', 'Ad', true, eingabe('ad', ad, setAd, { ac: 'given-name' }))}
+                  {feld('soyad', 'Soyad', true, eingabe('soyad', soyad, setSoyad, { ac: 'family-name' }))}
                 </div>
-                <div>
-                  <label className={LABEL}>Vergi Dairesi</label>
-                  <input type="text" value={vergiDairesi} onChange={(e) => setVergiDairesi(e.target.value)} maxLength={120} placeholder="Örn: Kadıköy" className={INPUT_PLAIN} />
+                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'ornek@mail.com' }))}
+                {feld('tel', 'Cep telefonu', false, telefonFeld)}
+                {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
+                {tcBlock('satıcının')}
+                {sozlesmeBlock(false)}
+                <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
+                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
+                {googleKnopf('kayıt ol')}
+                <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
+              </form>
+            )}
+
+            {tab === 'kurumsal' && (
+              <form onSubmit={handleKurumsal} noValidate>
+                {feld('firma', 'Firma adı', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', ph: 'ör. Örnek Ticaret Ltd. Şti.' }))}
+                <div className="kb-row2">
+                  {feld('vkn', 'Vergi kimlik no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: 11, ph: '10 hane', nurZiffern: true }))}
+                  {feld('vd', 'Vergi dairesi', false, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Mersin', max: 120 }))}
                 </div>
-              </div>
-              <div>
-                <label className={LABEL}>MERSİS No</label>
-                <input type="text" inputMode="numeric" maxLength={16} value={mersisNo} onChange={(e) => setMersisNo(e.target.value.replace(/\D/g, '').slice(0, 16))} placeholder="16 hane (opsiyonel)" className={INPUT_PLAIN} />
-              </div>
-              <div>
-                <label className={LABEL}>Yetkili Kişi *</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input type="text" value={yetkiliKisi} onChange={(e) => setYetkiliKisi(e.target.value)} placeholder="Ad Soyad" required className={INPUT_ICON} />
-                </div>
-              </div>
-              <div>
-                <label className={LABEL}>Sektör *</label>
-                <div className="relative">
-                  <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <select
-                    value={sektor} onChange={(e) => setSektor(e.target.value)} required
-                    className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all bg-white appearance-none"
-                  >
-                    <option value="">Sektör seçiniz...</option>
-                    {SEKTORLER.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className={LABEL}>Ticari Adres *</label>
-                <input type="text" value={ticariAdres} onChange={(e) => setTicariAdres(e.target.value)} placeholder="Cadde, No, İlçe / İl" required className={INPUT_PLAIN} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL}>E-posta *</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <input type="email" value={kEmail} onChange={(e) => setKEmail(e.target.value)} placeholder="info@firma.com" required className={INPUT_ICON} />
-                  </div>
-                </div>
-                <div>
-                  <label className={LABEL}>Telefon *</label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <TelefonInput
-                      value={kPhone} onChange={setKPhone} hataGoster={false}
-                      placeholder="+90 5XX XXX XX XX" className={INPUT_ICON}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div>
-                <label className={LABEL}>Şifre *</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input type={showPass ? 'text' : 'password'} value={kPassword} onChange={(e) => setKPassword(e.target.value)} placeholder="Min. 6 karakter" required minLength={6} className={INPUT_PASS} />
-                  <PassToggle />
-                </div>
-              </div>
-              <div className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2.5 text-xs text-gray-500 space-y-1">
-                <p>📋 <strong>Kurumsal Kural:</strong> Ticari ürün/hizmet ilanı verebilirsiniz. İkinci el bireysel satış için Bireysel Kayıt kullanın.</p>
-                <p>🔐 VKN / TCKN kontrol haneleriyle doğrulanır, kurumsal hesaplar ayrıca incelenir. Sahte bilgiler hesap iptaline neden olur.</p>
-              </div>
-              <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-              <button type="submit" disabled={loading} className="kp-btn w-full bg-primary text-white py-3 rounded-xl font-bold text-sm hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-60">
-                {loading ? 'Kayıt gönderiliyor...' : '🏢 Kurumsal Hesap Oluştur'}
-              </button>
-              {/* Rechtstexte öffnen in neuem Tab (target=_blank): das Fenster bleibt mit den
-                  Eingaben stehen und liegt nie über einer Rechtsseite (Backlog K). Açık rıza
-                  ist freiwillig und deshalb nur verlinkt, nicht „mit angenommen“. */}
-              <p className="text-xs text-center text-gray-400 leading-relaxed">
-                Kayıt olarak{' '}
-                <a href="/#/kurumsal-satici-sozlesmesi" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Kurumsal Satıcı Sözleşmesi</a>{', '}
-                <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Üyelik Sözleşmesi</a>
-                'ni ve{' '}
-                <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Kullanım Koşulları</a>
-                'nı kabul etmiş olursunuz. Kişisel verileriniz{' '}
-                <a href="/#/kvkk" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">KVKK Aydınlatma Metni</a>
-                {' '}kapsamında işlenir. İsteğe bağlı izinler:{' '}
-                <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">Açık Rıza Metni</a>.
-              </p>
-            </form>
-          )}
-        </div>
+                {feld('yetkili', 'Yetkili kişi (ad soyad)', true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name' }))}
+                {tcBlock('yetkili kişinin')}
+                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }))}
+                {feld('tel', 'Telefon', false, telefonFeld)}
+                {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
+                {sozlesmeBlock(true)}
+                <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
+                <button type="submit" disabled={loading} className="kp-btn kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Kurumsal hesap oluştur'}</button>
+                <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>

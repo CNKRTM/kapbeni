@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.38.0 — 2026-12-02
+
+UI A Stufe 2: Ergebnisseite, İlan-Detail, Giriş/Kayıt
+
 ## 1.37.0 — 2026-12-02
 
 UI A Stufe 1: Design-Grundlage, Rahmen, Startseite

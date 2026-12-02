@@ -763,6 +763,7 @@ export default function App() {
                 onSelectProduct={selectProduct}
                 onToggleFavorite={toggleFavorite}
                 searchTerm={searchTerm}
+                onClearSearch={() => setSearchTerm('')}
               />
             </motion.div>
           )}
@@ -859,7 +860,6 @@ export default function App() {
                 onBack={() => zurueck(() => { setActiveTab('home'); setSelectedListing(null) })}
                 onToggleFavorite={toggleFavorite}
                 onStartChat={startChat}
-                onHemenAl={hemenAl}
                 onViewSeller={(id) => { setSellerProfileId(id); setActiveTab('satici') }}
                 onSelectListing={selectProduct}
                 onEdit={oeffneBearbeiten}

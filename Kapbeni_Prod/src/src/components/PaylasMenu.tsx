@@ -113,8 +113,9 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
         onClick={() => (offen ? schliessen() : setOffen(true))}
         aria-haspopup="menu"
         aria-expanded={offen}
-        className="w-10 h-10 rounded-full border border-gray-200 bg-white flex items-center justify-center text-gray-500 hover:text-primary hover:border-primary transition-all shadow-xs cursor-pointer"
+        className="kb-iconbtn"
         title="Paylaş"
+        aria-label="Paylaş"
       >
         {kopiert
           ? <i className="ti ti-check" style={{ fontSize: 18, color: '#15803d' }} />
@@ -124,17 +125,17 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
       {offen && (
         <div
           role="menu"
-          className="absolute right-0 top-12 z-50 w-60 bg-white rounded-2xl border border-gray-100 shadow-lg overflow-hidden"
+          className="kb-pmenu absolute right-0 top-12 z-50 w-60 bg-white overflow-hidden"
         >
           <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
-            <i className="ti ti-share" style={{ color: '#e53935', fontSize: 18 }} />
-            <span className="font-bold text-gray-900 text-sm">Paylaş</span>
+            <i className="ti ti-share" style={{ color: 'var(--red)', fontSize: 18 }} />
+            <span className="font-bold text-sm" style={{ color: 'var(--ink)' }}>Paylaş</span>
           </div>
 
           <div className="py-1">
             {nativVorhanden && (
               <button onClick={nativTeilen} className={zeile} role="menuitem">
-                <span className={quadrat}><i className="ti ti-share" style={{ color: 'var(--color-primary)', fontSize: 17 }} /></span>
+                <span className={quadrat}><i className="ti ti-share" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
                 <span className={etikett}>Cihazda Paylaş</span>
               </button>
             )}
@@ -149,13 +150,13 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
                 className={zeile}
                 role="menuitem"
               >
-                <span className={quadrat}><i className={`ti ${z.icon}`} style={{ color: 'var(--color-primary)', fontSize: 17 }} /></span>
+                <span className={quadrat}><i className={`ti ${z.icon}`} style={{ color: 'var(--red)', fontSize: 17 }} /></span>
                 <span className={etikett}>{z.etikett}</span>
               </a>
             ))}
 
             <button onClick={kopieren} className={zeile} role="menuitem">
-              <span className={quadrat}><i className="ti ti-link" style={{ color: 'var(--color-primary)', fontSize: 17 }} /></span>
+              <span className={quadrat}><i className="ti ti-link" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
               <span className={etikett}>Bağlantıyı Kopyala</span>
             </button>
           </div>

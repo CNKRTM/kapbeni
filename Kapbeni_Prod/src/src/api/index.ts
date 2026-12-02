@@ -152,7 +152,8 @@ export const kycApi = {
 // ---- GSM ----
 export const gsmApi = {
   gonder: (phone?: string) => ve.post<any>('/gsm/gonder', phone ? { phone } : undefined),
-  dogrula: (code: string) => ve.post<any>('/gsm/dogrula', { code }),
+  // Die API liest `kod` (vorher sendete das Frontend `code` → immer „Kod hatalı“)
+  dogrula: (code: string) => ve.post<any>('/gsm/dogrula', { kod: code }),
 }
 
 // ---- Profile ----
@@ -248,6 +249,10 @@ export interface Listing {
   durumKod?: string
   /** Anlagezeit als ISO-Text — Sortierung „Taze ilanlar“ (UI A Stufe 1) */
   createdAt?: string
+  /** Kategorie-Merkmale alan_adi → Wert aus GET /ilanlar (Fachfilter der Ergebnisseite, UI A Stufe 2) */
+  ozellik?: Record<string, string>
+  /** İlan hat ein Video (Filter „Videolu“) */
+  hasVideo?: boolean
 }
 
 /** Anlagezeit aus der API (ISO-Text oder Millisekunden aus Meilisearch) → ISO-Text. */
@@ -299,6 +304,17 @@ export const DURUM_KISA: Record<string, string> = {
  * API-Antworten Karten bauen (Detail-Direktaufruf, "Benzer Ilanlar"). Zwei
  * Kopien waeren zwei Orte, an denen ein neues Feld vergessen werden kann.
  */
+/** Preis-Einheit aus den Merkmalen: Kiralama `fiyat_birimi` (Günlük/Haftalık/Aylık → /gün, /hafta, /ay),
+ *  Fabrika Satışı `satis_birimi` (Adet/Koli/… → / adet). Leer, wenn nichts gesetzt ist (UI A Stufe 2). */
+export function fiyatBirimiEk(oz?: Record<string, string> | null): string {
+  if (!oz) return ''
+  const b = String(oz.fiyat_birimi || '').trim()
+  const M: Record<string, string> = { 'Günlük': '/gün', 'Haftalık': '/hafta', 'Aylık': '/ay' }
+  if (b) return M[b] || '/ ' + b.toLocaleLowerCase('tr-TR')
+  const s = String(oz.satis_birimi || '').trim()
+  return s ? '/ ' + s.toLocaleLowerCase('tr-TR') : ''
+}
+
 export const ilanZuListing = (d: any): Listing => {
   const createdAt = zeitIso(d.created_at)
   return {
@@ -317,6 +333,8 @@ export const ilanZuListing = (d: any): Listing => {
   condition: DURUM_ETIKET[d.durum] || '',
   durumKod: d.durum || '',
   createdAt,
+  ozellik: d.ozellik_degerleri && typeof d.ozellik_degerleri === 'object' ? d.ozellik_degerleri : undefined,
+  hasVideo: !!d.has_video,
   }
 }
 

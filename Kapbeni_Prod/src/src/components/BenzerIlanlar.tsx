@@ -128,12 +128,11 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
   if (!laedt && !gleiche.length && !andere.length && !chips.length) return null
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mt-8">
-      <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2">
-        <i className="ti ti-layout-grid" style={{ color: '#e53935', fontSize: 18 }} />
-        <span className="font-bold text-gray-900 text-sm">Benzer İlanlar</span>
+    <div className="kb-det-card kb-benzer">
+      <div className="kb-benzer-h">
+        <h2>Benzer ilanlar</h2>
         {daten?.kategori && (
-          <span className="ml-auto text-xs text-gray-500 font-medium">{daten.kategori.ad}</span>
+          <span className="kb-benzer-k">{daten.kategori.ad}</span>
         )}
       </div>
 
@@ -181,10 +180,7 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
               <button
                 key={k.id}
                 onClick={() => onSelectCategory(k.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200
-                  text-xs font-semibold text-gray-700 bg-gray-50
-                  hover:border-primary/30 hover:text-primary hover:bg-primary/5
-                  transition-colors cursor-pointer"
+                className="kb-chip kb-chip-sm"
               >
                 <i className={`ti ${k.icon}`} style={{ fontSize: 14 }} />
                 {mitAnzahl(k.label, k.adet)}

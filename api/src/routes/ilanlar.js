@@ -215,7 +215,10 @@ router.get('/', async (req, res) => {
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
     const sel = `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug, u.ad, u.soyad, u.puan as satici_puan, u.toplam_satis,
       u.musteri_no as satici_musteri_no, u.created_at as satici_kayit_tarihi,
-      (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto ${baseFrom}`;
+      (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
+      -- Kategorie-Merkmale je İlan (alan_adi -> Wert) fuer die Fachfilter der Ergebnisseite (UI A Stufe 2)
+      (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
+         JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) as ozellik_degerleri ${baseFrom}`;
     const { rows } = await query(`${sel} ORDER BY ${order} LIMIT $${p} OFFSET $${p+1}`, [...params, limit, offset]);
     const { rows: cnt } = await query(`SELECT COUNT(*)::int as t ${baseFrom}`, params);
     // Zirve + Plus Strips (nur bei Kategorieseite)
@@ -279,7 +282,11 @@ router.get('/:uuid', async (req, res) => {
     const { rows } = await query(
       `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug,
               u.id as satici_id, u.ad, u.soyad, u.puan as satici_puan,
-              u.toplam_satis, u.avatar_url, u.hesap_tipi, u.firma_adi, u.vkn,
+              u.toplam_satis, u.avatar_url, u.hesap_tipi, u.firma_adi,
+              -- T.C. gilt nur als geprueft bei echter Pruefung (KYC bzw. e-Devlet ohne simulierte OTP).
+              -- VKN wird nicht mehr ausgeliefert (bei Şahıs şirketi waere das eine T.C.).
+              (COALESCE(u.kyc_dogrulandi,false) OR (COALESCE(u.e_devlet_dogrulandi,false)
+                 AND COALESCE(u.kimlik_dogrulama_tipi,'') NOT IN ('','otp_simule'))) as satici_tc_dogrulandi,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
               kc.durum as satici_kyc

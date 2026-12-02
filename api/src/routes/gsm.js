@@ -25,7 +25,8 @@ router.post('/gonder', authMiddleware, async (req,res)=>{
   res.json({ ok:true, mesaj:'Doğrulama kodu telefonunuza gönderildi (MVP: 123456)' });
 });
 router.post('/dogrula', authMiddleware, async (req,res)=>{
-  const { kod } = req.body||{};
+  // Frontend sendete frueher `code`, die API las `kod` — beide Namen annehmen (UI A Stufe 2)
+  const kod = (req.body||{}).kod ?? (req.body||{}).code;
   if(String(kod).trim() !== OTP) return res.status(400).json({ hata:'Kod hatalı' });
   await query('UPDATE users SET phone_verified=true WHERE id=$1',[req.user.id]);
   await auditLog('gsm.dogrulandi','api',{ userId:req.user.id });
