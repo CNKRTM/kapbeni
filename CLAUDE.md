@@ -1789,6 +1789,27 @@ Side-Session-Notes (`stufe-db-bericht.md`, `stufe-1…4-bericht.md`). Neuer Styl
 - Geprüft: 20 Routen ohne und 15 mit Testkonto id=15 (kurzlebiges Token über `tests/_hilfe.tokenFuer`) bei
   375/1280 px; Screenshots `docs/ui_entwurf/staging-shots/stufe{1..4}-*.jpg` (Hauptordner).
 
+**Stufe G — v1.51.0 bis v1.53.2** (Değerlendirme, Kayıtlı satıcı, Rozet, Dolandırıcılık). Bericht `09-g-bericht.md`
+in den Side-Session-Notes. Freezes `…-20261202-205529`, `…-210912`, `…-211852`.
+- **G1 v1.51.0** Migration `20261202_10_degerlendirme.sql`, `lib/degerlendirme.js`: 1–5 Sterne + Text nur nach echter
+  Interaktion (beidseitige Nachrichten, angenommenes Teklif oder Satıldı mit gewähltem Käufer), eine je İlan und Paar,
+  eine Antwort, Şikayet; Durchschnitt je Rolle in `users.satici_puan_*`/`alici_puan_*`; Hesabım-Reiter
+  Aldıklarım/Verdiklerim/Bekleyen (`/degerlendirme/benim`, `/bekleyen`), Sterne auf Karten (`PuanKisa`); Admin
+  „Değerlendirmeler“ (Gizle nur mit Grund, admin_log, Modul `degerlendirmeler`) in `admin/guven.js`.
+- **G2 v1.52.0** Migration `_11_kurumsal.sql`, `lib/kurumsal.js`: Pflichtfelder je İşletme türü, VKN-Prüfziffer
+  (Şirket nur 10 Stellen), Verlauf `kurumsal_bilgi_gecmisi` (Cron löscht 10 Jahre nach Schließung),
+  `users.kayitli_satici` serverseitig berechnet; öffentliche Künye im Profil (TCKN maskiert); Admin „Kayıtlı
+  Satıcılar“ (nur Formatprüfung, ersetzt Kurumsal Onay). `GET /ayarlar` gibt keine Hashes/Secrets mehr aus.
+- **G3 v1.53.0/.1** Migration `_12_dolandiricilik.sql`, `lib/dolandiricilik.js`: Chat-Muster (IBAN, Kapora, Link,
+  Telefon, WhatsApp, Kod) vor der KI, fester Hinweis im Chat, Stundenbremse für Konten < 7 Tage (ilan 3, mesaj 30,
+  konusma 10, teklif 10 je Stunde → Risiko-Markierung), Engelle (`/api/engel`, beidseitig), Şikayet aus dem Chat
+  inkl. „Dolandırıcılık şüphesi“, Foto-Hash (SHA-256 + dHash) mit `foto_tekrar`, „Yeni üye“ (30 Tage), Admin
+  „Riskli Hesaplar“. Telefon gibt die Detail-API ohnehin nicht aus.
+- **v1.53.2** Rozet-Tooltip wird ins Fenster geschoben (vorher Überlauf bei 375 px); alte Tests an G1/G2 angepasst.
+- Tests `zzzz_degerlendirme` (6), `zzzz_kurumsal` (5), `zzzz_dolandiricilik` (7); UI `tests/ui/g09.js` (51 Prüfungen,
+  375/1280, Fotos `09-g-*.jpg`). Die ganze Suite in einem Lauf sprengt die Limits (`/api` 120/min, Kayıt 20/15 min):
+  Rate-Limit-Folgefehler, Dateien einzeln mit Pause wiederholen.
+
 ---
 
 ## 4. Offene Punkte / Backlog
