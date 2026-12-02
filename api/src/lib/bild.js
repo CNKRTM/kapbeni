@@ -53,10 +53,12 @@ function kleinUrl(url) {
 }
 
 // Wasserzeichen: Werte an echten Produktfotos (Auto, Telefon, Sessel) verglichen.
+//   14 %  noch erkennbar, Bild deutlich besser sichtbar   <- gewählt (Burak 02.12.2026:
+//         „etwas transparenter, damit man das Bild besser sehen kann“)
 //   16 %  auf hellen Flächen fast verschwunden
-//   22 %  überall lesbar, Produkt vollständig sichtbar   <- gewählt
+//   22 %  überall lesbar, Produkt vollständig sichtbar   (bis v1.48)
 //   28 %  legt sich spürbar über die Ware
-const WZ_DECKKRAFT = 0.22;
+const WZ_DECKKRAFT = 0.14;
 const WZ_ANTEIL = 0.65;     // Breite im Verhältnis zur Bildbreite
 const WZ_WINKEL = -30;      // diagonal quer über das Bild
 
@@ -153,12 +155,13 @@ async function inseratsBildVerarbeiten(eingabe) {
     .toBuffer();
 }
 
-// Auf der kleinen Variante waere das Zeichen mit 22 % und 65 % Breite kaum zu
-// erkennen (bei 480 px nur noch ~310 px breit und blass). Deshalb dort kraeftiger
-// und breiter — an den Testbildern verglichen, Produkt bleibt erkennbar.
-const WZ_SM = { deckkraft: 0.32, anteil: 0.8 };
+// Kleine Variante (_sm: Karten, Startseite, Listen, Vorschaukacheln) OHNE
+// Wasserzeichen — Entscheidung Burak 02.12.2026: das Zeichen nur im grossen Bild
+// (Detail, Galerie, Lightbox), die kleinen Bilder der Frontansicht ohne.
+// Bis v1.48 trug _sm ein kraeftigeres Zeichen (32 %, 80 % Breite).
+const WZ_SM = null;
 
-/** Eine Groesse erzeugen: drehen (EXIF), skalieren, Zeichen, WebP.
+/** Eine Groesse erzeugen: drehen (EXIF), skalieren, Zeichen (ausser wzOpt=null), WebP.
  *  EXIF/GPS: sharp uebernimmt Metadaten NUR mit withMetadata()/keepMetadata().
  *  Beides wird hier bewusst nicht aufgerufen — die Ausgabe traegt kein EXIF,
  *  kein GPS, kein ICC-Profil ausser sRGB (Test u_medya prueft das). */
@@ -167,7 +170,8 @@ async function eineGroesse(eingabe, kante, qualitaet, wzOpt) {
     .rotate()
     .resize(kante, kante, { fit: 'inside', withoutEnlargement: true })
     .toBuffer();
-  if (!logoDa) return sharp(skaliert).webp({ quality: qualitaet }).toBuffer();
+  // wzOpt === null: ohne Zeichen (siehe WZ_SM)
+  if (!logoDa || wzOpt === null) return sharp(skaliert).webp({ quality: qualitaet }).toBuffer();
   const m = await sharp(skaliert).metadata();
   const wz = await wasserzeichen(m.width, m.height, wzOpt);
   return sharp(skaliert).composite([{ input: wz, gravity: 'center' }]).webp({ quality: qualitaet }).toBuffer();
@@ -175,7 +179,7 @@ async function eineGroesse(eingabe, kante, qualitaet, wzOpt) {
 
 /**
  * Beide Groessen eines Inseratsfotos (v1.27). Beide werden aus dem ORIGINAL
- * gerechnet, nicht _sm aus _lg — sonst wuerde das Zeichen zweimal aufgelegt.
+ * gerechnet, nicht _sm aus _lg — _sm bleibt so frei vom Zeichen des _lg.
  * Wirft, wenn sharp die Datei nicht lesen kann (= Inhaltspruefung).
  * Rueckgabe: { lg, sm, breite, hoehe, vorher, nachher }.
  */

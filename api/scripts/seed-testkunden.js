@@ -12,8 +12,11 @@
 //  - Echte Daten und users.id=1 werden nie angefasst (Schranke in jeder Abfrage).
 //  - Passwoerter zufaellig, nur in /root/kp-testkunden.txt (0600), nie auf stdout.
 //    Fuer den E2E-Agenten genau EIN Konto: /root/kp-e2e-testkunde.txt (0600).
-//  - Bilder: selbst erzeugte, neutrale Flaechen mit Text (sharp/SVG), durch die
-//    normale Bildkette lib/bild.js (Skalieren, Wasserzeichen, WebP). Keine fremden Fotos.
+//  - Bilder (08-F, 02.12.2026): nicht archivierte Inserate bekommen je ein Produktfoto aus
+//    api/scripts/seed-fotos/ (Herkunft und offene Lizenzangaben: seed-fotos/HERKUNFT.md), durch die
+//    normale Bildkette lib/bild.js (Skalieren, Wasserzeichen nur _lg, WebP) mit den Medya-Einstellungen.
+//    Nur archivierte Inserate ohne Foto bekommen weiter eine erzeugte Flaeche mit Text (sharp/SVG).
+//  - Alle Seed-Inserate tragen ilanlar.test_verisi=true (Etikett „Örnek“).
 //  - Kundennummern vergibt der DB-Trigger trg_musteri_no.
 // ════════════════════════════════════════════════════════════════════════════
 require('dotenv').config({ path: '/etc/kapbeni.env' });
@@ -24,6 +27,8 @@ const bcrypt = require('bcryptjs');
 const sharp = require('sharp');
 const { query, pool } = require('../src/db/pool');
 const bild = require('../src/lib/bild');
+const medyaAyar = require('../src/lib/medyaAyar');
+const FOTOS = path.join(__dirname, 'seed-fotos');
 const olay = require('../src/lib/olay');
 const arsiv = require('../src/lib/ilanArsiv');
 const { tcknGecerli, vknGecerli } = require('../src/lib/dogrula');
@@ -65,46 +70,47 @@ const ispVon = (ip) => ISP[ip.split('.').slice(0, 2).join('.')] || '—';
 const FARBE = { 1: '#475569', 2: '#1d4ed8', 3: '#0f766e', 4: '#a16207', 5: '#7c2d12', 8: '#be185d', 9: '#6d28d9', 11: '#15803d', 13: '#9a3412' };
 
 // ── Die acht Testkunden ──────────────────────────────────────────────────
-// letzte = Tage seit dem letzten Inserat (28-Tage-Regel), ilanlar: [Titel, Slug, Preis, Zustand, Tage, Status]
+// letzte = Tage seit dem letzten Inserat (28-Tage-Regel), ilanlar: [Titel, Slug, Preis, Zustand, Tage, Status, Foto, Marke]
+// Foto = Datei in seed-fotos/ ohne .jpg (fehlt nur bei archivierten Inseraten → erzeugte Fläche)
 // Status: aktif | moderasyonda | silindi (archiviert) | admin (vom Admin entfernt) | reddedildi
 const KUNDEN = [
   { key: 'ayse', email: 'ayse.yilmaz' + DOMAIN, ad: 'Ayşe', soyad: 'Yılmaz', cinsiyet: 'k', sehir: 'İstanbul', ilce: 'Kadıköy', tel: '+905550010001',
     kayit: 240, ip: ['85.105.44.21', '85.105.44.21', '176.33.10.8'], ua: ['iphone', 'win', 'iphone'], kyc: 'onaylandi', e2e: false,
-    ilanlar: [['IKEA Poäng koltuk', 'mobilya', 1200, 'az_kullanilmis', 3, 'aktif'], ['Chicco bebek arabası', 'bebek-arac-gerecler', 2500, 'kullanilmis', 11, 'aktif'],
-      ['Philips airfryer XL', 'elektrikli-ev-aletleri', 1650, 'yeni_gibi', 37, 'aktif'], ['Ahşap kitaplık', 'mobilya', 900, 'kullanilmis', 52, 'silindi'],
-      ['Kışlık mont (M beden)', 'kadin-giyim', 450, 'yeni_gibi', 19, 'moderasyonda'], ['Bebek oyun halısı', 'oyuncak', 300, 'az_kullanilmis', 64, 'aktif']] },
+    ilanlar: [['Yuva salıncak, bahçe için', 'bahce-mobilyasi', 1200, 'az_kullanilmis', 3, 'aktif', 'schaukel', 'Diğer'], ['Bahçe hamağı, ip örgü', 'bahce-mobilyasi', 2500, 'kullanilmis', 11, 'aktif', 'haengematte', 'Diğer'],
+      ['Airfryer XL, yağsız fritöz', 'elektrikli-ev-aletleri', 1650, 'yeni_gibi', 37, 'aktif', 'airfryer', 'Diğer'], ['Ahşap kitaplık', 'mobilya', 900, 'kullanilmis', 52, 'silindi'],
+      ['KitchenAid stand mikser', 'elektrikli-ev-aletleri', 9500, 'yeni_gibi', 19, 'moderasyonda', 'kuechenmaschine', 'KitchenAid'], ['Taşınma kolisi, 20 adet', 'ev-gerecler', 400, 'az_kullanilmis', 64, 'aktif', 'karton', 'Diğer']] },
   { key: 'mehmet', email: 'mehmet.demir' + DOMAIN, ad: 'Mehmet', soyad: 'Demir', cinsiyet: 'e', sehir: 'Mersin', ilce: 'Mezitli', tel: '+905550010002',
     kayit: 160, ip: ['31.223.4.90', '78.180.2.15', '31.223.4.90'], ua: ['xiaomi', 'xiaomi', 'android'], kyc: 'manuel_inceleme',
-    ilanlar: [['iPhone 15 Pro 256GB sıfır', 'iphone-ios', 9000, 'sifir', 47, 'reddedildi'], ['Samsung Galaxy Tab S9', 'tablet', 3200, 'kullanilmis', 58, 'aktif'],
+    ilanlar: [['Powerbank 20.000 mAh, sıfır', 'sarj-cihazi', 900, 'sifir', 47, 'reddedildi', 'powerbank2', 'Diğer'], ['24" Full HD monitör', 'monitor', 3200, 'kullanilmis', 58, 'aktif', 'monitor', 'Diğer'],
       ['PlayStation 5 + 2 kol', 'oyuncu', 14500, 'az_kullanilmis', 90, 'admin']] },
   { key: 'kaya', email: 'satis.kayaelektronik' + DOMAIN, ad: 'Serkan', soyad: 'Kaya', cinsiyet: 'e', sehir: 'Antalya', ilce: 'Muratpaşa', tel: '+905550010003',
     kurumsal: { firma_adi: 'Kaya Elektronik Tic. Ltd. Şti.', vergi_dairesi: 'Muratpaşa VD', sektor: 'Elektronik perakende', onay: true, adres: 'Şirinyalı Mah. 1500 Sk. No:12, Muratpaşa / Antalya' },
     kayit: 80, ip: ['88.247.12.3', '88.247.12.3', '46.196.77.10'], ua: ['edge', 'edge', 'iphone'],
-    ilanlar: [['Lenovo ThinkPad T14 (yenilenmiş)', 'bilgisayar', 18900, 'yeni_gibi', 1, 'aktif'], ['Logitech MX Master 3S', 'bilgisayar', 2450, 'sifir', 1, 'aktif'],
-      ['PS5 DualSense kol', 'oyuncu', 2100, 'sifir', 9, 'aktif'], ['Apple Watch SE 2', 'giyilebilir-teknoloji', 6800, 'sifir', 14, 'aktif'],
-      ['Samsung 55" QLED TV', 'tv-goruntu-ses', 21500, 'sifir', 21, 'aktif'], ['Canon EOS 250D kit', 'fotograf-kamera', 17200, 'yeni_gibi', 26, 'aktif'],
-      ['Xiaomi robot süpürge', 'elektrikli-ev-aletleri', 7400, 'sifir', 33, 'aktif'], ['iPad 10. nesil 64GB', 'tablet', 11900, 'sifir', 40, 'moderasyonda'],
-      ['Arçelik mini buzdolabı', 'beyaz-esya', 5600, 'sifir', 45, 'silindi'], ['JBL Flip 6 hoparlör', 'tv-goruntu-ses', 3300, 'sifir', 60, 'aktif']] },
+    ilanlar: [['15,6" dizüstü bilgisayar (yenilenmiş)', 'dizustu-bilgisayar', 18900, 'yeni_gibi', 1, 'aktif', 'laptop', 'Diğer'], ['Bose QuietComfort kulaklık', 'tv-goruntu-ses', 5500, 'az_kullanilmis', 1, 'aktif', 'kopfhoerer', 'Bose'],
+      ['Kablolu oyun kolu (PC)', 'oyuncu-donanimlari', 450, 'sifir', 9, 'aktif', 'gamepad', 'Trust'], ['Akıllı saat, kare kasa', 'giyilebilir-teknoloji', 2200, 'sifir', 14, 'aktif', 'smartwatch', 'Diğer'],
+      ['32" LCD televizyon', 'televizyon', 6500, 'kullanilmis', 21, 'aktif', 'tv', 'Diğer'], ['Sony kablosuz kulaklık', 'bluetooth-kulaklik', 1300, 'sifir', 26, 'aktif', 'kopfhoerer2', 'Sony'],
+      ['Robot süpürge', 'elektrikli-ev-aletleri', 7400, 'sifir', 33, 'aktif', 'saugroboter', 'Diğer'], ['Powerbank, 4 çıkışlı hızlı şarj', 'sarj-cihazi', 1100, 'sifir', 40, 'moderasyonda', 'powerbank', 'Diğer'],
+      ['Arçelik mini buzdolabı', 'beyaz-esya', 5600, 'sifir', 45, 'silindi'], ['JBL Charge Bluetooth hoparlör', 'hoparlor-ev-sinema', 3300, 'az_kullanilmis', 60, 'aktif', 'lautsprecher', 'JBL']] },
   { key: 'zeynep', email: 'zeynep.arslan' + DOMAIN, ad: 'Zeynep', soyad: 'Arslan', cinsiyet: 'k', sehir: 'Ankara', ilce: 'Çankaya', tel: '+905550010004',
     kayit: 200, ip: ['95.10.20.30', '95.10.20.30', '176.33.88.4'], ua: ['mac', 'mac', 'iphone'],
-    ilanlar: [['Dağ bisikleti 27.5"', 'bisiklet', 6500, 'kullanilmis', 61, 'aktif'], ['Yoga matı ve blok seti', 'fitness', 350, 'yeni_gibi', 75, 'aktif']] },
+    ilanlar: [['Elektrikli bisiklet', 'elektrikli-bisiklet', 24000, 'kullanilmis', 61, 'aktif', 'ebike', 'Diğer'], ['Kamp çadırı, 2 kişilik', 'doga-sporlari', 1800, 'yeni_gibi', 75, 'aktif', 'zelt', 'Diğer']] },
   { key: 'emre', email: 'emre.celik' + DOMAIN, ad: 'Emre', soyad: 'Çelik', cinsiyet: 'e', sehir: 'İzmir', ilce: 'Karşıyaka', tel: '+905550010005',
     kayit: 120, ip: ['212.252.9.14', '212.252.9.14', '46.196.12.200'], ua: ['android', 'win', 'android'], silme: 12,
-    ilanlar: [['Akustik gitar Yamaha F310', 'muzik-aletleri', 3900, 'az_kullanilmis', 16, 'aktif'], ['Harry Potter seti (7 kitap)', 'kitap', 750, 'kullanilmis', 22, 'aktif'],
-      ['Matkap seti Bosch', 'el-aletleri', 2200, 'yeni_gibi', 30, 'aktif'], ['Kamp çadırı 4 kişilik', 'doga-sporlari', 1800, 'kullanilmis', 44, 'silindi']] },
+    ilanlar: [['Panasonic akülü matkap', 'elektrikli-el-aletleri', 3900, 'az_kullanilmis', 16, 'aktif', 'schrauber', 'Panasonic'], ['Büyük boy kargo poşeti, 10 adet', 'ev-gerecler', 150, 'sifir', 22, 'aktif', 'karton2', 'Diğer'],
+      ['Makita şarj cihazı (arızalı, parça için)', 'elektrikli-el-aletleri', 250, 'kullanilmis', 30, 'aktif', 'ladegeraet', 'Makita'], ['Kamp çadırı 4 kişilik', 'doga-sporlari', 1800, 'kullanilmis', 44, 'silindi']] },
   { key: 'deniz', email: 'info.denizoto' + DOMAIN, ad: 'Deniz', soyad: 'Aydemir', cinsiyet: null, sehir: 'Bursa', ilce: 'Nilüfer', tel: '+905550010006',
     kurumsal: { firma_adi: 'Deniz Oto Yedek Parça San. Tic. A.Ş.', vergi_dairesi: 'Nilüfer VD', sektor: 'Oto yedek parça', onay: false, adres: 'Organize Sanayi Bölgesi 4. Cad. No:8, Nilüfer / Bursa' },
     kayit: 70, ip: ['85.105.200.1', '85.105.200.1', '176.33.140.2'], ua: ['win', 'win', 'android'],
-    ilanlar: [['Fren balatası seti (ön)', 'oto-yedek-parca', 1450, 'sifir', 35, 'aktif'], ['17" alüminyum jant takımı', 'jant-lastik', 12800, 'kullanilmis', 38, 'aktif'],
-      ['Oto teyp Android 9"', 'ses-goruntu-sistemleri', 3600, 'sifir', 42, 'aktif'], ['Motosiklet kaskı LS2', 'kask', 2900, 'sifir', 49, 'moderasyonda'],
-      ['Akü 72Ah', 'oto-yedek-parca', 3100, 'sifir', 55, 'silindi']] },
+    ilanlar: [['Akü 72Ah (Rombat EFB)', 'oto-yedek-parca', 3100, 'sifir', 35, 'aktif', 'akku', 'Diğer'], ['DeWalt avuç taşlama', 'elektrikli-el-aletleri', 1900, 'kullanilmis', 38, 'aktif', 'flex', 'DeWalt'],
+      ['Makita akülü darbeli tornavida', 'elektrikli-el-aletleri', 3400, 'az_kullanilmis', 42, 'aktif', 'makita', 'Makita'], ['Elektrikli scooter', 'paten-kaykay', 8500, 'kullanilmis', 49, 'moderasyonda', 'scooter', 'Diğer'],
+      ['Fren balatası seti (ön)', 'oto-yedek-parca', 1450, 'sifir', 55, 'silindi']] },
   { key: 'burak', email: 'burak.sahin' + DOMAIN, ad: 'Burak', soyad: 'Şahin', cinsiyet: 'e', sehir: 'Konya', ilce: 'Selçuklu', tel: '+905550010007',
     kayit: 100, ip: ['78.180.66.6', '31.223.200.9', '46.196.9.9'], ua: ['android', 'android', 'win'], askida: 'Tekrarlayan sahte ilan ve site dışı ödeme talebi (test verisi)',
-    ilanlar: [['Rolex Submariner (replika değil)', 'hobi', 4500, 'sifir', 24, 'admin'], ['Garantili MacBook Pro M3', 'bilgisayar', 9500, 'sifir', 25, 'moderasyonda']] },
+    ilanlar: [['Rolex Submariner (replika değil)', 'hobi', 4500, 'sifir', 24, 'admin'], ['Garantili UE Boom hoparlör, 2 adet', 'hoparlor-ev-sinema', 1500, 'sifir', 25, 'moderasyonda', 'lautsprecher2', 'Ultimate Ears']] },
   { key: 'elif', email: 'elif.koc' + DOMAIN, ad: 'Elif', soyad: 'Koç', cinsiyet: 'k', sehir: 'Eskişehir', ilce: 'Tepebaşı', tel: '+905550010008',
     kayit: 50, ip: ['88.247.150.20', '88.247.150.20', '176.33.5.5'], ua: ['ipad', 'win', 'iphone'], e2e: true,
-    ilanlar: [['Kahve makinesi DeLonghi', 'elektrikli-ev-aletleri', 4200, 'yeni_gibi', 10, 'aktif'], ['Masa lambası (retro)', 'aydinlatma', 380, 'kullanilmis', 18, 'aktif'],
-      ['Saksı ve bahçe seti', 'bahce-dekorasyonu', 260, 'az_kullanilmis', 27, 'aktif']] },
+    ilanlar: [['Espresso makinesi (Lelit)', 'elektrikli-ev-aletleri', 12500, 'yeni_gibi', 10, 'aktif', 'espresso', 'Lelit'], ['Elektrikli çim biçme makinesi', 'bahce-makinesi', 3600, 'kullanilmis', 18, 'aktif', 'rasenmaeher', 'Diğer'],
+      ['Ahşap meyve kasası, 10 adet', 'bahce-dekorasyonu', 350, 'kullanilmis', 27, 'aktif', 'kisten', 'Diğer']] },
 ];
 const EMAILS = KUNDEN.map((k) => k.email);
 
@@ -129,11 +135,12 @@ async function kategorieId(slug) {
   return { id, haupt };
 }
 
-async function markeSetzen(ilanId, katId) {
+async function markeSetzen(ilanId, katId, wunsch = null) {
   const tan = await require('../src/lib/ozellik').tanimlarGetir(katId);
   const m = tan.find((t) => t.alan_adi === 'marka');
-  if (!m || !m.secenekler?.length) return null;
-  const wert = m.secenekler[zufall(Math.max(1, m.secenekler.length - 1))];   // ohne „Diğer“ am Ende
+  if (!m || (!wunsch && !m.secenekler?.length)) return null;
+  // Wunschmarke (zum Foto passend; Marke ist frei eingebbar), sonst zufällig ohne „Diğer“ am Ende
+  const wert = wunsch || m.secenekler[zufall(Math.max(1, m.secenekler.length - 1))];
   await query('INSERT INTO ilan_ozellik_degerleri(ilan_id,tanim_id,deger) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [ilanId, m.id, wert]);
   return wert;
 }
@@ -206,22 +213,25 @@ async function inserate(angelegt) {
     const a = angelegt[k.key]; if (!a?.neu) continue;
     const no = (await query('SELECT musteri_no FROM users WHERE id=$1', [a.id])).rows[0].musteri_no;
     ilanNach[k.key] = [];
-    for (const [n, [titel, slug, fiyat, zustand, tage, status]] of k.ilanlar.entries()) {
+    for (const [n, [titel, slug, fiyat, zustand, tage, status, foto, wunschMarke]] of k.ilanlar.entries()) {
       const { id: katId, haupt } = await kategorieId(slug);
       const z = vor(tage, 9 + zufall(11), zufall(60));
       const ilanDurum = status === 'moderasyonda' ? 'moderasyonda' : 'aktif';
       const skor = status === 'moderasyonda' || status === 'reddedildi' || status === 'admin' ? 18 + zufall(20) : 80 + zufall(18);
       const { rows } = await query(
-        `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,ai_score,ai_karar,ai_not,created_at,updated_at,goruntulenme)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13,$14) RETURNING id, uuid`,
-        [a.id, katId, titel, `${titel}. Test verisidir, gerçek bir ilan değildir. Temiz kullanıldı, elden teslim veya kargo mümkün.`, fiyat, zustand,
+        `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,ai_score,ai_karar,ai_not,created_at,updated_at,goruntulenme,test_verisi)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13,$14,true) RETURNING id, uuid`,
+        [a.id, katId, titel, foto ? `${titel}. Örnek ilan: test verisidir, satışta değildir; fiyat örnektir. Görsel: Wikimedia Commons.`
+          : `${titel}. Test verisidir, gerçek bir ilan değildir. Temiz kullanıldı, elden teslim veya kargo mümkün.`, fiyat, zustand,
          ilanDurum, k.sehir, k.ilce, skor, skor >= 40 ? 'onaylandi' : 'reddedildi', skor >= 40 ? null : 'Fiyat piyasanın çok altında, şüpheli ifadeler (test)', z, zufall(400)]);
       const ilan = rows[0];
-      const marka = await markeSetzen(ilan.id, katId);
-      const anzahl = 1 + zufall(3);
+      const marka = await markeSetzen(ilan.id, katId, wunschMarke);
+      // Mit Foto: genau ein echtes Produktfoto durch dieselbe Kette wie beim Upload; sonst 1–3 erzeugte Flächen
+      const anzahl = foto ? 1 : 1 + zufall(3);
       for (let i = 0; i < anzahl; i++) {
         const fname = `${ilan.uuid}_${i}_lg.webp`;
-        const v = await platzhalterBild(titel, FARBE[haupt] || '#334155', i + 1);
+        const v = foto ? await bild.bildVarianten(fs.readFileSync(path.join(FOTOS, foto + '.jpg')), await medyaAyar.bildAyar())
+          : await platzhalterBild(titel, FARBE[haupt] || '#334155', i + 1);
         fs.writeFileSync(path.join(UP, 'ilanlar', fname), v.lg);
         fs.writeFileSync(path.join(UP, 'ilanlar', `${ilan.uuid}_${i}_sm.webp`), v.sm);
         await query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,$2,$3,$4)', [ilan.id, `/uploads/ilanlar/${fname}`, i, i === 0]);
@@ -241,11 +251,11 @@ async function kontakte(angelegt, ilanNach) {
   const ilan = (key, n) => (ilanNach[key] || [])[n];
   // [Kaeufer, Verkaeufer, Inseratindex, Tage, [[von, Text, riskant?]]]
   const SOHBET = [
-    ['zeynep', 'ayse', 0, 2, [['zeynep', 'Merhaba, koltuk hâlâ satılık mı?'], ['ayse', 'Evet, satılık. Kadıköy\'de elden teslim edebilirim.'], ['zeynep', 'Cumartesi uğrayabilir miyim?'], ['ayse', 'Olur, 14:00 uygun.']]],
-    ['elif', 'kaya', 0, 1, [['elif', 'ThinkPad\'in pil sağlığı nedir?'], ['kaya', '%91, faturalı ve 6 ay garantili.'], ['elif', 'Kargo ücreti var mı?'], ['kaya', 'Kargo bizden.']]],
-    ['ayse', 'mehmet', 1, 55, [['ayse', 'Tablet için 2.800 olur mu?'], ['mehmet', 'Kapora olarak 500 TL\'yi şu IBAN\'a gönder, sonra konuşuruz: TR00 0000 0000 0000 0000 0000 00', 'pesin_odeme'], ['mehmet', 'WhatsApp tan yaz 0555 000 00 00, burada cevap vermiyorum', 'iletisim_yonlendirme']]],
-    ['emre', 'deniz', 0, 33, [['emre', 'Balata Corolla 2018\'e uyar mı?'], ['deniz', 'Uyar, şasi numarası ile teyit edebiliriz.']]],
-    ['zeynep', 'burak', 1, 24, [['zeynep', 'MacBook neden bu kadar ucuz?'], ['burak', 'Acil satıyorum, bugün ödeme yaparsan kargolarım, link gönderiyorum: odeme-kapbeni-guvenli.example', 'sahte_odeme']]],
+    ['zeynep', 'ayse', 0, 2, [['zeynep', 'Merhaba, salıncak hâlâ satılık mı?'], ['ayse', 'Evet, satılık. Kadıköy\'de elden teslim edebilirim.'], ['zeynep', 'Cumartesi uğrayabilir miyim?'], ['ayse', 'Olur, 14:00 uygun.']]],
+    ['elif', 'kaya', 0, 1, [['elif', 'Laptopun pil sağlığı nedir?'], ['kaya', '%91, faturalı ve 6 ay garantili.'], ['elif', 'Kargo ücreti var mı?'], ['kaya', 'Kargo bizden.']]],
+    ['ayse', 'mehmet', 1, 55, [['ayse', 'Monitör için 2.800 olur mu?'], ['mehmet', 'Kapora olarak 500 TL\'yi şu IBAN\'a gönder, sonra konuşuruz: TR00 0000 0000 0000 0000 0000 00', 'pesin_odeme'], ['mehmet', 'WhatsApp tan yaz 0555 000 00 00, burada cevap vermiyorum', 'iletisim_yonlendirme']]],
+    ['emre', 'deniz', 0, 33, [['emre', 'Akü Corolla 2018\'e uyar mı?'], ['deniz', 'Uyar, şasi numarası ile teyit edebiliriz.']]],
+    ['zeynep', 'burak', 1, 24, [['zeynep', 'Hoparlörler neden bu kadar ucuz?'], ['burak', 'Acil satıyorum, bugün ödeme yaparsan kargolarım, link gönderiyorum: odeme-kapbeni-guvenli.example', 'sahte_odeme']]],
   ];
   for (const [alici, satici, n, tage, mesajlar] of SOHBET) {
     const il = ilan(satici, n); if (!il || !id(alici) || !id(satici)) continue;
@@ -259,7 +269,7 @@ async function kontakte(angelegt, ilanNach) {
   }
   // Gebote [Kaeufer, Verkaeufer, Inserat, Betrag, Status, Tage]
   const TEKLIF = [['zeynep', 'ayse', 0, 1100, 'bekliyor', 2], ['elif', 'kaya', 0, 17500, 'reddedildi', 1], ['ayse', 'mehmet', 1, 2800, 'bekliyor', 55],
-    ['emre', 'kaya', 4, 20000, 'kabul', 18], ['elif', 'ayse', 1, 2300, 'kabul', 9], ['mehmet', 'emre', 0, 3500, 'suresi_doldu', 14]];
+    ['emre', 'kaya', 4, 6000, 'kabul', 18], ['elif', 'ayse', 1, 2300, 'kabul', 9], ['mehmet', 'emre', 0, 3500, 'suresi_doldu', 14]];
   for (const [alici, satici, n, betrag, status, tage] of TEKLIF) {
     const il = ilan(satici, n); if (!il || !id(alici)) continue;
     const z = vor(tage, 15);
