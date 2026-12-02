@@ -72,7 +72,7 @@ const ORNEK = [
 async function token() {
   const { rows } = await pool.query('SELECT id, uuid, rol, test_verisi FROM users WHERE id=$1', [TESTKONTO]);
   if (!rows[0] || !rows[0].test_verisi || rows[0].id === 1) throw new Error('Testkonto 15 fehlt oder ist nicht als Test markiert');
-  return jwt.sign({ id: rows[0].id, uuid: rows[0].uuid, rol: rows[0].rol, kaynak: 'api' }, process.env.JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign({ id: rows[0].id, uuid: rows[0].uuid, rol: rows[0].rol, kaynak: 'api', tv: rows[0].token_version || 0 }, process.env.JWT_SECRET, { expiresIn: '15m' });
 }
 
 async function tcPlatzhalter() {

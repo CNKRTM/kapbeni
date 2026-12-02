@@ -22,12 +22,15 @@ const GoogleIcon = () => (
   </svg>
 )
 
-type Tab = 'giris' | 'kayit' | 'kurumsal'
+// 'sifre' = Şifremi unuttum, 'yeni' = neues Passwort über den Link aus der Mail (E2E 1)
+type Tab = 'giris' | 'kayit' | 'kurumsal' | 'sifre' | 'yeni'
 
 interface Props {
   isOpen: boolean
   onClose: () => void
   initialTab?: Tab
+  /** Token aus #/yeni-sifre?t=… (App entfernt ihn sofort aus der Adresse) */
+  sifirlamaToken?: string | null
 }
 
 const BU_YIL = new Date().getFullYear()
@@ -44,7 +47,7 @@ function sifreGuc(s: string) {
   return n
 }
 
-export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: Props) {
+export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, sifirlamaToken }: Props) {
   // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
   const onClose = useGeriKapat(isOpen, onCloseProp, { escape: true })
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -88,10 +91,43 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
   const [mersis, setMersis] = useState('')
   const [kep, setKep] = useState('')
   const [bad, setBad] = useState<string[]>([])
+  // Şifremi unuttum / Yeni şifre
+  const [sifreMail, setSifreMail] = useState('')
+  const [yeniSifre, setYeniSifre] = useState('')
+  const [yeniSifre2, setYeniSifre2] = useState('')
+  const [yeniBitti, setYeniBitti] = useState(false)
 
   if (!isOpen) return null
 
   const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null); setBad([]) }
+
+  const handleSifreUnuttum = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(''); setNotice('')
+    if (!pruefe([['s_mail', EPOSTA_OK(sifreMail), 'Geçerli bir e-posta adresi gir.']])) return
+    setLoading(true)
+    try {
+      const d = await ve.post<{ mesaj: string }>('/auth/sifre-unuttum', { email: sifreMail.trim(), turnstile: tsToken })
+      setNotice(d?.mesaj || 'Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi.')
+    } catch (err: any) { setError(err.message || 'İstek gönderilemedi.'); tsYenile() }
+    finally { setLoading(false) }
+  }
+
+  const handleYeniSifre = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (!pruefe([
+      ['y_sifre', yeniSifre.length >= 8, 'Şifre en az 8 karakter olmalı.'],
+      ['y_sifre2', yeniSifre === yeniSifre2, 'Şifreler aynı değil.'],
+    ])) return
+    setLoading(true)
+    try {
+      const d = await ve.post<{ mesaj: string }>('/auth/sifre-yenile', { t: sifirlamaToken, password: yeniSifre })
+      setYeniBitti(true); setNotice(d?.mesaj || 'Şifren yenilendi.')
+      setYeniSifre(''); setYeniSifre2('')
+    } catch (err: any) { setError(err.message || 'Şifre yenilenemedi.') }
+    finally { setLoading(false) }
+  }
 
   /** Pflichtfelder prüfen: markiert sie rot und meldet den ersten Fehler. */
   const pruefe = (liste: [string, boolean, string][]) => {
@@ -283,7 +319,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
         <div className="flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
             <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
-              <button type="button" role="tab" aria-selected={tab === 'giris'} className={tab === 'giris' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>
+              <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>
               <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}>Bireysel</button>
               <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}>Kurumsal</button>
             </div>
@@ -293,6 +329,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
           <div ref={bodyRef} className="kb-au-body">
             {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">E-posta adresin ve şifrenle giriş yap.</p></>}
             {tab === 'kayit' && <><h2 className="kb-au-t">Bireysel hesap</h2><p className="kb-au-sub">Evdeki fazlalığı sat, ikinci el al. Ücretsiz.</p></>}
+            {tab === 'sifre' && <><h2 className="kb-au-t">Şifremi unuttum</h2><p className="kb-au-sub">Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.</p></>}
+            {tab === 'yeni' && <><h2 className="kb-au-t">Yeni şifre belirle</h2><p className="kb-au-sub">Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.</p></>}
             {tab === 'kurumsal' && <><h2 className="kb-au-t">Kurumsal hesap</h2><p className="kb-au-sub">Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.</p></>}
 
             {error && <div className="kb-au-hata" role="alert">{error}</div>}
@@ -303,14 +341,39 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
                 {feld('l_mail', 'E-posta', true, eingabe('l_mail', loginEmail, setLoginEmail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
                 {feld('l_sifre', 'Şifre', true, sifreFeld('l_sifre', loginPassword, setLoginPassword, 'current-password', false))}
                 <div className="kb-au-zeile">
-                  {/* Kein Reset-Weg: die API kann (noch) kein Kunden-Reset und kein Mailversand ist eingerichtet */}
-                  <button type="button" className="kb-lnk" disabled title="Yakında">Şifremi unuttum <span className="kb-yakinda">Yakında</span></button>
+                  {/* E2E 1: Kunden-Reset über /auth/sifre-unuttum (Mail über Entegrasyonlar, sonst nur Protokoll) */}
+                  <button type="button" className="kb-lnk" onClick={() => { setSifreMail(loginEmail); switchTab('sifre') }}>Şifremi unuttum</button>
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
                 {googleKnopf('devam et')}
                 <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
               </form>
+            )}
+
+            {tab === 'sifre' && (
+              <form onSubmit={handleSifreUnuttum} noValidate>
+                {feld('s_mail', 'E-posta', true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
+                <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Gönderiliyor…' : 'Bağlantı gönder'}</button>
+                <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>‹ Girişe dön</button></p>
+              </form>
+            )}
+
+            {tab === 'yeni' && (
+              yeniBitti || !sifirlamaToken ? (
+                <div>
+                  {!sifirlamaToken && !yeniBitti && <div className="kb-au-hata" role="alert">Bağlantı eksik. Lütfen yeni bağlantı iste.</div>}
+                  <button type="button" className="kb-btn kb-btn-red kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? 'Giriş yap' : 'Yeni bağlantı iste'}</button>
+                </div>
+              ) : (
+                <form onSubmit={handleYeniSifre} noValidate>
+                  {feld('y_sifre', 'Yeni şifre', true, sifreFeld('y_sifre', yeniSifre, setYeniSifre, 'new-password', true))}
+                  {feld('y_sifre2', 'Yeni şifre (tekrar)', true, sifreFeld('y_sifre2', yeniSifre2, setYeniSifre2, 'new-password', false))}
+                  <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Kaydediliyor…' : 'Şifreyi kaydet'}</button>
+                  <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('sifre')}>Bağlantı çalışmıyor mu? Yeni bağlantı iste</button></p>
+                </form>
+              )
             )}
 
             {tab === 'kayit' && (

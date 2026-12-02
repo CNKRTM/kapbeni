@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.55.0 — 2026-12-02
+
+E2E 1: Şifremi unuttum + Şifre değiştir für Kunden, token_version wird geprüft, Login ohne Konto-Erkundung, Testkonten/-İlanlar automatisch test_verisi
+
 ## 1.54.1 — 2026-12-02
 
 E-Fix: Rozet-Tooltip schon beim Laden ins Fenster ausrichten (Handy-Layout war 414 statt 375 px breit)

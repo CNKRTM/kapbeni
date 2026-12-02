@@ -27,6 +27,16 @@ import Favoriler from './pages/Favoriler'
 import SellModal from './components/SellModal'
 import type { IlanVorgabe, IlanAenderung, IlanEkstra } from './components/SellModal'
 import AuthModal from './components/AuthModal'
+
+// E2E 1: Link aus der Şifre-yenileme-Mail (#/yeni-sifre?t=…). Token vor dem ersten Render aus der
+// Adresse nehmen (nicht im Verlauf/Referrer lassen) und das Anmeldefenster im Reiter „Yeni şifre“ öffnen.
+const SIFRE_TOKEN: string | null = (() => {
+  if (typeof window === 'undefined') return null
+  const m = window.location.hash.match(/^#\/yeni-sifre\?t=([A-Za-z0-9_-]{20,})/)
+  if (!m) return null
+  try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/') } catch { /* egal */ }
+  return m[1]
+})()
 import DestekMerkezi from './components/DestekMerkezi'
 import GSMModal from './modals/GSMModal'
 import EditProfileModal from './modals/EditProfileModal'
@@ -79,7 +89,7 @@ export default function App() {
   // Wird nach Bearbeiten/Loeschen erhoeht; Ansichten mit eigener Liste
   // (Dashboard) laden daraufhin neu.
   const [listenSignal, setListenSignal] = useState(0)
-  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [showAuthModal, setShowAuthModal] = useState(!!SIFRE_TOKEN)
   // Destek Merkezi und Paketler haben seit v1.30 eine eigene Route (#/destek, #/paketler)
   const [ekRoute, setEkRoute] = useState<'destek' | 'paketler' | null>(initialNav?.ek ?? null)
   const destekOpen = ekRoute === 'destek'
@@ -948,7 +958,7 @@ export default function App() {
           initialTab={destekTab}
         />
       )}
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (
         <EditProfileModal

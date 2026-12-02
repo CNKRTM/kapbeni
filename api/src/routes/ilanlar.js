@@ -501,12 +501,14 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
       await db.query('BEGIN');
       ({ rows } = await db.query(
       `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,
-        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik,teklife_acik)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik,teklife_acik,test_verisi)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
       // durum '' = Kategorie ohne Zustand (Emlak/Kiralama/Fabrika, Stufe 3) -> NULL; fehlt das Feld, bleibt der alte Standard
       [req.user.id, kategori_id, baslik, aciklama, fiyat, durum === '' ? null : (durum||'kullanilmis'), ilan_durum,
        sehir, ilce, kargoVar, eldenTeslim, kargo_ucreti||0,
-       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik, pazarlik]
+       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik, pazarlik,
+       // E2E 1: İlanlar von Testkonten tragen automatisch „Örnek“ (vorher nur über Seeds gesetzt)
+       !!req.user.test_verisi]
       ));
       const ilanNeu = rows[0];
       if (ozellikListe.length) await ozellik.ozellikleriYaz(db, ilanNeu.id, ozellikListe);

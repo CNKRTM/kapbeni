@@ -58,6 +58,7 @@ async function hesapSilRoute(req, res) {
 }
 router.delete('/hesap/sil', authMiddleware, hesapSilRoute);
 router.hesapSilRoute = hesapSilRoute;
+// Seit E2E 1 prüft die Middleware token_version (tv im Token) – erst damit wirkt dieser Aufruf.
 router.post('/auth/cikis-tumcihaz', authMiddleware, async (req, res) => {
   await pool.query('UPDATE users SET token_version=COALESCE(token_version,0)+1 WHERE id=$1', [req.user.id]);
   res.json({ ok: true });

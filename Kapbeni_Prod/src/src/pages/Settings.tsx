@@ -69,7 +69,28 @@ const DEFAULT_NOTIFS = {
 }
 
 export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
-  const { user, refreshUser, logout } = useAuth()
+  const { user, refreshUser, logout, loginWithToken } = useAuth()
+  // E2E 1: Şifre değiştir (PUT /auth/sifre). Neuer Token kommt zurück, andere Sitzungen enden.
+  const [sfOffen, setSfOffen] = useState(false)
+  const [sfEski, setSfEski] = useState('')
+  const [sfYeni, setSfYeni] = useState('')
+  const [sfYeni2, setSfYeni2] = useState('')
+  const [sfMeldung, setSfMeldung] = useState<{ ok: boolean; text: string } | null>(null)
+  const [sfLaeuft, setSfLaeuft] = useState(false)
+  const sifreDegistir = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSfMeldung(null)
+    if (sfYeni.length < 8) { setSfMeldung({ ok: false, text: 'Yeni şifre en az 8 karakter olmalı.' }); return }
+    if (sfYeni !== sfYeni2) { setSfMeldung({ ok: false, text: 'Yeni şifreler aynı değil.' }); return }
+    setSfLaeuft(true)
+    try {
+      const d = await ve.put<{ token: string; mesaj: string }>('/auth/sifre', { eski: sfEski, yeni: sfYeni })
+      if (d?.token && user) loginWithToken(d.token, user as any)
+      setSfMeldung({ ok: true, text: d?.mesaj || 'Şifren değiştirildi.' })
+      setSfEski(''); setSfYeni(''); setSfYeni2('')
+    } catch (err: any) { setSfMeldung({ ok: false, text: err?.message || 'Şifre değiştirilemedi.' }) }
+    finally { setSfLaeuft(false) }
+  }
   const [section, setSection] = useState<string | null>(initialSection ?? null)
   const [profile, setProfile] = useState({ ...DEFAULT_PROFILE })
   const [notifs, setNotifs] = useState({ ...DEFAULT_NOTIFS })
@@ -601,10 +622,29 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       case 'gizlilik':
         return (
           <div className="space-y-4">
-            {/* Kein Reset-Endpunkt und kein Mailversand (Stufe 2) → ehrlich „Yakında“ */}
-            <button disabled className="kb-btn kb-btn-ghost w-full opacity-60 cursor-not-allowed">
-              <Lock className="w-4 h-4" /> Şifre değiştirme · Yakında
-            </button>
+            {/* E2E 1: Şifre değiştir mit dem aktuellen Passwort */}
+            {!sfOffen ? (
+              <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => { setSfOffen(true); setSfMeldung(null) }}>
+                <Lock className="w-4 h-4" /> Şifre değiştir
+              </button>
+            ) : (
+              <form className="kb-hs-kart space-y-3" onSubmit={sifreDegistir} noValidate data-testid="sifre-degistir">
+                <b className="block text-sm">Şifre değiştir</b>
+                {([['sf_eski', 'Mevcut şifre', sfEski, setSfEski, 'current-password'], ['sf_yeni', 'Yeni şifre (en az 8 karakter)', sfYeni, setSfYeni, 'new-password'],
+                  ['sf_yeni2', 'Yeni şifre (tekrar)', sfYeni2, setSfYeni2, 'new-password']] as const).map(([id, label, wert, setze, ac]) => (
+                  <div key={id} className="kb-f">
+                    <label htmlFor={id}>{label}</label>
+                    <div className="kb-in"><input id={id} type="password" autoComplete={ac} value={wert} onChange={(e) => (setze as (v: string) => void)(e.target.value)} /></div>
+                  </div>
+                ))}
+                {sfMeldung && <div className={sfMeldung.ok ? 'kb-au-bilgi' : 'kb-au-hata'} role={sfMeldung.ok ? 'status' : 'alert'}>{sfMeldung.text}</div>}
+                <div className="flex gap-2">
+                  <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { setSfOffen(false); setSfEski(''); setSfYeni(''); setSfYeni2('') }}>Vazgeç</button>
+                  <button type="submit" className="kb-btn kb-btn-red flex-1" disabled={sfLaeuft}>{sfLaeuft ? 'Kaydediliyor…' : 'Kaydet'}</button>
+                </div>
+                <p className="text-[11px] text-gray-500">Şifreni unuttuysan çıkış yapıp giriş penceresindeki „Şifremi unuttum“ bağlantısını kullan.</p>
+              </form>
+            )}
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3">
               <Info className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
               <p className="text-[11px] text-blue-700 leading-relaxed">

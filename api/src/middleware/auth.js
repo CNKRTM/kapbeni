@@ -10,6 +10,8 @@ const authMiddleware = async (req, res, next) => {
     if (decoded.kaynak !== 'api') return res.status(403).json({ hata: 'Geçersiz token' });
     const { rows } = await query('SELECT * FROM users WHERE id=$1 AND durum=$2', [decoded.id, 'aktif']);
     if (!rows[0]) return res.status(401).json({ hata: 'Kullanıcı bulunamadı' });
+    // E2E 1: token_version prüfen (Şifre yenile/değiştir, Tüm cihazlardan çık beenden alte Sitzungen)
+    if ((decoded.tv || 0) !== (rows[0].token_version || 0)) return res.status(401).json({ hata: 'Oturum sona erdi. Lütfen yeniden giriş yapın.' });
     req.user = rows[0];
     next();
   } catch(e) { res.status(401).json({ hata: 'Geçersiz token' }); }

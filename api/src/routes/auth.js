@@ -47,7 +47,9 @@ router.get('/yapilandirma', async (req, res) => {
 });
 
 const token = (user) => jwt.sign(
-  { id: user.id, uuid: user.uuid, rol: user.rol, kaynak: 'api' },
+  // tv = token_version: Passwort-Reset, Şifre değiştir und „Tüm cihazlardan çık“ erhöhen sie,
+  // die Middleware lehnt ältere Tokens ab (E2E 1, 02.12.2026 – vorher wurde tv nie geprüft).
+  { id: user.id, uuid: user.uuid, rol: user.rol, kaynak: 'api', tv: user.token_version || 0 },
   process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN }
 );
 
@@ -65,6 +67,8 @@ async function kayitOlustur(req, res, ekstra = {}, nachher = null) {
   const mevcut = await query('SELECT id FROM users WHERE lower(email)=$1 OR ($2::text IS NOT NULL AND phone=$2)', [mail, np]);
   if (mevcut.rows[0]) return res.status(409).json({ hata: 'Email veya telefon zaten kayıtlı' });
   const hash = await bcrypt.hash(password, 12);
+  // Die Domain @test.kapbeni.com ist für Testkonten reserviert: sofort als Testdaten markieren (E2E 1)
+  if (mail.endsWith('@test.kapbeni.com')) ekstra = { ...ekstra, test_verisi: true };
   const sp = Object.keys(ekstra);
   const { rows } = await query(
     `INSERT INTO users(email,phone,password_hash,ad,soyad,sehir,ilce${sp.map(k => ',' + k).join('')})
@@ -133,12 +137,14 @@ router.post('/kurumsal-kayit', async (req, res) => {
 });
 
 // Giriş
+const GIRIS_HATA = 'E-posta veya şifre hatalı.';
 router.post('/giris', async (req, res) => {
   try {
     if (!await turnstileKontrol(req, res)) return;
     const { email, password } = req.body;
     const { rows } = await query('SELECT * FROM users WHERE lower(email)=lower($1)', [String(email || '').trim()]);
-    if (!rows[0] || rows[0].durum === 'silindi') return res.status(401).json({ hata: 'Kullanıcı bulunamadı' });
+    // E2E 1: gleiche Meldung für unbekannte E-Mail und falsches Passwort (keine Konto-Erkundung)
+    if (!rows[0] || rows[0].durum === 'silindi') return res.status(401).json({ hata: GIRIS_HATA });
     // Fehlversuche ins Ereignisprotokoll (nur bei bekanntem Konto, sonst ohne Bezug)
     const fehlversuch = (sebep) => olay.kaydet(req, { userId: rows[0].id, olay: 'giris_basarisiz', detay: { sebep } });
     // silme_bekliyor darf sich anmelden — die Anmeldung widerruft den Antrag (s. u.).
@@ -146,7 +152,7 @@ router.post('/giris', async (req, res) => {
     // den Sperrgrund (ban_sebebi) zu sehen.
     if (!await bcrypt.compare(password, rows[0].password_hash)) {
       fehlversuch('sifre');
-      return res.status(401).json({ hata: 'Şifre hatalı' });
+      return res.status(401).json({ hata: GIRIS_HATA });
     }
     if (!['aktif', 'silme_bekliyor'].includes(rows[0].durum)) {
       fehlversuch('hesap_' + rows[0].durum);
@@ -161,7 +167,7 @@ router.post('/giris', async (req, res) => {
     girisKaydet(query, rows[0].id, req, true);
     res.json({ token: token(rows[0]), bilgi, silme_iptal: !!bilgi,
       user: { id: rows[0].id, email: rows[0].email, ad: rows[0].ad, musteri_no: rows[0].musteri_no } });
-  } catch(e) { res.status(500).json({ hata: e.message }); }
+  } catch(e) { console.error('[auth/giris]', e.message); res.status(500).json({ hata: 'Giriş yapılamadı. Lütfen tekrar deneyin.' }); }
 });
 
 // Profil (token ile)
@@ -253,8 +259,86 @@ router.get('/google/callback', async (req, res) => {
 // KYC webhook için /api/kyc/webhook kullanılır (routes/kyc.js)
 // Tüm cihazlardan çıkış (basit: istemci token'ı siler; sunucu audit)
 router.post('/logout-all', require('../middleware/auth').authMiddleware, async (req, res) => {
+  // Vorher nur ein Audit-Eintrag: die Sitzungen liefen weiter. Jetzt token_version + 1 (E2E 1).
+  await query('UPDATE users SET token_version=COALESCE(token_version,0)+1 WHERE id=$1', [req.user.id]);
   await auditLog('user.logout_all','api',{userId:req.user.id});
   res.json({ ok:true });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Şifremi unuttum / Şifre değiştir für Kunden (E2E 1, 02.12.2026) – Muster wie Admin (v1.19):
+//  Token 32 Byte base64url, nur SHA-256 gespeichert, 30 min, einmal nutzbar, ältere offene verfallen.
+//  Antwort immer gleich (keine Konto-Erkundung). Versand über utils/mailer.js: ohne Mailkanal
+//  nur Protokoll (Link außerhalb prod im pm2-Log). Danach token_version + 1 = alle Sitzungen beendet.
+// ════════════════════════════════════════════════════════════════════════════
+const { sendMail } = require('../utils/mailer');
+const sha256 = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const SIFRE_KURAL = 'Şifre en az 8 karakter olmalı.';
+const SIFIRLAMA_ANTWORT = 'Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi. Bağlantı 30 dakika geçerlidir.';
+const sifreLimit = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, max: 10,
+  keyGenerator: (req) => olay.istemciIp(req) || 'unbekannt', message: { hata: 'Çok fazla istek. Lütfen daha sonra tekrar deneyin.' } });
+
+router.post('/sifre-unuttum', sifreLimit, async (req, res) => {
+  try {
+    if (!await turnstileKontrol(req, res)) return;
+    const mail = String(req.body?.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi gir.', alan: 'email' });
+    const { rows } = await query("SELECT id, email, ad FROM users WHERE lower(email)=$1 AND durum IN ('aktif','silme_bekliyor')", [mail]);
+    if (rows[0]) {
+      const t = crypto.randomBytes(32).toString('base64url');
+      await query('UPDATE kullanici_sifre_sifirlama SET expires_at=NOW() WHERE user_id=$1 AND kullanildi_at IS NULL AND expires_at>NOW()', [rows[0].id]);
+      await query(`INSERT INTO kullanici_sifre_sifirlama(user_id, token_hash, expires_at, ip) VALUES($1,$2,NOW()+interval '30 minutes',$3)`,
+        [rows[0].id, sha256(t), olay.istemciIp(req) || null]);
+      const link = `${process.env.APP_PUBLIC_URL || 'https://kapbeni.com'}/#/yeni-sifre?t=${t}`;
+      await sendMail({ to: rows[0].email, subject: 'Kap Beni – Şifre yenileme',
+        text: `Merhaba ${rows[0].ad || ''},\n\nŞifreni yenilemek için bağlantıyı 30 dakika içinde aç:\n${link}\n\nBu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`,
+        logIcerik: link });
+      olay.kaydet(req, { userId: rows[0].id, olay: 'sifre_sifirlama_talebi' });
+    }
+    await auditLog('user.sifre_unuttum', 'api', { userId: rows[0]?.id || null, ip: req.ip, detay: { bulundu: !!rows[0] } });
+    res.json({ ok: true, mesaj: SIFIRLAMA_ANTWORT });
+  } catch (e) { console.error('[auth/sifre-unuttum]', e.message); res.status(500).json({ hata: 'İstek alınamadı. Lütfen tekrar deneyin.' }); }
+});
+
+router.get('/sifre-yenile/kontrol', sifreLimit, async (req, res) => {
+  try {
+    const t = String(req.query.t || '');
+    if (t.length < 20) return res.json({ gecerli: false });
+    const { rows } = await query(`SELECT 1 FROM kullanici_sifre_sifirlama s JOIN users u ON u.id=s.user_id
+      WHERE s.token_hash=$1 AND s.kullanildi_at IS NULL AND s.expires_at>NOW() AND u.durum IN ('aktif','silme_bekliyor')`, [sha256(t)]);
+    res.json({ gecerli: !!rows[0] });
+  } catch (e) { console.error('[auth/sifre-yenile/kontrol]', e.message); res.status(500).json({ hata: 'Kontrol edilemedi.' }); }
+});
+
+router.post('/sifre-yenile', sifreLimit, async (req, res) => {
+  try {
+    const sifre = String(req.body?.password || '');
+    if (sifre.length < 8) return res.status(400).json({ hata: SIFRE_KURAL, alan: 'password' });
+    const hash = await bcrypt.hash(sifre, 12);
+    // Atomar einlösen: nur ein Aufruf gewinnt
+    const { rows } = await query(`UPDATE kullanici_sifre_sifirlama SET kullanildi_at=NOW()
+      WHERE token_hash=$1 AND kullanildi_at IS NULL AND expires_at>NOW() RETURNING user_id`, [sha256(req.body?.t || '')]);
+    if (!rows[0]) return res.status(400).json({ hata: 'Bağlantı geçersiz veya süresi dolmuş. Yeni bağlantı iste.' });
+    await query('UPDATE users SET password_hash=$1, token_version=COALESCE(token_version,0)+1 WHERE id=$2', [hash, rows[0].user_id]);
+    olay.kaydet(req, { userId: rows[0].user_id, olay: 'sifre_yenilendi' });
+    await auditLog('user.sifre_yenilendi', 'api', { userId: rows[0].user_id, ip: req.ip });
+    res.json({ ok: true, mesaj: 'Şifren yenilendi. Yeni şifrenle giriş yapabilirsin.' });
+  } catch (e) { console.error('[auth/sifre-yenile]', e.message); res.status(500).json({ hata: 'Şifre yenilenemedi.' }); }
+});
+
+// Angemeldet: altes Passwort + neues; beendet alle anderen Sitzungen und liefert einen neuen Token
+router.put('/sifre', require('../middleware/auth').authMiddleware, sifreLimit, async (req, res) => {
+  try {
+    const eski = String(req.body?.eski || ''), yeni = String(req.body?.yeni || '');
+    if (yeni.length < 8) return res.status(400).json({ hata: SIFRE_KURAL, alan: 'yeni' });
+    if (!req.user.password_hash || !await bcrypt.compare(eski, req.user.password_hash))
+      return res.status(400).json({ hata: 'Mevcut şifre hatalı.', alan: 'eski' });
+    const hash = await bcrypt.hash(yeni, 12);
+    const { rows } = await query('UPDATE users SET password_hash=$1, token_version=COALESCE(token_version,0)+1 WHERE id=$2 RETURNING *', [hash, req.user.id]);
+    olay.kaydet(req, { userId: req.user.id, olay: 'sifre_degisti' });
+    await auditLog('user.sifre_degisti', 'api', { userId: req.user.id, ip: req.ip });
+    res.json({ ok: true, token: token(rows[0]), mesaj: 'Şifren değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.' });
+  } catch (e) { console.error('[auth/sifre]', e.message); res.status(500).json({ hata: 'Şifre değiştirilemedi.' }); }
 });
 
 module.exports = router;

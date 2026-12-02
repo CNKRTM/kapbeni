@@ -17,10 +17,10 @@ const TESTKONTO = 15;
 
 async function tokenFuer(userId) {
   if (Number(userId) === 1) throw new Error('Fuer users.id=1 wird kein Token erzeugt.');
-  const { rows } = await pool.query('SELECT id, uuid, rol, test_verisi FROM users WHERE id=$1', [userId]);
+  const { rows } = await pool.query('SELECT id, uuid, rol, test_verisi, token_version FROM users WHERE id=$1', [userId]);
   if (!rows[0]) throw new Error(`users.id=${userId} fehlt`);
   if (!rows[0].test_verisi) throw new Error(`users.id=${userId} ist kein Testkonto (test_verisi=false)`);
-  return jwt.sign({ id: rows[0].id, uuid: rows[0].uuid, rol: rows[0].rol, kaynak: 'api' },
+  return jwt.sign({ id: rows[0].id, uuid: rows[0].uuid, rol: rows[0].rol, kaynak: 'api', tv: rows[0].token_version || 0 },
     process.env.JWT_SECRET, { expiresIn: '15m' });
 }
 
