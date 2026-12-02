@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.39.1 — 2026-12-02
+
+UI A Stufe 3: Pazarlık bei Kiralama, Einheiten im Etikett
+
 ## 1.39.0 — 2026-12-02
 
 UI A Stufe 3: İlan ver Schritt-Maske

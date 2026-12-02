@@ -536,6 +536,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     setErrors((p) => { const { speichern, ...rest } = p; return rest })
     const ozellikler = ozellikPaket()
     const fiyat = Number(price)
+    const pazarlikWert = pazarlik && maske !== 'kira'   // Kiralama hat keine Wahl Sabit/Pazarlık
     try {
       if (bearbeiten && vorgabe && onSave) {
         const neueDateien: File[] = []
@@ -546,7 +547,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         })
         await Promise.resolve(onSave({
           uuid: vorgabe.uuid, baslik: title.trim(), aciklama: description.trim(), fiyat, kategoriSlug: slug,
-          durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik,
+          durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik: pazarlikWert,
           neueDateien, video, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
         }))
         return
@@ -572,7 +573,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         isFavorite: false,
         condition: DURUM_ETIKET[condition] || '',
       }
-      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik })
+      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert })
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif' })
       nachOben()
     } catch (err: any) {
@@ -636,7 +637,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const u = einheit(t.alan_adi, satisBirimi)
       return (
         <div key={t.id} className={cls(k)} data-f={k}>
-          <label htmlFor={`iv_${t.id}`}>{lab(t.etiket, t.zorunlu)}</label>
+          <label htmlFor={`iv_${t.id}`}>{lab(u ? t.etiket.replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : t.etiket, t.zorunlu)}</label>
           <div className="iv-inp">
             <input id={`iv_${t.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
               value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(t.id, nurZiffern(e.target.value).slice(0, 9))} />
@@ -686,7 +687,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : 'Fiyat'} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
           <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>İlan başlığı</span>}</div>
           <div className="lo">{[district, city].filter(Boolean).join(', ') || 'Konum'} · {haupt?.label || 'Kategori'}{pazarlik && maske !== 'kira' ? ' · Pazarlık payı var' : ''}</div>
-          {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((t) => <span key={t}>{t}</span>)}</div>}
+          {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((t, i) => <span key={i}>{t}</span>)}</div>}
         </div>
       </div>
     )
