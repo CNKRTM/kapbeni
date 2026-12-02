@@ -51,7 +51,9 @@ test('bildVarianten: 1200/480 px, WebP, ohne EXIF/GPS', async () => {
   // 08-F (Burak 02.12.2026): _sm ohne Wasserzeichen, _lg mit 14 %
   assert.strictEqual(bild.WZ_SM, null);
   assert.strictEqual(bild.WZ_DECKKRAFT, 0.14);
-  const ohne = await sharp(ein).rotate().resize(480, 480, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 70 }).toBuffer();
+  // gleiche Kette wie eineGroesse() ohne Zeichen: skalieren → Zwischenpuffer → WebP
+  const skaliert = await sharp(ein).rotate().resize(480, 480, { fit: 'inside', withoutEnlargement: true }).toBuffer();
+  const ohne = await sharp(skaliert).webp({ quality: 70 }).toBuffer();
   assert.ok(Buffer.compare(v.sm, ohne) === 0, '_sm muss dem Bild ohne Zeichen entsprechen');
 });
 
