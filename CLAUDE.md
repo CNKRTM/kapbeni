@@ -82,6 +82,27 @@ wirft bei 401/!ok. `ve` hängt `BASE='/api'` selbst an, der Pfad darf also kein 
 
 ## 2. Styleguide — verbindlich für alles Neue
 
+### Ab v1.37 (02.12.2026): Entwurf A „Pazar“
+Vorlage: `docs/ui_entwurf/entwurf-a*.html` + `assets/kb.css` im Kap-Beni-Hauptordner. Hell, Handy first.
+- **Schrift:** Plus Jakarta Sans, **selbst gehostet** unter `public/fonts/` (`plus-jakarta-sans-latin.woff2`,
+  `-latin-ext.woff2`, `OFL.txt`), `@font-face` in `styles/kb.css`, Preload in `index.html`. Kein Google Fonts.
+- **Design-Grundlage:** `src/styles/kb.css` (Import in `main.tsx` nach `index.css`). Alle Klassen mit
+  Präfix `kb-` (sonst Kollision mit Tailwind/Tabler bei `.grid/.card/.btn/.badge/.ti`). Tokens:
+  `--kb-red`/`--red` `#E53935`, `--bg`, `--ink`, `--line`, `--kb-font` … Tailwind `primary` = `#E53935`.
+  **Keine eigenen Farben** — nur Tokens aus kb.css.
+- **Klassen (Auswahl):** Knöpfe `kb-btn` + `-red/-ghost/-white/-sm`; Chips `kb-chip`, `kb-kchip`, `kb-yeni`;
+  Karte `kb-grid(.list)`, `kb-card`, `kb-badge`, `kb-fav`; Sheet `kb-ov`, `kb-sheet`, `kb-x`; Rahmen `kb-top`,
+  `kb-search`, `kb-bnav`, `kb-ft`; Gezgin `kb-kgz*`; İlan-ver-Maske `.kb-ivm`/`iv-*`; Hilfen `kb-wrap`, `kb-sec`,
+  `kb-hscroll`, `kb-bos`. Blöcke für Ergebnisseite, Detail, Anmeldung und Konto-Seiten am Ende von kb.css.
+- **Bausteine `components/kb/`:** `KatIcon` (+ `YeniEtiket`), `KategoriLeiste`, `KategoriGezgini`, `CanliArama`,
+  `KbHero`, `NasilCalisirAkis`, `UygulamaBlok`, `KimlikKart`. Dazu `ProductCard` (kb-card, `formatFiyat`,
+  `super`, `favGizle`), `SellModal` (5-Schritt-Maske, auch Bearbeiten), `AuthModal`.
+- Icons wie bisher (Tabler lokal, lucide-react). Login-Animation (`girisEfekt`) seit v1.40.0 entfernt.
+
+### Bis v1.36 (überholt)
+Der folgende alte Styleguide (primary `#b61722`, Systemschrift, „keinen Webfont nachladen“) gilt nicht mehr.
+Nur noch als Referenz für Altstellen.
+
 > **Regel:** Ausschließlich bestehende Schriftarten, Farben, Abstände und Komponenten-Styles
 > verwenden. Keine neuen Fonts, keine neuen Style-Patterns, keine abweichenden Button-, Karten-
 > oder Textformate. Alles Neue muss aussehen, als wäre es schon immer Teil der Seite gewesen.
@@ -1700,9 +1721,105 @@ Vorlage: Santral `docs/LOGIN-EFFEKTE.md` (live santral.compendus.com). Farben st
   Admin-Teil mit Test-Admin id=3, Passwort aus `/root/kp-admin-test.pw`, nie ausgegeben). Vorher gegen
   Admin :3912 + Vorschau :3905, danach live ALLES OK, Suite 47/47, Test-Admin wieder `aktif=false`.
 
+### 2026-12-02 — Umbau auf Entwurf A „Pazar“
+
+GO Burak über 06-Kapbeni.com> Agent: Entwurf A auf Staging einbauen, „das alte weg“, alles verdrahtet,
+Schrift wie in den Entwürfen, neue Unterkategorien mit. Fünf Bau-Agenten nacheinander, Berichte in den
+Side-Session-Notes (`stufe-db-bericht.md`, `stufe-1…4-bericht.md`). Neuer Styleguide siehe §2.
+
+**Stufe DB (Commit `3676b13`, ohne Version, kein Frontend-Build).** Freeze `/opt/_archiv/kapbeni-freeze-20261202-134349`.
+- Migration `api/migrations/20261202_01_emlak_kiralama_fabrika.sql` (idempotent): Hauptkategorien
+  **461 `emlak`** (Platz 2), **462 `kiralama`** (Platz 3), **463 `fabrika-satisi`** (Platz 18), 23 Gruppen,
+  83 Unterpunkte; Slugs `<haupt>-<gruppe>` bzw. `<gruppe>-<punkt>`. Übrige Kategorien um 2 nach hinten.
+- Neue Spalte `kategoriler.yeni boolean default false`; `routes/kategoriler.js` liefert `yeni` (Baum und `/flat`).
+- Felder (`kategori_ozellik_tanimlari`) je Maske: Emlak (ilan_tipi, m² brüt/net, oda, bina_yasi, kat, isitma,
+  tapu, kimden …), Arsa (imar, ada/parsel, gabari, kaks …), Kiralama (fiyat_birimi, kapasite, min_sure, surucu,
+  teslim, depozito), Fabrika (min_siparis, satis_birimi, uretim_yeri, urun_durumu …). Araba: kimden*, takas,
+  yakit/vites jetzt Pflicht. Telefon: pil_sagligi, kutu_fatura (optional). Vererbung über `ust_id`.
+
+**Stufe 1 — v1.37.0** (Startseite und Rahmen).
+- `styles/kb.css` (Präfix `kb-`), `components/kb/` (KatIcon, KategoriLeiste, KategoriGezgini, CanliArama gegen
+  `/api/arama`, KbHero aus `/api/slider` mit Begriffsfilter, NasilCalisirAkis, UygulamaBlok mit Original-Badges
+  ohne Link + „Yakında“), `pages/Anasayfa.tsx`. Navbar, BottomNav, Footer (ohne „Güvenli Alışveriş“),
+  CerezBanner, ProductCard umgebaut. `listings` nur noch aus der API.
+- Gelöscht: `HeroSlider`, `FeatureKacheln`, `CategoryNav`, `TrendKategoriler`, `OneCikanSliders`,
+  `OnceCikanIlanSection`, `Reviews`, `data/mockData.ts`, `data/categories.ts`, `public/guvenli-bg.png`,
+  `public/kacheln/*` (außer `destek.png`); in App.tsx Mock-`chats`, localStorage-Spiegel
+  (`kapbeni_listings`/`kapbeni_chats` werden beim Start entfernt), `DestekSection`. Direktlinks zeigen DB-Daten.
+
+**Stufe 2 — v1.38.0** (Ergebnisseite, İlan-Detail, Giriş/Kayıt).
+- `Discover.tsx` neu (Filterspalte/Bottom-Sheet, Fachfilter aus `/ilanlar/ozellikler/:id`), `Details.tsx`
+  ohne Hemen Al/Güvenli-Kasten/güvence/VKN/mailto, Teklif und Şikayet als kb-sheet. `AuthModal.tsx` neu
+  (Giriş | Bireysel | Kurumsal, T.C. + Doğum yılı Pflicht). Plus Jakarta Sans selbst gehostet (`public/fonts`).
+- API: `/kayit` und `/kurumsal-kayit` verlangen T.C. (Prüfziffer) + Doğum yılı (≥ 18). **T.C. nur als Hash +
+  Maske** (`tc_no_hash` = sha256 mit Server-Secret, `tc_maske` = `*********` + 2 Ziffern), nie Klartext, nie
+  geloggt; eine T.C. je Bireysel-Konto (409). Telefon optional. `/ben` ohne Hash-/Token-Felder. `gsm.js` nimmt
+  `kod` und `code`. İlan-Liste mit `ozellik_degerleri`, Detail ohne `vkn`, neu `satici_tc_dogrulandi`
+  (nur KYC/echtes e-Devlet, nicht `otp_simule`).
+- Migration `api/migrations/20261202_02_kayit_tc_telefon.sql` (Freeze `kapbeni-freeze-20261202-140429`):
+  `users.phone` DROP NOT NULL, neue Spalten `tc_maske`, `dogum_yili` (CHECK), Index `users_tc_no_hash_idx`.
+
+**Stufe 3 — v1.39.0 + v1.39.1** (İlan ver).
+- `SellModal.tsx` neu als Vollbild-Maske `.kb-ivm` mit 5 Schritten (Kategori → Bilgiler → Fotoğraflar → Fiyat →
+  Kimlik & Yayınla), Felder dynamisch je Kategorie, Live-Önizleme ab 1000 px, Bearbeiten über dieselbe Maske.
+  Neutrale Erfolgsseite (ohne „incelenir“). `openSell(k?)` wählt die Kategorie vor.
+  v1.39.1: Pazarlık bei Kiralama nicht senden, Einheit nicht doppelt.
+- API: **KYC-Sperre beim İlan-Anlegen (`kycGerekli`) durch „T.C. hinterlegt“ ersetzt** — Middleware
+  `tcGerekli` (`middleware/auth.js`), ohne `tc_no_hash` 403 `{tc_gerekli:true}`. Neu **`PUT /api/auth/tc`**
+  (`{tc_no, dogum_yili}`, nur Hash + Maske, kein Überschreiben → 409, Audit `hesap.tc_eklendi`).
+  `/ben` liefert **`tc_kayitli`** (ja/nein). POST/PUT nehmen `pazarlik` (Spalte gab es schon, keine Migration),
+  `durum=''` → NULL.
+
+**Stufe 4 — v1.40.0, v1.40.1, v1.40.2** (Konto-Seiten, Mesajlar, Textbereinigung).
+- `Dashboard.tsx` neu (Genel, İlanlarım mit Arşiv, Tekliflerim, Değerlendirmelerim, Kayıtlı aramalar, Paketler,
+  Kimlik, Şikayetlerim; alte Adressen `gelen-teklifler`, `kyc`, `guven`, `dogrulamalar` umgeleitet). Entfernt:
+  Aldıklarım & Sattıklarım, Kazancım, Kayıtlı Kartlar, Güven Puanı, Selfie-KYC, GSM-Pflicht. Neu
+  `components/kb/KimlikKart.tsx`, `pages/Favoriler.tsx` (Favoriten aus der API statt nur lokal). Messages,
+  SellerProfile, Profile, Settings, ProfileDrawer, Packages-/EditProfileModal im kb-Stil („Yakında“ statt Kauf).
+  Footer ohne feste Paketpreise. `guvenli-alisveris.html` → `alisveris-ipuclari.html` (Alias für den alten Slug,
+  Link in 15 Texten ersetzt); Çerez Politikası: alte Keys „artık kullanılmamaktadır“, kein Google Fonts.
+- API: `satici.js` Profil mit **`tc_dogrulandi`**, `/:id/ilanlar` mit `created_at`, `kategori_slug`;
+  `mesajlar.js /konusmalar` mit `ilan_fiyat`, `ilan_durum`; neu **`GET /api/ilanlar/benim/arsiv`** (auth,
+  aus `ilan_arsiv`).
+- Login-Animation auf Buraks Wunsch entfernt: `lib/girisEfekt.ts`, CSS-Block in `index.css`, Aufrufe in
+  AuthModal (Website; Admin-Login unverändert). Gelöscht außerdem `components/Support.tsx`, `modals/KYCModal.tsx`;
+  in App.tsx `hemenAl`, `chatVorlage`, KYCModal.
+- v1.40.1: Panel/Ayarlar ohne Anmeldung zeigen „giriş yapın“ statt 401. v1.40.2: Chatbot-Knopf im offenen
+  Chat ausgeblendet (verdeckte am Handy den Senden-Knopf).
+- Geprüft: 20 Routen ohne und 15 mit Testkonto id=15 (kurzlebiges Token über `tests/_hilfe.tokenFuer`) bei
+  375/1280 px; Screenshots `docs/ui_entwurf/staging-shots/stufe{1..4}-*.jpg` (Hauptordner).
+
 ---
 
 ## 4. Offene Punkte / Backlog
+
+**Umbau Entwurf A (02.12.2026), offen**
+- `hero_slider`: 4 von 7 Slides verstoßen gegen die Regeln (güven, taksit, Sattım Gitti, „en büyük“) und werden
+  im Frontend ausgeblendet; keiner hat `gorsel_url`. Texte/Bilder im Admin bzw. DB neu pflegen.
+- `/api/ilanlar/boosted` ist leer → Süper-Bereich zeigt Leerzustand.
+- Fachfilter der Ergebnisseite filtern nur im Browser (App-Limit 48). Bei mehr İlanlar Serverfilter nötig.
+- Şifremi unuttum und Google-Login „Yakında“, Şifre değiştirme „Yakında“: keine Reset-API für Kunden, kein
+  Mailversand (SMTP/Resend fehlt).
+- Keine NVI-Abfrage: bei der Kayıt nur Prüfziffer. „T.C. kimlik doğrulandı“ nur aus KYC/e-Devlet. Altkonten
+  ohne T.C. (auch id=1) müssen sie vor dem ersten İlan in Schritt 5 nachtragen.
+- Kiralama: nur ein Preis + `fiyat_birimi`, nicht Günlük/Haftalık/Aylık gleichzeitig; „Fiyata dahil“ fehlt.
+  Müsaitlik takvimi „Yakında“ (keine Datenstruktur).
+- „Sabit fiyat“ (`pazarlik=false`) vs. `teklife_acik` (bleibt true): Soll Sabit fiyat den Teklif-Knopf
+  ausblenden? Entscheidung Burak.
+- „Kiralık Araçlar“ unter Araba (id 21) nicht auf Kiralama › Araç Kiralama umgeleitet. `e_devlet_gerekli`
+  für Emlak/Kiralama = false (Burak entscheidet).
+- Admin-UI kennt die Spalte `kategoriler.yeni` nicht.
+- Rechtstexte juristisch prüfen: `kvkk.html`/`acik-riza.html` beschreiben noch Selfie-KYC (Özçekim);
+  Mesafeli Satış, Ön Bilgilendirme und İade setzen bezahlte Pakete/Zahlung voraus; `alisveris-ipuclari` (v1.1)
+  und Çerez-Änderungen neu. Sözleşme-Zustimmung wird serverseitig nicht gespeichert.
+- `/abonelik/satin-al` legt Abos ohne Zahlung an (API erreichbar, UI ruft es nicht mehr auf).
+- Login, Kayıt und İlan-Absenden/Bearbeiten **nicht mit echtem Konto getestet**: Testkonto users.id=15 hat keine
+  dokumentierten Zugangsdaten (Tests nur mit kurzlebigem Token bis vor das Absenden).
+- Ungenutzt, noch vorhanden: Export `kycApi`, Escrow-Routen `islemler`, `PUT /ilanlar/:id/yeniden` (Arşiv/Pasif
+  ohne „Tekrar yayınla“). Chatbot zeigt bei Fehler erfundene Ticketnummer. PackagesModal ohne Escape.
+  Teslim şekli (elden/kargo) nicht in der Maske. API-`mesaj` sagt noch „incelemeye alındı“ (nicht angezeigt).
+- Kategorie-Chips öffnen den Gezgin statt direkt die Kategorie (wie im Entwurf; ändern, falls Burak will).
+  Meili-Vorschläge finden nur ganze Wörter („tel“ → 0).
 
 **Funktional**
 - `DELETE /api/ilanlar/:uuid` löscht endgültig (seit v1.23 mit Archiv, `lib/ilanArsiv.js`) — es gibt **kein** „vorübergehend zurückziehen"
