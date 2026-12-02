@@ -165,8 +165,33 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   const u = rows[0];
   delete u.password_hash;
   // Geheimnisse/Hashes nicht an den Browser (T.C. nur als tc_maske)
+  u.tc_kayitli = !!u.tc_no_hash;   // nur ja/nein, nie der Hash (İlan-ver-Maske Stufe 3)
   delete u.tc_no_hash; delete u.telefon_otp; delete u.email_dogrulama_token;
   res.json(u);
+});
+
+// T.C. kimlik no nachtragen (İlan-ver-Maske, Schritt 5) fuer Konten, die vor Stufe 2 ohne T.C.
+// angelegt wurden. Gleiche Regeln wie bei der Kayıt (tcVerisi), nur Hash + Maske, nie Klartext.
+// Eine bereits hinterlegte T.C. wird nicht ueberschrieben.
+router.put('/tc', require('../middleware/auth').authMiddleware, async (req, res) => {
+  try {
+    const tc = tcVerisi(req.body);
+    if (tc.hata) return res.status(400).json({ hata: tc.hata, alan: tc.alan });
+    const { rows } = await query('SELECT tc_no_hash, hesap_tipi FROM users WHERE id=$1', [req.user.id]);
+    if (!rows[0]) return res.status(404).json({ hata: 'Kullanıcı bulunamadı' });
+    if (rows[0].tc_no_hash) return res.status(409).json({ hata: 'T.C. kimlik numaranız zaten kayıtlı.' });
+    if ((rows[0].hesap_tipi || 'bireysel') !== 'kurumsal') {
+      const dup = await query(`SELECT 1 FROM users WHERE tc_no_hash=$1 AND id<>$2 AND COALESCE(hesap_tipi,'bireysel')<>'kurumsal' AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`, [tc.tc_no_hash, req.user.id]);
+      if (dup.rows[0]) return res.status(409).json({ hata: 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı.', alan: 'tc_no' });
+    }
+    await query('UPDATE users SET tc_no_hash=$2, tc_maske=$3, dogum_yili=COALESCE(dogum_yili,$4) WHERE id=$1 AND tc_no_hash IS NULL',
+      [req.user.id, tc.tc_no_hash, tc.tc_maske, tc.dogum_yili]);
+    await auditLog('hesap.tc_eklendi', 'api', { userId: req.user.id });
+    res.json({ ok: true, tc_maske: tc.tc_maske });
+  } catch (e) {
+    console.error('[auth/tc]', e.message);
+    res.status(500).json({ hata: 'T.C. kimlik numarası kaydedilemedi.' });
+  }
 });
 
 // ── Google ile giriş (Geruest, v1.21) ────────────────────────────────────

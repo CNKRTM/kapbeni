@@ -1,28 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
+// ════════════════════════════════════════════════════════════════════════════
+//  İlan ver – Schritt-Maske (UI A Stufe 3, Vorlage docs/ui_entwurf/entwurf-a-ilan-ver.html)
+//  5 Schritte: Kategori → Bilgiler → Fotoğraflar → Fiyat → Kimlik & Yayınla.
+//  Ersetzt die lange Maske. Gleiche Endpunkte und Felder wie vorher (POST/PUT
+//  /api/ilanlar ueber App.tsx), Felder je Kategorie dynamisch aus
+//  GET /api/ilanlar/ozellikler/:id. Gesetzte `vorgabe` = Bearbeiten-Modus.
+//  Einzige Pruefung vor dem Veroeffentlichen: hinterlegte T.C. kimlik no.
+// ════════════════════════════════════════════════════════════════════════════
+import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
-import { X, Sparkles, ChevronDown } from 'lucide-react'
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET } from '../api'
-import { useKategoriAgac, mitAnzahl, dbIdVonSlug } from '../data/kategoriAgac'
+import { useKategoriAgac, dbIdVonSlug, Category } from '../data/kategoriAgac'
 import Combobox from './Combobox'
 import IlIlceAlanlari from './IlIlceAlanlari'
 import { illerYukle, ilcelerYukle, tuerkischGleich } from '../data/iller'
 import { useGeriKapat } from '../lib/geriTusu'
-
-
+import { useAuth } from '../context/AuthContext'
+import KatIcon, { YeniEtiket } from './kb/KatIcon'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
 // Absenden in eine Fehlermeldung statt beim Auswaehlen.
 const FOTO_MAX = 8
 const FOTO_BYTE = 10 * 1024 * 1024
-// Bis zu dieser Groesse nimmt der Server ein Video an; alles ueber
-// VIDEO_ZIEL_BYTE rechnet er auf 720p herunter, statt es abzulehnen.
-// Dieselben Zahlen stehen in api/src/routes/ilanlar.js und api/src/lib/video.js.
 const VIDEO_BYTE = 100 * 1024 * 1024
-// (VIDEO_ZIEL_BYTE entfallen: seit v1.28 wird jedes Video umgerechnet.)
 const VIDEO_TYPEN = ['video/mp4', 'video/webm', 'video/quicktime']
-// Hoechstens 60 s (Auftragssammlung J). Der Server prueft per ffprobe erneut.
 const VIDEO_MAX_SN = 60
+const BASLIK_MAX = 100
+const ACIKLAMA_MAX = 2000
 
 /** Laenge eines gewaehlten Videos ueber HTML5 lesen; NaN, wenn der Browser
  *  das Format nicht kennt (z. B. MOV in Firefox) — dann entscheidet der Server. */
@@ -37,17 +41,7 @@ function videoDauer(url: string): Promise<number> {
   })
 }
 
-/**
- * Ein Bild in der Maske ist entweder ein Bestandsbild (liegt schon auf dem
- * Server, nur als URL bekannt) oder eine neu gewaehlte Datei.
- *
- * Frueher lagen Dateien und Vorschauen in ZWEI Feldern (images: File[],
- * previews: string[]), die stillschweigend gleich lang sein mussten. Fuer das
- * Bearbeiten geht das nicht auf: Bestandsbilder haben keine Datei. Die Folge
- * waeren versetzte Felder — der Zaehler zeigte 0/8 bei acht Bildern, Entfernen
- * traefe das falsche Bild, und die Sortierpfeile funktionierten gar nicht.
- * Deshalb jetzt EINE Liste, in der beide Arten nebeneinander stehen koennen.
- */
+/** Bild in der Maske: Bestandsbild (nur URL) oder neu gewaehlte Datei — EINE Liste (siehe v1.12). */
 type Bild =
   | { art: 'bestand'; url: string }
   | { art: 'neu'; datei: File; vorschau: string }
@@ -66,12 +60,14 @@ export interface IlanVorgabe {
   videoUrl: string | null
   /** Kategorie-Merkmale { tanim_id: wert } aus GET /api/ilanlar/:uuid */
   ozellikler?: Record<string, string>
+  pazarlik?: boolean
 }
 
 /** Was die Maske zusaetzlich zum Listing an App.tsx gibt (Neu anlegen). */
 export interface IlanEkstra {
   durum: string
   ozellikler: Record<string, string>
+  pazarlik: boolean
 }
 
 /** Ein Merkmal-Feld aus GET /api/ilanlar/ozellikler/:kategori_id */
@@ -98,6 +94,7 @@ export interface IlanAenderung {
   /** Vollstaendige Wunschreihenfolge: Bestands-URL oder "#yeni:N". */
   sirala: string[]
   ozellikler: Record<string, string>
+  pazarlik: boolean
   neueDateien: File[]
   video: File | null
   videoEntfernen: boolean
@@ -105,71 +102,182 @@ export interface IlanAenderung {
 
 interface Props {
   onClose: () => void
-  onAddListing: (listing: Listing, images?: File[], video?: File | null, ekstra?: IlanEkstra) => void
-  /** Gesetzt = Bearbeiten-Modus. Die Maske bleibt dieselbe, nur vorbefuellt. */
+  /** Neu anlegen. Gibt die API-Antwort zurueck ({ ilan }) oder wirft mit Grund. */
+  onAddListing: (listing: Listing, images?: File[], video?: File | null, ekstra?: IlanEkstra) => Promise<any>
+  /** Gesetzt = Bearbeiten-Modus. */
   vorgabe?: IlanVorgabe | null
   /** Muss werfen, wenn das Speichern scheitert — die Maske faengt das ab. */
   onSave?: (aenderung: IlanAenderung) => Promise<void> | void
   /** Darf werfen — die Maske zeigt den Grund dann im Formular. */
   onDelete?: (uuid: string) => Promise<void> | void
+  /** Vorwahl einer Kategorie (Slug Ebene 1–3), z. B. aus einer Kategorieseite. */
+  kategoriVorwahl?: string | null
+  /** Erfolgsbildschirm → „İlanı gör“ */
+  onIlanGoster?: (uuid: string) => void
 }
 
 /** Alter Code aus der Zeit vor v1.12 -> neuer Code (die DB ist umgeschluesselt). */
 const DURUM_ALT: Record<string, string> = { ikinci_el: 'kullanilmis' }
+const SCHRITTE = ['Kategori', 'Bilgiler', 'Fotoğraflar', 'Fiyat', 'Yayınla']
+/** Diese Merkmale gehoeren in den Schritt „Fiyat“, nicht zu den Bilgiler. */
+const PREIS_ALANLAR = new Set(['fiyat_birimi', 'depozito', 'aylik_kira', 'toplu_indirim'])
+/** Hauptkategorien ohne Zustand (ilanlar.durum): Immobilien, Vermietung, Fabrikverkauf (eigenes Feld urun_durumu). */
+const OHNE_DURUM = new Set(['emlak', 'kiralama', 'fabrika-satisi'])
 
-export default function SellModal({ onClose: onCloseProp, onAddListing, vorgabe, onSave, onDelete }: Props) {
-  // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
-  const onClose = useGeriKapat(true, onCloseProp, { escape: true })
-  const bearbeiten = !!vorgabe
-  const { kategoriler: ALL_CATEGORIES } = useKategoriAgac()
+const fmtZahl = (v: string) => { const d = String(v || '').replace(/\D/g, ''); return d ? Number(d).toLocaleString('tr-TR') : '' }
+const nurZiffern = (v: string) => String(v || '').replace(/\D/g, '')
+const kleinTr = (s: string) => s.toLocaleLowerCase('tr-TR')
 
-  const [title, setTitle] = useState(vorgabe?.baslik || '')
-  const [price, setPrice] = useState(vorgabe ? String(vorgabe.fiyat ?? '') : '')
-  const [categoryId, setCategoryId] = useState('')
-  const [subCategoryId, setSubCategoryId] = useState('')
-  const [city, setCity] = useState(vorgabe?.sehir || 'İstanbul')
-  const [district, setDistrict] = useState(vorgabe?.ilce || '')
-  // Zustand als Code (Auftragssammlung M). Neu: bewusst leer, der Verkaeufer waehlt.
-  const [condition, setCondition] = useState(
-    vorgabe ? (DURUM_ALT[vorgabe.durum] || vorgabe.durum || '') : ''
+/** T.C.-Nummer: nur Pruefziffern (die gleiche Regel prueft der Server). */
+function tcOk(v: string) {
+  if (!/^[1-9]\d{10}$/.test(v)) return false
+  const d = [...v].map(Number)
+  const o = d[0] + d[2] + d[4] + d[6] + d[8], e = d[1] + d[3] + d[5] + d[7]
+  return ((o * 7 - e) % 10 + 10) % 10 === d[9] && d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10]
+}
+
+/** Einheit hinter Zahlenfeldern je alan_adi. */
+function einheit(alan: string, satisBirimi: string): string {
+  if (/^m2/.test(alan)) return 'm²'
+  if (alan === 'km') return 'km'
+  if (alan === 'aidat' || alan === 'aylik_kira') return '₺ / ay'
+  if (alan === 'depozito') return '₺'
+  if (alan === 'kapasite') return 'kişi'
+  if (alan === 'pil_sagligi') return '%'
+  if (alan === 'min_siparis' || alan === 'stok_miktari') return kleinTr(satisBirimi || 'adet')
+  return ''
+}
+
+// ── Rad (Scroll-Snap) wie im Entwurf: Wert = mittlere Zeile ──────────────────
+function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: string; start: number; onChange: (v: string) => void; label: string }) {
+  const liste = useRef<HTMLDivElement>(null)
+  const beruehrt = useRef(false)
+  const uhr = useRef<number | undefined>(undefined)
+  const idxWert = wert ? werte.indexOf(wert) : -1
+  const [mitte, setMitte] = useState(idxWert >= 0 ? idxWert : Math.min(start, werte.length - 1))
+  useEffect(() => {
+    const i = idxWert >= 0 ? idxWert : Math.min(start, werte.length - 1)
+    if (liste.current) liste.current.scrollTop = Math.max(0, i) * 44
+    setMitte(Math.max(0, i))
+    // nur beim Einhaengen bzw. bei geaenderter Liste positionieren
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [werte.length])
+  const setzen = () => {
+    if (!liste.current) return
+    const i = Math.max(0, Math.min(werte.length - 1, Math.round(liste.current.scrollTop / 44)))
+    setMitte(i)
+    if (beruehrt.current && werte[i] !== wert) onChange(werte[i])
+  }
+  const anfassen = () => { beruehrt.current = true }
+  return (
+    <div className={`iv-wh${wert ? '' : ' unset'}`}>
+      <span className="iv-whh">kaydır</span>
+      <div ref={liste} className="iv-whl" tabIndex={0} aria-label={label} role="listbox"
+        onScroll={() => { window.clearTimeout(uhr.current); uhr.current = window.setTimeout(setzen, 110) }}
+        onPointerDown={anfassen} onWheel={anfassen} onTouchStart={anfassen}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+          e.preventDefault(); beruehrt.current = true
+          const i = Math.max(0, Math.min(werte.length - 1, mitte + (e.key === 'ArrowDown' ? 1 : -1)))
+          if (liste.current) liste.current.scrollTop = i * 44
+          setMitte(i); onChange(werte[i])
+        }}>
+        {werte.map((v, n) => (
+          <div key={v} role="option" aria-selected={n === mitte}
+            className={n === mitte ? 'on' : ''}
+            onClick={() => { beruehrt.current = true; if (liste.current) liste.current.scrollTop = n * 44; setMitte(n); onChange(v) }}>
+            {v}
+          </div>
+        ))}
+      </div>
+    </div>
   )
-  // Kategorie-Merkmale (Marke, Modell, Yıl, KM …) je gewaehlter Kategorie.
+}
+
+/** Aeussere Huelle: ein History-Eintrag (Browser-Zurueck schliesst), Scrollsperre, „Yeni ilan“ = neue Runde. */
+export default function SellModal(props: Props) {
+  const onClose = useGeriKapat(true, props.onClose, { escape: true })
+  const [runde, setRunde] = useState(0)
+  useEffect(() => {
+    const alt = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = alt }
+  }, [])
+  return (
+    <div className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? 'İlanı düzenle' : 'İlan ver'}>
+      <Maske key={runde} {...props} schliessen={onClose} neueRunde={() => setRunde((r) => r + 1)} />
+    </div>
+  )
+}
+
+function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIlanGoster, schliessen, neueRunde }:
+  Props & { schliessen: () => void; neueRunde: () => void }) {
+  const bearbeiten = !!vorgabe
+  const { kategoriler } = useKategoriAgac()
+  const { user, refreshUser } = useAuth()
+  const kutu = useRef<HTMLDivElement>(null)
+
+  // ── Zustand ──
+  const [schritt, setSchritt] = useState(bearbeiten ? 1 : 0)
+  const [hauptId, setHauptId] = useState('')          // Ebene 1 (Slug)
+  const [slug, setSlug] = useState('')                // feinste gewaehlte Ebene (Gruppe oder Unterpunkt)
+  const [blick, setBlick] = useState('')              // im Schritt Kategorie geoeffnete Hauptkategorie
+  const [suche, setSuche] = useState('')
+  const [title, setTitle] = useState(vorgabe?.baslik || '')
+  const [price, setPrice] = useState(vorgabe ? nurZiffern(String(Math.round(Number(vorgabe.fiyat) || 0) || '')) : '')
+  const [pazarlik, setPazarlik] = useState(!!vorgabe?.pazarlik)
+  const [city, setCity] = useState(vorgabe?.sehir || '')
+  const [district, setDistrict] = useState(vorgabe?.ilce || '')
+  const [condition, setCondition] = useState(vorgabe ? (DURUM_ALT[vorgabe.durum] || vorgabe.durum || '') : '')
   const [tanimlar, setTanimlar] = useState<OzellikTanim[]>([])
   const [ozellikDeger, setOzellikDeger] = useState<Record<string, string>>(vorgabe?.ozellikler || {})
   const [kiOneri, setKiOneri] = useState<string | null>(null)
   const [kiLaeuft, setKiLaeuft] = useState(false)
-  const [imageUrl, setImageUrl] = useState('')
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
-  const [bilder, setBilder] = useState<Bild[]>(
-    () => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url }))
-  )
+  const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url })))
   const [video, setVideo] = useState<File | null>(null)
   const [videoVorschau, setVideoVorschau] = useState<string | null>(vorgabe?.videoUrl || null)
   const [videoBestand, setVideoBestand] = useState<boolean>(!!vorgabe?.videoUrl)
-  const [videoHinweis, setVideoHinweis] = useState<string | null>(null)
   const [konumLaeuft, setKonumLaeuft] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [bad, setBad] = useState<Set<string>>(new Set())
   const [speichert, setSpeichert] = useState(false)
-
-  // Die Kategorie kommt als EIN Slug zurueck; ob er eine Haupt- oder eine
-  // Unterkategorie meint, steht nicht dabei. Der Baum wird deshalb einmal
-  // rueckwaerts durchsucht, sobald er geladen ist. Ein Effect ist noetig, weil
-  // useKategoriAgac() asynchron nachliefert — beim ersten Rendern ist er leer.
-  useEffect(() => {
-    if (!vorgabe?.kategoriSlug || !ALL_CATEGORIES.length || categoryId) return
-    const haupt = ALL_CATEGORIES.find((k) => k.id === vorgabe.kategoriSlug)
-    if (haupt) { setCategoryId(haupt.id); return }
-    const eltern = ALL_CATEGORIES.find((k) => k.sub.some((x) => x.id === vorgabe.kategoriSlug))
-    if (eltern) { setCategoryId(eltern.id); setSubCategoryId(vorgabe.kategoriSlug) }
-  }, [vorgabe?.kategoriSlug, ALL_CATEGORIES, categoryId])
+  const [kural, setKural] = useState(bearbeiten)
+  const [tc, setTc] = useState('')
+  const [dogumYili, setDogumYili] = useState('')
+  const [fertig, setFertig] = useState<{ uuid: string; aktif: boolean } | null>(null)
+  const [vorbelegen, setVorbelegen] = useState<string | null>(null)   // Label der gewaehlten Ebene fuer die Vorbelegung
+  const [loeschFrage, setLoeschFrage] = useState(false)
+  const [loescht, setLoescht] = useState(false)
 
   const fileRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
-  const selectedCat = ALL_CATEGORIES.find((c) => c.id === categoryId)
 
-  // Merkmale der feinsten gewaehlten Kategorie laden. Die API haengt die Felder
-  // der Elternkategorien an (Marke steht meist auf der Hauptkategorie).
-  const kategorieDbId = dbIdVonSlug(ALL_CATEGORIES, subCategoryId || categoryId || null)
+  const tcKayitli = !!((user as any)?.tc_kayitli || (user as any)?.tc_maske)
+  const tcMaske: string = (user as any)?.tc_maske || ''
+
+  // Vorwahl (Bearbeiten: Slug des Inserats; Neu: Kategorieseite oder ?k=) erst, wenn der Baum geladen ist.
+  const vorwahl = vorgabe?.kategoriSlug || kategoriVorwahl
+    || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('k') : null)
+  useEffect(() => {
+    if (!vorwahl || !kategoriler.length || hauptId || blick) return
+    const haupt = kategoriler.find((k) => k.id === vorwahl || k.sub.some((x) => x.id === vorwahl))
+    if (!haupt) return
+    if (bearbeiten) { setHauptId(haupt.id); setSlug(vorwahl) }
+    else setBlick(haupt.id)
+  }, [vorwahl, kategoriler, hauptId, blick, bearbeiten])
+
+  const haupt: Category | undefined = kategoriler.find((k) => k.id === hauptId)
+  const pfad = useMemo(() => {
+    if (!haupt) return [] as string[]
+    if (slug === haupt.id) return [haupt.label]
+    const gruppe = haupt.gruppen.find((g) => g.id === slug || g.sub.some((s) => s.id === slug))
+    const sub = gruppe?.sub.find((s) => s.id === slug)
+    return [haupt.label, gruppe?.label, sub?.label].filter(Boolean) as string[]
+  }, [haupt, slug])
+
+  // Merkmale der feinsten Ebene laden (die API haengt die Felder der Eltern an).
+  const kategorieDbId = dbIdVonSlug(kategoriler, slug || null)
   useEffect(() => {
     if (!kategorieDbId) { setTanimlar([]); return }
     let aktiv = true
@@ -178,28 +286,188 @@ export default function SellModal({ onClose: onCloseProp, onAddListing, vorgabe,
         if (!aktiv) return
         const liste = Array.isArray(t) ? t : []
         setTanimlar(liste)
-        // Werte, die zur neuen Kategorie nicht gehoeren, verwerfen — sonst
-        // gingen sie unsichtbar mit und die API wuerde sie ohnehin ignorieren.
         const ids = new Set(liste.map((x) => String(x.id)))
-        setOzellikDeger((p) => Object.fromEntries(Object.entries(p).filter(([k]) => ids.has(k))))
+        setOzellikDeger((p) => {
+          const neu = Object.fromEntries(Object.entries(p).filter(([k]) => ids.has(k)))
+          // Vorbelegung aus der gewaehlten Unterkategorie (Entwurf: İlan tipi bei Emlak, Marke bei Araba)
+          if (vorbelegen) {
+            for (const d of liste) {
+              if (d.tip !== 'secim' || neu[String(d.id)]) continue
+              const treffer = d.secenekler.find((o) => tuerkischGleich(o, vorbelegen))
+                || (d.alan_adi === 'ilan_tipi' ? d.secenekler.find((o) =>
+                  (/günlük/i.test(vorbelegen) && /günlük/i.test(o)) ||
+                  (!/günlük/i.test(vorbelegen) && kleinTr(vorbelegen).includes(kleinTr(o)))) : undefined)
+              if (treffer) neu[String(d.id)] = treffer
+            }
+          }
+          return neu
+        })
       })
       .catch(() => { if (aktiv) setTanimlar([]) })
     return () => { aktiv = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kategorieDbId])
+
+  const wertVon = (alan: string) => {
+    const t = tanimlar.find((x) => x.alan_adi === alan)
+    return t ? String(ozellikDeger[String(t.id)] || '') : ''
+  }
+  const maske: 'emlak' | 'kira' | 'fab' | 'gen' =
+    hauptId === 'emlak' ? 'emlak' : hauptId === 'kiralama' ? 'kira' : hauptId === 'fabrika-satisi' ? 'fab' : 'gen'
+  const durumNoetig = !!hauptId && !OHNE_DURUM.has(hauptId)
+  const ilanTipi = wertVon('ilan_tipi')
+  const satisBirimi = wertVon('satis_birimi')
+
+  const bilgiFelder = tanimlar.filter((t) => !PREIS_ALANLAR.has(t.alan_adi))
+  const preisFeldSichtbar = (t: OzellikTanim) => {
+    if (maske !== 'emlak') return true
+    if (t.alan_adi === 'depozito') return /Kiralık/.test(ilanTipi)
+    if (t.alan_adi === 'aylik_kira') return ilanTipi === 'Devren'
+    return true
+  }
+  const preisFelder = tanimlar.filter((t) => PREIS_ALANLAR.has(t.alan_adi) && preisFeldSichtbar(t))
+
+  /** Preisbeschriftung + Einheit je Kategorie */
+  const preisInfo = (() => {
+    if (maske === 'emlak') {
+      if (ilanTipi === 'Kiralık') return { label: 'Aylık kira', u: '₺ / ay', per: '/ ay' }
+      if (ilanTipi === 'Devren') return { label: 'Devir bedeli', u: '₺', per: '' }
+      if (ilanTipi === 'Günlük Kiralık') return { label: 'Günlük fiyat', u: '₺ / gün', per: '/ gün' }
+      return { label: 'Satış fiyatı', u: '₺', per: '' }
+    }
+    if (maske === 'kira') {
+      const b = wertVon('fiyat_birimi')
+      const M: Record<string, [string, string]> = { 'Günlük': ['gün', 'Günlük fiyat'], 'Haftalık': ['hafta', 'Haftalık fiyat'], 'Aylık': ['ay', 'Aylık fiyat'] }
+      const m = M[b]
+      return m ? { label: m[1], u: '₺ / ' + m[0], per: '/ ' + m[0] } : { label: 'Kiralama fiyatı', u: '₺', per: '' }
+    }
+    if (maske === 'fab') {
+      const b = kleinTr(satisBirimi || 'adet')
+      return { label: 'Toptan birim fiyat', u: '₺ / ' + b, per: '/ ' + b }
+    }
+    return { label: 'Fiyat', u: '₺', per: '' }
+  })()
 
   const ozellikSetzen = (id: number, v: string) => {
     setOzellikDeger((p) => ({ ...p, [String(id)]: v }))
-    setErrors((p) => { const { ozellik, ...rest } = p; return rest })
+    setBad((p) => { const n = new Set(p); n.delete('oz' + id); return n })
+  }
+  const badWeg = (k: string) => setBad((p) => { if (!p.has(k)) return p; const n = new Set(p); n.delete(k); return n })
+
+  // ── Kategorie waehlen ──
+  const waehle = (h: Category, neuerSlug: string, label: string) => {
+    const gleich = slug === neuerSlug
+    setHauptId(h.id); setSlug(neuerSlug); setSuche('')
+    if (!gleich) { setVorbelegen(label); setBad(new Set()) }
+    if (OHNE_DURUM.has(h.id)) setCondition('')
+    geheZu(1)
   }
 
-  // Beschreibungsvorschlag ueber die vorhandene KI-Route (Claude, ai.service.js).
+  const treffer = useMemo(() => {
+    const q = kleinTr(suche.trim())
+    if (q.length < 2) return []
+    const out: { h: Category; slug: string; titel: string; pfad: string }[] = []
+    for (const h of kategoriler) {
+      if (kleinTr(h.label).includes(q)) out.push({ h, slug: h.id, titel: h.label, pfad: h.label })
+      for (const g of h.gruppen) {
+        if (kleinTr(g.label).includes(q)) out.push({ h, slug: g.id, titel: g.label, pfad: `${h.label} › ${g.label}` })
+        for (const s of g.sub) if (kleinTr(s.label).includes(q)) out.push({ h, slug: s.id, titel: s.label, pfad: `${h.label} › ${g.label} › ${s.label}` })
+      }
+    }
+    return out.slice(0, 30)
+  }, [suche, kategoriler])
+
+  // ── Medien ──
+  const quelle = (b: Bild) => (b.art === 'bestand' ? b.url : b.vorschau)
+  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const gewaehlt = Array.from(e.target.files || [])
+    if (e.target) e.target.value = ''
+    const brauchbar = gewaehlt.filter((f) => f.type.startsWith('image/') && f.size <= FOTO_BYTE)
+    const uebersprungen = gewaehlt.length - brauchbar.length
+    const platz = Math.max(0, FOTO_MAX - bilder.length)
+    const nehmen = brauchbar.slice(0, platz)
+    const abgeschnitten = brauchbar.length - nehmen.length
+    setErrors((p) => {
+      const { foto, ...rest } = p
+      if (uebersprungen > 0) return { ...rest, foto: `${uebersprungen} dosya atlandı (en fazla 10MB, sadece görsel).` }
+      if (abgeschnitten > 0) return { ...rest, foto: `En fazla ${FOTO_MAX} fotoğraf eklenebilir.` }
+      return rest
+    })
+    if (!nehmen.length) return
+    badWeg('foto')
+    setBilder((p) => [...p, ...nehmen.map((datei) => ({ art: 'neu' as const, datei, vorschau: URL.createObjectURL(datei) }))])
+  }
+  const removeImage = (idx: number) => {
+    setBilder((p) => {
+      const weg = p[idx]
+      if (weg && weg.art === 'neu') URL.revokeObjectURL(weg.vorschau)
+      return p.filter((_, i) => i !== idx)
+    })
+    setErrors((p) => { const { foto, ...rest } = p; return rest })
+  }
+  // Kapak = erstes Bild (wird ana_foto)
+  const kapakYap = (idx: number) => setBilder((p) => { const k = [...p]; const [b] = k.splice(idx, 1); return [b, ...k] })
+
+  const handleVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = (e.target.files || [])[0]
+    if (e.target) e.target.value = ''
+    if (!f) return
+    if (!VIDEO_TYPEN.includes(f.type)) { setErrors((p) => ({ ...p, video: 'Sadece MP4, WebM veya MOV yükleyebilirsiniz.' })); return }
+    if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: `Video en fazla 100MB olabilir (seçilen: ${(f.size / 1048576).toFixed(1)}MB).` })); return }
+    const neueUrl = URL.createObjectURL(f)
+    const dauer = await videoDauer(neueUrl)
+    if (Number.isFinite(dauer) && dauer > VIDEO_MAX_SN + 0.5) {
+      URL.revokeObjectURL(neueUrl)
+      setErrors((p) => ({ ...p, video: `Video en fazla ${VIDEO_MAX_SN} saniye olabilir (seçilen: ${Math.round(dauer)} sn). Lütfen videoyu kısaltın.` }))
+      return
+    }
+    setErrors((p) => { const { video, ...rest } = p; return rest })
+    if (videoVorschau && !videoBestand) URL.revokeObjectURL(videoVorschau)
+    setVideo(f); setVideoBestand(false); setVideoVorschau(neueUrl)
+  }
+  const removeVideo = () => {
+    if (videoVorschau && !videoBestand) URL.revokeObjectURL(videoVorschau)
+    setVideo(null); setVideoBestand(false); setVideoVorschau(null)
+    setErrors((p) => { const { video, ...rest } = p; return rest })
+  }
+
+  // ── Konum ueber den eigenen Server (GET /api/iller/konum), wie bisher ──
+  const konumuKullan = () => {
+    if (!navigator.geolocation) { setErrors((p) => ({ ...p, konum: 'Tarayıcınız konum özelliğini desteklemiyor.' })); return }
+    setKonumLaeuft(true)
+    setErrors((p) => { const { konum, ...rest } = p; return rest })
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const d = await ve.get<{ il: string; ilce: string | null }>(`/iller/konum?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)
+          const iller = await illerYukle()
+          const il = iller.find((c) => tuerkischGleich(c.ad, d.il))
+          if (!il) { setErrors((p) => ({ ...p, konum: `Konumunuz bulundu (${d.il}), ancak listede yok. Lütfen elle seçin.` })); return }
+          setCity(il.ad); badWeg('il')
+          const bezirk = d.ilce ? (await ilcelerYukle(il.kod)).find((x) => tuerkischGleich(x, d.ilce!)) : null
+          setDistrict(bezirk || '')
+          if (d.ilce && !bezirk) setErrors((p) => ({ ...p, konum: `${il.ad} seçildi. İlçe (${d.ilce}) listede bulunamadı, lütfen seçin.` }))
+        } catch (err: any) {
+          setErrors((p) => ({ ...p, konum: err?.message || 'Konum belirlenemedi. Lütfen elle seçin.' }))
+        } finally { setKonumLaeuft(false) }
+      },
+      (err) => {
+        setKonumLaeuft(false)
+        setErrors((p) => ({ ...p, konum: err.code === err.PERMISSION_DENIED ? 'Konum izni verilmedi. İl ve ilçeyi elle seçebilirsiniz.' : 'Konum alınamadı. Lütfen elle seçin.' }))
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
+    )
+  }
+
+  // ── KI-Vorschlag (vorhandene Route /ilanlar/ai/aciklama-oner) ──
   const kiOner = async () => {
-    if (!title.trim()) { setErrors((p) => ({ ...p, title: 'Öneri için önce başlık girin.' })); return }
+    if (!title.trim()) { setErrors((p) => ({ ...p, description: 'Öneri için önce başlık girin.' })); return }
     setKiLaeuft(true); setKiOneri(null)
+    setErrors((p) => { const { description, ...rest } = p; return rest })
     try {
-      const marka = tanimlar.find((t) => t.alan_adi === 'marka')
+      const marka = wertVon('marka')
       const d = await ve.post<{ aciklama: string }>('/ilanlar/ai/aciklama-oner', {
-        baslik: [marka && ozellikDeger[String(marka.id)], title].filter(Boolean).join(' '),
+        baslik: [marka, title].filter(Boolean).join(' '),
         durum: DURUM_ETIKET[condition] || '',
         fiyat: price || '',
       })
@@ -210,651 +478,565 @@ export default function SellModal({ onClose: onCloseProp, onAddListing, vorgabe,
     } finally { setKiLaeuft(false) }
   }
 
-  const selectCls = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm appearance-none focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all'
-  const inputCls = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all'
-  const labelCls = 'block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5'
-
-  // Bild-Nachweis fuer die Anzeige: Bestandsbild -> URL, neue Datei -> Vorschau.
-  const quelle = (b: Bild) => (b.art === 'bestand' ? b.url : b.vorschau)
-
-  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const gewaehlt = Array.from(e.target.files || [])
-    if (e.target) e.target.value = ''
-    const brauchbar = gewaehlt.filter((f) => f.type.startsWith('image/') && f.size <= FOTO_BYTE)
-    const uebersprungen = gewaehlt.length - brauchbar.length
-    const platz = Math.max(0, FOTO_MAX - bilder.length)
-    const nehmen = brauchbar.slice(0, platz)
-    const abgeschnitten = brauchbar.length - nehmen.length
-
-    setErrors((p) => {
-      const { foto, ...rest } = p
-      if (uebersprungen > 0) return { ...rest, foto: `${uebersprungen} dosya atlandı (en fazla 10MB, sadece görsel).` }
-      if (abgeschnitten > 0) return { ...rest, foto: `En fazla ${FOTO_MAX} fotoğraf eklenebilir.` }
-      return rest
-    })
-    if (!nehmen.length) return
-    // createObjectURL statt FileReader: kein Warten, und die Vorschau haengt
-    // direkt am Eintrag — dadurch koennen Liste und Anzeige nicht auseinanderlaufen.
-    setBilder((p) => [...p, ...nehmen.map((datei) => ({ art: 'neu' as const, datei, vorschau: URL.createObjectURL(datei) }))])
-  }
-
-  const removeImage = (idx: number) => {
-    setBilder((p) => {
-      const weg = p[idx]
-      if (weg && weg.art === 'neu') URL.revokeObjectURL(weg.vorschau)
-      return p.filter((_, i) => i !== idx)
-    })
-    setErrors((p) => { const { foto, ...rest } = p; return rest })
-  }
-
-  // Reihenfolge = Reihenfolge in der Galerie, das erste Bild wird das Titelbild.
-  // Pfeile statt Ziehen: funktioniert auch auf dem Telefon und mit der Tastatur.
-  const verschiebe = (idx: number, richtung: -1 | 1) => {
-    setBilder((p) => {
-      const ziel = idx + richtung
-      if (ziel < 0 || ziel >= p.length) return p
-      const k = [...p]
-      ;[k[idx], k[ziel]] = [k[ziel], k[idx]]
-      return k
-    })
-  }
-
-  /**
-   * Standort des Geraets ermitteln und Şehir/İlçe daraus vorbelegen.
-   *
-   * Die Umrechnung von Koordinaten in Namen macht der eigene Server
-   * (GET /api/iller/konum) und nicht der Browser: so geht die Position des
-   * Nutzers nicht direkt an einen Dritten, und der Server prueft das Ergebnis
-   * gegen die Tabellen iller/ilceler.
-   *
-   * Verweigert der Nutzer die Freigabe, bleibt alles wie es ist — die Auswahl
-   * von Hand funktioniert unveraendert weiter.
-   */
-  const konumuKullan = () => {
-    if (!navigator.geolocation) {
-      setErrors((p) => ({ ...p, konum: 'Tarayıcınız konum özelliğini desteklemiyor.' }))
-      return
+  // ── Pruefung je Schritt ──
+  const pruefe = (n: number): string[] => {
+    const b: string[] = []
+    if (n === 0 && !slug) b.push('kat')
+    if (n === 1) {
+      bilgiFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
+      if (durumNoetig && !condition) b.push('durum')
+      if (!title.trim()) b.push('baslik')
+      if (description.trim().length < 10) b.push('aciklama')
+      if (!city.trim()) b.push('il')
     }
-    setKonumLaeuft(true)
-    setErrors((p) => { const { konum, ...rest } = p; return rest })
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const d = await ve.get<{ il: string; ilce: string | null }>(
-            `/iller/konum?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`
-          )
-          // Server und Auswahlfeld lesen jetzt dieselben Tabellen (iller/ilceler).
-          // Trotzdem vergleichend suchen: so bleibt es robust gegen Schreibweisen.
-          const iller = await illerYukle()
-          const il = iller.find((c) => tuerkischGleich(c.ad, d.il))
-          if (!il) {
-            setErrors((p) => ({ ...p, konum: `Konumunuz bulundu (${d.il}), ancak listede yok. Lütfen elle seçin.` }))
-            return
-          }
-          const stadt = il.ad
-          setCity(stadt)
-          const bezirk = d.ilce ? (await ilcelerYukle(il.kod)).find((x) => tuerkischGleich(x, d.ilce!)) : null
-          setDistrict(bezirk || '')
-          setErrors((p) => {
-            const { sehir, konum, ...rest } = p
-            return d.ilce && !bezirk
-              ? { ...rest, konum: `${stadt} seçildi. İlçe (${d.ilce}) listede bulunamadı, lütfen seçin.` }
-              : rest
-          })
-        } catch (err: any) {
-          setErrors((p) => ({ ...p, konum: err?.message || 'Konum belirlenemedi. Lütfen elle seçin.' }))
-        } finally {
-          setKonumLaeuft(false)
-        }
-      },
-      (err) => {
-        setKonumLaeuft(false)
-        // Ausdrueckliche Meldung statt stillem Nichtstun — in Discover.tsx
-        // merkt der Nutzer bis heute nicht, warum nichts passiert.
-        setErrors((p) => ({
-          ...p,
-          konum: err.code === err.PERMISSION_DENIED
-            ? 'Konum izni verilmedi. Şehir ve ilçeyi elle seçebilirsiniz.'
-            : 'Konum alınamadı. Lütfen elle seçin.',
-        }))
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
-    )
+    if (n === 2 && !bilder.length) b.push('foto')
+    if (n === 3) {
+      if (!(Number(price) > 0)) b.push('fiyat')
+      preisFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
+    }
+    if (n === 4 && !bearbeiten) {
+      if (!tcKayitli) {
+        if (!tcOk(tc)) b.push('tc')
+        if (!dogumYili) b.push('dogum')
+      }
+      if (!kural) b.push('kural')
+    }
+    return b
+  }
+  const markiere = (b: string[]) => {
+    setBad(new Set(b))
+    if (!b.length) return true
+    window.setTimeout(() => {
+      const el = kutu.current?.querySelector(`[data-f="${b[0]}"]`) as HTMLElement | null
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 30)
+    return false
+  }
+  const nachOben = () => { const s = kutu.current?.closest('.kb-ivm'); if (s) s.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const geheZu = (n: number) => { setSchritt(n); setBad(new Set()); nachOben() }
+  const weiter = () => {
+    if (!markiere(pruefe(schritt))) return
+    if (schritt < 4) geheZu(schritt + 1)
+    else absenden()
   }
 
-  const handleVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = (e.target.files || [])[0]
-    if (e.target) e.target.value = ''
-    if (!f) return
-    if (!VIDEO_TYPEN.includes(f.type)) {
-      setErrors((p) => ({ ...p, video: 'Sadece MP4, WebM veya MOV yükleyebilirsiniz.' }))
-      return
-    }
-    if (f.size > VIDEO_BYTE) {
-      setErrors((p) => ({ ...p, video: `Video en fazla 100MB olabilir (seçilen: ${(f.size / 1048576).toFixed(1)}MB).` }))
-      return
-    }
-    const neueUrl = URL.createObjectURL(f)
-    const dauer = await videoDauer(neueUrl)
-    if (Number.isFinite(dauer) && dauer > VIDEO_MAX_SN + 0.5) {
-      URL.revokeObjectURL(neueUrl)
-      setErrors((p) => ({ ...p, video: `Video en fazla ${VIDEO_MAX_SN} saniye olabilir (seçilen: ${Math.round(dauer)} sn). Lütfen videoyu kısaltın.` }))
-      return
-    }
-    setErrors((p) => { const { video, ...rest } = p; return rest })
-    // Seit v1.28 wird jedes Video nach dem Speichern von der Medien-Engine
-    // umgerechnet (720p) — das Inserat erscheint sofort, das Video kurz danach.
-    setVideoHinweis('Video kaydettikten sonra otomatik olarak işlenir (720p). Bu sırada ilanda „Medya işleniyor…" görünür.')
-    // Nur eigene Objekt-URLs freigeben; eine Server-URL darf nicht widerrufen werden.
-    if (videoVorschau && !videoBestand) URL.revokeObjectURL(videoVorschau)
-    setVideo(f)
-    setVideoBestand(false)
-    setVideoVorschau(neueUrl)
+  // Nur Werte sichtbarer Felder der aktuellen Kategorie senden
+  const ozellikPaket = () => {
+    const sichtbar = [...bilgiFelder, ...preisFelder]
+    return Object.fromEntries(sichtbar.map((t) => [String(t.id), String(ozellikDeger[String(t.id)] || '').trim()]).filter(([, v]) => v))
   }
 
-  const removeVideo = () => {
-    if (videoVorschau && !videoBestand) URL.revokeObjectURL(videoVorschau)
-    setVideo(null)
-    setVideoBestand(false)
-    setVideoVorschau(null)
-    setVideoHinweis(null)
-    setErrors((p) => { const { video, ...rest } = p; return rest })
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const errs: Record<string, string> = {}
-    if (!title.trim()) errs.title = 'Bu alan zorunludur.'
-    if (!price || parseFloat(price) <= 0) errs.price = 'Lütfen geçerli bir fiyat girin.'
-    if (!categoryId) errs.kategori = 'Lütfen kategori seçin.'
-    if (!city) errs.sehir = 'Lütfen şehir seçin.'
-    if (!condition) errs.durum = 'Lütfen ürün durumunu seçin.'
-    const fehlend = tanimlar.filter((t) => t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim())
-    if (fehlend.length) errs.ozellik = `Zorunlu alan: ${fehlend.map((t) => t.etiket).join(', ')}`
-    if (!description.trim() || description.trim().length < 10) errs.description = 'En az 10 karakter girin.'
-    if (bilder.length === 0 && !(bearbeiten ? false : imageUrl.trim())) {
-      errs.foto = bearbeiten ? 'En az 1 fotoğraf gerekli.' : 'En az 1 fotoğraf ekleyin veya görsel URL girin.'
+  const absenden = async () => {
+    // Bis hierher alle Schritte pruefen (bei Bearbeiten springt man frei)
+    for (let n = 0; n <= 4; n++) {
+      const b = pruefe(n)
+      if (b.length) { setSchritt(n); window.setTimeout(() => markiere(b), 0); return }
     }
-    if (Object.keys(errs).length > 0) { setErrors(errs); return }
-
-    const slug = subCategoryId || categoryId
-    // Nur Felder der aktuellen Kategorie und nur ausgefuellte Werte schicken.
-    const ozellikler = Object.fromEntries(
-      tanimlar.map((t) => [String(t.id), String(ozellikDeger[String(t.id)] || '').trim()]).filter(([, v]) => v)
-    )
-
-    // ── Bearbeiten ──
-    if (bearbeiten && vorgabe && onSave) {
-      // Wunschreihenfolge fuer die API: Bestandsbilder als URL, neue Dateien
-      // als "#yeni:N" — N ist der Index in neueDateien. So kann ein neues Foto
-      // auch VOR ein bestehendes rutschen und Titelbild werden.
-      const neueDateien: File[] = []
-      const sirala = bilder.map((b) => {
-        if (b.art === 'bestand') return b.url
-        neueDateien.push(b.datei)
-        return `#yeni:${neueDateien.length - 1}`
-      })
-      setSpeichert(true)
-      setErrors((prev) => { const { speichern, ...rest } = prev; return rest })
-      // Ergebnis abwarten: scheitert das Speichern, muss der Knopf wieder
-      // benutzbar werden. Sonst stuende er dauerhaft auf "Kaydediliyor…" und
-      // der Nutzer koennte die Maske nur noch schliessen — und verloere genau
-      // die Eingaben, die hier geschuetzt werden sollen.
-      Promise.resolve(onSave({
-        uuid: vorgabe.uuid,
-        baslik: title,
-        aciklama: description,
-        fiyat: parseFloat(price),
-        kategoriSlug: slug,
-        durum: condition,
-        sehir: city,
-        ilce: district,
-        sirala,
-        ozellikler,
-        neueDateien,
-        video,
-        // Nur melden, wenn wirklich ein Bestandsvideo weggenommen wurde —
-        // sonst wuerde jedes Speichern ohne Video eines loeschen wollen.
-        videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
-      }))
-        .catch((err: any) => {
-          setErrors((prev) => ({ ...prev, speichern: err?.message || 'İlan güncellenemedi.' }))
+    setSpeichert(true)
+    setErrors((p) => { const { speichern, ...rest } = p; return rest })
+    const ozellikler = ozellikPaket()
+    const fiyat = Number(price)
+    try {
+      if (bearbeiten && vorgabe && onSave) {
+        const neueDateien: File[] = []
+        const sirala = bilder.map((b) => {
+          if (b.art === 'bestand') return b.url
+          neueDateien.push(b.datei)
+          return `#yeni:${neueDateien.length - 1}`
         })
-        .finally(() => setSpeichert(false))
-      return
-    }
-
-    // ── Neu anlegen ──
-    const subLabel = selectedCat?.sub?.find((x) => x.id === subCategoryId)?.label
-    const categoryLabel = [selectedCat?.label, subLabel].filter(Boolean).join(' > ')
-    const location = district ? `${city}, ${district}` : city
-    const dateien = bilder.filter((b): b is Extract<Bild, { art: 'neu' }> => b.art === 'neu').map((b) => b.datei)
-
-    const listing: Listing = {
-      id: `listing_${Date.now()}`,
-      title,
-      price: parseFloat(price),
-      category: categoryLabel,
-      // Slug der feinsten gewaehlten Ebene — App.tsx loest daraus die
-      // numerische kategori_id auf und sendet sie an die API.
-      categorySlug: slug,
-      location,
-      date: 'Şimdi',
-      image: (bilder[0] && quelle(bilder[0])) || imageUrl || 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=600&q=70',
-      description,
-      sellerName: 'Siz',
-      sellerPhone: '',
-      isFavorite: false,
-      condition: DURUM_ETIKET[condition] || '',
-    }
-    onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: condition, ozellikler })
+        await Promise.resolve(onSave({
+          uuid: vorgabe.uuid, baslik: title.trim(), aciklama: description.trim(), fiyat, kategoriSlug: slug,
+          durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik,
+          neueDateien, video, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
+        }))
+        return
+      }
+      // T.C. nachtragen, falls noch nicht im Konto (PUT /api/auth/tc, nur Hash + Maske)
+      if (!tcKayitli) {
+        await ve.put('/auth/tc', { tc_no: tc, dogum_yili: dogumYili })
+        await refreshUser().catch(() => {})
+      }
+      const dateien = bilder.filter((b): b is Extract<Bild, { art: 'neu' }> => b.art === 'neu').map((b) => b.datei)
+      const listing: Listing = {
+        id: `listing_${Date.now()}`,
+        title: title.trim(),
+        price: fiyat,
+        category: pfad.join(' > '),
+        categorySlug: slug,
+        location: district ? `${city}, ${district}` : city,
+        date: 'Şimdi',
+        image: (bilder[0] && quelle(bilder[0])) || '',
+        description: description.trim(),
+        sellerName: 'Siz',
+        sellerPhone: '',
+        isFavorite: false,
+        condition: DURUM_ETIKET[condition] || '',
+      }
+      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik })
+      if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif' })
+      nachOben()
+    } catch (err: any) {
+      const m = err?.message || 'İlan kaydedilemedi.'
+      setErrors((p) => ({ ...p, speichern: m === 'Unauthorized' ? 'Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.' : m }))
+    } finally { setSpeichert(false) }
   }
-
-  // Bestaetigung ueber ein eigenes Modal statt window.confirm(): das native
-  // Fenster sieht auf jedem Geraet anders aus, schreibt "kapbeni.com says…"
-  // darueber und passt zu nichts auf dieser Seite.
-  const [loeschFrage, setLoeschFrage] = useState(false)
-  const [loescht, setLoescht] = useState(false)
 
   const handleDelete = async () => {
     if (!vorgabe || !onDelete) return
     setLoescht(true)
     try { await Promise.resolve(onDelete(vorgabe.uuid)) }
-    catch (err: any) {
-      setLoeschFrage(false)
-      setErrors((prev) => ({ ...prev, speichern: err?.message || 'İlan silinemedi.' }))
-    }
+    catch (err: any) { setLoeschFrage(false); setErrors((prev) => ({ ...prev, speichern: err?.message || 'İlan silinemedi.' })) }
     finally { setLoescht(false) }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-0 md:p-4 overflow-y-auto">
-      <div className="bg-white rounded-none md:rounded-3xl w-full max-w-xl shadow-2xl relative border border-gray-100 h-[100dvh] md:h-auto md:max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-bold text-gray-900 tracking-tight">{bearbeiten ? 'İlanı Düzenle' : 'Hemen İlan Verin'}</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  // ── Bausteine ──
+  const lab = (text: string, pflicht: boolean) => (
+    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">isteğe bağlı</span>}</span>
+  )
+  const cls = (k: string, breit = false) => `iv-f${breit ? '' : ' w'}${bad.has(k) ? ' bad' : ''}`
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} noValidate className="p-6 overflow-y-auto space-y-4 flex-grow scrollbar-hide">
-          {/* Photos */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className={labelCls + ' mb-0'}>
-                Fotoğraf <span className="text-red-500">*</span>
-              </label>
-              <span className="text-xs text-gray-400">{bilder.length}/{FOTO_MAX}</span>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept="image/jpeg,image/jpg,image/png,image/webp"
-              className="hidden"
-              onChange={handleFiles}
-            />
-            <div className="grid grid-cols-4 gap-2">
-              {bilder.length < FOTO_MAX && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="aspect-square border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center gap-1 hover:border-primary hover:bg-red-50 transition-colors"
-                >
-                  <span className="text-2xl">📷</span>
-                  <span className="text-[10px] text-gray-500">Ekle</span>
+  const feld = (t: OzellikTanim) => {
+    const wert = ozellikDeger[String(t.id)] || ''
+    const k = 'oz' + t.id
+    if (t.serbest) return (
+      <div key={t.id} className={cls(k)} data-f={k}>
+        {lab(t.etiket, t.zorunlu)}
+        <Combobox value={wert} onChange={(v) => ozellikSetzen(t.id, v)} secenekler={t.secenekler}
+          placeholder="Seçin veya yazın" className="iv-cb" ariaLabel={t.etiket} />
+      </div>
+    )
+    if (t.tip === 'secim' && t.secenekler.length > 12) return (
+      <div key={t.id} className={cls(k)} data-f={k}>
+        {lab(t.etiket, t.zorunlu)}
+        <Rad werte={t.secenekler} wert={wert} start={Math.min(5, t.secenekler.length - 1)} label={t.etiket} onChange={(v) => ozellikSetzen(t.id, v)} />
+      </div>
+    )
+    if (t.tip === 'secim') return (
+      <div key={t.id} className={cls(k, t.secenekler.length > 3 || t.secenekler.some((o) => o.length > 12))} data-f={k}>
+        {lab(t.etiket, t.zorunlu)}
+        <div className="iv-chs" role="radiogroup" aria-label={t.etiket}>
+          {t.secenekler.map((o) => (
+            <button key={o} type="button" role="radio" aria-checked={wert === o} className={`iv-ch${wert === o ? ' on' : ''}`}
+              onClick={() => ozellikSetzen(t.id, wert === o && !t.zorunlu ? '' : o)}>{o}</button>
+          ))}
+        </div>
+      </div>
+    )
+    if (t.tip === 'sayi' && t.alan_adi === 'yil') {
+      const buYil = new Date().getFullYear()
+      const jahre = Array.from({ length: buYil + 1 - 1960 }, (_, i) => String(buYil + 1 - i))
+      return (
+        <div key={t.id} className={cls(k)} data-f={k}>
+          {lab(t.etiket, t.zorunlu)}
+          <Rad werte={jahre} wert={wert} start={7} label={t.etiket} onChange={(v) => ozellikSetzen(t.id, v)} />
+        </div>
+      )
+    }
+    if (t.tip === 'sayi') {
+      const u = einheit(t.alan_adi, satisBirimi)
+      return (
+        <div key={t.id} className={cls(k)} data-f={k}>
+          <label htmlFor={`iv_${t.id}`}>{lab(t.etiket, t.zorunlu)}</label>
+          <div className="iv-inp">
+            <input id={`iv_${t.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
+              value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(t.id, nurZiffern(e.target.value).slice(0, 9))} />
+            {u && <u>{u}</u>}
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div key={t.id} className={cls(k)} data-f={k}>
+        <label htmlFor={`iv_${t.id}`}>{lab(t.etiket, t.zorunlu)}</label>
+        <div className="iv-inp">
+          <input id={`iv_${t.id}`} autoComplete="off" maxLength={120} value={wert}
+            placeholder={t.alan_adi === 'uretim_yeri' ? 'İl / ilçe, ör. Denizli' : t.alan_adi === 'model' ? 'ör. Clio 1.0 TCe' : ''}
+            onChange={(e) => ozellikSetzen(t.id, e.target.value)} />
+        </div>
+      </div>
+    )
+  }
+
+  const pfadBox = haupt && (
+    <div className="iv-path">
+      <KatIcon icon={haupt.icon} />
+      <b>{pfad.join(' › ')}{haupt.yeni && <> <YeniEtiket /></>}</b>
+      <button type="button" onClick={() => { setBlick(haupt.id); geheZu(0) }}>Değiştir</button>
+    </div>
+  )
+
+  // ── Live-Önizleme ──
+  const vorschauKarte = () => {
+    const tags = tanimlar
+      .filter((t) => (t.tip === 'secim' || t.tip === 'sayi') && !PREIS_ALANLAR.has(t.alan_adi) && t.alan_adi !== 'ilan_tipi' && ozellikDeger[String(t.id)])
+      .map((t) => {
+        const v = ozellikDeger[String(t.id)]
+        const u = t.tip === 'sayi' && t.alan_adi !== 'yil' ? einheit(t.alan_adi, satisBirimi) : ''
+        return t.tip === 'sayi' && t.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : v
+      })
+    if (durumNoetig && condition) tags.unshift(DURUM_ETIKET[condition] || '')
+    const rozet = ilanTipi || (maske === 'kira' ? 'Kiralık' : '')
+    return (
+      <div className="iv-pv">
+        <div className="im">
+          {bilder[0] ? <img src={quelle(bilder[0])} alt="" /> : <i className={`ti ${haupt?.icon?.startsWith('ti-') ? haupt.icon : 'ti-photo'}`} aria-hidden="true" />}
+          {rozet && <span className="tip">{rozet}</span>}
+        </div>
+        <div className="bd">
+          <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : 'Fiyat'} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
+          <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>İlan başlığı</span>}</div>
+          <div className="lo">{[district, city].filter(Boolean).join(', ') || 'Konum'} · {haupt?.label || 'Kategori'}{pazarlik && maske !== 'kira' ? ' · Pazarlık payı var' : ''}</div>
+          {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((t) => <span key={t}>{t}</span>)}</div>}
+        </div>
+      </div>
+    )
+  }
+
+  // ── Schritte ──
+  const sKategori = () => {
+    const offen = kategoriler.find((k) => k.id === blick)
+    return (
+      <div className="iv-box">
+        <h2>Ne satıyorsun?<small>Ana kategoriyi seç, sonra alt kategoriye dokun ya da aşağıdan ara.</small></h2>
+        <div className="iv-ks" data-f="kat">
+          <i className="ti ti-search" aria-hidden="true" />
+          <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Kategori ara: ör. daire, gulet, iPhone" autoComplete="off" aria-label="Kategori ara" />
+        </div>
+        {suche.trim().length > 1 ? (
+          treffer.length ? (
+            <div className="iv-khit">
+              {treffer.map((x) => (
+                <button key={x.slug} type="button" onClick={() => waehle(x.h, x.slug, x.titel)}>
+                  <KatIcon icon={x.h.icon} /><span><b>{x.titel}</b><small>{x.pfad}</small></span>
                 </button>
-              )}
-              {bilder.map((b, idx) => (
-                <div key={b.art === 'bestand' ? b.url : b.vorschau} className="aspect-square relative rounded-xl overflow-hidden border border-gray-200 group">
-                  <img src={quelle(b)} alt="" className="w-full h-full object-cover" />
-                  {/* 28px statt 20px: auf einer 79px-Kachel am Telefon war das
-                      alte Mass unter dem Mindestwert fuer Fingerbedienung. */}
-                  <button
-                    type="button"
-                    onClick={() => removeImage(idx)}
-                    aria-label="Fotoğrafı kaldır"
-                    className="absolute top-1 right-1 w-7 h-7 bg-black/60 text-white rounded-full text-sm flex items-center justify-center hover:bg-red-500"
-                  >
-                    ×
-                  </button>
-                  {/* Reihenfolge — das erste Bild ist das Titelbild */}
-                  <div className="absolute inset-x-1 bottom-1 flex items-center gap-1">
-                    {idx === 0 ? (
-                      <span className="bg-primary text-white text-[9px] px-1.5 py-0.5 rounded">Kapak</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => verschiebe(idx, -1)}
-                        aria-label="Öne al"
-                        className="w-7 h-7 bg-black/60 text-white rounded-full text-sm leading-none flex items-center justify-center hover:bg-primary"
-                      >
-                        ‹
-                      </button>
-                    )}
-                    {idx < bilder.length - 1 && (
-                      <button
-                        type="button"
-                        onClick={() => verschiebe(idx, 1)}
-                        aria-label="Geri al"
-                        className="w-7 h-7 bg-black/60 text-white rounded-full text-sm leading-none flex items-center justify-center hover:bg-primary ml-auto"
-                      >
-                        ›
-                      </button>
-                    )}
-                  </div>
+              ))}
+            </div>
+          ) : <p className="iv-note">“{suche.trim()}” için kategori bulunamadı.</p>
+        ) : !offen ? (
+          <div className="iv-kt">
+            {kategoriler.map((c) => (
+              <button key={c.id} type="button" onClick={() => (c.gruppen.length ? setBlick(c.id) : waehle(c, c.id, c.label))}>
+                <KatIcon icon={c.icon} />{c.label}{c.yeni && <YeniEtiket />}
+              </button>
+            ))}
+            {!kategoriler.length && <p className="iv-note" style={{ gridColumn: '1/-1' }}>Kategoriler yükleniyor…</p>}
+          </div>
+        ) : (
+          <>
+            <button type="button" className="iv-kback" onClick={() => setBlick('')}>‹ Tüm kategoriler</button>
+            <div className="iv-path" style={{ marginBottom: 10 }}><KatIcon icon={offen.icon} /><b>{offen.label}{offen.yeni && <> <YeniEtiket /></>}</b></div>
+            <div className="iv-kgl">
+              {offen.gruppen.map((g, n) => (
+                <div key={g.id} className="iv-kgi" style={{ animationDelay: `${n * 30}ms` }}>
+                  <button type="button" onClick={() => waehle(offen, g.id, g.label)}>{g.label}<span>{g.sub.length ? 'Tümü →' : 'Seç →'}</span></button>
+                  {g.sub.length > 0 && (
+                    <div className="iv-subs">
+                      {g.sub.map((s) => <button key={s.id} type="button" onClick={() => waehle(offen, s.id, s.label)}>{s.label}</button>)}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-gray-400 mt-2">En az 1, en fazla {FOTO_MAX} fotoğraf. JPG, PNG, WebP. Maks 10MB/fotoğraf. İlk fotoğraf kapak olur, oklarla sıralayın.</p>
-            {!bearbeiten && (
-              <input
-                type="text"
-                placeholder="Veya görsel URL'si yapıştırın (opsiyonel)..."
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                className={inputCls + ' mt-2'}
-              />
-            )}
-            {errors.foto && <span className="text-red-500 text-xs mt-1 block">{errors.foto}</span>}
-          </div>
+          </>
+        )}
+      </div>
+    )
+  }
 
-          {/* Video — optional, genau eines je Inserat */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className={labelCls + ' mb-0'}>Video <span className="text-gray-400 normal-case font-semibold">(opsiyonel)</span></label>
-              <span className="text-xs text-gray-400">{video ? '1/1' : '0/1'}</span>
+  const sBilgiler = () => {
+    const raeder = bilgiFelder.filter((t) => (t.tip === 'secim' && !t.serbest && t.secenekler.length > 12) || (t.tip === 'sayi' && t.alan_adi === 'yil'))
+    const titel = maske === 'emlak' ? (hauptId === 'emlak' && /arsa/i.test(slug) ? 'Arsa bilgileri' : 'Emlak bilgileri')
+      : maske === 'kira' ? 'Kiralama bilgileri' : maske === 'fab' ? 'Fabrika satışı bilgileri' : 'Ürün bilgileri'
+    return (
+      <>
+        <div className="iv-box">
+          {pfadBox}
+          <h2 style={{ marginTop: 16 }}>{titel}{haupt?.yeni && <YeniEtiket />}
+            <small><span style={{ color: 'var(--red)' }}>*</span> zorunlu alan. Seçenekler dokunarak{raeder.length ? `, ${raeder.map((t) => kleinTr(t.etiket)).join(' ve ')} kaydırarak` : ''} seçilir.</small>
+          </h2>
+          <div className="iv-fg">
+            {durumNoetig && (
+              <div className={cls('durum', true)} data-f="durum">
+                {lab('Durum', true)}
+                <div className="iv-chs" role="radiogroup" aria-label="Durum">
+                  {DURUM_SECENEKLERI.map((d) => (
+                    <button key={d.kod} type="button" role="radio" aria-checked={condition === d.kod} title={d.aciklama}
+                      className={`iv-ch${condition === d.kod ? ' on' : ''}`} onClick={() => { setCondition(d.kod); badWeg('durum') }}>{d.etiket}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {bilgiFelder.map(feld)}
+            {maske === 'kira' && (
+              <div className="iv-f">
+                {lab('Müsaitlik takvimi', false)}
+                <div className="iv-soon"><i className="ti ti-calendar-off" aria-hidden="true" />Takvim yakında: dolu günleri işaretleyebileceksin. Şimdilik müsaitliği açıklamada belirt.</div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="iv-box">
+          <h2>İlan metni ve konum</h2>
+          <div className="iv-fg">
+            <div className={cls('baslik', true)} data-f="baslik">
+              <label htmlFor="iv_baslik">{lab('İlan başlığı', true)}</label>
+              <div className="iv-inp"><input id="iv_baslik" maxLength={BASLIK_MAX} value={title} autoComplete="off"
+                placeholder={maske === 'emlak' ? 'ör. Satılık 3+1 daire, deniz manzaralı' : 'ör. Tertemiz iPhone 15 Pro, 256 GB'}
+                onChange={(e) => { setTitle(e.target.value); badWeg('baslik') }} /></div>
+              <div className="iv-cnt">{title.length} / {BASLIK_MAX}</div>
             </div>
-            <input
-              ref={videoRef}
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              className="hidden"
-              onChange={handleVideo}
-            />
-            {videoVorschau ? (
-              <div className="relative rounded-xl overflow-hidden border border-gray-200 bg-black">
-                <video src={videoVorschau} controls playsInline className="w-full max-h-56 object-contain" />
-                <button
-                  type="button"
-                  onClick={removeVideo}
-                  aria-label="Videoyu kaldır"
-                  className="absolute top-1 right-1 w-8 h-8 bg-black/60 text-white rounded-full text-base flex items-center justify-center hover:bg-red-500"
-                >
-                  ×
+            <div className={cls('aciklama', true)} data-f="aciklama">
+              <div className="iv-lbrow">
+                <label htmlFor="iv_aciklama">{lab('Açıklama', true)}</label>
+                <button type="button" className="iv-mini" onClick={kiOner} disabled={kiLaeuft}>
+                  <i className="ti ti-sparkles" aria-hidden="true" />{kiLaeuft ? 'Hazırlanıyor…' : 'KI ile açıklama öner'}
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => videoRef.current?.click()}
-                className="w-full border-2 border-dashed border-gray-300 rounded-xl py-5 flex flex-col items-center justify-center gap-1 hover:border-primary hover:bg-red-50 transition-colors"
-              >
-                <span className="text-2xl">🎬</span>
-                <span className="text-[11px] text-gray-500">Video ekle</span>
-              </button>
-            )}
-            <p className="text-[11px] text-gray-400 mt-2">1 video, en fazla 60 saniye ve 100MB. MP4, WebM veya MOV. Her video otomatik olarak küçültülür.</p>
-            {videoHinweis && (
-              <p className="text-[11px] text-secondary mt-1 flex items-start gap-1">
-                <i className="ti ti-info-circle" style={{ fontSize: 13, marginTop: 1 }} />
-                {videoHinweis}
-              </p>
-            )}
-            {errors.video && <span className="text-red-500 text-xs mt-1 block">{errors.video}</span>}
-          </div>
-
-          {/* Title */}
-          <div>
-            <label className={labelCls}>İlan Başlığı</label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Örn: Tertemiz Çiziksiz iPhone 15 Pro"
-              className={inputCls}
-            />
-            {errors.title && <span className="text-red-500 text-xs mt-1 block">{errors.title}</span>}
-          </div>
-
-          {/* Category */}
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <label className={labelCls}>Kategori</label>
-              <div className="relative">
-                <select
-                  value={categoryId}
-                  onChange={(e) => { setCategoryId(e.target.value); setSubCategoryId('') }}
-                  className={selectCls}
-                >
-                  <option value="">Kategori seçin</option>
-                  {ALL_CATEGORIES.map((c) => (
-                    <option key={c.id} value={c.id}>{mitAnzahl(c.label, c.adet)}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
-              </div>
-              {errors.kategori && <span className="text-red-500 text-xs mt-1 block">{errors.kategori}</span>}
-            </div>
-            {selectedCat?.sub && selectedCat.sub.length > 0 && (
-              <div>
-                <label className={labelCls}>Alt Kategori</label>
-                <div className="relative">
-                  <select
-                    value={subCategoryId}
-                    onChange={(e) => setSubCategoryId(e.target.value)}
-                    className={selectCls}
-                  >
-                    <option value="">Alt kategori seçin</option>
-                    {selectedCat.sub.map((s) => (
-                      <option key={s.id} value={s.id}>{mitAnzahl(s.label, s.adet)}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
+              {kiOneri && (
+                <div className="iv-ki">
+                  {kiOneri}
+                  <div>
+                    <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setDescription(kiOneri.slice(0, ACIKLAMA_MAX)); setKiOneri(null); badWeg('aciklama') }}>Kullan</button>
+                    <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setKiOneri(null)}>Kapat</button>
+                  </div>
+                  <small style={{ display: 'block', marginTop: 6, color: 'var(--mute)' }}>Öneriyi kontrol et; telefon, IBAN veya WhatsApp bilgisi ekleme.</small>
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Kategorie-Merkmale — dynamisch je Kategorie (Auftragssammlung M).
-              Marke als Combobox (Liste + freie Eingabe), Auswahlfelder als
-              Select, Zahlen numerisch. */}
-          {tanimlar.length > 0 && (
-            <div className="grid grid-cols-2 gap-4">
-              {tanimlar.map((t) => {
-                const wert = ozellikDeger[String(t.id)] || ''
-                const etikett = (
-                  <label className={labelCls}>
-                    {t.etiket}{t.zorunlu && <span className="text-red-500"> *</span>}
-                  </label>
-                )
-                if (t.serbest) return (
-                  <div key={t.id} className={t.alan_adi === 'marka' ? 'col-span-2 sm:col-span-1' : ''}>
-                    {etikett}
-                    <Combobox value={wert} onChange={(v) => ozellikSetzen(t.id, v)} secenekler={t.secenekler}
-                      placeholder="Seçin veya yazın" className={inputCls} ariaLabel={t.etiket} />
-                  </div>
-                )
-                if (t.tip === 'secim') return (
-                  <div key={t.id}>
-                    {etikett}
-                    <div className="relative">
-                      <select value={wert} onChange={(e) => ozellikSetzen(t.id, e.target.value)} className={selectCls} aria-label={t.etiket}>
-                        <option value="">Seçin</option>
-                        {t.secenekler.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
-                    </div>
-                  </div>
-                )
-                return (
-                  <div key={t.id}>
-                    {etikett}
-                    <input
-                      type="text"
-                      inputMode={t.tip === 'sayi' ? 'numeric' : undefined}
-                      value={wert}
-                      maxLength={t.tip === 'sayi' ? 9 : 120}
-                      onChange={(e) => ozellikSetzen(t.id, t.tip === 'sayi' ? e.target.value.replace(/\D/g, '') : e.target.value)}
-                      placeholder={t.alan_adi === 'yil' ? 'Örn: 2019' : t.alan_adi === 'km' ? 'Örn: 85000' : ''}
-                      className={inputCls}
-                      aria-label={t.etiket}
-                    />
-                  </div>
-                )
-              })}
-              {errors.ozellik && <span className="col-span-2 text-red-500 text-xs -mt-2 block">{errors.ozellik}</span>}
-            </div>
-          )}
-
-          {/* Price & Condition */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelCls}>Fiyat (₺)</label>
-              <input
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="Örn: 45000"
-                className={inputCls}
-              />
-              {errors.price && <span className="text-red-500 text-xs mt-1 block">{errors.price}</span>}
-            </div>
-            <div>
-              <label className={labelCls}>Durum</label>
-              <div className="relative">
-                <select
-                  value={condition}
-                  onChange={(e) => { setCondition(e.target.value); setErrors((p) => { const { durum, ...rest } = p; return rest }) }}
-                  className={selectCls}
-                  aria-label="Durum"
-                >
-                  <option value="">Durum seçin</option>
-                  {DURUM_SECENEKLERI.map((d) => <option key={d.kod} value={d.kod}>{d.etiket}</option>)}
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
-              </div>
-              {condition && (
-                <span className="text-[11px] text-gray-400 mt-1 block">
-                  {DURUM_SECENEKLERI.find((d) => d.kod === condition)?.aciklama}
-                </span>
               )}
-              {errors.durum && <span className="text-red-500 text-xs mt-1 block">{errors.durum}</span>}
+              <div className="iv-inp"><textarea id="iv_aciklama" maxLength={ACIKLAMA_MAX} value={description}
+                placeholder="Ürünü, durumunu ve önemli detayları anlat."
+                onChange={(e) => { setDescription(e.target.value); badWeg('aciklama') }} /></div>
+              <div className="iv-cnt">{description.length} / {ACIKLAMA_MAX}{description.trim().length > 0 && description.trim().length < 10 ? ' · en az 10 karakter' : ''}</div>
+              {errors.description && <div className="iv-err">{errors.description}</div>}
             </div>
-          </div>
-
-          {/* City & District */}
-          <div className="flex items-center justify-between mb-1.5">
-            <label className={labelCls + ' mb-0'}>Konum</label>
-            <button
-              type="button"
-              onClick={konumuKullan}
-              disabled={konumLaeuft}
-              className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-primary border border-gray-200 hover:border-primary rounded-lg px-2.5 py-1 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <i className="ti ti-current-location" style={{ fontSize: 14 }} />
-              {konumLaeuft ? 'Alınıyor…' : 'Konumu Kullan'}
-            </button>
-          </div>
-          {errors.konum && <span className="text-secondary text-xs mb-2 block">{errors.konum}</span>}
-          {/* Combobox statt <select>: ein gespeicherter Bezirk, den die Liste
-              nicht kennt, bleibt als freier Text erhalten statt zu verschwinden. */}
-          <div className="grid grid-cols-2 gap-4">
-            <IlIlceAlanlari
-              il={city}
-              ilce={district}
-              onIl={setCity}
-              onIlce={setDistrict}
-              inputCls={inputCls}
-              labelCls={labelCls}
-              ilLabel="Şehir"
-              ilHata={errors.sehir}
-            />
-          </div>
-
-          {/* Description */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className={labelCls + ' mb-0'}>Açıklama</label>
-              <button
-                type="button"
-                onClick={kiOner}
-                disabled={kiLaeuft}
-                className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-primary border border-gray-200 hover:border-primary rounded-lg px-2.5 py-1 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {kiLaeuft ? 'Hazırlanıyor…' : 'KI ile açıklama öner'}
-              </button>
-            </div>
-            {kiOneri && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-2">
-                <p className="text-xs text-gray-700 whitespace-pre-line">{kiOneri}</p>
-                <div className="flex gap-2 mt-2">
-                  <button type="button" onClick={() => { setDescription(kiOneri); setKiOneri(null) }}
-                    className="bg-primary text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Kullan</button>
-                  <button type="button" onClick={() => setKiOneri(null)}
-                    className="bg-gray-100 text-gray-800 text-xs font-semibold px-3 py-1.5 rounded-lg">Kapat</button>
-                </div>
-                <p className="text-[10px] text-gray-400 mt-1.5">Öneriyi kontrol edin; telefon, IBAN veya WhatsApp bilgisi eklemeyin.</p>
+            <div className="iv-f">
+              <div className="iv-lbrow">
+                <span className="iv-lb">Konum</span>
+                <button type="button" className="iv-mini" onClick={konumuKullan} disabled={konumLaeuft}>
+                  <i className="ti ti-current-location" aria-hidden="true" />{konumLaeuft ? 'Alınıyor…' : 'Konumu kullan'}
+                </button>
               </div>
-            )}
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ürünün teknik özellikleri, kullanım ömrü, çizik veya deformasyon durumları hakkında detaylı bilgi verin..."
-              className={`${inputCls} resize-none`}
-            />
-            {errors.description && <span className="text-red-500 text-xs mt-1 block">{errors.description}</span>}
-          </div>
-
-          {errors.speichern && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-600">
-              {errors.speichern}
+              {errors.konum && <div className="iv-hint">{errors.konum}</div>}
             </div>
-          )}
-
-          {/* Buttons */}
-          <div className="pt-4 flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-1/2 bg-gray-100 hover:bg-gray-200 text-gray-800 py-3 rounded-xl font-bold text-sm transition-all text-center cursor-pointer"
-            >
-              Vazgeç
-            </button>
-            <button
-              type="submit"
-              disabled={speichert}
-              className="w-1/2 bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm transition-all shadow-md hover:shadow-lg active:scale-95 text-center cursor-pointer disabled:opacity-50"
-            >
-              {bearbeiten ? (speichert ? 'Kaydediliyor…' : 'Değişiklikleri Kaydet') : 'İlanı Yayınla'}
-            </button>
+            <div className={`iv-f${bad.has('il') ? ' bad' : ''}`} data-f="il" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12 }}>
+              <IlIlceAlanlari il={city} ilce={district} onIl={(v) => { setCity(v); badWeg('il') }} onIlce={setDistrict}
+                inputCls="iv-cb" labelCls="iv-lb" ilLabel="İl *" ilceLabel="İlçe" />
+            </div>
           </div>
+        </div>
+      </>
+    )
+  }
 
-          {/* Loeschen steht bewusst abgesetzt unter den Hauptknoepfen und in
-              der Umriss-Form der uebrigen Warnknoepfe (vgl. Details.tsx),
-              damit es nicht neben "Speichern" wie eine gleichwertige Wahl wirkt. */}
-          {bearbeiten && onDelete && (
-            <button
-              type="button"
-              onClick={() => setLoeschFrage(true)}
-              className="w-full mt-1 flex items-center justify-center gap-2 border border-red-200 bg-white text-red-500 hover:text-red-700 hover:border-red-400 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer"
-            >
-              <i className="ti ti-trash" style={{ fontSize: 16 }} /> İlanı Sil
-            </button>
-          )}
-        </form>
+  const sFotos = () => (
+    <div className="iv-box">
+      <h2>Fotoğraflar<span style={{ color: 'var(--red)' }}>*</span>
+        <small>En az 1, en fazla {FOTO_MAX} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.</small></h2>
+      <input ref={fileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={handleFiles} />
+      <div className="iv-ph" data-f="foto">
+        {bilder.map((b, i) => (
+          <div key={b.art === 'bestand' ? b.url : b.vorschau}>
+            <img src={quelle(b)} alt={`Fotoğraf ${i + 1}`} />
+            {i === 0 ? <span className="cv">Kapak</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>Kapak yap</button>}
+            <button type="button" className="rm" onClick={() => removeImage(i)} aria-label="Fotoğrafı kaldır">×</button>
+          </div>
+        ))}
+        {bilder.length < FOTO_MAX && (
+          <button type="button" className="add" onClick={() => fileRef.current?.click()}>
+            <i className="ti ti-camera-plus" aria-hidden="true" />Fotoğraf ekle
+            <small style={{ fontWeight: 600, color: 'var(--mute)' }}>{bilder.length} / {FOTO_MAX}</small>
+          </button>
+        )}
       </div>
+      {bad.has('foto') && <div className="iv-err">En az bir fotoğraf ekle.</div>}
+      {errors.foto && <div className="iv-err">{errors.foto}</div>}
 
+      <div className="iv-vid">
+        <div className="iv-lbrow"><span className="iv-lb">Video<span className="iv-opt">isteğe bağlı</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
+        <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={handleVideo} />
+        {videoVorschau ? (
+          <div style={{ position: 'relative' }}>
+            <video src={videoVorschau} controls playsInline />
+            <button type="button" onClick={removeVideo} aria-label="Videoyu kaldır"
+              style={{ position: 'absolute', right: 6, top: 6, width: 32, height: 32, borderRadius: '50%', background: 'rgba(15,17,23,.66)', color: '#fff' }}>×</button>
+          </div>
+        ) : (
+          <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />Video ekle</button>
+        )}
+        <div className="iv-hint">1 video, en fazla 60 saniye ve 100MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).</div>
+        {errors.video && <div className="iv-err">{errors.video}</div>}
+      </div>
+      <p className="iv-note">İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.{maske === 'emlak' ? ' Emlakta her odadan bir fotoğraf iyi olur.' : ''}</p>
+    </div>
+  )
+
+  const sFiyat = () => (
+    <div className="iv-box">
+      {pfadBox}
+      <h2 style={{ marginTop: 16 }}>Fiyat</h2>
+      <div className="iv-fg">
+        {/* Kiralama: Einheit zuerst, damit das Preisfeld die richtige Beschriftung trägt */}
+        {preisFelder.filter((t) => t.alan_adi === 'fiyat_birimi').map(feld)}
+        <div className={`iv-f iv-big${bad.has('fiyat') ? ' bad' : ''}`} data-f="fiyat">
+          <label htmlFor="iv_fiyat">{lab(preisInfo.label, true)}</label>
+          <div className="iv-inp">
+            <input id="iv_fiyat" inputMode="numeric" autoComplete="off" placeholder="0" maxLength={14}
+              value={fmtZahl(price)} onChange={(e) => { setPrice(nurZiffern(e.target.value).slice(0, 11)); badWeg('fiyat') }} />
+            <u>{preisInfo.u}</u>
+          </div>
+          {maske === 'kira' && <div className="iv-hint">Farklı süreler için fiyatları açıklamada belirtebilirsin.</div>}
+        </div>
+        {preisFelder.filter((t) => t.alan_adi !== 'fiyat_birimi').map(feld)}
+      </div>
+      {maske !== 'kira' && (
+        <div className="iv-f" style={{ marginTop: 18 }}>
+          {lab('Fiyat türü', true)}
+          <div className={`iv-seg${pazarlik ? ' r' : ''}`} role="radiogroup" aria-label="Fiyat türü">
+            <button type="button" role="radio" aria-checked={!pazarlik} onClick={() => setPazarlik(false)}>Sabit fiyat</button>
+            <button type="button" role="radio" aria-checked={pazarlik} onClick={() => setPazarlik(true)}>Pazarlık payı var</button>
+          </div>
+          <div className="iv-pnote">{pazarlik ? 'Alıcılar teklif verebilir, fiyatta kendi aranızda anlaşırsınız.' : 'Alıcılar ilan fiyatını görür.'}</div>
+        </div>
+      )}
+      <p className="iv-note">Kap Beni satışa taraf değildir: ödemeyi ve teslimatı alıcıyla kendi aranızda belirlersiniz.</p>
+    </div>
+  )
+
+  const buYil = new Date().getFullYear()
+  const sYayinla = () => (
+    <>
+      <div className="iv-box">
+        <h2>Kimlik ve yayın</h2>
+        <div className="iv-tcb">
+          <i className="ti ti-id" aria-hidden="true" />
+          <div>
+            <b>T.C. kimlik numarası</b>
+            <p>Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır{(user as any)?.hesap_tipi === 'kurumsal' ? ' (kurumsal hesaplarda yetkili kişinin)' : ''}. Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.</p>
+          </div>
+        </div>
+        {tcKayitli ? (
+          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />T.C. kimlik no hesabında kayıtlı{tcMaske ? `: ${tcMaske}` : ''}</div>
+        ) : bearbeiten ? null : (
+          <div className="iv-fg">
+            <div className={cls('tc')} data-f="tc">
+              <label htmlFor="iv_tc">{lab('T.C. kimlik no', true)}</label>
+              <div className="iv-inp"><input id="iv_tc" inputMode="numeric" maxLength={11} autoComplete="off" placeholder="11 haneli numara"
+                value={tc} onChange={(e) => { setTc(nurZiffern(e.target.value).slice(0, 11)); badWeg('tc') }} /></div>
+              {tc.length === 11 && !tcOk(tc) && <div className="iv-err">Numara geçerli değil.</div>}
+            </div>
+            <div className={cls('dogum')} data-f="dogum">
+              <label htmlFor="iv_dy">{lab('Doğum yılı', true)}</label>
+              <div className="iv-inp">
+                <select id="iv_dy" value={dogumYili} onChange={(e) => { setDogumYili(e.target.value); badWeg('dogum') }}>
+                  <option value="">Seçin</option>
+                  {Array.from({ length: buYil - 18 - 1920 + 1 }, (_, i) => String(buYil - 18 - i)).map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="iv-f"><div className="iv-hint">Bir kez kaydedilir; sonraki ilanlarda bu adım atlanır.</div></div>
+          </div>
+        )}
+        {!bearbeiten && (
+          <label className={`iv-chk${bad.has('kural') ? ' bad' : ''}`} data-f="kural">
+            <input type="checkbox" checked={kural} onChange={(e) => { setKural(e.target.checked); badWeg('kural') }} />
+            <span>
+              <a href="/#/ilan-verme-kurallari" target="_blank" rel="noopener noreferrer">İlan verme kurallarını</a>,{' '}
+              <a href="/#/yasakli-urunler" target="_blank" rel="noopener noreferrer">yasaklı ürünler listesini</a> ve{' '}
+              <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">kullanım koşullarını</a> okudum, kabul ediyorum.
+              <span className="iv-req">*</span>
+            </span>
+          </label>
+        )}
+        <p className="iv-note">Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.</p>
+        {errors.speichern && <div className="iv-alert" role="alert">{errors.speichern}</div>}
+        {bearbeiten && onDelete && (
+          <button type="button" className="iv-del" onClick={() => setLoeschFrage(true)}><i className="ti ti-trash" aria-hidden="true" />İlanı sil</button>
+        )}
+      </div>
+      <div className="iv-box">
+        <h3 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 10px' }}>Önizleme</h3>
+        <div style={{ maxWidth: 360 }}>{vorschauKarte()}</div>
+      </div>
+    </>
+  )
+
+  const sFertig = () => (
+    <div className="iv-box iv-done">
+      <div className="ok"><i className="ti ti-check" aria-hidden="true" /></div>
+      <h2>{fertig?.aktif ? 'İlanın yayında!' : 'İlanın kaydedildi'}</h2>
+      <p>{fertig?.aktif
+        ? 'Alıcılar sana mesaj yazabilir veya teklif verebilir. İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.'
+        : 'İlanın kısa süre içinde yayına girecek. Durumunu “Hesabım › İlanlarım” bölümünden görebilirsin.'}</p>
+      <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
+      <div className="row">
+        {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>İlanı gör</button>}
+        <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>+ Yeni ilan ver</button>
+        <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>Kapat</button>
+      </div>
+    </div>
+  )
+
+  const seitenPanel = () => {
+    if (fertig) return null
+    if (schritt === 0) return (
+      <div className="iv-box" style={{ margin: 0 }}>
+        <h2 style={{ fontSize: 16 }}>Nasıl çalışır?</h2>
+        <p className="iv-note">1. Kategoriyi seç · 2. Bilgileri doldur · 3. Fotoğraf ekle · 4. Fiyatı belirle · 5. T.C. kimlik no ile yayınla.</p>
+      </div>
+    )
+    if (schritt === 4) return null
+    return <><h3>Önizleme</h3>{vorschauKarte()}<p className="iv-note">Alıcılar ilanını böyle görür.</p></>
+  }
+
+  return (
+    <>
+      <div className="iv-top">
+        <div className="kb-wrap">
+          <b>{bearbeiten ? 'İlanı düzenle' : 'İlan ver'}</b>
+          <button type="button" className="iv-x" onClick={schliessen} aria-label="Kapat"><i className="ti ti-x" aria-hidden="true" /></button>
+        </div>
+      </div>
+      <div className="kb-wrap">
+        <div className="iv" ref={kutu}>
+          <div style={{ minWidth: 0 }}>
+            {fertig ? sFertig() : (
+              <>
+                <div className="iv-h">
+                  <span className="kb-eyebrow">{bearbeiten ? 'İlanı düzenle' : 'İlan ver'}</span>
+                  <h1>{bearbeiten ? 'İlanını güncelle' : 'Birkaç adımda ilanını yayınla'}</h1>
+                  <p>Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.</p>
+                </div>
+                <nav className="iv-stp" aria-label="Adımlar">
+                  {SCHRITTE.map((t, i) => {
+                    const frei = bearbeiten ? !!slug : i < schritt
+                    return (
+                      <button key={t} type="button" className={i === schritt ? 'on' : i < schritt ? 'done' : ''}
+                        disabled={!frei || i === schritt} aria-current={i === schritt ? 'step' : undefined}
+                        onClick={() => geheZu(i)}>
+                        <i /><span>{i + 1}. {t}</span>
+                      </button>
+                    )
+                  })}
+                </nav>
+                {schritt === 0 && sKategori()}
+                {schritt === 1 && sBilgiler()}
+                {schritt === 2 && sFotos()}
+                {schritt === 3 && sFiyat()}
+                {schritt === 4 && sYayinla()}
+                <div className="iv-act">
+                  <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt ? 'visible' : 'hidden' }} onClick={() => geheZu(Math.max(0, schritt - 1))}>‹ Geri</button>
+                  <small>{schritt ? `Adım ${schritt + 1} / 5 · ${SCHRITTE[schritt]}` : ''}</small>
+                  {schritt > 0 && (
+                    <button type="button" className="kb-btn kb-btn-red" onClick={weiter} disabled={speichert}>
+                      {schritt < 4 ? 'Devam →' : speichert ? 'Kaydediliyor…' : bearbeiten ? 'Değişiklikleri kaydet' : 'Yayınla'}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <aside className="iv-pvw side" aria-label="Önizleme">{seitenPanel()}</aside>
+        </div>
+      </div>
       <OnayModal
         offen={loeschFrage}
         titel="İlanı sil"
@@ -866,6 +1048,6 @@ export default function SellModal({ onClose: onCloseProp, onAddListing, vorgabe,
         onBestaetigen={handleDelete}
         onAbbrechen={() => setLoeschFrage(false)}
       />
-    </div>
+    </>
   )
 }

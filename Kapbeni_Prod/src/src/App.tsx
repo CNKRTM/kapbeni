@@ -89,7 +89,14 @@ export default function App() {
   const showPackages = ekRoute === 'paketler'
   const setShowPackages = (an: boolean) => { if (an) setEkRoute('paketler'); else zurueck(() => setEkRoute(null)) }
   const { isLoggedIn, user } = useAuth()
-  const openSell = () => (isLoggedIn ? setShowSellModal(true) : setShowAuthModal(true))
+  // Kategorie-Vorwahl fuer die İlan-ver-Maske (Stufe 3): aus einer Kategorieseite geoeffnet = deren Slug.
+  // Manche Aufrufer geben das Klick-Ereignis mit, deshalb nur echte Zeichenketten uebernehmen.
+  const [sellVorwahl, setSellVorwahl] = useState<string | null>(null)
+  const openSell = (k?: unknown) => {
+    if (!isLoggedIn) { setShowAuthModal(true); return }
+    setSellVorwahl(typeof k === 'string' ? k : (activeTab === 'discover' ? selectedCategory : null))
+    setShowSellModal(true)
+  }
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialNav?.sohbetId ?? null)
   // Vorformulierter Chat-Text aus "Hemen Al" — wird einmalig ins Eingabefeld
   // uebernommen und dann geleert. Kein Checkout, keine Zahlung.
@@ -373,7 +380,9 @@ export default function App() {
       form.append('aciklama', listing.description)
       form.append('fiyat', String(listing.price))
       // Zustand kommt als Code aus der Maske (sifir | yeni_gibi | az_kullanilmis | kullanilmis)
-      if (ekstra?.durum) form.append('durum', ekstra.durum)
+      // Leer = Kategorie ohne Zustand (Emlak, Kiralama, Fabrika) -> API speichert NULL
+      form.append('durum', ekstra?.durum || '')
+      form.append('pazarlik', ekstra?.pazarlik ? '1' : '0')
       if (ekstra?.ozellikler) form.append('ozellikler', JSON.stringify(ekstra.ozellikler))
       form.append('sehir', sehir || '')
       form.append('ilce', ilce || '')
@@ -390,12 +399,7 @@ export default function App() {
       }
       if (video) form.append('video', video)
       const sonuc: any = await ilanlarApi.create(form)
-      setShowSellModal(false)
-      // Meldung nach dem tatsaechlichen Ergebnis der KI-Pruefung: vorher stand immer
-      // „yayınlandı“, auch wenn das Inserat in İlan Onayı wartete (E2E-Test v1.33.4).
-      showToast(sonuc?.ilan?.ilan_durum === 'moderasyonda'
-        ? 'İlanınız incelemeye alındı. Onaylandığında yayına girecek.'
-        : 'İlanınız başarıyla yayınlandı!')
+      // Seit Stufe 3 zeigt die Maske selbst den Erfolg („İlanın yayında!“ mit Link) und bleibt offen.
       // Dieselbe Regel wie beim Loeschen: nur navigieren, wenn die aktuelle
       // Ansicht nicht stehenbleiben kann. Die Erstellmaske ist ein Overlay
       // ohne eigene Route — die Ansicht darunter kann IMMER bleiben. Vorher
@@ -406,14 +410,22 @@ export default function App() {
       fetchListings()
       setListenSignal((n) => n + 1)   // Panel "İlanlarım" neu aufbauen
       invalidateKategoriAgac()        // Kategorie-Zaehler sofort aktualisieren
+      return sonuc
     } catch (err: any) {
       if (err.message === 'Unauthorized') {
         setShowSellModal(false)
         setShowAuthModal(true)
-      } else {
-        showToast('İlan verilemedi: ' + (err.message || ''))
       }
+      // Weiterwerfen: die Maske zeigt den Grund im letzten Schritt, Eingaben bleiben erhalten.
+      throw err
     }
+  }
+
+  /** Erfolgsbildschirm der Maske → İlan öffnen (Detail aus der API, damit Fotos/Kategorie stimmen). */
+  const zeigeNeuesIlan = async (uuid: string) => {
+    setShowSellModal(false)
+    try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
+    catch { showToast('İlan yüklenemedi.') }
   }
 
   /**
@@ -439,6 +451,7 @@ export default function App() {
         ilce: d.ilce || '',
         fotograflar: (d.fotograflar || []).map((f: any) => f.url).filter(Boolean),
         videoUrl: d.video_url || null,
+        pazarlik: !!d.pazarlik,
       })
     } catch (err: any) {
       showToast(err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : (err?.message || 'İlan yüklenemedi.'))
@@ -452,6 +465,7 @@ export default function App() {
       form.append('aciklama', a.aciklama)
       form.append('fiyat', String(a.fiyat))
       form.append('durum', a.durum || '')
+      form.append('pazarlik', a.pazarlik ? '1' : '0')
       form.append('ozellikler', JSON.stringify(a.ozellikler || {}))
       form.append('sehir', a.sehir)
       form.append('ilce', a.ilce)
@@ -952,7 +966,8 @@ export default function App() {
       />
 
       {showSellModal && (
-        <SellModal onClose={() => setShowSellModal(false)} onAddListing={submitListing} />
+        <SellModal onClose={() => setShowSellModal(false)} onAddListing={submitListing}
+          kategoriVorwahl={sellVorwahl} onIlanGoster={zeigeNeuesIlan} />
       )}
 
       {/* Dieselbe Maske im Bearbeiten-Modus. Eigene Instanz statt eines

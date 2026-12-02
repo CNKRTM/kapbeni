@@ -4,7 +4,7 @@ const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
 const { query, pool, auditLog } = require('../db/pool');
-const { authMiddleware, kycGerekli } = require('../middleware/auth');
+const { authMiddleware, tcGerekli } = require('../middleware/auth');
 const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
@@ -395,9 +395,13 @@ router.get('/:uuid/benzer', async (req, res) => {
 });
 
 // Yeni ilan — AI moderasyon entegre
-router.post('/', authMiddleware, kycGerekli, ilanUpload, async (req, res) => {
+// UI A Stufe 3: einzige Pruefung vor dem Veroeffentlichen ist die hinterlegte T.C. kimlik no
+// (vorher kycGerekli = Selfie-KYC, sobald KYC_ENABLED gesetzt war).
+router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
   try {
     const { baslik, aciklama, fiyat, durum, kategori_id, sehir, ilce, kargo_var, elden_teslim, kargo_ucreti, foto_url } = req.body;
+    // Pazarlık payı (Spalte ilanlar.pazarlik, Stufe 3): '1'/'true' = ja
+    const pazarlik = ['1', 'true', 'evet'].includes(String(req.body.pazarlik || '').toLowerCase());
     const fotoDateien = (req.files && req.files.fotograflar) || [];
     const videoDatei = ((req.files && req.files.video) || [])[0] || null;
 
@@ -439,11 +443,12 @@ router.post('/', authMiddleware, kycGerekli, ilanUpload, async (req, res) => {
       await db.query('BEGIN');
       ({ rows } = await db.query(
       `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,
-        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-      [req.user.id, kategori_id, baslik, aciklama, fiyat, durum||'kullanilmis', ilan_durum,
+        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+      // durum '' = Kategorie ohne Zustand (Emlak/Kiralama/Fabrika, Stufe 3) -> NULL; fehlt das Feld, bleibt der alte Standard
+      [req.user.id, kategori_id, baslik, aciklama, fiyat, durum === '' ? null : (durum||'kullanilmis'), ilan_durum,
        sehir, ilce, kargo_var!==false, elden_teslim!==false, kargo_ucreti||0,
-       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep]
+       ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik]
       ));
       const ilanNeu = rows[0];
       if (ozellikListe.length) await ozellik.ozellikleriYaz(db, ilanNeu.id, ozellikListe);
@@ -587,6 +592,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     }
     if (b.kategori_id !== undefined && b.kategori_id !== '' && !isNaN(Number(b.kategori_id))) dazu('kategori_id', Number(b.kategori_id));
     dazu('durum', feld(b.durum));
+    // Pazarlık payı nur aendern, wenn mitgeschickt (Stufe 3)
+    if (b.pazarlik !== undefined) dazu('pazarlik', ['1', 'true', 'evet'].includes(String(b.pazarlik).toLowerCase()));
     dazu('sehir', feld(b.sehir));
     // ilce darf ausdruecklich geleert werden, deshalb nicht ueber dazu()
     if (b.ilce !== undefined) { setzen.push(`ilce=$${p++}`); werte.push(b.ilce || null); }
