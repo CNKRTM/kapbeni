@@ -99,6 +99,24 @@ Vorlage: `docs/ui_entwurf/entwurf-a*.html` + `assets/kb.css` im Kap-Beni-Hauptor
   `super`, `favGizle`), `SellModal` (5-Schritt-Maske, auch Bearbeiten), `AuthModal`.
 - Icons wie bisher (Tabler lokal, lucide-react). Login-Animation (`girisEfekt`) seit v1.40.0 entfernt.
 
+### Neue Bausteine ab v1.50 (Stufe E, E-Fix, G) — für alles Neue benutzen
+| Zweck | Name / Pfad (`src/src/…`) |
+|---|---|
+| Jede waagerechte Reihe (Süper, Trend, Benzer, Satıcının diğer ilanları, Chips, Hesabım-Reiter) | `components/kb/KbSlider.tsx` — nur ganze Karten (Breite aus Reihenbreite, `min`, `gap`), Auto-Slide 4,5 s (`auto`, `intervall`), Pause bei Hover/Fokus/Finger/Tab versteckt, kein Auto bei `prefers-reduced-motion`; Pfeile rund rot mit weißem Pfeil nur bei `hover:hover` ab 700 px; Modus `chips` mit Fade-Kante (72 px). Nie eine eigene Scroll-Reihe bauen. |
+| Scrollbereich mit Hinweis (Gezgin Rail/Hauptbereich) | `components/kb/KbScrollHint.tsx` (default `KbScrollHint`: Fade oben/unten + „Daha fazla ↓“, verschwindet nach erstem Scroll), Hook `useScrollHint` |
+| Fenster, die selbst scrollen (AuthModal, SellModal, Teklif, Şikayet, CanliArama, Filter-Sheet, Cookie) | `KbMehrHinweis` aus `KbScrollHint.tsx` (Sticky-Zeile mit 0 px Höhe) |
+| Schließen-Knopf überall | `.kb-x` (roter Punkt `--kb-red`, schwarzes ×, 34 px, Tippziel ≥ 44 px über `::after`), Varianten `.kb-x-sm`, `.kb-x-xs`; Admin `.kp-x`. Zurück-Knöpfe sind `kb-iconbtn`, kein ×. |
+| Schatten | Tokens `--kb-shadow-sm` (Chips, weiße/Ghost-Knöpfe, Felder, innere Blöcke) und `--kb-shadow-md` (= `--sh`, Blöcke/Karten). Keine eigenen Schatten. |
+| Scroll-Sperre bei offenem Fenster | zentral `html:has([aria-modal="true"]){overflow:hidden}` (body-Sperre greift wegen `html{overflow-x:clip}` nicht). Jedes Fenster braucht `role="dialog"` + `aria-modal="true"`. Admin: `.modal-backdrop`. Sheet-Griff nur < 700 px. |
+| Chatbot-/Nach-oben-Knopf | `lib/fabAusweichen.ts` (`useFabAusweichen`), Klassen `.kb-fab` / `.weg`, `data-fest`; Elemente, die frei bleiben müssen, bekommen `.kb-fab-meiden` |
+| Bestätigung von Aktionen | `components/OnayModal.tsx` (kein `alert()`/`confirm()`; Fehler im Fenster bzw. als Hinweis) |
+| Hesabım | `.kb-hs-ilan` (İlan-Karte + Aktionsleiste, Container-Query ≤ 260 px → „…“ aufs Bild), `.kb-hs-navgrid` (Kachelmenü Desktop 2 Spalten / Handy 3), `.kb-hs-mobil` |
+| Sterne | `components/kb/Puan.tsx`: `Yildizlar`, `PuanKisa` (Karte, Preiszeile rechts, nur ab 1 Bewertung), `PuanRoller` (Satıcı/Alıcı getrennt), `puanText`; CSS `.kb-puan`, `.kb-puan-rol` |
+| Rozet / Mitgliedsdatum | `components/kb/GuvenRozeti.tsx` (default; `uyelikTarihi`, `yeniUyeMi` 30 Tage). Stufen: „Kayıtlı satıcı“ grün, „T.C. kimlik doğrulandı“ nur bei echtem Abgleich, „T.C. kimlik girildi“ grau (`.kb-rozet.neutral`). Tooltip `.kb-rozet .tip` (wird beim Einhängen/Resize ins Fenster geschoben), „Yeni üye“ `.kb-yeniuye` |
+| Künye „Satıcı bilgileri“ | `.kb-kunye` (dl/dt/dd) im Satıcı-Profil |
+| Weitere Reihen | `SaticiDigerIlanlar` in `components/BenzerIlanlar.tsx`; Fallback-Titel „Diğer ilanlar“ ohne Kategorie |
+| Sonstiges | `.kb-fspan` (Spanne unter Fiyat-Feldern), `.kb-badge.orn` (Etikett „Örnek“ für `test_verisi`), `.kb-hukuk-not` (Taslak-Hinweis in Rechtstexten), `lib/tcDurum.ts` (T.C.-Statustexte) |
+
 ### Bis v1.36 (überholt)
 Der folgende alte Styleguide (primary `#b61722`, Systemschrift, „keinen Webfont nachladen“) gilt nicht mehr.
 Nur noch als Referenz für Altstellen.
@@ -1789,6 +1807,89 @@ Side-Session-Notes (`stufe-db-bericht.md`, `stufe-1…4-bericht.md`). Neuer Styl
 - Geprüft: 20 Routen ohne und 15 mit Testkonto id=15 (kurzlebiges Token über `tests/_hilfe.tokenFuer`) bei
   375/1280 px; Screenshots `docs/ui_entwurf/staging-shots/stufe{1..4}-*.jpg` (Hauptordner).
 
+### 2026-12-02 — Sammlung Burak, v1.40.3–v1.56.0
+
+GO Burak 02.12.2026 für die Punkte 1–13 der „Sammlung Burak 02.12.2026“ (`docs/ui_entwurf/STAND.md`) plus
+Nachaufträge (Modals/Scrollbalken, Hesabım, Slider, ×, Schatten, Fotos, Bewertungen/Kayıtlı satıcı). Sitzungen
+07/08/09-Kapbeni.com> Agent, Bau-Agenten nacheinander. Berichte und Entscheidungen in den Side-Session-Notes
+(`local_933b45d0…/07-*.md`, `local_09e2c19c…/08-*.md`, `09-*.md`). Nur Staging. Ab D setzt `deploy.sh` den
+Co-Authored-By-Trailer über `DEPLOY_CO_AUTHOR` (v1.43.0, v1.44.0, v1.50.0 ohne Trailer, nicht umgeschrieben).
+
+**v1.40.3** AuthModal-Karte wieder `relative z-10` (lag unter der Unschärfe des Hintergrunds).
+
+**Stufe A — v1.41.0** (Sabit fiyat, Kiralama-Preis, Detail vollständig; keine Migration).
+- `teklifler.js` POST: 400 `{sabit_fiyat:true}` bei `pazarlik=false`/`teklife_acik=false`, 400 bei nicht aktivem İlan,
+  404 bei ungültiger uuid. `ilanlar.js`: `teklife_acik` = `pazarlik`; Kiralama/`kiralik-araclar` immer
+  `pazarlik=false` (`kiralamaMi`); `elden_teslim`/`kargo_var` richtig gelesen (beide aus → 400). Detail neu mit
+  `satici_tc_kayitli`, `satici_aktif_ilan`, `ana_kategori_slug`, `kategori_yolu`, `kiralik_arac`.
+- Frontend: Takvim entfernt, Kiralama fester Preis + Einheit; Etikett „Sabit fiyat“/„Pazarlık payı var“ (Detail,
+  Karte, Vorschau); Teklif-Knopf nur bei VHB + aktiv; Teslim şekli in der Maske (Waren); „/ay“, „/gün“;
+  Kategoriepfad; Satıcı-Box mit „Satıcının diğer ilanları“; Handy: Titel/Preis/Knöpfe direkt unter der Galerie.
+  Test `y_sabit_fiyat`.
+
+**Stufe B — v1.42.0, v1.42.1** (alle online İlanlar, Meilisearch-Suche). Freeze `…-20261202-164830`.
+- Eine Sichtbarkeitsregel `lib/oeffentlich.js` (`oeffentlichSql`) für Liste, Zähler, Benzer, Satıcı, Startseite,
+  `/boosted`, Meili und PG-Rückfall (gesperrte Verkäufer ausgeblendet). Kein Limit 48: Keşfet 24 je Seite, Taze 12,
+  „Daha fazla yükle“; Süper füllt bis 8 mit neuesten auf (Abzeichen nur echte Boosts).
+- `lib/meiliSync.js` (`syncListing`, `syncNutzer`) an allen Stellen, die İlanlar ändern (API und beide Admins);
+  Index nur öffentliche Felder; `scripts/reindex.js`. Türkische Faltung (`lib/aramaMetin.js`), Tippfehler,
+  Synonyme, Facetten disjunktiv über `/multi-search`, gelockerte Suche (`gevsek`), PG-Rückfall in gleicher Form.
+- `GET /api/arama` (Filter, Sortierung, Facetten, Spannen), `GET /api/arama/oneri` (Typeahead); neue Tabelle
+  `arama_log` (ohne user_id/IP); `kayitli_aramalar.filtreler jsonb`. Frontend `api/arama.ts`, CanliArama mit
+  „Son aramalar“, `Discover.tsx` komplett serverseitig. Kiralık Araçlar Pflichtfeld `fiyat_birimi`.
+- Fixes: `/boosted` ohne Statusprüfung; Admin-Aktionen zogen den Index nicht nach; `yeniden` 500. Vorfall: Test
+  `h_hesap_silme` anonymisierte Seed-Konto Emre (id 75) über den globalen Fristlauf → Test begrenzt (`nurIds`).
+
+**Stufe C — v1.43.0, v1.44.0, v1.45.0** (Admin). Migrationen `20261202_04_admin_roller_log.sql`, `_05_admin_kunde_gizli`,
+`_06_vitrin_yeni`; Freezes `…-172549`, `…-174351`, `…-175645`.
+- C1: `admin_roller`, `admin_rol_yetki`, `admin_users.rol_id`; 5 Rollen (super_admin, admin, moderator, destek,
+  muhasebe); `admin/yetki.js` ordnet jede `/admin/api`-Route einem Modul zu, unbekannt → nur Süper Admin; letzter
+  Süper Admin nicht herabstufbar. `admin_log` nur INSERT. Seiten Personel & Roller, İşlem Günlüğü. Sicherheit:
+  `/islemler*` 410, Altendpunkte `/users`, `/kullanicilar`, `/tickets`, `/audit` alt entfernt, SQL-Injection in
+  islemler/audit behoben, WhatsApp-Key maskiert, keine SQL-Texte in 500ern.
+- C2: KPI-Dashboard (`/admin/api/dashboard/kpi`). **Keine Vorabprüfung**: `POST /api/ilanlar` immer `aktif`, KI markiert
+  nur → Seite „Riskli İlanlar“ (Sorun yok / Gizle mit Grund / Tekrar yayınla), 4 alte Wartende (86, 98, 110, 113) im
+  Block „Eski onay kuyruğu“. Şikayet-Automatik sperrt nicht mehr. Kunde sperren mit Grund (`kullanici_uyarilar` +
+  Bildirim), „Bildirim gönder“, Seite Kimlik (T.C.) nur Masken. `parked` gilt wie `askida`.
+- C3: Seite Vitrin / Slider (Upload WebP 1680×720 + `_sm` 800×1000, `<picture>` in KbHero), Sperrbegriffe serverseitig
+  (`lib/yasakliIfadeler.js`), 4 regelwidrige Slides aus, 5 Örnek-Slides (`scripts/seed-vitrin-ornek.js`).
+  Yeni-Schalter mit `kategoriler.yeni_bitis`.
+- Extras: Nachtjobs mit `cron_kayit` + Nachholen beim Start (Server nachts aus); `ilanExpiry.js` → Job `ilan_sure` in
+  `lib/cron.js`. Fixes: Login zeigte `ban_sebebi` vor Passwortprüfung; `yeniden` schaltete ausgeblendete İlanlar
+  frei; `uzat` rechnete falsch und hob Sperren auf. Test-Admins `scripts/seed-test-admin.js` (aus).
+
+**Stufe D — v1.46.0, v1.47.0, v1.48.0, v1.48.1** (T.C.-Modul, Rechtstexte, Örnek-İlanlar).
+- **NVI-Ergebnis (Recherche `07-nvi-recherche.md`):** KPSPublic (`TCKimlikNoDogrula`) ist vom Server nicht erreichbar,
+  laut Quellen seit 30.09.2025 abgeschaltet; Nachfolger KPS ist kostenpflichtig mit Antrag/fester IP. Deshalb:
+  `api/src/services/tcDogrulama.js` mit Schalter **`TC_DOGRULAMA_MODU`** = `algoritma` (Standard: Prüfziffer + HMAC-SHA256
+  über `TC_HMAC_KEY`, sonst aus JWT_SECRET abgeleitet) | `kps` | `kyc` (Stubs, 503) | `kapali`. Status
+  `tc_dogrulama_durumu` yok|bekliyor|dogrulandi|hatali → Anzeige „T.C. kimlik bilgisi girildi · doğrulama bekliyor“,
+  nie „doğrulandı“ ohne echten Abgleich. İlan ver ab `bekliyor` erlaubt. Migration `_07_tc_dogrulama.sql`
+  (`tc_hmac`, `tc_dogrulama_*`, `tc_dogrulandi`; Freeze `…-181348`). Fake-OTP/e-Devlet-Route `/satici-dogrulama/*` → 410.
+  Frontend `lib/tcDurum.ts`. Test `zzz_tc_dogrulama` (nur Negativfälle).
+- D2: 12 neue Rechtstexte (Tokens aus `data/sirket.ts`, leere als „(eklenecek)“, Kasten „Taslak – avukat kontrolünden
+  geçmelidir“), Slugs `iade-ve-cayma`, `kurumsal-uyelik-sozlesmesi`; Anthropic (ABD) als Auslandsübermittlung;
+  Selfie-KYC aus allen Nutzerwegen (`/api/kyc`, `/api/dogrulama/kyc` 410, `kycApi` entfernt, Admin „Eski KYC (kapalı)“);
+  Chatbot-FAQ und Çerez Politikası bereinigt.
+- D3: Migration `_08_ilan_test_verisi.sql` (`ilanlar.test_verisi`), Etikett „Örnek“ (`.kb-badge.orn`) + Hinweiszeile;
+  `scripts/ornek-ilanlar.js <fotoordner> | --sil` (nur users.id=15, Süper ohne Ablauf des Boosts). Vitrin: „en iyi
+  fiyat“, „tasarruf“ gesperrt.
+
+**08-F — v1.49.0** (Test-İlanlar mit Fotos, Wasserzeichen). Freeze `…-190101`.
+- Wasserzeichen (`lib/bild.js`): `_lg` 14 % (vorher 22 %), `_sm` ohne Zeichen (`WZ_SM = null`, Burak). Nur neue Uploads,
+  Bestand echter Kunden nicht neu berechnet.
+- 29 Seed-Test-İlanlar mit redeal24-Fotos (Wikimedia Commons) über `scripts/testilan-fotolar.js --uygula`; Fotos dauerhaft
+  in `api/scripts/seed-fotos/` (+ `HERKUNFT.md`), `seed-testkunden.js` nutzt sie; alle `test_verisi=true`.
+  Örnek-İlanlar neu (ids 623–630). Slug Monitör (id 98) repariert (`_09_monitor_slug.sql`).
+
+**Stufe E — v1.50.0, v1.50.1** (UI-Feinschliff, Hesabım). Neue Bausteine siehe §2.
+- `KbSlider` in allen Reihen, `KbScrollHint`/`KbMehrHinweis`, `.kb-x` überall, Schatten-Tokens, zentrale Scroll-Sperre.
+- Hesabım an Entwurf A: İlan-Karte mit Aktionsleiste (Düzenle, Satıldı, Yeniden yayınla, „…“ mit Yayından kaldır/Sil,
+  jeweils OnayModal), Kachelmenü am Handy. Ergebnisseite: Süper nach Kategorie (`/boosted?kategori=`), leere Facetten
+  aus, „Tüm ilanlar · N“. Vitrin-Slide 1 neutral.
+- API: neu `PUT /api/ilanlar/:id/pasif`; `PUT /:id/yeniden` nimmt uuid oder id (Backlog „yeniden ungenutzt“ erledigt);
+  Detail/Benzer mit numerischer id 500 → gesucht über `i.id`; v1.50.1 `/boosted` mit `ozellik_degerleri`.
+
 **Stufe G — v1.51.0 bis v1.53.2** (Değerlendirme, Kayıtlı satıcı, Rozet, Dolandırıcılık). Bericht `09-g-bericht.md`
 in den Side-Session-Notes. Freezes `…-20261202-205529`, `…-210912`, `…-211852`.
 - **G1 v1.51.0** Migration `20261202_10_degerlendirme.sql`, `lib/degerlendirme.js`: 1–5 Sterne + Text nur nach echter
@@ -1809,178 +1910,141 @@ in den Side-Session-Notes. Freezes `…-20261202-205529`, `…-210912`, `…-211
 - Tests `zzzz_degerlendirme` (6), `zzzz_kurumsal` (5), `zzzz_dolandiricilik` (7); UI `tests/ui/g09.js` (51 Prüfungen,
   375/1280, Fotos `09-g-*.jpg`). Die ganze Suite in einem Lauf sprengt die Limits (`/api` 120/min, Kayıt 20/15 min):
   Rate-Limit-Folgefehler, Dateien einzeln mit Pause wiederholen.
+- Sicherheitsfix nebenbei: **`GET /api/ayarlar` gab `password_hash`, `tc_no_hash`, `tc_hmac`, `token_version`,
+  `google_id` und `iban` aus** — jetzt gefiltert. Mesaj-Endpunkt validiert (ID, leer, > 2000 Zeichen → 400);
+  Mesajlar/Şikayet ohne SQL-Text in 500ern; Ayarlar ändert `hesap_tipi`/Gewerbefelder nur über `lib/kurumsal`.
+
+**E-Fix — v1.54.0, v1.54.1** (Review `09-e-review.md`: 1 muss, 12 soll, 10 kosmetisch; alles außer Turnstile erledigt).
+- Hesabım-Karte am Handy (Container-Query `.kb-hs-ilan`), Hesabım-Desktop als Kachel-Raster (`.kb-hs-navgrid`).
+  Hero- und Lightbox-Pfeile rot. `lib/fabAusweichen.ts`: Chatbot/Nach-oben weichen Pfeilen, „Tümünü Gör“, Cookie aus,
+  am Handy beim Runterscrollen weg. Cookie-Banner scrollt, Links immer sichtbar.
+- `/benzer` und `/satici/:id/ilanlar` liefern `test_verisi`, `pazarlik`, Merkmale (Örnek-Etikett überall); Fallback
+  „Diğer ilanlar“; neue Reihe `SaticiDigerIlanlar` auf der Detailseite. Suche „lap“ → `praefixErsatz` in
+  `lib/aramaMetin.js`. Testhinweise „askıya alındı“ bei Elif entfernt, `r_musteri` räumt auf, Entsperren schickt
+  „Hesabınız yeniden etkin“. `/benzer` ohne SQL-Text.
+- v1.54.1: Rozet-Tooltip belegte unsichtbar Platz → Handy-Layout 414 statt 375 px; jetzt beim Einhängen ausgerichtet.
+
+**E2E 1 Kunde — v1.55.0, v1.55.1, v1.55.2** (`tests/ui/e2e1_kunde.js`, 86 Fotos `09-e2e1-*`). Migration
+`_13_kullanici_sifre.sql` (Freeze `…-222944`).
+- Neu: **Şifremi unuttum** (neutrale Antwort, Token 30 min, einmalig, Limit 10/15 min; ohne Mailkanal Link nur im
+  pm2-Log), **Şifre değiştir** (altes Passwort, beendet andere Sitzungen). **`token_version` wurde nie geprüft** →
+  „Logout auf allen Geräten“ wirkte nicht; jetzt geprüft (alte Tokens einmalig ungültig). Gleiche Login-Meldung bei
+  unbekannter E-Mail/falschem Passwort; `@test.kapbeni.com` → `test_verisi`.
+- v1.55.1: Login-Fehler „Unauthorized“ → türkische Meldung; Chat-Name bei Kurumsal = Firma. v1.55.2: Präfix-Synonyme
+  ev/oto entfernt („daire“ fand Airfryer), Şikayet nur angemeldet (sonst Login-Fenster), `alert()` in Details.tsx ersetzt.
+- Geprüft: Kayıt Bireysel/Kurumsal, T.C. negativ, 5 İlan-Typen mit Fotos, Stundenbremse 429, Düzenle/Pasif/Yeniden/Sil,
+  Favori, Mesaj mit IBAN-Warnung, Teklif → Satıldı mit Käufer, Bewertung beidseitig, Şikayet, Engel, Hesabım 24/24.
+
+**E2E 2 Admin — v1.56.0** (Admin-Konsole über SSH-Tunnel, Test-Admins 3–6 mit 30-min-Sitzung, danach aus; 16 Fotos `09-e2e2-*`).
+- **XSS in Yayın Yönetimi** (Titel/Satıcı ungeescaped per innerHTML) behoben; dort auch Filter „Satıldı“, 400 bei
+  „✓ Satıldı“, verkaufte als „Yayında“, Kurumsal mit Vornamen. Yayın-Durum schreibt `ilan.yayin_durum` vorher/nachher.
+- **Muhasebe las private Chats** (Akte → Mesajlar, Riskli Hesaplar, JSON-Export) → `musteriler/:no/mesajlar` und
+  `riskli-hesaplar` unter Modul `mesajlar`, Akte-Değerlendirmeler unter `degerlendirmeler`; Muhasebe 403, UI blendet aus.
+- Kurumsal: Kachel/Filter/Akte zeigten die abgeschaffte Freigabe → „Kayıtlı değil (kurumsal)“ und Kayıtlı-Angaben.
+  Neu: „Ayrıntı“ für aktuelle İlanlar (Log `ilan.goruntule`), Akte-Reiter Favoriler, Değerlendirmeler, Engeller;
+  türkische Bezeichnungen für Şikayet und Zeitleiste; Durchschnittsnote ohne ausgeblendete Bewertungen; Test-İlanlar
+  nur mit KI-Markierung zählen nicht in Riskli İlanlar (eigener Block).
+- Aufgeräumt (Freeze `…-233321`): E2E1-Nutzer 431–434 samt İlanlar, Arşiv, Chats, Teklif, Bewertungen, Dateien, Meili;
+  verwaist 0. Elif (78): Passwort zufällig ersetzt, `token_version`+1, Audit nachgetragen.
 
 ---
 
 ## 4. Offene Punkte / Backlog
 
-**Umbau Entwurf A (02.12.2026), offen**
-- `hero_slider`: 4 von 7 Slides verstoßen gegen die Regeln (güven, taksit, Sattım Gitti, „en büyük“) und werden
-  im Frontend ausgeblendet; keiner hat `gorsel_url`. Texte/Bilder im Admin bzw. DB neu pflegen.
-- `/api/ilanlar/boosted` ist leer → Süper-Bereich zeigt Leerzustand.
-- Fachfilter der Ergebnisseite filtern nur im Browser (App-Limit 48). Bei mehr İlanlar Serverfilter nötig.
-- Şifremi unuttum und Google-Login „Yakında“, Şifre değiştirme „Yakında“: keine Reset-API für Kunden, kein
-  Mailversand (SMTP/Resend fehlt).
-- Keine NVI-Abfrage: bei der Kayıt nur Prüfziffer. „T.C. kimlik doğrulandı“ nur aus KYC/e-Devlet. Altkonten
-  ohne T.C. (auch id=1) müssen sie vor dem ersten İlan in Schritt 5 nachtragen.
-- Kiralama: nur ein Preis + `fiyat_birimi`, nicht Günlük/Haftalık/Aylık gleichzeitig; „Fiyata dahil“ fehlt.
-  Müsaitlik takvimi „Yakında“ (keine Datenstruktur).
-- „Sabit fiyat“ (`pazarlik=false`) vs. `teklife_acik` (bleibt true): Soll Sabit fiyat den Teklif-Knopf
-  ausblenden? Entscheidung Burak.
-- „Kiralık Araçlar“ unter Araba (id 21) nicht auf Kiralama › Araç Kiralama umgeleitet. `e_devlet_gerekli`
-  für Emlak/Kiralama = false (Burak entscheidet).
-- Admin-UI kennt die Spalte `kategoriler.yeni` nicht.
-- Rechtstexte juristisch prüfen: `kvkk.html`/`acik-riza.html` beschreiben noch Selfie-KYC (Özçekim);
-  Mesafeli Satış, Ön Bilgilendirme und İade setzen bezahlte Pakete/Zahlung voraus; `alisveris-ipuclari` (v1.1)
-  und Çerez-Änderungen neu. Sözleşme-Zustimmung wird serverseitig nicht gespeichert.
-- `/abonelik/satin-al` legt Abos ohne Zahlung an (API erreichbar, UI ruft es nicht mehr auf).
-- Login, Kayıt und İlan-Absenden/Bearbeiten **nicht mit echtem Konto getestet**: Testkonto users.id=15 hat keine
-  dokumentierten Zugangsdaten (Tests nur mit kurzlebigem Token bis vor das Absenden).
-- Ungenutzt, noch vorhanden: Export `kycApi`, Escrow-Routen `islemler`, `PUT /ilanlar/:id/yeniden` (Arşiv/Pasif
-  ohne „Tekrar yayınla“). Chatbot zeigt bei Fehler erfundene Ticketnummer. PackagesModal ohne Escape.
-  Teslim şekli (elden/kargo) nicht in der Maske. API-`mesaj` sagt noch „incelemeye alındı“ (nicht angezeigt).
-- Kategorie-Chips öffnen den Gezgin statt direkt die Kategorie (wie im Entwurf; ändern, falls Burak will).
-  Meili-Vorschläge finden nur ganze Wörter („tel“ → 0).
+Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
+gestrichen (Verweis auf die Version), Doppeltes zusammengefasst. Entscheidungen, die nur Burak treffen kann, stehen
+gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`.
+
+**Erledigt seit v1.40.3 (zur Orientierung, nicht mehr verfolgen)**
+- ~~hero_slider regelwidrig / ohne Bundle~~ (C3 Vitrin, KbHero) · ~~`/boosted` leer~~ (B/D3) · ~~Fachfilter nur im
+  Browser, Limit 48~~ (B) · ~~Sabit fiyat vs. teklife_acik~~ (A) · ~~Kiralama-Preis/Takvim, Kiralık Araçlar umleiten~~
+  (A, Burak: entfällt) · ~~Admin-UI ohne `kategoriler.yeni`~~ (C3) · ~~Teslim şekli/Lieferart, `pazarlik`/`kargo_*` in der
+  Maske~~ (A) · ~~`yeniden` ungenutzt, kein Yayından kaldır~~ (E) · ~~Login/Kayıt/İlan nie echt getestet~~ (E2E1) ·
+  ~~Şifremi unuttum, Şifre değiştir~~ (v1.55.0, Mailkanal fehlt) · ~~token_version ungeprüft~~ (v1.55.0) · ~~Meili nur
+  ganze Wörter~~ (B, E-Fix `praefixErsatz`) · ~~Rechtebaum Admin-Rollen~~ (C1) · ~~Treuhand `islemler`, `kycApi`, Fake-OTP~~
+  (410/entfernt, C1/D) · ~~API-Meldung „incelemeye alındı“~~ (C2 „İlanınız yayında!“) · ~~Mock-Daten/`mockData.ts`,
+  `categories.ts`, App-State `chats`~~ (Stufe 1) · ~~Bewertung ohne UI, Satıldı ohne Käufer, kein Melden/Blockieren im
+  Chat~~ (G) · ~~`users.phone` NOT NULL~~ (Stufe 2) · ~~Sicherheitslecks `/ayarlar`, XSS Yayın Yönetimi, Muhasebe liest
+  Chats, Sperrgrund vor Passwort, SQL-Texte in 500ern~~ (C1, G, E2E2).
+
+**Recht / Inhalte (vor Prod)**
+- Alle Rechtstexte sind **Entwurf** („Taslak“-Kasten): TR-Anwalt (KVKK, 6563, 6502) prüft, inkl. neuer Abschnitte zu
+  Bewertungen, Künye, Risiko-Markierungen, Foto-Hashes, Kurumsal-Fristen. Tokens „(eklenecek)“ füllen (VERBİS,
+  KVKK-/Hak-ihlali-E-Mail, Zahlungsinstitut, Hosting, E-Mail-/SMS-/Standortdienst, Speicherfristen T.C./Mesaj,
+  Teilnutzung, Kurumsal-İade-Frist, Gerichtsstand); Firmendaten in SIRKET (VKN, Vergi Dairesi, MERSİS, KEP, Ticaret
+  sicil, Oda, ETBİS) und `YURURLUK_TARIHI`; Künye-Hosting-Angaben.
+- Zustimmungen (Sözleşme, Cookie, KVKK, Açık rıza) werden nicht serverseitig versioniert gespeichert; keine eigenen
+  Açık-rıza-Kästchen bei der Kayıt. Cayma-Verzicht-Kästchen beim Paketkauf fehlt (Kauf „Yakında“).
+  `/abonelik/satin-al` legt Abos ohne Zahlung an (UI ruft es nicht auf). Turnstile/Cloudflare als Auslandsdienst prüfen.
+- Seed-Fotos (`api/scripts/seed-fotos/`, Wikimedia Commons) ohne Urheber/Lizenz je Foto → `HERKUNFT.md` ergänzen oder
+  ersetzen; einige zeigen Markenlogos (JBL, DeWalt, Rombat, FedEx).
+- Vor Prod Örnek-İlanlar (`ornek-ilanlar.js --sil`) und Örnek-Slides (`seed-vitrin-ornek.js --sil`) entfernen.
+  Örnek-İlanlar laufen nach normaler Frist aus (neu: `node api/scripts/ornek-ilanlar.js /tmp/kp-ornek`).
+  Örnek-Slide-Fotos nur 900 px (weich), Vitrin-Slide 12 enthält „uygun fiyat“.
+
+**T.C. / Identität**
+- Kein Behördenabgleich: KPSPublic abgeschaltet, `TC_DOGRULAMA_MODU=algoritma` (Prüfziffer + HMAC, Status `bekliyor`).
+  Ziel: KYC-Anbieter mit NFC und/oder KPS-Antrag (feste IP prüfen); `kps`/`kyc` sind Stubs. Danach Detail-SQL/Rozet
+  auf `dogrulandi`, Positivtest nur mit Buraks eigenen Daten. İlan ver heute ab `bekliyor` erlaubt.
+- Altkonten ohne T.C. (auch id=1) tragen sie in Schritt 5 der Maske nach. `testTc()` der Tests anpassen, sobald ein echter
+  Abgleich kommt. `kapbeni-kyc` (pm2) läuft weiter, wird nicht mehr aufgerufen; KYC-Reiter im SPA-AdminPanel (Altbestand).
 
 **Funktional**
-- `DELETE /api/ilanlar/:uuid` löscht endgültig (seit v1.23 mit Archiv, `lib/ilanArsiv.js`) — es gibt **kein** „vorübergehend zurückziehen"
-  mehr in der Oberfläche. Die Route `PUT /:id/yeniden` (wieder veröffentlichen) existiert
-  weiterhin, wird aber von keiner Ansicht benutzt. Drei Inserate stehen noch auf `pasif`
-  (ids 11, 13, 23) und sind nur noch für ihren Eigentümer sichtbar.
-- ~~Neue Inserate landen nicht im Suchindex~~ — **erledigt in v1.12.0** (POST ruft
-  `syncListing`, sofern das Inserat direkt aktiv ist).
-- ~~Admin: Abzeichen Silme talebi/Müşteri ayrıldı, Kundennummer in den Listen, Filter Test
-  verisi, Markenlisten pflegbar, Marke/Zustand in Akte und İlan Onayı~~ — **erledigt v1.25/v1.26**.
-  Offen: İl/İlçe-Combobox und Telefon-/VKN-Prüfung in Admin-**Formularen** (der Admin bearbeitet
-  Kundendaten bisher gar nicht, nur Geschlecht).
-- Kundenakte, offen: ISP/Anbieter im IP-Protokoll braucht GeoLite2-ASN (MaxMind-Lizenzschlüssel,
-  Burak) — bis dahin „—“ (Demo-Daten tragen erfundene Anbieter). Versionierte
-  KVKK-Einwilligungen (Text-Version, Zeit, IP) werden nirgends gespeichert; Reiter „İzinler“ zeigt
-  nur die Tercih-Felder. Unterlagen-Upload für Kurumsal-Kunden fehlt im Frontend
-  (`musteri_belgeleri.dosya_url`, Ablage `uploads/belgeler` ist bereits gesperrt); „Görüntüle“
-  ist deshalb deaktiviert. „Mesaj gönder“ an Kunden und zweistufiges Löschen durch den Admin
-  (Cankartım) fehlen. Inserat „läuft aus“ (Cron parkt nur) erzeugt noch keinen Archiv-Snapshot.
-- Kontolöschung: ~~Bilder gehen nicht ins Archiv~~ (erledigt v1.23); KVKK-/Gizlilik-Text nennt die
-  Fristen (Archiv 2 Jahre, IP-Log 2 Jahre) noch nicht.
-- Telefon: id 5 (`0000000000`) und id 6 (`0500000000`) bleiben unnormalisiert (Platzhalter,
-  keine echte Nummer). `adresler` speichert Telefon/Name/Typ gar nicht, obwohl die Maske
-  sie abfragt.
-- `services/ai.service.js`: `aciklamaOner` nutzt den Claude-Pfad; ob `mesajKontrol` und
-  `fiyatOner` schon umgestellt sind, ist hier nicht geprüft.
-- ~~Meili-Schlüssel steht hartkodiert in `api/src/lib/meili.js`~~ — **erledigt in v1.16.0**
-  (`MEILI_MASTER_KEY` in `/etc/kapbeni.env`). Der alte Wert steht aber in der Git-Historie:
-  Schlüssel in Meilisearch wechseln (Neustart mit neuem Master-Key) und in .env bzw.
-  Entegrasyonlar eintragen.
-- **Burak trägt in Admin → Entegrasyonlar ein** (Schlüssel nie in Dateien/Chat): SMTP oder
-  Resend (sonst kein Mailversand, Reset-Links nur im Log), Turnstile Site-/Secret-Key und
-  Modus live (heute test), iyzico Sandbox-Schlüssel (Merchant-ID), NetGSM, R2; Google-Login
-  (Admin + Kunde) **erst nach dem Prod-Start**; Claude-Modell bei Bedarf.
-- Google-Login (Gerüst v1.21): `users.phone` ist NOT NULL, Google liefert keine Nummer —
-  neue Google-Konten bekommen den Platzhalter `g-<hash>`. Abfrage der Telefonnummer nach dem
-  ersten Login fehlt; vor dem Freischalten entscheiden.
-- Admin-Rollen: Entegrasyonlar speichern/testen nur `super_admin`; ein Rechtebaum (Cankartım
-  08) fehlt noch; Kundenakte/Sperren/Belege darf jeder aktive Admin. Sidebar-Einträge Yedekleme,
-  Deploy Yönetimi, Test Sunucu sind „Hazırlanıyor“-Seiten (Medya Motoru seit v1.29 echt).
-- ~~Admin-Seite „Kategoriler“ zeigt unter :3002 „0 ana kategori“~~ — **erledigt v1.26**
-  (`/admin/api/kategoriler`).
-- ~~Admin-Zurück: Reiter und Modals ohne History-Eintrag~~ — **erledigt v1.31** (Fenster und
-  Handy-Schublade per MutationObserver; Reiter liefen schon über den Hash).
-- Die Fehlergrenze schützt bislang nur die Dashboard-Reiter. Detailseite, Keşfet, Profil
-  und Einstellungen haben keine — dort nimmt ein Renderfehler weiterhin die Seite mit.
-  Dasselbe Muster (`FehlerGrenze` + `Inhalt`) ließe sich dort anwenden.
-- Dateien ohne Inserat: vier Bilder vom 22.07. liegen verwaist unter
-  `/uploads/ilanlar/`. Seit dem Lösch-Fix entstehen keine neuen mehr, die alten bleiben.
-- Bearbeiten erfasst nur die Felder der Maske. `kargo_var`, `elden_teslim`, `kargo_ucreti`,
-  `pazarlik` und `teklife_acik` kennt die Tabelle, aber weder Anlege- noch Bearbeiten-Maske.
-- Teklif: keine Gegenangebote möglich (Verkäufer kann nur annehmen/ablehnen). Für eine
-  echte Verhandlungshistorie bräuchte es eine Tabelle `teklif_karsi` o. ä. plus UI.
-- `DestekMerkezi.tsx` ruft `/destek/tickets/:id` und `…/mesaj` auf — **dafür gibt es keine
-  API-Routen** (nur `PATCH /ticket/:id` für Admins). Fehlende Backend-Routen, kein Tippfehler.
-- Mehrere AdminPanel-Reiter laufen ins Leere (404): `teklifler`, `boost`, `paketler`,
-  `mesajlar`, `kategoriler`, `hero`, `slider`, `oneriler`, `destek`.
-- ~~`startChat` erzeugt lokale IDs `chat_…`~~ — **erledigt v1.30** (nur noch API-Konversation).
-  Offen: Der App-State `chats` (Mock-Startwert, `localStorage kapbeni_chats`) existiert weiter
-  neben der API — seit v1.35 speist er auch den Ungelesen-Zähler nicht mehr, kann weg.
-- Benachrichtigungen (v1.35) nur im Konto: E-Mail/SMS (`bildirim_email`, `bildirim_sms`) werden nicht
-  versendet (SMTP/NetGSM fehlen). Ohne Auslöser bisher: gespeicherte Suchen (`kayitli_aramalar.bildirim_aktif`),
-  Preissenkung bei Favoriten (`bildirim_tercih.fiyat_dususu`), Bewertung erhalten, Push im Browser.
-  Kein Echtzeitkanal — Zähler alle 30 s.
-- `api/src/routes/odeme.js:26` und `agim.js:23` verweisen hartkodiert auf die **entfernte**
-  Domain `sattimgitti.transas24.com` (Zahlungs-Rückkehr-URL, Einladungslink).
-- Ein aktives Inserat (Asus Notebook, id=12) hat keine `kategori_id`.
-- ~~KI-Moderation antwortet nicht mehr~~ — **erledigt in v1.7.0** (Claude Haiku, siehe
-  Chronik 2026-11-07).
-- **Die übrigen KI-Funktionen hängen weiter am toten NVIDIA-Endpunkt**: `mesajKontrol`
-  (Betrugserkennung in Chats), `aciklamaOner`, `fiyatOner` in `services/ai.service.js`. Sie
-  scheitern still über `guvenli()` — `mesajKontrol` meldet dadurch jede Nachricht als `temiz`.
-  Umstellung auf Claude nach demselben Muster wie `moderasyonYap`.
-- ~~Freigabe über „İlan Onayı" (`/admin/api/ilanlar/:id/onayla`) ruft `meiliSync` nicht auf~~ —
-  **erledigt v1.33.3** (Freigabe `syncListing`, Ablehnen `deleteListing`).
-- Der Claude-Schlüssel ist mit dem Konto des Betreibers verknüpft (`sk-ant-usr-…`). Falls bei
-  der Erstellung eine Laufzeit gesetzt wurde, endet die Moderation an dem Tag still — danach
-  geht jedes Inserat in die Warteschlange. Ablaufdatum in der Claude Console prüfen.
-- **Mock-Daten überdecken echte Inserate**: `data/mockData.ts` trägt dieselben UUIDs wie die
-  DB-Inserate und dient als Anfangswert von `listings`. Bei einem Direktlink auf
-  `#/ilan/<uuid>` findet `navAnwenden()` den Mock-Eintrag und zeigt dessen hartkodierte
-  Werte, statt die API zu befragen; `categorySlug` fehlt dort, `category` enthält den Slug
-  statt des Anzeigenamens. Saubere Lösung: bei einem Direktaufruf immer nachladen oder die
-  Mock-Daten entfernen, sobald die API-Liste steht.
-- ~~Destek Merkezi/Paketler ohne Route, Scrollposition, Modals ohne History~~ — **erledigt v1.30**.
-  Offen (K): Fenster innerhalb von Dashboard, Settings und Discover (Filter-Panel am Handy) und
-  `HizliIlanModal` (eigene Lösung aus v1.13) nutzen `useGeriKapat` noch nicht. Eine von Hand in die
-  Adresszeile getippte App-Adresse (`#/ilan/…`) wird erst nach einem Reload ausgewertet — App.tsx
-  reagiert nur auf eigene History-Einträge (Altbestand). ~~Ein Link mit `href` innerhalb eines offenen
-  Fensters (z. B. KVKK-Link im AuthModal) lässt das Fenster über der Rechtsseite offen~~ — **erledigt
-  v1.32** (Rechtslinks im AuthModal öffnen im neuen Tab).
-- Rechtsseiten/Cookie (D/E), offen: Texte sind **Entwurf** — juristische Prüfung (TR-Anwalt: KVKK,
-  6563, 6502) vor Prod; offene Prüfmarken siehe `kapbeni/legal-entwurf` (Original) bzw. Bericht
-  08.11. Fehlend in SIRKET: VKN, Vergi Dairesi, MERSİS, KEP, Ticaret sicil, Oda, ETBİS-Kayıt;
-  Yürürlük-Datum (`YURURLUK_TARIHI` in `hukukMetinleri.ts`). Zustimmungen (Cookie, KVKK, Açık
-  rıza) werden nicht serverseitig versioniert gespeichert; die Registrierung hat keine eigenen
-  Açık-rıza-Kästchen (İYS, KI-Auslandsübermittlung, Konum, KYC-Biometrie) — die Texte beschreiben
-  sie aber. Turnstile lädt Cloudflare (Ausland) — im Text als zwingend/Sicherheit geführt, prüfen.
-- Medien (I/J), offen: Bestandsvideos über 60 s bleiben in voller Länge (Inserat 14, 72 s);
-  Option „automatisch auf 60 s kürzen statt ablehnen“ nicht gebaut. Geänderte Größen/Qualitäten im
-  Admin gelten nur für neue Uploads (kein Neuberechnen des Bestands — das Original wird nicht
-  aufbewahrt). AVIF nicht eingeführt. Off-Site-Speicher (R2) für Videos vorbereitet, aber nicht
-  angebunden. Ein Video-Job, dessen Rohdatei nach 7 Tagen gelöscht wurde, kann nicht mehr
-  wiederholt werden (Kunde lädt neu). ~~„Medya işleniyor…“ wird auf der Detailseite nicht von selbst
-  aktualisiert~~ — **erledigt v1.33.5** (Nachfrage alle 5 s, `?medya=1`).
-- **E2E-Test 08.11., offen (Abwicklung nach der Einigung):** Nach „Kabul“ eines Teklif geht es nicht
-  weiter — keine Benachrichtigung an Käufer/Verkäufer (Frontend hat **keine** Bildirim-Anzeige;
-  `bildirimler` wird für Mesaj/Teklif nicht geschrieben; Ungelesen-Zähler „Mesajlar“ kommt aus dem
-  Mock-State `chats`), kein Gegenangebot, kein „Teklif Yap“ im Chat (nur auf der Detailseite), kein
-  Treffen/Versand-Schritt. Treuhand `islemler` nur API (satin-al/kargo/onayla/itiraz), keine Oberfläche,
-  keine Zahlung (iyzico fehlt); „Aldıklarım & Sattıklarım“ führt ins Profil. Bewertung schreiben nur per
-  API (`beklemede`, Admin gibt frei), keine Oberfläche, nicht an einen Kauf/„Satıldı“ gekoppelt;
-  „Satıldı“ (v1.34) fragt nicht, an wen verkauft wurde. Lieferart (`elden_teslim`, `kargo_var`,
-  `kargo_ucreti`) fehlt in der Maske, die Detailseite liest falsche Feldnamen (`teslimat_*`).
-  „İkinci El“-Abzeichen in İlanlarım ist hartkodiert (`condition: 'İkinci El'` in `Dashboard.tsx`),
-  Herz auf eigenen Inseraten. Herz-Knopf der Detailseite ohne `aria-label`. Kein Melden/Blockieren
-  eines Nutzers im Chat, keine Alarme für gespeicherte Suchen (`kayitli_aramalar` ohne Job).
-  Feature-Vergleich mit letgo/sahibinden/dolap/Kleinanzeigen: Nachtbericht 08.11., Abschnitt
-  „E2E-Test (zwei Kunden)“.
+- Kein Mailkanal (SMTP/Resend): Reset-Links nur im pm2-Log, keine E-Mail-/SMS-Benachrichtigungen. Turnstile im Testmodus
+  (roter Kasten „Sadece test için“). **Burak trägt in Admin → Entegrasyonlar ein** (Schlüssel nie in Dateien/Chat):
+  SMTP oder Resend, Turnstile Site-/Secret-Key + Modus live, iyzico Sandbox, NetGSM, R2, GeoLite2-ASN (MaxMind);
+  Google-Login (Admin + Kunde) erst nach Prod-Start (Telefonabfrage nach erstem Login vorher klären).
+- Benachrichtigungen ohne Auslöser: gespeicherte Suchen (`kayitli_aramalar`, „Yakında“), Preissenkung bei Favoriten,
+  Push. Kein Echtzeitkanal (Zähler alle 30 s). Yayın Yönetimi (Askıda/Süresi doldu) meldet dem Verkäufer nichts.
+- KI: `mesajKontrol`, `aciklamaOner`, `fiyatOner` hängen am toten NVIDIA-Endpunkt (scheitern still) → auf Claude umstellen
+  wie `moderasyonYap`. KI-Moderation markiert Test-İlanlar pauschal riskant (ai_score 35). Claude-Schlüssel-Ablauf in der
+  Console prüfen.
+- Rate-Limit `/api` 120/min je IP trifft bei CGNAT/Firmen-NAT echte Nutzer; ein 429 auf `/auth/ben` sieht wie abgemeldet
+  aus. Die ganze Test-Suite in einem Lauf sprengt die Limits (Dateien einzeln).
+- İlan ver erlaubt Gruppenebene („Tümü →“); solche İlanlar fehlen unter Blattkategorien (Burak: nur Blätter oder Gruppe
+  beim Blattfilter mitzeigen).
+- Stundenbremse (3/30/10/10, Konten < 7 Tage) und Risiko-Gewichte sind Startwerte, im Admin nicht einstellbar.
+  Bestandsfotos ohne Foto-Hash (Originale nicht aufbewahrt).
+- Suche: PG-Rückfall ohne disjunktive Facetten, Synonyme, Tippfehler; Präfix-Treffer bei echten Wortanfängen („oto“ →
+  „otopark“). Marke → Modell abhängig (Araba/Telefon) fehlt. Kategorie-Chips öffnen den Gezgin statt direkt.
+- Admin: İl/İlçe-Combobox und Telefon-/VKN-Prüfung in Admin-Formularen; versionierte KVKK-Einwilligungen; Unterlagen-Upload
+  für Kurumsal im Frontend (`musteri_belgeleri`, „Görüntüle“ deaktiviert); „Mesaj gönder“ an Kunden; zweistufiges Löschen;
+  Yedekleme, Deploy Yönetimi, Test Sunucu sind „Hazırlanıyor“. Mehrere SPA-AdminPanel-Reiter laufen ins Leere (404).
+  Muhasebe liest weiter Kundenakten (Özet, İlanlar, Teklifler, IP) — Rolle ggf. einschränken. Destek darf İlanlar
+  ausblenden (`ilanlar:duzenle`). Altlast `users.kurumsal_onaylandi` + Route `/kurumsal-onayla` (unbenutzt) entfernen.
+  `audit_log` hat 494 verwaiste Zeilen alter Testläufe (behalten oder löschen).
+- Teklif ohne Gegenangebot (bräuchte `teklif_karsi` + UI); kein „Teklif Yap“ im Chat.
+- `DestekMerkezi.tsx` ruft `/destek/tickets/:id` und `…/mesaj` — dafür gibt es keine API-Routen. Chatbot zeigt bei Fehler
+  eine erfundene Ticketnummer. PackagesModal ohne Escape.
+- Fehlergrenze (`FehlerGrenze`) nur in Dashboard-Reitern, nicht auf Detail, Keşfet, Profil, Einstellungen.
+- Zurück-Taste: Fenster in Dashboard/Settings/Discover und `HizliIlanModal` nutzen `useGeriKapat` noch nicht; von Hand
+  getippte App-Adresse (`#/ilan/…`, `#/arama?q=`) wird erst nach Reload ausgewertet.
+- Kontolöschung: KVKK-Text nennt Fristen (Archiv 2 Jahre, IP-Log 2 Jahre) noch nicht; Inserat „läuft aus“ (Cron) erzeugt
+  keinen Archiv-Snapshot; Aufbewahrung von Bewertungen nach Löschung nur als Entwurf.
+- Medien: Bestandsvideos > 60 s (Inserat 14), kein Auto-Kürzen; geänderte Größen/Wasserzeichen nur für neue Uploads
+  (Bestand echter Kunden behält das alte, kräftigere Zeichen auch auf `_sm`); AVIF nein; R2 nicht angebunden; Video-Job nach
+  7 Tagen nicht wiederholbar.
+- `api/src/routes/odeme.js:26` und `agim.js:23` verweisen hartkodiert auf die entfernte Domain `sattimgitti.transas24.com`.
+- Meili-Master-Key steht noch in der Git-Historie → in Meilisearch wechseln und in .env/Entegrasyonlar eintragen.
+- Kosmetik: Süper-Karte ~3 px breiter als Rasterkarte (KbSlider); `.iv-soon` in kb.css unbenutzt; Durum-Chips auf der
+  Startseite nur „Sıfır“; Spannenfelder der Fachfilter nur bei Zahlenwerten im Bestand.
 
 **Daten/Inhalt**
-- Zwei Zeilen in `ilan_fotograflar` (ids 11 und 13) enthalten in der Spalte `url` keinen
-  Pfad, sondern den Freitext „i5 Ismelnci Asus". Seit v1.27 prüft `POST /api/ilanlar` das Feld
-  `foto_url` (nur `https://…` oder `/uploads/ilanlar/…`); die beiden Altzeilen sind unverändert.
-- Vier der sieben WebP unter `/uploads/ilanlar` sind verwaist (keine Zeile verweist darauf).
-- Die meisten Inseratsbilder liegen gar nicht bei uns, sondern sind externe Unsplash- und
-  Google-Usercontent-Adressen — sie bekommen folglich auch kein Wasserzeichen.
-- `hero_slider` enthält 7 gepflegte Slides, `GET /api/slider` liefert sie — **kein Bundle ruft
-  sie ab**, die Startseite zeigt hartkodierte Slides. Texte tragen noch die alte Marke.
-- 88 hartkodierte Unsplash-Bilder + Google-Usercontent als Platzhalter.
-- ~~EAV-Merkmale ungenutzt~~ — **erledigt in v1.12.0**: Verkaufsmaske und Detailseite nutzen
-  sie, Marke je Hauptkategorie. Offen: Marke → Modell abhängig (Araba/Telefon), Filter nach
-  Marke in der Keşfet-Oberfläche (API kann `?marka=` schon).
-- `data/categories.ts` ist verwaist und kann gelöscht werden.
+- Alle 31 aktiven Bestands-İlanlar stehen auf `pazarlik=false` (zeigen „Sabit fiyat“, kein Teklif) — Burak entscheidet,
+  ob Bestand VHB wird. 4 Alt-Wartende (86, 98, 110, 113) im Block „Eski onay kuyruğu“.
+- Konten 73 (Kaya) und 76 (Deniz Oto) ohne Kayıtlı-Angaben (Ticaret sicil, İşletme tel/e-posta) → nicht Kayıtlı.
+- Drei İlanlar auf `pasif` (ids 11, 13, 23). Asus Notebook (id=12) ohne `kategori_id`. `ilan_fotograflar` ids 11/13 mit
+  Freitext statt Pfad. Verwaiste WebP vom 22.07. unter `/uploads/ilanlar/`. İlanlar 1–8 (users.id=6) und 12 mit externen
+  Unsplash/Google-Bildern (ohne Wasserzeichen). İlanlar 103–105 des anonymisierten Kontos 75 (pasif, ohne Foto).
+- Telefon id 5/6 Platzhalter; `adresler` speichert Telefon/Name/Typ nicht.
+- Kompletter Neu-Seed (`seed-testkunden.js --sil` + neu) nicht ausgeführt (würfelt E2E-Daten neu); Code geprüft.
+- `e_devlet_gerekli` für Emlak/Kiralama = false (Altspalte aus der e-Devlet-Zeit, prüfen/entfernen).
 
 **Datenschutz**
-- Detailseite verlinkt auf `google.com/maps` (früher: eingebettete OSM-Karte per Nominatim).
+- Detailseite verlinkt auf `google.com/maps`.
 
 **Betrieb**
-- `kapbeni-live-ref` (:3004) und `/opt/_vergleich` sind temporär und können nach Abschluss der
-  Vergleiche entfernt werden.
-- `pm2` zeigt für `kapbeni-api` einen historischen Restart-Zähler aus einem behobenen
-  Crashloop; `pm2 reset kapbeni-api` setzt ihn zurück.
+- `kapbeni-live-ref` (:3004) und `/opt/_vergleich` sind temporär und können weg.
+- `pm2 reset kapbeni-api` setzt den historischen Restart-Zähler zurück.
+- Server ist nachts aus: Nachtjobs laufen über `cron_kayit` beim Start nach (älter als 23 h).
+- Notfall Admin ausgesperrt: `UPDATE admin_users SET rol_id=(SELECT id FROM admin_roller WHERE kod='super_admin') WHERE email='<adresse>';`
