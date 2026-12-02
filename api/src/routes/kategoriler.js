@@ -15,7 +15,8 @@ router.get('/', async (req, res) => {
       `SELECT id, ad, slug, COALESCE(icon, ikon) AS icon,
               COALESCE(parent_id, ust_id) AS parent_id,
               COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level,
-              COALESCE(sort_order, sira) AS sort_order
+              COALESCE(sort_order, sira) AS sort_order,
+              COALESCE(yeni, false) AS yeni
        FROM kategoriler WHERE aktif=true
        ORDER BY COALESCE(sort_order, sira), id`
     );
@@ -58,6 +59,8 @@ router.get('/', async (req, res) => {
       .sort((a,b) => (a.sort_order||0)-(b.sort_order||0))
       .map(a => ({
         id: a.id, ad: a.ad, slug: a.slug, icon: a.icon,
+        // yeni: neue Hauptkategorie (Etikett „Yeni“ in der UI), Spalte kategoriler.yeni
+        yeni: a.yeni,
         adet: a.adet, adet_direkt: a.adet_direkt,
         altKategoriler: a.altKategoriler
           .sort((x,y)=>(x.sort_order||0)-(y.sort_order||0))
@@ -84,7 +87,8 @@ router.get('/flat', async (req, res) => {
     if (parent) { cond.push(`COALESCE(parent_id, ust_id)=$${p++}`); params.push(+parent); }
     const { rows } = await query(
       `SELECT id, ad, slug, COALESCE(icon,ikon) AS icon, COALESCE(parent_id,ust_id) AS parent_id,
-              COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level
+              COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level,
+              COALESCE(yeni, false) AS yeni
        FROM kategoriler WHERE ${cond.join(' AND ')} ORDER BY COALESCE(sort_order,sira), id`, params);
     res.json(rows);
   } catch (e) { res.status(500).json({ hata: e.message }); }
