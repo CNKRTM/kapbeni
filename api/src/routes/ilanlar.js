@@ -232,6 +232,7 @@ router.get('/', async (req, res) => {
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
     const sel = `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug, u.ad, u.soyad, u.puan as satici_puan, u.toplam_satis,
       u.musteri_no as satici_musteri_no, u.created_at as satici_kayit_tarihi,
+      ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
       -- Kategorie-Merkmale je İlan (alan_adi -> Wert) fuer die Fachfilter der Ergebnisseite (UI A Stufe 2)
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
@@ -316,6 +317,8 @@ router.get('/:uuid', async (req, res) => {
               u.tc_dogrulama_durumu as satici_tc_durumu,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
+              -- G1: Bewertungen je Rolle (nur 'yayinda', denormalisiert)
+              u.satici_puan_ort, u.satici_puan_say, u.alici_puan_ort, u.alici_puan_say,
               kc.durum as satici_kyc,
               -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
               (u.tc_dogrulama_durumu IN ('bekliyor','dogrulandi')) as satici_tc_kayitli,
@@ -360,6 +363,8 @@ router.get('/:uuid', async (req, res) => {
     // Fehlertext der Medien-Engine sieht nur der Eigentuemer.
     if (!istEigentuemer) delete antwort.video_hata;
     delete antwort.video_is_id;
+    // G1: gewählter Käufer ist intern; Altwert users.puan (Standard 5.00) nie als Bewertung zeigen
+    delete antwort.alici_id; delete antwort.satici_puan;
     res.json(antwort);
   } catch(e) { res.status(500).json({ hata: e.message }); }
 });
@@ -390,7 +395,8 @@ router.get('/:uuid/benzer', async (req, res) => {
     const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.vitamin_tier,
         k.ad AS kategori_ad, k.slug AS kategori_slug,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
-        (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto
+        (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto,
+        ${require('../lib/degerlendirme').kartPuanSql('i')}
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
       WHERE ${oeffentlichSql('i')} AND i.id <> $1`;
     const ORD = `ORDER BY CASE i.vitamin_tier WHEN 'zirve' THEN 2 WHEN 'plus' THEN 1 ELSE 0 END DESC,
@@ -789,17 +795,56 @@ router.post('/ai/fiyat-oner', authMiddleware, async (req, res) => {
 // Satıldı işaretle
 // Akzeptiert die numerische id ODER die uuid (das Panel kennt nur die uuid, v1.34.0).
 // Nur aktive Inserate; danach aus dem Suchindex und als Ereignis in die Kundenakte.
+// G1: optional `alici_id` (uuid) = Käufer aus den Gesprächs-/Teklif-Partnern dieses İlan;
+// beide dürfen sich danach gegenseitig bewerten (lib/degerlendirme.js). Kap Beni prüft den Verkauf nicht.
+const ALICI_ADAY_SQL = `
+  SELECT DISTINCT ON (u.id) u.id, u.uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, x.kaynak
+    FROM (SELECT k.alici_id AS uid, 'mesaj' AS kaynak, 2 AS prio FROM konusmalar k
+           WHERE k.ilan_id=$1 AND EXISTS (SELECT 1 FROM mesajlar m WHERE m.konusma_id=k.id AND m.gonderen_id=k.alici_id)
+          UNION ALL
+          SELECT t.alici_id, 'teklif', CASE WHEN t.status='kabul' THEN 1 ELSE 3 END FROM teklifler t WHERE t.ilan_id=$1) x
+    JOIN users u ON u.id=x.uid AND u.silindi_at IS NULL
+   WHERE u.id<>$2 ORDER BY u.id, x.prio`;
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+router.get('/:id/alici-adaylari', authMiddleware, async (req, res) => {
+  try {
+    const k = String(req.params.id || '');
+    const istUuid = uuidRe.test(k);
+    if (!istUuid && !/^\d{1,10}$/.test(k)) return res.status(404).json({ hata:'İlan bulunamadı' });
+    const { rows: il } = await query(`SELECT id FROM ilanlar WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2`, [k, req.user.id]);
+    if (!il[0]) return res.status(404).json({ hata:'İlan bulunamadı' });
+    const dgLib = require('../lib/degerlendirme');
+    const { rows } = await query(ALICI_ADAY_SQL, [il[0].id, req.user.id]);
+    res.json({ adaylar: rows.map((r) => ({ id: r.uuid, ad: dgLib.kisaAd(r), kaynak: r.kaynak })) });
+  } catch (e) { console.error('[alici-adaylari]', e.message); res.status(500).json({ hata: 'Yüklenemedi' }); }
+});
 router.put('/:id/satildi', authMiddleware, async (req, res) => {
   try {
     const k = String(req.params.id || '');
-    const istUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k);
+    const istUuid = uuidRe.test(k);
     if (!istUuid && !/^\d{1,10}$/.test(k)) return res.status(404).json({ hata:'İlan bulunamadı' });
-    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='satildi' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum='aktif' RETURNING id, uuid, baslik, fiyat`, [k, req.user.id]);
+    const { rows: il } = await query(`SELECT id FROM ilanlar WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum='aktif'`, [k, req.user.id]);
+    if (!il[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yayında değil' });
+    let alici = null;
+    const aliciKey = String((req.body && req.body.alici_id) || '');
+    if (aliciKey) {
+      const { rows: ad } = await query(ALICI_ADAY_SQL, [il[0].id, req.user.id]);
+      alici = ad.find((a) => a.uuid === aliciKey) || null;
+      if (!alici) return res.status(400).json({ hata: 'Alıcı yalnızca bu ilan için sizinle mesajlaşan veya teklif veren kişilerden seçilebilir.', alan: 'alici_id' });
+    }
+    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$3
+      WHERE id=$1 AND user_id=$2 AND ilan_durum='aktif' RETURNING id, uuid, baslik, fiyat`, [il[0].id, req.user.id, alici ? alici.id : null]);
     if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yayında değil' });
     await meiliSync.deleteListing(String(rows[0].uuid));
-    await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id });
-    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satildi', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik, fiyat: rows[0].fiyat } });
-    res.json({ ok:true });
+    await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id, detay: alici ? { alici_id: alici.id } : undefined });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satildi', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik, fiyat: rows[0].fiyat, alici: !!alici } });
+    if (alici) {
+      await require('../lib/bildirim').gonder({ userId: alici.id, tip: 'degerlendirme', kaynakTip: 'ilan', kaynakId: rows[0].id,
+        baslik: 'Satıcıyı değerlendirebilirsin',
+        icerik: `"${require('../lib/bildirim').kisalt(rows[0].baslik, 60)}" satıldı olarak işaretlendi ve alıcı olarak seçildin.`,
+        link: '/#/panel/degerlendirmeler' });
+    }
+    res.json({ ok:true, alici_secildi: !!alici });
   } catch (e) { console.error('[satildi]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
 });
 // Yeniden yayınla (+30 gün)

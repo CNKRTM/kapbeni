@@ -749,7 +749,7 @@ const SIDEBAR=[
     {id:'riskmesaj',icon:'⚠️',label:'Riskli Mesajlar',sayac:'riskmesaj',modul:'mesajlar'},
     {id:'destektickets',icon:'🎫',label:'Destek Talepleri',sayac:'destek',modul:'destek'},
     {id:'oneriler',icon:'💡',label:'Öneriler & Geri Bildirim',modul:'destek'},
-    {id:'degerlendirmeler',icon:'⭐',label:'Değerlendirmeler',modul:'sikayetler'},
+    {id:'degerlendirmeler',icon:'⭐',label:'Değerlendirmeler',sayac:'degerlendirme',modul:'degerlendirmeler',yeni:'2026-12-02'},
   ]},
   {id:'katalog',label:'Katalog',items:[
     {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
@@ -1742,39 +1742,62 @@ async function sikayetGizle(id){
 // ═══════════════════════════════════════════════
 // DEĞERLENDİRMELER
 // ═══════════════════════════════════════════════
+// Stufe G1: Bewertungen Käufer <-> Verkäufer. Keine Vorabprüfung – sofort sichtbar; hier nur ausblenden
+// (Grund Pflicht, geht als Bildirim an den Bewertenden) oder wieder zeigen. Filter stehen in der Adresse.
+const DG_ROL={satici:'Satıcı olarak',alici:'Alıcı olarak'};
+const DG_NEDEN={hakaret:'Hakaret / küfür',yanlis_bilgi:'Yanlış bilgi',alakasiz:'İlanla ilgisiz',kisisel_veri:'Kişisel veri',sahte:'Sahte değerlendirme',diger:'Diğer'};
 async function vDegerlendirmeler(){
+  const {q}=aktuelleRoute();
+  const f={durum:q.get('durum')||'',rol:q.get('rol')||'',puan:q.get('puan')||'',sikayetli:q.get('sikayetli')||'',ara:q.get('ara')||''};
   Vloading();
-  const d=await api('/degerlendirme').catch(()=>[]);
-  V(`<div class="card"><div style="overflow-x:auto">
-    <table>
-      <thead><tr>
-        <th>Değerlendiren</th><th>Değerlendirilen</th><th style="text-align:center">Puan</th>
-        <th>Yorum</th><th style="text-align:center">Durum</th><th style="text-align:center">İşlem</th>
-      </tr></thead>
-      <tbody>
-        ${(d||[]).length? (d||[]).map(x=>{
-          const c={onaylandi:'green',reddedildi:'red',beklemede:'amber'}[x.durum]||'amber';
-          return `<tr>
-            <td style="font-weight:500;color:#334155">${x.degerlendiren_ad||'—'}</td>
-            <td style="font-weight:500;color:#334155">${x.degerlendirilen_ad||'—'}</td>
-            <td style="text-align:center;white-space:nowrap">${stars(x.puan)}</td>
-            <td style="max-width:220px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#64748b;font-size:13px">${x.yorum||''}</div></td>
-            <td style="text-align:center"><span class="badge ${c}">${x.durum||'beklemede'}</span></td>
-            <td style="text-align:center;white-space:nowrap">
-              <button class="btn btn-success btn-sm" onclick="degerDurum(${x.id},'onaylandi')" style="margin-right:6px">Onayla</button>
-              <button class="btn btn-danger btn-sm" onclick="degerDurum(${x.id},'reddedildi')">Reddet</button>
-            </td>
-          </tr>`;
-        }).join('')
-        :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Değerlendirme bulunamadı</td></tr>`}
-      </tbody>
-    </table>
-  </div></div>`);
+  const qs=new URLSearchParams(Object.entries(f).filter(([,v])=>v)).toString();
+  const d=await api('/degerlendirme'+(qs?'?'+qs:'')).catch(()=>({degerlendirmeler:[],ozet:{}}));
+  const liste=d.degerlendirmeler||[], oz=d.ozet||{};
+  const sel=(k,opts)=>`<select onchange="dgFiltre('${k}',this.value)" style="width:auto">${opts.map(([v,l])=>`<option value="${v}"${f[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  const duz=darf('degerlendirmeler','duzenle');
+  V(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px">
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Toplam</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.toplam??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Ortalama puan</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.ort??'—'}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Şikayetli (yayında)</p><p style="font-size:22px;font-weight:800;color:#b91c1c">${oz.sikayetli??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Gizlenen</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.gizli??0}</p></div>
+    </div>
+    <div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${sel('durum',[['','Tüm durumlar'],['yayinda','Yayında'],['gizli','Gizlenen']])}
+      ${sel('rol',[['','Tüm roller'],['satici','Satıcı olarak'],['alici','Alıcı olarak']])}
+      ${sel('puan',[['','Tüm puanlar'],['1','1 ★'],['2','2 ★'],['3','3 ★'],['4','4 ★'],['5','5 ★']])}
+      ${sel('sikayetli',[['','Şikayet: hepsi'],['1','Yalnız şikayetli']])}
+      <input id="dg-ara" value="${escH(f.ara)}" placeholder="Ara: müşteri no, ad, yorum, ilan" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')dgFiltre('ara',this.value)">
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Değerlendirmeler ön incelemesiz yayınlanır. Yalnızca etkileşim olan alıcı/satıcı (iki taraflı mesajlaşma, kabul edilen teklif, satıldı + seçilen alıcı) değerlendirebilir.</p>
+    </div></div>
+    <div class="card"><div style="overflow-x:auto"><table>
+      <thead><tr><th>Tarih</th><th>Değerlendiren → Değerlendirilen</th><th style="text-align:center">Puan</th><th>Yorum / Yanıt</th><th>İlan</th><th style="text-align:center">Durum</th><th style="text-align:center">İşlem</th></tr></thead>
+      <tbody>${liste.length?liste.map(x=>`<tr>
+        <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${new Date(x.created_at).toLocaleString('tr-TR')}</td>
+        <td style="font-size:13px">${noRozet(x.veren_no,x.veren_c,x.veren_tip)} ${escH(x.veren_ad||'—')}<br>→ ${noRozet(x.alan_no,x.alan_c,x.alan_tip)} ${escH(x.alan_ad||'—')} <span class="badge">${DG_ROL[x.rol]||escH(x.rol)}</span>${x.test_verisi?' <span class="badge amber">TEST</span>':''}</td>
+        <td style="text-align:center;white-space:nowrap">${stars(x.puan)}</td>
+        <td style="max-width:280px;font-size:13px;color:#334155">${escH(x.yorum||'—')}${x.cevap?`<div style="margin-top:4px;color:#64748b;font-size:12px">↳ Yanıt: ${escH(x.cevap)}</div>`:''}${x.gizli_sebep?`<div style="margin-top:4px;color:#b91c1c;font-size:12px">Gizleme sebebi: ${escH(x.gizli_sebep)}${x.gizleyen?' · '+escH(x.gizleyen):''}</div>`:''}</td>
+        <td style="font-size:12.5px">${x.ilan_uuid?`<a href="/#/ilan/${x.ilan_uuid}" target="_blank" rel="noopener">${escH(x.ilan_baslik||'İlan')}</a>`:'—'}</td>
+        <td style="text-align:center"><span class="badge ${x.durum==='gizli'?'red':'green'}">${x.durum==='gizli'?'Gizli':'Yayında'}</span>${x.sikayet_sayisi>0?`<br><button class="btn btn-secondary btn-sm" style="margin-top:4px" onclick="dgSikayetler(${x.id})">🚩 ${x.sikayet_sayisi}</button>`:''}</td>
+        <td style="text-align:center;white-space:nowrap">${!duz?'—':x.durum==='gizli'
+          ?`<button class="btn btn-success btn-sm" onclick="dgDurum(${x.id},'yayinda')">Tekrar yayınla</button>`
+          :`<button class="btn btn-danger btn-sm" onclick="dgDurum(${x.id},'gizli')">Gizle</button>`}</td>
+      </tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:32px">Değerlendirme bulunamadı</td></tr>`}</tbody>
+    </table></div></div>`);
 }
-async function degerDurum(id,durum){
-  await api('/degerlendirme/'+id,{method:'PATCH',body:JSON.stringify({durum})});
-  showToast('Değerlendirme güncellendi ✓');
-  vDegerlendirmeler();
+function dgFiltre(k,v){ const {q}=aktuelleRoute(); if(v) q.set(k,v); else q.delete(k); const s=q.toString(); location.hash='#/degerlendirmeler'+(s?'?'+s:''); }
+async function dgDurum(id,durum){
+  let sebep=null;
+  if(durum==='gizli'){ sebep=await sebepModal('Değerlendirmeyi gizle','Değerlendirme profilden ve ilandan kalkar, ortalama puan yeniden hesaplanır. Sebep değerlendirmeyi yazana bildirim olarak gider ve işlem günlüğüne yazılır.','Gizle'); if(sebep==null) return; }
+  try{ await apiOk('/degerlendirme/'+id,{method:'PATCH',body:JSON.stringify({durum,sebep})}); showToast(durum==='gizli'?'Değerlendirme gizlendi':'Değerlendirme yeniden yayında'); vDegerlendirmeler(); sbSayacLaden(); }catch{}
+}
+async function dgSikayetler(id){
+  const l=await api('/degerlendirme/'+id+'/sikayetler').catch(()=>[]);
+  const d=document.createElement('div'); d.className='modal-backdrop';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><p class="section-title" style="margin-bottom:10px">Şikayetler</p>
+    ${(l||[]).map(s=>`<div style="border-bottom:1px solid #e2e8f0;padding:8px 0;font-size:13px"><b>${escH(DG_NEDEN[s.neden]||s.neden)}</b> · ${new Date(s.created_at).toLocaleString('tr-TR')} · ${escH(s.ad||'—')} (${escH(s.musteri_no||'')}) <span class="badge">${escH(s.durum)}</span>${s.aciklama?`<div style="color:#64748b;margin-top:3px">${escH(s.aciklama)}</div>`:''}</div>`).join('')||'<p style="color:#94a3b8">Kayıt yok</p>'}
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-secondary" onclick="this.closest('.modal-backdrop').remove()">Kapat</button></div></div>`;
+  d.addEventListener('click',e=>{ if(e.target===d) d.remove(); });
+  document.body.appendChild(d);
 }
 
 // ═══════════════════════════════════════════════

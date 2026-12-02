@@ -26,11 +26,13 @@ interface Props {
   laeuft?: boolean
   onBestaetigen: () => void
   onAbbrechen: () => void
+  /** G1: optionaler Zusatzinhalt unter dem Text (z. B. Käuferauswahl bei „Satıldı“) */
+  children?: React.ReactNode
 }
 
 export default function OnayModal({
   offen, titel, text, bestaetigen, abbrechen = 'Vazgeç',
-  gefaehrlich = false, icon, laeuft = false, onBestaetigen, onAbbrechen,
+  gefaehrlich = false, icon, laeuft = false, onBestaetigen, onAbbrechen, children,
 }: Props) {
   const bestaetigenRef = useRef<HTMLButtonElement>(null)
   // Eigener History-Eintrag (K, v1.30): Zurück/Escape/Vazgeç = Abbrechen per history.back()
@@ -64,6 +66,7 @@ export default function OnayModal({
             <p className="text-sm leading-relaxed mt-1 mb-0 text-[var(--ink2)]">{text}</p>
           </div>
         </div>
+        {children}
 
         <div className="flex gap-2 mt-5">
           <button
@@ -82,7 +85,7 @@ export default function OnayModal({
             className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
             style={gefaehrlich ? { background: 'var(--red2)' } : undefined}
           >
-            {laeuft ? 'Siliniyor…' : bestaetigen}
+            {laeuft ? (gefaehrlich ? 'Siliniyor…' : 'İşleniyor…') : bestaetigen}
           </button>
         </div>
       </div>

@@ -513,7 +513,9 @@ app.get('/admin/api/sidebar-sayac', adminAuth, async (req, res) => {
   const d = (m) => Y.darf(req, m, 'oku');
   res.json({ ilanonay: d('ilanlar') ? ilanonay : null, riskliilan: d('ilanlar') ? await z(`SELECT count(*)::int c FROM ilanlar i WHERE ${require('./kontrol').RISKLI_SQL}`) : null,
     riskmesaj: d('mesajlar') ? riskmesaj : null, kyc: d('kimlik') ? kyc : null, kurumsalonay: d('musteriler') ? kurumsalonay : null,
-    destek: d('destek') ? destek : null, ilansikayet: d('sikayetler') ? ilansikayet : null });
+    destek: d('destek') ? destek : null, ilansikayet: d('sikayetler') ? ilansikayet : null,
+    // Stufe G1: Bewertungen mit offener Şikayet
+    degerlendirme: d('degerlendirmeler') ? await z("SELECT count(DISTINCT s.degerlendirme_id)::int c FROM degerlendirme_sikayetleri s JOIN degerlendirmeler d ON d.id=s.degerlendirme_id WHERE s.durum='beklemede' AND d.durum='yayinda'") : null });
 });
 
 // ── HEALTH ────────────────────────────────────────────────────────────
@@ -650,22 +652,7 @@ app.get('/admin/api/ilan-sikayet', adminAuth, async (req, res) => {
 });
 // PATCH /admin/api/ilan-sikayet/:id → admin/kontrol.js (Whitelist, Log, optional ausblenden; Stufe C2)
 
-// ── DEĞERLENDİRMELER ───────────────────────────────────────────────────
-app.get('/admin/api/degerlendirme', adminAuth, async (req, res) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT d.*, k1.ad as degerlendiren_ad, k2.ad as degerlendirilen_ad
-       FROM degerlendirmeler d JOIN users k1 ON k1.id=d.degerlendiren
-       JOIN users k2 ON k2.id=d.degerlendirilen ORDER BY d.created_at DESC`);
-    res.json(rows);
-  } catch (e) { hataYanit(res, e); }
-});
-app.patch('/admin/api/degerlendirme/:id', adminAuth, async (req, res) => {
-  try {
-    await db.query('UPDATE degerlendirmeler SET durum=$1 WHERE id=$2', [req.body.durum, req.params.id]);
-    res.json({ ok: true });
-  } catch (e) { hataYanit(res, e); }
-});
+// ── DEĞERLENDİRMELER → admin/guven.js (Stufe G1) ──────────────────────
 
 // ── SUPPORT TICKETS (admin_cevap → e-posta tetikleyici) ────────────────
 app.get('/admin/api/support-tickets', adminAuth, async (req, res) => {
@@ -839,6 +826,7 @@ require('./medya')(app, { db, adminAuth, auditAdmin });
 // ── PERSONEL & ROLLER, İŞLEM GÜNLÜĞÜ (Stufe C1, admin/personel.js) ──
 require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
 require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
+require('./guven')(app, { db, adminAuth, Y, hataYanit });   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────

@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { fiyatBirimiEk, fiyatTuru, type Listing } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
+import { PuanKisa } from './kb/Puan'
 
 interface Props {
   listing: Listing
@@ -67,7 +68,10 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         </button>}
       </div>
       <div className="bd">
-        <div className="pr">{formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{fiyatBirimiEk(listing.ozellik)}</small> : null}</div>
+        <div className="pr">
+          {/* G1: Sterne des Verkäufers rechts in der Preiszeile, nur ab 1 Bewertung */}
+          {listing.saticiPuanSay ? <PuanKisa ort={listing.saticiPuan} say={listing.saticiPuanSay} etiket="Satıcı puanı" /> : null}
+          {formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{fiyatBirimiEk(listing.ozellik)}</small> : null}</div>
         <div className="tt" title={title}>{title}</div>
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
         {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{fiyatTuru(listing.pazarlik)}</div>}

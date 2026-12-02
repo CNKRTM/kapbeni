@@ -879,3 +879,33 @@ html:has([aria-modal="true"]){overflow:hidden}
 .kb-sh-sticky .kb-sh-more{bottom:0;pointer-events:auto}
 .kb-ivm .kb-x{background:var(--red);color:#000}.kb-ivm .iv-ph .rm.kb-x{background:var(--red)}
 .kb-ivm .kb-sh-more{background:var(--red);color:#fff}
+
+/* ── Stufe G (09, 02.12.2026): Değerlendirmeler, Güven rozeti, Satıcı bilgileri, Güvenlik notları ── */
+.kb-puan{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.kb-puan i{color:var(--gold);font-size:12px}
+.kb-puan small{font-weight:600;color:var(--mute);font-size:11px;margin-left:1px}
+.kb-card .pr .kb-puan{float:right;margin-top:3px;margin-left:4px}
+.kb-puan-rol{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.kb-puan-rol b{color:var(--ink)}.kb-puan-rol.bos{color:var(--mute)}
+.kb-dg-ozet{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.kb-dg-sterne{display:flex;align-items:center;gap:2px;margin:10px 0;flex-wrap:wrap}
+.kb-dg-sterne button{font-size:30px;line-height:1;color:var(--line);background:none;border:0;padding:4px;min-width:44px;min-height:44px;cursor:pointer}
+.kb-dg-sterne button.on{color:var(--gold)}
+.kb-dg-sterne span{margin-left:8px;font-weight:700;color:var(--ink2);font-size:14px}
+.kb-dg-cevap{color:var(--ink2);background:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px}
+.kb-dg-alici{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-size:13px;font-weight:700;color:var(--ink)}
+.kb-dg-alici small{font-weight:500;color:var(--mute)}
+/* Grünes Abzeichen mit Tooltip (Hover/Fokus/Tap) */
+.kb-rozet{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#E7F6EE;color:var(--green);border:0;cursor:help;white-space:nowrap;font-family:inherit}
+.kb-rozet i{font-size:14px}
+.kb-rozet .tip{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:210px;max-width:min(280px,80vw);background:var(--ink);color:#fff;font-weight:600;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:10px;box-shadow:var(--sh2);white-space:normal;text-align:left;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
+.kb-rozet .tip small{display:block;font-weight:500;color:#C9CDD6;margin-top:3px}
+.kb-rozet:hover .tip,.kb-rozet:focus-visible .tip,.kb-rozet.auf .tip{opacity:1;visibility:visible}
+.kb-yeniuye{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#7A5600;white-space:nowrap}
+/* Künye „Satıcı bilgileri“ */
+.kb-kunye{display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:6px 14px;font-size:13.5px;margin:0}
+.kb-kunye dt{color:var(--mute);font-weight:600}.kb-kunye dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+@media (max-width:480px){.kb-kunye{grid-template-columns:1fr;gap:2px}.kb-kunye dd{margin-bottom:6px}}
+/* Sicherheitshinweis im Chat */
+.kb-msg-guv{display:flex;gap:8px;align-items:flex-start;margin:8px 12px 0;padding:8px 10px;border-radius:12px;background:#FFF4D6;color:#7A5600;font-size:12.5px;line-height:1.45}
+.kb-msg-guv i{font-size:16px;margin-top:1px}

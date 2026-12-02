@@ -8,6 +8,7 @@ import BenzerIlanlar from '../components/BenzerIlanlar'
 import PaylasMenu from '../components/PaylasMenu'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
+import { PuanRoller } from '../components/kb/Puan'
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -69,6 +70,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     ornek: boolean
   }>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
+  // G1: Bewertungen des Verkäufers je Rolle
+  const [saticiPuan, setSaticiPuan] = useState<any>(null)
   const [sellerUuid, setSellerUuid] = useState<string | null>(null)
   const [ilanNumId, setIlanNumId] = useState<number | null>(null)
   const [takip, setTakip] = useState(false)
@@ -195,6 +198,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         setIlanNo(data.ilan_no || null)
         setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi })
         setSaticiBilgi({ no: data.satici_musteri_no || null, kayit: data.satici_kayit_tarihi || null })
+        setSaticiPuan({
+          satici: { ort: Number(data.satici_puan_ort) || 0, say: Number(data.satici_puan_say) || 0 },
+          alici: { ort: Number(data.alici_puan_ort) || 0, say: Number(data.alici_puan_say) || 0 },
+        })
         setOzellikler(Array.isArray(data.ozellikler) ? data.ozellikler : [])
         setDurumEtiket(data.durum_etiket || null)
         setEk({
@@ -524,6 +531,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </div>
               </div>
             </div>
+            {saticiPuan && <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={saticiPuan} /></div>}
             <div className="kb-det-uye">
               <UyelikChip tarih={saticiBilgi.kayit} />
               <MusteriNo no={saticiBilgi.no} />

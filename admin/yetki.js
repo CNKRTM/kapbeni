@@ -15,7 +15,7 @@ const als = new AsyncLocalStorage();
 
 const MODULLER = [
   ['dashboard', 'Dashboard'], ['raporlar', 'Raporlar'], ['ilanlar', 'İlanlar'], ['musteriler', 'Müşteriler'],
-  ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayet & Değerlendirme'], ['mesajlar', 'Riskli mesajlar'],
+  ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayetler'], ['degerlendirmeler', 'Değerlendirmeler'], ['mesajlar', 'Riskli mesajlar'],
   ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'],
   ['icerik', 'İçerik'], ['ayarlar', 'Sistem ayarları'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
 ];
@@ -34,7 +34,8 @@ const ROUTEN = [
   [/^\/musteriler\/[^/]+\/disa-aktar$/, 'musteriler', 'oku'],
   [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla)(\/|$)/, 'musteriler'],
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],
-  [/^\/(ilan-sikayet|degerlendirme)(\/|$)/, 'sikayetler'],
+  [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
+  [/^\/degerlendirme(\/|$)/, 'degerlendirmeler'],
   [/^\/mesajlar(\/|$)/, 'mesajlar'],
   [/^\/(support-tickets|oneriler)(\/|$)/, 'destek'],
   [/^\/(kategoriler|ozellik|secenek)(\/|$)/, 'kategoriler'],

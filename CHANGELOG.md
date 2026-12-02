@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.51.0 — 2026-12-02
+
+Stufe G1: Değerlendirmeler alıcı↔satıcı (Hesabım, profil, kart yıldızları, Admin)
+
 ## 1.50.1 — 2026-12-02
 
 Stufe E: Süper-Karten mit Preiseinheit (/gün)

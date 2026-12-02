@@ -9,6 +9,9 @@ import { useState, useEffect } from 'react'
 import { saticiApi, ilanZuListing, type Listing } from '../api'
 import ProductCard from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
+import { PuanRoller, Yildizlar, puanText } from '../components/kb/Puan'
+import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
+import { useAuth } from '../context/AuthContext'
 
 interface Props {
   sellerId: string
@@ -26,6 +29,8 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
   const [ilanlar, setIlanlar] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
   const [reiter, setReiter] = useState<'ilanlar' | 'degerlendirmeler'>('ilanlar')
+  const [dgModus, setDgModus] = useState<DgModus | null>(null)
+  const { user } = useAuth()
 
   useEffect(() => {
     setLoading(true)
@@ -74,15 +79,17 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
         </div>
         <div className="kb-sp-zahlen">
           <span><b>{profil.ilan_sayisi ?? ilanlar.length}</b> ilan</span>
-          {profil.degerlendirme_sayisi > 0 && <span><b>{ort}</b> / 5 · {profil.degerlendirme_sayisi} değerlendirme</span>}
+          {profil.degerlendirme_sayisi > 0 && <span><i className="ti ti-star-filled" style={{ color: 'var(--gold)' }} /> <b>{puanText(ort)}</b> / 5 · {profil.degerlendirme_sayisi} değerlendirme (satıcı)</span>}
           {profil.sehir && <span><i className="ti ti-map-pin" /> {profil.sehir}</span>}
         </div>
+        {/* G1: getrennt nach Rolle */}
+        <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={profil.puan} /></div>
         {profil.hakkinda && <p style={{ fontSize: 14, color: 'var(--ink2)', margin: '12px 0 0', overflowWrap: 'anywhere' }}>{profil.hakkinda}</p>}
       </div>
 
       <div className="kb-hscroll" style={{ marginBlock: '14px 6px' }}>
         <button className={`kb-chip kb-chip-sm${reiter === 'ilanlar' ? ' on' : ''}`} onClick={() => setReiter('ilanlar')}>İlanlar ({ilanlar.length})</button>
-        <button className={`kb-chip kb-chip-sm${reiter === 'degerlendirmeler' ? ' on' : ''}`} onClick={() => setReiter('degerlendirmeler')}>Değerlendirmeler ({profil.degerlendirme_sayisi || 0})</button>
+        <button className={`kb-chip kb-chip-sm${reiter === 'degerlendirmeler' ? ' on' : ''}`} onClick={() => setReiter('degerlendirmeler')}>Değerlendirmeler ({(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0)})</button>
       </div>
 
       {reiter === 'ilanlar' ? (
@@ -101,18 +108,19 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
               <div key={i} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
                 <span className="ic"><i className="ti ti-user" /></span>
                 <div className="tx">
-                  <b>{d.yorum_sahibi_ad || 'Üye'}</b>
-                  <small>
-                    <span className="kb-hs-stars">{Array.from({ length: 5 }, (_, j) => <i key={j} className={`ti ti-star-filled${j < Number(d.puan) ? '' : ' off'}`} />)}</span> {tarih(d.created_at)}
-                  </small>
+                  <b>{d.yorum_sahibi_ad || 'Üye'} <span className="kb-hs-tag" style={{ marginLeft: 4 }}>{d.rol === 'alici' ? 'alıcı olarak' : 'satıcı olarak'}</span></b>
+                  <small><Yildizlar puan={Number(d.puan) || 0} /> {tarih(d.created_at)}</small>
                   {d.yorum && <p>{d.yorum}</p>}
+                  {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                 </div>
+                {user && <button className="kb-lnk" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setDgModus({ art: 'sikayet', id: d.id })}>Şikayet et</button>}
               </div>
             ))}
-            {profil.degerlendirme_sayisi > yorumlar.length && <p className="kb-hs-not" style={{ marginTop: 8 }}>Son {yorumlar.length} değerlendirme gösteriliyor.</p>}
+            {(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0) > yorumlar.length && <p className="kb-hs-not" style={{ marginTop: 8 }}>Son {yorumlar.length} değerlendirme gösteriliyor.</p>}
           </div>
         )
       )}
+      <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={() => {}} />
     </div>
   )
 }

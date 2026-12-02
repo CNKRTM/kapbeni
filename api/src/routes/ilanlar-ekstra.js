@@ -21,7 +21,7 @@ router.get('/boosted', async (req, res) => {
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.ilan_numarasi, i.views,
              (u.ad || ' ' || COALESCE(u.soyad,'')) AS satici_ad,
              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
-             i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, k.ad AS kategori_ad, k.slug AS kategori_slug,
+             i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, ${require('../lib/degerlendirme').kartPuanSql('i')}, k.ad AS kategori_ad, k.slug AS kategori_slug,
              -- Stufe E: Merkmale mitliefern (z. B. fiyat_birimi → „/gün“ auch auf Süper-Karten)
              (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
                 JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri

@@ -16,14 +16,15 @@ router.get('/:id/profil', async (req, res) => {
     const ilanRes = await pool.query(
       `SELECT COUNT(*)::int AS c FROM ilanlar WHERE user_id = $1 AND ${require('../lib/oeffentlich').oeffentlichSql('ilanlar')}`, [u.id]
     ).catch(() => ({ rows: [{ c: 0 }] }))
-    const degRes = await pool.query(
-      `SELECT ROUND(AVG(puan)::numeric, 1) AS ort, COUNT(*)::int AS say FROM degerlendirmeler WHERE degerlendirilen = $1`, [u.id]
-    ).catch(() => ({ rows: [{ ort: 0, say: 0 }] }))
+    // G1: Bewertungen nur 'yayinda', Schnitt je Rolle aus users.*_puan_* (lib/degerlendirme.js)
+    const dgLib = require('../lib/degerlendirme')
     const sonDeg = await pool.query(
-      `SELECT d.puan, d.yorum, d.created_at, uy.ad AS yorum_sahibi_ad
-       FROM degerlendirmeler d LEFT JOIN users uy ON uy.id = d.degerlendiren
-       WHERE d.degerlendirilen = $1 ORDER BY d.created_at DESC LIMIT 5`, [u.id]
+      `SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at,
+              uy.ad, uy.soyad, uy.takma_ad, uy.takma_ad_aktif, uy.hesap_tipi, uy.firma_adi
+       FROM degerlendirmeler d JOIN users uy ON uy.id = d.degerlendiren
+       WHERE d.degerlendirilen = $1 AND d.durum='yayinda' ORDER BY d.created_at DESC LIMIT 20`, [u.id]
     ).catch(() => ({ rows: [] }))
+    const puanOzet = dgLib.ozet(u)
 
     const ad = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || (u.email ? u.email.split('@')[0] : 'Kullanıcı')
 
@@ -44,9 +45,12 @@ router.get('/:id/profil', async (req, res) => {
       tc_durumu: ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) ? u.tc_dogrulama_durumu : 'yok',
       gsm_onaylandi: !!u.phone_verified,
       ilan_sayisi: Number(ilanRes.rows[0]?.c) || 0,
-      degerlendirme_ortalama: parseFloat(degRes.rows[0]?.ort) || 0,
-      degerlendirme_sayisi: Number(degRes.rows[0]?.say) || 0,
-      son_degerlendirmeler: sonDeg.rows,
+      // Altfelder = Bewertungen als Verkäufer (Karten/Profil), dazu getrennt je Rolle
+      degerlendirme_ortalama: puanOzet.satici.ort,
+      degerlendirme_sayisi: puanOzet.satici.say,
+      puan: puanOzet,
+      son_degerlendirmeler: sonDeg.rows.map((d) => ({ id: d.id, puan: d.puan, yorum: d.yorum, rol: d.rol, created_at: d.created_at,
+        cevap: d.cevap, cevap_at: d.cevap_at, yorum_sahibi_ad: dgLib.kisaAd(d) })),
     })
   } catch (err) {
     console.error('[satici/profil]', err.message)

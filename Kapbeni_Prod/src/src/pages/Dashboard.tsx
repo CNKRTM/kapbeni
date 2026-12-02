@@ -19,6 +19,8 @@ import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
 import KbSlider from '../components/kb/KbSlider'
 import { useGeriKapat } from '../lib/geriTusu'
+import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
+import { PuanRoller } from '../components/kb/Puan'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -122,6 +124,14 @@ export default function Dashboard({
   const [teklifler, setTeklifler] = useState<any[]>([])
   const [gelenBekleyen, setGelenBekleyen] = useState<number | null>(null)
   const [degerlendirmeler, setDegerlendirmeler] = useState<any[]>([])
+  // G1: Değerlendirmelerim – Aldıklarım / Verdiklerim / Bekleyen
+  const [dgReiter, setDgReiter] = useState<'aldiklarim' | 'verdiklerim' | 'bekleyen'>('aldiklarim')
+  const [dgBekleyen, setDgBekleyen] = useState<any[]>([])
+  const [dgOzet, setDgOzet] = useState<any>(null)
+  const [dgModus, setDgModus] = useState<DgModus | null>(null)
+  // G1: Satıldı – Käufer aus Mesaj/Teklif-Partnern wählen (optional)
+  const [aliciAdaylar, setAliciAdaylar] = useState<{ id: string; ad: string; kaynak: string }[]>([])
+  const [aliciSecim, setAliciSecim] = useState('')
   const [stats, setStats] = useState<{ aktif_ilan: number; favori: number; degerlendirme_ortalama: number; degerlendirme_sayisi: number } | null>(null)
   const [mesajOkunmamis, setMesajOkunmamis] = useState<number | null>(null)
   const [aramalar, setAramalar] = useState<any[]>([])
@@ -138,7 +148,10 @@ export default function Dashboard({
   const [aktion, setAktion] = useState<{ art: IlanAktion; id: string } | null>(null)
   const [aktionLaeuft, setAktionLaeuft] = useState(false)
   const [aktionHata, setAktionHata] = useState<string | null>(null)
-  const oeffneAktion = (art: IlanAktion, id: string) => { setAktionHata(null); setAktion({ art, id }) }
+  const oeffneAktion = (art: IlanAktion, id: string) => {
+    setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim('')
+    if (art === 'satildi') ve.get<any>(`/ilanlar/${id}/alici-adaylari`).then((d) => setAliciAdaylar(Array.isArray(d?.adaylar) ? d.adaylar : [])).catch(() => {})
+  }
 
   // Geri bildirim (Fenster mit eigenem History-Eintrag)
   const [gbOffen, setGbOffen] = useState(false)
@@ -166,7 +179,7 @@ export default function Dashboard({
   useEffect(() => {
     // Ohne Anmeldung nichts laden (vorher 4× 401 bei #/panel ohne Token)
     if (!user) return
-    const key = tab === 'tekliflerim' ? `tekliflerim:${teklifRol}` : tab
+    const key = tab === 'tekliflerim' ? `tekliflerim:${teklifRol}` : tab === 'degerlendirmeler' ? `degerlendirmeler:${dgReiter}` : tab
     if (loaded.has(key)) return
     setLoading(true); setHata(null)
     const done = () => { setLoading(false); setLoaded((prev) => new Set(prev).add(key)) }
@@ -188,10 +201,10 @@ export default function Dashboard({
       p = ve.get<any[]>(`/teklifler?rol=${teklifRol}`).then((d) => setTeklifler(Array.isArray(d) ? d : [])).catch(() => { setTeklifler([]); fehler() })
     } else if (tab === 'degerlendirmeler') {
       p = Promise.all([
-        (u?.id != null ? ve.get<any>(`/degerlendirme/kullanici/${u.id}`) : Promise.resolve([]))
-          .then((list: any) => setDegerlendirmeler(Array.isArray(list?.degerlendirmeler) ? list.degerlendirmeler : Array.isArray(list) ? list : []))
+        ve.get<any>('/degerlendirme/bekleyen').then((d) => setDgBekleyen(Array.isArray(d?.bekleyen) ? d.bekleyen : [])).catch(() => setDgBekleyen([])),
+        dgReiter === 'bekleyen' ? Promise.resolve() : ve.get<any>(`/degerlendirme/benim?tur=${dgReiter}`)
+          .then((d: any) => { setDegerlendirmeler(Array.isArray(d?.degerlendirmeler) ? d.degerlendirmeler : []); setDgOzet(d?.ozet || null) })
           .catch(fehler),
-        ve.get<any>('/dashboard/stats').then(setStats).catch(() => null),
       ])
     } else if (tab === 'aramalar') {
       p = ve.get<any[]>('/kayitli-aramalar').then((d) => setAramalar(Array.isArray(d) ? d : [])).catch(fehler)
@@ -208,7 +221,7 @@ export default function Dashboard({
     p.finally(done)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, loaded, teklifRol, !!user])
+  }, [tab, loaded, teklifRol, dgReiter, !!user])
 
   const teklifStatus = async (id: number | string, status: 'kabul' | 'reddedildi') => {
     try {
@@ -410,26 +423,64 @@ export default function Dashboard({
           <p className="kb-hs-not" style={{ marginTop: 10 }}>Teklif kabul edildiğinde ödeme ve teslimatı kendi aranızda, mesajlaşarak kararlaştırırsınız. Kap Beni satışa taraf değildir.</p>
         </>
       )
-      case 'degerlendirmeler': return (
-        <div className="kb-hs-kart">
-          {stats && stats.degerlendirme_sayisi > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 12, borderBottom: '1px solid var(--line)', marginBottom: 4 }}>
-              <b style={{ fontSize: 34, fontWeight: 800, color: 'var(--ink)' }}>{stats.degerlendirme_ortalama}</b>
-              <div><Yildiz puan={stats.degerlendirme_ortalama} /><div style={{ fontSize: 12.5, color: 'var(--mute)' }}>{stats.degerlendirme_sayisi} değerlendirme</div></div>
+      case 'degerlendirmeler': {
+        const dgNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('degerlendirmeler')).forEach((k) => n.delete(k)); return n })
+        return (
+          <>
+            <div className="kb-hscroll" style={{ marginBottom: 6 }}>
+              <button className={`kb-chip kb-chip-sm${dgReiter === 'aldiklarim' ? ' on' : ''}`} onClick={() => setDgReiter('aldiklarim')}>Aldıklarım</button>
+              <button className={`kb-chip kb-chip-sm${dgReiter === 'verdiklerim' ? ' on' : ''}`} onClick={() => setDgReiter('verdiklerim')}>Verdiklerim</button>
+              <button className={`kb-chip kb-chip-sm${dgReiter === 'bekleyen' ? ' on' : ''}`} onClick={() => setDgReiter('bekleyen')}>Bekleyen{dgBekleyen.length ? ` (${dgBekleyen.length})` : ''}</button>
             </div>
-          )}
-          {degerlendirmeler.length === 0 ? bos('ti-star', 'Henüz değerlendirme almadınız.') : degerlendirmeler.map((d: any, i: number) => (
-            <div key={d.id ?? i} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
-              <span className="ic"><i className="ti ti-user" /></span>
-              <div className="tx">
-                <b>{d.yorum_sahibi_ad || d.degerlendiren_ad || 'Üye'}</b>
-                <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}</small>
-                {d.yorum && <p>{d.yorum}</p>}
+            {dgReiter === 'aldiklarim' && dgOzet && <div className="kb-hs-kart kb-dg-ozet"><PuanRoller puan={dgOzet} /></div>}
+            {dgReiter === 'bekleyen' ? (
+              dgBekleyen.length === 0 ? bos('ti-star', 'Değerlendirme bekleyen alışverişin yok. Bir ilan için karşı tarafla mesajlaştıktan, teklifin kabul edildikten veya satış işaretlendikten sonra burada görünür.') : (
+                <div className="kb-hs-kart">
+                  {dgBekleyen.map((b: any) => (
+                    <div key={`${b.ilan_id}-${b.karsi_id}`} className="kb-hs-row">
+                      <span className="th">{b.foto ? <IlanResim url={b.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
+                      <div className="tx">
+                        <b>{b.baslik}</b>
+                        <small>{b.karsi_rol === 'satici' ? 'Satıcı' : 'Alıcı'}: {b.karsi_ad} · {b.kaynak === 'secildi' ? 'satış işaretlendi' : b.kaynak === 'teklif' ? 'teklif kabul edildi' : 'mesajlaştınız'}</small>
+                      </div>
+                      <div className="ac">
+                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setDgModus({ art: 'yaz', ilan_uuid: b.ilan_uuid, baslik: b.baslik, karsi_id: b.karsi_id, karsi_ad: b.karsi_ad, karsi_rol: b.karsi_rol })}>
+                          <i className="ti ti-star" /> Değerlendir
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : degerlendirmeler.length === 0 ? bos('ti-star', dgReiter === 'aldiklarim' ? 'Henüz değerlendirme almadınız.' : 'Henüz değerlendirme yapmadınız.') : (
+              <div className="kb-hs-kart">
+                {degerlendirmeler.map((d: any) => (
+                  <div key={d.id} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
+                    <span className="ic"><i className="ti ti-user" /></span>
+                    <div className="tx">
+                      <b>{dgReiter === 'aldiklarim' ? d.degerlendiren_ad : d.degerlendirilen_ad}
+                        <span className="kb-hs-tag" style={{ marginLeft: 6 }}>{d.rol === 'satici' ? (dgReiter === 'aldiklarim' ? 'satıcı olarak' : 'satıcıyı') : (dgReiter === 'aldiklarim' ? 'alıcı olarak' : 'alıcıyı')}</span>
+                        {d.durum === 'gizli' && <span className="kb-hs-tag red" style={{ marginLeft: 6 }}>Yayından kaldırıldı</span>}
+                      </b>
+                      <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}{d.ilan_baslik ? ` · ${d.ilan_baslik}` : ''}</small>
+                      {d.yorum && <p>{d.yorum}</p>}
+                      {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
+                    </div>
+                    {dgReiter === 'aldiklarim' && (
+                      <div className="ac">
+                        {!d.cevap && <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setDgModus({ art: 'cevap', id: d.id, yorum: d.yorum || '', ad: d.degerlendiren_ad })}>Yanıtla</button>}
+                        <button className="kb-lnk" style={{ fontSize: 12 }} onClick={() => setDgModus({ art: 'sikayet', id: d.id })}>Şikayet et</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
-        </div>
-      )
+            )}
+            <p className="kb-hs-not" style={{ marginTop: 10 }}>Yalnızca bir ilan için gerçekten iletişimde olduğun kişiyi değerlendirebilirsin (iki taraflı mesajlaşma, kabul edilen teklif veya satıldı olarak işaretlenip alıcı seçilmesi). Her ilan ve kişi için bir değerlendirme.</p>
+            <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={dgNeu} />
+          </>
+        )
+      }
       case 'aramalar': return aramalar.length === 0 ? bos('ti-bookmark', 'Kayıtlı aramanız yok. Arama sonuçlarında „Aramayı kaydet“ ile ekleyebilirsiniz.') : (
         <div className="kb-hs-kart">
           {aramalar.map((a: any) => (
@@ -605,6 +656,16 @@ export default function Dashboard({
         gefaehrlich={aktion?.art === 'sil'}
         laeuft={aktionLaeuft}
         onAbbrechen={() => { setAktion(null); setAktionHata(null) }}
+        children={aktion?.art === 'satildi' && aliciAdaylar.length > 0 ? (
+          <label className="kb-dg-alici">
+            <span>Kime sattın? (isteğe bağlı)</span>
+            <select className="kb-inp" value={aliciSecim} onChange={(e) => setAliciSecim(e.target.value)}>
+              <option value="">Belirtmek istemiyorum</option>
+              {aliciAdaylar.map((a) => <option key={a.id} value={a.id}>{a.ad} ({a.kaynak === 'teklif' ? 'teklif' : 'mesaj'})</option>)}
+            </select>
+            <small>Seçersen ikiniz de birbirinizi değerlendirebilirsiniz. Kap Beni satışı doğrulamaz.</small>
+          </label>
+        ) : undefined}
         onBestaetigen={async () => {
           if (!aktion) return
           const { art, id } = aktion
@@ -616,7 +677,7 @@ export default function Dashboard({
               // Archiv neu laden (gelöschte İlanlar erscheinen dort)
               ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => {})
             } else {
-              await ve.put(`/ilanlar/${id}/${art}`, {})
+              await ve.put(`/ilanlar/${id}/${art}`, art === 'satildi' && aliciSecim ? { alici_id: aliciSecim } : {})
               const neu = art === 'yeniden' ? 'aktif' : art
               setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu } : x)))
             }

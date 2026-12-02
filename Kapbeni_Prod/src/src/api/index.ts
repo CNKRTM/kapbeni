@@ -174,7 +174,13 @@ export const adreslerApi = {
 // ---- Değerlendirmeler ----
 export const degerlendirmeApi = {
   getStats: () => ve.get<any>('/degerlendirme/istatistik'),
-  getLast: (limit = 6) => ve.get<any>(`/degerlendirme/son?limit=${limit}`),
+  // G1: Käufer <-> Verkäufer
+  kullanici: (id: string, rol?: 'satici' | 'alici') => ve.get<any>(`/degerlendirme/kullanici/${encodeURIComponent(id)}${rol ? `?rol=${rol}` : ''}`),
+  benim: (tur: 'aldiklarim' | 'verdiklerim') => ve.get<any>(`/degerlendirme/benim?tur=${tur}`),
+  bekleyen: () => ve.get<any>('/degerlendirme/bekleyen'),
+  yaz: (d: { ilan_uuid: string; degerlendirilen_id: string; puan: number; yorum?: string }) => ve.post<any>('/degerlendirme', d),
+  cevap: (id: number, cevap: string) => ve.post<any>(`/degerlendirme/${id}/cevap`, { cevap }),
+  sikayet: (id: number, neden: string, aciklama?: string) => ve.post<any>(`/degerlendirme/${id}/sikayet`, { neden, aciklama }),
 }
 
 // ---- Destek ----
@@ -254,6 +260,9 @@ export interface Listing {
   pazarlik?: boolean
   /** Muster-/Test-İlan (ilanlar.test_verisi, Stufe D3) — Etikett „Örnek“ auf Karte und Detail */
   ornek?: boolean
+  /** G1: Verkäuferschnitt (nur „satıcı olarak“, nur sichtbare Bewertungen) + Anzahl; fehlt = keine Bewertung */
+  saticiPuan?: number
+  saticiPuanSay?: number
 }
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
@@ -346,6 +355,8 @@ export const ilanZuListing = (d: any): Listing => {
   hasVideo: !!d.has_video,
   pazarlik: typeof d.pazarlik === 'boolean' ? d.pazarlik : undefined,
   ornek: d.test_verisi === true,
+  saticiPuan: Number(d.satici_puan_say) > 0 ? Number(d.satici_puan_ort) : undefined,
+  saticiPuanSay: Number(d.satici_puan_say) || 0,
   }
 }
 
