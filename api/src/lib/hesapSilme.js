@@ -87,7 +87,7 @@ async function anonimlestir(userId, { kaynak = 'cron' } = {}) {
       `UPDATE users SET
          ad='Silinmiş', soyad='Üye', email='silindi+' || id || '@silindi.kapbeni.invalid',
          phone='silindi-' || id, phone_verified=false, telefon_dogrulandi=false, email_dogrulandi=false,
-         tc_no_hash=NULL, vkn=CASE WHEN length(coalesce(vkn,''))=11 OR hesap_tipi<>'kurumsal' THEN NULL ELSE vkn END,
+         tc_no_hash=NULL, tc_hmac=NULL, tc_maske=NULL, tc_dogrulama_durumu='yok', tc_dogrulandi=false, tc_dogrulama_referans=NULL, vkn=CASE WHEN length(coalesce(vkn,''))=11 OR hesap_tipi<>'kurumsal' THEN NULL ELSE vkn END,
          yetkili_kisi=NULL, ticari_adres=NULL, iban=NULL, avatar_url=NULL, hakkinda=NULL, hakkimda=NULL,
          takma_ad=NULL, takma_ad_aktif=false, ilce=NULL, google_id=NULL,
          password_hash='!', reset_token=NULL, reset_token_exp=NULL, email_dogrulama_token=NULL,

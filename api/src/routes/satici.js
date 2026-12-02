@@ -39,9 +39,9 @@ router.get('/:id/profil', async (req, res) => {
       musteri_no: u.musteri_no || null,
       kayit_tarihi: u.created_at,
       kyc_onaylandi: u.kyc_durumu === 'onaylandi',
-      // UI A Stufe 4: dieselbe Regel wie satici_tc_dogrulandi in ilanlar.js (Stufe 2) —
-      // nur echte Pruefung (KYC oder e-Devlet), simulierte OTP und Pruefziffer zaehlen nicht.
-      tc_dogrulandi: !!(u.kyc_dogrulandi || (u.e_devlet_dogrulandi && !['', 'otp_simule'].includes(String(u.kimlik_dogrulama_tipi || '')))),
+      // D1: dieselbe Regel wie satici_tc_dogrulandi in ilanlar.js — nur Status 'dogrulandi'.
+      tc_dogrulandi: u.tc_dogrulama_durumu === 'dogrulandi',
+      tc_durumu: ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) ? u.tc_dogrulama_durumu : 'yok',
       gsm_onaylandi: !!u.phone_verified,
       ilan_sayisi: Number(ilanRes.rows[0]?.c) || 0,
       degerlendirme_ortalama: parseFloat(degRes.rows[0]?.ort) || 0,

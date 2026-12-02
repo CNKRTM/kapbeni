@@ -77,8 +77,11 @@ function testTc(seed) {
  */
 async function tcSicher(userId) {
   if (Number(userId) === 1) throw new Error('id=1 wird nicht angefasst.');
-  const r = await pool.query("UPDATE users SET tc_no_hash='test-platzhalter-'||id, tc_maske='*********00' WHERE id=$1 AND test_verisi AND tc_no_hash IS NULL RETURNING id", [userId]);
-  return async () => { if (r.rowCount) await pool.query("UPDATE users SET tc_no_hash=NULL, tc_maske=NULL WHERE id=$1 AND tc_no_hash='test-platzhalter-'||id", [userId]); };
+  // D1: Status 'bekliyor' zaehlt fuer tcGerekli; Platzhalter in tc_hmac (kein echter HMAC).
+  const r = await pool.query(`UPDATE users SET tc_hmac='test-platzhalter-'||id, tc_maske='*********00', tc_dogrulama_durumu='bekliyor', tc_dogrulama_yontemi='test'
+    WHERE id=$1 AND test_verisi AND tc_dogrulama_durumu NOT IN ('bekliyor','dogrulandi') RETURNING id`, [userId]);
+  return async () => { if (r.rowCount) await pool.query(`UPDATE users SET tc_hmac=NULL, tc_maske=NULL, tc_dogrulama_durumu='yok', tc_dogrulama_yontemi=NULL
+    WHERE id=$1 AND tc_hmac='test-platzhalter-'||id`, [userId]); };
 }
 
 module.exports = { tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };

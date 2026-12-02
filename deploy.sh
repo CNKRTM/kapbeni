@@ -173,9 +173,14 @@ git add -A
 if git diff --cached --quiet; then
   grau "     nichts zu committen"
 else
+  # Optionaler Trailer (Stufe D): DEPLOY_CO_AUTHOR="Name <mail>" ./deploy.sh minor "…"
+  TRAILER=""
+  [ -n "${DEPLOY_CO_AUTHOR:-}" ] && TRAILER="
+
+Co-Authored-By: $DEPLOY_CO_AUTHOR"
   git commit -q -m "chore(release): v$NEU
 
-$TEXT"
+$TEXT$TRAILER"
   grau "     committet"
 fi
 git tag -a "v$NEU" -m "v$NEU — $TEXT" 2>/dev/null || grau "     Tag v$NEU existierte bereits"

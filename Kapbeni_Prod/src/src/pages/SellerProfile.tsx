@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Satıcı-Profil (öffentlich) – UI A Stufe 4, Route #/satici/<id>.
 //  Kopf: Name, Kurumsal-Kennzeichen, „T.C. kimlik doğrulandı“ NUR bei echter
-//  Prüfung (API-Feld tc_dogrulandi = KYC oder e-Devlet, wie satici_tc_dogrulandi
+//  Prüfung (API-Feld tc_dogrulandi = Status „dogrulandi“ aus dem T.C.-Modul D1, wie satici_tc_dogrulandi
 //  in Stufe 2; Prüfziffer/OTP-Simulation zählen nicht). Danach İlanlar-Raster
 //  und Değerlendirmeler. Keine erfundenen Werte.
 // ════════════════════════════════════════════════════════════════════════════
@@ -65,7 +65,9 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
             {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}>{profil.ad}</div>}
             <div className="tags">
               {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> Kurumsal</span>}
-              {profil.tc_dogrulandi === true && <span className="kb-hs-tag ok"><i className="ti ti-id" /> T.C. kimlik doğrulandı</span>}
+              {profil.tc_dogrulandi === true
+                ? <span className="kb-hs-tag ok"><i className="ti ti-id" /> T.C. kimlik doğrulandı</span>
+                : profil.tc_durumu === 'bekliyor' && <span className="kb-hs-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmadı."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi · doğrulama bekliyor</span>}
               {profil.kayit_tarihi && <UyelikChip tarih={profil.kayit_tarihi} />}
             </div>
           </div>

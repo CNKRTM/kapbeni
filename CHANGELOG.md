@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.46.0 — 2026-12-02
+
+Stufe D1: T.C.-Prüfmodul mit Schalter, HMAC, Status
+
 ## 1.45.0 — 2026-12-02
 
 Stufe C3: Vitrin/Slider, Yeni-Schalter

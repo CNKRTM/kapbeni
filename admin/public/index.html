@@ -1024,7 +1024,7 @@ async function vDashboard(){
       ${m?kart('Yeni müşteri',m.yeni,(m.yeni_test?m.yeni_test+' test hesabı ayrıca':'test hesapları hariç'),'#15803d','📈','musteriler'):''}
       ${m?kart('Aktif hesap',m.aktif,m.toplam+' toplam · '+m.kurumsal+' kurumsal','#1a2e4a','👥','musteriler'):''}
       ${m?kart('Askıda',m.askida,m.silme_bekliyor+' silme bekliyor · '+m.silindi+' silindi','#b45309','⛔'):''}
-      ${ki?kart('T.C. kayıtlı',ki.tc_kayitli,ki.tc_yok+' hesapta yok · '+ki.dogrulandi+' doğrulandı','#1a2e4a','🆔',darf('kimlik','oku')?'kimlik':''):''}
+      ${ki?kart('T.C. kayıtlı',ki.tc_kayitli,ki.tc_yok+' hesapta yok · '+(ki.bekliyor||0)+' bekliyor · '+ki.dogrulandi+' doğrulandı','#1a2e4a','🆔',darf('kimlik','oku')?'kimlik':''):''}
       ${k.ilan_durum?kart('Yayında ilan',ilD.aktif||0,'+'+fmt(k.ilan_yeni)+' yeni ilan (dönem)','#1a2e4a','📢','ilanlaryayin'):''}
       ${k.riskli_ilan!=null?kart('Riskli ilan',k.riskli_ilan,(k.moderasyonda?k.moderasyonda+' eski kuyrukta · ':'')+(k.gizli||0)+' gizli',k.riskli_ilan?'#b91c1c':'#15803d','🛡️','riskliilan'):''}
       ${kart('Açık şikayet',k.sikayet_acik,'İlan şikayetleri',k.sikayet_acik?'#b45309':'#15803d','🚩','ilansikayet')}
@@ -1216,7 +1216,7 @@ function akteRahmen(d){
             ${u.test_verisi?'<span class="kp-test">TEST VERİSİ</span>':''}
           </div>
           <div class="akte-meta"><span>${typ}</span>${kur&&u.yetkili_kisi?`<span>Yetkili: ${escH(u.yetkili_kisi)}</span>`:''}<span>Üyelik: ${fmtDate(u.created_at)}</span>
-            <span>${escH([u.sehir,u.ilce].filter(Boolean).join(' / ')||'—')}</span><span>${escH(telGoster(u.phone))}</span><span>${escH(u.email||'')}</span><span>KYC: ${escH(kyc)}</span><span title="Yalnızca maske gösterilir">T.C.: ${u.tc_kayitli?escH(u.tc_maske||'kayıtlı')+((u.kyc_dogrulandi||u.e_devlet_dogrulandi)?' ✓ doğrulandı':' · kayıtlı'):'kayıtlı değil'}</span></div>
+            <span>${escH([u.sehir,u.ilce].filter(Boolean).join(' / ')||'—')}</span><span>${escH(telGoster(u.phone))}</span><span>${escH(u.email||'')}</span><span>KYC: ${escH(kyc)}</span><span title="Yalnızca maske gösterilir">T.C.: ${u.tc_kayitli?escH(u.tc_maske||'kayıtlı')+(u.tc_dogrulama_durumu==='dogrulandi'?' · doğrulandı':' · doğrulama bekliyor'):'kayıtlı değil'}</span></div>
           <div style="margin-top:6px;font-size:11.5px;color:#93c5fd">${hinweis}${askida&&u.ban_sebebi?` · <span style="color:#fdba74">Askı sebebi: ${escH(u.ban_sebebi)}</span>`:''}</div>
         </div>
       </div>
@@ -1267,7 +1267,7 @@ async function aOzet(no,box,d){
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">Hesap özeti</p>
       ${[['Müşteri no',noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi,false)],['Kayıt',fmtTam(u.created_at)],['Son giriş',d.kpi.giris?.son?fmtTam(d.kpi.giris.son):'—'],
         ['Farklı IP (giriş)',fmt(d.kpi.giris?.ipler)],['E-posta doğrulandı',u.email_dogrulandi?'✓':'—'],['Telefon doğrulandı',u.telefon_dogrulandi||u.phone_verified?'✓':'—'],
-        ['e-Devlet',u.e_devlet_dogrulandi?'✓ '+fmtDate(u.e_devlet_dogrulama_tarihi):'—'],['Hesap durumu',escH(u.durum)+(u.ban_sebebi?' · '+escH(u.ban_sebebi):'')]]
+        ['T.C. durumu',tcRozet(u.tc_dogrulama_durumu||(u.tc_kayitli?'bekliyor':'yok'),u.tc_maske)],['Hesap durumu',escH(u.durum)+(u.ban_sebebi?' · '+escH(u.ban_sebebi):'')]]
         .map(([k,v])=>`<div class="ozb-row"><span style="color:#64748b">${k}</span><strong style="text-align:right">${v}</strong></div>`).join('')}</div></div>
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">Aktivite kuralı</p>
       <p style="margin:0;line-height:1.6;color:#334155;font-size:13px">Son <strong>28 gün</strong> içinde en az bir ilan veren müşteri <strong>AKTİF</strong> (yeşil, nabız gibi atan) rozetini alır; arşivlenen ilanlar da sayılır. Daha eski son ilan → <strong>AKTİF DEĞİL</strong>.</p>
@@ -1840,7 +1840,9 @@ async function vOneriler(){
 // ═══════════════════════════════════════════════
 // KYC
 // ═══════════════════════════════════════════════
-// Stufe C2: T.C.-Übersicht — nur Maske und Abzeichen, nie Hash/Klartext. NVI-Abfrage gibt es noch nicht.
+// Stufe C2/D1: T.C.-Übersicht — nur Status und Maske, nie Hash/Klartext. Kein manuelles „doğrulandı“.
+const TC_DURUM={yok:['gray','yok'],bekliyor:['blue','doğrulama bekliyor'],dogrulandi:['green','doğrulandı'],hatali:['red','doğrulanamadı']};
+function tcRozet(d,maske){const [c,l]=TC_DURUM[d]||TC_DURUM.yok;return `<span class="badge ${c}"><div class="dot ${c}"></div>${d&&d!=='yok'?escH(maske||'***********')+' · ':''}${l}</span>`;}
 async function vKimlik(){
   Vloading();
   const f=aktuelleRoute().q.get('durum')||'hepsi';
@@ -1850,15 +1852,17 @@ async function vKimlik(){
     <div class="kpi-grid" style="margin:0">
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. kayıtlı</p><div class="val">${fmt(o.kayitli)}</div></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. yok</p><div class="val" style="color:#b45309">${fmt(o.yok)}</div><p style="font-size:11.5px;color:#94a3b8;margin-top:4px">İlan vermeden önce girmeleri gerekir</p></div>
-      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı (KYC / e-Devlet)</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulama bekliyor</p><div class="val" style="color:#1d4ed8">${fmt(o.bekliyor)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
     </div>
-    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Kayıtta yalnızca T.C. kimlik no kontrol hanesi doğrulanır. NVİ sorgusu henüz bağlı değil. T.C. numarası saklanmaz; yalnızca özet (hash) ve son iki hane (maske) tutulur.</div></div>
-    <div class="gun-sec">${[['hepsi','Tümü'],['kayitli','Kayıtlı'],['yok','Kayıtlı değil'],['dogrulandi','Doğrulandı']].map(([v,l])=>`<button class="${v===f?'on':''}" onclick="location.hash='#/kimlik?durum=${v}'">${l}</button>`).join('')}</div>
-    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>T.C.</th><th>Durum</th><th>Kayıt</th></tr></thead><tbody>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Doğrulama yöntemi: <strong>${escH(d.modu||'algoritma')}</strong>. „algoritma“ = yalnızca T.C. kontrol haneleri; NVİ/KPS veya KYC sağlayıcısı bağlı olmadığı için durum „doğrulama bekliyor“ kalır. T.C. numarası saklanmaz; yalnızca HMAC özeti (görünmez) ve son iki hane (maske) tutulur. Durum elle „doğrulandı“ yapılamaz.</div></div>
+    <div class="gun-sec">${[['hepsi','Tümü'],['kayitli','Kayıtlı'],['bekliyor','Bekliyor'],['dogrulandi','Doğrulandı'],['yok','Kayıtlı değil']].map(([v,l])=>`<button class="${v===f?'on':''}" onclick="location.hash='#/kimlik?durum=${v}'">${l}</button>`).join('')}</div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>T.C. durumu</th><th>Yöntem</th><th>Hesap</th><th>Kayıt</th></tr></thead><tbody>
       ${d.kullanicilar.map(x=>`<tr><td>${noRozet(x.musteri_no,x.cinsiyet,x.hesap_tipi)}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
         <td>${escH(x.hesap_tipi==='kurumsal'&&x.firma_adi?x.firma_adi:[x.ad,x.soyad].filter(Boolean).join(' '))}</td>
-        <td style="white-space:nowrap">${x.tc_kayitli?`<span class="badge ${x.dogrulandi?'green':'blue'}"><div class="dot ${x.dogrulandi?'green':'blue'}"></div>${escH(x.tc_maske||'kayıtlı')}${x.dogrulandi?' ✓':''}</span>`:'<span class="badge gray"><div class="dot gray"></div>yok</span>'}</td>
-        <td>${escH(x.durum)}</td><td style="white-space:nowrap">${fmtDate(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
+        <td style="white-space:nowrap">${tcRozet(x.tc_dogrulama_durumu,x.tc_maske)}</td>
+        <td style="white-space:nowrap;font-size:12px;color:#64748b">${escH(x.tc_dogrulama_yontemi||'—')}</td>
+        <td>${escH(x.durum)}</td><td style="white-space:nowrap">${fmtDate(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
     </tbody></table></div></div>
   </div>`);
 }

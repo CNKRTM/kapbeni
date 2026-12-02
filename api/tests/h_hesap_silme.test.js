@@ -48,7 +48,7 @@ test('Kontoloeschung End-to-End', async () => {
     assert.strictEqual(u.durum, 'silindi'); assert.ok(u.silindi_at);
     assert.strictEqual(u.email, `silindi+${uid}@silindi.kapbeni.invalid`);
     assert.strictEqual(u.phone, `silindi-${uid}`);
-    assert.strictEqual(u.ad, 'Silinmiş'); assert.strictEqual(u.tc_no_hash, null);
+    assert.strictEqual(u.ad, 'Silinmiş'); assert.strictEqual(u.tc_no_hash, null); assert.strictEqual(u.tc_hmac, null); assert.strictEqual(u.tc_dogrulama_durumu, 'yok');
     assert.strictEqual(u.musteri_no, no, 'Kundennummer muss bleiben');
     assert.strictEqual((await q('SELECT ilan_durum FROM ilanlar WHERE id=$1', [ilan])).rows[0].ilan_durum, 'pasif');
     r = await api('POST', '/auth/giris', { body: { email: mail, password: pw } });

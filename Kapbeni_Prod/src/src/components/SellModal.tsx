@@ -943,7 +943,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         </div>
         {tcKayitli ? (
-          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />T.C. kimlik no hesabında kayıtlı{tcMaske ? `: ${tcMaske}` : ''}</div>
+          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />T.C. kimlik no hesabında kayıtlı{tcMaske ? `: ${tcMaske}` : ''}{(user as any)?.tc_dogrulama_durumu === 'dogrulandi' ? ' · doğrulandı' : ' · doğrulama bekliyor'}</div>
         ) : bearbeiten ? null : (
           <div className="iv-fg">
             <div className={cls('tc')} data-f="tc">

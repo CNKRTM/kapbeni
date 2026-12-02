@@ -215,7 +215,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab }: 
     <>
       <div className="kb-tcb">
         <span className="ic"><i className="ti ti-id" /></span>
-        <div><b>T.C. kimlik numarası</b>Kap Beni’de tek kontrol {kim} T.C. kimlik numarasıdır. Numara ilanlarda görünmez ve açık olarak saklanmaz.</div>
+        <div><b>T.C. kimlik numarası</b>Kap Beni’de tek kontrol {kim} T.C. kimlik numarasıdır. Numara kontrol haneleriyle denetlenir, ilanlarda görünmez ve açık olarak saklanmaz. Resmî kayıtla eşleştirme henüz yapılmadığından hesabında „doğrulama bekliyor“ olarak görünür.</div>
       </div>
       <div className="kb-row2">
         {feld('tc', 'T.C. kimlik no', true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: '11 haneli numara', nurZiffern: true }))}

@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { ve } from '../../api'
 import { useAuth } from '../../context/AuthContext'
 import { tcknGecerli, TCKN_HATA } from '../../lib/dogrula'
+import { tcDurumu, tcKayitliMi, TC_METIN, TC_BEKLIYOR_ACIKLAMA } from '../../lib/tcDurum'
 
 interface Props {
   /** optional: GSM-Bestätigung anbieten (nie Pflicht) */
@@ -25,7 +26,9 @@ const YILLAR = Array.from({ length: 90 }, (_, i) => String(BU_YIL - 18 - i))
 export default function KimlikKart({ onGsm, kompakt = false }: Props) {
   const { user, refreshUser } = useAuth()
   const u = user as any
-  const kayitli = !!(u?.tc_kayitli || u?.tc_maske)
+  // D1: Status vom Server (yok | bekliyor | dogrulandi | hatali); Prüfziffer allein = „doğrulama bekliyor“
+  const durum = tcDurumu(u)
+  const kayitli = tcKayitliMi(durum)
   const maske: string = u?.tc_maske || ''
   const kurumsal = u?.hesap_tipi === 'kurumsal'
   const gsmOnay = u?.phone_verified === true
@@ -58,14 +61,17 @@ export default function KimlikKart({ onGsm, kompakt = false }: Props) {
         <span className="ic"><i className="ti ti-id-badge-2" /></span>
         <div className="tx">
           <b>{kurumsal ? 'Yetkili T.C. kimlik no' : 'T.C. kimlik no'}</b>
-          <small>{kayitli ? `Kayıtlı: ${maske || '***********'}` : 'Henüz eklenmedi'}</small>
+          <small>{kayitli ? `${maske || '***********'} · ${durum === 'dogrulandi' ? 'doğrulandı' : 'doğrulama bekliyor'}` : TC_METIN[durum]}</small>
         </div>
         {kayitli
-          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Kayıtlı</span>
+          ? (durum === 'dogrulandi'
+            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Doğrulandı</span>
+            : <span className="kb-hs-tag" title={TC_BEKLIYOR_ACIKLAMA}><i className="ti ti-clock" /> Doğrulama bekliyor</span>)
           : !acik && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setAcik(true); setOk(false) }}>Ekle</button>}
       </div>
 
-      {ok && kayitli && <p className="kb-hs-not" style={{ marginTop: 8 }}>T.C. kimlik numaranız kaydedildi.</p>}
+      {ok && kayitli && <p className="kb-hs-not" style={{ marginTop: 8 }}>T.C. kimlik numaranız kaydedildi. Durum: doğrulama bekliyor.</p>}
+      {durum === 'bekliyor' && <p className="kb-hs-not" style={{ marginTop: 8 }}>{TC_BEKLIYOR_ACIKLAMA} İlan vermeye devam edebilirsiniz.</p>}
 
       {!kayitli && acik && (
         <div style={{ marginTop: 4 }}>

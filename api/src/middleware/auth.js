@@ -34,11 +34,13 @@ const requireAdmin = (req, res, next) => {
   });
 };
 
-// UI A Stufe 3: Vor dem Veroeffentlichen muss die T.C. kimlik no im Konto hinterlegt sein
-// (tc_no_hash). Kein Selfie-KYC, keine GSM-Pflicht. Nachtragen: PUT /api/auth/tc.
+// UI A Stufe 3 / D1: Vor dem Veroeffentlichen muss die T.C. kimlik no im Konto hinterlegt sein
+// (Status 'bekliyor' oder 'dogrulandi'; İlan ver ab 'bekliyor', solange kein Amtsabgleich da ist).
+// Kein Selfie-KYC, keine GSM-Pflicht. Nachtragen: PUT /api/auth/tc. Notschalter TC_DOGRULAMA_MODU=kapali.
 const tcGerekli = async (req, res, next) => {
   try {
-    const { rows } = await query('SELECT tc_no_hash IS NOT NULL AS ok FROM users WHERE id=$1', [req.user.id]);
+    if (!require('../services/tcDogrulama').zorunlu()) return next();
+    const { rows } = await query("SELECT tc_dogrulama_durumu IN ('bekliyor','dogrulandi') AS ok FROM users WHERE id=$1", [req.user.id]);
     if (!rows[0] || !rows[0].ok)
       return res.status(403).json({ hata: 'İlan vermek için T.C. kimlik numaranızı ekleyin.', tc_gerekli: true });
     next();

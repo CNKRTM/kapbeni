@@ -310,15 +310,15 @@ router.get('/:uuid', async (req, res) => {
       `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug,
               u.id as satici_id, u.ad, u.soyad, u.puan as satici_puan,
               u.toplam_satis, u.avatar_url, u.hesap_tipi, u.firma_adi,
-              -- T.C. gilt nur als geprueft bei echter Pruefung (KYC bzw. e-Devlet ohne simulierte OTP).
-              -- VKN wird nicht mehr ausgeliefert (bei Şahıs şirketi waere das eine T.C.).
-              (COALESCE(u.kyc_dogrulandi,false) OR (COALESCE(u.e_devlet_dogrulandi,false)
-                 AND COALESCE(u.kimlik_dogrulama_tipi,'') NOT IN ('','otp_simule'))) as satici_tc_dogrulandi,
+              -- D1: T.C. gilt nur als geprueft bei Status 'dogrulandi' (Amtsabgleich/KYC-Anbieter);
+              -- Pruefziffer allein = 'bekliyor'. VKN wird nicht ausgeliefert (Şahıs şirketi = T.C.).
+              (u.tc_dogrulama_durumu='dogrulandi') as satici_tc_dogrulandi,
+              u.tc_dogrulama_durumu as satici_tc_durumu,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
               kc.durum as satici_kyc,
               -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
-              (u.tc_no_hash IS NOT NULL) as satici_tc_kayitli,
+              (u.tc_dogrulama_durumu IN ('bekliyor','dogrulandi')) as satici_tc_kayitli,
               (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND ${oeffentlichSql('x')}) as satici_aktif_ilan,
               COALESCE(k3.slug, k2.slug, k.slug) as ana_kategori_slug,
               (SELECT string_agg(z.ad, ' › ' ORDER BY z.tiefe DESC) FROM (VALUES (k3.ad,3),(k2.ad,2),(k.ad,1)) z(ad,tiefe) WHERE z.ad IS NOT NULL) as kategori_yolu,

@@ -11,7 +11,7 @@
 const { telefonNormalize, vknGecerli } = require('../api/src/lib/dogrula');
 
 const ASKIDA = ['askida', 'banli', 'banlı', 'parked'];
-const GEHEIM = ['password_hash', 'reset_token', 'reset_token_exp', 'email_dogrulama_token', 'telefon_otp', 'otp_expires_at', 'tc_no_hash', 'token_version'];
+const GEHEIM = ['password_hash', 'reset_token', 'reset_token_exp', 'email_dogrulama_token', 'telefon_otp', 'otp_expires_at', 'tc_no_hash', 'tc_hmac', 'tc_dogrulama_referans', 'token_version'];
 const OLAY_TUR = {
   giris: 'giris', giris_basarisiz: 'giris', kayit: 'hesap', ilan_olustur: 'ilan', ilan_duzenle: 'ilan', ilan_sil: 'ilan', ilan_kaldirildi: 'ilan',
   ilan_reddedildi: 'ilan', ilan_satildi: 'ilan', mesaj: 'mesaj', teklif: 'teklif', teklif_alindi: 'teklif', sikayet: 'sikayet', belge: 'belge',
@@ -24,7 +24,7 @@ const OLAY_AD = {
   hesap_silme_iptal: 'Silme talebi iptal', hesap_anonim: 'Hesap anonimleştirildi', hesap_askiya: 'Hesap askıya alındı', hesap_aktif: 'Askı kaldırıldı',
 };
 const hesapDurum = (u) => u.durum === 'silindi' ? 'silindi' : u.durum === 'silme_bekliyor' ? 'silme_bekliyor' : ASKIDA.includes(u.durum) ? 'askida' : 'aktif';
-const temizle = (u) => { const o = { ...u }; GEHEIM.forEach((k) => delete o[k]); o.tc_kayitli = !!u.tc_no_hash; return o; };
+const temizle = (u) => { const o = { ...u }; GEHEIM.forEach((k) => delete o[k]); o.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) || !!(u.tc_no_hash || u.tc_hmac); return o; };
 const SIRALA = {
   no: 'musteri_no', ad: "lower(COALESCE(NULLIF(firma_adi,''), ad || ' ' || COALESCE(soyad,'')))", kayit: 'created_at',
   son_giris: 'son_giris', son_ilan: 'son_ilan', ilan: 'ilan_sayisi',

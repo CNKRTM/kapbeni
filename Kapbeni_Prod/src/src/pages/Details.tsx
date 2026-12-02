@@ -511,7 +511,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   {tcDogrulandi
                     ? <span className="kb-det-tag tc"><i className="ti ti-id-badge-2" /> T.C. kimlik doğrulandı</span>
                     // Heute nur hinterlegt (Prüfziffer), keine Abfrage beim Amt -> ehrlich „girildi“, nicht „doğrulandı“
-                    : ek?.tcKayitli && <span className="kb-det-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmıyor."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi</span>}
+                    : ek?.tcKayitli && <span className="kb-det-tag" title="Satıcı T.C. kimlik numarasını hesabına girdi. Resmî kayıtla eşleştirme henüz yapılmadı."><i className="ti ti-id" /> T.C. kimlik bilgisi girildi · doğrulama bekliyor</span>}
                 </div>
               </div>
             </div>

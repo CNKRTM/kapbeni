@@ -40,7 +40,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
 
   if (!user) return null
   const u = user as any
-  const tcKayitli = !!(u.tc_kayitli || u.tc_maske)
+  const tcKayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) || !!(u.tc_kayitli || u.tc_maske)
   const istAdmin = u.rol === 'admin' || u.is_admin
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,7 +95,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
               <span className="kb-ki"><i className={`ti ${m.icon}`} /></span>
               <span>{m.label}</span>
               {m.tab === 'kimlik' && tcKayitli
-                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> Kayıtlı</span>
+                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> {u.tc_dogrulama_durumu === 'dogrulandi' ? 'Doğrulandı' : 'Girildi'}</span>
                 : <i className="ti ti-chevron-right ch" />}
             </button>
           ))}

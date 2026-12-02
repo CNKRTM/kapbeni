@@ -7,23 +7,24 @@ require('dotenv').config({ path: '/etc/kapbeni.env' });
 const { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA } = require('../lib/dogrula');
 const crypto = require('crypto');
 
-// T.C. kimlik no beim Kayıt (UI A Stufe 2): einzige Pruefung der Plattform ist die T.C. des
-// Verkaeufers (bei Kurumsal die des Yetkili). Hier nur Pruefziffer + Doğum yılı — der Abgleich
-// mit dem Nüfus-Register (NVI) ist noch nicht angebunden. Gespeichert wird NIE der Klartext:
-// tc_no_hash (sha256 + gleicher Salt wie routes/dogrulama.js) und tc_maske (nur die letzten 2 Ziffern).
-// Die T.C. wird weder geloggt noch in audit_log/olay geschrieben.
-const TC_SALT = process.env.JWT_SECRET || 'sg_salt';
-function tcVerisi(b) {
-  const tc = String(b?.tc_no || '').replace(/\D/g, '');
-  if (!tcknGecerli(tc)) return { hata: 'Geçerli bir T.C. kimlik numarası girin.', alan: 'tc_no' };
+// T.C. kimlik no (Stufe D1): Prüfung, HMAC und Status laufen über services/tcDogrulama.js
+// (Schalter TC_DOGRULAMA_MODU). Gespeichert wird NIE der Klartext (tc_hmac + tc_maske), die T.C.
+// wird weder geloggt noch in audit_log/olay geschrieben.
+const tcModul = require('../services/tcDogrulama');
+/** Liefert { spalten, dogum_yili } oder { hata, alan, status }. Im Modus 'kapali' darf sie fehlen. */
+async function tcVerisi(b, { haricId = null, kurumsal = false } = {}) {
+  const roh = String(b?.tc_no || '').replace(/\D/g, '');
   const yil = parseInt(String(b?.dogum_yili || ''), 10);
   const buYil = new Date().getFullYear();
-  if (!(yil >= 1900 && yil <= buYil - 18)) return { hata: 'Doğum yılını seçin (18 yaş ve üzeri).', alan: 'dogum_yili' };
-  return {
-    tc_no_hash: crypto.createHash('sha256').update(tc + TC_SALT).digest('hex'),
-    tc_maske: '*********' + tc.slice(-2),
-    dogum_yili: yil,
-  };
+  const yilOk = yil >= 1900 && yil <= buYil - 18;
+  if (!roh && !tcModul.zorunlu()) return { spalten: {}, dogum_yili: yilOk ? yil : null };
+  const sonuc = await tcModul.dogrula(roh);
+  if (!sonuc.ok) return { hata: sonuc.hata, alan: sonuc.alan, status: sonuc.status };
+  if (!yilOk) return { hata: 'Doğum yılını seçin (18 yaş ve üzeri).', alan: 'dogum_yili', status: 400 };
+  // Eine T.C. = ein Bireysel-Konto (Kurumsal-Konten des Yetkili zählen nicht mit)
+  if (!kurumsal && await tcModul.dubletteVar(query, sonuc, { haricId }))
+    return { hata: haricId ? 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı.' : 'Bu T.C. kimlik numarasıyla kayıtlı bir hesap var.', alan: 'tc_no', status: 409 };
+  return { spalten: tcModul.spalten(sonuc), dogum_yili: yil };
 }
 const hesapSilme = require('../lib/hesapSilme');
 const entegrasyon = require('../lib/entegrasyon');
@@ -84,12 +85,9 @@ router.post('/kayit', async (req, res) => {
     if (!await turnstileKontrol(req, res)) return;
     if (!String(req.body?.ad || '').trim() || !String(req.body?.soyad || '').trim())
       return res.status(400).json({ hata: 'Ad ve soyad zorunludur.', alan: 'ad' });
-    const tc = tcVerisi(req.body);
-    if (tc.hata) return res.status(400).json(tc);
-    // Eine T.C. = ein Bireysel-Konto (Kurumsal-Konten des Yetkili zaehlen nicht mit)
-    const dup = await query(`SELECT 1 FROM users WHERE tc_no_hash=$1 AND COALESCE(hesap_tipi,'bireysel')<>'kurumsal' AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`, [tc.tc_no_hash]);
-    if (dup.rows[0]) return res.status(409).json({ hata: 'Bu T.C. kimlik numarasıyla kayıtlı bir hesap var.', alan: 'tc_no' });
-    await kayitOlustur(req, res, tc);
+    const tc = await tcVerisi(req.body);
+    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
+    await kayitOlustur(req, res, { ...tc.spalten, dogum_yili: tc.dogum_yili });
   }
   catch(e) { console.error('[auth/kayit]', e.message); res.status(500).json({ hata: 'Kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
@@ -108,8 +106,8 @@ router.post('/kurumsal-kayit', async (req, res) => {
     const yetkili = String(b.yetkili_kisi || '').trim();
     if (!yetkili) return res.status(400).json({ hata: 'Yetkili kişinin adı soyadı zorunludur.', alan: 'yetkili_kisi' });
     // Auch bei Kurumsal ist die einzige Pruefung die T.C. des Yetkili.
-    const tc = tcVerisi(b);
-    if (tc.hata) return res.status(400).json(tc);
+    const tc = await tcVerisi(b, { kurumsal: true });
+    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
     // Name des Ansprechpartners als ad/soyad uebernehmen, damit Listen nicht leer sind.
     const teile = yetkili.split(/\s+/).filter(Boolean);
     req.body.ad = req.body.ad || teile.slice(0, -1).join(' ') || teile[0] || null;
@@ -120,7 +118,7 @@ router.post('/kurumsal-kayit', async (req, res) => {
       mersis_no: mersis || null, yetkili_kisi: yetkili.slice(0, 255) || null,
       sektor: String(b.sektor || '').trim().slice(0, 100) || null,
       ticari_adres: String(b.ticari_adres || '').trim() || null,
-      ...tc,
+      ...tc.spalten, dogum_yili: tc.dogum_yili,
     });
   } catch(e) { console.error('[auth/kurumsal-kayit]', e.message); res.status(500).json({ hata: 'Kurumsal kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
@@ -167,8 +165,12 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   const u = rows[0];
   delete u.password_hash;
   // Geheimnisse/Hashes nicht an den Browser (T.C. nur als tc_maske)
-  u.tc_kayitli = !!u.tc_no_hash;   // nur ja/nein, nie der Hash (İlan-ver-Maske Stufe 3)
-  delete u.tc_no_hash; delete u.telefon_otp; delete u.email_dogrulama_token;
+  // D1: Status aus dem T.C.-Modul; kayıtlı = bekliyor oder dogrulandi. Nie Hash/HMAC/Referenz.
+  u.tc_dogrulama_durumu = tcModul.durumu(u);
+  u.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu);
+  u.tc_dogrulandi = u.tc_dogrulama_durumu === 'dogrulandi';
+  u.tc_zorunlu = tcModul.zorunlu();
+  for (const k of ['tc_no_hash', 'tc_hmac', 'tc_dogrulama_referans', 'telefon_otp', 'email_dogrulama_token', 'reset_token', 'reset_token_exp']) delete u[k];
   res.json(u);
 });
 
@@ -177,19 +179,18 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
 // Eine bereits hinterlegte T.C. wird nicht ueberschrieben.
 router.put('/tc', require('../middleware/auth').authMiddleware, async (req, res) => {
   try {
-    const tc = tcVerisi(req.body);
-    if (tc.hata) return res.status(400).json({ hata: tc.hata, alan: tc.alan });
-    const { rows } = await query('SELECT tc_no_hash, hesap_tipi FROM users WHERE id=$1', [req.user.id]);
+    const { rows } = await query('SELECT tc_no_hash, tc_hmac, tc_dogrulama_durumu, hesap_tipi FROM users WHERE id=$1', [req.user.id]);
     if (!rows[0]) return res.status(404).json({ hata: 'Kullanıcı bulunamadı' });
-    if (rows[0].tc_no_hash) return res.status(409).json({ hata: 'T.C. kimlik numaranız zaten kayıtlı.' });
-    if ((rows[0].hesap_tipi || 'bireysel') !== 'kurumsal') {
-      const dup = await query(`SELECT 1 FROM users WHERE tc_no_hash=$1 AND id<>$2 AND COALESCE(hesap_tipi,'bireysel')<>'kurumsal' AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`, [tc.tc_no_hash, req.user.id]);
-      if (dup.rows[0]) return res.status(409).json({ hata: 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı.', alan: 'tc_no' });
-    }
-    await query('UPDATE users SET tc_no_hash=$2, tc_maske=$3, dogum_yili=COALESCE(dogum_yili,$4) WHERE id=$1 AND tc_no_hash IS NULL',
-      [req.user.id, tc.tc_no_hash, tc.tc_maske, tc.dogum_yili]);
-    await auditLog('hesap.tc_eklendi', 'api', { userId: req.user.id });
-    res.json({ ok: true, tc_maske: tc.tc_maske });
+    // Eine hinterlegte T.C. wird nicht überschrieben (nur 'hatali' darf neu eingegeben werden).
+    if (['bekliyor', 'dogrulandi'].includes(tcModul.durumu(rows[0]))) return res.status(409).json({ hata: 'T.C. kimlik numaranız zaten kayıtlı.' });
+    if (!String(req.body?.tc_no || '').replace(/\D/g, '')) return res.status(400).json({ hata: 'Geçerli bir T.C. kimlik numarası girin.', alan: 'tc_no' });
+    const tc = await tcVerisi(req.body, { haricId: req.user.id, kurumsal: (rows[0].hesap_tipi || 'bireysel') === 'kurumsal' });
+    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
+    const sp = tc.spalten, keys = Object.keys(sp);
+    await query(`UPDATE users SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(', ')}, dogum_yili=COALESCE(dogum_yili,$${keys.length + 2})
+      WHERE id=$1 AND tc_dogrulama_durumu NOT IN ('bekliyor','dogrulandi')`, [req.user.id, ...keys.map((k) => sp[k]), tc.dogum_yili]);
+    await auditLog('hesap.tc_eklendi', 'api', { userId: req.user.id, detay: { yontem: sp.tc_dogrulama_yontemi } });
+    res.json({ ok: true, tc_maske: sp.tc_maske, tc_dogrulama_durumu: sp.tc_dogrulama_durumu });
   } catch (e) {
     console.error('[auth/tc]', e.message);
     res.status(500).json({ hata: 'T.C. kimlik numarası kaydedilemedi.' });

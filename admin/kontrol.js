@@ -55,9 +55,10 @@ module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
           LEFT JOIN users u ON u.created_at::date = g::date GROUP BY g ORDER BY g`, [Math.max(gun, 7)])).rows;
       }
       if (d('kimlik') || d('musteriler')) {
-        out.kimlik = (await q(`SELECT count(*) FILTER (WHERE tc_no_hash IS NOT NULL)::int tc_kayitli,
-            count(*) FILTER (WHERE tc_no_hash IS NULL)::int tc_yok,
-            count(*) FILTER (WHERE COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))::int dogrulandi
+        out.kimlik = (await q(`SELECT count(*) FILTER (WHERE tc_dogrulama_durumu IN ('bekliyor','dogrulandi'))::int tc_kayitli,
+            count(*) FILTER (WHERE NOT (tc_dogrulama_durumu IN ('bekliyor','dogrulandi')))::int tc_yok,
+            count(*) FILTER (WHERE tc_dogrulama_durumu='dogrulandi')::int dogrulandi,
+            count(*) FILTER (WHERE tc_dogrulama_durumu='bekliyor')::int bekliyor
           FROM users WHERE durum<>'silindi'`)).rows[0];
       }
       if (d('ilanlar')) {
@@ -198,14 +199,18 @@ module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
   app.get('/admin/api/kimlik', adminAuth, async (req, res) => {
     try {
       const f = String(req.query.durum || 'hepsi');
-      const w = { kayitli: 'tc_no_hash IS NOT NULL', yok: 'tc_no_hash IS NULL',
-        dogrulandi: '(COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))' }[f] || 'true';
+      // D1: Status aus users.tc_dogrulama_durumu (services/tcDogrulama.js). Nur Maske, nie HMAC/Hash.
+      const w = { kayitli: "tc_dogrulama_durumu IN ('bekliyor','dogrulandi')", yok: "NOT (tc_dogrulama_durumu IN ('bekliyor','dogrulandi'))", bekliyor: "tc_dogrulama_durumu='bekliyor'",
+        dogrulandi: "tc_dogrulama_durumu='dogrulandi'", hatali: "tc_dogrulama_durumu='hatali'" }[f] || 'true';
       const { rows } = await q(`SELECT musteri_no, ad, soyad, firma_adi, hesap_tipi, cinsiyet, durum, COALESCE(test_verisi,false) test_verisi,
-          tc_maske, (tc_no_hash IS NOT NULL) tc_kayitli, (COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false)) dogrulandi, created_at
+          tc_maske, (tc_dogrulama_durumu IN ('bekliyor','dogrulandi')) tc_kayitli, tc_dogrulama_durumu, tc_dogrulama_yontemi, tc_dogrulama_zamani,
+          (tc_dogrulama_durumu='dogrulandi') dogrulandi, created_at
         FROM users WHERE durum<>'silindi' AND ${w} ORDER BY created_at DESC LIMIT 300`);
-      const ozet = (await q(`SELECT count(*) FILTER (WHERE tc_no_hash IS NOT NULL)::int kayitli, count(*) FILTER (WHERE tc_no_hash IS NULL)::int yok,
-          count(*) FILTER (WHERE COALESCE(kyc_dogrulandi,false) OR COALESCE(e_devlet_dogrulandi,false))::int dogrulandi FROM users WHERE durum<>'silindi'`)).rows[0];
-      res.json({ ozet, kullanicilar: rows, nvi: false });
+      const ozet = (await q(`SELECT count(*) FILTER (WHERE tc_dogrulama_durumu IN ('bekliyor','dogrulandi'))::int kayitli, count(*) FILTER (WHERE NOT (tc_dogrulama_durumu IN ('bekliyor','dogrulandi')))::int yok,
+          count(*) FILTER (WHERE tc_dogrulama_durumu='bekliyor')::int bekliyor,
+          count(*) FILTER (WHERE tc_dogrulama_durumu='dogrulandi')::int dogrulandi,
+          count(*) FILTER (WHERE tc_dogrulama_durumu='hatali')::int hatali FROM users WHERE durum<>'silindi'`)).rows[0];
+      res.json({ ozet, kullanicilar: rows, nvi: false, modu: require('../api/src/services/tcDogrulama').modu() });
     } catch (e) { hataYanit(res, e, 'kimlik'); }
   });
 

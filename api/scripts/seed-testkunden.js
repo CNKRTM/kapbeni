@@ -157,15 +157,17 @@ async function anlegen() {
     const vergi = kur ? vkn() : null;
     const { rows } = await query(
       `INSERT INTO users(email,phone,password_hash,ad,soyad,sehir,ilce,cinsiyet,test_verisi,created_at,hesap_tipi,firma_adi,vkn,vergi_dairesi,mersis_no,
-         yetkili_kisi,sektor,ticari_adres,kurumsal_onaylandi,tc_no_hash,e_devlet_dogrulandi,email_dogrulandi,telefon_dogrulandi,phone_verified,
+         yetkili_kisi,sektor,ticari_adres,kurumsal_onaylandi,tc_hmac,e_devlet_dogrulandi,email_dogrulandi,telefon_dogrulandi,phone_verified,
          iletisim_email,iletisim_sms,iletisim_whatsapp,bildirim_email,bildirim_sms,kyc_durumu)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,true,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,true,true,true,$21,$22,$23,$21,$22,$24) RETURNING id, musteri_no`,
       [k.email, k.tel, await bcrypt.hash(pass, 12), k.ad, k.soyad, k.sehir, k.ilce, k.cinsiyet, kayit,
        kur ? 'kurumsal' : 'bireysel', kur?.firma_adi || null, vergi, kur?.vergi_dairesi || null, kur ? '0' + vergi + '00015' : null,
        kur ? `${k.ad} ${k.soyad}` : null, kur?.sektor || null, kur?.adres || null, kur ? !!kur.onay : false,
-       crypto.createHash('sha256').update(tckn() + (process.env.TC_SALT || 'kapbeni-test')).digest('hex'), k.kyc === 'onaylandi',
+       crypto.createHash('sha256').update('seed-test:' + tckn()).digest('hex'), k.kyc === 'onaylandi',
        zufall(2) === 1, zufall(3) === 1, zufall(2) === 1, k.kyc || null]);
     const u = rows[0]; angelegt[k.key] = { id: u.id, neu: true, no: u.musteri_no };
+    // D1: Seed-T.C. ist erfunden (nur Pruefziffer) -> Status 'bekliyor', Maske ohne echte Ziffern
+    await query("UPDATE users SET tc_maske='*********00', tc_dogrulama_durumu='bekliyor', tc_dogrulama_yontemi='algoritma', tc_dogrulama_zamani=created_at WHERE id=$1", [u.id]);
     await query("UPDATE users SET kullanici_no='SG-'||LPAD(id::TEXT,8,'0') WHERE id=$1", [u.id]);
     await ereignis(u.id, 'kayit', kayit, k, 0);
     console.log(`+ ${u.musteri_no} ${k.ad} ${k.soyad}${kur ? ' (' + kur.firma_adi + ')' : ''}`);

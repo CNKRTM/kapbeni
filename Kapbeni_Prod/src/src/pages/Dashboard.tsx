@@ -139,7 +139,7 @@ export default function Dashboard({
   const [gbDurum, setGbDurum] = useState<'' | 'gonderiliyor' | 'ok' | 'hata'>('')
 
   const displayName = u?.takma_ad_aktif && u?.takma_ad ? u.takma_ad : [u?.ad, u?.soyad].filter(Boolean).join(' ') || 'Kullanıcı'
-  const tcKayitli = !!(u?.tc_kayitli || u?.tc_maske)
+  const tcKayitli = ['bekliyor', 'dogrulandi'].includes(u?.tc_dogrulama_durumu) || !!(u?.tc_kayitli || u?.tc_maske)
 
   // Nach Bearbeiten/Loeschen/Anlegen ausserhalb: Merker leeren → Ladeeffekt greift erneut
   const ersterLauf = useRef(true)
