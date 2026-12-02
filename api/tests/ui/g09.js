@@ -198,8 +198,10 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
     for (const vp of VPS) {
       const { ctx, page } = await kontext(vp, null);
       await oeffne(page, `${BASIS}/#/`, 2500);
-      const knopf = page.locator('button', { hasText: /Giriş yap/ }).filter({ visible: true }).first();
-      if (await knopf.count()) await knopf.click(); else await page.locator('button[aria-label*="Hesap"], button[title="Menü"]').first().click();
+      // Desktop: „Giriş“ oben; Handy: erst das Menü öffnen
+      const knopf = () => page.locator('button', { hasText: /Giriş/ }).filter({ visible: true }).first();
+      if (!(await knopf().count())) { await page.locator('button[aria-label="Menü"]').click(); await page.waitForTimeout(500); }
+      await knopf().click();
       await page.waitForTimeout(800);
       await page.locator('button[role="tab"]', { hasText: 'Kurumsal' }).click(); await page.waitForTimeout(400);
       let anfragen = 0; page.on('request', (r) => { if (r.url().includes('/auth/kurumsal-kayit')) anfragen++; });
@@ -207,7 +209,7 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
       pruefe(await page.locator('.kb-f.bad').count() >= 5, `${vp.n}: leer absenden markiert Pflichtfelder (${await page.locator('.kb-f.bad').count()})`);
       await foto(page, `kurumsal-zorunlu-${vp.n}`);
       await page.fill('#au_firma', 'Örnek Test Ticaret Ltd. Şti.');
-      await page.fill('#au_vkn', '1234567890');
+      await page.fill('#au_vkn', '1111111111');   // Prüfziffer falsch
       await page.fill('#au_vd', 'Kadıköy');
       await page.fill('#au_adres', 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul');
       await page.locator('button.kb-au-go').click(); await page.waitForTimeout(400);
