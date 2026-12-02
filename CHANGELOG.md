@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.55.1 — 2026-12-02
+
+E2E 1: Login-Fehlermeldung statt Unauthorized, Firmenname im Chat bei Kurumsal, E2E-Skript e2e1_kunde.js
+
 ## 1.55.0 — 2026-12-02
 
 E2E 1: Şifremi unuttum + Şifre değiştir für Kunden, token_version wird geprüft, Login ohne Konto-Erkundung, Testkonten/-İlanlar automatisch test_verisi

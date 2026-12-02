@@ -24,7 +24,15 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       ? JSON.stringify(opts.body)
       : undefined,
   })
-  if (res.status === 401) throw new Error('Unauthorized')
+  if (res.status === 401) {
+    // E2E 1: Bei Anmelde-Aufrufen (oder ohne Token) die Servermeldung zeigen – vorher stand bei falschem
+    // Passwort „Unauthorized“ in der Maske. Mit Token bleibt 'Unauthorized' das Signal „Sitzung abgelaufen“.
+    if (!token || /^\/auth\/(giris|kayit|kurumsal-kayit|sifre-unuttum|sifre-yenile)/.test(path)) {
+      const e401 = (await res.json().catch(() => ({}))) as { hata?: string }
+      if (e401.hata) throw new Error(e401.hata)
+    }
+    throw new Error('Unauthorized')
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
     // Die API antwortet mit dem Feld `hata` (tuerkisch), einzelne aeltere

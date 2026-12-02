@@ -37,7 +37,9 @@ router.get('/konusmalar', authMiddleware, async (req, res) => {
     const { rows } = await query(
       `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ilan_foto,
-              ua.ad as alici_ad, us.ad as satici_ad,
+              -- E2E 1: bei Kurumsal-Konten den Firmennamen zeigen (vorher stand der Yetkili-Vorname im Chat)
+              COALESCE(CASE WHEN ua.hesap_tipi='kurumsal' THEN NULLIF(ua.firma_adi,'') END, ua.ad) as alici_ad,
+              COALESCE(CASE WHEN us.hesap_tipi='kurumsal' THEN NULLIF(us.firma_adi,'') END, us.ad) as satici_ad,
               (CASE WHEN k.alici_id=$1 THEN us.uuid ELSE ua.uuid END) as karsi_uuid,
               (CASE WHEN k.alici_id=$1 THEN us.created_at ELSE ua.created_at END) as karsi_kayit,
               EXISTS (SELECT 1 FROM kullanici_engeller e WHERE e.engelleyen=$1 AND e.engellenen=(CASE WHEN k.alici_id=$1 THEN k.satici_id ELSE k.alici_id END)) as engelledim,
