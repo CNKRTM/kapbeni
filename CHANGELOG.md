@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.50.1 — 2026-12-02
+
+Stufe E: Süper-Karten mit Preiseinheit (/gün)
+
 ## 1.50.0 — 2026-12-02
 
 Stufe E: KbSlider (Auto-Slide, ganze Karten, rote Pfeile), Scroll-Hinweis, roter Schließen-Punkt, Schatten-Token, Hesabım-Aktionen (Yayından kaldır/Yeniden yayınla/Sil), Süper je Kategorie, Fenster-Feinschliff
