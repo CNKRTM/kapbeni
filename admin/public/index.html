@@ -135,7 +135,9 @@ tr:hover td{background:#fafafa}
 .sb-schleier{display:none}
 .topbar{background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
 .topbar-title{font-size:16px;font-weight:700;color:#1a2e4a}
-.view-wrap{padding:24px;max-width:1200px}
+/* v1.59.2: volle Breite (Burak) — vorher max-width:1200px, rechts blieb Leerraum. Raster sind auto-fit und wachsen mit;
+   Polster wird mit kleinerem Fenster schmaler. */
+.view-wrap{padding:clamp(12px,2vw,24px);width:100%;min-width:0;box-sizing:border-box}
 .toast{position:fixed;bottom:24px;right:24px;z-index:999;background:#1a2e4a;color:#fff;padding:12px 20px;border-radius:12px;font-size:13.5px;font-weight:600;transform:translateY(80px);opacity:0;transition:.3s;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .toast.show{transform:translateY(0);opacity:1}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:center;justify-content:center}
@@ -2154,7 +2156,7 @@ async function vPaketler(){
   <div class="card" style="margin-bottom:20px;max-width:640px">
     <div class="card-body">
       <p class="section-title">${_paketEdit?'Paketi Düzenle':'Yeni Paket Ekle'}</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px">
         <div style="grid-column:1/-1">
           <label>Paket Adı</label>
           <input id="pk-isim" value="${(e.isim||'').replace(/"/g,'&quot;')}" placeholder="örn. Standart, Premium…"/>
@@ -2226,7 +2228,7 @@ async function vKuponlar(){
   <div class="card" style="margin-bottom:20px;max-width:640px">
     <div class="card-body">
       <p class="section-title">Yeni Kupon Oluştur</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px">
         <div style="grid-column:1/-1;display:flex;gap:10px">
           <input id="kp-kod" placeholder="Kupon kodu (boş = otomatik)" style="text-transform:uppercase;letter-spacing:.1em;font-weight:600"/>
           <button class="btn btn-secondary" onclick="el('kp-kod').value=kuponGen()" style="white-space:nowrap">🎲 Oluştur</button>

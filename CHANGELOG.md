@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.59.2 — 2026-12-03
+
+Admin: volle Breite, Formulare responsiv
+
+- docs: Chronik v1.59.1 Entegrasyonlar-Raster
+
 ## 1.59.1 — 2026-12-03
 
 Admin Entegrasyonlar: Kartenraster wieder breit (CSS-Kollision .ent-grid)
