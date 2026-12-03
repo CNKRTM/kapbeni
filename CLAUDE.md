@@ -2197,6 +2197,17 @@ Admin-Link (manipuliertes Token → 403); er schaltet den Test-Admin selbst ein 
   Konto hat eine `@kapbeni.local`-Adresse (nicht zustellbar, ergäbe einen Bounce auf der neuen Domain) → Burak nennt ein
   Test-Postfach oder das Testkonto bekommt eine echte Adresse.
 
+### 2026-12-03 — Google- und Apple-Login live auf Staging (Sitzung 16, ohne Version)
+- Burak hat Google-Client-Secret und Apple-.p8 selbst im Admin eingetragen; beide Karten Modus **live**, Test grün,
+  `/api/auth/yapilandirma` → `google.aktif` und `apple.aktif` true. Burak hat sich mit beiden erfolgreich angemeldet.
+- Stolperstein Google: Zuerst stand die **Client ID im Feld Client Secret** → Google antwortete beim Code-Tausch mit
+  `invalid_client`, Meldung „Google ile giriş yapılamadı“. Erkannt über `[auth/google] Google: invalid_client` im pm2-Log und
+  eine Formprüfung ohne Wert (Secret beginnt mit `GOCSPX-`). Beide Secret-Felder (`google_musteri`, `google_admin`) geleert
+  (audit_log), Burak hat das richtige Secret eingetragen. In der Google Console gibt es jetzt **zwei** Secrets (11:27 `…Sq3E`,
+  13:43 `…-ynV`); benutzt wird das zweite → das erste deaktivieren und löschen.
+- Offen: Google-App steht in der Auth Platform noch auf **Testing** (nur Testnutzer) → vor dem echten Start „Publish app“.
+  `google_admin` bleibt aus. Turnstile-Secret fehlt weiter. Apple „Email Communication“ (Relay-Quellen) noch eintragen.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
