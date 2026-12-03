@@ -2065,6 +2065,31 @@ Auftrag Burak („Resend einbinden und verdrahten“, Test-Turnstile gegen echte
   Secret einträgt (im Modus live ohne Secret wäre das Widget aus). Danach Modus live, Test-Knopf, Login/Kayıt prüfen.
   `/api/auth/yapilandirma` liefert bis dahin den Cloudflare-Testschlüssel.
 
+### 2026-12-03 — Google ile giriş für Kunden fertig (v1.59.0, Sitzung 13)
+Auftrag Burak („gmail login … mit icon etc. wie für cankartim“). Das Gerüst aus v1.21 (Entegrasyonlar `google_musteri`,
+`/api/auth/google/baslat|callback`, Knopf „Yakında“ im AuthModal) wurde fertig gebaut. **Aktiv wird es erst, wenn Burak in
+Admin → Entegrasyonlar → „Google ile Giriş (Müşteri)“ Client-ID, Client-Secret und Redirect-URI einträgt und auf live stellt.**
+Bis dahin: `/api/auth/yapilandirma` → `google.aktif=false`, `/google/*` → 404, Knopf grau mit „Yakında“.
+- Google Cloud Console (Burak): OAuth-Client „Web application“, Origin `https://kapbeni.com` (+ `https://test.kapbeni.com`, falls
+  behalten), Redirect `https://kapbeni.com/api/auth/google/callback`, Scopes `openid email profile`.
+- API `routes/auth.js`: Login-CSRF-Schutz — state-JWT mit Nonce, dieselbe Nonce im Cookie `kb_g_st` (HttpOnly, Secure, Lax,
+  Pfad `/api/auth/google`, 10 min, einmal nutzbar). **Kein Auth-Cookie**: die API authentifiziert weiter nur per Bearer.
+  Redirect-URI passend zum Host (sonst die erste), im state mitgeführt. „İptal“ bei Google → still zur Startseite.
+- Neue Konten: `phone` NULL (statt Platzhalter `g-…`; Spalte ist nullable), `email_dogrulandi=true`, `@test.kapbeni.com` →
+  `test_verisi`, Antwort `#/google-giris?token=…&yeni=1` → Hinweis „İlan verirken T.C. kimlik numaran istenecek“.
+  **T.C.-Prüfung bleibt unverändert** beim İlan vermek (`/auth/tc`, `routes/ilanlar.js`).
+- Verknüpfung über die von Google bestätigte E-Mail. War die E-Mail bei uns **nicht** bestätigt, wird das Passwort ungültig
+  gemacht und `token_version+1` (Schutz gegen vorab mit fremder Adresse angelegte Konten); audit `user.google_bagla`.
+  Ein Konto, das schon mit einem anderen Google-Konto verknüpft ist, wird nicht übernommen (`giris_hata=google_baska`).
+- Migration `20261203_02_google_id_unique.sql`: partieller Unique-Index `users_google_id_key` (google_id IS NOT NULL).
+- Frontend: offizielles Google-„G“ (GSI-Pfade/-Farben), Knopf `.kb-soc-g` nach Google-Branding (weiß, Rand `#747775`,
+  Text `#1F1F1F`, Schrift bleibt Plus Jakarta Sans), Text „Google ile devam et“ / „Google ile kayıt ol“, darunter (nur aktiv)
+  Hinweis auf Üyelik Sözleşmesi, Kullanım Koşulları, KVKK und T.C. beim İlan vermek. Fehler `#/?giris_hata=google|hesap|google_baska`
+  öffnen das Anmeldefenster mit Meldung (App.tsx `GOOGLE_DONUS`). Kurumsal-Kayıt bleibt ohne Google.
+- Geprüft: node --check, tsc, Suite 101/106 + `zzzz_kurumsal` nach `pm2 restart` einzeln 5/5 → 106/106; über Cloudflare
+  health/admin 200, yapilandirma, baslat 404, Bundle v1.59.0; im Browser Fehlerrückkehr → Fenster mit Meldung. Der echte
+  Google-Ablauf ist **ungetestet**, bis Burak den OAuth-Client einträgt (dann mit einem Testkonto, nie users.id=1).
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
