@@ -2102,6 +2102,101 @@ Burak: „alle Seiten voll anzeigen und dynamisch machen“. `.view-wrap` hatte 
 `clamp(12px,2vw,24px)` (Handy weiter 14px). Raster sind auto-fit und wachsen mit; Paket- und Kupon-Formular von festem
 `1fr 1fr` auf `repeat(auto-fit,minmax(min(220px,100%),1fr))`. Tabellen behalten ihr `overflow-x:auto`.
 
+### 2026-12-03 — Google OAuth-Client angelegt (Sitzung 14, ohne Version)
+- Google Cloud: eigenes Projekt **„Kap Beni“ (ID `kap-beni`)**, das Cankartim-Projekt blieb unberührt. Auth Platform: Branding
+  Kap Beni, Audience **Extern / Testing**, Testnutzer Buraks Googlemail-Adresse (die @gmail.com-Form lehnt Google ab).
+- Client „Kap Beni Web“ (Web application): Origin `https://kapbeni.com`, Redirect `https://kapbeni.com/api/auth/google/callback`,
+  Client-ID `863619149480-ffjdt1df9keaalgqj81a4bl9ss8ubnkq.apps.googleusercontent.com` (nicht geheim).
+- Entegrasyonlar `google_musteri`: clientId + redirectUris per Konsole, Modus **disabled**. **Client-Secret fehlt** (Stand 03.12.
+  11:25: weiter nicht gespeichert) → Burak trägt es in Admin → Entegrasyonlar ein und stellt auf live.
+- Vor dem echten Start: App in der Auth Platform von „Testing“ auf „In production“ stellen, sonst kommen nur Testnutzer durch.
+
+### 2026-12-03 — Apple Developer eingerichtet (Sitzung 15, ohne Version)
+- Team COMPENDUS BILISIM, **Team ID `58BFRTMC2M`**. Aktualisierte License Agreement nach Buraks „Ja“ im Chat akzeptiert.
+- App ID **`com.kapbeni.app`** (Sign In with Apple, primary), Services ID **`com.kapbeni.web`** (Domain `kapbeni.com`, Return URL
+  `https://kapbeni.com/api/auth/apple/callback`), Key „Kap Beni Sign in with Apple“, **Key ID `9W7RBTRS65`**. Die `.p8` lädt
+  Burak selbst herunter und trägt den Inhalt selbst im Admin ein (nie in Dateien/Chat). Cankartim-Einträge unberührt.
+- **Offen:** „Sign in with Apple for Email Communication“ (Services → Configure): Quellen `kapbeni.com`, `send.kapbeni.com`,
+  `noreply@kapbeni.com`, `destek@kapbeni.com` eintragen — sonst erreichen Mails an `@privaterelay.appleid.com` niemanden.
+  Der Agent kam dort nicht durch (Knopf reagierte nicht), Burak trägt es ein.
+
+### 2026-12-03 — Kurumsal-Prüfungen, Hero, Apple-Login, İşletme tamamla (v1.60.0–v1.63.0, Sitzung 16)
+Aufträge aus der Übergabe 15→16 und von Burak im Chat. Vier Versionen nacheinander über deploy.sh, Code vorher gegen eine
+zweite API (:3911) und einen zweiten Admin (:3912) aus dem Arbeitsbaum getestet; Testbuild-Vorschau `/root/kp-vorschau.js`
+(:3906, Proxy auf :3911; auf der neuen VM neu angelegt). Je Stufe wurde nur ihr Dateisatz eingespielt (Gesamtstand gesichert
+unter `/root/kp-v160/`, CSS-Blöcke je Stufe ausgeschnitten), weil deploy.sh `git add -A` committet.
+
+**v1.60.0 — Kurumsal-Kayıt: Prüfungen und Masken** (Screenshot Burak mit gelben Markierungen).
+- `lib/dogrula.ts` und `api/src/lib/kurumsal.js` (gleiche Regeln): **Ticaret unvanı** 3–255 Zeichen mit Buchstaben, bei
+  İşletme türü Şirket muss eine Rechtsform drin stehen (Ltd/A.Ş./Koll./Kom./Koop. als ganzes Wort oder Limited/Anonim/… als
+  Wortanfang; „Aşçıbaşı“ oder „Komşu Market“ zählen nicht). **VKN** 10 Stellen mit Prüfziffer (Şahıs/Esnaf auch TCKN).
+  **Açık adres** ≥ 15 Zeichen, ≥ 3 Wörter, eine Ziffer. **Vergi dairesi** nur Buchstaben, 3–120. **İşletme telefonu** mit
+  festem Präfix `+90`, Maske `XXX XXX XX XX` oder `444 XX XX`, gesendet als E.164 bzw. `444XXXX`.
+- AuthModal: Fehler je Feld unter dem Feld (`.kb-f-err`, `aria-invalid`), Prüfung beim Verlassen; VKN-Hinweis „✓ Kontrol hanesi
+  doğru“ / „n/10 hane“. Der Apple-Knopf ist schon drin, erscheint aber erst mit aktiver Integration.
+- Test `zzzz_kurumsal` „v1.60 Formatregeln“ (direkt gegen `lib/kurumsal`, ohne Registrierungs-Limit).
+
+**v1.61.0 — Hero niedriger, Knöpfe treffen.** Ursache für „Knöpfe nicht verdrahtet“: Die Handler gingen, aber der Slider wechselte
+alle 6 s und die senkrecht zentrierte Bildunterschrift sprang mit — der Klick landete auf der Folie. Jetzt feste Höhe
+(Handy `clamp(250px,72vw,300px)`, ab 700 px `clamp(250px,26vw,330px)`; vorher 4:5 bzw. 21:9), Text unten verankert, Text auf
+2 Zeilen begrenzt, Preis-Popup und Eyebrow unter 700 px aus. `KbHero.tsx`: Pause bei Maus, Fokus und Finger (8 s nach dem
+Loslassen weiter), Fortschrittsbalken hält mit (`.pausiert`). Gemessen: 375 px → 270 px hoch, Trend Kategoriler im ersten Bild;
+1280 px → 330 px. Klick auf „+ İlan ver“ öffnet ohne Anmeldung das Login-Fenster.
+
+**v1.62.0 — Sign in with Apple** (aktiv erst mit Schlüssel und Modus live).
+- Entegrasyonlar **`apple_musteri`** (Karte im Admin wie Google): teamId, servicesId, keyId, redirectUris (vorbelegt und per Konsole
+  gespeichert, audit_log 4678), **privateKey** geheim (trägt Burak ein; ein in ein Passwortfeld geklebter PEM ohne Umbrüche wird
+  wieder zusammengesetzt). Test-Knopf: Client-Secret (ES256, `kid`, 10 min) gegen den Token-Endpunkt mit Wegwerf-Code —
+  `invalid_grant` = Zugang stimmt, `invalid_client` = Schlüssel/IDs falsch.
+- `GET /api/auth/apple/baslat` → appleid.apple.com (scope `name email`, `response_mode=form_post`, state-JWT + Nonce, Nonce
+  zusätzlich im Cookie `kb_a_st`: Pfad `/api/auth/apple`, HttpOnly, Secure, **SameSite=None** wegen des POST von Apple).
+  `POST /api/auth/apple/callback` (urlencoded, 20 kB) prüft state + Cookie (timingSafeEqual), tauscht den Code, prüft das
+  **id_token gegen Apples JWKS** (RS256, iss, aud = Services ID, nonce, exp; JWKS 1 h zwischengespeichert). Abbruch → still zur
+  Startseite, unbestätigte E-Mail → `giris_hata=apple_eposta`, Fehler → `giris_hata=apple` (303).
+- Google und Apple teilen jetzt **einen Kontoweg** `sozialGiris()` in `routes/auth.js` (Verknüpfung über bestätigte E-Mail,
+  Schutz gegen vorab angelegte Fremdkonten, `${yontem}_baska`). Apple-Name kommt nur beim ersten Login im Feld `user`.
+- Migration `20261203_03_apple_id.sql`: `users.apple_id` + partieller Unique-Index (vorher DB-Sicherung
+  `/root/db-sicherung/vor-apple-id-20261203-1111.dump`; `/opt/_archiv` und damit der Freeze fehlen auf der neuen VM noch).
+- Knopf `.kb-soc-a` nach Apple-HIG (schwarz, weißes Logo, gleiche Größe wie Google). Logo als eigenes SVG — Burak kann es gegen
+  das offizielle Asset aus Apples Ressourcen tauschen. Test `n_apple` (Client-Secret, id_token mit eigenem Testschlüssel und
+  umgeleitetem fetch, Routen 404 ohne Integration, mit Testkonfiguration 302/Cookie/303; vorheriger Eintrag wird exakt
+  zurückgeschrieben).
+
+**v1.63.0 — İşletme bilgilerini tamamla** (Burak: Kurumsal ergänzt nach dem Login İl/İlçe aus Liste, Straße, İmza sirküleri,
+Resmi Gazete, MERSİS, Logo per Kamera/Galerie mit Verschieben und Zoom).
+- Konzept: ein Login für alle; Kurumsal sieht „Kurumsal“ neben Hesabım und darf auch kaufen. Nach dem Login öffnet sich
+  `IsletmeTamamla` von selbst, solange etwas fehlt; „Daha sonra“ merkt es sich für die Sitzung (sessionStorage), danach Hinweis-
+  Karte in Hesabım → Genel und Knopf „Adres, belgeler ve logo“ in Ayarlar. Belge sind **nicht öffentlich und werden nicht
+  geprüft** (Kap Beni prüft nur die T.C.); ob sie Pflicht werden, entscheidet Burak.
+- API `routes/isletme.js` (`/api/isletme`, nur Kurumsal, sonst 403): `GET` (il, ilce, sokak, mersis_no, Logo, Belge ohne Pfad,
+  `eksik`), `PUT /adres` (İl/İlçe gegen `iller`/`ilceler` mit türkischer Faltung, Straße ≥ 8 Zeichen mit Nummer, MERSİS 16 Ziffern;
+  `ticari_adres = "<Straße>, <İlçe> / <İl>"`, Verlauf über `lib/kurumsal`), `POST /belge/:tur` (`imza_sirkuleri`,
+  `ticaret_sicil`; PDF an der Signatur erkannt, Bilder durch sharp neu kodiert ohne EXIF, sonst 400; max. 10 MB; ersetzt eine
+  noch wartende Datei derselben Art), `DELETE /belge/:id` (nur eigene, nur wartend). Ablage **`/var/www/kapbeni/belgeler`**
+  (0750, außerhalb von `/uploads`, nicht ausgeliefert).
+- Admin: Kundenakte → Belgeler „Görüntüle“ öffnet die Datei über einen 30-min-Link (`/admin/api/belge/dosya/:id`, Sitzung offen
+  und entsperrt, Pfadprüfung, audit `belge.goruntule`).
+- `GorselKirp.tsx` (ohne Fremdpaket): „Fotoğraf çek“ (Kamera) / „Galeriden seç“, Ziehen, zwei Finger, Mausrad, Pfeiltasten,
+  Pfeilknöpfe (Bild bewegt sich in Pfeilrichtung), Zoom 1–4 mit Regler, „Ortala“; Ausgabe 800×800 JPEG über `canvas`.
+  Avatar-Route: `sharp().rotate()`, Nicht-Bild → 400 ohne Fehlertext-Leck.
+- Test `zzzz_isletme` (eigene Konten, räumt Dateien weg). Im Testbuild mit eigenem Kurumsal-Testkonto (danach gelöscht)
+  durchgeklickt: Fenster öffnet nach Login, 81 İller / 40 İlçeler İstanbul, Adresse gespeichert, Logo gezoomt, verschoben,
+  gespeichert (6 → 2 offene Punkte).
+
+**Geprüft:** node --check, Admin-Inline-Skripte, tsc; neue Tests 13/13 gegen :3911/:3912; nach jeder Version pm2 online,
+`/api/health` 200, Admin lokal 200 (über Cloudflare von der VM aus 403 = Allowlist, erwartet), `/api/isletme` ohne Token 401,
+`/uploads/belgeler/` 404, `/api/auth/apple/baslat` 404 (Integration aus). Suite nach v1.63.0: 103/114 grün, 3 übersprungen
+(Google/Turnstile/Resend schon eingetragen), 8 rot: 7 × 429 (Rate-Limit am Ende des Laufs) und **ein echter Fund** →
+**v1.63.1**: die neue Admin-Route `belge/dosya/:id(\d+)` stand in einfachen Anführungszeichen (`\d` → `d`, traf nie eine Zahl)
+und fehlte in `admin/yetki.js` (jetzt Modul Müşteriler). Neuer Testschritt in `zzzz_isletme` öffnet die Datei über den
+Admin-Link (manipuliertes Token → 403); er schaltet den Test-Admin selbst ein und stellt den Zustand zurück, weil
+`y_admin_rollen` am Ende alle Test-Admins abschaltet. Nach `pm2 restart kapbeni-api` (Limits): `y_admin_rollen`,
+`zzzz_isletme`, `zzzz_kurumsal` 19/19, Test-Admins 3–6 wieder `aktif=false`.
+- **Punkt E:** Google-Client-Secret und Turnstile-Secret weiterhin **nicht** gespeichert (Entegrasyonlar + audit_log geprüft) —
+  keine Tests möglich. Resend live mit Schlüssel (Test heute 10:00 ok). Testmail an users.id=15 **nicht** verschickt: das
+  Konto hat eine `@kapbeni.local`-Adresse (nicht zustellbar, ergäbe einen Bounce auf der neuen Domain) → Burak nennt ein
+  Test-Postfach oder das Testkonto bekommt eine echte Adresse.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
@@ -2160,8 +2255,8 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
   Bestandsfotos ohne Foto-Hash (Originale nicht aufbewahrt).
 - Suche: PG-Rückfall ohne disjunktive Facetten, Synonyme, Tippfehler; Präfix-Treffer bei echten Wortanfängen („oto“ →
   „otopark“). Marke → Modell abhängig (Araba/Telefon) fehlt. Kategorie-Chips öffnen den Gezgin statt direkt.
-- Admin: İl/İlçe-Combobox und Telefon-/VKN-Prüfung in Admin-Formularen; versionierte KVKK-Einwilligungen; Unterlagen-Upload
-  für Kurumsal im Frontend (`musteri_belgeleri`, „Görüntüle“ deaktiviert); „Mesaj gönder“ an Kunden; zweistufiges Löschen;
+- Admin: İl/İlçe-Combobox und Telefon-/VKN-Prüfung in Admin-Formularen; versionierte KVKK-Einwilligungen; ~~Unterlagen-Upload
+  für Kurumsal im Frontend~~ (v1.63.0); „Mesaj gönder“ an Kunden; zweistufiges Löschen;
   Yedekleme, Deploy Yönetimi, Test Sunucu sind „Hazırlanıyor“. Mehrere SPA-AdminPanel-Reiter laufen ins Leere (404).
   Muhasebe liest weiter Kundenakten (Özet, İlanlar, Teklifler, IP) — Rolle ggf. einschränken. Destek darf İlanlar
   ausblenden (`ilanlar:duzenle`). Altlast `users.kurumsal_onaylandi` + Route `/kurumsal-onayla` (unbenutzt) entfernen.
