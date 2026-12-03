@@ -94,7 +94,7 @@ Vorlage: `docs/ui_entwurf/entwurf-a*.html` + `assets/kb.css` im Kap-Beni-Hauptor
   Karte `kb-grid(.list)`, `kb-card`, `kb-badge`, `kb-fav`; Sheet `kb-ov`, `kb-sheet`, `kb-x`; Rahmen `kb-top`,
   `kb-search`, `kb-bnav`, `kb-ft`; Gezgin `kb-kgz*`; İlan-ver-Maske `.kb-ivm`/`iv-*`; Hilfen `kb-wrap`, `kb-sec`,
   `kb-hscroll`, `kb-bos`. Blöcke für Ergebnisseite, Detail, Anmeldung und Konto-Seiten am Ende von kb.css.
-- **Bausteine `components/kb/`:** `KatIcon` (+ `YeniEtiket`), `KategoriLeiste`, `KategoriGezgini`, `CanliArama`,
+- **Bausteine `components/kb/`:** `KatIcon` (+ `KatEtiket`: Yakında/Yeni, ab v1.57), `KategoriLeiste`, `KategoriGezgini`, `CanliArama`,
   `KbHero`, `NasilCalisirAkis`, `UygulamaBlok`, `KimlikKart`. Dazu `ProductCard` (kb-card, `formatFiyat`,
   `super`, `favGizle`), `SellModal` (5-Schritt-Maske, auch Bearbeiten), `AuthModal`.
 - Icons wie bisher (Tabler lokal, lucide-react). Login-Animation (`girisEfekt`) seit v1.40.0 entfernt.
@@ -1946,6 +1946,27 @@ in den Side-Session-Notes. Freezes `…-20261202-205529`, `…-210912`, `…-211
   nur mit KI-Markierung zählen nicht in Riskli İlanlar (eigener Block).
 - Aufgeräumt (Freeze `…-233321`): E2E1-Nutzer 431–434 samt İlanlar, Arşiv, Chats, Teklif, Bewertungen, Dateien, Meili;
   verwaist 0. Elif (78): Passwort zufällig ersetzt, `token_version`+1, Audit nachgetragen.
+
+### 2026-12-03 — „Yakında“ statt „Yeni“ für Emlak und Kiralama (v1.57.0)
+
+GO Burak 03.12.2026 („emlak und kiralama machen wir yakında statt yeni“, Stil wie Entwurf A). Nur das Etikett:
+beide Kategorien bleiben aktiv, durchsuchbar und bebuchbar. Araç und Fabrika Satışı (463, weiter „Yeni“) unberührt.
+- Migration `api/migrations/20261203_01_kategori_yakinda.sql` (idempotent, Freeze `kapbeni-freeze-20261203-072604`):
+  `kategoriler.yakinda boolean NOT NULL DEFAULT false`; **461 `emlak`** und **462 `kiralama`** → `yakinda=true`,
+  `yeni=false`, `yeni_bitis=NULL` (vorher `yeni` bis 2027-01-31).
+- API `routes/kategoriler.js`: Feld `yakinda` je Hauptkategorie im Baum und in `/flat` (keine Ablaufregel).
+- Admin: Kategoriler-Karte mit Schalter „„Yakında“ etiketi“ neben Yeni, Abzeichen YAKINDA (grau) vor YENİ;
+  `PATCH /admin/api/kategoriler/:id/yakinda` (`{yakinda: boolean}`, sonst 400; Rechte Modul `kategoriler` über
+  `yetki.js`), Audit `kategori.yakinda` (audit_log + admin_log, vorher/nachher).
+- SPA: `YeniEtiket` ersetzt durch **`KatEtiket({kat})`** in `components/kb/KatIcon.tsx` (yakinda vor yeni, sonst nichts);
+  eingesetzt in KategoriLeiste, KategoriGezgini, Anasayfa (Trend + Tüm kategoriler), SellModal, Discover (Titel +
+  Chips, vorher Inline-Spans). `Category.yakinda` in `data/kategoriAgac.ts`. CSS `.kb-yeni.kb-yakinda{background:var(--ink);color:#fff}`
+  (gleiche Pille wie die Store-„Yakında“ in Entwurf A).
+- Tests: `zz_vitrin` neuer Fall (Migration, API-Feld, Admin-Liste, Schalter + Audit, 400/404/403, Rücksetzen auf alte
+  Werte in `after`). `z_admin_kunde` an v1.56.0 angepasst (Test-İlanlar stehen im Block `test`). Suite gegen API :3911 /
+  Admin :3912 106/106 (6 Fälle wegen Rate-Limit bzw. alter Annahme einzeln wiederholt).
+- Fotos `docs/ui_entwurf/staging-shots/09-yakinda-{d,m}-*.png` (Hauptordner, 18 Stück).
+- Hinweis: Release-Commit `0cda7af` ohne Co-Authored-By (ohne `DEPLOY_CO_AUTHOR` ausgerollt), nicht umgeschrieben.
 
 ---
 
