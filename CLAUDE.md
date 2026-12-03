@@ -22,6 +22,11 @@ nginx. Backend: drei Node-Dienste unter PM2 plus Postgres, Redis und Meilisearch
 | Redis | 6379 (nur localhost) | — | — |
 | Meilisearch | 7700 (nur localhost) | `/opt/meilisearch` | — |
 
+**Server** (Stand 03.12.2026): Staging läuft auf der Hyper-V-VM `192.168.50.100` (öffentlich über Portfreigabe,
+TLS per Certbot). Die Nachfolge-VM **102 „kapbeni.com“** auf Proxmox Holland (Tailscale `100.96.249.76`) ist fertig
+eingerichtet; öffentlich nur über **Cloudflare Tunnel** `kapbeni`, nginx dort nur auf Port 80, kein Certbot, keine
+offenen Ports. Nach der Umschaltung gilt die neue VM — Einzelheiten in der Chronik „2026-12-03 — Umzug auf Proxmox“.
+
 **nginx-Vhosts** (`/etc/nginx/sites-available/`):
 - `kapbeni.com` — öffentlich (443), proxyt `/api/` → 3001 und `/kapbeniadmin/` → 3002
   (Admin unter `/kapbeniadmin/admin`, seit v1.7.1; `/admin` → 404)
@@ -1973,6 +1978,41 @@ beide Kategorien bleiben aktiv, durchsuchbar und bebuchbar. Araç und Fabrika Sa
 ### 2026-12-03 — www-Umleitung und weißes × (v1.57.1)
 - nginx `/etc/nginx/sites-available/kapbeni.com`: `www.kapbeni.com` → 301 `https://kapbeni.com$request_uri` (443 und 80). Grund: Cookie-Banner kam auf www erneut (eigener localStorage-Ursprung). Sicherung `/root/kapbeni.com.nginx.bak-20261203`. Nicht im Repo, beim Prod-Umzug übernehmen.
 - v1.57.1: `.kb-x` (roter Schließen-Knopf) mit weißem × statt schwarz, alle Varianten in `kb.css` (Burak).
+
+---
+
+### 2026-12-03 — Umzug auf Proxmox (Holland) hinter Cloudflare Tunnel (vorbereitet, noch nicht umgeschaltet)
+Ziel: weg von der Hyper-V-VM `192.168.50.100` (öffentlich über Portfreigabe 213.153.153.226), hin zu einer eigenen
+Proxmox-VM ohne offene Ports. Sitzungen 10/11 des Kapbeni-Agenten. **kapbeni.com zeigt bis zu Buraks GO weiter auf den alten Server.**
+- **VM 102 „kapbeni.com“** auf Holland-pve (Node `pve`, PVE 9.2): 4 Kerne, 8 GB, 80 GB, Ubuntu 24.04.5 (Cloud-Image,
+  eigene NoCloud-Seed-ISO `kapbeni-com-seed.iso`), onboot, qemu-guest-agent. LAN 192.168.178.75 (DHCP),
+  **Tailscale `kapbeni-com` 100.96.249.76**. SSH: `ssh -i ~/.ssh/claude_srv -o BatchMode=yes -o IdentitiesOnly=yes root@100.96.249.76`.
+  ufw: deny incoming; erlaubt nur tailscale0, 41641/udp und 22 aus 192.168.178.0/24.
+- Software wie alt: Node 20, pm2 7.0.3, PostgreSQL 16.15, Redis 7.0.15, nginx 1.24, Meilisearch 1.49.0 (Index baut die API
+  beim Start), ffmpeg/imagemagick/ghostscript, KYC-venv aus `pip freeze`, cloudflared 2026.11.2.
+- Code: Git-Bundle aus dem lokalen Klon, `2f99793` = v1.57.1, Remote `github-kapbeni:CNKRTM/kapbeni.git` —
+  **Deploy-Key fehlt noch** (Push bis dahin vom alten Server). Übernommen per ssh→ssh-Strom, ohne Anzeige:
+  `/etc/kapbeni.env`, `/etc/meilisearch.toml`, `meilisearch.service`, `kapbeni-freeze.sh`, Testdateien `/root/kp-*`, `/root/.ssh/config`.
+- Daten (Probelauf, Stand ~08:30 UTC): `pg_dumpall --roles-only` + `pg_dump -Fc` → `pg_restore`, Uploads 13 MB per tar.
+  Zählung alt = neu (13 users, 52 ilanlar, 460 kategoriler, 74 Tabellen). Bei der Umschaltung wird beides neu gezogen.
+- nginx `kapbeni.com`: **nur listen 80** (TLS endet bei Cloudflare, kein Certbot), `real_ip` aus `CF-Connecting-IP`
+  (`set_real_ip_from 127.0.0.1`), Admin-Allowlist 127.0.0.1, 100.64.0.0/10 (Tailscale), 213.153.153.226, 80.151.53.117
+  (fremde IP → 403 geprüft), www → 301 kapbeni.com, noindex, `:3003` lokal für deploy.sh, Catch-all 444.
+- **Cloudflare**: Zone kapbeni.com (Free) aktiv, Nameserver bei GoDaddy auf kareem/nataly.ns.cloudflare.com umgestellt.
+  DNS 1:1 von GoDaddy, alles „DNS only“: A @ → 213.153.153.226 (alt), CNAME www, MX/SPF/DMARC/DKIM (secureserver) unverändert.
+  Kein DNSSEC. Dashboard: Lesen per fetch geht, Schreiben nur über die Oberfläche.
+- **Tunnel** `kapbeni` (`dba7f473-073c-49e3-8c7f-eea488f36957`), lokal verwaltet, `/etc/cloudflared/config.yml`
+  + Credentials (0600), Dienst `cloudflared`. Ingress vorerst nur **test.kapbeni.com** → `http://127.0.0.1:80`
+  (Host-Header kapbeni.com), CNAME proxied. Geprüft: `/`, `/api/health`, `/kapbeniadmin/admin`, `robots.txt` → 200.
+- **Turnstile**-Widget „Kap Beni“ (Managed, Hostname kapbeni.com), Site-Key `0x4AAAAAAGd1L5bgdlQE7b_A`; das Secret trägt
+  Burak nach der Umschaltung in Admin → Entegrasyonlar ein.
+- Neustart-Test der VM: alle Dienste starten selbst. Tests auf der neuen VM 106/106 (9 Fälle wegen Rate-Limit einzeln wiederholt).
+- **Umschaltung (nur auf Buraks GO):** alte Dienste stoppen → DB (`dropdb`/`createdb -O sattigitti`, `pg_dump -Fc` alt →
+  `pg_restore` neu) und Uploads final nachziehen → `pm2 start all` → Ingress kapbeni.com + www.kapbeni.com,
+  `cloudflared tunnel route dns -f kapbeni kapbeni.com` bzw. `www.kapbeni.com` → `systemctl restart cloudflared` → prüfen.
+  Portfreigabe am Router entfernt Burak; alte VM wird nicht gelöscht.
+- Hinweis: Cloudflare Free lässt höchstens **100 MB je Anfrage** durch (nginx erlaubt 120M) — größere Video-Uploads scheitern
+  hinter dem Tunnel. Limit in nginx/API auf <100 MB senken oder Uploads in Teilen.
 
 ## 4. Offene Punkte / Backlog
 
