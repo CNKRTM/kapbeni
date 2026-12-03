@@ -2,6 +2,15 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.58.0 — 2026-12-03
+
+Upload-Grenze unter 100 MB (Cloudflare): Video 90 MB, Fotos+Video 94 MB
+
+- docs: Admin-Allowlist IPv6-Präfix (Cloudflare)
+- docs: Chronik Umschaltung kapbeni.com auf Proxmox/Cloudflare Tunnel
+- docs: Chronik Umzug Proxmox/Cloudflare Tunnel (vorbereitet)
+- docs: Chronik www-Umleitung und weißes × (v1.57.1)
+
 ## 1.57.1 — 2026-12-03
 
 Schließen-Knopf: weißes × statt schwarz (Burak)

@@ -38,7 +38,9 @@ const FOTO_TYPEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image
 
 // Videos duerfen jetzt groesser ankommen als sie am Ende sein sollen — was
 // darueber liegt, wird heruntergerechnet statt abgelehnt (lib/video.js).
-const VIDEO_ANNAHME_BYTE = 100 * 1024 * 1024;   // so viel nimmt der Server an
+// 90 MB: Cloudflare Free laesst hoechstens 100 MB je Anfrage durch (Umzug 03.12.2026),
+// nginx begrenzt die ganze Anfrage auf 95M, das Formular prueft Fotos+Video <= 94 MB.
+const VIDEO_ANNAHME_BYTE = 90 * 1024 * 1024;   // so viel nimmt der Server an
 const VIDEO_ZIEL_BYTE = videoLib.ZIEL_BYTE;     // 20 MB — darueber wird umgerechnet
 const TMP_DIR = `${process.env.UPLOAD_DIR}/tmp`;
 
@@ -85,7 +87,7 @@ const ilanFelder = upload.fields([
 // viele kommen. Ohne diesen Mantel landet der Fehler in der allgemeinen
 // Fehlerbehandlung und der Verkaeufer sieht einen 500er ohne Grund.
 const MULTER_TEXT = {
-  LIMIT_FILE_SIZE: 'Dosya çok büyük. Fotoğraf en fazla 10MB, video en fazla 100MB olabilir.',
+  LIMIT_FILE_SIZE: 'Dosya çok büyük. Fotoğraf en fazla 10MB, video en fazla 90MB olabilir.',
   LIMIT_FILE_COUNT: `En fazla ${FOTO_MAX} fotoğraf ve 1 video yükleyebilirsiniz.`,
   LIMIT_UNEXPECTED_FILE: `En fazla ${FOTO_MAX} fotoğraf ve 1 video yükleyebilirsiniz.`,
 };

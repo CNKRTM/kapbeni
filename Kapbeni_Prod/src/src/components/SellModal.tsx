@@ -23,7 +23,10 @@ import KatIcon, { KatEtiket } from './kb/KatIcon'
 // Absenden in eine Fehlermeldung statt beim Auswaehlen.
 const FOTO_MAX = 8
 const FOTO_BYTE = 10 * 1024 * 1024
-const VIDEO_BYTE = 100 * 1024 * 1024
+// Cloudflare Free laesst hoechstens 100 MB je Anfrage durch (seit Umzug 03.12.2026).
+// Fotos und Video gehen in EINER Anfrage, deshalb zusaetzlich eine Gesamtgrenze.
+const VIDEO_BYTE = 90 * 1024 * 1024
+const GESAMT_BYTE = 94 * 1024 * 1024   // neue Fotos + Video zusammen, nginx erlaubt 95M
 const VIDEO_TYPEN = ['video/mp4', 'video/webm', 'video/quicktime']
 const VIDEO_MAX_SN = 60
 const BASLIK_MAX = 100
@@ -431,7 +434,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (e.target) e.target.value = ''
     if (!f) return
     if (!VIDEO_TYPEN.includes(f.type)) { setErrors((p) => ({ ...p, video: 'Sadece MP4, WebM veya MOV yükleyebilirsiniz.' })); return }
-    if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: `Video en fazla 100MB olabilir (seçilen: ${(f.size / 1048576).toFixed(1)}MB).` })); return }
+    if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: `Video en fazla 90MB olabilir (seçilen: ${(f.size / 1048576).toFixed(1)}MB).` })); return }
     const neueUrl = URL.createObjectURL(f)
     const dauer = await videoDauer(neueUrl)
     if (Number.isFinite(dauer) && dauer > VIDEO_MAX_SN + 0.5) {
@@ -497,6 +500,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   }
 
   // ── Pruefung je Schritt ──
+  // Groesse dessen, was beim Speichern hochgeladen wird (nur neue Fotos + neues Video)
+  const medienBytes = () => bilder.reduce((s, b) => s + (b.art === 'neu' ? b.datei.size : 0), 0) + (video ? video.size : 0)
   const pruefe = (n: number): string[] => {
     const b: string[] = []
     if (n === 0 && !slug) b.push('kat')
@@ -508,6 +513,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (!city.trim()) b.push('il')
     }
     if (n === 2 && !bilder.length) b.push('foto')
+    if (n === 2 && medienBytes() > GESAMT_BYTE) b.push('medienGroesse')
     if (n === 3) {
       if (!(Number(price) > 0)) b.push('fiyat')
       preisFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
@@ -864,6 +870,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       </div>
       {bad.has('foto') && <div className="iv-err">En az bir fotoğraf ekle.</div>}
       {errors.foto && <div className="iv-err">{errors.foto}</div>}
+      {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {(medienBytes() / 1048576).toFixed(1)}MB). Videoyu kısaltın veya fotoğraf çıkarın.</div>}
 
       <div className="iv-vid">
         <div className="iv-lbrow"><span className="iv-lb">Video<span className="iv-opt">isteğe bağlı</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
@@ -877,7 +884,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         ) : (
           <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />Video ekle</button>
         )}
-        <div className="iv-hint">1 video, en fazla 60 saniye ve 100MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).</div>
+        <div className="iv-hint">1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).</div>
         {errors.video && <div className="iv-err">{errors.video}</div>}
       </div>
       <p className="iv-note">İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.{maske === 'emlak' ? ' Emlakta her odadan bir fotoğraf iyi olur.' : ''}</p>
