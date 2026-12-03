@@ -1,0 +1,14 @@
+# NICHT INSTALLIERT (.bereit). Installation nur über ops/yedekleme/aktiflestir.sh.
+# Das Skript prüft zuerst yedek_ayarlari.aktif und endet bei false ohne Wirkung.
+[Unit]
+Description=Kap Beni Yedekleme: WAL segmentleri NAS/R2 (5 dk)
+After=postgresql@16-main.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kapbeni/ops/yedekleme/postgres/wal-gonder.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=30min
+Environment=TZ=Europe/Istanbul

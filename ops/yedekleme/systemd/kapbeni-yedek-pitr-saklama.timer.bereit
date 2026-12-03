@@ -1,0 +1,13 @@
+# NICHT INSTALLIERT (.bereit). Zeitplan in Istanbul-Zeit (die VM läuft in UTC).
+# Persistent=true holt einen verpassten Lauf nach dem Hochfahren nach.
+[Unit]
+Description=Zeitplan: Kap Beni Yedekleme: PITR saklama (yerel, ikiz kanıtlı)
+
+[Timer]
+OnCalendar=*-*-* 05:15:00 Europe/Istanbul
+Persistent=true
+RandomizedDelaySec=30
+Unit=kapbeni-yedek-pitr-saklama.service
+
+[Install]
+WantedBy=timers.target

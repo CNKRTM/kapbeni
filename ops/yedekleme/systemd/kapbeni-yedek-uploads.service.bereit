@@ -1,0 +1,14 @@
+# NICHT INSTALLIERT (.bereit). Installation nur über ops/yedekleme/aktiflestir.sh.
+# Das Skript prüft zuerst yedek_ayarlari.aktif und endet bei false ohne Wirkung.
+[Unit]
+Description=Kap Beni Yedekleme: uploads (saatlik)
+After=postgresql@16-main.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kapbeni/ops/yedekleme/uploads-yedek.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=1h
+Environment=TZ=Europe/Istanbul

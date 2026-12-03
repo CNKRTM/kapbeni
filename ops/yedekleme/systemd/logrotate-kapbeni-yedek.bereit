@@ -1,0 +1,10 @@
+# NICHT INSTALLIERT (.bereit). Ziel: /etc/logrotate.d/kapbeni-yedek (aktiflestir.sh --temel)
+/var/log/kapbeni-yedek/*.log {
+    weekly
+    rotate 12
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

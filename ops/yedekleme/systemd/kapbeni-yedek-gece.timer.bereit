@@ -1,0 +1,13 @@
+# NICHT INSTALLIERT (.bereit). Zeitplan in Istanbul-Zeit (die VM läuft in UTC).
+# Persistent=true holt einen verpassten Lauf nach dem Hochfahren nach.
+[Unit]
+Description=Zeitplan: Kap Beni Yedekleme: gece yedeği (DB + dosyalar + /etc, şifreli, NAS/R2)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 Europe/Istanbul
+Persistent=true
+RandomizedDelaySec=30
+Unit=kapbeni-yedek-gece.service
+
+[Install]
+WantedBy=timers.target

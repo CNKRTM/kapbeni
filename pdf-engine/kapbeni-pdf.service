@@ -1,0 +1,30 @@
+# Kap Beni PDF-Engine (HTML → PDF), nur 127.0.0.1:3920.
+# Installation: /opt/kapbeni/pdf-engine/kur.sh (legt Nutzer, Ordner, Token und diese Unit an).
+# Das Token steht nur in /etc/kapbeni.env (PDF_ENGINE_TOKEN); ExecStartPre (als root, "+") zieht
+# NUR diese eine Zeile nach /run/kapbeni-pdf/token. Die Engine sieht keine anderen Geheimnisse.
+# Kein NoNewPrivileges/PrivateTmp/ProtectHome: Snap-Chromium (snap-confine) braucht sie offen.
+# Snap läuft nicht für System-UIDs (<1000) und braucht den User-Manager (linger) für das Prozess-Tracking.
+[Unit]
+Description=Kap Beni PDF-Engine (HTML -> PDF, lokal)
+After=network.target
+
+[Service]
+Type=simple
+User=kapbeni-pdf
+Group=kapbeni-pdf
+WorkingDirectory=/opt/kapbeni/pdf-engine
+RuntimeDirectory=kapbeni-pdf
+RuntimeDirectoryMode=0750
+ExecStartPre=+/bin/sh -c 'grep -m1 "^PDF_ENGINE_TOKEN=" /etc/kapbeni.env > /run/kapbeni-pdf/token && chown kapbeni-pdf:kapbeni-pdf /run/kapbeni-pdf/token && chmod 600 /run/kapbeni-pdf/token'
+Environment=NODE_ENV=production PORT=3920 HOST=127.0.0.1 MAX_PARALLEL=2 JOB_DIR=/var/lib/kapbeni-pdf/jobs PDF_ENGINE_TOKEN_DATEI=/run/kapbeni-pdf/token HOME=/home/kapbeni-pdf
+# start.sh setzt XDG_RUNTIME_DIR/DBus des User-Managers (%U wäre hier die UID von PID 1)
+ExecStart=/opt/kapbeni/pdf-engine/start.sh
+Restart=on-failure
+RestartSec=5
+Nice=10
+MemoryMax=1500M
+CPUQuota=150%
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

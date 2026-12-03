@@ -1,0 +1,13 @@
+# NICHT INSTALLIERT (.bereit). Zeitplan in Istanbul-Zeit (die VM läuft in UTC).
+# Persistent=true holt einen verpassten Lauf nach dem Hochfahren nach.
+[Unit]
+Description=Zeitplan: Kap Beni Yedekleme: aylık geri yükleme testi (sattigitti_geri)
+
+[Timer]
+OnCalendar=*-*-01 03:00:00 Europe/Istanbul
+Persistent=true
+RandomizedDelaySec=30
+Unit=kapbeni-yedek-test.service
+
+[Install]
+WantedBy=timers.target

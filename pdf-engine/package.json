@@ -1,0 +1,19 @@
+{
+  "name": "kapbeni-pdf-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lokale PDF-Engine für Kap Beni (HTML → PDF, nur 127.0.0.1)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "puppeteer-core": "^24.37.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,21 @@
+# NICHT INSTALLIERT (.bereit). Erst mit aktiflestir.sh --pitr nach dem Postgres-Neustart.
+# pg_receivewal holt den WAL-Strom laufend (auch den angefangenen Abschnitt als .partial) → Minutengenauigkeit.
+# Der Slot entsteht ERST beim Start dieses Dienstes (ein Slot ohne Abnehmer hält WAL in pg_wal fest);
+# begrenzt durch max_slot_wal_keep_size = 4GB (90-kapbeni-pitr.conf).
+[Unit]
+Description=Kap Beni pg_receivewal (PITR-Strom, Slot kapbeni_pitr)
+After=postgresql@16-main.service
+Requires=postgresql@16-main.service
+
+[Service]
+User=postgres
+Group=postgres
+ExecStartPre=/usr/bin/mkdir -p /var/backups/kapbeni/pg-wal-stream
+ExecStartPre=/usr/bin/pg_receivewal --slot=kapbeni_pitr --create-slot --if-not-exists
+ExecStart=/usr/bin/pg_receivewal -D /var/backups/kapbeni/pg-wal-stream --slot=kapbeni_pitr --compress=gzip:1 --no-loop -v
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

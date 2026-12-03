@@ -845,6 +845,8 @@ require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
 require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
 require('./guven')(app, { db, adminAuth, Y, hataYanit });   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
+// ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
+require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
 

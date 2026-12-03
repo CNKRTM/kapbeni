@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.65.0 — 2026-12-03
+
+Yedekleme (inaktiv) + lokale PDF-Engine
+
+- docs: Chronik v1.64.0 (Bilder WebP, R2, KVKK Hemen sil, 3-Monats-Regel)
+
 ## 1.64.0 — 2026-12-03
 
 Bilder: WebP ueberall, Verkleinern im Browser, Cache 1 Jahr/Rand 1 Tag, R2-Speicher (inaktiv bis Schluessel), KVKK Hemen sil, 3-Monats-Regel

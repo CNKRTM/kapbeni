@@ -26,7 +26,6 @@ const TIPLER = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
 const CACHE = 'public, max-age=31536000, s-maxage=86400, immutable';
 
 const sha = (d) => crypto.createHash('sha256').update(d).digest('hex');
-const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
 
 /** '/uploads/ilanlar/x.webp?v=1' | 'ilanlar/x.webp' → 'ilanlar/x.webp' oder null (privat/fremd). */
 function anahtar(urlOderKey) {
@@ -52,22 +51,8 @@ async function ayar() {
   } catch { return null; }
 }
 
-/** SigV4-Kopfzeilen (S3, path-style). Exportiert für den Test gegen das AWS-Beispiel. */
-function imzala({ method, host, yol, region = 'auto', erisim, gizli, zaman = new Date(), basliklar = {}, govdeHash }) {
-  const amzDate = zaman.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const gun = amzDate.slice(0, 8);
-  const h = { host, 'x-amz-content-sha256': govdeHash, 'x-amz-date': amzDate };
-  for (const [k, v] of Object.entries(basliklar)) h[k.toLowerCase()] = String(v).trim();
-  const isimler = Object.keys(h).sort();
-  const kanonik = [method, yol, '', isimler.map((k) => `${k}:${h[k]}\n`).join(''), isimler.join(';'), govdeHash].join('\n');
-  const kapsam = `${gun}/${region}/s3/aws4_request`;
-  const imzalanacak = ['AWS4-HMAC-SHA256', amzDate, kapsam, sha(kanonik)].join('\n');
-  const anahtarImza = hmac(hmac(hmac(hmac('AWS4' + gizli, gun), region), 's3'), 'aws4_request');
-  const imza = crypto.createHmac('sha256', anahtarImza).update(imzalanacak).digest('hex');
-  delete h.host;
-  h.authorization = `AWS4-HMAC-SHA256 Credential=${erisim}/${kapsam}, SignedHeaders=${isimler.join(';')}, Signature=${imza}`;
-  return h;
-}
+// SigV4 liegt seit Y2 (Yedekleme) in s3Imza.js; hier weiter exportiert (Test zzzz_medya_r2).
+const { imzala } = require('./s3Imza');
 
 async function r2Istek(cfg, method, key, { govde = null, basliklar = {} } = {}) {
   const taban = (cfg.endpoint || `https://${cfg.accountId}.r2.cloudflarestorage.com`).replace(/\/$/, '');

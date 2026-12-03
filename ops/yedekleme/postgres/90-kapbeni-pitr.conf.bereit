@@ -1,0 +1,15 @@
+# ════════════════════════════════════════════════════════════════════════════
+#  Kap Beni PITR (Y7) — NICHT AKTIV. Die Endung .bereit liest include_dir nicht.
+#  Einschalten nur mit aktiflestir.sh --pitr (kopiert nach
+#  /etc/postgresql/16/main/conf.d/90-kapbeni-pitr.conf) und danach
+#  `systemctl restart postgresql@16-main` (≈ 5–10 s Ausfall, nicht 04:15–05:45).
+#  Die PITR-Kette beginnt beim ersten Basisabbild NACH dem Einschalten.
+# ════════════════════════════════════════════════════════════════════════════
+archive_mode = on                 # braucht Postgres-Neustart
+archive_command = '/opt/kapbeni/ops/yedekleme/postgres/wal-arsiv.sh "%p" "%f"'
+archive_timeout = 900             # Abweichung von Cankartim (dort 0): Kap Beni hat wenig Verkehr,
+                                  # ohne Zwangswechsel würde ein 16-MB-Segment tagelang nicht voll
+                                  # → externes RPO höchstens 15 min, auch wenn die VM ganz verloren ist
+wal_compression = zstd            # PG16 (vorher SHOW wal_compression; sonst lz4/pglz)
+max_slot_wal_keep_size = 4GB      # Riegel gegen volles pg_wal, wenn pg_receivewal steht
+# wal_level=replica, max_wal_senders=10, max_replication_slots=10 stehen schon so (gemessen 03.12.2026)

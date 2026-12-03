@@ -17,7 +17,7 @@ const MODULLER = [
   ['dashboard', 'Dashboard'], ['raporlar', 'Raporlar'], ['ilanlar', 'İlanlar'], ['musteriler', 'Müşteriler'],
   ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayetler'], ['degerlendirmeler', 'Değerlendirmeler'], ['mesajlar', 'Riskli mesajlar'],
   ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'],
-  ['icerik', 'İçerik'], ['ayarlar', 'Sistem ayarları'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
+  ['icerik', 'İçerik'], ['ayarlar', 'Sistem ayarları'], ['yedekleme', 'Yedekleme'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
 ];
 const MODUL_SET = new Set(MODULLER.map((m) => m[0]));
 const AKSIYONLAR = ['oku', 'duzenle', 'sil'];
@@ -25,6 +25,11 @@ const AKSIYONLAR = ['oku', 'duzenle', 'sil'];
 // Nur Anmeldung nötig, kein Modulrecht (Sitzung, Zähler werden je Recht gefiltert)
 const FREI = new Set(['/ben', '/cikis', '/kilitle', '/aktivite', '/kilit-ac', '/sidebar-sayac', '/yetki-modulleri']);
 // Reihenfolge zählt: spezielle Muster vor allgemeinen. [Muster, Modul, feste Aktion?]
+// Fail closed: nur Süper Admin, unabhängig von der Rechte-Matrix (Yedekleme Y0/Y6).
+const NUR_SUPER = [
+  /^\/yedekleme\/geri-yukle\/secici\/uygula$/,
+  /^\/yedekleme\/dosyalar\/plan\/onayla$/,
+];
 const ROUTEN = [
   [/^\/dashboard\/(servisler|metrics|loglar)/, 'ayarlar'],
   [/^\/dashboard(\/|$)/, 'dashboard'],
@@ -47,6 +52,7 @@ const ROUTEN = [
   [/^\/(paketler|paket-kuponlari|abonelikler|vitaminler|odemeler)(\/|$)/, 'paketler'],
   [/^\/(entegrasyonlar|whatsapp-ayar|medya)(\/|$)/, 'ayarlar'],
   [/^\/(personel|roller)(\/|$)/, 'personel'],
+  [/^\/yedekleme(\/|$)/, 'yedekleme'],
   [/^\/(log|audit)(\/|$)/, 'log'],
   [/^\/icerik(\/|$)/, 'icerik'],
   [/^\/islemler/, 'dashboard', 'oku'],   // nur noch 410 Gone, für jeden Admin gleich
@@ -54,6 +60,7 @@ const ROUTEN = [
 function routeYetki(method, yol) {
   const p = yol.replace(/^\/admin\/api/, '') || '/';
   if (FREI.has(p)) return { frei: true };
+  if (NUR_SUPER.some((re) => re.test(p))) return { modul: null, aksiyon: null, nurSuper: true };
   for (const [re, modul, fest] of ROUTEN) {
     if (re.test(p)) return { modul, aksiyon: fest || (method === 'GET' || method === 'HEAD' ? 'oku' : method === 'DELETE' ? 'sil' : 'duzenle') };
   }

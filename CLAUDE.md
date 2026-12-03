@@ -2220,6 +2220,39 @@ Admin-Link (manipuliertes Token → 403); er schaltet den Test-Admin selbst ein 
 - Hinweis: Während der Testschleife lief `pm2 restart kapbeni-api` → der neue API-Code war ca. 30 Min vor dem Deploy auf Staging aktiv (ohne Fehler).
 - Offen: KVKK-Aydınlatma-Text und Destek-Antwort (`routes/destek.js`) um „Hemen sil“ und die 3-Monats-Regel ergänzen (Anwalt); alte .jpg/.png in `public/` entfernen, wenn nichts mehr verweist.
 
+### 2026-12-03 — R2 und Turnstile live (Sitzung 16, ohne Version)
+- **R2 live:** Bucket `kapbeni-medya` (Westeuropa, nicht öffentlich), Account-Token nur für diesen Bucket (Object Read & Write),
+  von Burak im Admin eingetragen, Test ok. Erster Abgleich 134 Dateien / 11,6 MB (ilanlar 114, avatars 1, slider 10, site 9).
+  Lokale Kopien bleiben (Phase B „lokal nach Abgleich löschen“ offen).
+- **Turnstile live:** Secret von Burak eingetragen, `/api/auth/yapilandirma` → `turnstile.aktif=true`, `/api/auth/giris` ohne
+  Token → 400 „Güvenlik doğrulaması eksik“. Site Key gehört zum Widget „Kap Beni“.
+
+### 2026-12-03 — Yedekleme (inaktiv) + lokale PDF-Engine (v1.65.0, Sitzung 17)
+Port der Cankartim-Datensicherung (Reverse Engineering `01-sicherung`, Spec `side-session-notes/local_33255bab…/yedekleme-portierung.md`,
+Baubericht `…/yedekleme-bau-bericht.md`). GO Burak: „inaktiv deployen“.
+- **Inaktiv über vier Riegel:** `yedek_ayarlari.aktif=false`, keine systemd-Unit/Timer installiert (nur `ops/yedekleme/systemd/*.bereit`),
+  Postgres-Snippet nur als `.bereit` (`archive_mode=off`, `archive_timeout=900` vorbereitet), kein Replikations-Slot. Pasif-Band auf der
+  Admin-Seite misst die Riegel.
+- **DB:** Migration `20261204_01_yedekleme.sql` (5 Tabellen `yedek_*`), Dump davor `/root/db-sicherung/vor-yedekleme-20261203-1543.dump`.
+- **Bausteine:** Nachtsicherung mit MANIFEST + openssl AES-256 (Schlüsseldatei, Selbstprüfung), Ziele `r2_yedek` (Bucket `kapbeni-yedek`,
+  legt Burak an) und `nas_yedek` (rsync/ssh über Tailscale; Hinweis cankartim-nas, eigener Pfad nötig) als Entegrasyonlar, beide aus/leer
+  und **ungetestet gegen echte Ziele** (NAS bewusst, Burak testet mit eigener Kap-Beni-NAS). Hauptbuch `yedek_dosyalari`, Lebenszyklus
+  (Gün/Hafta/Ay/Yıl, lokal frei erst nach geprüfter Fernkopie, Fernlöschen nur per Plan + „SİL“), Alarme über Resend (Empfänger leer),
+  Geri yükleme nur nach `sattigitti_geri` + Smoke, Seçici nur INSERT/Süper Admin/„GERİ YÜKLE“/KVKK-Sperre, PITR-Werkzeuge, Skripte
+  `ops/yedekleme/{denetim,aktiflestir,devre-disi,dondur}.sh`, `NOTFALL-BLATT.md`. `s3Imza.js` aus `medyaDepo.js` herausgelöst.
+- **Admin:** Seite „Yedekleme“ mit 8 Reitern (Yapılandırma, Depolama, Yedek geçmişi, WAL / PITR, Dosyalar, Geri yükleme, Rapor, Kılavuz),
+  Dashboard-Kachel, Rechte `yedekleme` in `admin/yetki.js`.
+- **PDF-Engine:** `pdf-engine/` (TypeScript, puppeteer-core + Snap-Chromium + pdf-lib), systemd `kapbeni-pdf` auf 127.0.0.1:3920, Bearer
+  `PDF_ENGINE_TOKEN` (+ `PDF_ENGINE_URL`) in `/etc/kapbeni.env`, SSRF-Sperre, JS aus. Nutzer `kapbeni-pdf` (UID 1000 wegen Snap, linger,
+  ohne Login), Slice-Limit 1500M/150 %. Client `api/src/lib/pdfMotoru.js`; Kılavuz- und Rapor-PDF der Yedekleme laufen darüber.
+  `deploy.sh` baut die Engine nicht mit → nach Änderungen `pdf-engine/kur.sh`.
+- **Tests:** zzzz_yedekleme 12/12, y_admin_rollen 9/9, zzzz_medya_r2 9/9; Restore 36 s, PITR im Wegwerf-Cluster zielgenau, PDF mit ğüşıöçİ.
+  `v_medya_admin` scheitert am Admin-Login (Turnstile), unabhängig.
+- **Aktivieren (Burak):** `aktiflestir.sh --anahtar` (Schlüssel offline sichern) → R2-Bucket/Token + `r2_yedek` → Empfänger + Testmail →
+  `--temel`, „Aktif yap“, „Şimdi yedekle“ → Monatstest → optional `--pitr` (ein Postgres-Neustart außerhalb 04:15–05:45) → `denetim.sh`.
+- **Offen:** echter R2-Streaming-Upload, NAS, Seçici holt keine Fotos (`medya_eksik`), `.partial`-WAL nicht fern (bis 15 min Verlust),
+  `kapbeni-freeze.sh` kopiert env im Klartext (`dondur.sh` verschlüsselt sofort).
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes

@@ -140,7 +140,7 @@ test('Jede /admin/api-Route ist einem Modul zugeordnet (keine vergessene Route)'
       const p = m[2].replace(/:[a-z]+(\([^)]*\))?/gi, 'x').replace(/\*$/, '') || '/';
       if (OEFFENTLICH.test(p)) continue;
       const ry = routeYetki(m[1].toUpperCase(), '/admin/api' + p);
-      if (!ry.frei && !ry.modul) fehlt.push(f + ' ' + m[1] + ' ' + p);
+      if (!ry.frei && !ry.modul && !ry.nurSuper) fehlt.push(f + ' ' + m[1] + ' ' + p);   // nurSuper: bewusst nur Süper Admin (yetki.js NUR_SUPER)
     }
   }
   assert.deepStrictEqual(fehlt, []);

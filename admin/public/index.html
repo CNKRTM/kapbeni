@@ -316,6 +316,8 @@ a.kp-no:hover{filter:brightness(.92)}
 @media(max-width:768px){.akte-kopf{padding:14px}.tl-ent-grid{grid-template-columns:1fr 1fr}.day-chips{margin-left:0}}
 .star-filled{color:#f59e0b}
 .star-empty{color:#e2e8f0}
+/* Yedekleme: Druck nur der Seite (Rapor/Kılavuz) */
+@media print{body.yd-druck *{visibility:hidden}body.yd-druck #view,body.yd-druck #view *{visibility:visible}body.yd-druck #view{position:absolute;left:0;top:0;width:100%}body.yd-druck .yd-nodruck{display:none!important}}
 </style>
 </head>
 <body>
@@ -770,7 +772,7 @@ const SIDEBAR=[
     {id:'medya',icon:'🎞️',label:'Medya Motoru',modul:'ayarlar'},
     {id:'waayar',icon:'📱',label:'WhatsApp Ayarları',modul:'ayarlar'},
     {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları',modul:'ayarlar'},
-    {id:'yedekleme',icon:'💾',label:'Yedekleme',hazirlaniyor:true,modul:'ayarlar',
+    {id:'yedekleme',icon:'💾',label:'Yedekleme',modul:'yedekleme',
       aciklama:'Gece yedeği (veritabanı + yüklemeler + harici kopya), yedek geçmişi ve geri yükleme testi.'},
     {id:'deployyonetimi',icon:'🚀',label:'Deploy Yönetimi',hazirlaniyor:true,modul:'ayarlar',
       aciklama:'Sürümler, değişiklik günlüğü, geri alma ve GitHub durumu.'},
@@ -911,7 +913,7 @@ const PAGE_TITLES={
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
   vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
   waayar:'WhatsApp Ayarları',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
-  personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü'
+  personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme'
 };
 // Seiten ohne eigenen Sidebar-Eintrag → Modul für die Rechteprüfung
 const SEITE_MODUL={roller:'personel',musteri:'musteriler'};
@@ -976,7 +978,7 @@ function routeAnwenden(){
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
     vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
-    waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,
+    waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
     personel:vPersonel,roller:vRoller,log:vLog
   };
   (views[r]||vDashboard)();
@@ -1052,6 +1054,7 @@ async function vDashboard(){
       ${k.arama_sifir?karte('Sonuçsuz aramalar',k.arama_sifir.length?balken(k.arama_sifir,'begriff','n')+'<p style="font-size:11.5px;color:#94a3b8;margin-top:8px">Aranıp bulunamayan kelimeler: kategori veya içerik eksiği olabilir.</p>':'<p style="color:#94a3b8;font-size:13px">Sonuçsuz arama yok</p>'):''}
       ${k.personel?karte('Personel aktivitesi (değişiklikler)',k.personel.length?balken(k.personel,'ad','islem'):'<p style="color:#94a3b8;font-size:13px">Bu dönemde değişiklik yok</p>'):''}
     </div>`);
+  ydDashboardKarte();
 }
 
 // ═══════════════════════════════════════════════
@@ -2996,6 +2999,266 @@ async function logCsv(){
   const p=logParam(1); p.set('bicim','csv');
   const r=await fetch(API+'/log?'+p,{headers:H()}); if(!r.ok){ showToast('Dışa aktarılamadı','err'); return; }
   const b=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='islem-gunlugu.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+// ═══════════════════════════════════════════════
+// YEDEKLEME (Y0–Y8): Kopf mit gemessenen Riegeln, 8 Reiter. Alles Lesen über
+// /admin/api/yedekleme/*, Schreiben nur Süper Admin (Server prüft erneut).
+// Geri yükleme landet immer in sattigitti_geri; Seçici nur INSERT.
+// ═══════════════════════════════════════════════
+const YD_SEKME=[['yapilandirma','Yapılandırma'],['depolama','Depolama'],['gecmis','Yedek geçmişi'],['wal','WAL / PITR'],['dosyalar','Dosyalar'],['geri','Geri yükleme'],['rapor','Rapor'],['kilavuz','Kılavuz']];
+const ydSuper=()=>ROL_KOD==='super_admin';
+const ydZ=d=>d?new Date(d).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const ydB=b=>{ const n=Number(b||0); if(n>=1073741824) return (n/1073741824).toLocaleString('tr-TR',{maximumFractionDigits:2})+' GB'; if(n>=1048576) return (n/1048576).toLocaleString('tr-TR',{maximumFractionDigits:1})+' MB'; return fmt(Math.round(n/1024))+' KB'; };
+const YD_DURUM={basarili:['green','Başarılı'],hata:['red','Hata'],calisiyor:['blue','Çalışıyor'],bekliyor:['gray','Bekliyor'],iptal:['gray','İptal'],dogrulandi:['green','Doğrulandı'],gonderildi:['blue','Gönderildi'],atlandi:['gray','Atlandı'],kapali:['gray','Kapalı']};
+const ydRozet=d=>{ const [c,l]=YD_DURUM[d]||['gray',d||'—']; return `<span class="badge ${c}">${escH(l)}</span>`; };
+const ydHedefler=h=>Object.entries(h||{}).map(([k,v])=>{ const s=typeof v==='object'&&v?(v.durum||JSON.stringify(v)):v; const c=(YD_DURUM[s]||['gray'])[0]; return `<span class="badge ${c}" title="${escH(String(s))}">${escH(k)}</span>`; }).join(' ')||'<span style="color:#94a3b8">—</span>';
+const ydKart=(t,i)=>`<div class="card" style="margin-bottom:14px"><div class="card-body"><p class="section-title">${t}</p>${i}</div></div>`;
+const ydBos=t=>`<p style="color:#94a3b8;font-size:13px;margin:0">${t}</p>`;
+const ydSatir=(l,v)=>`<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:13px"><span style="min-width:190px;color:#64748b">${l}</span><span style="flex:1;min-width:0;word-break:break-word">${v}</span></div>`;
+function yedeklemeKopf(aktiv){ return `<nav class="akte-tabs yd-nodruck" style="margin-bottom:16px;flex-wrap:wrap">${YD_SEKME.map(([k,l])=>`<a class="akte-tab${aktiv===k?' on':''}" href="#/yedekleme/${k}">${l}</a>`).join('')}</nav>`; }
+
+async function vYedekleme(){
+  const {arg}=aktuelleRoute(); const sekme=YD_SEKME.some(([k])=>k===arg)?arg:'yapilandirma';
+  Vloading();
+  const d=await api('/yedekleme/durum').catch(()=>null);
+  if(!d||!d.riegel){ V('<div class="card"><div class="card-body" style="color:#b91c1c">Yedekleme durumu alınamadı.</div></div>'); return; }
+  const r=d.riegel, dk=d.disk, dolu=dk?.toplam?Math.round((1-dk.bos/dk.toplam)*100):null, p=d.pitr;
+  const riegel=[['Ayar (yedek_ayarlari.aktif)',r.aktif?'açık':'kapalı',r.aktif],['systemd zamanlayıcıları',`${r.etkin_timer} etkin`,r.etkin_timer>0],
+    ['Postgres archive_mode',r.archive_mode||'?',r.archive_mode==='on'],['Replikasyon slotu',r.slot?'kapbeni_pitr ('+r.slot+')':'yok',!!r.slot]];
+  const hedefKart=(ad,h)=>{ const ok=h?.son_test_sonuc==='ok'||h?.son_test_sonuc==='basarili';
+    return statCard(ad,!h?.aktif?'Kapalı':(h.mod==='live'?(ok?'Hazır':'Test yok'):'Devre dışı'),h?.son_test_at?'son test '+ydZ(h.son_test_at):'bağlantı testi yapılmadı',!h?.aktif?'#64748b':ok?'#15803d':'#b45309',ad==='NAS'?'🗄️':'☁️'); };
+  V(`<div class="yd-nodruck" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <p style="margin:0;font-size:12.5px;color:#64748b">Tüm değerler sunucuda ölçülür. Saatler İstanbul saatidir.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" ${d.simdi_yedekle?.izin?'':'disabled'} title="${escH(d.simdi_yedekle?.neden||(ydSuper()?'':'Yalnız Süper Admin'))}" onclick="ydSimdi()">💾 Şimdi yedekle</button>
+        <button class="btn btn-secondary btn-sm" ${ydSuper()&&r.aktif?'':'disabled'} title="Elle müdahaleden önce şifreli dondurma" onclick="ydDondur()">🧊 Dondur</button>
+        <button class="btn btn-secondary btn-sm" onclick="routeAnwenden()">↻ Yenile</button>
+      </div></div>
+    ${r.pasif?`<div class="card" style="margin-bottom:14px;background:#f8fafc;border-color:#cbd5e1"><div class="card-body">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="badge gray">● Yedekleme pasif</span><span style="font-size:12.5px;color:#475569">Hiçbir yedekleme işi çalışmıyor. Dört kilit de kapalı (ölçüldü):</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${riegel.map(([l,v,on])=>`<div style="border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;background:#fff"><div style="font-size:11.5px;color:#64748b">${l}</div><div style="font-weight:700;color:${on?'#b45309':'#334155'}">${escH(v)}</div></div>`).join('')}</div>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Açma sırası: Kılavuz sekmesi → “Etkinleştirme”.</p></div></div>`
+    :`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${riegel.map(([l,v,on])=>`<span class="badge ${on?'green':'gray'}" title="${escH(l)}">${escH(l.split(' ')[0])}: ${escH(v)}</span>`).join('')}</div>`}
+    <div class="yd-nodruck" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:14px">
+      ${statCard('Son gece yedeği',d.son_yedek?ydZ(d.son_yedek.bitis):'Yok',d.son_yedek?ydB(d.son_yedek.boyut):'henüz başarılı yedek yok',d.son_yedek?'#15803d':'#64748b','💾')}
+      ${statCard('Disk',dolu==null?'—':'%'+dolu+' dolu',dk?'boş '+ydB(dk.bos):'',dolu>85?'#b91c1c':'#1a2e4a','🗄️')}
+      ${hedefKart('NAS',d.nas)}${hedefKart('R2',d.r2)}
+      ${statCard('PITR',r.archive_mode==='on'?(p?.alter_min>=0?p.alter_min+' dk':'ölçülmedi'):'Kapalı',r.archive_mode==='on'?'son arşivlenen WAL yaşı':'archive_mode off',r.archive_mode==='on'?((p?.alter_min??99)>30?'#b45309':'#15803d'):'#64748b','⏱️')}
+      ${statCard('Açık uyarı',fmt(d.uyarilar.length),d.sonraki_plan?'sonraki: '+escH(d.sonraki_plan.slice(0,40)):'zamanlayıcı yok',d.uyarilar.some(u=>u.seviye==='kritik')?'#b91c1c':d.uyarilar.length?'#b45309':'#15803d','🔔')}
+    </div>
+    ${d.uyarilar.length?ydKart('Açık uyarılar',d.uyarilar.map(u=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1f5f9;font-size:13px">
+      <span class="badge ${u.seviye==='kritik'?'red':u.seviye==='uyari'?'amber':'gray'}">${escH(u.seviye)}</span><div style="flex:1"><b>${escH(u.tip)}</b> · ${escH(u.mesaj)}
+      <div style="font-size:11.5px;color:#94a3b8">ilk ${ydZ(u.ilk)} · son ${ydZ(u.son)} · ${fmt(u.adet)}× ${u.mail_at?'· e-posta '+ydZ(u.mail_at):''}</div></div></div>`).join('')):''}
+    ${yedeklemeKopf(sekme)}<div id="yd-icerik"><div style="padding:30px;text-align:center;color:#94a3b8">Yükleniyor…</div></div>`);
+  const f={yapilandirma:ydYapilandirma,depolama:ydDepolama,gecmis:ydGecmis,wal:ydWal,dosyalar:ydDosyalar,geri:ydGeri,rapor:ydRapor,kilavuz:ydKilavuz}[sekme];
+  try{ await f(d); }catch(e){ const b=el('yd-icerik'); if(b) b.innerHTML='<div class="card"><div class="card-body" style="color:#b91c1c">Bu sekme yüklenemedi.</div></div>'; }
+}
+const ydIc=h=>{ const b=el('yd-icerik'); if(b) b.innerHTML=h; };
+
+// Bestätigungsfenster mit Kontrollwort (SİL / GERİ YÜKLE)
+function ydOnay(baslik,metin,kelime,fn){
+  const d=document.createElement('div'); d.className='modal-backdrop'; d.onclick=e=>{ if(e.target===d) d.remove(); };
+  d.innerHTML=`<div class="modal" style="max-width:520px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><p class="section-title" style="margin:0">${escH(baslik)}</p><button class="kp-x" aria-label="Kapat" onclick="this.closest('.modal-backdrop').remove()">✕</button></div>
+    <div style="font-size:13.5px;color:#334155;line-height:1.6">${metin}</div>
+    ${kelime?`<label style="display:block;font-size:12.5px;color:#64748b;margin-top:12px">Onaylamak için <b>${escH(kelime)}</b> yazın<input class="input" id="yd-onay-kelime" autocomplete="off" style="margin-top:4px"></label>`:''}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn btn-secondary" onclick="this.closest('.modal-backdrop').remove()">Vazgeç</button><button class="btn btn-danger" id="yd-onay-btn">Onayla</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#yd-onay-btn').onclick=async()=>{ const w=kelime?d.querySelector('#yd-onay-kelime').value.trim():'';
+    if(kelime&&w.toLocaleUpperCase('tr-TR')!==kelime){ showToast('Onay kelimesi: '+kelime,'err'); return; }
+    d.querySelector('#yd-onay-btn').disabled=true; try{ await fn(w); d.remove(); }catch{ d.querySelector('#yd-onay-btn').disabled=false; } };
+}
+const ydPost=(p,b)=>apiOk('/yedekleme'+p,{method:'POST',body:JSON.stringify(b||{})});
+async function ydSimdi(){ ydOnay('Şimdi yedekle','Gece yedeği hemen başlatılır (veritabanı + şifreleme + harici hedefler). Çalışırken site açık kalır.',null,async()=>{ await ydPost('/simdi'); showToast('Yedekleme başlatıldı'); setTimeout(routeAnwenden,1500); }); }
+async function ydDondur(){ const e=prompt('Dondurma etiketi (a-z, 0-9, -), ör. "deploy-oncesi":',''); if(!e) return; const r=await ydPost('/dondur',{etiket:e}).catch(()=>null); if(r) showToast('Dondurma başlatıldı ('+r.unit+')'); }
+
+// ── 1 Yapılandırma ──
+async function ydYapilandirma(){
+  const a=await api('/yedekleme/ayarlar'); const s=a.ayarlar||{}, sk={...a.standart,...(s.saklama||{})}, g=sk.gfs||{}, si=s.sifreleme||{}, bi=s.bildirim||{}, h=s.hedefler||{}, sd=a.sifreleme_durum||{};
+  const ro=a.duzenleyebilir?'':'disabled';
+  const sayi=(id,l,v,min,max,ip)=>`<label style="font-size:12.5px;color:#475569">${l}<input class="input" type="number" id="${id}" value="${escH(v)}" min="${min}" max="${max}" ${ro} style="margin-top:4px">${ip?`<span style="font-size:11px;color:#94a3b8">${ip}</span>`:''}</label>`;
+  const metin=(id,l,v)=>`<label style="font-size:12.5px;color:#475569">${l}<input class="input" id="${id}" value="${escH(v||'')}" ${ro} style="margin-top:4px"></label>`;
+  const izgara=i=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${i}</div>`;
+  ydIc(`${!a.duzenleyebilir?'<p style="font-size:12.5px;color:#b45309;margin:0 0 10px">Yalnız Süper Admin değiştirebilir.</p>':''}
+    ${ydKart('Durum',`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="badge ${s.aktif===true?'green':'gray'}">${s.aktif===true?'● Yedekleme aktif':'● Yedekleme pasif'}</span>
+      ${a.duzenleyebilir?`<button class="btn ${s.aktif===true?'btn-danger':'btn-success'} btn-sm" onclick="ydAktif(${s.aktif!==true})">${s.aktif===true?'Pasif yap':'Aktif yap'}</button>`:''}
+      <span style="font-size:12px;color:#64748b">Bu ayar yalnız işlerin çalışmasına izin verir; zamanlayıcılar ve PITR sunucuda ayrıca açılır (Kılavuz).</span></div>`)}
+    ${ydKart('Hedefler',`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="yd-h-nas" ${h.nas?.aktif?'checked':''} ${ro}> NAS (rsync/ssh, Tailscale)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="yd-h-r2" ${h.r2?.aktif?'checked':''} ${ro}> Cloudflare R2 (ayrı bucket)</label>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Erişim bilgileri <a href="#/entegrasyonlar">Entegrasyonlar</a> sayfasında (r2_yedek, nas_yedek). Yerel kopya hep açıktır: ${escH(h.yerel?.kok||'/var/backups/kapbeni')}</p>`)}
+    ${ydKart('Saklama süreleri',izgara(sayi('yd-s-yg','Yerel gece yedeği (adet)',sk.yerel_gece,1,10)+sayi('yd-s-yt','Yerel temel yedek (adet)',sk.yerel_taban,1,5)
+      +sayi('yd-s-gg','Harici günlük',g.gunluk,1,365)+sayi('yd-s-gh','Harici haftalık',g.haftalik,0,104)+sayi('yd-s-ga','Harici aylık',g.aylik,0,120)+sayi('yd-s-gy','Harici yıllık',g.yillik,0,30)
+      +sayi('yd-s-up','Yüklemeler (gün)',sk.uploads_gun,1,365)+sayi('yd-s-wy','WAL yerel (gün)',sk.wal_yerel_gun,1,60)+sayi('yd-s-wh','WAL harici (gün)',sk.wal_harici_gun,1,365)
+      +sayi('yd-s-fr','Dondurma (son adet)',sk.freeze_son,1,50)+sayi('yd-s-ku','Kuyruk alarmı (saat)',sk.kuyruk_alarm_saat,1,720,'harici kopyası olmayan yerel dosya'))
+      +'<p style="font-size:12px;color:#64748b;margin:8px 0 0">Harici silmeler hiçbir zaman otomatik değildir: Dosyalar sekmesinde plan onaylanır.</p>')}
+    ${ydKart('Şifreleme',izgara(`<label style="font-size:12.5px;color:#475569">Yöntem<select class="input" id="yd-sf-y" ${ro} style="margin-top:4px"><option value="openssl" ${si.yontem!=='age'?'selected':''}>openssl AES-256 (anahtar dosyası)</option><option value="age" ${si.yontem==='age'?'selected':''} ${sd.age_kurulu?'':'disabled'}>age${sd.age_kurulu?'':' (kurulu değil)'}</option></select></label>`
+      +metin('yd-sf-a','Anahtar dosyası (openssl)',si.anahtar_dosya)+metin('yd-sf-r','Alıcılar dosyası (age)',si.alicilar_dosya)+metin('yd-sf-k','Kimlik dosyası (age, yalnız geri yükleme)',si.kimlik_dosya))
+      +`<div style="margin-top:10px;font-size:12.5px">${sd.anahtar_var?`<span class="badge green">Anahtar dosyası var</span> <span style="color:#64748b">parmak izi ${escH(sd.parmak_izi)}</span>`:'<span class="badge amber">Anahtar dosyası yok</span> <span style="color:#64748b">sunucuda: aktiflestir.sh --anahtar</span>'}
+      <p style="color:#b91c1c;margin:6px 0 0">Anahtarın kopyası sunucu dışında saklanmalı (kâğıt / parola yöneticisi). Anahtar olmadan yedekler açılamaz.</p></div>`)}
+    ${ydKart('Uyarı e-postası',izgara(metin('yd-b-e','Alıcı (boş = yalnız günlük)',bi.eposta)+sayi('yd-b-c','Tekrar bekleme (dk)',bi.cooldown_dk??120,10,1440))
+      +(a.duzenleyebilir?'<button class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="ydBildirimTest()">Test e-postası gönder</button>':''))}
+    ${ydKart('Zamanlama (systemd, İstanbul saati)',`<pre style="font-size:12px;background:#f8fafc;border-radius:8px;padding:10px;margin:0;white-space:pre-wrap">${escH(JSON.stringify(s.zamanlama||{},null,2))}</pre><p style="font-size:12px;color:#64748b;margin:8px 0 0">Saatler systemd zamanlayıcılarında sabittir (ops/yedekleme/systemd).</p>`)}
+    ${a.duzenleyebilir?'<div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" onclick="ydAyarKaydet()">Kaydet</button></div>':''}`);
+}
+async function ydAktif(ac){ ydOnay(ac?'Yedeklemeyi aktif yap':'Yedeklemeyi pasif yap',ac?'Zamanlayıcılar kuruluysa bir sonraki çalışmada yedekleme başlar.':'Çalışan iş biter, yenileri başlamaz. PITR açıksa sunucuda devre-disi.sh gerekir.',null,async()=>{ await ydPost('/aktif',{aktif:ac}); showToast(ac?'Aktif':'Pasif'); routeAnwenden(); }); }
+async function ydAyarKaydet(){
+  const v=id=>el(id).value;
+  const b={ hedefler:{nas:el('yd-h-nas').checked,r2:el('yd-h-r2').checked},
+    saklama:{yerel_gece:v('yd-s-yg'),yerel_taban:v('yd-s-yt'),gfs:{gunluk:v('yd-s-gg'),haftalik:v('yd-s-gh'),aylik:v('yd-s-ga'),yillik:v('yd-s-gy')},uploads_gun:v('yd-s-up'),wal_yerel_gun:v('yd-s-wy'),wal_harici_gun:v('yd-s-wh'),freeze_son:v('yd-s-fr'),kuyruk_alarm_saat:v('yd-s-ku')},
+    sifreleme:{yontem:v('yd-sf-y'),anahtar_dosya:v('yd-sf-a'),alicilar_dosya:v('yd-sf-r'),kimlik_dosya:v('yd-sf-k')},
+    bildirim:{eposta:v('yd-b-e'),cooldown_dk:+v('yd-b-c')} };
+  const r=await ydPost('/ayarlar',b).catch(()=>null); if(r){ showToast('Kaydedildi'); ydYapilandirma(); }
+}
+async function ydBildirimTest(){ const r=await ydPost('/bildirim/test').catch(()=>null); if(r) showToast(r.ok?'Gönderildi ('+r.kanal+')':(r.hata||'Gönderilemedi'),r.ok?'ok':'err'); }
+
+// ── 2 Depolama ──
+async function ydDepolama(){
+  const d=await api('/yedekleme/depolama');
+  const hk=(ad,key,h,ek)=>`<div class="card"><div class="card-body"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><p class="section-title" style="margin:0">${ad}</p>${h?.aktif?'<span class="badge green">Açık</span>':'<span class="badge gray">Kapalı</span>'}</div>
+    ${ydSatir('Entegrasyon',h?.mod?`${escH(h.mod)} · ${escH(h.hazirlik||'')}`:'—')}${ek}
+    ${ydSatir('Son test',h?.son_test_at?`${ydZ(h.son_test_at)} · ${escH(h.son_test_sonuc||'')} ${escH(h.son_test_mesaj||'')}`:'yapılmadı')}
+    ${ydSatir('Son yoklama',h?.yoklama?`${ydZ(h.yoklama.zaman)} · ${escH(h.yoklama.ok?'erişilebilir':(h.yoklama.hata||'hata'))}`:'—')}
+    <div style="display:flex;gap:8px;margin-top:10px">${d.duzenleyebilir?`<button class="btn btn-secondary btn-sm" onclick="ydHedefTest('${key}')">Bağlantı testi</button>`:''}<a class="btn btn-secondary btn-sm" href="#/entegrasyonlar">Erişim bilgileri →</a></div></div></div>`;
+  const dk=d.yerel.disk;
+  ydIc(`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px">
+    <div class="card"><div class="card-body"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><p class="section-title" style="margin:0">Yerel</p><span class="badge ${d.yerel.var?'green':'gray'}">${d.yerel.var?'Klasör var':'Klasör yok'}</span></div>
+      ${ydSatir('Kök',`<code>${escH(d.yerel.kok)}</code>`)}${ydSatir('Disk',dk?`boş ${ydB(dk.bos)} / ${ydB(dk.toplam)}`:'—')}${ydSatir('Son yaşam döngüsü',d.yasam?ydZ(d.yasam.zaman):'çalışmadı')}</div></div>
+    ${hk('NAS','nas',d.nas,ydSatir('Sunucu',escH(d.nas?.host||'—'))+(d.nas?.host?'':ydSatir('Öneri','<span style="color:#64748b">Tailscale <code>cankartim-nas</code> (100.85.213.68) üzerinde yalnız Kap Beni’ye ait ayrı klasör (ör. <code>/mnt/…/kapbeni-yedek</code>, Burak açar). Cankartim verilerine dokunulmaz; entegrasyon kapalıdır.</span>')))}${hk('Cloudflare R2','r2',d.r2,ydSatir('Bucket',escH(d.r2?.bucket||'—')))}</div>
+    ${ydKart('Hedeflere göre dosyalar',d.sayim.length?`<div style="overflow-x:auto"><table><thead><tr><th>Hedef</th><th>Tür</th><th>Adet</th><th>Boyut</th><th>Doğrulanan</th></tr></thead><tbody>${d.sayim.map(x=>`<tr><td>${escH(x.hedef)}</td><td>${escH(x.tur)}</td><td>${fmt(x.n)}</td><td>${ydB(x.bayt)}</td><td>${fmt(x.dogrulanan)}</td></tr>`).join('')}</tbody></table></div>`:ydBos('Henüz kayıtlı yedek dosyası yok.'))}
+    ${ydKart('Harici kopyası olmayan yerel dosyalar',d.kuyruk.length?d.kuyruk.map(x=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid #f1f5f9"><code>${escH(x.yol)}</code> · ${ydZ(x.ctime)}</div>`).join(''):ydBos('Yok. Yerel dosyalar yalnız doğrulanmış harici kopya varsa silinir.'))}
+    ${ydKart('Saklama (geçerli)',`<pre style="font-size:12px;background:#f8fafc;border-radius:8px;padding:10px;margin:0;white-space:pre-wrap">${escH(JSON.stringify(d.saklama,null,2))}</pre>`)}`);
+}
+async function ydHedefTest(h){ showToast('Test çalışıyor…'); const r=await ydPost('/depolama/'+h+'/test').catch(()=>null); if(r){ showToast(r.sonuc==='yapilandirilmadi'?'Yapılandırılmadı':(r.sonuc==='ok'?'Bağlantı tamam':'Hata')+(r.mesaj?': '+r.mesaj:''),r.sonuc==='ok'?'ok':'err'); if(r.sonuc!=='yapilandirilmadi') ydDepolama(); } }
+
+// ── 3 Yedek geçmişi ──
+async function ydGecmis(){
+  const q=aktuelleRoute().q, tur=q.get('tur')||'', sayfa=+q.get('sayfa')||1;
+  const d=await api('/yedekleme/gecmis?'+new URLSearchParams({tur,sayfa}));
+  const sure=(a,b)=>a&&b?Math.max(0,Math.round((new Date(b)-new Date(a))/1000))+' sn':'—';
+  ydIc(`<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><select class="input" style="max-width:220px" onchange="location.hash='#/yedekleme/gecmis?tur='+this.value">${[['','Tüm türler'],['gece','Gece'],['elle','Elle'],['uploads','Yüklemeler'],['taban','Temel (PITR)'],['dondur','Dondurma']].map(([v,l])=>`<option value="${v}" ${v===tur?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="card" style="overflow-x:auto"><table style="min-width:900px"><thead><tr><th>#</th><th>Tür</th><th>Dosya</th><th>Boyut</th><th>Durum</th><th>Başlangıç</th><th>Süre</th><th>Hedefler</th><th></th></tr></thead><tbody>
+    ${d.kayitlar.map(x=>`<tr><td>${x.id}</td><td>${escH(x.tur)}</td><td style="max-width:280px;word-break:break-all;font-size:12px">${escH(x.dosya||'—')}${x.hata?`<div style="color:#b91c1c">${escH(typeof x.hata==='string'?x.hata:JSON.stringify(x.hata))}</div>`:''}</td><td>${x.boyut?ydB(x.boyut):'—'}</td><td>${ydRozet(x.durum)}</td><td>${ydZ(x.baslangic)}</td><td>${sure(x.baslangic,x.bitis)}</td><td>${ydHedefler(x.hedefler)}</td>
+      <td style="white-space:nowrap">${x.durum==='basarili'&&x.rel?`<button class="btn btn-secondary btn-sm" onclick="ydDogrula(${x.id})">Doğrula</button>`:''} ${d.indirebilir&&x.yerel_var?`<button class="btn btn-secondary btn-sm" onclick="ydIndir(${x.id})">İndir</button>`:''}</td></tr>`).join('')||`<tr><td colspan="9">${ydBos('Henüz kayıt yok.')}</td></tr>`}
+    </tbody></table></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">${sayfa>1?`<a class="btn btn-secondary btn-sm" href="#/yedekleme/gecmis?tur=${tur}&sayfa=${sayfa-1}">← Önceki</a>`:''}${d.sonraki?`<a class="btn btn-secondary btn-sm" href="#/yedekleme/gecmis?tur=${tur}&sayfa=${sayfa+1}">Sonraki →</a>`:''}</div>`);
+}
+async function ydDogrula(id){ const r=await ydPost('/gecmis/'+id+'/dogrula').catch(()=>null); if(r) showToast('Doğrulama başlatıldı; sonuç birkaç dakika içinde uyarılarda / geçmişte.'); }
+async function ydIndir(id){ const r=await fetch(API+'/yedekleme/gecmis/'+id+'/indir',{headers:H()}); if(!r.ok){ showToast('İndirilemedi','err'); return; }
+  const b=await r.blob(); const n=(r.headers.get('content-disposition')||'').match(/filename="?([^"]+)"?/); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n?n[1]:'yedek.enc'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+
+// ── 4 WAL / PITR ──
+async function ydWal(){
+  const d=await api('/yedekleme/wal'); const o=d.olcum, a=d.arsiv||{}, s=d.ayarlar||{};
+  ydIc(`${ydKart('Postgres ayarları (canlı)',Object.entries(s).map(([k,v])=>ydSatir(k,`<code>${escH(v)}</code>`)).join('')+ydSatir('conf.d/90-kapbeni-pitr.conf',d.conf_kurulu?'<span class="badge green">kurulu</span>':'<span class="badge gray">kurulu değil (.bereit)</span>'))}
+    ${ydKart('Arşivleme',ydSatir('Arşivlenen / hatalı',`${fmt(a.archived_count)} / ${fmt(a.failed_count)}`)+ydSatir('Son arşiv',`${escH(a.last_archived_wal||'—')} · ${ydZ(a.last_archived_time)}`)+ydSatir('Son hata',`${escH(a.last_failed_wal||'—')} · ${ydZ(a.last_failed_time)}`)
+      +ydSatir('Slot',d.slot?`${escH(d.slot.slot_name)} · ${d.slot.active?'aktif':'pasif'} · ${escH(d.slot.wal_status)} · ${escH(d.slot.restart_lsn)}`:'yok')
+      +ydSatir('WAL dosyaları',d.wal.length?d.wal.map(w=>`${escH(w.hedef)}: ${fmt(w.n)} (${ydB(w.bayt)})`).join(' · '):'—'))}
+    ${ydKart('Ölçüm (pitr-izleme)',o?ydSatir('Zaman',ydZ(o.zaman))+ydSatir('Boş alan',fmt(o.frei_mb)+' MB · kademe '+escH(o.stufe||'—'))+ydSatir('Eşikler',`uyarı ${fmt(o.stufen?.warn_mb)} MB · kırpma ${fmt(o.stufen?.trim_mb)} MB · acil çıkış ${fmt(o.stufen?.notausgang_mb)} MB`)
+      +ydSatir('Son WAL yaşı',o.alter_min>=0?o.alter_min+' dk':'—')+ydSatir('pg_receivewal',o.receivewal?'çalışıyor':'çalışmıyor')+ydSatir('Acil çıkış',escH(o.acil_cikis||'hayır')):ydBos('Henüz ölçüm yok (pitr-izleme çalışmadı).'))}
+    ${ydKart('Son temel yedek',d.son_taban?ydSatir('Dosya',escH(d.son_taban.dosya))+ydSatir('Durum',ydRozet(d.son_taban.durum))+ydSatir('Bitiş',ydZ(d.son_taban.bitis))+ydSatir('Başlangıç WAL',escH(d.son_taban.detay?.baslangic_wal||'—')):ydBos('Temel yedek yok.'))}
+    ${ydKart('Harici gönderim',d.gonderim?`<pre style="font-size:12px;background:#f8fafc;border-radius:8px;padding:10px;margin:0;white-space:pre-wrap">${escH(JSON.stringify(d.gonderim,null,2))}</pre>`:ydBos('Henüz gönderim yok.'))}`);
+}
+
+// ── 5 Dosyalar ──
+async function ydDosyalar(){
+  const q=aktuelleRoute().q, hedef=q.get('hedef')||'', tur=q.get('tur')||'', silinen=q.get('silinen')==='1';
+  const d=await api('/yedekleme/dosyalar?'+new URLSearchParams({hedef,tur,silinen:silinen?'1':''}));
+  const sil=d.plan.kalemler.filter(k=>k.karar==='sil'), elle=sil.filter(k=>!k.otomatik);
+  const git=(k,v)=>{ const p=new URLSearchParams({hedef,tur,silinen:silinen?'1':''}); p.set(k,v); return '#/yedekleme/dosyalar?'+p; };
+  ydIc(`${ydKart('Temizlik planı (önizleme)',`<p style="font-size:12.5px;color:#475569;margin:0 0 8px">${fmt(d.plan.kalemler.length)} dosya incelendi · ${fmt(sil.length)} silinecek (${fmt(sil.length-elle.length)} yerel, otomatik; ${fmt(elle.length)} harici, onay gerekir · ${ydB(elle.reduce((a,x)=>a+Number(x.boyut||0),0))})</p>
+      ${sil.slice(0,100).map(k=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid #f1f5f9"><span class="badge ${k.otomatik?'gray':'red'}">${escH(k.hedef)}</span> <code>${escH(k.yol)}</code> · ${ydB(k.boyut)} · <span style="color:#64748b">${escH(k.gerekce||'')}</span></div>`).join('')||ydBos('Silinecek dosya yok.')}
+      ${d.onayli_plan?`<p style="font-size:12px;color:#64748b;margin:8px 0 0">Onaylı plan #${escH(d.onayli_plan.plan_id)} · ${fmt(d.onayli_plan.kalemler?.length)} dosya · ${ydZ(d.onayli_plan.onay_at)}</p>`:''}
+      ${d.duzenleyebilir&&elle.length?`<button class="btn btn-danger btn-sm" style="margin-top:10px" onclick="ydPlanOnay(${d.plan.plan_id},${elle.length})">Harici silmeleri onayla</button>`:''}`)}
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+      <select class="input" style="max-width:160px" onchange="location.hash=ydGit('hedef',this.value)">${[['','Tüm hedefler'],['yerel','Yerel'],['nas','NAS'],['r2','R2']].map(([v,l])=>`<option value="${v}" ${v===hedef?'selected':''}>${l}</option>`).join('')}</select>
+      <select class="input" style="max-width:160px" onchange="location.hash=ydGit('tur',this.value)">${[['','Tüm türler'],['full','Gece'],['uploads','Yüklemeler'],['base','Temel'],['wal','WAL'],['freeze','Dondurma']].map(([v,l])=>`<option value="${v}" ${v===tur?'selected':''}>${l}</option>`).join('')}</select>
+      <label style="font-size:12.5px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${silinen?'checked':''} onchange="location.hash=ydGit('silinen',this.checked?'1':'')"> silinenleri göster</label></div>
+    <div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Hedef</th><th>Tür</th><th>Yol</th><th>Boyut</th><th>Doğrulandı</th><th>Silindi</th></tr></thead><tbody>
+    ${d.dosyalar.slice(0,300).map(x=>`<tr${x.silindi_at?' style="opacity:.55"':''}><td>${escH(x.hedef)}</td><td>${escH(x.tur)}</td><td style="font-size:12px;word-break:break-all">${escH(x.yol)}</td><td>${ydB(x.boyut)}</td><td>${x.dogrulandi_at?ydZ(x.dogrulandi_at):'—'}</td><td>${x.silindi_at?ydZ(x.silindi_at)+' · '+escH(x.silme_gerekce||''):''}</td></tr>`).join('')||`<tr><td colspan="6">${ydBos('Kayıt yok.')}</td></tr>`}
+    </tbody></table></div>`);
+  window.ydGit=git;
+}
+function ydPlanOnay(planId,n){ ydOnay('Harici silmeleri onayla',`${fmt(n)} harici dosya bir sonraki yaşam döngüsünde silinir. Silmeden önce her dosya hauptbuch ile yeniden karşılaştırılır. Bu işlem geri alınamaz.`,'SİL',async w=>{ const r=await ydPost('/dosyalar/plan/onayla',{onay:w,plan_id:planId}); showToast(r.not||'Onaylandı'); ydDosyalar(); }); }
+
+// ── 6 Geri yükleme ──
+async function ydGeri(){
+  const d=await api('/yedekleme/geri-yukle'); const su=d.duzenleyebilir;
+  const simdi=new Date(Date.now()-30*60000).toLocaleString('sv-SE',{timeZone:'Europe/Istanbul'}).slice(0,16).replace(' ','T');
+  ydIc(`<div class="card" style="margin-bottom:14px;background:#eff6ff;border-color:#bfdbfe"><div class="card-body" style="font-size:13px;color:#1e3a8a">Geri yükleme her zaman ayrı veritabanına (<b>${escH(d.geri_db.ad)}</b>) yapılır; canlı veritabanına dokunulmaz. Seçici geri yükleme yalnız eksik satırları ekler (INSERT), hiçbir şeyi değiştirmez veya silmez.
+      <div style="margin-top:6px">${d.geri_db.var?`<span class="badge blue">${escH(d.geri_db.ad)} mevcut</span> ${su?'<button class="btn btn-secondary btn-sm" onclick="ydGeriDbSil()">Sil</button>':''}`:`<span class="badge gray">${escH(d.geri_db.ad)} yok</span>`}</div></div></div>
+    ${!d.aktif?'<p style="font-size:12.5px;color:#b45309;margin:0 0 10px">Yedekleme pasif: tam ve PITR geri yükleme başlatılamaz. Kuru çalışma ve seçici önizleme kullanılabilir.</p>':''}
+    ${ydKart('Tam geri yükleme (gece yedeğinden)',`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="input" id="yd-g-yedek" style="max-width:460px">${d.yedekler.map(y=>`<option value="${y.id}">#${y.id} · ${ydZ(y.bitis)} · ${ydB(y.boyut)}</option>`).join('')||'<option value="">Başarılı yedek yok</option>'}</select>
+      <button class="btn btn-primary btn-sm" ${su&&d.aktif&&d.yedekler.length?'':'disabled'} onclick="ydGeriTam()">→ ${escH(d.geri_db.ad)} içine yükle</button>
+      <button class="btn btn-secondary btn-sm" ${su&&d.aktif?'':'disabled'} onclick="ydAylikTest()">Aylık testi şimdi çalıştır</button></div>`)}
+    ${ydKart('Zamana dönüş (PITR)',`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="input" type="datetime-local" id="yd-g-zaman" value="${simdi}" style="max-width:230px"><span style="font-size:12px;color:#64748b">İstanbul saati</span>
+      <button class="btn btn-secondary btn-sm" onclick="ydKuru()">Kuru çalışma</button>
+      <button class="btn btn-primary btn-sm" ${su&&d.aktif?'':'disabled'} onclick="ydPitr(false)">PITR → ${escH(d.geri_db.ad)}</button>
+      <button class="btn btn-secondary btn-sm" ${su&&d.aktif?'':'disabled'} onclick="ydPitr(true)">PITR testi</button></div><div id="yd-g-kuru" style="margin-top:10px"></div>`)}
+    ${ydKart('Seçici geri yükleme (tek müşteri, '+escH(d.geri_db.ad)+' → canlı)',`<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="yd-s-q" placeholder="Müşteri no veya e-posta (en az 3 karakter)" style="max-width:360px" onkeydown="if(event.key==='Enter')ydSeciciAra()"><button class="btn btn-secondary btn-sm" ${d.geri_db.var?'':'disabled'} onclick="ydSeciciAra()">Ara</button></div>
+      <div id="yd-s-sonuc" style="margin-top:10px">${d.geri_db.var?'':ydBos('Önce tam veya PITR geri yükleme ile '+escH(d.geri_db.ad)+' oluşturulmalı.')}</div>`)}
+    ${ydKart('Geri yükleme işleri',`<div style="overflow-x:auto"><table style="min-width:820px"><thead><tr><th>#</th><th>Tür</th><th>Kaynak</th><th>Hedef</th><th>Durum</th><th>Başlangıç</th><th>Adımlar</th></tr></thead><tbody>
+      ${d.isler.map(i=>`<tr><td>${i.id}</td><td>${escH(i.tur)}</td><td style="font-size:12px;word-break:break-all;max-width:240px">${escH(i.kaynak||'—')}${i.hedef_zaman?'<br>'+ydZ(i.hedef_zaman):''}</td><td>${escH(i.hedef_db)}</td><td>${ydRozet(i.durum)}</td><td>${ydZ(i.baslangic)}</td>
+        <td style="font-size:12px">${(i.adimlar||[]).map(a=>`<div>${a.durum==='tamam'?'✔':a.durum==='hata'?'✖':'…'} ${escH(a.ad)} <span style="color:#64748b">${escH(a.mesaj||'')}</span></div>`).join('')}</td></tr>`).join('')||`<tr><td colspan="7">${ydBos('Henüz iş yok.')}</td></tr>`}
+      </tbody></table></div>`)}`);
+}
+const ydZamanAl=()=>(el('yd-g-zaman').value||'').replace('T',' ');
+function ydGeriTam(){ const id=+el('yd-g-yedek').value; if(!id) return; ydOnay('Tam geri yükleme',`Yedek #${id}, <b>sattigitti_geri</b> veritabanına açılır (varsa önce silinir). Canlı veritabanı değişmez.`,null,async()=>{ const r=await ydPost('/geri-yukle/tam',{gecmis_id:id}); showToast('İş #'+r.id+' başladı'); setTimeout(ydGeri,1500); }); }
+function ydAylikTest(){ ydOnay('Aylık geri yükleme testi','Son yedek harici kopyadan indirilir, sattigitti_geri içine açılır, ayrı bir API ile denenir ve sonra silinir.',null,async()=>{ await ydPost('/geri-yukle/aylik-test'); showToast('Test başladı'); setTimeout(ydGeri,1500); }); }
+async function ydKuru(){ const z=ydZamanAl(); const b=el('yd-g-kuru'); b.innerHTML='<span style="color:#94a3b8">Kontrol ediliyor…</span>';
+  const r=await ydPost('/geri-yukle/kuru',{hedef_zaman:z}).catch(()=>null); if(!r){ b.innerHTML=''; return; }
+  b.innerHTML=`<div style="font-size:13px"><span class="badge ${r.ok?'green':'red'}">${r.ok?'Zincir tam':'Zincir eksik'}</span> ${r.taban?`temel: <code>${escH(r.taban.yol)}</code> (${escH((r.taban.hedefler||[]).join(', '))})`:''} · ${fmt(r.segmentler)} WAL segmenti${r.tahmini_sure_sn?' · tahmini '+Math.ceil(r.tahmini_sure_sn/60)+' dk':''}
+    ${(r.luckeler||[]).map(x=>`<div style="color:#b91c1c">✖ ${escH(x)}</div>`).join('')}${(r.uyarilar||[]).map(x=>`<div style="color:#b45309">⚠ ${escH(x)}</div>`).join('')}</div>`; }
+function ydPitr(test){ const z=ydZamanAl(); ydOnay(test?'PITR testi':'Zamana dönüş (PITR)',`Hedef: <b>${escH(z)}</b> (İstanbul). Ayrı bir geçici Postgres kümesinde (port 5433) geri yüklenir ve sonuç <b>sattigitti_geri</b> içine aktarılır. Canlı veritabanı değişmez.`,null,async()=>{ const r=await ydPost('/geri-yukle/pitr',{hedef_zaman:z,test}); showToast('İş #'+r.id+' başladı'); setTimeout(ydGeri,1500); }); }
+function ydGeriDbSil(){ ydOnay('sattigitti_geri silinsin mi?','Geri yükleme veritabanı silinir. Canlı veritabanı etkilenmez.','SİL',async()=>{ await ydPost('/geri-yukle/geri-db-sil'); showToast('Silindi'); ydGeri(); }); }
+async function ydSeciciAra(){ const s=el('yd-s-q').value.trim(); if(s.length<3){ showToast('En az 3 karakter','err'); return; }
+  const b=el('yd-s-sonuc'); const r=await apiOk('/yedekleme/geri-yukle/secici/ara?q='+encodeURIComponent(s)).catch(()=>null); if(!r) return;
+  b.innerHTML=r.sonuclar.map(u=>`<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #f1f5f9;font-size:13px"><span class="badge gray">${escH(u.musteri_no||'—')}</span><span style="flex:1">${escH([u.ad,u.soyad].filter(Boolean).join(' '))} · ${escH(u.email||'')} · ${escH(u.durum)}</span>${u.canlida_var?'<span class="badge amber">canlıda var</span>':'<span class="badge blue">canlıda yok</span>'}<button class="btn btn-secondary btn-sm" onclick="ydSeciciOnizle(${u.id})">Önizle</button></div>`).join('')||ydBos('Sonuç yok.'); }
+async function ydSeciciOnizle(id){ const b=el('yd-s-sonuc'); b.innerHTML='<span style="color:#94a3b8">Önizleme hazırlanıyor…</span>';
+  const o=await apiOk('/yedekleme/geri-yukle/secici/onizle?id='+id).catch(()=>null); if(!o){ b.innerHTML=''; return; }
+  const u=o.kullanici;
+  b.innerHTML=`<div style="font-size:13px"><p style="margin:0 0 6px"><b>${escH(u.musteri_no||'')}</b> · ${escH([u.ad,u.soyad].filter(Boolean).join(' '))} · ${escH(u.durum)} ${u.test_verisi?'<span class="kp-test">TEST VERİSİ</span>':''}</p>
+    ${ydSatir('Eklenecek satırlar',Object.entries(o.ozet).filter(([,n])=>n).map(([t,n])=>`${escH(t)}: ${fmt(n)}`).join(' · ')||'—')}
+    ${ydSatir('İlanlar',o.ilanlar.map(i=>escH(i.baslik||i.uuid)).join(', ')||'—')}
+    ${o.kilit.length?`<div style="color:#b91c1c;margin-top:6px">${o.kilit.map(k=>'🔒 '+escH(k)).join('<br>')}</div>`:''}
+    ${o.catisma_sayisi?`<div style="color:#b91c1c;margin-top:6px">${fmt(o.catisma_sayisi)} çakışma (canlıda zaten var / bağlı kayıt eksik):</div>${o.catismalar.slice(0,30).map(c=>`<div style="font-size:12px;color:#64748b">${escH(c.tablo)}#${escH(c.id)} · ${escH(c.anahtar)} = ${escH(c.deger)}</div>`).join('')}`:''}
+    ${o.medya_eksik.length?`<div style="color:#b45309;margin-top:6px">⚠ ${fmt(o.medya_eksik.length)} fotoğraf diskte yok; satırlar eklenir, dosyalar yüklemeler arşivinden elle geri alınmalı.</div>`:''}
+    <div style="margin-top:10px">${o.uygulanabilir&&ydSuper()?`<button class="btn btn-danger btn-sm" onclick="ydSeciciUygula(${u.id})">Canlıya ekle</button>`:`<span class="badge gray">${o.uygulanabilir?'Yalnız Süper Admin uygulayabilir':'Uygulanamaz'}</span>`}</div></div>`; }
+function ydSeciciUygula(id){ ydOnay('Seçici geri yükleme',`Müşteri #${id} ve bağlı kayıtları <b>canlı</b> veritabanına eklenir (yalnız INSERT, tek işlem). Var olan hiçbir satır değişmez.`,'GERİ YÜKLE',async w=>{ const r=await ydPost('/geri-yukle/secici/uygula',{onay:w,user_id:id}); showToast('Eklendi: '+Object.values(r.eklenen||{}).reduce((a,n)=>a+n,0)+' satır'); ydGeri(); }); }
+
+// ── 7 Rapor ──
+async function ydRapor(){
+  const d=await api('/yedekleme/rapor');
+  const kart=(t,r,gun,sinir)=>statCard(t,r?(gun===0?'Bugün':gun+' gün önce'):'Hiç yapılmadı',r?ydZ(r.bitis)+' · '+(YD_DURUM[r.durum]||['',r.durum])[1]:'aylık test zorunlu',!r||r.durum!=='basarili'||gun>sinir?'#b91c1c':'#15803d','🧪');
+  ydIc(`<div class="yd-nodruck" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="ydPdf('rapor',this)">📄 PDF indir</button><button class="btn btn-secondary btn-sm" onclick="ydYazdir()">🖨️ Yazdır</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:14px">${kart('Son aylık geri yükleme testi',d.aylik,d.aylik_gun,35)}${kart('Son PITR testi',d.pitr,d.pitr_gun,35)}</div>
+    ${ydKart('Geri yükleme ve test geçmişi',`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Tür</th><th>Durum</th><th>Başlangıç</th><th>Bitiş</th><th>Özet</th></tr></thead><tbody>
+      ${d.gecmis.map(r=>`<tr><td>${r.id}</td><td>${escH(r.tur)}</td><td>${ydRozet(r.durum)}</td><td>${ydZ(r.baslangic)}</td><td>${ydZ(r.bitis)}</td><td style="font-size:12px;max-width:380px;word-break:break-word">${escH(r.ozet?JSON.stringify(r.ozet).slice(0,240):'')}</td></tr>`).join('')||`<tr><td colspan="6">${ydBos('Kayıt yok.')}</td></tr>`}
+      </tbody></table></div>`)}
+    <p style="font-size:11.5px;color:#94a3b8">Rapor tarihi: ${ydZ(new Date())} · Kap Beni yönetim paneli</p>`);
+}
+function ydYazdir(){ document.body.classList.add('yd-druck'); const son=()=>{ document.body.classList.remove('yd-druck'); window.removeEventListener('afterprint',son); }; window.addEventListener('afterprint',son); window.print(); }
+
+// ── 8 Kılavuz ──
+async function ydKilavuz(){
+  const d=await api('/yedekleme/kilavuz');
+  ydIc(`<div class="yd-nodruck" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="ydPdf('kilavuz',this)">📄 PDF indir</button><button class="btn btn-secondary btn-sm" onclick="ydYazdir()">🖨️ Yazdır</button></div>
+    ${(d.bolumler||[]).map(b=>ydKart(escH(b.baslik),`<div class="yd-metin" style="font-size:13.5px;line-height:1.7;color:#334155">${b.html}</div>`)).join('')}`);
+}
+// PDF über die lokale Engine (Server baut das HTML aus eigenen Vorlagen)
+async function ydPdf(belge,btn){ if(btn) btn.disabled=true;
+  try{ const r=await fetch(API+'/yedekleme/pdf/'+belge,{headers:H()}); if(!r.ok){ const d=await r.json().catch(()=>({})); showToast(d.hata||'PDF oluşturulamadı','err'); return; }
+    const b=await r.blob(); const n=(r.headers.get('content-disposition')||'').match(/filename="?([^"]+)"?/); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n?n[1]:belge+'.pdf'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+  finally{ if(btn) btn.disabled=false; } }
+
+// Dashboard-Kachel (nur mit Leserecht yedekleme)
+async function ydDashboardKarte(){
+  if(!darf('yedekleme','oku')) return; const g=document.querySelector('.kpi-grid'); if(!g) return;
+  const o=await api('/yedekleme/ozet').catch(()=>null); if(!o||!document.body.contains(g)) return;
+  const w=document.createElement('div'); w.className='stat-card'; w.style.cursor='pointer'; w.onclick=()=>route('yedekleme');
+  const yas=o.son?.bitis?Math.floor((Date.now()-new Date(o.son.bitis))/36e5):null;
+  const [v,sub,renk]=!o.aktif?['Pasif','Yedekleme kapalı','#64748b']:yas==null?['Yok','henüz başarılı yedek yok','#b91c1c']:[yas<1?'< 1 saat':yas+' saat',(o.acik_uyari?o.acik_uyari+' açık uyarı · ':'')+'son yedek '+ydZ(o.son.bitis),yas>26||o.acik_uyari?'#b91c1c':'#15803d'];
+  w.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px"><p style="font-size:12px;font-weight:600;color:#64748b;margin:0">Yedekleme</p><span style="font-size:18px">💾</span></div><div class="val" style="color:${renk}">${escH(v)}</div><p style="font-size:11.5px;color:#94a3b8;margin-top:4px">${escH(sub)}</p>`;
+  g.appendChild(w);
 }
 
 // ═══════════════════════════════════════════════

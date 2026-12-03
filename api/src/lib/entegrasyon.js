@@ -112,6 +112,25 @@ const SAGLAYICILAR = [
       { key: 'publicUrl', label: 'Public URL (opsiyonel)', env: 'R2_PUBLIC_URL' },
       { key: 'endpoint', label: 'Endpoint (opsiyonel, ör. AB yetki alanı)', placeholder: 'https://<account>.eu.r2.cloudflarestorage.com' },
     ] },
+  // Y2/Y3 Yedekleme: eigene Ziele für Sicherungen (getrennt vom Medien-Bucket). Standard aus/leer.
+  { key: 'r2_yedek', ad: 'R2 Yedek', aciklama: 'Yedekler için ayrı R2 bucket (kapbeni-yedek), yalnız bu bucket için ayrı token', kategori: 'depolama', ikon: '🗄️',
+    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
+    alanlar: [
+      { key: 'accountId', label: 'Account ID', zorunlu: true },
+      { key: 'accessKeyId', label: 'Access Key ID', secret: true, zorunlu: true },
+      { key: 'secretAccessKey', label: 'Secret Access Key', secret: true, zorunlu: true },
+      { key: 'bucket', label: 'Bucket', zorunlu: true, varsayilan: 'kapbeni-yedek' },
+      { key: 'endpoint', label: 'Endpoint (opsiyonel, ör. AB yetki alanı)', placeholder: 'https://<account>.eu.r2.cloudflarestorage.com' },
+    ] },
+  { key: 'nas_yedek', ad: 'NAS Yedek', aciklama: 'Yedekler rsync/ssh ile NAS’a (Tailscale). Öneri: cankartim-nas (100.85.213.68), yalnız Kap Beni’ye ait ayrı bir klasör (ör. …/kapbeni-yedek, Burak açar); Cankartim verilerine erişim yok. SSH anahtarı yalnız dosya olarak sunucuda durur', kategori: 'depolama', ikon: '🗃️',
+    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
+    alanlar: [
+      { key: 'host', label: 'Host (Tailscale adı)', zorunlu: true, placeholder: 'ör. cankartim-nas' },
+      { key: 'port', label: 'SSH port', varsayilan: '22' },
+      { key: 'kullanici', label: 'Kullanıcı', zorunlu: true, placeholder: 'kapbeni-yedek' },
+      { key: 'hedef_yol', label: 'Hedef yol (rrsync ile boş bırakılabilir)', placeholder: 'ör. /mnt/…/kapbeni-yedek (yalnız Kap Beni)' },
+      { key: 'anahtar_dosya', label: 'SSH anahtar dosyası (sunucuda)', varsayilan: '/root/.ssh/kapbeni_yedek' },
+    ] },
   { key: 'meilisearch', ad: 'Meilisearch', aciklama: 'İlan arama motoru', kategori: 'arama', ikon: '🔎',
     modlar: ['disabled', 'live'], varsayilanMod: 'live',
     alanlar: [
@@ -321,6 +340,8 @@ const TESTLER = {
   },
   async netgsm() { throw new Error('NetGSM entegrasyonu hazırlanıyor — test henüz yok'); },
   async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
+  async r2_yedek(a) { return require('./yedekDepo').baglantiTesti(a.degerler); },
+  async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },
 };
 async function googleTest(a) {
   // Unbrauchbarer Code: invalid_grant = Client-ID/Secret stimmen, invalid_client = falsch.
