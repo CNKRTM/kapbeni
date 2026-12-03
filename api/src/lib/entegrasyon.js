@@ -74,6 +74,18 @@ const SAGLAYICILAR = [
       { key: 'clientSecret', label: 'Client Secret', secret: true, zorunlu: true },
       { key: 'redirectUris', label: 'İzinli Redirect URI’lar (satır başına bir)', tip: 'textarea', zorunlu: true, placeholder: 'https://kapbeni.com/api/auth/google/callback' },
     ] },
+  // v1.60 Apple (Sitzung 15: Team 58BFRTMC2M, Services ID com.kapbeni.web, Key 9W7RBTRS65 „Kap Beni Sign in with Apple“).
+  // Die IDs sind nicht geheim (Standard vorbelegt); den privaten Schlüssel (.p8) trägt Burak selbst ein.
+  { key: 'apple_musteri', ad: 'Apple ile Giriş (Müşteri)', aciklama: 'Müşteri girişi ve kaydı için Sign in with Apple', kategori: 'giris', ikon: '🍎',
+    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
+    alanlar: [
+      { key: 'teamId', label: 'Team ID', zorunlu: true, varsayilan: '58BFRTMC2M', placeholder: '58BFRTMC2M' },
+      { key: 'servicesId', label: 'Services ID (client_id)', zorunlu: true, varsayilan: 'com.kapbeni.web', placeholder: 'com.kapbeni.web' },
+      { key: 'keyId', label: 'Key ID', zorunlu: true, varsayilan: '9W7RBTRS65', placeholder: '9W7RBTRS65' },
+      { key: 'privateKey', label: 'Private Key (.p8 dosyasının içeriği, BEGIN/END satırlarıyla)', secret: true, zorunlu: true },
+      { key: 'redirectUris', label: 'İzinli Return URL’ler (satır başına bir)', tip: 'textarea', zorunlu: true,
+        varsayilan: 'https://kapbeni.com/api/auth/apple/callback', placeholder: 'https://kapbeni.com/api/auth/apple/callback' },
+    ] },
   { key: 'google_admin', ad: 'Google ile Giriş (Admin)', aciklama: 'Yönetici girişi için Google OAuth, yalnız izinli e-postalar', kategori: 'giris', ikon: '🔐',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
@@ -288,6 +300,7 @@ const TESTLER = {
   },
   async google_musteri(a) { return googleTest(a); },
   async google_admin(a) { return googleTest(a); },
+  async apple_musteri(a) { return appleTest(a); },
   async meilisearch(a) {
     const h = a.degerler.host.replace(/\/$/, '');
     const r1 = await fetch(h + '/health', { signal: zamanAsimi(5000) });
@@ -316,6 +329,87 @@ async function googleTest(a) {
   if (d.error === 'invalid_client' || d.error === 'unauthorized_client') throw new Error('Client ID/Secret reddedildi (' + d.error + ')');
   if (d.error === 'invalid_grant' || d.error === 'redirect_uri_mismatch') return 'Client ID/Secret Google tarafından tanındı';
   throw new Error('Beklenmeyen yanıt: ' + (d.error || r.status));
+}
+
+// ── Sign in with Apple (v1.60) ──────────────────────────────────────────────
+// Client-Secret = ES256-JWT, signiert mit dem .p8-Schlüssel (kid = Key ID, iss = Team ID, sub = Services ID).
+// Das Admin-Feld ist ein Passwortfeld und verliert beim Einfügen die Zeilenumbrüche → PEM neu aufbauen.
+function applePem(roh) {
+  const b64 = String(roh || '').replace(/-----(BEGIN|END)[A-Z ]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  if (b64.length < 100) throw new Error('Private Key eksik veya geçersiz');
+  return `-----BEGIN PRIVATE KEY-----\n${b64.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+}
+function appleClientSecret(d) {
+  const jwt = require('jsonwebtoken');
+  let key;
+  try { key = crypto.createPrivateKey(applePem(d.privateKey)); } catch { throw new Error('Private Key okunamadı (.p8 içeriğini kontrol edin)'); }
+  if (key.asymmetricKeyType !== 'ec') throw new Error('Private Key bir Apple .p8 (EC P-256) anahtarı değil');
+  return jwt.sign({ iss: d.teamId, sub: d.servicesId, aud: 'https://appleid.apple.com' }, key,
+    { algorithm: 'ES256', keyid: d.keyId, expiresIn: '10m' });
+}
+async function appleTest(a) {
+  // Unbrauchbarer Code: invalid_grant = Client stimmt, invalid_client = Team/Key/Services/Schlüssel falsch.
+  const d = a.degerler;
+  const uri = String(d.redirectUris || '').split(/\s+/).filter(Boolean)[0];
+  const r = await fetch('https://appleid.apple.com/auth/token', { method: 'POST', signal: zamanAsimi(10000),
+    body: new URLSearchParams({ client_id: d.servicesId, client_secret: appleClientSecret(d), code: 'kp-test', grant_type: 'authorization_code', redirect_uri: uri }) });
+  const j = await r.json().catch(() => ({}));
+  if (j.error === 'invalid_client') throw new Error('Apple istemciyi reddetti (invalid_client): Team ID, Key ID, Services ID veya Private Key hatalı');
+  if (j.error === 'invalid_grant') return 'Apple istemciyi tanıdı (Team, Key, Services ID ve anahtar doğru)';
+  throw new Error('Beklenmeyen yanıt: ' + (j.error || r.status));
+}
+/** Apple-Login nur live und vollständig (Schlüssel muss sich lesen lassen). */
+async function appleAyar() {
+  const a = await ayar('apple_musteri').catch(() => null);
+  if (!a || a.mod !== 'live') return null;
+  const d = a.degerler;
+  const uris = String(d.redirectUris || '').split(/\s+/).filter(Boolean);
+  if (!dolu(d.teamId) || !dolu(d.servicesId) || !dolu(d.keyId) || !dolu(d.privateKey) || !uris.length) return null;
+  try { applePem(d.privateKey); } catch { return null; }
+  return { teamId: d.teamId, servicesId: d.servicesId, keyId: d.keyId, privateKey: d.privateKey, redirectUris: uris };
+}
+function appleAuthUrl(cfg, state, nonce, redirectUri = cfg.redirectUris[0]) {
+  const u = new URL('https://appleid.apple.com/auth/authorize');
+  u.search = new URLSearchParams({ client_id: cfg.servicesId, redirect_uri: redirectUri, response_type: 'code',
+    scope: 'name email', response_mode: 'form_post', state, nonce }).toString();
+  return u.toString();
+}
+// Apple-Schlüssel (JWKS) 1 h zwischenspeichern; unbekannte kid → einmal neu laden (Schlüsselwechsel)
+let _appleJwks = { at: 0, keys: [] };
+async function appleSchluessel(kid) {
+  const finde = () => _appleJwks.keys.find((k) => k.kid === kid);
+  if (!finde() || Date.now() - _appleJwks.at > 3600e3) {
+    const r = await fetch('https://appleid.apple.com/auth/keys', { signal: zamanAsimi(10000) });
+    const j = await r.json();
+    if (!Array.isArray(j.keys)) throw new Error('Apple: JWKS alınamadı');
+    _appleJwks = { at: Date.now(), keys: j.keys };
+  }
+  const k = finde();
+  if (!k) throw new Error('Apple: anahtar bulunamadı');
+  return crypto.createPublicKey({ key: k, format: 'jwk' });
+}
+/** id_token prüfen: Signatur gegen Apple-JWKS (RS256), iss, aud = Services ID, Ablauf, nonce. */
+async function appleIdTokenPruefen(cfg, idToken, nonce) {
+  const jwt = require('jsonwebtoken');
+  const kopf = jwt.decode(String(idToken || ''), { complete: true });
+  if (!kopf?.header?.kid) throw new Error('Apple: id_token biçimi hatalı');
+  const c = jwt.verify(idToken, await appleSchluessel(kopf.header.kid),
+    { algorithms: ['RS256'], issuer: 'https://appleid.apple.com', audience: cfg.servicesId });
+  if (!nonce || c.nonce !== nonce) throw new Error('Apple: nonce uyuşmuyor');
+  if (!c.sub) throw new Error('Apple: sub yok');
+  const email = c.email ? String(c.email).toLowerCase() : null;
+  const dogrulandi = c.email_verified === true || c.email_verified === 'true';
+  return { sub: String(c.sub), email, emailDogrulandi: !!email && dogrulandi,
+    gizli: c.is_private_email === true || c.is_private_email === 'true' };
+}
+/** Code gegen Tokens tauschen und das id_token prüfen. */
+async function appleCodeTausch(cfg, code, nonce, redirectUri = cfg.redirectUris[0]) {
+  const r = await fetch('https://appleid.apple.com/auth/token', { method: 'POST', signal: zamanAsimi(10000),
+    body: new URLSearchParams({ client_id: cfg.servicesId, client_secret: appleClientSecret(cfg), code: String(code || ''),
+      grant_type: 'authorization_code', redirect_uri: redirectUri }) });
+  const d = await r.json().catch(() => ({}));
+  if (!d.id_token) throw new Error('Apple: ' + (d.error || 'id_token yok'));
+  return appleIdTokenPruefen(cfg, d.id_token, nonce);
 }
 
 async function test(key, adminId) {
@@ -426,4 +520,5 @@ async function googleCodeTausch(cfg, code, redirectUri = cfg.redirectUris[0]) {
 const kapat = async () => { if (_pool) { const p = _pool; _pool = null; await p.end(); } };
 
 module.exports = { googleAuthUrl, googleCodeTausch, kapat, claudeModeller, SAGLAYICILAR, tanim, ayar, listeMaskeli, kaydet, test, hazirlik, cacheLeeren,
-  turnstileGenel, turnstileDogrula, googleAyar, mailKanal, maskele, sifrele, coz, TURNSTILE_TEST, ORTAM };
+  turnstileGenel, turnstileDogrula, googleAyar, mailKanal, maskele, sifrele, coz, TURNSTILE_TEST, ORTAM,
+  appleAyar, appleAuthUrl, appleCodeTausch, appleIdTokenPruefen, appleClientSecret, applePem };

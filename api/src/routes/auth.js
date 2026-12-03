@@ -40,10 +40,11 @@ async function turnstileKontrol(req, res) {
 
 // Oeffentlich: Turnstile-Site-Key und Google-Status fuer AuthModal (keine Geheimnisse).
 router.get('/yapilandirma', async (req, res) => {
-  let turnstile = { aktif: false, mod: 'disabled', siteKey: null }, google = { aktif: false };
+  let turnstile = { aktif: false, mod: 'disabled', siteKey: null }, google = { aktif: false }, apple = { aktif: false };
   try { turnstile = await entegrasyon.turnstileGenel(); } catch {}
   try { google = { aktif: !!(await entegrasyon.googleAyar('musteri')) }; } catch {}
-  res.json({ turnstile, google });
+  try { apple = { aktif: !!(await entegrasyon.appleAyar()) }; } catch {}
+  res.json({ turnstile, google, apple });
 });
 
 const token = (user) => jwt.sign(
@@ -234,6 +235,53 @@ const gRedirectWaehlen = (cfg, req) => {
   return cfg.redirectUris.find((u) => { try { return new URL(u).host.toLowerCase() === host; } catch { return false; } }) || cfg.redirectUris[0];
 };
 
+/**
+ * Gemeinsamer Kern für Google- und Apple-Login (v1.60 aus dem Google-Callback v1.59 herausgelöst, Verhalten gleich):
+ * Konto über <spalte> (google_id | apple_id) oder die vom Anbieter bestätigte E-Mail finden, sonst anlegen.
+ * Die T.C. kimlik no kommt wie bisher erst beim İlan vermek. Leitet selbst weiter (geri).
+ */
+async function sozialGiris(req, geri, { yontem, spalte, sub, email, ad, soyad }) {
+  if (!['google_id', 'apple_id'].includes(spalte)) throw new Error('spalte');
+  let { rows } = await query(`SELECT * FROM users WHERE ${spalte}=$1 OR lower(email)=$2 ORDER BY (${spalte}=$1) DESC LIMIT 1`, [sub, email]);
+  let u = rows[0];
+  if (u && !['aktif', 'silme_bekliyor'].includes(u.durum)) return geri('?giris_hata=hesap');
+  // Ein anderes Anbieter-Konto darf ein bereits verknüpftes Kap-Beni-Konto nicht übernehmen
+  if (u && u[spalte] && u[spalte] !== sub) return geri(`?giris_hata=${yontem}_baska`);
+  let yeni = false;
+  if (!u) {
+    const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+    const ekstra = email.endsWith('@test.kapbeni.com') ? ', test_verisi' : '';
+    ({ rows } = await query(
+      `INSERT INTO users(email,phone,password_hash,ad,soyad,${spalte},email_dogrulandi${ekstra})
+       VALUES($1,NULL,$2,$3,$4,$5,true${ekstra ? ',true' : ''}) RETURNING *`,
+      [email, hash, ad, soyad, sub]));
+    u = rows[0];
+    yeni = true;
+    // musteri_no vergibt der DB-Trigger trg_musteri_no; kullanici_no wie bei kayitOlustur
+    await query("UPDATE users SET kullanici_no='SG-'||LPAD(id::TEXT,8,'0') WHERE id=$1", [u.id]);
+    await auditLog('user.kayit', 'api', { userId: u.id, ip: req.ip, detay: { yontem } });
+  } else if (!u[spalte]) {
+    // Verknüpfung über die (vom Anbieter bestätigte) E-Mail. War die E-Mail bei uns noch nicht
+    // bestätigt, könnte ein Dritter das Konto mit fremder Adresse angelegt haben: dann Passwort
+    // ungültig machen und alle Sitzungen beenden (Konto gehört ab jetzt dem Anbieter-Inhaber;
+    // Passwort lässt sich über „Şifremi unuttum“ neu setzen).
+    if (!u.email_dogrulandi) {
+      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+      ({ rows } = await query(`UPDATE users SET ${spalte}=$1, email_dogrulandi=true, password_hash=$2,
+        token_version=COALESCE(token_version,0)+1 WHERE id=$3 RETURNING *`, [sub, hash, u.id]));
+      u = rows[0];
+      await auditLog(`user.${yontem}_bagla`, 'api', { userId: u.id, ip: req.ip, detay: { eposta_dogrulanmamisti: true } });
+    } else {
+      await query(`UPDATE users SET ${spalte}=$1 WHERE id=$2`, [sub, u.id]);
+      await auditLog(`user.${yontem}_bagla`, 'api', { userId: u.id, ip: req.ip });
+    }
+  }
+  if (u.durum === 'silme_bekliyor') await hesapSilme.silmeIptal(u.id, { ip: req.ip });
+  await auditLog('user.giris', 'api', { userId: u.id, ip: req.ip, detay: { yontem } });
+  girisKaydet(query, u.id, req, true, yeni ? 'kayit' : undefined);
+  geri('google-giris?token=' + encodeURIComponent(token(u)) + (yeni ? '&yeni=1' : ''));
+}
+
 router.get('/google/baslat', async (req, res) => {
   const cfg = await entegrasyon.googleAyar('musteri').catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Google ile giriş henüz aktif değil' });
@@ -258,47 +306,65 @@ router.get('/google/callback', async (req, res) => {
       || !crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(st.n))) throw new Error('state-nonce');
     const redirectUri = cfg.redirectUris.includes(st.r) ? st.r : cfg.redirectUris[0];
     const g = await entegrasyon.googleCodeTausch(cfg, req.query.code, redirectUri);
-    let { rows } = await query('SELECT * FROM users WHERE google_id=$1 OR lower(email)=$2 ORDER BY (google_id=$1) DESC LIMIT 1', [g.sub, g.email]);
-    let u = rows[0];
-    if (u && !['aktif', 'silme_bekliyor'].includes(u.durum)) return geri('?giris_hata=hesap');
-    // Ein anderes Google-Konto darf ein bereits verknüpftes Kap-Beni-Konto nicht übernehmen
-    if (u && u.google_id && u.google_id !== g.sub) return geri('?giris_hata=google_baska');
-    let yeni = false;
-    if (!u) {
-      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
-      const ekstra = g.email.endsWith('@test.kapbeni.com') ? ', test_verisi' : '';
-      ({ rows } = await query(
-        `INSERT INTO users(email,phone,password_hash,ad,soyad,google_id,email_dogrulandi${ekstra})
-         VALUES($1,NULL,$2,$3,$4,$5,true${ekstra ? ',true' : ''}) RETURNING *`,
-        [g.email, hash, g.ad, g.soyad, g.sub]));
-      u = rows[0];
-      yeni = true;
-      // musteri_no vergibt der DB-Trigger trg_musteri_no; kullanici_no wie bei kayitOlustur
-      await query("UPDATE users SET kullanici_no='SG-'||LPAD(id::TEXT,8,'0') WHERE id=$1", [u.id]);
-      await auditLog('user.kayit', 'api', { userId: u.id, ip: req.ip, detay: { yontem: 'google' } });
-    } else if (!u.google_id) {
-      // Verknüpfung über die (von Google bestätigte) E-Mail. War die E-Mail bei uns noch nicht
-      // bestätigt, könnte ein Dritter das Konto mit fremder Adresse angelegt haben: dann Passwort
-      // ungültig machen und alle Sitzungen beenden (Konto gehört ab jetzt dem Google-Inhaber;
-      // Passwort lässt sich über „Şifremi unuttum“ neu setzen).
-      if (!u.email_dogrulandi) {
-        const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
-        ({ rows } = await query(`UPDATE users SET google_id=$1, email_dogrulandi=true, password_hash=$2,
-          token_version=COALESCE(token_version,0)+1 WHERE id=$3 RETURNING *`, [g.sub, hash, u.id]));
-        u = rows[0];
-        await auditLog('user.google_bagla', 'api', { userId: u.id, ip: req.ip, detay: { eposta_dogrulanmamisti: true } });
-      } else {
-        await query('UPDATE users SET google_id=$1 WHERE id=$2', [g.sub, u.id]);
-        await auditLog('user.google_bagla', 'api', { userId: u.id, ip: req.ip });
-      }
-    }
-    if (u.durum === 'silme_bekliyor') await hesapSilme.silmeIptal(u.id, { ip: req.ip });
-    await auditLog('user.giris', 'api', { userId: u.id, ip: req.ip, detay: { yontem: 'google' } });
-    girisKaydet(query, u.id, req, true, yeni ? 'kayit' : undefined);
-    geri('google-giris?token=' + encodeURIComponent(token(u)) + (yeni ? '&yeni=1' : ''));
+    await sozialGiris(req, geri, { yontem: 'google', spalte: 'google_id', sub: g.sub, email: g.email, ad: g.ad, soyad: g.soyad });
   } catch (e) {
     console.error('[auth/google]', e.message);
     geri('?giris_hata=google');
+  }
+});
+
+// ── Apple ile giriş (v1.60) ──────────────────────────────────────────────
+// Freigegeben nur, wenn Entegrasyonlar → „Apple ile Giriş (Müşteri)“ live und vollständig ist
+// (privateKey trägt Burak ein). Apple ruft den Callback per POST (response_mode=form_post) von
+// appleid.apple.com auf → der Nonce-Cookie braucht SameSite=None (sonst schickt der Browser ihn nicht mit).
+// Die Nonce steckt zusätzlich im signierten state und im id_token (OIDC nonce) — beides muss passen.
+// Name und E-Mail liefert Apple nur beim ersten Login (Feld „user“); bei „E-postamı gizle“ eine
+// @privaterelay.appleid.com-Adresse (Mails dorthin brauchen die eingetragenen Absender bei Apple).
+const A_COOKIE = 'kb_a_st';
+const aCookieLesen = (req) => {
+  const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + A_COOKIE + '=([a-f0-9]{32})'));
+  return m ? m[1] : null;
+};
+const aCookieSetzen = (res, wert, maxAge) => res.append('Set-Cookie',
+  `${A_COOKIE}=${wert}; Path=/api/auth/apple; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=None`);
+
+router.get('/apple/baslat', async (req, res) => {
+  const cfg = await entegrasyon.appleAyar().catch(() => null);
+  if (!cfg) return res.status(404).json({ hata: 'Apple ile giriş henüz aktif değil' });
+  const n = crypto.randomBytes(16).toString('hex');
+  const redirectUri = gRedirectWaehlen(cfg, req);
+  const state = jwt.sign({ t: 'apple-musteri', n, r: redirectUri }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  aCookieSetzen(res, n, 600);
+  res.redirect(entegrasyon.appleAuthUrl(cfg, state, n, redirectUri));
+});
+router.post('/apple/callback', require('express').urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+  const cfg = await entegrasyon.appleAyar().catch(() => null);
+  if (!cfg) return res.status(404).json({ hata: 'Apple ile giriş henüz aktif değil' });
+  // 303: nach dem POST mit GET auf die Startseite (nicht den POST wiederholen)
+  const geri = (h) => res.redirect(303, '/#/' + h);
+  const b = req.body || {};
+  const cookieNonce = aCookieLesen(req);
+  aCookieSetzen(res, '', 0); // Nonce ist einmal nutzbar
+  if (b.error === 'user_cancelled_authorize') return geri('');
+  try {
+    const st = jwt.verify(String(b.state || ''), process.env.JWT_SECRET);
+    if (st.t !== 'apple-musteri') throw new Error('state');
+    if (!cookieNonce || !st.n || cookieNonce.length !== st.n.length
+      || !crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(st.n))) throw new Error('state-nonce');
+    const redirectUri = cfg.redirectUris.includes(st.r) ? st.r : cfg.redirectUris[0];
+    const a = await entegrasyon.appleCodeTausch(cfg, b.code, st.n, redirectUri);
+    if (!a.emailDogrulandi) return geri('?giris_hata=apple_eposta');
+    // Name nur beim ersten Mal (JSON im Feld „user“), nie dem Feld vertrauen, was die E-Mail angeht
+    let ad = null, soyad = null;
+    try {
+      const u = JSON.parse(String(b.user || '{}'));
+      ad = String(u?.name?.firstName || '').trim().slice(0, 100) || null;
+      soyad = String(u?.name?.lastName || '').trim().slice(0, 100) || null;
+    } catch { /* kein user-Feld */ }
+    await sozialGiris(req, geri, { yontem: 'apple', spalte: 'apple_id', sub: a.sub, email: a.email, ad, soyad });
+  } catch (e) {
+    console.error('[auth/apple]', e.message);
+    geri('?giris_hata=apple');
   }
 });
 
