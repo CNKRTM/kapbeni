@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.60.0 — 2026-12-03
+
+Kurumsal-Kayıt: VKN-Prüfziffer, +90-Telefonmaske, Ticaret unvanı mit Rechtsform, Açık adres; gleiche Prüfungen im Server
+
+- docs: Chronik v1.59.2 Admin volle Breite
+
 ## 1.59.2 — 2026-12-03
 
 Admin: volle Breite, Formulare responsiv

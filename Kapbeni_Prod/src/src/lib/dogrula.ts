@@ -63,6 +63,64 @@ export function vergiNoGecerli(roh: string | null | undefined): boolean {
   return v.length === 11 ? tcknGecerli(v) : vknGecerli(v)
 }
 
+// ── Kurumsal-Kayıt (v1.60): dieselben Regeln in api/src/lib/kurumsal.js ──────────
+
+/**
+ * İşletme telefonu: Festnetz oder Mobil (2XX, 3XX, 4XX, 5XX, 850), Präfix +90 fest.
+ * Rückgabe +90XXXXXXXXXX, „444XXXX“ (444-Nummern) oder null.
+ */
+export function isletmeTelefonNormalize(roh: string | null | undefined): string | null {
+  let d = String(roh || '').replace(/\D/g, '')
+  if (/^444\d{4}$/.test(d)) return d
+  if (d.startsWith('0090')) d = d.slice(4)
+  else if (d.startsWith('90') && d.length === 12) d = d.slice(2)
+  else if (d.startsWith('0')) d = d.slice(1)
+  return /^[2-58]\d{9}$/.test(d) ? '+90' + d : null
+}
+
+/** Maske für die Eingabe hinter dem festen „+90“: „XXX XXX XX XX“ bzw. „444 XX XX“. */
+export function isletmeTelefonMaske(roh: string): string {
+  let d = String(roh || '').replace(/\D/g, '')
+  if (d.startsWith('90') && d.length > 10) d = d.slice(2)
+  if (d.startsWith('0')) d = d.slice(1)
+  if (d.startsWith('444')) { d = d.slice(0, 7); return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 7)].filter(Boolean).join(' ') }
+  d = d.slice(0, 10)
+  return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)].filter(Boolean).join(' ')
+}
+export const ISLETME_TEL_HATA = 'Geçerli bir işletme telefonu girin: +90 ile 10 hane (ör. 212 123 45 67 veya 532 123 45 67) ya da 444 XX XX.'
+
+/** Rechtsformen eines Şirket im Ticaret unvanı (TTK: Unvan muss die Art enthalten). */
+const SIRKET_KURZ = ['ltd', 'aş', 'koll', 'kom', 'koop'], SIRKET_LANG = ['limited', 'anonim', 'kollektif', 'komandit', 'kooperatif']
+/** Enthält der Unvan eine Rechtsform? Kurzformen nur als ganzes Wort („aş“ ≠ „aşçı“), „A. Ş.“ zählt. */
+const sirketTuruVar = (v: string) => {
+  const k = v.toLocaleLowerCase('tr').replace(/i̇/g, 'i').replace(/a\.\s*ş\./g, 'aş')
+  return k.split(/[\s,()]+/).some((w) => SIRKET_KURZ.includes(w.replace(/\./g, '')) || SIRKET_LANG.some((t) => w.startsWith(t)))
+}
+export function unvanHata(roh: string, tur: string): string | null {
+  const v = String(roh || '').replace(/\s+/g, ' ').trim()
+  if (v.length < 3) return tur === 'sirket' ? 'Ticaret unvanını girin (en az 3 karakter).' : 'Ad soyad / unvan girin (en az 3 karakter).'
+  if (v.length > 255) return 'Unvan en fazla 255 karakter olabilir.'
+  if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return 'Unvan harf içermelidir.'
+  if (tur === 'sirket' && !sirketTuruVar(v)) return 'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).'
+  return null
+}
+
+/** Açık adres: mindestens 15 Zeichen, 3 Wörter und eine Hausnummer (Ziffer). */
+export function adresHata(roh: string): string | null {
+  const v = String(roh || '').replace(/\s+/g, ' ').trim()
+  if (v.length > 600) return 'Adres en fazla 600 karakter olabilir.'
+  if (v.length < 15 || v.split(' ').length < 3 || !/\d/.test(v))
+    return 'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).'
+  return null
+}
+
+/** Vergi dairesi: nur Buchstaben, Leerzeichen, Punkt, Bindestrich; 3–120 Zeichen. */
+export function vergiDairesiHata(roh: string): string | null {
+  const v = String(roh || '').replace(/\s+/g, ' ').trim()
+  if (v.length < 3 || v.length > 120 || !/^[a-zA-ZÇĞİÖŞÜçğıöşüÂâÎîÛû .\-]+$/.test(v)) return 'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).'
+  return null
+}
+
 /** Türkische Monatsnamen fuer das Abzeichen "Eylül 2026'dan beri üye". */
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']

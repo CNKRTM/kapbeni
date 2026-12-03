@@ -9,7 +9,8 @@ import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 import TelefonInput from './TelefonInput'
-import { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA } from '../lib/dogrula'
+import { telefonNormalize, vergiNoGecerli, vknGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA,
+  isletmeTelefonNormalize, isletmeTelefonMaske, ISLETME_TEL_HATA, unvanHata, adresHata, vergiDairesiHata } from '../lib/dogrula'
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { useGeriKapat } from '../lib/geriTusu'
 
@@ -22,6 +23,14 @@ const GoogleIcon = () => (
     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
     <path fill="none" d="M0 0h48v48H0z" />
+  </svg>
+)
+
+// Apple-Logo (Sign in with Apple, HIG): weißes Logo auf schwarzem Grund, nicht umfärben/verzerren.
+// Für die endgültige Fassung kann die Datei aus Apples „Sign in with Apple“-Ressourcen eingesetzt werden.
+const AppleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path fill="#fff" d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
   </svg>
 )
 
@@ -67,7 +76,10 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const [tsSifirla, setTsSifirla] = useState(0)
   const tsYenile = () => setTsSifirla((n) => n + 1)
   // Google-Login: sichtbar, aber erst aktiv, wenn Entegrasyonlar es freigibt (v1.21)
-  const googleAktif = !!useAuthYapilandirma()?.google?.aktif
+  const authCfg = useAuthYapilandirma()
+  const googleAktif = !!authCfg?.google?.aktif
+  // Apple-Login (v1.60): sichtbar, aktiv sobald Entegrasyonlar → apple_musteri live und vollständig ist
+  const appleAktif = !!authCfg?.apple?.aktif
 
   // Giriş
   const [loginEmail, setLoginEmail] = useState('')
@@ -96,6 +108,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const [mersis, setMersis] = useState('')
   const [kep, setKep] = useState('')
   const [bad, setBad] = useState<string[]>([])
+  // Fehlertext je Feld (Kurumsal, v1.60): erscheint beim Verlassen des Feldes direkt darunter
+  const [fh, setFh] = useState<Record<string, string>>({})
   // Şifremi unuttum / Yeni şifre
   const [sifreMail, setSifreMail] = useState('')
   const [yeniSifre, setYeniSifre] = useState('')
@@ -104,7 +118,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
   if (!isOpen) return null
 
-  const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null); setBad([]) }
+  const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null); setBad([]); setFh({}) }
 
   const handleSifreUnuttum = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -138,6 +152,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const pruefe = (liste: [string, boolean, string][]) => {
     const falsch = liste.filter(([, ok]) => !ok)
     setBad(falsch.map(([k]) => k))
+    setFh(Object.fromEntries(falsch.map(([k, , m]) => [k, m])))
     if (falsch.length) { setError(falsch[0][2]); return false }
     return true
   }
@@ -198,15 +213,32 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     } finally { setLoading(false) }
   }
 
+  /** VKN je İşletme türü: Şirket genau 10 Ziffern mit GİB-Prüfziffer, sonst VKN (10) oder T.C. (11). */
+  const vknHata = (v: string): string | null => {
+    const d = v.replace(/\D/g, '')
+    if (isletmeTuru === 'sirket') {
+      if (d.length !== 10) return `Vergi kimlik no 10 haneli olmalıdır (${d.length}/10).`
+      return vknGecerli(d) ? null : 'Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.'
+    }
+    if (d.length !== 10 && d.length !== 11) return VKN_HATA
+    return vergiNoGecerli(d) ? null : (d.length === 10 ? 'Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.' : TCKN_HATA)
+  }
+  /** Beim Verlassen eines Feldes prüfen (nur wenn schon etwas eingetragen ist). */
+  const blurPruefe = (k: string, wert: string, hata: string | null) => {
+    if (!wert.trim()) return
+    setFh((alt) => ({ ...alt, [k]: hata || '' }))
+    if (hata && !bad.includes(k)) setBad([...bad, k])
+  }
+
   const handleKurumsal = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     if (!pruefe([
-      ['firma', !!firmaAdi.trim(), isletmeTuru === 'sirket' ? 'Ticaret unvanını gir.' : 'Ad soyad / unvan gir.'],
-      ['vkn', vergiNoGecerli(vkn) && (isletmeTuru !== 'sirket' || vkn.length === 10), isletmeTuru === 'sirket' ? 'Şirketler için 10 haneli Vergi Kimlik No gir.' : VKN_HATA],
-      ['vd', vergiDairesi.trim().length >= 2, 'Vergi dairesini gir.'],
-      ['adres', adres.trim().length >= 10, 'Açık adresi mahalle, cadde/sokak, no, ilçe ve il ile gir.'],
-      ['istel', isTel.replace(/\D/g, '').length >= 10 || /^444\d{4}$/.test(isTel.replace(/\D/g, '')), 'İşletme telefonunu gir (ör. 0212 123 45 67).'],
+      ['firma', !unvanHata(firmaAdi, isletmeTuru), unvanHata(firmaAdi, isletmeTuru) || ''],
+      ['vkn', !vknHata(vkn), vknHata(vkn) || ''],
+      ['vd', !vergiDairesiHata(vergiDairesi), vergiDairesiHata(vergiDairesi) || ''],
+      ['adres', !adresHata(adres), adresHata(adres) || ''],
+      ['istel', !!isletmeTelefonNormalize(isTel), ISLETME_TEL_HATA],
       ['mersis', !mersis || mersis.length === 16, 'MERSİS No 16 haneli olmalıdır.'],
       ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), 'KEP adresi „.kep.tr“ ile bitmelidir.'],
       ['yetkili', yetkili.trim().split(/\s+/).length >= 2, 'Yetkili kişinin adını ve soyadını gir.'],
@@ -216,9 +248,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     try {
       const d = await ve.post<{ token: string; user: any }>('/auth/kurumsal-kayit', {
         firma_adi: firmaAdi.trim(), vkn, vergi_dairesi: vergiDairesi.trim(), yetkili_kisi: yetkili.trim(),
-        isletme_turu: isletmeTuru, ticari_adres: adres.trim(), isletme_telefon: isTel.trim(), ticaret_sicil_no: sicil.trim(),
+        isletme_turu: isletmeTuru, ticari_adres: adres.trim(), isletme_telefon: isletmeTelefonNormalize(isTel) || '', ticaret_sicil_no: sicil.trim(),
         oda_adi: oda.trim(), mersis_no: mersis, kep_adresi: kep.trim(),
-        email: email.trim(), phone: telefonNormalize(isTel) || '', password,
+        email: email.trim(), phone: telefonNormalize(isletmeTelefonNormalize(isTel)) || '', password,
         tc_no: tc, dogum_yili: yil, hesap_tipi: 'kurumsal', turnstile: tsToken,
       })
       nachKayit(d)
@@ -231,19 +263,34 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const handleGoogle = () => {
     if (googleAktif) window.location.href = '/api/auth/google/baslat'
   }
+  const handleApple = () => {
+    if (appleAktif) window.location.href = '/api/auth/apple/baslat'
+  }
 
   // ── Bausteine (als Funktionen, nicht als Komponenten — sonst verlöre jedes Feld beim Tippen den Fokus) ──
   const feld = (k: string, label: string, pflicht: boolean, inhalt: React.ReactNode, hinweis?: string) => (
     <div className={`kb-f${bad.includes(k) ? ' bad' : ''}`}>
       <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <span className="opt">isteğe bağlı</span>}</label>
       {inhalt}
-      {hinweis && <div className="kb-f-hint">{hinweis}</div>}
+      {bad.includes(k) && fh[k] ? <div className="kb-f-err" role="alert">{fh[k]}</div> : hinweis && <div className="kb-f-hint">{hinweis}</div>}
     </div>
   )
-  const eingabe = (k: string, wert: string, setze: (v: string) => void, o: { type?: string; ph?: string; ac?: string; im?: 'numeric' | 'email' | 'text'; max?: number; nurZiffern?: boolean } = {}) => (
+  const eingabe = (k: string, wert: string, setze: (v: string) => void, o: { type?: string; ph?: string; ac?: string; im?: 'numeric' | 'email' | 'text'; max?: number; nurZiffern?: boolean; blur?: (v: string) => string | null } = {}) => (
     <div className="kb-in">
       <input id={`au_${k}`} type={o.type || 'text'} value={wert} placeholder={o.ph} autoComplete={o.ac || 'off'} inputMode={o.im} maxLength={o.max}
+        aria-invalid={bad.includes(k) || undefined}
+        onBlur={o.blur ? (e) => blurPruefe(k, e.target.value, o.blur!(e.target.value)) : undefined}
         onChange={(e) => { setze(o.nurZiffern ? e.target.value.replace(/\D/g, '') : e.target.value); if (bad.includes(k)) setBad(bad.filter((x) => x !== k)) }} />
+    </div>
+  )
+  // İşletme telefonu: festes Präfix +90, Maske „XXX XXX XX XX“ (Festnetz/Mobil) bzw. „444 XX XX“
+  const isTelFeld = (
+    <div className="kb-in">
+      <span className="kb-in-pre" aria-hidden="true">+90</span>
+      <input id="au_istel" type="tel" inputMode="numeric" autoComplete="tel-national" value={isTel} placeholder="212 123 45 67" maxLength={13}
+        aria-invalid={bad.includes('istel') || undefined}
+        onBlur={(e) => blurPruefe('istel', e.target.value, isletmeTelefonNormalize(e.target.value) ? null : ISLETME_TEL_HATA)}
+        onChange={(e) => { setIsTel(isletmeTelefonMaske(e.target.value)); if (bad.includes('istel')) setBad(bad.filter((x) => x !== 'istel')) }} />
     </div>
   )
   const sifreFeld = (k: string, wert: string, setze: (v: string) => void, ac: string, staerke: boolean) => (
@@ -313,9 +360,14 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
         <GoogleIcon /> <span>Google ile {text}</span>
         {!googleAktif && <span className="kb-yakinda">Yakında</span>}
       </button>
-      {hinweis && googleAktif && (
+      {/* Apple nach HIG: schwarz, weißes Logo, gleiche Höhe/Breite/Form wie der Google-Knopf */}
+      <button type="button" className="kb-soc kb-soc-a" onClick={handleApple} disabled={!appleAktif} title={appleAktif ? undefined : 'Yakında'}>
+        <AppleIcon /> <span>Apple ile {text}</span>
+        {!appleAktif && <span className="kb-yakinda">Yakında</span>}
+      </button>
+      {hinweis && (googleAktif || appleAktif) && (
         <p className="kb-au-not">
-          Google ile devam ederek <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
+          {googleAktif && appleAktif ? 'Google veya Apple' : googleAktif ? 'Google' : 'Apple'} ile devam ederek <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
           <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı kabul etmiş olursun; kişisel verilerin{' '}
           <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.
           T.C. kimlik numaran ilan verirken istenir.
@@ -420,14 +472,15 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                     </select>
                   </div>
                 ))}
-                {feld('firma', isletmeTuru === 'sirket' ? 'Ticaret unvanı' : 'Ad soyad / unvan', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', ph: isletmeTuru === 'sirket' ? 'ör. Örnek Ticaret Ltd. Şti.' : 'ör. Ahmet Yılmaz – Yılmaz Elektrik' }))}
+                {feld('firma', isletmeTuru === 'sirket' ? 'Ticaret unvanı' : 'Ad soyad / unvan', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', max: 255, ph: isletmeTuru === 'sirket' ? 'ör. Örnek Ticaret Ltd. Şti.' : 'ör. Ahmet Yılmaz – Yılmaz Elektrik', blur: (v) => unvanHata(v, isletmeTuru) }), isletmeTuru === 'sirket' ? 'Vergi levhasındaki unvan; şirket türü (Ltd. Şti., A.Ş. …) dahil.' : undefined)}
                 <div className="kb-row2">
-                  {feld('vkn', isletmeTuru === 'sirket' ? 'Vergi kimlik no' : 'VKN veya T.C. no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: isletmeTuru === 'sirket' ? 10 : 11, ph: isletmeTuru === 'sirket' ? '10 hane' : '10 veya 11 hane', nurZiffern: true }))}
-                  {feld('vd', 'Vergi dairesi', true, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Kadıköy', max: 120 }))}
+                  {feld('vkn', isletmeTuru === 'sirket' ? 'Vergi kimlik no' : 'VKN veya T.C. no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: isletmeTuru === 'sirket' ? 10 : 11, ph: isletmeTuru === 'sirket' ? '10 hane' : '10 veya 11 hane', nurZiffern: true, blur: vknHata }),
+                    vkn ? (vknHata(vkn) ? `${vkn.length}/${isletmeTuru === 'sirket' ? 10 : '10–11'} hane` : '✓ Kontrol hanesi doğru') : undefined)}
+                  {feld('vd', 'Vergi dairesi', true, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Kadıköy', max: 120, blur: vergiDairesiHata }))}
                 </div>
-                {feld('adres', 'Açık adres', true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: 'Mahalle, cadde/sokak, no, ilçe/il', max: 600 }))}
-                {feld('istel', 'İşletme telefonu', true, eingabe('istel', isTel, setIsTel, { type: 'tel', im: 'numeric', ac: 'tel', ph: '0212 123 45 67 veya 0532 …', max: 20 }))}
-                {feld('yetkili', 'Yetkili kişi (ad soyad)', true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name' }))}
+                {feld('adres', 'Açık adres', true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: 'Mahalle, cadde/sokak, no, ilçe/il', max: 600, blur: adresHata }), 'Kapı numarası, ilçe ve il dahil.')}
+                {feld('istel', 'İşletme telefonu', true, isTelFeld, 'Sabit hat veya cep: alan koduyla 10 hane (başında 0 olmadan), ya da 444 XX XX.')}
+                {feld('yetkili', 'Yetkili kişi (ad soyad)', true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : 'Yetkili kişinin adını ve soyadını girin.') }))}
                 {tcBlock('yetkili kişinin')}
                 {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), 'Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).')}
                 <details className="kb-au-ek">

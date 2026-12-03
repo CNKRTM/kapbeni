@@ -21,6 +21,21 @@ const ALANLAR = ['isletme_turu', 'firma_adi', 'vergi_dairesi', 'vkn', 'mersis_no
 const MAX = { firma_adi: 255, vergi_dairesi: 120, ticaret_sicil_no: 40, oda_adi: 160, ticari_adres: 600,
   isletme_eposta: 160, kep_adresi: 160, yetkili_kisi: 255, sektor: 100 };
 const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// v1.60: Gleiche Regeln wie Kapbeni_Prod/src/src/lib/dogrula.ts (unvanHata, adresHata, vergiDairesiHata)
+const SIRKET_KURZ = ['ltd', 'aş', 'koll', 'kom', 'koop'], SIRKET_LANG = ['limited', 'anonim', 'kollektif', 'komandit', 'kooperatif'];
+/** Enthält der Unvan eine Rechtsform? Kurzformen nur als ganzes Wort („aş“ ≠ „aşçı“), „A. Ş.“ zählt. */
+const sirketTuruVar = (v) => {
+  const k = v.toLocaleLowerCase('tr').replace(/i̇/g, 'i').replace(/a\.\s*ş\./g, 'aş');
+  return k.split(/[\s,()]+/).some((w) => SIRKET_KURZ.includes(w.replace(/\./g, '')) || SIRKET_LANG.some((t) => w.startsWith(t)));
+};
+function unvanHata(v, tur) {
+  if (v.length < 3) return tur === 'sirket' ? 'Ticaret unvanını girin (en az 3 karakter).' : 'Ad soyad / unvan girin (en az 3 karakter).';
+  if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return 'Unvan harf içermelidir.';
+  if (tur === 'sirket' && !sirketTuruVar(v)) return 'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).';
+  return null;
+}
+const ADRES_HATA = 'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).';
+const VD_MUSTER = /^[a-zA-ZÇĞİÖŞÜçğıöşüÂâÎîÛû .\-]{3,120}$/;
 
 /** Festnetz oder Mobil, auch 444-Nummern. Ergebnis +90XXXXXXXXXX bzw. 444XXXX, sonst null. */
 function isletmeTelefon(roh) {
@@ -61,12 +76,14 @@ function dogrula(b, { tur: turAlt } = {}) {
     if (v.length > MAX[k]) return { hata: `${ETIKET[k]} en fazla ${MAX[k]} karakter olabilir.`, alan: k };
     if (k === 'ticaret_sicil_no' && v && !/^[0-9A-Za-zÇĞİÖŞÜçğıöşü\-\/ .]{1,40}$/.test(v)) return { hata: 'Sicil numarası yalnızca rakam, harf, „-“ ve „/“ içerebilir.', alan: k };
     if (k === 'yetkili_kisi' && v && v.split(' ').length < 2) return { hata: 'Yetkili kişinin adını ve soyadını girin.', alan: k };
+    if (k === 'firma_adi' && v) { const h = unvanHata(v, tur); if (h) return { hata: h, alan: k }; }
+    if (k === 'vergi_dairesi' && v && !VD_MUSTER.test(v)) return { hata: 'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).', alan: k };
     werte[k] = v || null;
   }
   if (hat('ticari_adres')) {
     const v = String(b.ticari_adres).trim();
     if (v.length > MAX.ticari_adres) return { hata: 'Adres en fazla 600 karakter olabilir.', alan: 'ticari_adres' };
-    if (v && v.length < 10) return { hata: 'Açık adresi mahalle, cadde/sokak, no, ilçe ve il ile girin.', alan: 'ticari_adres' };
+    if (v && (v.length < 15 || v.split(/\s+/).length < 3 || !/\d/.test(v))) return { hata: ADRES_HATA, alan: 'ticari_adres' };
     werte.ticari_adres = v || null;
   }
   if (hat('vkn')) {
@@ -85,7 +102,7 @@ function dogrula(b, { tur: turAlt } = {}) {
   if (hat('isletme_telefon')) {
     const roh = text('isletme_telefon');
     const v = roh ? isletmeTelefon(roh) : null;
-    if (roh && !v) return { hata: 'Geçerli bir telefon numarası girin (ör. 0212 123 45 67 veya 0532 123 45 67).', alan: 'isletme_telefon' };
+    if (roh && !v) return { hata: 'Geçerli bir işletme telefonu girin: +90 ile 10 hane (ör. 212 123 45 67 veya 532 123 45 67) ya da 444 XX XX.', alan: 'isletme_telefon' };
     werte.isletme_telefon = v;
   }
   for (const k of ['isletme_eposta', 'kep_adresi']) {

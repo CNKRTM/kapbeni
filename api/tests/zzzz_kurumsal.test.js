@@ -48,6 +48,22 @@ const basis = () => ({
   yetkili_kisi: 'Test Yetkili', tc_no: testTc(Date.now() % 1e8), dogum_yili: 1980,
 });
 
+test('v1.60 Formatregeln (lib/kurumsal, ohne Kayıt-Limit): Unvan mit Rechtsform, Adresse, Vergi dairesi, Telefon +90', () => {
+  const kl = require('../src/lib/kurumsal');
+  const alan = (b) => kl.dogrula({ isletme_turu: 'sirket', ...b }).alan || null;
+  assert.strictEqual(alan({ firma_adi: 'Aşçıbaşı Lokantası' }), 'firma_adi');
+  assert.strictEqual(alan({ firma_adi: 'Örnek Gıda A. Ş.' }), null);
+  assert.strictEqual(alan({ firma_adi: 'Örnek Ticaret Ltd. Şti.' }), null);
+  assert.strictEqual(kl.dogrula({ isletme_turu: 'esnaf', firma_adi: 'Ahmet Yılmaz – Yılmaz Elektrik' }).alan || null, null);
+  assert.strictEqual(alan({ ticari_adres: 'Kadıköy İstanbul Türkiye' }), 'ticari_adres');
+  assert.strictEqual(alan({ ticari_adres: 'Moda Cad. No 5, Kadıköy/İstanbul' }), null);
+  assert.strictEqual(alan({ vergi_dairesi: '123' }), 'vergi_dairesi');
+  assert.strictEqual(alan({ vergi_dairesi: 'Muratpaşa VD' }), null);
+  assert.strictEqual(alan({ isletme_telefon: '0112 123 45 67' }), 'isletme_telefon');
+  assert.strictEqual(kl.dogrula({ isletme_telefon: '+90 532 123 45 67' }).werte.isletme_telefon, '+905321234567');
+  assert.strictEqual(kl.dogrula({ isletme_telefon: '444 12 34' }).werte.isletme_telefon, '4441234');
+});
+
 test('Kayıt: falsche VKN, Şirket mit TCKN, fehlende Adresse → 400 mit Feld', async () => {
   let r = await api('POST', '/auth/kurumsal-kayit', { body: { ...basis(), vkn: falscheVkn(vkn) } });
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.alan, 'vkn');

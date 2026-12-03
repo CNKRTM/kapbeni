@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 export interface AuthYapilandirma {
   turnstile: { aktif: boolean; mod: string; siteKey: string | null }
   google: { aktif: boolean }
+  apple?: { aktif: boolean }
 }
 
 let _cfg: Promise<AuthYapilandirma> | null = null
