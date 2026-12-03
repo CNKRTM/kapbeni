@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.59.1 — 2026-12-03
+
+Admin Entegrasyonlar: Kartenraster wieder breit (CSS-Kollision .ent-grid)
+
+- docs: Chronik v1.59.0 Google ile giriş
+
 ## 1.59.0 — 2026-12-03
 
 Google ile giriş fertig (Nonce-Cookie, Host-Redirect, offizielles G, Hinweise)
