@@ -2090,6 +2090,13 @@ Bis dahin: `/api/auth/yapilandirma` → `google.aktif=false`, `/google/*` → 40
   health/admin 200, yapilandirma, baslat 404, Bundle v1.59.0; im Browser Fehlerrückkehr → Fenster mit Meldung. Der echte
   Google-Ablauf ist **ungetestet**, bis Burak den OAuth-Client einträgt (dann mit einem Testkonto, nie users.id=1).
 
+### 2026-12-03 — Admin Entegrasyonlar: Karten wieder breit (v1.59.1)
+Burak (Screenshot): Karten so schmal, dass jedes Wort eine eigene Zeile hatte, Felder nicht bedienbar. Ursache: Die Klasse
+`.ent-grid` stand zweimal in `admin/public/index.html` — Kartenraster der Entegrasyonlar (`minmax(420px,1fr)`) und weiter unten
+das Info-Raster der Kundenakte-Zeitleiste (`minmax(170px,1fr)`, Rand, Polster je Kind). Die spätere Regel gewann.
+Das Zeitleisten-Raster heißt jetzt `.tl-ent-grid` (CSS + Markup in der Akte). Gemessen: bei 1040 px zwei Karten à 512 px.
+Regel: neue Admin-Klassen vor dem Anlegen per grep auf Dubletten prüfen.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
