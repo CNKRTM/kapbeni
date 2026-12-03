@@ -1970,6 +1970,10 @@ beide Kategorien bleiben aktiv, durchsuchbar und bebuchbar. Araç und Fabrika Sa
 
 ---
 
+### 2026-12-03 — www-Umleitung und weißes × (v1.57.1)
+- nginx `/etc/nginx/sites-available/kapbeni.com`: `www.kapbeni.com` → 301 `https://kapbeni.com$request_uri` (443 und 80). Grund: Cookie-Banner kam auf www erneut (eigener localStorage-Ursprung). Sicherung `/root/kapbeni.com.nginx.bak-20261203`. Nicht im Repo, beim Prod-Umzug übernehmen.
+- v1.57.1: `.kb-x` (roter Schließen-Knopf) mit weißem × statt schwarz, alle Varianten in `kb.css` (Burak).
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
