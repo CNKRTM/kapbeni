@@ -760,7 +760,7 @@ html{overflow-x:clip}
 /* ════════════════════════════════════════════════════════════════════════════
    Stufe E – UI-Feinschliff (02.12.2026)
    Gemeinsame Bausteine: Schatten-Token, KbSlider (.kb-sl), Scroll-Hinweis (.kb-sh),
-   einheitlicher Schließen-Knopf (.kb-x: roter Punkt, schwarzes ×).
+   einheitlicher Schließen-Knopf (.kb-x: roter Punkt, weißes × (Burak 03.12.2026)).
    ════════════════════════════════════════════════════════════════════════════ */
 :root{
   /* dezenter Schatten für kleine weiße Elemente (Chips, Knöpfe, Felder, innere Blöcke);
@@ -816,11 +816,11 @@ html{overflow-x:clip}
 @media(prefers-reduced-motion:reduce){.kb-sh-more{animation:none}}
 
 /* ── Schließen-Knopf: roter Punkt, schwarzes × (Burak: „alle x zeichen … roter punkt und schwarzes x“) ── */
-.kb-x{position:relative;width:34px;height:34px;border-radius:50%;background:var(--red);color:#000;display:grid;place-items:center;font-size:19px;font-weight:700;flex:none;line-height:1;transition:filter .15s,transform .15s;-webkit-tap-highlight-color:transparent}
+.kb-x{position:relative;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:19px;font-weight:700;flex:none;line-height:1;transition:filter .15s,transform .15s;-webkit-tap-highlight-color:transparent}
 .kb-x::after{content:"";position:absolute;inset:-5px;border-radius:50%}      /* Tippziel 44 px */
 .kb-x:hover{filter:brightness(.9)}.kb-x:active{transform:scale(.94)}
-.kb-x i,.kb-x svg{color:#000;stroke:#000}
-.kb-x .ti{-webkit-text-stroke:.6px #000}
+.kb-x i,.kb-x svg{color:#fff;stroke:#fff}
+.kb-x .ti{-webkit-text-stroke:.6px #fff}
 .kb-x-sm{width:24px;height:24px;font-size:14px}.kb-x-sm::after{inset:-10px}
 .kb-x-xs{width:20px;height:20px;font-size:12px}.kb-x-xs::after{inset:-8px}
 .kb-sheet .kb-x{right:14px;top:14px}
@@ -866,9 +866,9 @@ html{overflow-x:clip}
 .kb-hs-mobil{display:flex;gap:8px;flex-wrap:wrap}
 .kb-cats .kb-sl{padding-block:10px}.kb-cats .kb-sl-vp{padding-block:4px 6px;margin-block:-4px -6px}
 /* Schließen-× in bestehenden Bausteinen auf .kb-x angleichen (höhere Spezifität der Altregeln) */
-.kb-ivm .iv-ph .rm.kb-x{width:24px;height:24px;background:var(--red);color:#000;font-size:14px;right:6px;top:6px}
-.kb-achip .kb-x,.kb-achip .kb-x:hover{background:var(--red);color:#000;margin-left:2px}
-.kb-sugg .kb-sugg-son .kb-x{width:20px;height:20px;min-height:0;padding:0;background:var(--red);color:#000;justify-content:center;margin:0 10px 0 6px;border-radius:50%}
+.kb-ivm .iv-ph .rm.kb-x{width:24px;height:24px;background:var(--red);color:#fff;font-size:14px;right:6px;top:6px}
+.kb-achip .kb-x,.kb-achip .kb-x:hover{background:var(--red);color:#fff;margin-left:2px}
+.kb-sugg .kb-sugg-son .kb-x{width:20px;height:20px;min-height:0;padding:0;background:var(--red);color:#fff;justify-content:center;margin:0 10px 0 6px;border-radius:50%}
 .kb-rund.kb-rund-x{background:var(--red);color:#000;box-shadow:none}.kb-rund.kb-rund-x .ti{-webkit-text-stroke:.6px #000}
 .kb-fspan{display:block;font-size:11.5px;color:var(--mute);margin-top:6px}
 /* Stufe E: Seite hinter offenem Fenster/Sheet scrollt nicht mit (zentral über :has, statt je Fenster).
@@ -878,7 +878,7 @@ html:has([aria-modal="true"]){overflow:hidden}
 .kb-sheet,.kb-au [class*="overflow-y-auto"],.kb-fsheet{overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
 .kb-sh-sticky{position:sticky;height:0;z-index:4;pointer-events:none}
 .kb-sh-sticky .kb-sh-more{bottom:0;pointer-events:auto}
-.kb-ivm .kb-x{background:var(--red);color:#000}.kb-ivm .iv-ph .rm.kb-x{background:var(--red)}
+.kb-ivm .kb-x{background:var(--red);color:#fff}.kb-ivm .iv-ph .rm.kb-x{background:var(--red)}
 .kb-ivm .kb-sh-more{background:var(--red);color:#fff}
 
 /* ── Stufe G (09, 02.12.2026): Değerlendirmeler, Güven rozeti, Satıcı bilgileri, Güvenlik notları ── */

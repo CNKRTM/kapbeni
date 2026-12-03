@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.57.1 — 2026-12-03
+
+Schließen-Knopf: weißes × statt schwarz (Burak)
+
 ## 1.57.0 — 2026-12-03
 
 Kategorie-Etikett Yakında statt Yeni für Emlak und Kiralama (Admin-Schalter)
