@@ -5,7 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { api, tokenFuer, q, pool, BASIS } = require('./_hilfe');
+const { api, tokenFuer, q, pool, BASIS, adminApi, adminGiris, ADMIN_BASIS, TEST_ADMIN_EMAIL } = require('./_hilfe');
+let adminVorher;
 const { BELGE_DIR } = require('../src/routes/isletme');
 
 const MAIL = `isletme-${Date.now()}@test.kapbeni.com`;
@@ -22,6 +23,7 @@ test.after(async () => {
   await q('DELETE FROM musteri_olaylari WHERE user_id = ANY($1)', [[uid, bireyselId]]);
   await q('DELETE FROM users WHERE id = ANY($1) AND test_verisi', [[uid, bireyselId]]);
   fs.rmSync(path.join(BELGE_DIR, String(uid)), { recursive: true, force: true });
+  if (adminVorher === false) await q('UPDATE admin_users SET aktif=false WHERE email=$1 AND test_verisi', [TEST_ADMIN_EMAIL]);
   await pool.end();
 });
 const hoch = (tur, inhalt, name, typ) => { const f = new FormData(); f.append('dosya', new Blob([inhalt], { type: typ }), name); return api('POST', `/isletme/belge/${tur}`, { token: tok, form: f }); };
@@ -75,6 +77,20 @@ test('Belgen: PDF und Bild ok, falscher Inhalt 400, Ersetzen, Löschen, nicht ö
   const g = await api('GET', '/isletme', { token: tok });
   assert.ok(!g.body.eksik.includes('imza_sirkuleri') && !g.body.eksik.includes('ticaret_sicil'));
   assert.ok(g.body.belgeler.every((b) => !('dosya_url' in b)), 'Pfad geht nicht an den Browser');
+  // Admin: „Görüntüle“ über den Kurzzeit-Link (Route + Rechtezuordnung), manipuliertes Token → 403
+  const no = (await q('SELECT musteri_no FROM users WHERE id=$1', [uid])).rows[0].musteri_no;
+  // y_admin_rollen schaltet die Test-Admins am Ende ab → hier selbst einschalten, Zustand in after() zurück
+  adminVorher = (await q('SELECT aktif FROM admin_users WHERE email=$1 AND test_verisi', [TEST_ADMIN_EMAIL])).rows[0]?.aktif;
+  await q('UPDATE admin_users SET aktif=true WHERE email=$1 AND test_verisi', [TEST_ADMIN_EMAIL]);
+  const at = await adminGiris();
+  const ab = await adminApi('GET', `/musteriler/${no}/belgeler`, { token: at });
+  assert.strictEqual(ab.status, 200);
+  const imza = ab.body.belgeler.find((b) => b.tur === 'imza_sirkuleri');
+  assert.ok(imza?.dosya_link && imza.dosya_url === true, 'Link statt Pfad');
+  const dl = await fetch(`${ADMIN_BASIS}/${imza.dosya_link}`);
+  assert.strictEqual(dl.status, 200);
+  assert.match(Buffer.from(await dl.arrayBuffer()).toString('latin1'), /^%PDF-/);
+  assert.strictEqual((await fetch(`${ADMIN_BASIS}/${imza.dosya_link}x`)).status, 403);
   // öffentlich nicht erreichbar
   const pub = await fetch(BASIS.replace(/\/api$/, '') + '/uploads/belgeler/' + uid + '/');
   assert.notStrictEqual(pub.status, 200);

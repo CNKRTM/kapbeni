@@ -369,7 +369,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   }));
 
   // Belge-Datei öffnen: <a href> kann keinen Bearer senden → signiertes Token mit Sitzung (30 min).
-  app.get('/admin/api/belge/dosya/:id(\d+)', async (req, res) => {
+  app.get('/admin/api/belge/dosya/:id(\\d+)', async (req, res) => {
     try {
       const d = jwt.verify(String(req.query.t || ''), process.env.JWT_SECRET);
       if (d.k !== 'belge' || d.id !== req.params.id) return res.status(403).end();

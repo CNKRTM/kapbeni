@@ -36,7 +36,7 @@ const ROUTEN = [
   [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
   [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],
   [/^\/riskli-hesaplar(\/|$)/, 'mesajlar'],
-  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol)(\/|$)/, 'musteriler'],
+  [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol|belge)(\/|$)/, 'musteriler'],   // belge/dosya: Kurumsal-Belge (v1.63)
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],
   [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
   [/^\/degerlendirme(\/|$)/, 'degerlendirmeler'],

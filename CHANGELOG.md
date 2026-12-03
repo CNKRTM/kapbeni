@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.63.1 — 2026-12-03
+
+Admin: Belge-Link öffnet die Datei (Route traf wegen (\d+) im String keine Zahl), Rechtezuordnung /belge → Müşteriler; Test für den Admin-Link
+
 ## 1.63.0 — 2026-12-03
 
 Kurumsal: İşletme bilgilerini tamamla nach dem Login (İl/İlçe aus Liste, Straße, MERSİS, İmza sirküleri, Ticaret Sicil Gazetesi, Logo mit Zuschnitt/Zoom per Kamera oder Galerie); Belege außerhalb /uploads, im Admin per Kurzzeit-Link; Kurumsal-Abzeichen
