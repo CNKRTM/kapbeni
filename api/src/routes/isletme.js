@@ -121,8 +121,8 @@ router.post('/belge/:tur', authMiddleware, (req, res, next) => upload.single('do
     if (req.file.buffer.subarray(0, 5).toString('latin1') === '%PDF-') { daten = req.file.buffer; endung = 'pdf'; }
     else {
       try {
-        daten = await sharp(req.file.buffer).rotate().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
-        endung = 'jpg';
+        daten = await sharp(req.file.buffer).rotate().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).toBuffer();   // v1.64: WebP statt JPEG
+        endung = 'webp';
       } catch { return res.status(400).json({ hata: 'Yalnızca PDF, JPG, PNG veya WebP yüklenebilir.' }); }
     }
     const dir = path.join(BELGE_DIR, String(u.id));

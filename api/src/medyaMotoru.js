@@ -177,8 +177,10 @@ async function videoJob(job) {
       const n = path.basename(u);
       if (!n.startsWith(`${uuid}_`) || n === name || n === posterName) continue;
       weg(path.join(ILAN_DIR, n));
+      require('./lib/medyaDepo').sil(`ilanlar/${n}`, { yerel: false }).catch(() => {});   // v1.64: auch aus R2
     }
     weg(quelle);
+    require('./lib/medyaDepo').spiegle(`ilanlar/${name}`, `ilanlar/${posterName}`);
     try { await require('./lib/meiliSync').syncListing(uuid); } catch { /* Suche zieht nachts nach */ }
     const groesse = fs.statSync(zielVideo).size + posterBuf.length;
     return { hedef: `/uploads/ilanlar/${name}`, boyut: groesse,
@@ -207,6 +209,7 @@ async function bildSmJob(job) {
   if (!fs.existsSync(quelle)) throw new KundenFehler('Quelldatei fehlt', 'Görsel bulunamadı.');
   const sm = await bild.kleinAusGross(fs.readFileSync(quelle), await medyaAyar.bildAyar());
   fs.writeFileSync(path.join(ILAN_DIR, path.basename(klein)), sm);
+  require('./lib/medyaDepo').spiegle(`ilanlar/${path.basename(klein)}`);
   return { hedef: klein, boyut: sm.length };
 }
 

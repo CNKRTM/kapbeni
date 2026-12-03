@@ -33,7 +33,7 @@ interface ApiSlide {
 }
 
 const HERO_FOTO: Record<string, string> = Object.fromEntries(
-  ['araba', 'emlak', 'diger-araclar', 'elektronik', 'ev-yasam', 'spor-outdoor'].map((s) => [s, `/hero/${s}.jpg`]),
+  ['araba', 'emlak', 'diger-araclar', 'elektronik', 'ev-yasam', 'spor-outdoor'].map((s) => [s, `/hero/${s}.webp`]),
 )
 // Begriffe, die nicht auf die Startseite gehören (Burak 02.12.2026). Gleiche Liste wie
 // api/src/lib/yasakliIfadeler.js — bei Änderungen beide Stellen anpassen.

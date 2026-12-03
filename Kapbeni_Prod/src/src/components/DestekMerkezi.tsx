@@ -489,7 +489,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
       >
         {/* Seitenleiste mit Foto (nur Desktop) */}
         <div
-          style={{ width: 250, backgroundImage: 'url(/kacheln/destek.png)', backgroundSize: 'cover', backgroundPosition: 'center' }}
+          style={{ width: 250, backgroundImage: 'url(/kacheln/destek.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}
           className="hidden md:flex flex-col flex-none relative"
         >
           <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(15,17,23,.55) 0%, rgba(15,17,23,.2) 50%, rgba(15,17,23,.75) 100%)' }} />

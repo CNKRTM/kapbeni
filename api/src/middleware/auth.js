@@ -13,6 +13,9 @@ const authMiddleware = async (req, res, next) => {
     // E2E 1: token_version prüfen (Şifre yenile/değiştir, Tüm cihazlardan çık beenden alte Sitzungen)
     if ((decoded.tv || 0) !== (rows[0].token_version || 0)) return res.status(401).json({ hata: 'Oturum sona erdi. Lütfen yeniden giriş yapın.' });
     req.user = rows[0];
+    // v1.64: letzte Aktivität für die 3-Monats-Regel (lib/hesapSilme inaktifMedyaSil), höchstens stündlich
+    if (!rows[0].son_giris_at || Date.now() - new Date(rows[0].son_giris_at).getTime() > 36e5)
+      query('UPDATE users SET son_giris_at=NOW() WHERE id=$1', [rows[0].id]).catch(() => {});
     next();
   } catch(e) { res.status(401).json({ hata: 'Geçersiz token' }); }
 };

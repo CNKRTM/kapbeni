@@ -129,6 +129,20 @@ plan('hesap_silme', '30 3 * * *', async () => {
   }
 });
 
+// v1.64: R2 abgleichen (fehlende Uploads nachholen, offene Löschungen wiederholen) — stündlich.
+plan('medya_r2', '17 * * * *', async () => {
+  try { const r = await require('./medyaDepo').esitle(); if (r.aktif) console.log(`[CRON] R2: ${r.yuklendi} hochgeladen, ${r.silindi} gelöscht, ${r.hata} Fehler`); }
+  catch (err) { console.error('[CRON] R2 hatası:', err.message); }
+});
+
+// v1.64: Bilder von Konten, die sich über 3 Monate nicht angemeldet haben (Burak 03.12.2026):
+// Fotos und Videos ihrer BEENDETEN İlanlar löschen (lokal + R2). Laufende İlanlar und das
+// Profilbild bleiben; İlanlar mit Şikayet/İşlem behalten ihre Bilder als Beleg.
+plan('inaktif_medya', '45 3 * * *', async () => {
+  try { const r = await require('./hesapSilme').inaktifMedyaSil(); console.log(`[CRON] Inaktiv-Medien: ${r.ilanlar} İlanlar, ${r.dosyalar} Dateien gelöscht`); }
+  catch (err) { console.error('[CRON] Inaktiv-Medien hatası:', err.message); }
+});
+
 // Täglich 04:00: Aufbewahrungsfristen (5651 / Auftragssammlung A, G) — Ereignisprotokoll
 // musteri_olaylari (lib/olay.js) und ilan_arsiv samt Dateien (lib/ilanArsiv.js) nach 2 Jahren loeschen.
 plan('saklama_sureleri', '0 4 * * *', async () => {

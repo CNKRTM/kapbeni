@@ -87,7 +87,7 @@ export default function Navbar({
         <div className="kb-wrap">
           <div className="inner">
             <button type="button" className="kb-logo" onClick={() => navigate('home')} aria-label="Kap Beni ana sayfa">
-              <img src="/logo-navbar.png" alt="Kap Beni" />
+              <img src="/logo-navbar.webp" alt="Kap Beni" />
             </button>
 
             <CanliArama

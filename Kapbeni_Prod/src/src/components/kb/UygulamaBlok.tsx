@@ -17,7 +17,7 @@ const SCHRITTE: [string, string, string][] = [
   ['ti-tag', 'Fiyatı yaz', 'Sabit fiyat veya pazarlık payı var'],
   ['ti-rocket', 'Yayınla', 'İlanın hemen yayında, mesajlar ve teklifler gelir'],
 ]
-const FOTO = '/uygulama/sneaker.jpg'
+const FOTO = '/uygulama/sneaker.webp'
 const PREIS = '1650'
 
 export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {

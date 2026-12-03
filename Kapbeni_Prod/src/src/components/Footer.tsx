@@ -47,7 +47,7 @@ export default function Footer() {
         <div className="kb-wrap">
           <div className="cols">
             <div className="brand">
-              <img src="/logo-navbar.png" alt="Kap Beni" />
+              <img src="/logo-navbar.webp" alt="Kap Beni" />
               <p>Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.</p>
               {/* Betreiber: Compendus */}
               <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1.5" title={SIRKET.unvan}>

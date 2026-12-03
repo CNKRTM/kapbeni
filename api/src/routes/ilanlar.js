@@ -19,6 +19,7 @@ const olay = require('../lib/olay');
 // Einstellungen (Groessen/Qualitaet) und Job-Protokoll der Medien-Engine
 const medyaAyar = require('../lib/medyaAyar');
 const medyaIs = require('../lib/medyaIs');
+const medyaDepo = require('../lib/medyaDepo');
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 
 // Bilder und Video kommen im selben Formular, brauchen aber verschiedene
@@ -172,6 +173,7 @@ async function dateienEntfernen(urls, uuid) {
     if (path.dirname(ziel) !== dir) continue;
     try { if (fs.existsSync(ziel)) { fs.unlinkSync(ziel); weg++; } } catch { /* schon weg */ }
   }
+  await medyaDepo.sil(alle.map((u) => `ilanlar/${path.basename(u)}`), { yerel: false });   // v1.64: auch aus R2
   return weg;
 }
 
@@ -534,6 +536,7 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     const ilan = rows[0];
     const uploadDir = `${process.env.UPLOAD_DIR}/ilanlar`;
     for (const [name, daten] of dateien) fs.writeFileSync(`${uploadDir}/${name}`, daten);
+    medyaDepo.spiegle(dateien.map(([name]) => `ilanlar/${name}`));   // v1.64: R2 im Hintergrund
     await medyaAyar.bildProtokoll(req.user.id, ilan, bilder).catch(() => {});
     // Rohvideo erst nach dem COMMIT ins Engine-Verzeichnis (has_video setzt
     // die Engine, sobald das umgerechnete Video da ist).
@@ -758,6 +761,7 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     for (const f of fertige.values()) {
       fs.writeFileSync(`${uploadDir}/${f.fname}`, f.daten);
       fs.writeFileSync(`${uploadDir}/${f.fnameSm}`, f.datenSm);
+      medyaDepo.spiegle(`ilanlar/${f.fname}`, `ilanlar/${f.fnameSm}`);
     }
     if (fertige.size) await medyaAyar.bildProtokoll(req.user.id, ilan, [...fertige.values()].map(f => f.v)).catch(() => {});
     if (videoJob) await medyaIs.nachCommit(videoJob);

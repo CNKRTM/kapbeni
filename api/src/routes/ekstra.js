@@ -47,6 +47,15 @@ router.get('/anlasma-notu/:konusmaId', authMiddleware, async (req, res) => {
 const hesapSilme = require('../lib/hesapSilme');
 async function hesapSilRoute(req, res) {
   try {
+    // v1.64 „Hemen sil“: sofort anonymisieren + Bilder löschen (lokal + R2); Bestätigung „SİL“ nötig.
+    if (req.body?.hemen === true) {
+      if (String(req.body.onay || '').trim().toLocaleUpperCase('tr-TR') !== 'SİL')
+        return res.status(400).json({ hata: 'Onaylamak için SİL yazın.', alan: 'onay' });
+      require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'hesap_silme_hemen', hedefTip: 'user', hedefId: req.user.id });
+      await hesapSilme.silmeTalebi(req.user.id, { ip: req.ip, hemen: true });
+      return res.json({ ok: true, silindi: true,
+        mesaj: 'Hesabınız silindi. Kişisel bilgileriniz anonimleştirildi, görselleriniz silindi. Yasal saklama süresi olan kayıtlar süre sonunda imha edilir.' });
+    }
     const { silinecek_tarih } = await hesapSilme.silmeTalebi(req.user.id, { ip: req.ip });
     require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'hesap_silme_talebi', hedefTip: 'user', hedefId: req.user.id, detay: { silinecek_tarih } });
     res.json({ ok: true, silinecek_tarih,

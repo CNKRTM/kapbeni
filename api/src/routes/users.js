@@ -17,6 +17,7 @@ router.post('/avatar', authMiddleware, upload.single('avatar'), async (req,res)=
     catch { return res.status(400).json({ hata:'Görsel okunamadı. JPG, PNG veya WebP seçin.' }); }
     const t=(await query('SELECT EXTRACT(EPOCH FROM NOW())::bigint as t')).rows[0].t;
     const url=`/uploads/avatars/${fname}?v=${t}`;
+    require('../lib/medyaDepo').spiegle(`avatars/${fname}`);   // v1.64: R2 (überschreibt, URL wechselt über ?v)
     await query('UPDATE users SET avatar_url=$1 WHERE id=$2',[url, req.user.id]);
     await auditLog('user.avatar','api',{ userId:req.user.id });
     res.json({ ok:true, avatar_url:url });

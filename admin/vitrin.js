@@ -70,12 +70,14 @@ module.exports = function vitrinKur(app, { db, adminAuth, Y, hataYanit }) {
     const ad = `slider_${id}_${Date.now()}`;
     fs.writeFileSync(path.join(ORDNER, ad + '.webp'), lg);
     fs.writeFileSync(path.join(ORDNER, ad + '_sm.webp'), sm);
+    require('../api/src/lib/medyaDepo').spiegle(`slider/${ad}.webp`, `slider/${ad}_sm.webp`);   // v1.64
     return `/uploads/slider/${ad}.webp`;
   }
   function bildLoeschen(url) {
     const m = String(url || '').match(/^\/uploads\/slider\/(slider_\d+_\d+)\.webp$/);
     if (!m) return;   // nur eigene Dateien, keine fremden Pfade
     for (const f of [m[1] + '.webp', m[1] + '_sm.webp']) fs.rmSync(path.join(ORDNER, f), { force: true });
+    require('../api/src/lib/medyaDepo').sil([`slider/${m[1]}.webp`, `slider/${m[1]}_sm.webp`], { yerel: false }).catch(() => {});
   }
 
   app.get('/admin/api/vitrin', adminAuth, async (req, res) => {

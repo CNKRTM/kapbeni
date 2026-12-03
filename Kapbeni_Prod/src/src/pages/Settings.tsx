@@ -108,6 +108,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const [engeller, setEngeller] = useState<{ id: string; ad: string; created_at: string }[] | null>(null)
   const [silmeSonuc, setSilmeSonuc] = useState('')
   const [silmeLaeuft, setSilmeLaeuft] = useState(false)
+  // v1.64: „Hemen sil“ (KVKK) statt 30 Tage Frist; Bestätigung durch Eintippen von SİL
+  const [silmeHemen, setSilmeHemen] = useState(false)
+  const [silmeOnay, setSilmeOnay] = useState('')
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
   const [editAddress, setEditAddress] = useState<any>(null)
@@ -282,7 +285,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const handleDeleteAccount = async () => {
     setSilmeHata(''); setSilmeLaeuft(true)
     try {
-      const d = await ve.del<{ mesaj?: string }>('/hesap/sil')
+      const d = await ve.del<{ mesaj?: string }>('/hesap/sil', silmeHemen ? { hemen: true, onay: silmeOnay } : undefined)
       setSilmeSonuc(d?.mesaj || 'Hesap silme talebiniz alındı.')
     } catch (err: any) {
       setSilmeHata(err?.message === 'Unauthorized' ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.' : (err?.message || 'Hesap silme talebi gönderilemedi.'))
@@ -880,9 +883,26 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 <p className="text-sm text-gray-600 mb-2">
                   Onayladığınızda aktif ilanlarınız hemen yayından kaldırılır ve oturumunuz kapanır. <strong>30 gün</strong> içinde tekrar giriş yaparsanız talep iptal edilir ve ilanlarınız geri gelir.
                 </p>
-                <p className="text-sm text-gray-600 mb-5">
+                <p className="text-sm text-gray-600 mb-4">
                   30 gün sonunda adınız, e-posta adresiniz, telefonunuz ve kimlik bilgileriniz anonimleştirilir, ilanlarınız kalıcı olarak kapatılır. Yasal saklama süresi olan ödeme ve fatura kayıtları süre sonuna kadar saklanır.
                 </p>
+                <div className="space-y-2 mb-4" role="radiogroup" aria-label="Silme şekli">
+                  <label className={`flex gap-3 items-start rounded-xl border p-3 cursor-pointer ${!silmeHemen ? 'border-primary bg-primary/5' : 'border-gray-200'}`}>
+                    <input type="radio" name="silme-sekli" className="mt-1" checked={!silmeHemen} onChange={() => setSilmeHemen(false)} />
+                    <span className="text-sm"><b className="block text-gray-900">30 gün sonra sil</b><span className="text-gray-600">Fikrinizi değiştirirseniz giriş yaparak iptal edebilirsiniz.</span></span>
+                  </label>
+                  <label className={`flex gap-3 items-start rounded-xl border p-3 cursor-pointer ${silmeHemen ? 'border-red-500 bg-red-50' : 'border-gray-200'}`}>
+                    <input type="radio" name="silme-sekli" className="mt-1" checked={silmeHemen} onChange={() => setSilmeHemen(true)} />
+                    <span className="text-sm"><b className="block text-gray-900">Hemen sil</b><span className="text-gray-600">Bilgileriniz şimdi anonimleştirilir, ilan görselleriniz ve profil fotoğrafınız hemen silinir. Geri alınamaz.</span></span>
+                  </label>
+                </div>
+                {silmeHemen && (
+                  <label className="block text-sm text-gray-700 mb-4">
+                    Onaylamak için <b>SİL</b> yazın
+                    <input value={silmeOnay} onChange={(e) => setSilmeOnay(e.target.value)} autoComplete="off"
+                      className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-red-500 focus:outline-none" />
+                  </label>
+                )}
                 {silmeHata && (
                   <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-600 mb-4">{silmeHata}</div>
                 )}
@@ -890,8 +910,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   <button onClick={() => setShowDeleteDialog(false)} disabled={silmeLaeuft} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full py-2.5 text-sm font-bold disabled:opacity-50">
                     Vazgeç
                   </button>
-                  <button onClick={handleDeleteAccount} disabled={silmeLaeuft} className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-full py-2.5 text-sm font-bold active:scale-95 transition-all disabled:opacity-50">
-                    {silmeLaeuft ? 'İşleniyor…' : 'Hesabı Sil'}
+                  <button onClick={handleDeleteAccount} disabled={silmeLaeuft || (silmeHemen && silmeOnay.trim().toLocaleUpperCase('tr-TR') !== 'SİL')} className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-full py-2.5 text-sm font-bold active:scale-95 transition-all disabled:opacity-50">
+                    {silmeLaeuft ? 'İşleniyor…' : (silmeHemen ? 'Hemen Sil' : 'Hesabı Sil')}
                   </button>
                 </div>
               </>

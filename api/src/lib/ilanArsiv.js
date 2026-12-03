@@ -108,6 +108,8 @@ function dateienUebertragen(dateien, { kopieren = false } = {}) {
         catch { fs.copyFileSync(quelle, ziel); fs.unlinkSync(quelle); }   // anderes Dateisystem
       }
       n++;
+      // v1.64: verschoben = nicht mehr öffentlich → auch aus R2 (Archiv geht nie nach R2)
+      if (!kopieren) require('./medyaDepo').sil(`ilanlar/${path.basename(quelle)}`, { yerel: false }).catch(() => {});
     } catch (e) { console.error('[arsiv] Datei', path.basename(quelle), e.message); }
   }
   return n;
@@ -173,19 +175,32 @@ async function ilanKopieArsivle(ilanId, { grund, grundDetay = null, kaynak = 'ad
 
 /** Kontoschliessung: alle Inserate des Kontos archivieren, Dateien verschieben,
  *  Fotozeilen entfernen (die Inseratszeilen bleiben fuer Belege bestehen). */
-async function kontoArsivle(userId) {
+async function kontoArsivle(userId, { sadeceDelil = false, kaynak = 'cron' } = {}) {
   const { rows } = await query('SELECT id FROM ilanlar WHERE user_id=$1', [userId]);
-  let n = 0;
+  let n = 0, silinen = 0;
   for (const { id } of rows) {
     const snap = await snapshotLesen({ query }, id);
     if (!snap) continue;
-    const arsiv = await snapshotYaz({ query }, snap, { grund: 'hesap_kapatildi', kaynak: 'cron' });
+    const arsiv = await snapshotYaz({ query }, snap, { grund: 'hesap_kapatildi', kaynak });
     await query('DELETE FROM ilan_fotograflar WHERE ilan_id=$1', [id]);
     await query('UPDATE ilanlar SET video_url=NULL, has_video=false, video_poster_url=NULL, video_durum=NULL, video_is_id=NULL WHERE id=$1', [id]);
-    dateienUebertragen(arsiv.dateien, { kopieren: false });
+    if (sadeceDelil && !(await delilVar(id))) {
+      // v1.64 „Hemen sil“: ohne Şikayet/İşlem/Ödeme kein Grund zur Aufbewahrung (KVKK m.7) →
+      // Dateien lokal + R2 löschen, im Snapshot bleibt nur der Text (6563: Kayıt 10 Jahre).
+      silinen += await require('./medyaDepo').sil(arsiv.dateien.map(([q]) => `ilanlar/${path.basename(q)}`));
+      await query(`UPDATE ilan_arsiv SET bilder='[]'::jsonb, video=NULL WHERE id=$1`, [arsiv.id]);
+    } else dateienUebertragen(arsiv.dateien, { kopieren: false });
     n++;
   }
-  return n;
+  return sadeceDelil ? { arsivlenen: n, silinen_dosya: silinen } : n;
+}
+
+/** Gibt es zu einem İlan einen Vorgang, der die Bilder als Beleg braucht? (Şikayet, İşlem, Ödeme) */
+async function delilVar(ilanId) {
+  const { rows } = await query(`SELECT EXISTS(SELECT 1 FROM ilan_sikayetler WHERE ilan_id=$1)
+      OR EXISTS(SELECT 1 FROM islemler WHERE ilan_id=$1) OR EXISTS(SELECT 1 FROM odemeler WHERE ilan_id=$1)
+      OR EXISTS(SELECT 1 FROM payments WHERE ilan_id=$1) AS var`, [ilanId]);
+  return !!rows[0]?.var;
 }
 
 /** Absoluter Pfad einer Archivdatei (fuer die Admin-Route) oder null. */
@@ -214,5 +229,5 @@ async function eskileriSil() {
   return rows.length;
 }
 
-module.exports = { ilanSilVeArsivle, ilanKopieArsivle, kontoArsivle, snapshotLesen, snapshotYaz, dateienUebertragen,
+module.exports = { ilanSilVeArsivle, ilanKopieArsivle, kontoArsivle, delilVar, snapshotLesen, snapshotYaz, dateienUebertragen,
   arsivPfad, dosyaYolu, eskileriSil, SAKLAMA_GUN, ARSIV };

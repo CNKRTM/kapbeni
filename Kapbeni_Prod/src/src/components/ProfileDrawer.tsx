@@ -48,7 +48,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
     if (e.target) e.target.value = ''
     if (!file || !file.type.startsWith('image/')) return
     setUploading(true); setFotoHata(null)
-    try { await profileApi.uploadAvatar(file); await refreshUser() }
+    try { await profileApi.uploadAvatar(await (await import('../lib/bildVerkleinern')).bildVerkleinern(file, { kante: 1200 })); await refreshUser() }
     catch { setFotoHata('Fotoğraf yüklenemedi. Lütfen tekrar deneyin.') }
     finally { setUploading(false) }
   }

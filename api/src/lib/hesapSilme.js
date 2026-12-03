@@ -34,8 +34,9 @@ function mailVersenden(u, betreff, text) {
   sendMail({ to: u.email, subject: betreff, text }).catch(() => {});
 }
 
-/** Antrag stellen. Liefert { silinecek_tarih }. */
-async function silmeTalebi(userId, { ip, kaynak = 'api' } = {}) {
+/** Antrag stellen. Liefert { silinecek_tarih }. hemen=true (v1.64): ohne 30-Tage-Frist sofort
+ *  anonymisieren und alle Bilder ohne Belegzweck löschen (lokal + R2). */
+async function silmeTalebi(userId, { ip, kaynak = 'api', hemen = false } = {}) {
   const sonuc = await mitTransaktion(async (c) => {
     const { rows } = await c.query('SELECT id, email, ad, durum, test_verisi FROM users WHERE id=$1 FOR UPDATE', [userId]);
     const u = rows[0];
@@ -54,6 +55,13 @@ async function silmeTalebi(userId, { ip, kaynak = 'api' } = {}) {
   const silinecek = new Date(new Date(sonuc.istek).getTime() + FRIST_TAGE * 864e5);
   await auditLog('hesap.silme_talebi', kaynak, { userId, ip, hedefTip: 'user', hedefId: userId,
     detay: { silinecek_tarih: silinecek.toISOString(), pasif_ilanlar: sonuc.ilanlar.length } });
+  if (hemen) {
+    await anonimlestir(userId, { kaynak, hemen: true });
+    mailVersenden(sonuc.u, 'Hesabınız silindi — KapBeni',
+      `Merhaba ${sonuc.u.ad || ''},\n\nHesabınız talebiniz üzerine hemen silindi. Kişisel bilgileriniz anonimleştirildi, ilan görselleriniz ve profil fotoğrafınız silindi.\n` +
+      `Yasal saklama süresi olan kayıtlar (ödeme, fatura, işlem kayıtları) süre sonuna kadar saklanır ve ardından imha edilir.\n\nKapBeni Ekibi`);
+    return { silindi: true };
+  }
   mailVersenden(sonuc.u, 'Hesap silme talebiniz alındı — KapBeni',
     `Merhaba ${sonuc.u.ad || ''},\n\nHesap silme talebiniz alındı. Hesabınız ${silinecek.toLocaleDateString('tr-TR')} tarihinde kalıcı olarak anonimleştirilecek.\n` +
     `Bu tarihe kadar giriş yaparsanız talebiniz otomatik olarak iptal edilir.\n\nKapBeni Ekibi`);
@@ -79,9 +87,9 @@ async function silmeIptal(userId, { ip, kaynak = 'api' } = {}) {
 }
 
 /** Ein Konto anonymisieren (vom Cron nach Fristablauf). */
-async function anonimlestir(userId, { kaynak = 'cron' } = {}) {
+async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
   const sonuc = await mitTransaktion(async (c) => {
-    const { rows } = await c.query("SELECT id, durum FROM users WHERE id=$1 FOR UPDATE", [userId]);
+    const { rows } = await c.query("SELECT id, durum, avatar_url FROM users WHERE id=$1 FOR UPDATE", [userId]);
     if (!rows[0] || rows[0].durum !== 'silme_bekliyor') return null;
     await c.query(
       `UPDATE users SET
@@ -98,15 +106,17 @@ async function anonimlestir(userId, { kaynak = 'cron' } = {}) {
     const { rows: ilan } = await c.query(
       `UPDATE ilanlar SET ilan_durum='pasif', silme_oncesi_durum=NULL, yayin_durum='kaldirildi' WHERE user_id=$1 RETURNING uuid`, [userId]);
     await c.query('DELETE FROM adresler WHERE kullanici_id=$1', [userId]);
-    return { ilanlar: ilan.map(r => r.uuid) };
+    return { ilanlar: ilan.map(r => r.uuid), avatar: rows[0].avatar_url };
   });
   if (!sonuc) return false;
+  // v1.64: Profilbild-Datei lag vorher nach der Anonymisierung weiter herum → lokal + R2 löschen
+  try { await require('./medyaDepo').sil(sonuc.avatar); } catch (e) { console.error('[hesapSilme] Avatar:', e.message); }
   try { const { deleteListing } = require('./meiliSync'); for (const uuid of sonuc.ilanlar) await deleteListing(uuid); } catch {}
   // Auftragssammlung G: Bilder der beendeten Inserate ins Archiv (Snapshot je Inserat).
   let arsiv = 0;
-  try { arsiv = await require('./ilanArsiv').kontoArsivle(userId); } catch (e) { console.error('[hesapSilme] Archiv:', e.message); }
+  try { arsiv = await require('./ilanArsiv').kontoArsivle(userId, hemen ? { sadeceDelil: true, kaynak } : {}); } catch (e) { console.error('[hesapSilme] Archiv:', e.message); }
   await auditLog('hesap.anonimlestirildi', kaynak, { userId, hedefTip: 'user', hedefId: userId,
-    detay: { beendete_ilanlar: sonuc.ilanlar.length, arsivlenen: arsiv } });
+    detay: { beendete_ilanlar: sonuc.ilanlar.length, arsivlenen: arsiv, hemen } });
   return true;
 }
 
@@ -126,4 +136,32 @@ async function fristAbgelaufenLauf({ nurIds = null } = {}) {
   return { gefunden: rows.length, anonimlestirildi: n };
 }
 
-module.exports = { FRIST_TAGE, silmeTalebi, silmeIptal, anonimlestir, fristAbgelaufenLauf };
+const INAKTIF_GUN = 90;
+/** v1.64 (Burak 03.12.2026): Konten ohne Anmeldung seit über 3 Monaten → Fotos/Videos ihrer
+ *  BEENDETEN İlanlar löschen (lokal + R2). Laufende İlanlar, Profilbild und Belegfälle bleiben. */
+async function inaktifMedyaSil({ nurIds = null } = {}) {
+  const { rows } = await pool.query(
+    `SELECT i.id, i.uuid, i.video_url, i.video_poster_url FROM ilanlar i JOIN users u ON u.id=i.user_id
+      WHERE u.durum='aktif' AND COALESCE(u.son_giris_at, u.created_at) < NOW() - ($1 || ' days')::interval
+        AND i.ilan_durum NOT IN ('aktif','moderasyonda')
+        AND (EXISTS(SELECT 1 FROM ilan_fotograflar f WHERE f.ilan_id=i.id) OR i.video_url IS NOT NULL)
+        AND ($2::int[] IS NULL OR u.id = ANY($2::int[]))`, [String(INAKTIF_GUN), nurIds]);
+  const { delilVar } = require('./ilanArsiv'); const bild = require('./bild'); const path = require('path');
+  let ilanlar = 0, dosyalar = 0;
+  for (const i of rows) {
+    if (await delilVar(i.id)) continue;
+    const { rows: f } = await pool.query('DELETE FROM ilan_fotograflar WHERE ilan_id=$1 RETURNING url', [i.id]);
+    await pool.query('UPDATE ilanlar SET video_url=NULL, has_video=false, video_poster_url=NULL, video_durum=NULL, video_is_id=NULL WHERE id=$1', [i.id]);
+    const urls = [];
+    for (const u of [...f.map((x) => x.url), i.video_url, i.video_poster_url]) {
+      if (!u || !path.basename(u).startsWith(`${i.uuid}_`)) continue;   // nur eigene Dateien
+      urls.push(u); const k = bild.kleinUrl(u); if (k && k !== u) urls.push(k);
+    }
+    dosyalar += await require('./medyaDepo').sil(urls);
+    ilanlar++;
+  }
+  if (ilanlar) await auditLog('medya.inaktif_silindi', 'cron', { detay: { ilanlar, dosyalar, gun: INAKTIF_GUN } });
+  return { ilanlar, dosyalar };
+}
+
+module.exports = { FRIST_TAGE, INAKTIF_GUN, silmeTalebi, silmeIptal, anonimlestir, fristAbgelaufenLauf, inaktifMedyaSil };

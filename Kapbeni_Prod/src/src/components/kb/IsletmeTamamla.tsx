@@ -16,6 +16,7 @@ import { useGeriKapat } from '../../lib/geriTusu'
 import { useIller, useIlceler, tuerkischGleich } from '../../data/iller'
 import { KbMehrHinweis } from './KbScrollHint'
 import GorselKirp from './GorselKirp'
+import { bildVerkleinern } from '../../lib/bildVerkleinern'
 
 interface Belge { id: number; tur: string; etiket: string; dosya_adi: string | null; durum: string; red_sebebi: string | null; created_at: string }
 interface Daten {
@@ -69,6 +70,8 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
   const belgeYukle = async (tur: string, f: File | undefined) => {
     if (!f || !d) return
     setHata(''); setBilgi('')
+    // v1.64: Fotos von Belgen vorher verkleinern (lesbar bleiben: 2400 px wie auf dem Server)
+    if (f.type.startsWith('image/')) f = await bildVerkleinern(f, { kante: 2400, qualitaet: 0.88 })
     if (f.size > d.max_mb * 1024 * 1024) { setHata(`Dosya en fazla ${d.max_mb} MB olabilir.`); return }
     const form = new FormData(); form.append('dosya', f, f.name)
     setLaedt(tur)

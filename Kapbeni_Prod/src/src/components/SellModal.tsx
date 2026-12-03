@@ -17,12 +17,15 @@ import { useGeriKapat } from '../lib/geriTusu'
 import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import KatIcon, { KatEtiket } from './kb/KatIcon'
+import { bilderVerkleinern } from '../lib/bildVerkleinern'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
 // Absenden in eine Fehlermeldung statt beim Auswaehlen.
 const FOTO_MAX = 8
 const FOTO_BYTE = 10 * 1024 * 1024
+// v1.64: Original darf größer sein, es wird vor dem Hochladen im Browser verkleinert (lib/bildVerkleinern)
+const FOTO_ROH_BYTE = 40 * 1024 * 1024
 // Cloudflare Free laesst hoechstens 100 MB je Anfrage durch (seit Umzug 03.12.2026).
 // Fotos und Video gehen in EINER Anfrage, deshalb zusaetzlich eine Gesamtgrenze.
 const VIDEO_BYTE = 90 * 1024 * 1024
@@ -400,9 +403,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Medien ──
   const quelle = (b: Bild) => (b.art === 'bestand' ? b.url : b.vorschau)
-  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const gewaehlt = Array.from(e.target.files || [])
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const roh = Array.from(e.target.files || [])
     if (e.target) e.target.value = ''
+    const gewaehlt = await bilderVerkleinern(roh.filter((f) => f.size <= FOTO_ROH_BYTE).slice(0, Math.max(0, FOTO_MAX - bilder.length) + 2))
+      .then((v) => [...v, ...roh.filter((f) => f.size > FOTO_ROH_BYTE)])
     const brauchbar = gewaehlt.filter((f) => f.type.startsWith('image/') && f.size <= FOTO_BYTE)
     const uebersprungen = gewaehlt.length - brauchbar.length
     const platz = Math.max(0, FOTO_MAX - bilder.length)

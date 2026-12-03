@@ -20,7 +20,11 @@ app.use(morgan('combined'));
 // Archiv beendeter Inserate (Auftragssammlung G) ist NIE oeffentlich — der Admin
 // liest es ueber /admin/api/arsiv/dosya/… (authentifiziert). Muss vor dem Static stehen.
 app.use(['/uploads/archiv', '/uploads/kyc_temp', '/uploads/belgeler'], (req, res) => res.status(404).json({ hata: 'Bulunamadı' }));
-app.use('/uploads', express.static('/var/www/kapbeni/uploads'));
+// v1.64: Dateinamen sind eindeutig (uuid/Zeitstempel, Avatar mit ?v) → Browser 1 Jahr,
+// Cloudflare-Rand 1 Tag (gelöschte Bilder verschwinden spätestens nach 24 h). Fehlt eine
+// Datei lokal, liefert medyaDepo sie aus R2 (wenn im Admin eingerichtet).
+const medyaDepo = require('./lib/medyaDepo');
+app.use('/uploads', express.static('/var/www/kapbeni/uploads', { setHeaders: (res) => res.set('Cache-Control', medyaDepo.CACHE) }), medyaDepo.r2Yedek());
 
 // Rate limiting
 //

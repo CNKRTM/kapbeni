@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.64.0 — 2026-12-03
+
+Bilder: WebP ueberall, Verkleinern im Browser, Cache 1 Jahr/Rand 1 Tag, R2-Speicher (inaktiv bis Schluessel), KVKK Hemen sil, 3-Monats-Regel
+
+- docs: Chronik Google- und Apple-Login live
+- docs: Chronik Sitzung 14–16 (Google-Client, Apple Developer, v1.60.0–v1.63.1)
+
 ## 1.63.1 — 2026-12-03
 
 Admin: Belge-Link öffnet die Datei (Route traf wegen (\d+) im String keine Zahl), Rechtezuordnung /belge → Müşteriler; Test für den Admin-Link

@@ -101,14 +101,16 @@ const SAGLAYICILAR = [
       { key: 'password', label: 'Şifre', secret: true, zorunlu: true },
       { key: 'msgheader', label: 'Mesaj Başlığı', zorunlu: true, placeholder: 'KAPBENI' },
     ] },
-  { key: 'r2', ad: 'Cloudflare R2', aciklama: 'Bulut depolama (hazırlanıyor, şu an yerel disk)', kategori: 'depolama', ikon: '☁️', hazirlik: true,
+  // v1.64: aktiv (lib/medyaDepo.js). Öffentliche Medien gehen zusätzlich nach R2, Löschen löscht auch dort.
+  { key: 'r2', ad: 'Cloudflare R2', aciklama: 'Görseller ve videolar R2’ye de yüklenir; silinen dosya R2’den de silinir', kategori: 'depolama', ikon: '☁️',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
       { key: 'accountId', label: 'Account ID', zorunlu: true, env: 'R2_ACCOUNT_ID' },
       { key: 'accessKeyId', label: 'Access Key ID', secret: true, zorunlu: true, env: 'R2_ACCESS_KEY_ID' },
       { key: 'secretAccessKey', label: 'Secret Access Key', secret: true, zorunlu: true, env: 'R2_SECRET_ACCESS_KEY' },
       { key: 'bucket', label: 'Bucket', zorunlu: true, env: 'R2_BUCKET' },
-      { key: 'publicUrl', label: 'Public URL', env: 'R2_PUBLIC_URL' },
+      { key: 'publicUrl', label: 'Public URL (opsiyonel)', env: 'R2_PUBLIC_URL' },
+      { key: 'endpoint', label: 'Endpoint (opsiyonel, ör. AB yetki alanı)', placeholder: 'https://<account>.eu.r2.cloudflarestorage.com' },
     ] },
   { key: 'meilisearch', ad: 'Meilisearch', aciklama: 'İlan arama motoru', kategori: 'arama', ikon: '🔎',
     modlar: ['disabled', 'live'], varsayilanMod: 'live',
@@ -318,7 +320,7 @@ const TESTLER = {
     return `Yanıt alındı (${d.address?.province || d.address?.city || d.display_name?.split(',')[0] || 'ok'})`;
   },
   async netgsm() { throw new Error('NetGSM entegrasyonu hazırlanıyor — test henüz yok'); },
-  async r2() { throw new Error('R2 entegrasyonu hazırlanıyor — test henüz yok'); },
+  async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
 };
 async function googleTest(a) {
   // Unbrauchbarer Code: invalid_grant = Client-ID/Secret stimmen, invalid_client = falsch.

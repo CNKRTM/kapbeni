@@ -77,7 +77,7 @@ const TABLER_ICON: Record<string, string> = {
 export const KATEGORI_FOTO: Record<string, string> = Object.fromEntries(
   ['araba', 'emlak', 'telefon', 'elektronik', 'ev-yasam', 'giyim-aksesuar', 'anne-bebek-oyuncak',
     'hobi-kitap-muzik', 'ofis-kirtasiye', 'spor-outdoor', 'diger-araclar', 'yapi-market-bahce']
-    .map((s) => [s, `/kategori/${s}.jpg`]),
+    .map((s) => [s, `/kategori/${s}.webp`]),
 )
 
 interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number }
