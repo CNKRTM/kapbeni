@@ -472,6 +472,12 @@ html{overflow-x:clip}
 .kb-or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:16px 0 10px}.kb-or::before,.kb-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .kb-soc{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700;color:var(--ink2);background:#fff}
 .kb-soc:disabled{cursor:not-allowed;opacity:.85}
+/* Google-Knopf (v1.59): Farben fest nach Google Sign-In Branding (Thema „neutral“: weiß, Rand #747775, Text #1F1F1F), daher
+   bewusst keine kb-Tokens. Schrift bleibt Plus Jakarta Sans (keine neue Schrift). */
+.kb-soc-g{box-shadow:inset 0 0 0 1px #747775;color:#1F1F1F;background:#fff;font-weight:600;gap:10px}
+.kb-soc-g:not(:disabled):hover{background:#F7F8F8}
+.kb-soc-g:not(:disabled):active{background:#EEF0F0}
+.kb-soc-g svg{flex:none}
 .kb-au-not{font-size:12.5px;color:var(--mute);margin:12px 0 0}
 .kb-au .cf-turnstile,.kb-au [data-turnstile]{margin-top:12px}
 

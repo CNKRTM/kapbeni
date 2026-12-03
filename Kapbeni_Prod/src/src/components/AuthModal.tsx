@@ -13,12 +13,15 @@ import { telefonNormalize, vergiNoGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, 
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { useGeriKapat } from '../lib/geriTusu'
 
+// Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
+// nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
 const GoogleIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-    <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.6h12.7c-.6 3-2.3 5.5-4.8 7.2v6h7.7c4.5-4.1 7-10.2 7-17.3z" />
-    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.7-6c-2.1 1.4-4.8 2.3-8.1 2.3-6.2 0-11.5-4.2-13.4-9.9H2.7v6.2C6.5 42.5 14.7 48 24 48z" />
-    <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6v-6.2H2.7C1 16.2 0 20 0 24s1 7.8 2.7 10.8l7.9-6.2z" />
-    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.5 0 24 0 14.7 0 6.5 5.5 2.7 13.4l7.9 6.2C12.5 13.7 17.8 9.5 24 9.5z" />
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    <path fill="none" d="M0 0h48v48H0z" />
   </svg>
 )
 
@@ -31,6 +34,8 @@ interface Props {
   initialTab?: Tab
   /** Token aus #/yeni-sifre?t=… (App entfernt ihn sofort aus der Adresse) */
   sifirlamaToken?: string | null
+  /** Fehlertext nach Rückkehr vom Google-Login (App liest #/?giris_hata=…) */
+  startHata?: string | null
 }
 
 const BU_YIL = new Date().getFullYear()
@@ -47,7 +52,7 @@ function sifreGuc(s: string) {
   return n
 }
 
-export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, sifirlamaToken }: Props) {
+export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, sifirlamaToken, startHata }: Props) {
   // Browser-Zurück schließt das Fenster; X/Escape gehen per history.back() (K, v1.30)
   const onClose = useGeriKapat(isOpen, onCloseProp, { escape: true })
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -55,7 +60,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const [tab, setTab] = useState<Tab>(initialTab || 'giris')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(startHata || '')
   const [notice, setNotice] = useState('')
   // Turnstile (Admin → Entegrasyonlar): Token je Ansicht, nach Fehlschlag neu holen
   const [tsToken, setTsToken] = useState<string | null>(null)
@@ -299,13 +304,23 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       <p className="kb-au-not">İsteğe bağlı izinler: <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer">Açık Rıza Metni</a>.</p>
     </>
   )
-  const googleKnopf = (text: string) => (
+  // Google-Knopf nach den Branding-Richtlinien (weiß, grauer Rand, Logo links, Text „Google ile …“).
+  // Darunter (Giriş und Kayıt, da „devam et“ auch ein Konto anlegt): Hinweis auf Sözleşme/KVKK und darauf, dass die T.C. erst beim İlan vermek kommt.
+  const googleKnopf = (text: string, hinweis = false) => (
     <>
       <div className="kb-or">veya</div>
-      <button type="button" className="kb-soc" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'}>
-        <GoogleIcon /> Google ile {text}
+      <button type="button" className="kb-soc kb-soc-g" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'}>
+        <GoogleIcon /> <span>Google ile {text}</span>
         {!googleAktif && <span className="kb-yakinda">Yakında</span>}
       </button>
+      {hinweis && googleAktif && (
+        <p className="kb-au-not">
+          Google ile devam ederek <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
+          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı kabul etmiş olursun; kişisel verilerin{' '}
+          <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.
+          T.C. kimlik numaran ilan verirken istenir.
+        </p>
+      )}
     </>
   )
 
@@ -346,7 +361,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
-                {googleKnopf('devam et')}
+                {googleKnopf('devam et', true)}
                 <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
               </form>
             )}
@@ -389,7 +404,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
-                {googleKnopf('kayıt ol')}
+                {googleKnopf('kayıt ol', true)}
                 <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
               </form>
             )}

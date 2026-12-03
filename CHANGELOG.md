@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.59.0 — 2026-12-03
+
+Google ile giriş fertig (Nonce-Cookie, Host-Redirect, offizielles G, Hinweise)
+
+- docs: Chronik Resend verdrahtet, Turnstile-Site-Key
+- docs: Chronik v1.58.0 Upload-Grenze, LAN-DNS-Hinweis
+
 ## 1.58.0 — 2026-12-03
 
 Upload-Grenze unter 100 MB (Cloudflare): Video 90 MB, Fotos+Video 94 MB

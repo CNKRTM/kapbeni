@@ -212,44 +212,90 @@ router.put('/tc', require('../middleware/auth').authMiddleware, async (req, res)
   }
 });
 
-// ── Google ile giriş (Geruest, v1.21) ────────────────────────────────────
+// ── Google ile giriş (Gerüst v1.21, fertig v1.59) ────────────────────────
 // Freigegeben nur, wenn Admin → Entegrasyonlar → „Google ile Giriş (Müşteri)“ live
-// und vollstaendig ist. Bis dahin 404. Neue Konten bekommen ihre musteri_no vom
-// DB-Trigger trg_musteri_no. OFFEN (Burak): users.phone ist NOT NULL — Google liefert
-// keine Telefonnummer; vorlaeufig Platzhalter „g-<hash>“, Abfrage nach dem ersten Login fehlt noch.
+// und vollständig ist (Client-ID/Secret/Redirect trägt Burak ein). Bis dahin 404.
+// Google ersetzt nur Anmeldung/Registrierung: die T.C. kimlik no wird wie bisher erst
+// beim İlan vermek verlangt (/auth/tc, Prüfung in routes/ilanlar.js). Telefon bleibt leer
+// (users.phone ist nullable, freiwillig wie bei der normalen Kayıt).
+// Login-CSRF: Der state ist ein signiertes JWT mit Nonce; dieselbe Nonce liegt in einem
+// kurzlebigen HttpOnly-Cookie (nur Pfad /api/auth/google, KEIN Auth-Cookie — die API
+// authentifiziert weiterhin nur per Bearer). Ohne passende Nonce kein Login.
+const G_COOKIE = 'kb_g_st';
+const gCookieLesen = (req) => {
+  const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + G_COOKIE + '=([a-f0-9]{32})'));
+  return m ? m[1] : null;
+};
+const gCookieSetzen = (res, wert, maxAge) => res.append('Set-Cookie',
+  `${G_COOKIE}=${wert}; Path=/api/auth/google; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`);
+// Redirect-URI passend zum aufgerufenen Host (kapbeni.com / test.kapbeni.com), sonst die erste.
+const gRedirectWaehlen = (cfg, req) => {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  return cfg.redirectUris.find((u) => { try { return new URL(u).host.toLowerCase() === host; } catch { return false; } }) || cfg.redirectUris[0];
+};
+
 router.get('/google/baslat', async (req, res) => {
   const cfg = await entegrasyon.googleAyar('musteri').catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Google ile giriş henüz aktif değil' });
-  const state = jwt.sign({ t: 'google-musteri', n: require('crypto').randomBytes(8).toString('hex') }, process.env.JWT_SECRET, { expiresIn: '10m' });
-  res.redirect(entegrasyon.googleAuthUrl(cfg, state));
+  const n = crypto.randomBytes(16).toString('hex');
+  const redirectUri = gRedirectWaehlen(cfg, req);
+  const state = jwt.sign({ t: 'google-musteri', n, r: redirectUri }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  gCookieSetzen(res, n, 600);
+  res.redirect(entegrasyon.googleAuthUrl(cfg, state, redirectUri));
 });
 router.get('/google/callback', async (req, res) => {
   const cfg = await entegrasyon.googleAyar('musteri').catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Google ile giriş henüz aktif değil' });
   const geri = (h) => res.redirect('/#/' + h);
+  const cookieNonce = gCookieLesen(req);
+  gCookieSetzen(res, '', 0); // Nonce ist einmal nutzbar
+  // Abbruch im Google-Fenster („İptal“) ist kein Fehler: still zurück zur Startseite
+  if (req.query.error === 'access_denied') return geri('');
   try {
     const st = jwt.verify(String(req.query.state || ''), process.env.JWT_SECRET);
     if (st.t !== 'google-musteri') throw new Error('state');
-    const g = await entegrasyon.googleCodeTausch(cfg, req.query.code);
+    if (!cookieNonce || !st.n || cookieNonce.length !== st.n.length
+      || !crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(st.n))) throw new Error('state-nonce');
+    const redirectUri = cfg.redirectUris.includes(st.r) ? st.r : cfg.redirectUris[0];
+    const g = await entegrasyon.googleCodeTausch(cfg, req.query.code, redirectUri);
     let { rows } = await query('SELECT * FROM users WHERE google_id=$1 OR lower(email)=$2 ORDER BY (google_id=$1) DESC LIMIT 1', [g.sub, g.email]);
     let u = rows[0];
     if (u && !['aktif', 'silme_bekliyor'].includes(u.durum)) return geri('?giris_hata=hesap');
+    // Ein anderes Google-Konto darf ein bereits verknüpftes Kap-Beni-Konto nicht übernehmen
+    if (u && u.google_id && u.google_id !== g.sub) return geri('?giris_hata=google_baska');
+    let yeni = false;
     if (!u) {
-      const ph = 'g-' + require('crypto').createHash('sha1').update(g.sub).digest('hex').slice(0, 17);
-      const hash = await bcrypt.hash(require('crypto').randomBytes(24).toString('hex'), 12);
+      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+      const ekstra = g.email.endsWith('@test.kapbeni.com') ? ', test_verisi' : '';
       ({ rows } = await query(
-        `INSERT INTO users(email,phone,password_hash,ad,soyad,google_id,email_dogrulandi) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING *`,
-        [g.email, ph, hash, g.ad, g.soyad, g.sub]));
+        `INSERT INTO users(email,phone,password_hash,ad,soyad,google_id,email_dogrulandi${ekstra})
+         VALUES($1,NULL,$2,$3,$4,$5,true${ekstra ? ',true' : ''}) RETURNING *`,
+        [g.email, hash, g.ad, g.soyad, g.sub]));
       u = rows[0];
+      yeni = true;
+      // musteri_no vergibt der DB-Trigger trg_musteri_no; kullanici_no wie bei kayitOlustur
       await query("UPDATE users SET kullanici_no='SG-'||LPAD(id::TEXT,8,'0') WHERE id=$1", [u.id]);
       await auditLog('user.kayit', 'api', { userId: u.id, ip: req.ip, detay: { yontem: 'google' } });
     } else if (!u.google_id) {
-      await query('UPDATE users SET google_id=$1 WHERE id=$2', [g.sub, u.id]);
+      // Verknüpfung über die (von Google bestätigte) E-Mail. War die E-Mail bei uns noch nicht
+      // bestätigt, könnte ein Dritter das Konto mit fremder Adresse angelegt haben: dann Passwort
+      // ungültig machen und alle Sitzungen beenden (Konto gehört ab jetzt dem Google-Inhaber;
+      // Passwort lässt sich über „Şifremi unuttum“ neu setzen).
+      if (!u.email_dogrulandi) {
+        const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+        ({ rows } = await query(`UPDATE users SET google_id=$1, email_dogrulandi=true, password_hash=$2,
+          token_version=COALESCE(token_version,0)+1 WHERE id=$3 RETURNING *`, [g.sub, hash, u.id]));
+        u = rows[0];
+        await auditLog('user.google_bagla', 'api', { userId: u.id, ip: req.ip, detay: { eposta_dogrulanmamisti: true } });
+      } else {
+        await query('UPDATE users SET google_id=$1 WHERE id=$2', [g.sub, u.id]);
+        await auditLog('user.google_bagla', 'api', { userId: u.id, ip: req.ip });
+      }
     }
     if (u.durum === 'silme_bekliyor') await hesapSilme.silmeIptal(u.id, { ip: req.ip });
     await auditLog('user.giris', 'api', { userId: u.id, ip: req.ip, detay: { yontem: 'google' } });
-    girisKaydet(query, u.id, req, true);
-    geri('google-giris?token=' + encodeURIComponent(token(u)));
+    girisKaydet(query, u.id, req, true, yeni ? 'kayit' : undefined);
+    geri('google-giris?token=' + encodeURIComponent(token(u)) + (yeni ? '&yeni=1' : ''));
   } catch (e) {
     console.error('[auth/google]', e.message);
     geri('?giris_hata=google');

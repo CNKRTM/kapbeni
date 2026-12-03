@@ -403,16 +403,17 @@ async function claudeModeller() {
 // ── Google OAuth (Geruest, v1.21) ───────────────────────────────────────────
 // Wird nur benutzt, wenn googleAyar() eine vollstaendige, live geschaltete
 // Konfiguration liefert. Prueft das ID-Token ueber Googles tokeninfo (aud, email_verified).
-function googleAuthUrl(cfg, state) {
+// redirectUri: vom Aufrufer passend zum Host gewählt (muss in cfg.redirectUris stehen), sonst die erste.
+function googleAuthUrl(cfg, state, redirectUri = cfg.redirectUris[0]) {
   const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  u.search = new URLSearchParams({ client_id: cfg.clientId, redirect_uri: cfg.redirectUris[0], response_type: 'code',
+  u.search = new URLSearchParams({ client_id: cfg.clientId, redirect_uri: redirectUri, response_type: 'code',
     scope: 'openid email profile', state, prompt: 'select_account' }).toString();
   return u.toString();
 }
-async function googleCodeTausch(cfg, code) {
+async function googleCodeTausch(cfg, code, redirectUri = cfg.redirectUris[0]) {
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', signal: zamanAsimi(10000),
     body: new URLSearchParams({ code: String(code || ''), client_id: cfg.clientId, client_secret: cfg.clientSecret,
-      redirect_uri: cfg.redirectUris[0], grant_type: 'authorization_code' }) });
+      redirect_uri: redirectUri, grant_type: 'authorization_code' }) });
   const d = await r.json().catch(() => ({}));
   if (!d.id_token) throw new Error('Google: ' + (d.error || 'id_token yok'));
   const t = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(d.id_token), { signal: zamanAsimi(10000) });

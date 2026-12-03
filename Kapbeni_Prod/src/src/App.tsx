@@ -37,6 +37,23 @@ const SIFRE_TOKEN: string | null = (() => {
   try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/') } catch { /* egal */ }
   return m[1]
 })()
+// Rückkehr vom Google-Login (v1.59): Fehler kommen als #/?giris_hata=…, ein neu angelegtes Konto als
+// #/google-giris?token=…&yeni=1 (den Token übernimmt AuthContext). Vor dem ersten Render lesen und säubern.
+const GOOGLE_HATALARI: Record<string, string> = {
+  google: 'Google ile giriş yapılamadı. Lütfen tekrar dene.',
+  hesap: 'Bu hesap şu an kullanılamıyor. Destek Merkezi’nden bize ulaşabilirsin.',
+  google_baska: 'Bu e-posta adresi başka bir Google hesabına bağlı. E-posta ve şifrenle giriş yap.',
+}
+const GOOGLE_DONUS: { hata: string | null; yeni: boolean } = (() => {
+  if (typeof window === 'undefined') return { hata: null, yeni: false }
+  const h = window.location.hash
+  const hm = h.match(/^#\/\?giris_hata=([a-z_]+)/)
+  if (hm) {
+    try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/') } catch { /* egal */ }
+    return { hata: GOOGLE_HATALARI[hm[1]] || GOOGLE_HATALARI.google, yeni: false }
+  }
+  return { hata: null, yeni: /^#\/google-giris\?token=[^&]+&yeni=1/.test(h) }
+})()
 import DestekMerkezi from './components/DestekMerkezi'
 import GSMModal from './modals/GSMModal'
 import EditProfileModal from './modals/EditProfileModal'
@@ -89,7 +106,7 @@ export default function App() {
   // Wird nach Bearbeiten/Loeschen erhoeht; Ansichten mit eigener Liste
   // (Dashboard) laden daraufhin neu.
   const [listenSignal, setListenSignal] = useState(0)
-  const [showAuthModal, setShowAuthModal] = useState(!!SIFRE_TOKEN)
+  const [showAuthModal, setShowAuthModal] = useState(!!SIFRE_TOKEN || !!GOOGLE_DONUS.hata)
   // Destek Merkezi und Paketler haben seit v1.30 eine eigene Route (#/destek, #/paketler)
   const [ekRoute, setEkRoute] = useState<'destek' | 'paketler' | null>(initialNav?.ek ?? null)
   const destekOpen = ekRoute === 'destek'
@@ -396,6 +413,13 @@ export default function App() {
     setToast(msg)
     setTimeout(() => setToast(null), 3000)
   }
+  // Neues Konto über Google: Hinweis auf die T.C.-Pflicht beim İlan vermek (länger sichtbar als üblich)
+  useEffect(() => {
+    if (!GOOGLE_DONUS.yeni) return
+    setToast('Hesabın Google ile oluşturuldu. İlan verirken T.C. kimlik numaran istenecek.')
+    const t = setTimeout(() => setToast(null), 7000)
+    return () => clearTimeout(t)
+  }, [])
 
   const submitListing = async (listing: Listing, files?: File[], video?: File | null, ekstra?: IlanEkstra) => {
     try {
@@ -958,7 +982,7 @@ export default function App() {
           initialTab={destekTab}
         />
       )}
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} />
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (
         <EditProfileModal
