@@ -84,6 +84,7 @@ app.use('/api/users',       require('./routes/users'));
 app.use('/api/sikayet',       require('./routes/sikayet'));
 app.use('/api/engel',         require('./routes/engel'));
 app.use('/api/ayarlar',       require('./routes/ayarlar'));
+app.use('/api/isletme',       require('./routes/isletme'));   // v1.60 Kurumsal: Adres, Belgen
 app.use('/api/adresler',      require('./routes/adresler'));
 app.use('/api/abonelik',      require('./routes/abonelik'));
 app.use('/api/degerlendirme', require('./routes/degerlendirme'));

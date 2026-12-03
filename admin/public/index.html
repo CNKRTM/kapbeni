@@ -1581,7 +1581,7 @@ async function aBelgeler(no,box){
         <div style="font-size:12px;color:#475569;margin-top:6px">${escH(b.aciklama||'')}${b.gecerlilik?' · geçerlilik '+fmtDate(b.gecerlilik):''}</div>
         ${b.red_sebebi?`<div style="font-size:12px;color:#b91c1c;margin-top:4px">Red: ${escH(b.red_sebebi)}</div>`:''}
         <div style="font-size:11.5px;color:#94a3b8;margin-top:4px">${fmtDate(b.created_at)}${b.inceleme_at?' · inceleme '+fmtDate(b.inceleme_at)+(b.inceleyen?' ('+escH(b.inceleyen)+')':''):''}</div>
-        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" ${b.dosya_url?'':'disabled title="Dosya yüklenmedi (yer tutucu)"'}>Görüntüle</button>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${b.dosya_link?`<a class="btn btn-secondary btn-sm" href="${API}/${escH(b.dosya_link)}" target="_blank" rel="noopener">Görüntüle</a>`:'<button class="btn btn-secondary btn-sm" disabled title="Dosya yüklenmedi (yer tutucu)">Görüntüle</button>'}${b.dosya_adi?`<span style="font-size:11.5px;color:#64748b;align-self:center">${escH(b.dosya_adi)}</span>`:''}
           ${!darf('musteriler','duzenle')?'':b.durum!=='onayli'?`<button class="btn btn-success btn-sm" onclick="belgeKarar(${b.id},'onayli')">Onayla</button>`:''}${!darf('musteriler','duzenle')?'':b.durum!=='reddedildi'?`<button class="btn btn-danger btn-sm" onclick="belgeKarar(${b.id},'reddedildi')">Reddet</button>`:''}</div></div></div>`; }).join('')
       :'<div class="card"><div class="card-body" style="color:#94a3b8">Belge yüklenmemiş</div></div>'}</div>`:''}
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Kimlik doğrulama (KYC)</p>

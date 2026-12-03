@@ -118,6 +118,8 @@ export default function Navbar({
               {user ? (
                 <button type="button" className="lnk" onClick={hesap} title="Hesabım">
                   {avatar}<span>Hesabım</span>
+                  {/* v1.60: Kurumsal-Konto erkennbar, auch nach normalem Login */}
+                  {(user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk" title={(user as any).firma_adi || undefined}>Kurumsal</span>}
                 </button>
               ) : (
                 <button type="button" className="lnk" onClick={hesap}>
@@ -149,6 +151,7 @@ export default function Navbar({
               <button type="button" onClick={hesap}>
                 {user ? avatar : <i className="ti ti-user" />}
                 {user ? 'Hesabım' : 'Giriş yap / Üye ol'}
+                {user && (user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk">Kurumsal</span>}
               </button>
               {user && (
                 <BildirimZili gorunum="menu" sayi={bildirimSayisi} onDegisti={onBildirimDegisti} onGit={(l) => { setMobileMenuOpen(false); onBildirimGit(l) }} />

@@ -11,13 +11,16 @@ router.post('/avatar', authMiddleware, upload.single('avatar'), async (req,res)=
     if(!/^image\//.test(req.file.mimetype||'')) return res.status(400).json({ hata:'Sadece görsel yüklenebilir' });
     const dir='/var/www/kapbeni/uploads/avatars';
     const fname=`u${req.user.id}.webp`;
-    await sharp(req.file.buffer).resize(400,400,{fit:'cover'}).webp({quality:82}).toFile(`${dir}/${fname}`);
+    // v1.60: Zuschnitt (Verschieben/Zoom) passiert im Browser; hier nur drehen nach EXIF, quadratisch, WebP.
+    // Kein Bild (sharp kann es nicht lesen) → 400 statt 500 mit Fehlertext.
+    try { await sharp(req.file.buffer).rotate().resize(400,400,{fit:'cover'}).webp({quality:82}).toFile(`${dir}/${fname}`); }
+    catch { return res.status(400).json({ hata:'Görsel okunamadı. JPG, PNG veya WebP seçin.' }); }
     const t=(await query('SELECT EXTRACT(EPOCH FROM NOW())::bigint as t')).rows[0].t;
     const url=`/uploads/avatars/${fname}?v=${t}`;
     await query('UPDATE users SET avatar_url=$1 WHERE id=$2',[url, req.user.id]);
     await auditLog('user.avatar','api',{ userId:req.user.id });
     res.json({ ok:true, avatar_url:url });
-  }catch(e){ res.status(500).json({ hata:e.message }); }
+  }catch(e){ console.error('[users/avatar]', e.message); res.status(500).json({ hata:'Görsel kaydedilemedi.' }); }
 });
 router.get('/me', authMiddleware, async (req,res)=>{
   const {rows}=await query('SELECT * FROM users WHERE id=$1',[req.user.id]);

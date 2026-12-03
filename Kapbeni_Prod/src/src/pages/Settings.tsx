@@ -417,6 +417,10 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> Profilinde „Kayıtlı satıcı“ rozeti görünüyor.</div>
                   : <div className="kb-kur-eksik"><b>„Kayıtlı satıcı“ rozeti için eksik:</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
                       Bilgiler yalnızca biçim olarak kontrol edilir (kontrol haneleri, uzunluk). Kap Beni ilanlarını ön incelemeden geçirmez.</div>)}
+                {/* v1.60: Adres aus der Liste, Belgen, Logo — eigenes Fenster (components/kb/IsletmeTamamla) */}
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => window.dispatchEvent(new Event('kapbeni:isletme-ac'))}>
+                  <i className="ti ti-building-store" /> Adres, belgeler ve logo
+                </button>
                 <div>
                   <label className={LABEL_CLS}>İşletme türü</label>
                   <select value={profile.isletme_turu} onChange={(e) => patchProfile({ isletme_turu: e.target.value })} className={INPUT_CLS}>

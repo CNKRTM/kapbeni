@@ -34,6 +34,13 @@ const SIRALA = {
   son_giris: 'son_giris', son_ilan: 'son_ilan', ilan: 'ilan_sayisi',
 };
 
+const jwt = require('jsonwebtoken');
+const fs = require('fs');
+const path = require('path');
+const BELGE_DIR = process.env.BELGE_DIR || '/var/www/kapbeni/belgeler';   // gleich wie api/src/routes/isletme.js
+const belgeLink = (req, id) => 'belge/dosya/' + id + '?t=' + encodeURIComponent(
+  jwt.sign({ k: 'belge', id: String(id), sid: req.admin.sid, aid: req.admin.id }, process.env.JWT_SECRET, { expiresIn: '30m' }));
+
 module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, clientIp, arsivZeile, olayLib, Y }) {
   const q = (sql, p) => db.query(sql, p);
   const fehler = (res, e, wo) => { console.error(`[musteri/${wo}]`, e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); };
@@ -345,7 +352,9 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
       q('SELECT id, durum, selfie_score, liveness_score, red_sebebi, created_at, updated_at FROM kyc_results WHERE user_id=$1 ORDER BY id DESC', [u.id]),
       q('SELECT id, status, admin_notu, created_at, (kimlik_foto_url IS NOT NULL) AS kimlik_var, (selfie_foto_url IS NOT NULL) AS selfie_var FROM kyc_dogrulama WHERE user_id=$1 ORDER BY id DESC', [u.id]),
     ]);
-    res.json({ belgeler: b.rows, kyc: k.rows, kyc_dogrulama: kd.rows, kurumsal: u.hesap_tipi === 'kurumsal', kayitli_satici: !!u.kayitli_satici, kayitli_satici_at: u.kayitli_satici_at || null });
+    // v1.60: Kunden-Uploads (routes/isletme.js) liegen außerhalb von /uploads; Link mit 30-min-Token wie beim Archiv
+    const belgeler = b.rows.map((x) => ({ ...x, dosya_link: x.dosya_url ? belgeLink(req, x.id) : null, dosya_url: !!x.dosya_url }));
+    res.json({ belgeler, kyc: k.rows, kyc_dogrulama: kd.rows, kurumsal: u.hesap_tipi === 'kurumsal', kayitli_satici: !!u.kayitli_satici, kayitli_satici_at: u.kayitli_satici_at || null });
   }));
   app.post('/admin/api/musteriler/:no/belgeler/:id(\\d+)', adminAuth, mitKunde(async (req, res, u) => {
     const karar = req.body?.karar;
@@ -358,6 +367,24 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     await auditAdmin('belge.' + karar, req.admin.id, { hedefTip: 'user', hedefId: u.id, detay: { belge_id: +req.params.id, tur: r.rows[0].tur, sebep } });
     res.json({ ok: true });
   }));
+
+  // Belge-Datei öffnen: <a href> kann keinen Bearer senden → signiertes Token mit Sitzung (30 min).
+  app.get('/admin/api/belge/dosya/:id(\d+)', async (req, res) => {
+    try {
+      const d = jwt.verify(String(req.query.t || ''), process.env.JWT_SECRET);
+      if (d.k !== 'belge' || d.id !== req.params.id) return res.status(403).end();
+      const o = (await db.query('SELECT kapandi_at, kilitli, bitis FROM admin_oturumlar WHERE id=$1', [d.sid])).rows[0];
+      if (!o || o.kapandi_at || o.kilitli || new Date(o.bitis) < new Date()) return res.status(401).end();
+      const r = (await db.query('SELECT dosya_url, user_id, tur FROM musteri_belgeleri WHERE id=$1', [req.params.id])).rows[0];
+      if (!r?.dosya_url || r.dosya_url.includes('..')) return res.status(404).end();
+      const p = path.join(BELGE_DIR, r.dosya_url);
+      if (!p.startsWith(BELGE_DIR + path.sep) || !fs.existsSync(p)) return res.status(404).end();
+      await auditAdmin('belge.goruntule', d.aid || null, { hedefTip: 'user', hedefId: r.user_id, detay: { belge_id: +req.params.id, tur: r.tur } }).catch(() => {});
+      res.set('Cache-Control', 'private, no-store');
+      res.set('Content-Disposition', 'inline');
+      res.sendFile(p);
+    } catch { res.status(403).end(); }
+  });
 
   // ── NOTLAR (intern, Kunde sieht sie nie) ─────────────────────────────────
   app.get('/admin/api/musteriler/:no/notlar', adminAuth, mitKunde(async (req, res, u) => {

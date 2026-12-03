@@ -1004,3 +1004,36 @@ html:has([aria-modal="true"]){overflow:hidden}
 @media(max-width:899px){.kb-kgz-railw .kb-sh-more{left:auto;right:4px;width:28px;min-height:28px;animation-name:kb-shb2}}
 @keyframes kb-shb2{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
 
+/* v1.60 İşletme bilgilerini tamamla (components/kb/IsletmeTamamla.tsx) + Bildzuschnitt (GorselKirp.tsx) */
+.kb-isl .kb-x{position:absolute;top:14px;right:14px}
+.kb-isl-ilerleme{margin:4px 0 10px;font-size:13px;font-weight:700;color:var(--mute)}.kb-isl-ilerleme .ok{color:var(--green)}
+.kb-isl-blk{border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:var(--kb-shadow-sm)}
+.kb-isl-blk h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin:0 0 10px}
+.kb-isl-blk h3 .nr{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px}
+.kb-isl-blk h3 .eks{margin-left:auto;font-size:11px;font-weight:700;color:var(--red);background:var(--redsoft);border-radius:999px;padding:2px 8px}
+.kb-isl-belge{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.kb-isl-belge:first-of-type{border-top:0}
+.kb-isl-belge .kopf{display:flex;gap:10px;align-items:center;min-width:0}.kb-isl-belge .kopf>i{font-size:22px;color:var(--mute)}
+.kb-isl-belge .kopf b{display:block;font-size:14px}.kb-isl-belge .kopf small{display:block;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.kb-isl-belge .akt{display:flex;gap:6px;flex-wrap:wrap}.kb-isl-belge label{cursor:pointer}
+.kb-isl-logo{display:flex;align-items:center;gap:14px}
+.kb-avatar.lg{width:72px;height:72px;font-size:28px;background:var(--bg);color:var(--mute);border:1.5px solid var(--line)}.kb-avatar.lg img{width:100%;height:100%;object-fit:cover}
+.kb-isl-fuss{display:flex;justify-content:flex-end;margin-top:14px}
+.kb-kirp{display:flex;flex-direction:column;align-items:center;gap:12px}
+.kb-kirp-sec{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.kb-kirp-sec label{cursor:pointer}
+.kb-kirp-rahmen{position:relative;overflow:hidden;border-radius:16px;background:var(--bg);touch-action:none;cursor:grab;outline-offset:3px;box-shadow:var(--kb-shadow-sm)}
+.kb-kirp-rahmen:active{cursor:grabbing}.kb-kirp-rahmen.rund{border-radius:50%}
+.kb-kirp-rahmen img{position:absolute;left:50%;top:50%;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.kb-kirp-kontrol{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+.kb-kirp-pfeile{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:2px}
+.kb-kirp-pfeile button{border-radius:12px;background:#fff;border:1.5px solid var(--line);font-size:18px;color:var(--ink);box-shadow:var(--kb-shadow-sm)}
+.kb-kirp-pfeile .u{grid-column:2;grid-row:1}.kb-kirp-pfeile .l{grid-column:1;grid-row:2}.kb-kirp-pfeile .m{grid-column:2;grid-row:2;color:var(--mute)}
+.kb-kirp-pfeile .r{grid-column:3;grid-row:2}.kb-kirp-pfeile .d{grid-column:2;grid-row:3}
+.kb-kirp-zoom{display:flex;align-items:center;gap:8px}.kb-kirp-zoom input{width:150px;accent-color:var(--red)}
+.kb-kirp-zoom button{width:44px;height:44px;border-radius:50%;background:#fff;border:1.5px solid var(--line);font-size:18px;box-shadow:var(--kb-shadow-sm)}
+.kb-kirp-zoom button:disabled{opacity:.4}
+.kb-kirp-knoepfe{display:flex;gap:8px;justify-content:center}
+.kb-kurumsal-etk{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;letter-spacing:.02em;color:#fff;background:var(--ink);border-radius:999px;padding:2px 7px;margin-left:6px}
+
+.kb-isl-hatirlat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--kb-shadow-sm)}
+.kb-isl-hatirlat>i:first-child{font-size:24px;color:var(--red)}.kb-isl-hatirlat span{flex:1;min-width:0}.kb-isl-hatirlat b{display:block;font-size:14px}.kb-isl-hatirlat small{display:block;color:var(--mute);font-size:12px}

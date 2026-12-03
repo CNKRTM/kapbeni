@@ -27,6 +27,7 @@ import Favoriler from './pages/Favoriler'
 import SellModal from './components/SellModal'
 import type { IlanVorgabe, IlanAenderung, IlanEkstra } from './components/SellModal'
 import AuthModal from './components/AuthModal'
+import IsletmeTamamla, { isletmeErteleKey } from './components/kb/IsletmeTamamla'
 
 // E2E 1: Link aus der Şifre-yenileme-Mail (#/yeni-sifre?t=…). Token vor dem ersten Render aus der
 // Adresse nehmen (nicht im Verlauf/Referrer lassen) und das Anmeldefenster im Reiter „Yeni şifre“ öffnen.
@@ -43,6 +44,9 @@ const GOOGLE_HATALARI: Record<string, string> = {
   google: 'Google ile giriş yapılamadı. Lütfen tekrar dene.',
   hesap: 'Bu hesap şu an kullanılamıyor. Destek Merkezi’nden bize ulaşabilirsin.',
   google_baska: 'Bu e-posta adresi başka bir Google hesabına bağlı. E-posta ve şifrenle giriş yap.',
+  apple: 'Apple ile giriş yapılamadı. Lütfen tekrar dene.',
+  apple_baska: 'Bu e-posta adresi başka bir Apple hesabına bağlı. E-posta ve şifrenle giriş yap.',
+  apple_eposta: 'Apple hesabından doğrulanmış bir e-posta adresi gelmedi. E-posta ile kayıt olabilirsin.',
 }
 const GOOGLE_DONUS: { hata: string | null; yeni: boolean } = (() => {
   if (typeof window === 'undefined') return { hata: null, yeni: false }
@@ -117,6 +121,21 @@ export default function App() {
   const showPackages = ekRoute === 'paketler'
   const setShowPackages = (an: boolean) => { if (an) setEkRoute('paketler'); else zurueck(() => setEkRoute(null)) }
   const { isLoggedIn, user } = useAuth()
+  // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini
+  // tamamla“ anbieten; aus Hesabım jederzeit über das Ereignis „kapbeni:isletme-ac“.
+  const [showIsletme, setShowIsletme] = useState(false)
+  useEffect(() => {
+    if (!user?.id || (user as any).hesap_tipi !== 'kurumsal') return
+    if (sessionStorage.getItem(isletmeErteleKey(user.id))) return
+    let ab = false
+    ve.get<{ eksik: string[] }>('/isletme').then((d) => { if (!ab && d?.eksik?.length) setShowIsletme(true) }).catch(() => {})
+    return () => { ab = true }
+  }, [user?.id, (user as any)?.hesap_tipi])
+  useEffect(() => {
+    const ac = () => setShowIsletme(true)
+    window.addEventListener('kapbeni:isletme-ac', ac)
+    return () => window.removeEventListener('kapbeni:isletme-ac', ac)
+  }, [])
   // Kategorie-Vorwahl fuer die İlan-ver-Maske (Stufe 3): aus einer Kategorieseite geoeffnet = deren Slug.
   // Manche Aufrufer geben das Klick-Ereignis mit, deshalb nur echte Zeichenketten uebernehmen.
   const [sellVorwahl, setSellVorwahl] = useState<string | null>(null)
@@ -982,6 +1001,7 @@ export default function App() {
           initialTab={destekTab}
         />
       )}
+      <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} />
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (

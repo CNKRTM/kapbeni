@@ -303,6 +303,14 @@ export default function Dashboard({
     switch (tab) {
       case 'genel': return (
         <>
+          {/* v1.60: Kurumsal – Erinnerung an fehlende İşletme-Angaben (Adres, Belgen, Logo) */}
+          {u?.hesap_tipi === 'kurumsal' && (
+            <button type="button" className="kb-isl-hatirlat" onClick={() => window.dispatchEvent(new Event('kapbeni:isletme-ac'))}>
+              <i className="ti ti-building-store" />
+              <span><b>İşletme bilgileri</b><small>Adres, imza sirküleri, ticaret sicil gazetesi, MERSİS ve logo</small></span>
+              <i className="ti ti-chevron-right" />
+            </button>
+          )}
           {/* Stufe E: Handy – Konto-Übersicht als Kachel-Menü statt Sidebar/Leiste */}
           <nav className="kb-hs-kacheln" aria-label="Hesabım menüsü">
             {NAV.flatMap((g) => g.items).filter((it) => it.key !== 'genel').map((it) => (
