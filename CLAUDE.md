@@ -22,10 +22,11 @@ nginx. Backend: drei Node-Dienste unter PM2 plus Postgres, Redis und Meilisearch
 | Redis | 6379 (nur localhost) | — | — |
 | Meilisearch | 7700 (nur localhost) | `/opt/meilisearch` | — |
 
-**Server** (Stand 03.12.2026): Staging läuft auf der Hyper-V-VM `192.168.50.100` (öffentlich über Portfreigabe,
-TLS per Certbot). Die Nachfolge-VM **102 „kapbeni.com“** auf Proxmox Holland (Tailscale `100.96.249.76`) ist fertig
-eingerichtet; öffentlich nur über **Cloudflare Tunnel** `kapbeni`, nginx dort nur auf Port 80, kein Certbot, keine
-offenen Ports. Nach der Umschaltung gilt die neue VM — Einzelheiten in der Chronik „2026-12-03 — Umzug auf Proxmox“.
+**Server** (seit 03.12.2026): Staging läuft auf der Proxmox-VM **102 „kapbeni.com“** (Holland, Tailscale
+`100.96.249.76`, `ssh root@100.96.249.76`). Öffentlich nur über **Cloudflare Tunnel** `kapbeni` (Zone kapbeni.com,
+Free); nginx dort nur auf Port 80, TLS endet bei Cloudflare, kein Certbot, keine offenen Ports. Die alte Hyper-V-VM
+`192.168.50.100` ist Rückfallebene (Dienste gestoppt). Einzelheiten in der Chronik „2026-12-03 — Umzug/Umschaltung“.
+Die Vhost-Liste unten beschreibt noch den alten Server; auf der neuen VM gibt es nur `kapbeni.com` (:80, inkl. :3003 lokal).
 
 **nginx-Vhosts** (`/etc/nginx/sites-available/`):
 - `kapbeni.com` — öffentlich (443), proxyt `/api/` → 3001 und `/kapbeniadmin/` → 3002
@@ -2013,6 +2014,28 @@ Proxmox-VM ohne offene Ports. Sitzungen 10/11 des Kapbeni-Agenten. **kapbeni.com
   Portfreigabe am Router entfernt Burak; alte VM wird nicht gelöscht.
 - Hinweis: Cloudflare Free lässt höchstens **100 MB je Anfrage** durch (nginx erlaubt 120M) — größere Video-Uploads scheitern
   hinter dem Tunnel. Limit in nginx/API auf <100 MB senken oder Uploads in Teilen.
+
+### 2026-12-03 — Umschaltung kapbeni.com auf die Proxmox-VM (GO Burak, ~09:49–09:52 MEZ)
+**kapbeni.com läuft seit 03.12.2026 auf VM 102 (Tailscale 100.96.249.76) hinter Cloudflare Tunnel.** Der alte Server
+`192.168.50.100` ist nur noch Rückfallebene: pm2-Dienste gestoppt (nginx läuft noch), nicht gelöscht, nicht abgeschaltet.
+- Alt: `pm2 stop kapbeni-api kapbeni-admin kapbeni-media kapbeni-kyc`, Sicherung `/root/umzug-final-20261203-094856.dump`.
+- Neu: Probelauf beiseite (`/root/probelauf-20261203-094856.dump`, `/root/uploads-probelauf-20261203-094856`),
+  `dropdb`/`createdb -O sattigitti`, `pg_restore` des finalen Dumps, Uploads per tar-Strom. Zählung alt = neu
+  (users 13, ilanlar 52, kategoriler 460, admin_users 6, audit_log 4067, 74 Tabellen; 168 Upload-Dateien).
+- Tunnel: Ingress `kapbeni.com`, `www.kapbeni.com`, `test.kapbeni.com` → `http://127.0.0.1:80` (Sicherung
+  `/root/cloudflared-config.bak-20261203`). DNS: `cloudflared tunnel route dns` für www (CNAME ersetzt); der A-Eintrag @ →
+  213.153.153.226 wurde in der CF-Oberfläche gelöscht, danach CNAME @ → Tunnel (proxied). MX/DKIM/DMARC unverändert.
+- Geprüft über Cloudflare (CF-RAY AMS): `/`, `/api/health`, `/api/ilanlar`, `/api/arama`, `/api/kategoriler`, `robots.txt`,
+  Ilan-Foto (webp) → 200; `x-robots-tag: noindex`; www → 301 `https://kapbeni.com/…`; v1.57.1 im Bundle; Zugriffe im nginx-Log
+  der neuen VM. `/uploads/archiv/…` → 404 wie auf dem alten Server (gewollt).
+- **Offen:**
+  - Admin `/kapbeniadmin/admin`: per IPv4 aus dem LAN 200, **per IPv6 403** — Cloudflare spricht IPv6, das LAN kommt als
+    `2a02:e0:682f:6300::/64`, die Allowlist kennt nur IPv4. Vorschlag: Präfix ergänzen oder IPv6 in Cloudflare abschalten
+    (Burak entscheidet; Änderung durch den Agenten war gesperrt).
+  - **SPF-TXT fehlt** in der Cloudflare-Zone (nur `_dmarc` vorhanden) — vor dem Umzug bei GoDaddy prüfen und nachtragen.
+  - Portfreigabe am Router 192.168.50.1 entfernt Burak; alte VM nur auf sein Wort stoppen.
+  - Turnstile-Secret (Burak, Admin → Entegrasyonlar); Deploy-Key für die neue VM (Buraks OK); test.kapbeni.com behalten?
+  - Bis zum Deploy-Key: Commits/Push vom alten Server, Git-Stand per Bundle auf die neue VM.
 
 ## 4. Offene Punkte / Backlog
 
