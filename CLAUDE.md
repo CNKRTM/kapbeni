@@ -2052,6 +2052,19 @@ und Video gehen beim Speichern in **einer** Anfrage.
   zum alten Server und von dort gepusht. Nach Admin-Allowlist: der Admin-curl am Ende von deploy.sh/kp-suite-deploy.sh liefert
   auf der neuen VM 403 (ihre öffentliche IP steht nicht in der Allowlist) — erwartet.
 
+### 2026-12-03 — Resend verdrahtet, Turnstile-Site-Key (Sitzung 12, ohne neue Version)
+Auftrag Burak („Resend einbinden und verdrahten“, Test-Turnstile gegen echten tauschen). Kein Code geändert.
+- **Resend**: Domain `kapbeni.com` angelegt (Region **eu-west-1**, neue „Forge“-Infrastruktur: statt send-MX/SPF-TXT
+  zwei CNAMEs). In der Cloudflare-Oberfläche eingetragen, alle **DNS only**: TXT `resend._domainkey` (DKIM),
+  CNAME `rsend` → `rsend-euw1.forge.rmta.net`, CNAME `send` → `send.forge.rmta.net`. Empfang aus (kein Resend-MX auf @),
+  Root-MX GoDaddy (`smtp`/`mailstore1.secureserver.net`) unverändert. Status in Resend: **Verified** (alle drei).
+- Entegrasyonlar `resend`: Modus **live**, From `Kap Beni <noreply@kapbeni.com>`, Reply-To `destek@kapbeni.com`
+  (per Konsole `entegrasyon.kaydet`, audit_log `entegrasyon.kaydet` mit `kim: Kapbeni-Agent 12`). Ohne API-Key bleibt
+  `mailKanal()` bei `log` — **API-Key trägt Burak ein**, danach Test-Knopf und Testmail an ein Testkonto (nie users.id=1).
+- Entegrasyonlar `turnstile`: Site-Key `0x4AAAAAAGd1L5bgdlQE7b_A` gespeichert, Modus bleibt **test**, bis Burak das
+  Secret einträgt (im Modus live ohne Secret wäre das Widget aus). Danach Modus live, Test-Knopf, Login/Kayıt prüfen.
+  `/api/auth/yapilandirma` liefert bis dahin den Cloudflare-Testschlüssel.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
