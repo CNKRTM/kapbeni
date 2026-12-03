@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.61.0 — 2026-12-03
+
+Hero niedriger (Handy 250–300 px, Desktop bis 330 px), Text unten verankert, Pause bei Maus/Fokus/Finger: İlanları gör und + İlan ver treffen zuverlässig
+
 ## 1.60.0 — 2026-12-03
 
 Kurumsal-Kayıt: VKN-Prüfziffer, +90-Telefonmaske, Ticaret unvanı mit Rechtsform, Açık adres; gleiche Prüfungen im Server

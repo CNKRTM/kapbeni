@@ -974,6 +974,19 @@ html:has([aria-modal="true"]){overflow:hidden}
 /* #2 Hero-/Vitrin-Pfeile wie alle Slider-Pfeile: rund, rot, weißer Pfeil */
 .kb-arrows button{background:var(--red);color:#fff;box-shadow:0 4px 14px rgba(229,57,53,.35),var(--kb-shadow-sm);transition:background .2s}
 .kb-arrows button:hover{background:var(--red2)}
+/* v1.60 Hero niedriger (Burak 03.12.2026: Handy war mit dem Banner voll belegt). Höhe fest statt 4:5 / 21:9,
+   Bildunterschrift unten verankert (nicht mehr senkrecht zentriert) — so springen die Knöpfe beim
+   Slide-Wechsel nicht unter dem Zeiger weg. Preis-Popup nur ab 700 px (am Handy kein Platz mehr). */
+.kb-slider{aspect-ratio:auto;height:clamp(250px,72vw,300px)}
+@media(min-width:700px){.kb-slider{aspect-ratio:auto;height:clamp(250px,26vw,330px)}}
+.kb-cap{bottom:40px}
+.kb-cap h1{font-size:clamp(22px,6vw,42px)}
+.kb-cap p{margin:6px 0 12px;font-size:clamp(13px,1.4vw,16px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kb-cap .row .kb-btn{min-height:44px}
+.kb-dots{bottom:16px}
+@media(min-width:700px){.kb-cap{top:auto;bottom:44px;transform:none}.kb-cap h1{font-size:clamp(26px,3.2vw,42px)}}
+@media(max-width:699px){.kb-price-pop{display:none}.kb-cap .kb-eyebrow{display:none}}
+.kb-slider.pausiert .kb-dots button.on i{animation-play-state:paused}
 /* #3/#4 Schwebende Knöpfe (Chatbot, Nach oben): weichen aus, statt Inhalt zu verdecken (Steuerung lib/fabAusweichen.ts) */
 .kb-fab{transition:opacity .2s,transform .2s!important}
 .kb-fab.weg{opacity:0!important;transform:scale(.6)!important;pointer-events:none!important}

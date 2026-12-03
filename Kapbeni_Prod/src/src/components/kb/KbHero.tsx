@@ -54,6 +54,10 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   const [cur, setCur] = useState(0)
   const { kategoriler } = useKategoriAgac()
   const sx = useRef<number | null>(null)
+  // v1.60: Auto-Weiter pausiert, solange Maus/Fokus/Finger auf dem Slider liegt — vorher wechselte das
+  // Slide mitten im Zielen, und der Klick auf „İlanları gör“ / „+ İlan ver“ ging ins Leere.
+  const [pause, setPause] = useState(false)
+  const touchT = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     ve.get<ApiSlide[]>('/slider')
@@ -69,10 +73,12 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
 
   // Automatisch weiter alle 6 s (Balken läuft per CSS synchron)
   useEffect(() => {
-    if (n < 2) return
+    if (n < 2 || pause) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const t = window.setTimeout(() => setCur((c) => (c + 1) % n), 6000)
     return () => window.clearTimeout(t)
-  }, [cur, n])
+  }, [cur, n, pause])
+  useEffect(() => () => window.clearTimeout(touchT.current), [])
 
   if (slides === null) return <div className="kb-slider" aria-busy="true" />
   if (!n) return null
@@ -81,9 +87,15 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
 
   return (
     <div
-      className="kb-slider"
-      onTouchStart={(e) => { sx.current = e.touches[0].clientX }}
+      className={`kb-slider${pause ? ' pausiert' : ''}`}
+      onMouseEnter={() => setPause(true)}
+      onMouseLeave={() => setPause(false)}
+      onFocus={() => setPause(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPause(false) }}
+      onTouchStart={(e) => { sx.current = e.touches[0].clientX; setPause(true); window.clearTimeout(touchT.current) }}
       onTouchEnd={(e) => {
+        // nach dem Loslassen noch 8 s stehen lassen, dann weiter
+        touchT.current = window.setTimeout(() => setPause(false), 8000)
         if (sx.current === null) return
         const dx = e.changedTouches[0].clientX - sx.current
         if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1))
@@ -142,7 +154,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
         <>
           <div className="kb-dots">
             {sichtbar.map((s, k) => (
-              <button key={`${s.id}-${k === cur ? cur : 'x'}`} type="button" className={k === cur ? 'on' : ''} aria-label={`Slayt ${k + 1}`} onClick={() => go(k)}>
+              <button key={`${s.id}-${k === cur ? `${cur}-${pause ? 'p' : 'l'}` : 'x'}`} type="button" className={k === cur ? 'on' : ''} aria-label={`Slayt ${k + 1}`} onClick={() => go(k)}>
                 <i />
               </button>
             ))}
