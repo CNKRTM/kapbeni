@@ -36,6 +36,7 @@ html{overflow-x:clip}
 .kb-sec-h a,.kb-sec-h .kb-link{color:var(--red);font-weight:700;font-size:14px;white-space:nowrap;display:inline-block;padding:6px 0}
 .kb-eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
 .kb-yeni{display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:3px 6px;border-radius:999px;background:var(--gold);color:#3A2A00;vertical-align:middle}
+.kb-yeni.kb-yakinda{background:var(--ink);color:#fff}
 .kb-cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;margin-left:4px}
 .kb-bos{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:22px;text-align:center;color:var(--ink2);font-size:14px}
 

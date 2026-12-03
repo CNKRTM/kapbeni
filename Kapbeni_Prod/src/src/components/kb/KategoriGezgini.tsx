@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useKategoriAgac, KATEGORI_FOTO } from '../../data/kategoriAgac'
 import { useGeriKapat } from '../../lib/geriTusu'
-import KatIcon, { YeniEtiket } from './KatIcon'
+import KatIcon, { KatEtiket } from './KatIcon'
 import KbScrollHint from './KbScrollHint'
 
 interface Props {
@@ -74,7 +74,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
               >
                 <KatIcon icon={k.icon} />
                 <span>{k.label}</span>
-                {k.yeni && <YeniEtiket />}
+                <KatEtiket kat={k} />
               </button>
             ))}
           </KbScrollHint>
@@ -90,7 +90,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                       : <i className={`ti ${kat.icon.startsWith('ti-') ? kat.icon : 'ti-category'}`} />}
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <h4>{kat.label}{kat.yeni && <YeniEtiket />}</h4>
+                    <h4>{kat.label}<KatEtiket kat={kat} /></h4>
                     <button type="button" onClick={() => sec(kat.id)}>Tüm {kat.label} ilanları →</button>
                   </div>
                 </div>

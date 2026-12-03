@@ -17,7 +17,7 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
 
   app.get('/admin/api/kategoriler', adminAuth, async (req, res) => {
     try {
-      const { rows } = await q(`SELECT k.id, k.ad, k.slug, COALESCE(k.parent_id, k.ust_id) AS ust_id, k.icon, k.ikon, k.aktif, k.sira, k.sort_order, COALESCE(k.yeni,false) AS yeni, to_char(k.yeni_bitis,'YYYY-MM-DD') AS yeni_bitis,
+      const { rows } = await q(`SELECT k.id, k.ad, k.slug, COALESCE(k.parent_id, k.ust_id) AS ust_id, k.icon, k.ikon, k.aktif, k.sira, k.sort_order, COALESCE(k.yeni,false) AS yeni, to_char(k.yeni_bitis,'YYYY-MM-DD') AS yeni_bitis, COALESCE(k.yakinda,false) AS yakinda,
           (SELECT count(*) FROM ilanlar i WHERE i.kategori_id=k.id)::int AS ilan,
           (SELECT count(*) FROM kategori_ozellik_tanimlari t WHERE t.kategori_id=k.id)::int AS ozellik
         FROM kategoriler k ORDER BY COALESCE(k.sort_order, k.sira, 0), k.id`);
@@ -38,6 +38,20 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
       await auditAdmin('kategori.yeni', req.admin.id, { hedefTip: 'kategori', hedefId: alt.id, detay: { ad: alt.ad, onceki: { yeni: alt.yeni, yeni_bitis: alt.yeni_bitis }, sonraki: { yeni, yeni_bitis: yeni ? bitis : null } } });
       res.json({ ok: true });
     } catch (e) { fehler(res, e, 'yeni'); }
+  });
+
+  // 03.12.2026: Etikett „Yakında“ (geht auf der Website vor „Yeni“). Nur das Etikett —
+  // die Kategorie bleibt aktiv und bebuchbar. Rechte wie bei „Yeni“ (Modul kategoriler, yetki.js).
+  app.patch('/admin/api/kategoriler/:id(\\d+)/yakinda', adminAuth, async (req, res) => {
+    try {
+      if (typeof req.body?.yakinda !== 'boolean') return res.status(400).json({ hata: 'Geçersiz değer' });
+      const yakinda = req.body.yakinda;
+      const alt = (await q('SELECT id, ad, COALESCE(yakinda,false) AS yakinda FROM kategoriler WHERE id=$1', [req.params.id])).rows[0];
+      if (!alt) return res.status(404).json({ hata: 'Kategori bulunamadı' });
+      await q('UPDATE kategoriler SET yakinda=$1 WHERE id=$2', [yakinda, alt.id]);
+      await auditAdmin('kategori.yakinda', req.admin.id, { hedefTip: 'kategori', hedefId: alt.id, detay: { ad: alt.ad, onceki: { yakinda: alt.yakinda }, sonraki: { yakinda } } });
+      res.json({ ok: true });
+    } catch (e) { fehler(res, e, 'yakinda'); }
   });
 
   // Merkmale einer Kategorie: eigene + geerbte (Elternkette), mit Werten und Verwendung

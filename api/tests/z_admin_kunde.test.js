@@ -103,7 +103,8 @@ test('Keine Vorabprüfung: neues İlan sofort aktif und öffentlich', async () =
 test('Riskli İlanlar: Liste, Rechte, Gizle → unsichtbar + Hinweis, Göster, Sorun yok', async () => {
   let r = await adminApi('GET', '/riskli-ilanlar', { token: DES.token });
   assert.strictEqual(r.status, 200);
-  assert.ok(r.body.riskli.some((x) => x.uuid === ilan.uuid), 'Test-İlan in der Liste');
+  // Seit v1.56.0 stehen Test-İlanlar mit KI-Markierung im eigenen Block `test` statt in `riskli`
+  assert.ok([...r.body.riskli, ...(r.body.test || [])].some((x) => x.uuid === ilan.uuid), 'Test-İlan in der Liste');
   assert.ok(Array.isArray(r.body.bekleyen));
   assert.strictEqual((await adminApi('GET', '/riskli-ilanlar', { token: MUH.token })).status, 403);
   assert.strictEqual((await adminApi('POST', `/ilanlar/${ilan.uuid}/gizle`, { token: MUH.token, body: { sebep: 'x' } })).status, 403);

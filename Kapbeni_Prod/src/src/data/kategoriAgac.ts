@@ -43,6 +43,8 @@ export interface Category {
   gruppen: KategoriGrubu[]
   /** „Yeni“-Etikett. Kommt aus der API (Feld `yeni`), sobald es dort existiert; fehlt es, false. */
   yeni: boolean
+  /** „Yakında“-Etikett statt „Yeni“ (Feld `yakinda` der API); die Kategorie bleibt nutzbar. */
+  yakinda: boolean
 }
 
 // Die DB führt für Hauptkategorien nur Emojis. Die gewohnten Tabler-Icons
@@ -80,7 +82,7 @@ export const KATEGORI_FOTO: Record<string, string> = Object.fromEntries(
 
 interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number }
 interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[] }
-interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; yeni?: boolean | number | string | null }
+interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; yeni?: boolean | number | string | null; yakinda?: boolean | number | string | null }
 
 /** `yeni` robust lesen: true/1/'1'/'true' = ja, alles andere (auch fehlend) = nein. */
 const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true' || v === 't'
@@ -105,6 +107,7 @@ export function adapt(api: ApiAna[]): Category[] {
       sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: d.ad, group: al.ad, adet: d.adet ?? 0 })),
     })),
     yeni: istYeni(a.yeni),
+    yakinda: istYeni(a.yakinda),
   }))
 }
 

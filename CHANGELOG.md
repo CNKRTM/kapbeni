@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.57.0 — 2026-12-03
+
+Kategorie-Etikett Yakında statt Yeni für Emlak und Kiralama (Admin-Schalter)
+
+- docs: Chronik Sammlung Burak v1.40.3–v1.56.0, Styleguide-Bausteine, Backlog neu
+
 ## 1.56.0 — 2026-12-02
 
 E2E2 Admin: Kundenakte Favoriler/Değerlendirmeler/Engeller, İlan-Ayrıntı, Kayıtlı satıcı statt Onay, Test-İlanlar nicht im KI-Risiko, Rollen (Chats nur mit mesajlar), Yayın Yönetimi und Şikayet-Liste korrigiert

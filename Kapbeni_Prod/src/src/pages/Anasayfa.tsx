@@ -17,7 +17,7 @@ import { aramaYap, type AramaFiltre } from '../api/arama'
 import { useKategoriAgac, KATEGORI_FOTO } from '../data/kategoriAgac'
 import ProductCard from '../components/ProductCard'
 import KbHero from '../components/kb/KbHero'
-import KatIcon, { YeniEtiket } from '../components/kb/KatIcon'
+import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
 import KbSlider from '../components/kb/KbSlider'
@@ -150,7 +150,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
                 <div className="im">
                   <img loading="lazy" src={KATEGORI_FOTO[k.id]} alt="" />
                   <KatIcon icon={k.icon} />
-                  {k.yeni && <YeniEtiket />}
+                  <KatEtiket kat={k} />
                 </div>
                 <b>{k.label}</b>
               </button>
@@ -260,7 +260,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
               return (
                 <button type="button" key={k.id} onClick={() => onGezgin(k.id)}>
                   <KatIcon icon={k.icon} gross />
-                  {k.yeni && <YeniEtiket />}
+                  <KatEtiket kat={k} />
                   <b>{k.label}</b>
                   <small>{g.slice(0, 3).join(' · ')}{g.length > 3 ? ' …' : ''}</small>
                 </button>

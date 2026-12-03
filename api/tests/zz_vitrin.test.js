@@ -13,7 +13,7 @@ const { api, q, pool } = require('./_hilfe');
 
 const ADMIN = process.env.TEST_ADMIN || 'http://127.0.0.1:3002/admin/api';
 const UP = process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads';
-let SUP, DES, katAlt;
+let SUP, DES, katAlt, kiraAlt;
 
 async function sitzung(email) {
   const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [email])).rows[0];
@@ -34,13 +34,15 @@ const formular = (o) => { const f = new FormData(); for (const [k, v] of Object.
 test.before(async () => {
   SUP = await sitzung('ui-test-admin@test.kapbeni.com');
   DES = await sitzung('destek-test@test.kapbeni.com');
-  katAlt = (await q("SELECT id, yeni, yeni_bitis FROM kategoriler WHERE slug='emlak'")).rows[0];
+  katAlt = (await q("SELECT id, yeni, yeni_bitis, yakinda FROM kategoriler WHERE slug='emlak'")).rows[0];
+  kiraAlt = (await q("SELECT id, yeni, yeni_bitis, yakinda FROM kategoriler WHERE slug='kiralama'")).rows[0];
 });
 test.after(async () => {
   try {
     const r = await q("DELETE FROM hero_slider WHERE baslik LIKE 'TEST-C3%' RETURNING gorsel_url");
     for (const x of r.rows) { const m = String(x.gorsel_url || '').match(/(slider_\d+_\d+)\.webp$/); if (m) for (const f of [m[1] + '.webp', m[1] + '_sm.webp']) fs.rmSync(path.join(UP, 'slider', f), { force: true }); }
-    await q('UPDATE kategoriler SET yeni=$1, yeni_bitis=$2 WHERE id=$3', [katAlt.yeni, katAlt.yeni_bitis, katAlt.id]);
+    // Alte Werte zurück (yeni, yeni_bitis, yakinda) für Emlak und Kiralama
+    for (const k of [katAlt, kiraAlt]) await q('UPDATE kategoriler SET yeni=$1, yeni_bitis=$2, yakinda=$3 WHERE id=$4', [k.yeni, k.yeni_bitis, k.yakinda, k.id]);
   } finally {
     await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
     await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
@@ -117,4 +119,38 @@ test('Yeni-Etikett: Schalter + Ablaufdatum wirken auf /api/kategoriler', async (
   assert.strictEqual(await yeniVon(), true);
   assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yeni`, SUP, { json: { yeni: true, yeni_bitis: 'morgen' } })).status, 400);
   assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yeni`, DES, { json: { yeni: false } })).status, 403);
+});
+
+// 03.12.2026: „Yakında“ statt „Yeni“ für Emlak und Kiralama (Migration 20261203_01); nur Etikett.
+test('Yakında-Etikett: Migration, API-Feld, Admin-Schalter mit Audit und Rechten', async () => {
+  // Stand nach der Migration: beide yakinda, kein Yeni, Kategorie aktiv
+  for (const k of [katAlt, kiraAlt]) { assert.strictEqual(k.yakinda, true); assert.strictEqual(k.yeni, false); }
+  const baum = (await api('GET', '/kategoriler')).body;
+  const emlak = baum.find((k) => k.slug === 'emlak'), kira = baum.find((k) => k.slug === 'kiralama');
+  assert.ok(emlak && kira, 'beide Kategorien sichtbar');
+  assert.strictEqual(emlak.yakinda, true); assert.strictEqual(kira.yakinda, true);
+  assert.ok(emlak.altKategoriler.length > 0, 'Unterkategorien bleiben');
+  assert.strictEqual(baum.find((k) => k.slug === 'araba').yakinda, false, 'Araç unberührt');
+  const flat = (await api('GET', '/kategoriler/flat?level=1')).body;
+  assert.strictEqual(flat.find((k) => k.slug === 'emlak').yakinda, true);
+  assert.strictEqual(typeof flat.find((k) => k.slug === 'araba').yakinda, 'boolean');
+  // Admin-Liste trägt das Feld
+  assert.strictEqual((await adm('GET', '/kategoriler', SUP)).body.find((k) => k.id === katAlt.id).yakinda, true);
+  // Schalter aus → API false, Audit in audit_log und admin_log
+  const vor = (await q("SELECT count(*)::int n FROM audit_log WHERE olay='kategori.yakinda' AND hedef_id=$1", [katAlt.id])).rows[0].n;
+  const vorLog = (await q("SELECT count(*)::int n FROM admin_log WHERE olay='kategori.yakinda' AND hedef_id=$1", [String(katAlt.id)])).rows[0].n;
+  assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yakinda`, SUP, { json: { yakinda: false } })).status, 200);
+  assert.strictEqual((await api('GET', '/kategoriler')).body.find((k) => k.slug === 'emlak').yakinda, false);
+  assert.strictEqual((await q("SELECT count(*)::int n FROM audit_log WHERE olay='kategori.yakinda' AND hedef_id=$1", [katAlt.id])).rows[0].n, vor + 1);
+  assert.strictEqual((await q("SELECT count(*)::int n FROM admin_log WHERE olay='kategori.yakinda' AND hedef_id=$1", [String(katAlt.id)])).rows[0].n, vorLog + 1);
+  const d = (await q("SELECT detay FROM audit_log WHERE olay='kategori.yakinda' AND hedef_id=$1 ORDER BY id DESC LIMIT 1", [katAlt.id])).rows[0].detay;
+  assert.deepStrictEqual([d.onceki.yakinda, d.sonraki.yakinda], [true, false]);
+  // wieder an
+  assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yakinda`, SUP, { json: { yakinda: true } })).status, 200);
+  assert.strictEqual((await api('GET', '/kategoriler')).body.find((k) => k.slug === 'emlak').yakinda, true);
+  // ungültig / unbekannt / ohne Recht
+  assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yakinda`, SUP, { json: { yakinda: 'ja' } })).status, 400);
+  assert.strictEqual((await adm('PATCH', '/kategoriler/99999999/yakinda', SUP, { json: { yakinda: true } })).status, 404);
+  assert.strictEqual((await adm('PATCH', `/kategoriler/${katAlt.id}/yakinda`, DES, { json: { yakinda: false } })).status, 403);
+  assert.strictEqual((await q('SELECT yakinda FROM kategoriler WHERE id=$1', [katAlt.id])).rows[0].yakinda, true);
 });

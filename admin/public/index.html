@@ -2555,11 +2555,12 @@ async function vKategoriler(){
     ${ana.map(k=>{ const a=alle(k.id); const ilan=k.ilan+a.reduce((s,x)=>s+x.ilan,0);
       const abgelaufen=k.yeni&&k.yeni_bitis&&k.yeni_bitis<new Date().toISOString().slice(0,10);
       return `<div class="card"><div class="card-body" style="padding:16px">
-      <p style="font-weight:700;color:#1a2e4a;font-size:14px">${escH(k.ad)} ${k.yeni&&!abgelaufen?'<span class="badge red" style="margin-left:4px">YENİ</span>':''}</p>
+      <p style="font-weight:700;color:#1a2e4a;font-size:14px">${escH(k.ad)} ${k.yakinda?'<span class="badge gray" style="margin-left:4px">YAKINDA</span>':(k.yeni&&!abgelaufen?'<span class="badge red" style="margin-left:4px">YENİ</span>':'')}</p>
       <p style="font-size:12px;color:#94a3b8;margin-top:2px">${kinder(k.id).length} alt kategori · ${a.length} toplam · ${ilan} ilan</p>
       ${darf('kategoriler','duzenle')?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px">
         <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> „Yeni“ etiketi</label>
         <label style="display:flex;gap:5px;align-items:center;margin:0">bitiş <input type="date" id="kat-yb-${k.id}" value="${escH(k.yeni_bitis||'')}" style="padding:3px 6px;font-size:12px" onchange="katYeni(${k.id})"></label>
+        <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0" title="Sitede „Yeni“ yerine „Yakında“ gösterilir; kategori açık kalır"><input type="checkbox" class="kat-yakinda" data-id="${k.id}" ${k.yakinda?'checked':''} onchange="katYakinda(${k.id})"> „Yakında“ etiketi</label>
       </div>${abgelaufen?'<p style="font-size:11px;color:#b45309;margin:4px 0 0">Süresi doldu, sitede gösterilmiyor</p>':''}`:''}
       <a href="#/kategoriler/ozellikler?k=${k.id}" style="display:inline-block;font-size:12px;color:#b61722;font-weight:700;margin-top:8px;text-decoration:none">Özellikler →</a></div></div>`; }).join('')}
   </div>`);
@@ -2569,6 +2570,12 @@ async function katYeni(id){
   const yeni=document.querySelector('.kat-yeni[data-id="'+id+'"]').checked, bitis=el('kat-yb-'+id).value||null;
   await apiOk('/kategoriler/'+id+'/yeni',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yeni,yeni_bitis:bitis})});
   showToast(yeni?'„Yeni“ etiketi kaydedildi ✓':'„Yeni“ etiketi kaldırıldı'); vKategoriler();
+}
+// 03.12.2026: „Yakında“-Etikett (geht auf der Website vor „Yeni“); die Kategorie bleibt nutzbar
+async function katYakinda(id){
+  const yakinda=document.querySelector('.kat-yakinda[data-id="'+id+'"]').checked;
+  await apiOk('/kategoriler/'+id+'/yakinda',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yakinda})});
+  showToast(yakinda?'„Yakında“ etiketi kaydedildi ✓':'„Yakında“ etiketi kaldırıldı'); vKategoriler();
 }
 async function vOzellikler(){
   const {q}=aktuelleRoute(); const kid=+(q.get('k')||0);

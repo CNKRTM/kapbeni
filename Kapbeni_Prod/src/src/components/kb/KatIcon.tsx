@@ -15,7 +15,10 @@ export default function KatIcon({ icon, gross = false, className = '' }: Props) 
   )
 }
 
-/** Goldenes „Yeni“-Etikett für neue Hauptkategorien (Feld `yeni` der API). */
-export function YeniEtiket({ className = '' }: { className?: string }) {
-  return <span className={`kb-yeni ${className}`}>Yeni</span>
+/** Etikett einer Hauptkategorie: „Yakında“ (dunkel, Feld `yakinda`) geht vor dem goldenen „Yeni“ (Feld `yeni`).
+ *  Ohne beides kein Etikett. Gleiche Pille wie in Entwurf A (.kb-yeni, Variante .kb-yakinda). */
+export function KatEtiket({ kat, className = '' }: { kat?: { yeni?: boolean; yakinda?: boolean } | null; className?: string }) {
+  if (kat?.yakinda) return <span className={`kb-yeni kb-yakinda ${className}`}>Yakında</span>
+  if (kat?.yeni) return <span className={`kb-yeni ${className}`}>Yeni</span>
+  return null
 }

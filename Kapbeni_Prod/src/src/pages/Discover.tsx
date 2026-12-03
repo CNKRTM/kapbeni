@@ -12,6 +12,7 @@ import { Listing, ve, DURUM_SECENEKLERI } from '../api'
 import { aramaYap, oneriGetir, SIRALAMALAR, type AramaFiltre, type AramaSonuc, type AramaAlan, type Siralama } from '../api/arama'
 import ProductCard from '../components/ProductCard'
 import KbSlider from '../components/kb/KbSlider'
+import { KatEtiket } from '../components/kb/KatIcon'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import { useKategoriAgac, type Category } from '../data/kategoriAgac'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
@@ -236,11 +237,11 @@ export default function Discover({
   })
 
   // ── Unterkategorien der aktuellen Ebene (Zähler aus der Suche) ──
-  type Chip = { id: string; label: string; adet: number; yeni?: boolean; icon?: string; on?: boolean }
+  type Chip = { id: string; label: string; adet: number; yeni?: boolean; yakinda?: boolean; icon?: string; on?: boolean }
   const zaehler = (id: string, standard: number) => (fc ? fc.kat[id] || 0 : standard)
   let ebene: Chip[] = []
   let tuemue: { label: string; ziel: string | null } | null = null
-  if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: zaehler(m.id, m.adet), yeni: m.yeni, icon: m.icon }))
+  if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: zaehler(m.id, m.adet), yeni: m.yeni, yakinda: m.yakinda, icon: m.icon }))
   else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: zaehler(g.id, g.adet) })); tuemue = { label: 'Tüm kategoriler', ziel: null } }
   else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: `Tüm ${haupt.label}`, ziel: haupt.id } }
   else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === blatt.id })); tuemue = { label: `Tüm ${gruppe.label}`, ziel: gruppe.id } }
@@ -392,7 +393,7 @@ export default function Discover({
         </nav>
 
         <div className="kb-disc-h">
-          <h1>{titel} {haupt?.yeni && !gruppe && <span className="kb-yeni">Yeni</span>}</h1>
+          <h1>{titel} {!gruppe && <KatEtiket kat={haupt} />}</h1>
           <p>{laedt && !sonuc ? 'Yükleniyor…' : `${fmtN(toplam)} ilan`}{searchTerm && (haupt) ? ` · “${searchTerm}”` : ''}</p>
         </div>
 
@@ -410,7 +411,7 @@ export default function Discover({
                 {c.icon && c.icon.startsWith('ti-') && <i className={`ti ${c.icon}`} />}
                 {c.label}
                 {c.adet > 0 && <span className="kb-sub-n">{c.adet}</span>}
-                {c.yeni && <span className="kb-yeni">Yeni</span>}
+                <KatEtiket kat={c} />
               </button>
             ))}
           </KbSlider>

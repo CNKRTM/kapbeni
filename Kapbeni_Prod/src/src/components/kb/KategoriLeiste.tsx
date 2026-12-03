@@ -2,7 +2,7 @@
 // danach alle Hauptkategorien als wischbare Chips mit Linien-Icon, ohne Zähler.
 // Ein Chip öffnet den Gezgin an dieser Kategorie (wie im Entwurf).
 import { useKategoriAgac, hauptKategorie } from '../../data/kategoriAgac'
-import KatIcon, { YeniEtiket } from './KatIcon'
+import KatIcon, { KatEtiket } from './KatIcon'
 import KbSlider from './KbSlider'
 
 interface Props {
@@ -27,7 +27,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
               className={`kb-kchip${aktivHaupt === k.id ? ' on' : ''}`}
               onClick={() => onGezgin(k.id)}
             >
-              <KatIcon icon={k.icon} />{k.label}{k.yeni && <YeniEtiket />}
+              <KatIcon icon={k.icon} />{k.label}<KatEtiket kat={k} />
             </button>
           ))}
         </KbSlider>

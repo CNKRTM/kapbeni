@@ -16,7 +16,7 @@ import { illerYukle, ilcelerYukle, tuerkischGleich } from '../data/iller'
 import { useGeriKapat } from '../lib/geriTusu'
 import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
-import KatIcon, { YeniEtiket } from './kb/KatIcon'
+import KatIcon, { KatEtiket } from './kb/KatIcon'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -681,7 +681,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const pfadBox = haupt && (
     <div className="iv-path">
       <KatIcon icon={haupt.icon} />
-      <b>{pfad.join(' › ')}{haupt.yeni && <> <YeniEtiket /></>}</b>
+      <b>{pfad.join(' › ')}{(haupt.yeni || haupt.yakinda) && <> <KatEtiket kat={haupt} /></>}</b>
       <button type="button" onClick={() => { setBlick(haupt.id); geheZu(0) }}>Değiştir</button>
     </div>
   )
@@ -737,7 +737,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <div className="iv-kt">
             {kategoriler.map((c) => (
               <button key={c.id} type="button" onClick={() => (c.gruppen.length ? setBlick(c.id) : waehle(c, c.id, c.label))}>
-                <KatIcon icon={c.icon} />{c.label}{c.yeni && <YeniEtiket />}
+                <KatIcon icon={c.icon} />{c.label}<KatEtiket kat={c} />
               </button>
             ))}
             {!kategoriler.length && <p className="iv-note" style={{ gridColumn: '1/-1' }}>Kategoriler yükleniyor…</p>}
@@ -745,7 +745,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         ) : (
           <>
             <button type="button" className="iv-kback" onClick={() => setBlick('')}>‹ Tüm kategoriler</button>
-            <div className="iv-path" style={{ marginBottom: 10 }}><KatIcon icon={offen.icon} /><b>{offen.label}{offen.yeni && <> <YeniEtiket /></>}</b></div>
+            <div className="iv-path" style={{ marginBottom: 10 }}><KatIcon icon={offen.icon} /><b>{offen.label}{(offen.yeni || offen.yakinda) && <> <KatEtiket kat={offen} /></>}</b></div>
             <div className="iv-kgl">
               {offen.gruppen.map((g, n) => (
                 <div key={g.id} className="iv-kgi" style={{ animationDelay: `${n * 30}ms` }}>
@@ -772,7 +772,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <>
         <div className="iv-box">
           {pfadBox}
-          <h2 style={{ marginTop: 16 }}>{titel}{haupt?.yeni && <YeniEtiket />}
+          <h2 style={{ marginTop: 16 }}>{titel}<KatEtiket kat={haupt} />
             <small><span style={{ color: 'var(--red)' }}>*</span> zorunlu alan. Seçenekler dokunarak{raeder.length ? `, ${raeder.map((t) => kleinTr(t.etiket)).join(' ve ')} kaydırarak` : ''} seçilir.</small>
           </h2>
           <div className="iv-fg">
