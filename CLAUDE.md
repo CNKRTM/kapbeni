@@ -2029,9 +2029,9 @@ Proxmox-VM ohne offene Ports. Sitzungen 10/11 des Kapbeni-Agenten. **kapbeni.com
   Ilan-Foto (webp) → 200; `x-robots-tag: noindex`; www → 301 `https://kapbeni.com/…`; v1.57.1 im Bundle; Zugriffe im nginx-Log
   der neuen VM. `/uploads/archiv/…` → 404 wie auf dem alten Server (gewollt).
 - **Offen:**
-  - Admin `/kapbeniadmin/admin`: per IPv4 aus dem LAN 200, **per IPv6 403** — Cloudflare spricht IPv6, das LAN kommt als
-    `2a02:e0:682f:6300::/64`, die Allowlist kennt nur IPv4. Vorschlag: Präfix ergänzen oder IPv6 in Cloudflare abschalten
-    (Burak entscheidet; Änderung durch den Agenten war gesperrt).
+  - ~~Admin per IPv6 403~~ **erledigt** (OK Burak): Cloudflare spricht IPv6, das LAN kommt als `2a02:e0:682f:6300::/64`;
+    Präfix in der Admin-Allowlist ergänzt (Sicherung `/root/kapbeni.com.nginx.bak-20261203-v6`), v6 und v4 → 200.
+    Wechselt der Anbieter das Präfix, kommt wieder 403 — dann Präfix anpassen oder per Tailscale arbeiten.
   - **SPF-TXT fehlt** in der Cloudflare-Zone (nur `_dmarc` vorhanden) — vor dem Umzug bei GoDaddy prüfen und nachtragen.
   - Portfreigabe am Router 192.168.50.1 entfernt Burak; alte VM nur auf sein Wort stoppen.
   - Turnstile-Secret (Burak, Admin → Entegrasyonlar); Deploy-Key für die neue VM (Buraks OK); test.kapbeni.com behalten?
