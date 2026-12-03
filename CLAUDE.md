@@ -2036,6 +2036,21 @@ Proxmox-VM ohne offene Ports. Sitzungen 10/11 des Kapbeni-Agenten. **kapbeni.com
   - Portfreigabe am Router 192.168.50.1 entfernt Burak; alte VM nur auf sein Wort stoppen.
   - Turnstile-Secret (Burak, Admin → Entegrasyonlar); Deploy-Key für die neue VM (Buraks OK); test.kapbeni.com behalten?
   - Bis zum Deploy-Key: Commits/Push vom alten Server, Git-Stand per Bundle auf die neue VM.
+  - **LAN-DNS:** Der Router 192.168.50.1 (ZTE) beantwortet kapbeni.com fest mit 213.153.153.226 (TTL 0, lokaler
+    Eintrag, kein Cache) → im LAN erscheint der alte Server ohne API (leere Seite, 502). Öffentlich (1.1.1.1/8.8.8.8)
+    stimmt es. Burak entfernt den Eintrag zusammen mit der Portfreigabe. Ping zeigt danach Cloudflare-IPs, nie die VM.
+
+### 2026-12-03 — Upload-Grenze unter 100 MB wegen Cloudflare (v1.58.0)
+Auftrag Burak („limit unter 100 MB setzen“). Cloudflare Free lässt höchstens 100 MB **je Anfrage** durch; Fotos (bis 8 × 10 MB)
+und Video gehen beim Speichern in **einer** Anfrage.
+- API `routes/ilanlar.js`: `VIDEO_ANNAHME_BYTE` 100 → **90 MB** (multer), Meldung „video en fazla 90MB“.
+- SellModal: `VIDEO_BYTE` 90 MB, neue `GESAMT_BYTE` **94 MB** für neue Fotos + Video zusammen; Prüfung in Schritt 2
+  (`medienGroesse`, Meldung mit aktueller Größe, verschwindet beim Entfernen), Hinweistext 90MB.
+- nginx (nicht im Repo) `client_max_body_size` 120M → **95M**, Sicherung `/root/kapbeni.com.nginx.bak-20261203-95m`.
+- Suite 101/106, die 5 Fälle `zzzz_kurumsal` (429 Rate-Limit) nach `pm2 restart` einzeln 5/5 → 106/106.
+- Erstes Ausrollen auf der neuen VM: `origin` für den Lauf umbenannt (deploy.sh überspringt dann den Push), Commits per Bundle
+  zum alten Server und von dort gepusht. Nach Admin-Allowlist: der Admin-curl am Ende von deploy.sh/kp-suite-deploy.sh liefert
+  auf der neuen VM 403 (ihre öffentliche IP steht nicht in der Allowlist) — erwartet.
 
 ## 4. Offene Punkte / Backlog
 
