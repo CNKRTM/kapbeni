@@ -2097,6 +2097,11 @@ das Info-Raster der Kundenakte-Zeitleiste (`minmax(170px,1fr)`, Rand, Polster je
 Das Zeitleisten-Raster heißt jetzt `.tl-ent-grid` (CSS + Markup in der Akte). Gemessen: bei 1040 px zwei Karten à 512 px.
 Regel: neue Admin-Klassen vor dem Anlegen per grep auf Dubletten prüfen.
 
+### 2026-12-03 — Admin volle Breite (v1.59.2)
+Burak: „alle Seiten voll anzeigen und dynamisch machen“. `.view-wrap` hatte `max-width:1200px` → entfernt, Polster
+`clamp(12px,2vw,24px)` (Handy weiter 14px). Raster sind auto-fit und wachsen mit; Paket- und Kupon-Formular von festem
+`1fr 1fr` auf `repeat(auto-fit,minmax(min(220px,100%),1fr))`. Tabellen behalten ihr `overflow-x:auto`.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
