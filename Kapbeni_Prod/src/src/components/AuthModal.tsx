@@ -382,8 +382,21 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={istGiris ? 'Giriş yap' : 'Kayıt ol'}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
-        className={`kb-au relative z-10 bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
-        <div className="flex flex-col min-h-0 flex-1">
+        className={`kb-au kb-au-split relative z-10 bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
+        {/* Desktop (ab 1024 px, Entwurf A „giris“): geteilte Karte, links Foto mit zwei Zeilen, rechts das Formular.
+            Darunter unsichtbar (display:none, Bild lädt dank loading=lazy nicht) — am Handy bleibt alles wie bisher. */}
+        <aside className="kb-au-foto" aria-hidden="true">
+          <img src="/giris/giris.webp" alt="" loading="lazy" />
+          <div>
+            <span className="kb-eyebrow" style={{ color: '#fff' }}>Kap Beni</span>
+            <p className="kb-au-foto-t">Beğen, kap,<br />senin olsun.</p>
+            <ul>
+              <li><i className="ti ti-check" />Satıcıyla doğrudan mesajlaş</li>
+              <li><i className="ti ti-check" />Teklif ver, fiyatta anlaşın</li>
+            </ul>
+          </div>
+        </aside>
+        <div className="kb-au-sag flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
             <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
               <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>

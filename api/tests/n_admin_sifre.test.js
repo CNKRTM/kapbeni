@@ -15,7 +15,7 @@ test('Şifremi unuttum: neutral, Token einmalig, Regeln, Sitzungen zu', async ()
     const bekannt = await adminApi('POST', '/sifre-unuttum', { body: { email: TEST_ADMIN_EMAIL } });
     assert.strictEqual(unbekannt.status, 200); assert.strictEqual(bekannt.status, 200);
     assert.strictEqual(unbekannt.body.mesaj, bekannt.body.mesaj, 'Antwort verraet nicht, ob das Konto existiert');
-    assert.ok(['log', 'smtp', 'resend'].includes(bekannt.body.mail_kanali));
+    assert.ok(['log', 'resend'].includes(bekannt.body.mail_kanali));
     const row = (await q("SELECT token_hash, extract(epoch from expires_at-created_at) s FROM admin_sifre_sifirlama WHERE admin_id=$1 ORDER BY id DESC LIMIT 1", [admin.id])).rows[0];
     assert.match(row.token_hash, /^[0-9a-f]{64}$/, 'nur Hash gespeichert');
     assert.ok(Math.abs(row.s - 1800) < 5, '30 Minuten gueltig');

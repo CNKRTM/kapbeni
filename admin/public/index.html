@@ -327,8 +327,7 @@ a.kp-no:hover{filter:brightness(.92)}
 // API-Basis relativ zur Seitenadresse: oeffentlich /kapbeniadmin/admin/api
 // (nginx streicht /kapbeniadmin), im LAN direkt :3002/admin/api.
 const API=location.pathname.replace(/(\/admin)(\/.*)?$/,'$1')+'/api';
-// Rueckkehr vom Google-Login (v1.21, Geruest): #/google-giris?token=…
-(()=>{ const m=location.hash.match(/^#\/google-giris\?token=([^&]+)/); if(m){ try{ localStorage.setItem('admin_token',decodeURIComponent(m[1])); }catch{} history.replaceState(null,'','#/dashboard'); } })();
+
 let TOKEN=localStorage.getItem('admin_token')||'';
 
 function H(){ return {'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json'} }
@@ -498,8 +497,6 @@ function girisSayfasi(inner){
 }
 function girisFehler(t){ const e=el('login-err'); if(!e) return; e.textContent=t; e.classList.remove('hidden'); const c=el('login-card'); c?._aufklappen?.(); kpSchuetteln(c); }
 function girisFormHtml(){
-  const c=GIRIS_CFG||{};
-  const g=c.google||{};
   return `${glasAuf()}<div class="kp-inhalt">
     <div id="login-err" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium"></div>
     <div id="login-info" class="hidden mb-4 p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm font-medium"></div>
@@ -510,11 +507,6 @@ function girisFormHtml(){
       <button id="login-btn" onclick="doLogin()" class="btn btn-primary" style="width:100%;justify-content:center;padding:13px">Giriş Yap</button>
       <div style="text-align:right"><a href="#/sifremi-unuttum" id="sifre-unuttum-link" style="font-size:12.5px;font-weight:600;color:#475569">Şifremi unuttum</a></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin:16px 0 12px"><div style="flex:1;height:1px;background:#e2e8f0"></div><span style="font-size:12px;color:#94a3b8">veya</span><div style="flex:1;height:1px;background:#e2e8f0"></div></div>
-    <button id="google-btn" class="btn btn-secondary" style="width:100%;justify-content:center;padding:12px" ${g.aktif?`onclick="location.href=API+'/google/baslat'"`:'disabled title="Yakında"'}>
-      <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.6h12.7c-.6 3-2.3 5.5-4.8 7.2v6h7.7c4.5-4.1 7-10.2 7-17.3z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.7-6c-2.1 1.4-4.8 2.3-8.1 2.3-6.2 0-11.5-4.2-13.4-9.9H2.7v6.2C6.5 42.5 14.7 48 24 48z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6v-6.2H2.7C1 16.2 0 20 0 24s1 7.8 2.7 10.8l7.9-6.2z"/><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.5 0 24 0 14.7 0 6.5 5.5 2.7 13.4l7.9 6.2C12.5 13.7 17.8 9.5 24 9.5z"/></svg>
-      Google ile giriş${g.aktif?'':' <span class="badge gray" style="margin-left:4px">Yakında</span>'}
-    </button>
   </div></div>`;
 }
 async function renderLogin(){ await girisCfgLaden(); girisRoute(); }
@@ -525,15 +517,13 @@ function girisRoute(){
   if(r==='yeni-sifre') return yeniSifreSayfa(q.get('t')||'');
   girisSayfasi(girisFormHtml());
   tsRender('ts-giris');
-  const gh=aktuelleRoute().q.get('hata');
   const eingeklappt=kpEinklappen(el('login-card'),()=>!el('login-err')?.classList.contains('hidden'));
-  if(gh) girisFehler(gh==='google_izin'?'Bu Google hesabı yönetim paneli için yetkili değil.':'Google ile giriş başarısız oldu.');
   // Eingeklappt kein Autofokus: der Fokus wuerde die Karte sofort aufklappen (Tab/Klick oeffnet sie)
   if(!eingeklappt) setTimeout(()=>el('login-email')?.focus(),50);
 }
 // ── Şifremi unuttum ──
 const mailHinweis=()=>((GIRIS_CFG||{}).mail_kanali==='log')
-  ?`<div id="mail-log-hinweis" class="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl" style="font-size:12.5px;line-height:1.6">E-posta gönderimi henüz yapılandırılmadı (Entegrasyonlar → SMTP / Resend). Bu sunucuda bağlantı <strong>gönderilmez</strong>, yalnızca sunucu günlüğüne yazılır.</div>`:'';
+  ?`<div id="mail-log-hinweis" class="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl" style="font-size:12.5px;line-height:1.6">E-posta gönderimi henüz yapılandırılmadı (Entegrasyonlar → Resend). Bu sunucuda bağlantı <strong>gönderilmez</strong>, yalnızca sunucu günlüğüne yazılır.</div>`:'';
 function unuttumSayfa(){
   girisSayfasi(`${glasAuf(false)}<div class="kp-inhalt">
     <p style="font-weight:700;color:#1a2e4a;margin-bottom:6px">Şifremi unuttum</p>
@@ -2738,7 +2728,7 @@ function entRender(){
   <div class="card" style="margin-bottom:16px;${uyari.length?'border-color:#fde68a;background:#fffbeb':'border-color:#bbf7d0;background:#f0fdf4'}"><div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px">
     <div><p style="font-weight:700;color:${uyari.length?'#b45309':'#15803d'}">${uyari.length?'Uyarılar Mevcut':'Tüm entegrasyonlar sorunsuz'}</p>
     <p style="font-size:12.5px;color:#64748b;margin-top:2px">${uyari.length?uyari.length+' entegrasyon: '+uyari.map(x=>escH(x.ad)).join(', '):L.length+' entegrasyon'}
-     · E-posta kanalı: <strong>${{resend:'Resend',smtp:'SMTP',log:'yalnız günlük (gönderim yok)'}[_ent.mail]||_ent.mail}</strong></p></div>
+     · E-posta kanalı: <strong>${{resend:'Resend',log:'yalnız günlük (gönderim yok)'}[_ent.mail]||_ent.mail}</strong></p></div>
     <span class="badge ${uyari.length?'amber':'green'}">${uyari.length?'⚠ Uyarı':'✓ OK'}</span>
   </div></div>
   ${!_ent.duzenle?`<p style="font-size:12.5px;color:#64748b;margin-bottom:12px">Yalnız görüntüleme: kaydetme ve test süper admin yetkisi ister.</p>`:''}
@@ -3027,7 +3017,7 @@ async function vYedekleme(){
   const riegel=[['Ayar (yedek_ayarlari.aktif)',r.aktif?'açık':'kapalı',r.aktif],['systemd zamanlayıcıları',`${r.etkin_timer} etkin`,r.etkin_timer>0],
     ['Postgres archive_mode',r.archive_mode||'?',r.archive_mode==='on'],['Replikasyon slotu',r.slot?'kapbeni_pitr ('+r.slot+')':'yok',!!r.slot]];
   const hedefKart=(ad,h)=>{ const ok=h?.son_test_sonuc==='ok'||h?.son_test_sonuc==='basarili';
-    return statCard(ad,!h?.aktif?'Kapalı':(h.mod==='live'?(ok?'Hazır':'Test yok'):'Devre dışı'),h?.son_test_at?'son test '+ydZ(h.son_test_at):'bağlantı testi yapılmadı',!h?.aktif?'#64748b':ok?'#15803d':'#b45309',ad==='NAS'?'🗄️':'☁️'); };
+    return statCard(ad,!h?.aktif?'Kapalı':(h.mod==='live'?(ok?'Hazır':'Test yok'):'Devre dışı'),h?.son_test_at?'son test '+ydZ(h.son_test_at):'bağlantı testi yapılmadı',!h?.aktif?'#64748b':ok?'#15803d':'#b45309','🗄️'); };
   V(`<div class="yd-nodruck" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
       <p style="margin:0;font-size:12.5px;color:#64748b">Tüm değerler sunucuda ölçülür. Saatler İstanbul saatidir.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -3043,7 +3033,7 @@ async function vYedekleme(){
     <div class="yd-nodruck" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:14px">
       ${statCard('Son gece yedeği',d.son_yedek?ydZ(d.son_yedek.bitis):'Yok',d.son_yedek?ydB(d.son_yedek.boyut):'henüz başarılı yedek yok',d.son_yedek?'#15803d':'#64748b','💾')}
       ${statCard('Disk',dolu==null?'—':'%'+dolu+' dolu',dk?'boş '+ydB(dk.bos):'',dolu>85?'#b91c1c':'#1a2e4a','🗄️')}
-      ${hedefKart('NAS',d.nas)}${hedefKart('R2',d.r2)}
+      ${hedefKart('NAS',d.nas)}
       ${statCard('PITR',r.archive_mode==='on'?(p?.alter_min>=0?p.alter_min+' dk':'ölçülmedi'):'Kapalı',r.archive_mode==='on'?'son arşivlenen WAL yaşı':'archive_mode off',r.archive_mode==='on'?((p?.alter_min??99)>30?'#b45309':'#15803d'):'#64748b','⏱️')}
       ${statCard('Açık uyarı',fmt(d.uyarilar.length),d.sonraki_plan?'sonraki: '+escH(d.sonraki_plan.slice(0,40)):'zamanlayıcı yok',d.uyarilar.some(u=>u.seviye==='kritik')?'#b91c1c':d.uyarilar.length?'#b45309':'#15803d','🔔')}
     </div>
@@ -3083,9 +3073,8 @@ async function ydYapilandirma(){
     ${ydKart('Durum',`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="badge ${s.aktif===true?'green':'gray'}">${s.aktif===true?'● Yedekleme aktif':'● Yedekleme pasif'}</span>
       ${a.duzenleyebilir?`<button class="btn ${s.aktif===true?'btn-danger':'btn-success'} btn-sm" onclick="ydAktif(${s.aktif!==true})">${s.aktif===true?'Pasif yap':'Aktif yap'}</button>`:''}
       <span style="font-size:12px;color:#64748b">Bu ayar yalnız işlerin çalışmasına izin verir; zamanlayıcılar ve PITR sunucuda ayrıca açılır (Kılavuz).</span></div>`)}
-    ${ydKart('Hedefler',`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="yd-h-nas" ${h.nas?.aktif?'checked':''} ${ro}> NAS (rsync/ssh, Tailscale)</label>
-      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="yd-h-r2" ${h.r2?.aktif?'checked':''} ${ro}> Cloudflare R2 (ayrı bucket)</label>
-      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Erişim bilgileri <a href="#/entegrasyonlar">Entegrasyonlar</a> sayfasında (r2_yedek, nas_yedek). Yerel kopya hep açıktır: ${escH(h.yerel?.kok||'/var/backups/kapbeni')}</p>`)}
+    ${ydKart('Hedef',`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="yd-h-nas" ${h.nas?.aktif?'checked':''} ${ro}> Harici NAS (rsync/ssh, Tailscale)</label>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Yedekler yalnız harici NAS’a gönderilir. Erişim bilgileri <a href="#/entegrasyonlar">Entegrasyonlar</a> sayfasında (nas_yedek). Yerel kopya hep açıktır: ${escH(h.yerel?.kok||'/var/backups/kapbeni')}</p>`)}
     ${ydKart('Saklama süreleri',izgara(sayi('yd-s-yg','Yerel gece yedeği (adet)',sk.yerel_gece,1,10)+sayi('yd-s-yt','Yerel temel yedek (adet)',sk.yerel_taban,1,5)
       +sayi('yd-s-gg','Harici günlük',g.gunluk,1,365)+sayi('yd-s-gh','Harici haftalık',g.haftalik,0,104)+sayi('yd-s-ga','Harici aylık',g.aylik,0,120)+sayi('yd-s-gy','Harici yıllık',g.yillik,0,30)
       +sayi('yd-s-up','Yüklemeler (gün)',sk.uploads_gun,1,365)+sayi('yd-s-wy','WAL yerel (gün)',sk.wal_yerel_gun,1,60)+sayi('yd-s-wh','WAL harici (gün)',sk.wal_harici_gun,1,365)
@@ -3103,7 +3092,7 @@ async function ydYapilandirma(){
 async function ydAktif(ac){ ydOnay(ac?'Yedeklemeyi aktif yap':'Yedeklemeyi pasif yap',ac?'Zamanlayıcılar kuruluysa bir sonraki çalışmada yedekleme başlar.':'Çalışan iş biter, yenileri başlamaz. PITR açıksa sunucuda devre-disi.sh gerekir.',null,async()=>{ await ydPost('/aktif',{aktif:ac}); showToast(ac?'Aktif':'Pasif'); routeAnwenden(); }); }
 async function ydAyarKaydet(){
   const v=id=>el(id).value;
-  const b={ hedefler:{nas:el('yd-h-nas').checked,r2:el('yd-h-r2').checked},
+  const b={ hedefler:{nas:el('yd-h-nas').checked},
     saklama:{yerel_gece:v('yd-s-yg'),yerel_taban:v('yd-s-yt'),gfs:{gunluk:v('yd-s-gg'),haftalik:v('yd-s-gh'),aylik:v('yd-s-ga'),yillik:v('yd-s-gy')},uploads_gun:v('yd-s-up'),wal_yerel_gun:v('yd-s-wy'),wal_harici_gun:v('yd-s-wh'),freeze_son:v('yd-s-fr'),kuyruk_alarm_saat:v('yd-s-ku')},
     sifreleme:{yontem:v('yd-sf-y'),anahtar_dosya:v('yd-sf-a'),alicilar_dosya:v('yd-sf-r'),kimlik_dosya:v('yd-sf-k')},
     bildirim:{eposta:v('yd-b-e'),cooldown_dk:+v('yd-b-c')} };
@@ -3123,7 +3112,7 @@ async function ydDepolama(){
   ydIc(`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px">
     <div class="card"><div class="card-body"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><p class="section-title" style="margin:0">Yerel</p><span class="badge ${d.yerel.var?'green':'gray'}">${d.yerel.var?'Klasör var':'Klasör yok'}</span></div>
       ${ydSatir('Kök',`<code>${escH(d.yerel.kok)}</code>`)}${ydSatir('Disk',dk?`boş ${ydB(dk.bos)} / ${ydB(dk.toplam)}`:'—')}${ydSatir('Son yaşam döngüsü',d.yasam?ydZ(d.yasam.zaman):'çalışmadı')}</div></div>
-    ${hk('NAS','nas',d.nas,ydSatir('Sunucu',escH(d.nas?.host||'—'))+(d.nas?.host?'':ydSatir('Öneri','<span style="color:#64748b">Tailscale <code>cankartim-nas</code> (100.85.213.68) üzerinde yalnız Kap Beni’ye ait ayrı klasör (ör. <code>/mnt/…/kapbeni-yedek</code>, Burak açar). Cankartim verilerine dokunulmaz; entegrasyon kapalıdır.</span>')))}${hk('Cloudflare R2','r2',d.r2,ydSatir('Bucket',escH(d.r2?.bucket||'—')))}</div>
+    ${hk('NAS','nas',d.nas,ydSatir('Sunucu',escH(d.nas?.host||'—'))+(d.nas?.host?'':ydSatir('Öneri','<span style="color:#64748b">Tailscale <code>cankartim-nas</code> (100.85.213.68) üzerinde yalnız Kap Beni’ye ait ayrı klasör (ör. <code>/mnt/…/kapbeni-yedek</code>, Burak açar). Cankartim verilerine dokunulmaz; entegrasyon kapalıdır.</span>')))}</div>
     ${ydKart('Hedeflere göre dosyalar',d.sayim.length?`<div style="overflow-x:auto"><table><thead><tr><th>Hedef</th><th>Tür</th><th>Adet</th><th>Boyut</th><th>Doğrulanan</th></tr></thead><tbody>${d.sayim.map(x=>`<tr><td>${escH(x.hedef)}</td><td>${escH(x.tur)}</td><td>${fmt(x.n)}</td><td>${ydB(x.bayt)}</td><td>${fmt(x.dogrulanan)}</td></tr>`).join('')}</tbody></table></div>`:ydBos('Henüz kayıtlı yedek dosyası yok.'))}
     ${ydKart('Harici kopyası olmayan yerel dosyalar',d.kuyruk.length?d.kuyruk.map(x=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid #f1f5f9"><code>${escH(x.yol)}</code> · ${ydZ(x.ctime)}</div>`).join(''):ydBos('Yok. Yerel dosyalar yalnız doğrulanmış harici kopya varsa silinir.'))}
     ${ydKart('Saklama (geçerli)',`<pre style="font-size:12px;background:#f8fafc;border-radius:8px;padding:10px;margin:0;white-space:pre-wrap">${escH(JSON.stringify(d.saklama,null,2))}</pre>`)}`);
@@ -3170,7 +3159,7 @@ async function ydDosyalar(){
       ${d.onayli_plan?`<p style="font-size:12px;color:#64748b;margin:8px 0 0">Onaylı plan #${escH(d.onayli_plan.plan_id)} · ${fmt(d.onayli_plan.kalemler?.length)} dosya · ${ydZ(d.onayli_plan.onay_at)}</p>`:''}
       ${d.duzenleyebilir&&elle.length?`<button class="btn btn-danger btn-sm" style="margin-top:10px" onclick="ydPlanOnay(${d.plan.plan_id},${elle.length})">Harici silmeleri onayla</button>`:''}`)}
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
-      <select class="input" style="max-width:160px" onchange="location.hash=ydGit('hedef',this.value)">${[['','Tüm hedefler'],['yerel','Yerel'],['nas','NAS'],['r2','R2']].map(([v,l])=>`<option value="${v}" ${v===hedef?'selected':''}>${l}</option>`).join('')}</select>
+      <select class="input" style="max-width:160px" onchange="location.hash=ydGit('hedef',this.value)">${[['','Tüm hedefler'],['yerel','Yerel'],['nas','NAS']].map(([v,l])=>`<option value="${v}" ${v===hedef?'selected':''}>${l}</option>`).join('')}</select>
       <select class="input" style="max-width:160px" onchange="location.hash=ydGit('tur',this.value)">${[['','Tüm türler'],['full','Gece'],['uploads','Yüklemeler'],['base','Temel'],['wal','WAL'],['freeze','Dondurma']].map(([v,l])=>`<option value="${v}" ${v===tur?'selected':''}>${l}</option>`).join('')}</select>
       <label style="font-size:12.5px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${silinen?'checked':''} onchange="location.hash=ydGit('silinen',this.checked?'1':'')"> silinenleri göster</label></div>
     <div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Hedef</th><th>Tür</th><th>Yol</th><th>Boyut</th><th>Doğrulandı</th><th>Silindi</th></tr></thead><tbody>

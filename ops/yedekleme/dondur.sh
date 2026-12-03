@@ -2,7 +2,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 #  Verschlüsselter Freeze (Y8) vor Eingriffen per Hand: ruft das bestehende
 #  /usr/local/sbin/kapbeni-freeze.sh in einen Arbeitsordner, packt, VERSCHLÜSSELT
-#  (der Freeze enthält /etc/kapbeni.env im Klartext), liefert an NAS/R2 mit
+#  (der Freeze enthält /etc/kapbeni.env im Klartext), liefert an das NAS mit
 #  Rücklese und löscht den Klartext sofort. Läuft nicht, solange eine Sicherung läuft.
 #  Ziel: freeze/JJJJ/MM/TT/kapbeni-freeze-<etikett>-JJJJMMTT-HHMMSS.tar.zst.enc
 #  Aufruf: dondur.sh <etikett>

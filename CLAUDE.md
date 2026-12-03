@@ -2253,6 +2253,27 @@ Baubericht `…/yedekleme-bau-bericht.md`). GO Burak: „inaktiv deployen“.
 - **Offen:** echter R2-Streaming-Upload, NAS, Seçici holt keine Fotos (`medya_eksik`), `.partial`-WAL nicht fern (bis 15 min Verlust),
   `kapbeni-freeze.sh` kopiert env im Klartext (`dondur.sh` verschlüsselt sofort).
 
+### 2026-12-03 — Sammelpunkte: Yedek nur NAS, Admin-Google/SMTP raus, Hero je Kategorie, Login-Split (Sitzung 17, nicht deployt)
+GO Burak über den Auftraggeber. Nur im Arbeitsbaum, **kein Commit, kein Deploy, kein Build ins Live-Verzeichnis**. Bericht
+`side-session-notes/local_33255bab…/sammelpunkte-bau-bericht.md`.
+- **R2-Yedek entfällt:** Fernziel der Datensicherung ist nur noch die NAS (`nas_yedek`). `api/src/lib/yedekDepo.js` gelöscht, `yedek-cli.js`/
+  `yasam.js`/Skripte/Admin „Yedekleme“ nur noch NAS, `NOTFALL-BLATT.md` angepasst. R2 bleibt nur für Medien (`medyaDepo.js`, `s3Imza.js`
+  unverändert). Yedekleme bleibt inaktiv.
+- **Entegrasyonlar:** Karten „Google ile Giriş (Admin)“, „SMTP E-Posta“, „R2 Yedek“ entfernt. Admin-Google-Login (`/admin/google*`, Knopf,
+  `giris-yapilandirma.google`) entfernt; Kunden-Google unverändert. `mailer.js`/`mailKanal()` nur noch Resend → Log.
+- **DB:** Migration `20261204_02_yedek_nur_nas.sql` (leere, abgeschaltete Zeilen `google_admin`/`smtp`/`r2_yedek` gelöscht – real nur
+  `google_admin`; `hedefler.r2` raus; `yedek_dosyalari_hedef_check` = yerel/nas). Dump davor `/root/db-sicherung/vor-yedek-nur-nas-20261203-1950.dump`.
+- **Aktivieren (Burak) – ersetzt die Liste unter v1.65.0:** `aktiflestir.sh --anahtar` (Schlüssel offline sichern) → NAS einrichten +
+  `nas_yedek` eintragen/testen → Empfänger + Testmail → `--temel` → „Aktif yap“ / „Şimdi yedekle“ → Monatstest → optional `--pitr`
+  → `denetim.sh`.
+- **Startseite:** Hero mit einer Folie je Hauptkategorie (18, `KAT_FOLIE` in `KbHero.tsx`, Standardtext für neue Kategorien, Yakında-Folien
+  mit eigenem Text), Fotos `public/hero/kat/*.webp`, Mini-Karte echtes neuestes İlan der Kategorie (sonst keine), Punkte kompakt + Zähler
+  „01 / 18“. Admin-Slider-Folien: erste je Kategorie gewinnt, weitere derselben Kategorie entfallen. Laufband ohne T.C.-Eintrag.
+- **Login (Desktop ≥1024 px):** geteilte Karte mit Fotopanel (`public/giris/giris.webp`) und zwei Häkchen; Mobil unverändert.
+- **Bildquellen:** `Kapbeni_Prod/src/BILDQUELLEN.md` (Unsplash-Ids, Fotografen noch nachzutragen, nur 900 px).
+- **Offen:** `nodemailer` noch in `api/package.json`; veraltete Kommentare `s3Imza.js` (yedekDepo) und `cron.js` (SMTP-TODO);
+  `public/hero/*` (alt) unbenutzt; 3 Kategorien ohne Foto (Motosiklet, Kişisel Bakım, Pet Shop).
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes

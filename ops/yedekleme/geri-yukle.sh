@@ -1,11 +1,11 @@
 #!/bin/bash
 # ════════════════════════════════════════════════════════════════════════════
 #  Tam geri yükleme (Y5): Nachtsicherung → sattigitti_geri. NIE in sattigitti_db.
-#  Holen (lokal | NAS | R2) → sha256 gegen das Hauptbuch → entschlüsseln → MANIFEST
+#  Holen (lokal | NAS) → sha256 gegen das Hauptbuch → entschlüsseln → MANIFEST
 #  prüfen → sattigitti_geri neu (OWNER sattigitti) → pg_restore als sattigitti →
 #  Zählung (Tabellen, users, ilanlar, kategoriler, admin_users) gegen den Dump →
 #  optional Smoke über eine zweite API (Port) → yedek_geri_yukleme.
-#  Aufruf: geri-yukle.sh --rel <full/…> [--is <id>] [--tur tam|aylik_test] [--kaynak yerel|nas|r2] [--smoke <port>] [--sonra-sil]
+#  Aufruf: geri-yukle.sh --rel <full/…> [--is <id>] [--tur tam|aylik_test] [--kaynak yerel|nas] [--smoke <port>] [--sonra-sil]
 # ════════════════════════════════════════════════════════════════════════════
 ISIM=geri-yukle
 source "$(dirname "$(readlink -f "$0")")/ortak.sh"

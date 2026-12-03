@@ -14,8 +14,10 @@ test('Entegrasyonlar: Liste, Maske, Verschluesselung, Test', async (t) => {
     const l = await adminApi('GET', '/entegrasyonlar', { token });
     assert.strictEqual(l.status, 200);
     const keys = l.body.entegrasyonlar.map((x) => x.key);
-    for (const k of ['claude', 'iyzico', 'smtp', 'resend', 'turnstile', 'google_musteri', 'google_admin', 'netgsm', 'r2', 'meilisearch', 'nominatim'])
+    for (const k of ['claude', 'iyzico', 'resend', 'turnstile', 'google_musteri', 'apple_musteri', 'netgsm', 'r2', 'nas_yedek', 'meilisearch', 'nominatim'])
       assert.ok(keys.includes(k), 'fehlt: ' + k);
+    // 03.12.2026 entfernt: SMTP, Google-Login für den Admin, R2 als Sicherungsziel
+    for (const k of ['smtp', 'google_admin', 'r2_yedek']) assert.ok(!keys.includes(k), 'noch vorhanden: ' + k);
     // Kein Klartext-Geheimnis in der Antwort: alle secret-Felder leer oder maskiert
     for (const e of l.body.entegrasyonlar) for (const a of e.alanlar)
       if (a.secret) assert.ok(a.deger === '' || a.deger.startsWith('••••'), `${e.key}.${a.key} nicht maskiert`);

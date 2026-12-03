@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.66.0 — 2026-12-03
+
+Desktop-Login geteilt, Hero je Hauptkategorie, Admin ohne Google/SMTP, Yedekleme nur NAS
+
 ## 1.65.0 — 2026-12-03
 
 Yedekleme (inaktiv) + lokale PDF-Engine

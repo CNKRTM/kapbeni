@@ -1,23 +1,12 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Mailversand ueber Admin → Entegrasyonlar (v1.19):
-//    Resend (live + API-Key + From)  >  SMTP (live + Host/User/Pass, Rueckfall .env)  >  nur Protokoll
+//    Resend (live + API-Key + From)  >  nur Protokoll
+//  SMTP/nodemailer ist am 03.12.2026 entfallen (war nie eingerichtet; Mails laufen über Resend).
 //  Ohne Zugangsdaten wird nicht gesendet, sondern ins Log (pm2) geschrieben.
 //  `logIcerik` (z. B. ein Reset-Link) erscheint dort nur ausserhalb von prod.
 //  Rueckgabe: { gonderildi, kanal, hata? } — bestehende Aufrufer ignorieren sie.
 // ════════════════════════════════════════════════════════════════════════════
-let nodemailer = null;
-try { nodemailer = require('nodemailer'); } catch { /* optional */ }
 const entegrasyon = require('../lib/entegrasyon');
-
-let _smtp = { schluessel: '', tr: null };
-function smtpTransport(a) {
-  const port = parseInt(a.port, 10) || 587;
-  const schluessel = [a.host, port, a.user, a.pass].join('|');
-  if (_smtp.schluessel !== schluessel) {
-    _smtp = { schluessel, tr: nodemailer.createTransport({ host: a.host, port, secure: port === 465, auth: { user: a.user, pass: a.pass } }) };
-  }
-  return _smtp.tr;
-}
 
 async function sendMail({ to, subject, html, text, logIcerik }) {
   let k;
@@ -33,13 +22,6 @@ async function sendMail({ to, subject, html, text, logIcerik }) {
       if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 160));
       console.log('[MAIL] Resend an:', to);
       return { gonderildi: true, kanal: 'resend' };
-    }
-    if (k.kanal === 'smtp' && nodemailer) {
-      await smtpTransport(k.ayar).sendMail({
-        from: `"Kap Beni" <${k.ayar.from || k.ayar.user}>`, to, subject, html: html || `<p>${text || ''}</p>`, text,
-      });
-      console.log('[MAIL] SMTP an:', to);
-      return { gonderildi: true, kanal: 'smtp' };
     }
   } catch (err) {
     console.error('[MAIL] Fehler (' + k.kanal + '):', err.message);

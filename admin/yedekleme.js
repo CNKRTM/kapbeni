@@ -9,6 +9,8 @@
 //    Selektiv (ein Kunde samt Objektbaum) nur Inserts, nur Süper Admin,
 //    Bestätigungswort „GERİ YÜKLE“, KVKK-gelöschte Konten gesperrt.
 //  - Löschen von Fernkopien nur per freigegebenem Plan (SİL), ausgeführt von yasam.js.
+//  - Einziges Fernziel ist das externe NAS (wie bei Cankartim). R2 als
+//    Sicherungsziel ist am 03.12.2026 entfallen (R2 für Medien bleibt unberührt).
 // ════════════════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -73,14 +75,13 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
       let disk = null; try { const st = fs.statfsSync(fs.existsSync(k) ? k : '/'); disk = { toplam: st.blocks * st.bsize, bos: st.bavail * st.bsize }; } catch { /* */ }
       const lt = await calistir('systemctl', ['list-timers', 'kapbeni-yedek-*', '--no-legend', '--no-pager']);
       const sonraki = lt.rc === 0 && lt.out ? lt.out.split('\n')[0].replace(/\s+/g, ' ').trim() : null;
-      const [r2a, nasa] = await Promise.all([entegrasyon.ayar('r2_yedek').catch(() => null), entegrasyon.ayar('nas_yedek').catch(() => null)]);
+      const nasa = await entegrasyon.ayar('nas_yedek').catch(() => null);
       const hedefDurum = (a) => a ? { mod: a.mod, son_test_at: a.satir?.son_test_at || null, son_test_sonuc: a.satir?.son_test_sonuc || null, son_test_mesaj: a.satir?.son_test_mesaj || null } : null;
       const hedefler = await ayar('hedefler', {});
       const pitr = meta(k, 'pitr-izleme');
       const simdiNeden = !r.aktif ? 'Yedekleme pasif' : !r.gece_servisi ? 'systemd birimi kurulu değil (aktiflestir.sh --temel)' : null;
       res.json({ riegel: r, son_yedek: son[0] || null, uyarilar: uyari, disk, sonraki_plan: sonraki,
         nas: { ...hedefDurum(nasa), aktif: hedefler?.nas?.aktif === true, yoklama: meta(k, 'nas-yoklama') },
-        r2: { ...hedefDurum(r2a), aktif: hedefler?.r2?.aktif === true, yoklama: meta(k, 'r2-yoklama') },
         pitr, simdi_yedekle: { izin: !simdiNeden && req.admin.rolKod === 'super_admin', neden: simdiNeden },
         duzenleyebilir: req.admin.rolKod === 'super_admin' });
     } catch (e) { hataYanit(res, e, 'yedekleme/durum'); }
@@ -148,8 +149,9 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
       }
       if (b.hedefler) {
         const h = await ayar('hedefler', {});
-        const v = { ...h, nas: { ...(h.nas || {}), aktif: b.hedefler.nas === true }, r2: { ...(h.r2 || {}), aktif: b.hedefler.r2 === true } };
-        await ayarYaz('hedefler', v, req.admin.id); degisen.hedefler = { nas: v.nas.aktif, r2: v.r2.aktif };
+        const { r2: _r2Alt, ...rest } = h;   // ein alter R2-Schalter fällt beim Speichern weg
+        const v = { ...rest, nas: { ...(h.nas || {}), aktif: b.hedefler.nas === true } };
+        await ayarYaz('hedefler', v, req.admin.id); degisen.hedefler = { nas: v.nas.aktif };
       }
       await auditAdmin('yedek.ayarlar', req.admin.id, { hedefTip: 'yedek_ayarlari', detay: degisen });
       res.json({ ok: true, degisen });
@@ -228,7 +230,7 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
       const k = await kok(); const hedefler = await ayar('hedefler', {});
       const kart = async (key) => { const a = await entegrasyon.ayar(key).catch(() => null); if (!a) return null;
         const t = entegrasyon.tanim(key); const h = entegrasyon.hazirlik(t, a);
-        return { mod: a.mod, hazirlik: h.durum, ozet: h.ozet, bucket: key === 'r2_yedek' ? a.degerler.bucket : undefined, host: key === 'nas_yedek' ? a.degerler.host : undefined,
+        return { mod: a.mod, hazirlik: h.durum, ozet: h.ozet, host: a.degerler.host,
           son_test_at: a.satir?.son_test_at || null, son_test_sonuc: a.satir?.son_test_sonuc || null, son_test_mesaj: a.satir?.son_test_mesaj || null }; };
       const { rows: say } = await q(`SELECT hedef, tur, count(*)::int n, COALESCE(sum(boyut),0)::bigint bayt, count(*) FILTER (WHERE dogrulandi_at IS NOT NULL)::int dogrulanan
           FROM yedek_dosyalari WHERE silindi_at IS NULL AND NOT test_verisi GROUP BY 1,2 ORDER BY 1,2`);
@@ -236,15 +238,14 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
           AND NOT EXISTS (SELECT 1 FROM yedek_dosyalari z WHERE z.yol=y.yol AND z.hedef<>'yerel' AND z.dogrulandi_at IS NOT NULL AND z.silindi_at IS NULL) ORDER BY y.ctime LIMIT 50`);
       let disk = null; try { const st = fs.statfsSync(fs.existsSync(k) ? k : '/'); disk = { toplam: st.blocks * st.bsize, bos: st.bavail * st.bsize }; } catch { /* */ }
       res.json({ yerel: { kok: k, var: fs.existsSync(k), disk }, nas: { ...(await kart('nas_yedek')), aktif: hedefler?.nas?.aktif === true, yoklama: meta(k, 'nas-yoklama') },
-        r2: { ...(await kart('r2_yedek')), aktif: hedefler?.r2?.aktif === true, yoklama: meta(k, 'r2-yoklama') },
         saklama: { ...yasam.STANDART, ...(await ayar('saklama', {})) }, sayim: say, kuyruk, yasam: meta(k, 'yasam'),
         duzenleyebilir: req.admin.rolKod === 'super_admin' });
     } catch (e) { hataYanit(res, e, 'yedekleme/depolama'); }
   });
 
-  app.post('/admin/api/yedekleme/depolama/:hedef(nas|r2)/test', adminAuth, nurSuper, async (req, res) => {
+  app.post('/admin/api/yedekleme/depolama/:hedef(nas)/test', adminAuth, nurSuper, async (req, res) => {
     try {
-      const key = req.params.hedef === 'nas' ? 'nas_yedek' : 'r2_yedek';
+      const key = 'nas_yedek';
       // Ohne Konfiguration keine Verbindung versuchen (NAS: bewusst erst mit eigener Kap-Beni-NAS testen)
       const a = await entegrasyon.ayar(key).catch(() => null);
       if (!a || a.mod === 'disabled' || entegrasyon.hazirlik(entegrasyon.tanim(key), a).eksik.length)
@@ -281,7 +282,7 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
     try {
       const p = [];
       let w = 'WHERE NOT test_verisi';
-      if (['yerel', 'nas', 'r2'].includes(req.query.hedef)) { p.push(req.query.hedef); w += ` AND hedef=$${p.length}`; }
+      if (['yerel', 'nas'].includes(req.query.hedef)) { p.push(req.query.hedef); w += ` AND hedef=$${p.length}`; }
       if (['full', 'uploads', 'base', 'wal', 'freeze'].includes(req.query.tur)) { p.push(req.query.tur); w += ` AND tur=$${p.length}`; }
       if (req.query.silinen !== '1') w += ' AND silindi_at IS NULL';
       const { rows } = await q(`SELECT id, hedef, tur, yol, boyut, sha256, mtime, ctime, dogrulandi_at, silindi_at, silme_gerekce, plan_id FROM yedek_dosyalari ${w} ORDER BY yol DESC, hedef LIMIT 500`, p);

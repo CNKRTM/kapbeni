@@ -1,7 +1,7 @@
 # NICHT INSTALLIERT (.bereit). Installation nur über ops/yedekleme/aktiflestir.sh.
 # Das Skript prüft zuerst yedek_ayarlari.aktif und endet bei false ohne Wirkung.
 [Unit]
-Description=Kap Beni Yedekleme: gece yedeği (DB + dosyalar + /etc, şifreli, NAS/R2)
+Description=Kap Beni Yedekleme: gece yedeği (DB + dosyalar + /etc, şifreli, NAS)
 After=postgresql@16-main.service network-online.target
 Wants=network-online.target
 

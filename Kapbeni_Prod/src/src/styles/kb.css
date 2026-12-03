@@ -1037,3 +1037,27 @@ html:has([aria-modal="true"]){overflow:hidden}
 
 .kb-isl-hatirlat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--kb-shadow-sm)}
 .kb-isl-hatirlat>i:first-child{font-size:24px;color:var(--red)}.kb-isl-hatirlat span{flex:1;min-width:0}.kb-isl-hatirlat b{display:block;font-size:14px}.kb-isl-hatirlat small{display:block;color:var(--mute);font-size:12px}
+
+/* 03.12.2026 Anmeldung Desktop (Entwurf A „giris“): ab 1024 px geteilte Karte, links Foto-Panel mit zwei Zeilen.
+   Darunter ist .kb-au-foto ausgeblendet — Handy und Tablet bleiben unverändert. */
+.kb-au-foto{display:none}
+.kb-au-sag{min-width:0}
+@media(min-width:1024px){
+  .kb-au.kb-au-split{flex-direction:row;max-width:900px}
+  .kb-au-foto{display:flex;position:relative;flex:0 0 42%;align-items:flex-end;padding:32px;color:#fff;overflow:hidden;min-height:520px}
+  .kb-au-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .kb-au-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,12,18,.85),rgba(10,12,18,.15) 70%)}
+  .kb-au-foto>div{position:relative;z-index:1}
+  .kb-au-foto-t{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0 0}
+  .kb-au-foto ul{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+  .kb-au-foto li{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14.5px}
+  .kb-au-foto li i{width:32px;height:32px;border-radius:12px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);display:grid;place-items:center;flex:none;font-size:17px}
+}
+
+/* 03.12.2026 Hero je Hauptkategorie: viele Folien → schmaler Segmentbalken + Zähler; Folie ohne Foto zeigt das Kategorie-Icon */
+.kb-dots.viele{gap:3px;right:76px}
+.kb-dots.viele button{height:3px;min-height:3px}
+.kb-dots-zahl{position:absolute;z-index:3;right:20px;bottom:10px;color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;opacity:.9}
+@media(min-width:700px){.kb-dots.viele{right:auto;width:360px}.kb-dots-zahl{right:auto;left:420px}}
+.kb-slide-ic{position:absolute;right:6%;top:50%;transform:translateY(-50%);font-size:clamp(120px,22vw,240px);line-height:1;color:rgba(255,255,255,.18);pointer-events:none}
+.kb-pop-orn{margin-left:6px}

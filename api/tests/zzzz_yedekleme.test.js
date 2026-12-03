@@ -1,11 +1,11 @@
-// Yedekleme (Y0–Y8): Fake-S3 mit nachgerechneter Signatur + Rücklese-Manipulation, Lebenszyklus
+// Yedekleme (Y0–Y8): Lebenszyklus
 // (GFS über Monats-/Jahresgrenzen, Löschvoraussetzung mit Negativkontrolle), Routenrechte,
 // „aktif=false → Skripte tun nichts“. Eigene Daten (test_verisi / Präfix zzzz-test-), räumt auf.
 // NAS wird hier bewusst NICHT verbunden (erst mit eigener Kap-Beni-NAS), nur reine Prüfungen.
+// Seit 03.12.2026 ist das NAS das einzige Fernziel; R2 als Sicherungsziel ist entfallen (Tests dafür ersetzt).
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const test = require('node:test');
 const assert = require('node:assert');
-const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -14,48 +14,13 @@ const { spawnSync } = require('child_process');
 const jwt = require('jsonwebtoken');
 const { adminApi, q, pool } = require('./_hilfe');
 const { routeYetki } = require('../../admin/yetki');
-const { imzala } = require('../src/lib/s3Imza');
-const yd = require('../src/lib/yedekDepo');
 const nas = require('../src/lib/nasYedek');
 const yasam = require('../../ops/yedekleme/yasam');
 
 const OPS = path.join(__dirname, '..', '..', 'ops', 'yedekleme');
-const PORT = 3918;
-const CFG = { accountId: 'test', accessKeyId: 'AKIDYEDEK', secretAccessKey: 'geheim-yedek-test', bucket: 'kapbeni-yedek', endpoint: `http://127.0.0.1:${PORT}` };
 const sha = (d) => crypto.createHash('sha256').update(d).digest('hex');
 const ONEK = `zzzz-test-${Date.now()}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-yedek-test-'));
-
-// ── Fake-S3 (rechnet jede Signatur nach) ────────────────────────────────────
-const depo = new Map(); let imzaHatasi = 0, verfaelschen = false;
-const server = http.createServer((req, res) => {
-  const teile = []; req.on('data', (c) => teile.push(c)); req.on('end', () => {
-    const body = Buffer.concat(teile);
-    const [yol, sorgu = ''] = req.url.split('?');
-    const auth = req.headers.authorization || '';
-    const m = auth.match(/Credential=([^/]+)\/(\d{8})\/auto\/s3\/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]{64})/);
-    const ad = req.headers['x-amz-date'] || '';
-    const zaman = new Date(`${ad.slice(0, 4)}-${ad.slice(4, 6)}-${ad.slice(6, 8)}T${ad.slice(9, 11)}:${ad.slice(11, 13)}:${ad.slice(13, 15)}Z`);
-    const basliklar = {};
-    if (m) for (const h of m[3].split(';')) if (!['host', 'x-amz-date', 'x-amz-content-sha256'].includes(h)) basliklar[h] = req.headers[h];
-    const soll = m && imzala({ method: req.method, host: req.headers.host, yol, sorgu, erisim: CFG.accessKeyId, gizli: CFG.secretAccessKey,
-      zaman, basliklar, govdeHash: req.headers['x-amz-content-sha256'] }).authorization;
-    if (!m || m[1] !== CFG.accessKeyId || soll !== auth || req.headers['x-amz-content-sha256'] !== sha(body)) { imzaHatasi++; res.writeHead(403); return res.end('SignatureDoesNotMatch'); }
-    const key = decodeURIComponent(yol.replace(`/${CFG.bucket}`, '').replace(/^\//, ''));
-    if (req.method === 'PUT') { depo.set(key, { body, meta: req.headers['x-amz-meta-sha256'] }); res.writeHead(200); return res.end(); }
-    if (req.method === 'GET' && !key) {
-      const p = new URLSearchParams(sorgu).get('prefix') || '';
-      const xml = [...depo.entries()].filter(([k]) => k.startsWith(p)).map(([k, o]) => `<Contents><Key>${k}</Key><Size>${o.body.length}</Size><LastModified>2026-12-04T05:30:00.000Z</LastModified></Contents>`).join('');
-      res.writeHead(200, { 'content-type': 'application/xml' }); return res.end(`<ListBucketResult>${xml}<IsTruncated>false</IsTruncated></ListBucketResult>`);
-    }
-    const o = depo.get(key);
-    if (req.method === 'GET') { if (!o) { res.writeHead(404); return res.end(); }
-      let b = o.body; if (verfaelschen) { b = Buffer.from(b); b[0] ^= 0xff; } res.writeHead(200); return res.end(b); }
-    if (req.method === 'HEAD') { if (!o) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-length': o.body.length, 'x-amz-meta-sha256': o.meta || '' }); return res.end(); }
-    if (req.method === 'DELETE') { depo.delete(key); res.writeHead(204); return res.end(); }
-    res.writeHead(405); res.end();
-  });
-});
 
 async function sitzung(email) {
   const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [email])).rows[0];
@@ -67,7 +32,6 @@ async function sitzung(email) {
 }
 let SUP, DES, MOD;
 test.before(async () => {
-  await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok));
   SUP = await sitzung('ui-test-admin@test.kapbeni.com');
   DES = await sitzung('destek-test@test.kapbeni.com');
   MOD = await sitzung('moderator-test@test.kapbeni.com');
@@ -78,35 +42,22 @@ test.after(async () => {
   await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
   await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
   fs.rmSync(TMP, { recursive: true, force: true });
-  server.close(); await pool.end();
+  await pool.end(); await require('../src/lib/entegrasyon').kapat().catch(() => {});
 });
 
-// ── R2 (Fake-S3) ────────────────────────────────────────────────────────────
-test('R2: hochladen, zurücklesen (sha256), auflisten, laden, löschen — Signatur stimmt', async () => {
-  const f = path.join(TMP, 'a.bin'); fs.writeFileSync(f, crypto.randomBytes(300000));
-  const key = `full/2026/12/04/${ONEK}-kapbeni-gece-2026-12-04-0530.tar.zst.enc`;
-  const r = await yd.yukleVeDogrula(CFG, f, key);
-  assert.strictEqual(r.dogrulandi, true); assert.strictEqual(r.sha256, sha(fs.readFileSync(f)));
-  assert.deepStrictEqual(await yd.bilgi(CFG, key), { boyut: 300000, sha256: r.sha256 });
-  const l = await yd.listele(CFG, 'full/2026/'); assert.ok(l.some((x) => x.key === key && x.boyut === 300000));
-  const g = await yd.indir(CFG, key, path.join(TMP, 'geri.bin')); assert.strictEqual(g.sha256, r.sha256);
-  await yd.sil(CFG, key); assert.strictEqual(await yd.bilgi(CFG, key), null);
-  assert.strictEqual(imzaHatasi, 0);
-});
-test('R2: manipulierte Rücklese → nicht verifiziert', async () => {
-  const f = path.join(TMP, 'b.bin'); fs.writeFileSync(f, 'inhalt-' + ONEK);
-  verfaelschen = true;
-  try { const r = await yd.yukleVeDogrula(CFG, f, `${ONEK}/b.bin`); assert.strictEqual(r.dogrulandi, false); assert.notStrictEqual(r.sha256_uzak, r.sha256); }
-  finally { verfaelschen = false; }
-});
-test('R2: falsches Geheimnis → 403, unsichere Schlüssel abgelehnt', async () => {
-  const f = path.join(TMP, 'c.bin'); fs.writeFileSync(f, 'x');
-  const vorher = imzaHatasi;
-  await assert.rejects(yd.yukle({ ...CFG, secretAccessKey: 'falsch' }, f, `${ONEK}/c.bin`), /403/);
-  assert.strictEqual(imzaHatasi, vorher + 1);
-  assert.throws(() => yd.keyGuvenli('../etc/passwd'));
-  assert.throws(() => yd.keyGuvenli('a/b c'));
-  assert.strictEqual(yd.keyGuvenli('/full/x.enc'), 'full/x.enc');
+// ── Nur NAS als Fernziel ───────────────────────────────────────────────────
+test('Ziele: nur NAS, kein R2 (Integration, Helfer, Modul)', async () => {
+  const ent = require('../src/lib/entegrasyon');
+  assert.strictEqual(ent.tanim('r2_yedek'), undefined, 'Integration r2_yedek entfernt');
+  assert.ok(ent.tanim('nas_yedek'), 'nas_yedek bleibt');
+  assert.ok(ent.tanim('r2'), 'R2 für Medien bleibt');
+  assert.throws(() => require.resolve('../src/lib/yedekDepo'), 'yedekDepo.js entfernt');
+  const cli = require('../../ops/yedekleme/yedek-cli');
+  assert.deepStrictEqual(Object.keys(await cli.hedefler()), ['nas']);
+  const f = path.join(TMP, 'sha.bin'); fs.writeFileSync(f, 'kapbeni-' + ONEK);
+  assert.strictEqual(await nas.dosyaSha(f), sha(fs.readFileSync(f)));
+  const env = spawnSync(process.execPath, [path.join(OPS, 'yedek-cli.js'), 'hedefler-env'], { encoding: 'utf8', timeout: 30000 });
+  assert.strictEqual(env.status, 0, env.stderr); assert.strictEqual(env.stdout.trim(), 'NAS_AKTIF=0');
 });
 test('NAS: nur Pfadprüfung (keine Verbindung)', () => {
   assert.throws(() => nas.relGuvenli('../x'));
@@ -198,10 +149,12 @@ test('HTTP: Rolle ohne yedekleme → 403; mit yedekleme nur lesen, Süper-Aktion
   assert.strictEqual(p.status, 400);
 });
 test('HTTP: Verbindungstest ohne Konfiguration → „Yapılandırılmadı“ (keine Verbindung)', async () => {
-  for (const h of ['nas', 'r2']) {
-    const r = await adminApi('POST', `/yedekleme/depolama/${h}/test`, { token: SUP.token });
-    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.sonuc, 'yapilandirilmadi', h);
-  }
+  const r = await adminApi('POST', '/yedekleme/depolama/nas/test', { token: SUP.token });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.sonuc, 'yapilandirilmadi');
+  // R2 ist kein Sicherungsziel mehr: die Route gibt es nicht
+  assert.strictEqual((await adminApi('POST', '/yedekleme/depolama/r2/test', { token: SUP.token })).status, 404);
+  const d = await adminApi('GET', '/yedekleme/depolama', { token: SUP.token });
+  assert.strictEqual(d.status, 200); assert.ok(d.body.nas && !('r2' in d.body), 'Depolama nur NAS');
 });
 
 // ── Pasif ──────────────────────────────────────────────────────────────────

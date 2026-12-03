@@ -5,7 +5,7 @@
 #  (ohne kyc_temp/tmp), /etc-Dateien (kapbeni.env, nginx, cloudflared, meilisearch),
 #  ufw-Regeln, pm2-Dump, MANIFEST.json (sha256 je Teil). Ohne node_modules/dist.
 #  Ablauf: lokal bauen → tar | zstd | Verschlüsselung → sha256 → Hauptbuch →
-#  Ziele (NAS, R2, je Rücklese) → yasam.js. Archiv:
+#  Ziel NAS (mit Rücklese; R2 als Ziel entfiel am 03.12.2026) → yasam.js. Archiv:
 #    full/JJJJ/MM/TT/kapbeni-gece-JJJJ-MM-TT-HHMM.tar.zst.enc   (age: .age)
 #  Aufruf: gece-yedek.sh [--tur gece|elle]
 # ════════════════════════════════════════════════════════════════════════════
@@ -59,7 +59,7 @@ rm -rf "$IS"
 log "Archiv $B B sha256 $SHA, $TD Tabellen im Dump"
 $CLI kayit-kapat "$ID" calisiyor "{\"dosya\":\"$(basename "$REL")\",\"yerel_yol\":\"$ZIEL\",\"boyut\":$B,\"sha256\":\"$SHA\",\"detay\":{\"rel\":\"$REL\",\"tablolar\":$TD,\"yontem\":\"$YONTEM\"}}" >/dev/null
 # kayit-kapat setzt bitis; der Lauf ist erst nach den Zielen fertig
-# 7) Ziele (NAS, R2) mit Rücklese
+# 7) Ziel NAS mit Rücklese
 H=$($CLI hedef-gonder "$ID" full "$REL" "$SHA"); RC=$?
 log "Ziele: $H"
 DUR=$(( $(date +%s)-T0 ))

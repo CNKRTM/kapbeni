@@ -10,7 +10,9 @@
 //  - Geheime Werte verlassen den Server nur maskiert (••••1234). Kommt eine
 //    Maske oder ein leerer Wert zurueck, bleibt der gespeicherte Wert stehen.
 //  Benutzt von admin/server.js (Maske, Test) und der API (Turnstile, Mailer,
-//  Google, Meili, Nominatim, Claude-Modell).
+//  Google/Apple für Kunden, Meili, Nominatim, Claude-Modell).
+//  03.12.2026 entfernt: SMTP (Mails nur über Resend), Google-Login für den Admin,
+//  R2 als Sicherungsziel (Yedekleme nur auf das externe NAS). R2 für Medien bleibt.
 // ════════════════════════════════════════════════════════════════════════════
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const crypto = require('crypto');
@@ -45,16 +47,7 @@ const SAGLAYICILAR = [
       { key: 'baseUrl', label: 'Base URL (Live)', varsayilan: 'https://api.iyzipay.com' },
       { key: 'sandboxUrl', label: 'Sandbox URL (Test)', varsayilan: 'https://sandbox-api.iyzipay.com' },
     ] },
-  { key: 'smtp', ad: 'SMTP E-Posta', aciklama: 'Sistem e-postaları (şifre sıfırlama, bildirimler)', kategori: 'eposta', ikon: '✉️',
-    modlar: ['disabled', 'live'], varsayilanMod: 'live',
-    alanlar: [
-      { key: 'host', label: 'SMTP Host', zorunlu: true, env: 'SMTP_HOST', placeholder: 'smtp.example.com' },
-      { key: 'port', label: 'SMTP Port', env: 'SMTP_PORT', varsayilan: '587' },
-      { key: 'user', label: 'Kullanıcı', zorunlu: true, env: 'SMTP_USER' },
-      { key: 'pass', label: 'Şifre', secret: true, zorunlu: true, env: 'SMTP_PASS' },
-      { key: 'from', label: 'Gönderen (From)', env: 'SMTP_FROM', placeholder: 'noreply@kapbeni.com' },
-    ] },
-  { key: 'resend', ad: 'Resend E-Posta', aciklama: 'Resend API ile e-posta (doluysa SMTP yerine öncelikli)', kategori: 'eposta', ikon: '📨',
+  { key: 'resend', ad: 'Resend E-Posta', aciklama: 'Sistem e-postaları (şifre sıfırlama, bildirimler) Resend API ile', kategori: 'eposta', ikon: '📨',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
       { key: 'apiKey', label: 'API Key', secret: true, zorunlu: true, env: 'RESEND_API_KEY' },
@@ -86,14 +79,6 @@ const SAGLAYICILAR = [
       { key: 'redirectUris', label: 'İzinli Return URL’ler (satır başına bir)', tip: 'textarea', zorunlu: true,
         varsayilan: 'https://kapbeni.com/api/auth/apple/callback', placeholder: 'https://kapbeni.com/api/auth/apple/callback' },
     ] },
-  { key: 'google_admin', ad: 'Google ile Giriş (Admin)', aciklama: 'Yönetici girişi için Google OAuth, yalnız izinli e-postalar', kategori: 'giris', ikon: '🔐',
-    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
-    alanlar: [
-      { key: 'clientId', label: 'Client ID', zorunlu: true, placeholder: 'xxxx.apps.googleusercontent.com' },
-      { key: 'clientSecret', label: 'Client Secret', secret: true, zorunlu: true },
-      { key: 'redirectUris', label: 'İzinli Redirect URI’lar (satır başına bir)', tip: 'textarea', zorunlu: true, placeholder: 'https://kapbeni.com/kapbeniadmin/admin/api/google/callback' },
-      { key: 'izinliler', label: 'İzinli e-postalar / alan adları (@kapbeni.com)', tip: 'textarea', zorunlu: true, placeholder: 'ad@kapbeni.com\n@compendus.com.tr' },
-    ] },
   { key: 'netgsm', ad: 'NetGSM SMS', aciklama: 'SMS doğrulama ve bildirim (hazırlanıyor)', kategori: 'sms', ikon: '📱', hazirlik: true,
     modlar: ['disabled', 'test', 'live'], varsayilanMod: 'disabled',
     alanlar: [
@@ -112,16 +97,7 @@ const SAGLAYICILAR = [
       { key: 'publicUrl', label: 'Public URL (opsiyonel)', env: 'R2_PUBLIC_URL' },
       { key: 'endpoint', label: 'Endpoint (opsiyonel, ör. AB yetki alanı)', placeholder: 'https://<account>.eu.r2.cloudflarestorage.com' },
     ] },
-  // Y2/Y3 Yedekleme: eigene Ziele für Sicherungen (getrennt vom Medien-Bucket). Standard aus/leer.
-  { key: 'r2_yedek', ad: 'R2 Yedek', aciklama: 'Yedekler için ayrı R2 bucket (kapbeni-yedek), yalnız bu bucket için ayrı token', kategori: 'depolama', ikon: '🗄️',
-    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
-    alanlar: [
-      { key: 'accountId', label: 'Account ID', zorunlu: true },
-      { key: 'accessKeyId', label: 'Access Key ID', secret: true, zorunlu: true },
-      { key: 'secretAccessKey', label: 'Secret Access Key', secret: true, zorunlu: true },
-      { key: 'bucket', label: 'Bucket', zorunlu: true, varsayilan: 'kapbeni-yedek' },
-      { key: 'endpoint', label: 'Endpoint (opsiyonel, ör. AB yetki alanı)', placeholder: 'https://<account>.eu.r2.cloudflarestorage.com' },
-    ] },
+  // Yedekleme: einziges Fernziel ist das externe NAS (wie bei Cankartim). Standard aus/leer.
   { key: 'nas_yedek', ad: 'NAS Yedek', aciklama: 'Yedekler rsync/ssh ile NAS’a (Tailscale). Öneri: cankartim-nas (100.85.213.68), yalnız Kap Beni’ye ait ayrı bir klasör (ör. …/kapbeni-yedek, Burak açar); Cankartim verilerine erişim yok. SSH anahtarı yalnız dosya olarak sunucuda durur', kategori: 'depolama', ikon: '🗃️',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
@@ -295,13 +271,6 @@ const TESTLER = {
     if (d.status !== 'success') throw new Error(`${d.errorCode || r.status}: ${d.errorMessage || 'iyzico yanıtı başarısız'}`);
     return `installmentInfo başarılı (${basis.includes('sandbox') ? 'sandbox' : 'live'})`;
   },
-  async smtp(a) {
-    const nodemailer = require('nodemailer');
-    const port = parseInt(a.degerler.port, 10) || 587;
-    const tr = nodemailer.createTransport({ host: a.degerler.host, port, secure: port === 465, auth: { user: a.degerler.user, pass: a.degerler.pass }, connectionTimeout: 10000 });
-    await tr.verify();
-    return `SMTP bağlantısı ve oturum açma başarılı (${a.degerler.host}:${port})`;
-  },
   async resend(a) {
     const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${a.degerler.apiKey}` }, signal: zamanAsimi(10000) });
     if (r.status === 401 || r.status === 403) throw new Error('API anahtarı reddedildi (' + r.status + ')');
@@ -320,7 +289,6 @@ const TESTLER = {
     return 'Secret Key Cloudflare tarafından kabul edildi';
   },
   async google_musteri(a) { return googleTest(a); },
-  async google_admin(a) { return googleTest(a); },
   async apple_musteri(a) { return appleTest(a); },
   async meilisearch(a) {
     const h = a.degerler.host.replace(/\/$/, '');
@@ -340,7 +308,6 @@ const TESTLER = {
   },
   async netgsm() { throw new Error('NetGSM entegrasyonu hazırlanıyor — test henüz yok'); },
   async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
-  async r2_yedek(a) { return require('./yedekDepo').baglantiTesti(a.degerler); },
   async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },
 };
 async function googleTest(a) {
@@ -486,23 +453,19 @@ async function turnstileDogrula(token, ip) {
     return { ok: false, geprueft: true, mod: 'live', hata: 'Güvenlik doğrulaması şu an yapılamıyor, lütfen tekrar deneyin' };
   }
 }
-/** Google-Login nur, wenn die Integration live ist und Client-ID/Secret/Redirect gesetzt sind. */
-async function googleAyar(hangisi) {
-  const key = hangisi === 'admin' ? 'google_admin' : 'google_musteri';
-  const a = await ayar(key).catch(() => null);
+/** Google-Login (nur Kunden, google_musteri): live und Client-ID/Secret/Redirect gesetzt. Der Parameter bleibt für bestehende Aufrufer. */
+async function googleAyar(_hangisi = 'musteri') {
+  const a = await ayar('google_musteri').catch(() => null);
   if (!a || a.mod !== 'live') return null;
   const d = a.degerler;
   const uris = String(d.redirectUris || '').split(/\s+/).filter(Boolean);
   if (!dolu(d.clientId) || !dolu(d.clientSecret) || !uris.length) return null;
-  return { clientId: d.clientId, clientSecret: d.clientSecret, redirectUris: uris,
-    izinliler: String(d.izinliler || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean) };
+  return { clientId: d.clientId, clientSecret: d.clientSecret, redirectUris: uris };
 }
-/** Mail-Kanal: resend (live + Schluessel) > smtp (live + host/user/pass) > log. */
+/** Mail-Kanal: resend (live + Schluessel) > log. SMTP ist am 03.12.2026 entfallen (war nie eingerichtet). */
 async function mailKanal() {
   const r = await ayar('resend').catch(() => null);
   if (r && r.mod === 'live' && dolu(r.degerler.apiKey) && dolu(r.degerler.from)) return { kanal: 'resend', ayar: r.degerler };
-  const s = await ayar('smtp').catch(() => null);
-  if (s && s.mod === 'live' && dolu(s.degerler.host) && dolu(s.degerler.user) && dolu(s.degerler.pass)) return { kanal: 'smtp', ayar: s.degerler };
   return { kanal: 'log', ayar: null };
 }
 

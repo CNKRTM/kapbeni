@@ -1,7 +1,7 @@
 # NICHT INSTALLIERT (.bereit). Zeitplan in Istanbul-Zeit (die VM läuft in UTC).
 # Persistent=true holt einen verpassten Lauf nach dem Hochfahren nach.
 [Unit]
-Description=Zeitplan: Kap Beni Yedekleme: WAL segmentleri NAS/R2 (5 dk)
+Description=Zeitplan: Kap Beni Yedekleme: WAL segmentleri NAS (5 dk)
 
 [Timer]
 OnCalendar=*-*-* *:00/5:00 Europe/Istanbul

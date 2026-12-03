@@ -4,7 +4,7 @@ Ausdrucken und zusammen mit dem Schlüssel aufbewahren. Alle Pfade auf der VM `k
 
 ## 0. Ohne diese Dinge geht nichts
 - Schlüsseldatei `/etc/kapbeni-yedek/yedek.anahtar` (openssl, AES-256). Kopie auf Papier / im Passwortmanager. Fingerabdruck steht in Admin → Yedekleme → Yapılandırma.
-- Zugang zu mindestens einem Ziel: NAS (rsync/ssh, Schlüssel `/root/.ssh/kapbeni_yedek`) oder R2-Bucket `kapbeni-yedek`.
+- Zugang zum externen NAS (rsync/ssh, Schlüssel `/root/.ssh/kapbeni_yedek`). Das NAS ist das einzige Fernziel (wie bei Cankartim); R2 ist seit 03.12.2026 kein Sicherungsziel mehr (der R2-Bucket `kapbeni-medya` spiegelt nur Medien und ist keine Sicherung).
 
 ## 1. Lage prüfen (nur lesen)
 ```
@@ -14,7 +14,7 @@ sudo -u postgres psql -d sattigitti_db -c "select id,tur,durum,bitis,hedefler fr
 
 ## 2. Vor jedem Eingriff einfrieren
 ```
-/opt/kapbeni/ops/yedekleme/dondur.sh acil      # verschlüsselter Freeze, an NAS/R2 mit Rücklese
+/opt/kapbeni/ops/yedekleme/dondur.sh acil      # verschlüsselter Freeze, an das NAS mit Rücklese
 ```
 
 ## 3. Datenbank zurückholen – immer zuerst in die Wegwerf-DB
@@ -39,7 +39,7 @@ Admin → Geri yükleme → „Seçici geri yükleme“ (Quelle `sattigitti_geri
 
 ## 6. Server komplett verloren
 1. Neue VM, Repo klonen, Postgres 16, `/etc/kapbeni-yedek/yedek.anahtar` zurücklegen.
-2. Letzte Sicherung holen (NAS: `rsync -e "ssh -i KEY" nutzer@host:full/JJJJ/MM/TT/<datei> .`; R2: über rclone/aws-cli mit dem Yedek-Token).
+2. Letzte Sicherung vom NAS holen: `rsync -e "ssh -i KEY" nutzer@host:full/JJJJ/MM/TT/<datei> .` (ohne NAS-Zugang gibt es keine Fernkopie).
 3. Entschlüsseln und entpacken:
    `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/etc/kapbeni-yedek/yedek.anahtar -in X.tar.zst.enc | zstd -d | tar x`
 4. `MANIFEST` lesen; `sattigitti_db.dump` mit `pg_restore --no-owner --role=sattigitti -d sattigitti_db` einspielen; `etc/` (Konfiguration) und Uploads-Archiv zurücklegen.

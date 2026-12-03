@@ -6,10 +6,10 @@
 //  - Datum eines Archivs aus dem NAMEN (Istanbul-Wandzeit), nie aus der mtime
 //    (die mtime einer Fernkopie ist die Kopierzeit).
 //  - Lokal bleibt immer die jüngste Sicherung. Ältere lokale Dateien werden nur
-//    freigegeben, wenn ein Zwilling auf NAS oder R2 BEWIESEN ist (Hauptbuch:
+//    freigegeben, wenn ein Zwilling auf dem NAS BEWIESEN ist (Hauptbuch:
 //    gleicher Pfad, sha256 zurückgelesen, nicht gelöscht). Das macht der Lauf
 //    automatisch („otomatik“).
-//  - Fernkopien (NAS/R2) werden NIE automatisch gelöscht, nur über einen vom
+//  - Fernkopien (NAS; R2 als Ziel entfiel am 03.12.2026) werden NIE automatisch gelöscht, nur über einen vom
 //    Süper Admin freigegebenen Plan (Bestätigungswort SİL); beim Ausführen wird
 //    jede Zeile erneut gegen das Hauptbuch geprüft.
 //  - Selbstheilung: hängende Läufe → hata, .teil/.is-* nach 24 h gefegt,
@@ -82,7 +82,7 @@ function temizlikPlani(dosyalar, saklama = {}, jetztEcht = new Date(), { walUzan
   const yeniler = (liste, n, etiket) => { liste.slice(0, n).forEach((x) => koy(x.r, 'tut', etiket)); return liste.slice(n); };
 
   // 1) Fernziele — Löschung nur nach Freigabe
-  for (const hedef of ['nas', 'r2']) {
+  for (const hedef of ['nas']) {
     const full = grup(hedef, 'full');
     const g = gfsPlan(full, s.gfs);
     for (const x of full) g.tut.has(x.ad) ? koy(x.r, 'tut', 'GFS ' + g.tut.get(x.ad)) : koy(x.r, 'sil', `GFS ${s.gfs.gunluk}/${s.gfs.haftalik}/${s.gfs.aylik}/${s.gfs.yillik} dışında`);
@@ -138,7 +138,7 @@ function planKimlik(kalemler) {
  * Löscht die sil-Zeilen. Fernzeilen nur mit planId (freigegebener Plan); lokale nur mit Zwillingsbeweis,
  * der unmittelbar vor dem Löschen erneut aus der DB gelesen wird. Nie außerhalb von kok.
  */
-async function uygula({ q, kok, kalemler, planId = null, hedefler = {}, r2, nas, walUzanti = 'enc' }) {
+async function uygula({ q, kok, kalemler, planId = null, hedefler = {}, nas, walUzanti = 'enc' }) {
   const sonuc = { silindi: [], atlandi: [] };
   for (const k of kalemler.filter((x) => x.karar === 'sil')) {
     const atla = (neden) => sonuc.atlandi.push({ id: k.id, yol: k.yol, hedef: k.hedef, neden });
@@ -148,7 +148,7 @@ async function uygula({ q, kok, kalemler, planId = null, hedefler = {}, r2, nas,
     try {
       if (r.hedef === 'yerel') {
         const ikizYol = r.tur === 'wal' ? walUzakYol(r.yol, walUzanti) : r.yol;
-        const ikiz = (await q(`SELECT id, hedef FROM yedek_dosyalari WHERE hedef IN ('nas','r2') AND yol=$1 AND dogrulandi_at IS NOT NULL AND silindi_at IS NULL
+        const ikiz = (await q(`SELECT id, hedef FROM yedek_dosyalari WHERE hedef='nas' AND yol=$1 AND dogrulandi_at IS NOT NULL AND silindi_at IS NULL
             AND ($2 OR sha256=$3) LIMIT 1`, [ikizYol, r.tur === 'wal', r.sha256])).rows[0];
         if (!ikiz) { atla('ikiz kanıtı yok: silinmedi'); continue; }
         const p = path.resolve(kok, r.yol);
@@ -158,8 +158,8 @@ async function uygula({ q, kok, kalemler, planId = null, hedefler = {}, r2, nas,
       } else {
         if (!planId) { atla('harici kopya: onaylı plan olmadan silinmez'); continue; }
         const cfg = hedefler[r.hedef];
-        if (!cfg) { atla(r.hedef + ' kapalı'); continue; }
-        if (r.hedef === 'r2') await r2.sil(cfg, r.yol); else await nas.sil(cfg, r.yol);
+        if (!cfg || r.hedef !== 'nas') { atla(r.hedef + ' kapalı'); continue; }
+        await nas.sil(cfg, r.yol);
         await q(`UPDATE yedek_dosyalari SET silindi_at=now(), silme_gerekce=$2, plan_id=$3 WHERE id=$1`, [r.id, k.gerekce, planId]);
       }
       sonuc.silindi.push({ id: r.id, hedef: r.hedef, yol: r.yol });
@@ -169,7 +169,7 @@ async function uygula({ q, kok, kalemler, planId = null, hedefler = {}, r2, nas,
 }
 
 /** Selbstheilung (stündlicher Teil). */
-async function iyilestir({ q, kok, hedefler = {}, r2, nas, alarm }) {
+async function iyilestir({ q, kok, hedefler = {}, nas, alarm }) {
   const s = { asili_gecmis: 0, asili_geri: 0, teil: 0, kayip: 0, dogrulandi: 0 };
   s.asili_gecmis = (await q(`UPDATE yedek_gecmisi SET durum='hata', bitis=now(), hata='zaman aşımı: 6 saatten uzun "çalışıyor" (yasam)'
      WHERE durum='calisiyor' AND baslangic < now() - interval '6 hours'`)).rowCount;
@@ -190,10 +190,10 @@ async function iyilestir({ q, kok, hedefler = {}, r2, nas, alarm }) {
       if (alarm) await alarm('kayip_dosya', 'uyari', `Yerel yedek dosyası yok: ${r.yol}`);
     }
   }
-  for (const r of (await q(`SELECT id, hedef, yol, sha256, boyut FROM yedek_dosyalari WHERE hedef IN ('nas','r2') AND dogrulandi_at IS NULL AND silindi_at IS NULL LIMIT 20`)).rows) {
+  for (const r of (await q(`SELECT id, hedef, yol, sha256, boyut FROM yedek_dosyalari WHERE hedef='nas' AND dogrulandi_at IS NULL AND silindi_at IS NULL LIMIT 20`)).rows) {
     const cfg = hedefler[r.hedef]; if (!cfg) continue;
     try {
-      const u = r.hedef === 'r2' ? await r2.uzakSha(cfg, r.yol, Number(r.boyut)) : await nas.uzakSha(cfg, r.yol, Number(r.boyut));
+      const u = await nas.uzakSha(cfg, r.yol, Number(r.boyut));
       if (u && u.sha256 === r.sha256) { await q('UPDATE yedek_dosyalari SET dogrulandi_at=now() WHERE id=$1', [r.id]); s.dogrulandi++; }
     } catch { /* nächster Lauf */ }
   }
@@ -209,21 +209,20 @@ async function calistir() {
   const { query } = require(path.join(__dirname, '..', '..', 'api', 'src', 'db', 'pool'));
   if (!(await cli.aktifMi()) && process.env.YEDEK_ZORLA !== '1') { console.log('pasif (yedek_ayarlari.aktif=false) — nichts getan'); return 0; }
   const kok = await cli.kok(); const hedefler = await cli.hedefler();
-  const r2 = require(path.join(__dirname, '..', '..', 'api', 'src', 'lib', 'yedekDepo'));
   const nas = require(path.join(__dirname, '..', '..', 'api', 'src', 'lib', 'nasYedek'));
   const saklama = await cli.ayar('saklama', {});
   // Plattendruck (pitr-izleme.sh → pitr-saklama.sh --druck): kürzere lokale WAL-Frist, Zwillingsbeweis bleibt Pflicht
   if (Number(process.env.YEDEK_WAL_YEREL_GUN) > 0) saklama.wal_yerel_gun = Number(process.env.YEDEK_WAL_YEREL_GUN);
   const walUzanti = (await cli.ayar('sifreleme', {}))?.yontem === 'age' ? 'age' : 'enc';
-  const iyi = await iyilestir({ q: query, kok, hedefler, r2, nas, alarm: cli.alarm });
+  const iyi = await iyilestir({ q: query, kok, hedefler, nas, alarm: cli.alarm });
   const plan = temizlikPlani(await silinmemisler(query), saklama, new Date(), { walUzanti });
   // automatisch nur lokale Freigaben
-  const oto = await uygula({ q: query, kok, kalemler: plan.kalemler.filter((k) => k.otomatik), hedefler, r2, nas, walUzanti });
+  const oto = await uygula({ q: query, kok, kalemler: plan.kalemler.filter((k) => k.otomatik), hedefler, nas, walUzanti });
   // freigegebener Plan (Admin, SİL) → Fernlöschungen, jede Zeile erneut geprüft
   let onayli = null;
   const kayit = await cli.ayar('silme_plani', null);
   if (kayit && kayit.onay_at && !kayit.uygulandi_at) {
-    onayli = await uygula({ q: query, kok, kalemler: kayit.kalemler || [], planId: kayit.plan_id, hedefler, r2, nas, walUzanti });
+    onayli = await uygula({ q: query, kok, kalemler: kayit.kalemler || [], planId: kayit.plan_id, hedefler, nas, walUzanti });
     await query(`UPDATE yedek_ayarlari SET deger = deger || jsonb_build_object('uygulandi_at', now()::text, 'sonuc', $1::jsonb), updated_at=now() WHERE anahtar='silme_plani'`, [JSON.stringify(onayli)]);
   }
   const durum = { iyilestirme: iyi, otomatik: oto, onayli_plan: onayli, ozet: plan.ozet };

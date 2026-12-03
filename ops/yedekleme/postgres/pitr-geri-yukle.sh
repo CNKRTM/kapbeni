@@ -4,7 +4,7 @@
 #  Port 5433 (Socket im Arbeitsordner, nur lokal) → pg_dump → sattigitti_geri.
 #  NIE in sattigitti_db; der Primär-Cluster (5432) wird nur gelesen.
 #  WAL-Quellen: lokales Archiv (pg-wal-arsiv/*.zst), lokaler Strom (pg-wal-stream/),
-#  mit --uzak zusätzlich alle Fernsegmente (NAS/R2, vorher entschlüsselt).
+#  mit --uzak zusätzlich alle Fernsegmente (NAS, vorher entschlüsselt).
 #  Aufruf: pitr-geri-yukle.sh --hedef "2026-12-04 10:15:00+03" [--taban <rel>] [--is <id>]
 #          [--tur pitr|pitr_test] [--db sattigitti_db] [--port 5433] [--uzak]
 #  Test (Wegwerf-Cluster): PG_PORT/PG_HOST = Quell-Cluster, YEDEK_KOK = Testordner.
@@ -52,12 +52,12 @@ rm -rf "$SRC"
 mkdir -p "$W/wal-uzak"
 if [ $UZAK = 1 ]; then
   n=0
-  for rel in $(sudo -u postgres psql -d "${YEDEK_DB:-sattigitti_db}" -qAtc "SELECT DISTINCT yol FROM yedek_dosyalari WHERE tur='wal' AND hedef IN ('nas','r2') AND dogrulandi_at IS NOT NULL AND silindi_at IS NULL"); do
+  for rel in $(sudo -u postgres psql -d "${YEDEK_DB:-sattigitti_db}" -qAtc "SELECT DISTINCT yol FROM yedek_dosyalari WHERE tur='wal' AND hedef='nas' AND dogrulandi_at IS NOT NULL AND silindi_at IS NULL"); do
     seg=$(basename "$rel"); seg=${seg%.*}
     [ -f "$KOK/pg-wal-arsiv/$seg" ] && continue
     $CLI getir "$rel" "$W/wal-uzak/.x" >/dev/null 2>&1 && coz "$rel" < "$W/wal-uzak/.x" > "$W/wal-uzak/$seg" && n=$((n+1))
   done; rm -f "$W/wal-uzak/.x"
-  adim wal_uzak tamam "$n Segmente von NAS/R2"
+  adim wal_uzak tamam "$n Segmente vom NAS"
 fi
 chown -R postgres:postgres "$W"; chmod 700 "$D"
 # 3) eigene Konfiguration (Debian hält postgresql.conf unter /etc; das Abbild bringt keine mit)

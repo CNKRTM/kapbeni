@@ -2,21 +2,21 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Yedekleme: Node-Helfer für die Shell-Skripte (Y1–Y8).
 //
-//  Die Skripte entschlüsseln keine Zugangsdaten selbst: R2/NAS-Zugänge liest
-//  dieser Helfer über entegrasyon.ayar() (r2_yedek, nas_yedek). Er schreibt
+//  Einziges Fernziel ist das NAS (wie bei Cankartim; R2 als Sicherungsziel ist
+//  seit 03.12.2026 entfallen). Die Skripte entschlüsseln keine Zugangsdaten
+//  selbst: den NAS-Zugang liest dieser Helfer über entegrasyon.ayar() (nas_yedek). Er schreibt
 //  yedek_gecmisi, yedek_dosyalari (Hauptbuch), yedek_olaylari und
 //  yedek_geri_yukleme. Ausgaben enthalten nie Geheimnisse.
 //
 //  Testschalter (nur Testläufe, nie in /etc/kapbeni.env):
 //    YEDEK_ZORLA=1  aktif-mi gilt als aktiv      YEDEK_TEST=1  Zeilen test_verisi, keine Mail
-//    YEDEK_KOK=…    anderer Arbeitsordner         YEDEK_R2_TEST / YEDEK_NAS_TEST  Fake-Ziele
+//    YEDEK_KOK=…    anderer Arbeitsordner         YEDEK_NAS_TEST  Fake-Ziel
 // ════════════════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
 const API = path.join(__dirname, '..', '..', 'api');
 const { pool, query } = require(path.join(API, 'src', 'db', 'pool'));
 const entegrasyon = require(path.join(API, 'src', 'lib', 'entegrasyon'));
-const r2 = require(path.join(API, 'src', 'lib', 'yedekDepo'));
 const nas = require(path.join(API, 'src', 'lib', 'nasYedek'));
 
 const TEST = process.env.YEDEK_TEST === '1';
@@ -29,15 +29,11 @@ async function ayar(anahtar, yedek = null) {
 async function kok() { return process.env.YEDEK_KOK || (await ayar('hedefler', {}))?.yerel?.kok || '/var/backups/kapbeni'; }
 async function aktifMi() { return (await ayar('aktif', false)) === true; }
 
-/** Aktive Fernziele: Schalter in yedek_ayarlari.hedefler UND Integration live + vollständig. */
+/** Aktives Fernziel (nur NAS): Schalter in yedek_ayarlari.hedefler UND Integration live + vollständig. */
 async function hedefler() {
   const h = await ayar('hedefler', {});
-  const r2Cfg = await r2.ayar(), nasCfg = await nas.ayar();
-  const testmodus = !!(process.env.YEDEK_R2_TEST || process.env.YEDEK_NAS_TEST);
-  return {
-    r2: r2Cfg && (h?.r2?.aktif === true || (testmodus && !!process.env.YEDEK_R2_TEST)) ? r2Cfg : null,
-    nas: nasCfg && (h?.nas?.aktif === true || (testmodus && !!process.env.YEDEK_NAS_TEST)) ? nasCfg : null,
-  };
+  const nasCfg = await nas.ayar();
+  return { nas: nasCfg && (h?.nas?.aktif === true || !!process.env.YEDEK_NAS_TEST) ? nasCfg : null };
 }
 
 // ── Hauptbuch ────────────────────────────────────────────────────────────────
@@ -65,7 +61,7 @@ async function hedefGonder(gecmisId, tur, rel, sha, { yerelsiz = false } = {}) {
     if (!cfg) { sonuc[ad] = 'kapali'; await hedefDurum(gecmisId, ad, { durum: 'kapali' }); continue; }
     let erg = null, hata = null;
     for (let deneme = 1; deneme <= 2 && !erg?.dogrulandi; deneme++) {
-      try { erg = ad === 'r2' ? await r2.yukleVeDogrula(cfg, yerel, rel) : await nas.gonderVeDogrula(cfg, k, rel, sha); }
+      try { erg = await nas.gonderVeDogrula(cfg, k, rel, sha); }
       catch (e) { hata = e.message; erg = null; }
     }
     if (erg?.dogrulandi) {
@@ -82,20 +78,20 @@ async function hedefGonder(gecmisId, tur, rel, sha, { yerelsiz = false } = {}) {
   return { ok, hedefler: sonuc };
 }
 
-/** Sicherung holen: lokal → NAS → R2 (oder nur `tercih`), sha256 gegen das Hauptbuch. */
+/** Sicherung holen: lokal → NAS (oder nur `tercih`), sha256 gegen das Hauptbuch. */
 async function getir(rel, hedefDosya, { tercih = null } = {}) {
   const { rows } = await query(`SELECT hedef, sha256, boyut FROM yedek_dosyalari WHERE yol=$1 AND silindi_at IS NULL ORDER BY hedef`, [rel]);
   const soll = rows.find((r) => r.sha256)?.sha256;
   if (!soll) throw new Error('Hauptbuch kennt keinen sha256 für ' + rel);
   const k = await kok(); const h = await hedefler();
-  const sira = (tercih ? [tercih] : ['yerel', 'nas', 'r2']);
+  const sira = (tercih ? [tercih] : ['yerel', 'nas']);
   const denemeler = [];
   for (const q of sira) {
     try {
       let erg;
-      if (q === 'yerel') { const p = path.join(k, rel); if (!fs.existsSync(p)) throw new Error('yok'); fs.copyFileSync(p, hedefDosya); erg = { sha256: await r2.dosyaSha(hedefDosya) }; }
+      if (q === 'yerel') { const p = path.join(k, rel); if (!fs.existsSync(p)) throw new Error('yok'); fs.copyFileSync(p, hedefDosya); erg = { sha256: await nas.dosyaSha(hedefDosya) }; }
       else if (q === 'nas') { if (!h.nas) throw new Error('kapalı'); erg = await nas.indir(h.nas, rel, hedefDosya); }
-      else if (q === 'r2') { if (!h.r2) throw new Error('kapalı'); erg = await r2.indir(h.r2, rel, hedefDosya); }
+      else throw new Error('bilinmeyen kaynak');
       if (erg.sha256 !== soll) { fs.rmSync(hedefDosya, { force: true }); throw new Error('sha256 eşleşmedi'); }
       return { kaynak: q, sha256: erg.sha256 };
     } catch (e) { denemeler.push(`${q}: ${e.message}`); }
@@ -143,7 +139,7 @@ async function alarmKontrol() {
     if (!cfg) { await alarmCoz(ad + '_yoklama'); continue; }
     let hata = null;
     for (let i = 0; i < 2; i++) {
-      try { ad === 'r2' ? await r2.baglantiTesti(cfg) : await nas.yoklama(cfg); hata = null; break; }
+      try { await nas.yoklama(cfg); hata = null; break; }
       catch (e) { hata = e.message; await new Promise((r) => setTimeout(r, 3000)); }
     }
     metaYaz(k, ad + '-yoklama', { ok: !hata, mesaj: hata || 'ok' });
@@ -193,15 +189,15 @@ async function smoke(port) {
   const canli = process.env.DATABASE_URL;
   const u = new URL(canli); u.pathname = '/sattigitti_geri';
   if (u.pathname === new URL(canli).pathname) throw new Error('Smoke-DB = Live-DB');
-  // Isolieren: in der Wegwerf-DB Meili/R2/Resend auf tot stellen, Nachholen der Cron-Jobs unterdrücken.
+  // Isolieren: in der Wegwerf-DB Meili/R2 (Medien)/Resend/NAS auf tot stellen, Nachholen der Cron-Jobs unterdrücken.
   const gp = new Pool({ connectionString: u.toString(), max: 1 });
   try {
     await gp.query(`UPDATE entegrasyon_ayarlari SET config = COALESCE(config,'{}'::jsonb) || '{"host":"http://127.0.0.1:9"}'::jsonb WHERE provider='meilisearch'`);
-    await gp.query(`UPDATE entegrasyon_ayarlari SET mod='disabled', aktif=false WHERE provider IN ('r2','r2_yedek','resend','smtp','nas_yedek')`);
+    await gp.query(`UPDATE entegrasyon_ayarlari SET mod='disabled', aktif=false WHERE provider IN ('r2','resend','nas_yedek')`);
     await gp.query(`UPDATE cron_kayit SET son_calisma=now()`).catch(() => {});
   } finally { await gp.end(); }
   const env = { ...process.env, DATABASE_URL: u.toString(), API_PORT: String(port), MEILI_HOST: 'http://127.0.0.1:9' };
-  delete env.YEDEK_R2_TEST; delete env.YEDEK_NAS_TEST;
+  delete env.YEDEK_NAS_TEST;
   const kind = spawn(process.execPath, [path.join(API, 'src', 'index.js')], { cwd: API, env, detached: true, stdio: 'ignore' });
   const taban = `http://127.0.0.1:${port}/api`;
   const erg = {};
@@ -229,7 +225,7 @@ const KOMUTLAR = {
       ALICILAR_DOSYA: s.alicilar_dosya || '', KIMLIK_DOSYA: process.env.YEDEK_KIMLIK_DOSYA || s.kimlik_dosya || '' };
     for (const [a, w] of Object.entries(v)) console.log(`${a}='${String(w).replace(/'/g, '')}'`);
   },
-  async 'hedefler-env'() { const h = await hedefler(); console.log(`NAS_AKTIF=${h.nas ? 1 : 0}\nR2_AKTIF=${h.r2 ? 1 : 0}`); },
+  async 'hedefler-env'() { const h = await hedefler(); console.log(`NAS_AKTIF=${h.nas ? 1 : 0}`); },
   async 'kayit-ac'([tur, dosya]) {
     const { rows } = await query(`INSERT INTO yedek_gecmisi(tur,dosya,test_verisi) VALUES($1,$2,$3) RETURNING id`, [tur, dosya || null, TEST]);
     console.log(rows[0].id);
@@ -248,10 +244,8 @@ const KOMUTLAR = {
     await dosyaKaydet({ hedef, tur, yol: rel, boyut: Number(boyut), sha256: sha, gecmisId: gecmisId && gecmisId !== '0' ? Number(gecmisId) : null, dogrulandi: dogrulandi === '1' });
   },
   async getir([rel, hedefDosya, tercih]) { console.log(JSON.stringify(await getir(rel, hedefDosya, { tercih: tercih || null }))); },
-  async 'r2-listele'([onek]) { const h = await hedefler(); if (!h.r2) throw new Error('R2 kapalı'); console.log(JSON.stringify(await r2.listele(h.r2, onek || ''))); },
   async 'nas-listele'([onek]) { const h = await hedefler(); if (!h.nas) throw new Error('NAS kapalı'); console.log(JSON.stringify(await nas.listele(h.nas, onek || ''))); },
   async 'nas-yoklama'() { const c = await nas.ayar(); if (!c) throw new Error('NAS yapılandırılmadı'); console.log(await nas.yoklama(c)); },
-  async 'r2-yoklama'() { const c = await r2.ayar(); if (!c) throw new Error('R2 yapılandırılmadı'); console.log(await r2.baglantiTesti(c)); },
   async alarm([tip, seviye, ...m]) { await alarm(tip, seviye, m.join(' ')); },
   async 'alarm-coz'([tip]) { await alarmCoz(tip); },
   async 'alarm-kontrol'() { console.log(JSON.stringify(await alarmKontrol())); },
@@ -270,9 +264,9 @@ const KOMUTLAR = {
     for (const r of (await query('SELECT * FROM yedek_dosyalari WHERE gecmis_id=$1 AND silindi_at IS NULL', [id])).rows) {
       let u = null, hata = null;
       try {
-        if (r.hedef === 'yerel') { const p = path.join(k, r.yol); u = fs.existsSync(p) ? { sha256: await r2.dosyaSha(p) } : null; }
+        if (r.hedef === 'yerel') { const p = path.join(k, r.yol); u = fs.existsSync(p) ? { sha256: await nas.dosyaSha(p) } : null; }
         else if (!h[r.hedef]) throw new Error('hedef kapalı');
-        else u = r.hedef === 'r2' ? await r2.uzakSha(h.r2, r.yol, Number(r.boyut)) : await nas.uzakSha(h.nas, r.yol, Number(r.boyut));
+        else u = await nas.uzakSha(h.nas, r.yol, Number(r.boyut));
       } catch (e) { hata = e.message; }
       const ok = !!u && u.sha256 === r.sha256;
       if (!hata) await query('UPDATE yedek_dosyalari SET dogrulandi_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1', [r.id, ok]);

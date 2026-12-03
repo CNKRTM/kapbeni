@@ -124,4 +124,5 @@ async function yoklama(cfg) {
   } finally { fs.rmSync(kok, { recursive: true, force: true }); }
 }
 
-module.exports = { ayar, gonder, uzakSha, gonderVeDogrula, indir, listele, sil, yoklama, relGuvenli, sshOpt };
+// dosyaSha: sha256 einer lokalen Datei (früher aus yedekDepo.js, das mit dem R2-Ziel entfallen ist)
+module.exports = { ayar, gonder, uzakSha, gonderVeDogrula, indir, listele, sil, yoklama, relGuvenli, sshOpt, dosyaSha: shaDatei };

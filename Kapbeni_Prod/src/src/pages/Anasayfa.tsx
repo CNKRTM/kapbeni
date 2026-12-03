@@ -36,8 +36,8 @@ interface Props {
 }
 
 // Laufband: Aussagen, die für die Plattform gelten — keine Zahlen, keine Prüfversprechen
+// (T.C.-Hinweis „Satıcının T.C. kimlik numarası kontrol edilir“ am 03.12.2026 entfernt, Burak)
 const LAUFBAND: [string, string][] = [
-  ['ti-id', 'Satıcının T.C. kimlik numarası kontrol edilir'],
   ['ti-message-circle', 'Satıcıyla doğrudan mesajlaş'],
   ['ti-tag', 'Teklif ver, fiyatta anlaş'],
   ['ti-building-store', 'Bireysel ve kurumsal satıcılar'],

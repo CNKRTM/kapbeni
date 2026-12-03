@@ -137,7 +137,7 @@ const SZENARIEN = {
     pruefe(await page.getByText('Entegrasyon Operasyonları').count() === 1, `${b}: Kopf „Entegrasyon Operasyonları“`);
     const meili = page.locator('#ent-meilisearch');
     pruefe(/Hazır|Doğrulanmış/.test(await meili.innerText()), `${b}: Meilisearch Hazır/Doğrulanmış`);
-    pruefe(/Devre Dışı/.test(await page.locator('#ent-google_admin').innerText()), `${b}: Google Admin Devre Dışı`);
+    pruefe(await page.locator('#ent-google_admin').count() === 0 && await page.locator('#ent-smtp').count() === 0 && await page.locator('#ent-r2_yedek').count() === 0, `${b}: keine Karten Google Admin / SMTP / R2 Yedek`);
     await meili.getByText('Yapılandır').click(); await page.waitForTimeout(300);
     const ph = await page.locator('#ent-meilisearch-apiKey').getAttribute('placeholder');
     const val = await page.locator('#ent-meilisearch-apiKey').inputValue();

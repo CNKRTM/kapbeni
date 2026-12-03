@@ -13,13 +13,13 @@ const KILAVUZ = [
     <li><b>Yüklemeler</b>: ilan fotoğrafları ve belgeler; değişiklik yoksa atlanır.</li>
     <li><b>PITR</b> (isteğe bağlı): temel yedek + sürekli WAL arşivi; herhangi bir dakikaya dönüş.</li>
     <li><b>Dondurma</b>: elle müdahaleden önce anlık şifreli kopya.</li></ul>
-    <p>Her dosya önce yerelde (<code>/var/backups/kapbeni</code>) oluşur, sonra NAS ve/veya R2'ye gönderilir ve geri okunarak sha256 ile doğrulanır.
+    <p>Her dosya önce yerelde (<code>/var/backups/kapbeni</code>) oluşur, sonra harici NAS'a gönderilir ve geri okunarak sha256 ile doğrulanır (tek harici hedef NAS'tır; R2 yedek hedefi değildir).
     Yerel kopya ancak doğrulanmış harici kopya varsa silinir. Harici silmeler yalnız onaylı planla (onay kelimesi SİL) yapılır.</p>`],
   ['Etkinleştirme (sırayla, sunucuda root)', `<ol><li><code>/opt/kapbeni/ops/yedekleme/aktiflestir.sh --anahtar</code> → anahtarı kâğıda / parola yöneticisine yazın.</li>
-    <li>Entegrasyonlar: <b>r2_yedek</b> (bucket <code>kapbeni-yedek</code>, ayrı token) ve/veya <b>nas_yedek</b>
+    <li>Entegrasyonlar: <b>nas_yedek</b>
       (öneri: Tailscale <code>cankartim-nas</code>, yalnız Kap Beni’ye ait ayrı klasör ör. <code>/mnt/…/kapbeni-yedek</code> — Burak açar;
       NAS'ta rrsync ile bu klasöre sınırlı anahtar; Cankartim verilerine erişim yok). Bağlantı testi yeşil olmalı.</li>
-    <li>Yapılandırma: hedefleri işaretleyin, alıcı e-posta girin, test e-postası gönderin.</li>
+    <li>Yapılandırma: NAS hedefini işaretleyin, alıcı e-posta girin, test e-postası gönderin.</li>
     <li><code>aktiflestir.sh --temel</code> (zamanlayıcıları kurar), sonra panelde <b>Aktif yap</b> ve <b>Şimdi yedekle</b>. Geçmişte “Başarılı”, hedeflerde “Doğrulandı” görünmeli.</li>
     <li>Geri yükleme → <b>Aylık testi şimdi çalıştır</b>; Rapor yeşil olmalı.</li>
     <li>PITR (isteğe bağlı): <code>aktiflestir.sh --pitr</code>, gösterilen adımlarla Postgres'i <b>bir kez</b> yeniden başlatın (04:15–05:45 dışında), temel yedeği alın, <code>aktiflestir.sh --pitr-timer</code>. Sonra PITR testi.</li></ol>`],
@@ -28,7 +28,7 @@ const KILAVUZ = [
     <li>Tam veya PITR geri yükleme → <code>sattigitti_geri</code>. Verileri kontrol edin.</li>
     <li>Canlıya geçiş elle ve bilinçli yapılır (panel canlı veritabanının üzerine yazmaz): <code>ops/yedekleme/NOTFALL-BLATT.md</code>, bölüm 4.</li>
     <li>Tek müşteri silindiyse: Seçici geri yükleme (yalnız ekler; KVKK ile silinmiş hesaplar geri getirilmez).</li></ol>`],
-  ['Sunucu tamamen kayıp', `<p>Yeni sunucu kurulur, anahtar dosyası geri konur, son gece yedeği NAS veya R2'den indirilir:</p>
+  ['Sunucu tamamen kayıp', `<p>Yeni sunucu kurulur, anahtar dosyası geri konur, son gece yedeği NAS'tan indirilir:</p>
     <pre>openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:yedek.anahtar -in X.tar.zst.enc | zstd -d | tar x</pre>
     <p>Arşivdeki MANIFEST.json ve <code>NOTFALL-BLATT.md</code> adımları izlenir. Dondurma arşivi <code>/etc/kapbeni.env</code> içerir: yalnız şifreli paylaşın.</p>`],
   ['Kapatma', `<p>Panelde <b>Pasif yap</b>; sunucuda <code>ops/yedekleme/devre-disi.sh --evet</code> zamanlayıcıları, WAL arşivini ve slotu kapatır.

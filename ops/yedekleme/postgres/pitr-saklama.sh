@@ -1,7 +1,7 @@
 #!/bin/bash
 # ════════════════════════════════════════════════════════════════════════════
 #  PITR-Aufbewahrung (täglich 05:15, Y7): lokal WAL 7 Tage / 1 Basisabbild — gelöscht
-#  wird nur, was einen BEWIESENEN Zwilling auf NAS oder R2 hat (yasam.js prüft das
+#  wird nur, was einen BEWIESENEN Zwilling auf dem NAS hat (yasam.js prüft das
 #  unmittelbar vor dem Löschen erneut gegen das Hauptbuch). Fernkopien: nur per
 #  freigegebenem Plan (Admin → Yedekleme → Dosyalar, SİL).
 #  --druck <tage>: von pitr-izleme.sh bei Plattendruck (kürzere lokale WAL-Frist).
