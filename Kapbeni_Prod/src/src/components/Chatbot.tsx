@@ -16,7 +16,6 @@ const QUICK_QUESTIONS = [
   'İlan nasıl veririm?',
   'İlan süresi ne kadar?',
   'Alışverişte nelere dikkat etmeliyim?',
-  'T.C. kimlik no neden isteniyor?',
   'Mesajlaşma nasıl çalışır?',
   'Paket ve abonelik fiyatları?',
   'Şifremi unuttum',

@@ -435,7 +435,7 @@ export default function App() {
   // Neues Konto über Google: Hinweis auf die T.C.-Pflicht beim İlan vermek (länger sichtbar als üblich)
   useEffect(() => {
     if (!GOOGLE_DONUS.yeni) return
-    setToast('Hesabın Google ile oluşturuldu. İlan verirken T.C. kimlik numaran istenecek.')
+    setToast('Hesabın Google ile oluşturuldu.')
     const t = setTimeout(() => setToast(null), 7000)
     return () => clearTimeout(t)
   }, [])

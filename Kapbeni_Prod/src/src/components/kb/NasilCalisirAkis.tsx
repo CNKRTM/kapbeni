@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 const SCHRITTE: [string, string, string][] = [
-  ['ti-id', 'Satıcı kimliğini doğrular', 'Satıcı ilan vermeden önce T.C. kimlik numarasını girer, numara kontrol edilir.'],
-  ['ti-tag', 'İlanını verir', 'Doğrulanan satıcı ilanını yayınlar, Türkiye genelinde alıcılar görür.'],
+  ['ti-user-plus', 'Ücretsiz üye olur', 'E-posta, Google veya Apple ile birkaç saniyede hesap açar.'],
+  ['ti-tag', 'İlanını verir', 'Satıcı ilanını yayınlar, Türkiye genelinde alıcılar görür.'],
   ['ti-message-circle', 'Mesajlaşın, teklif verin', 'Alıcı satıcıya yazar veya teklif verir, fiyatta anlaşırsınız.'],
   ['ti-circle-check', 'Kendi aranızda anlaşın', 'Ödeme ve teslimatı alıcı ile satıcı belirler. Kap Beni satışa taraf değildir.'],
 ]

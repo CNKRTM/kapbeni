@@ -20,7 +20,7 @@ const MENU: { icon: string; label: string; tab: string }[] = [
   { icon: 'ti-star', label: 'Değerlendirmelerim', tab: 'degerlendirmeler' },
   { icon: 'ti-bookmark', label: 'Kayıtlı aramalar', tab: 'aramalar' },
   { icon: 'ti-gift', label: 'Kampanyalar & Paketler', tab: 'kampanyalar' },
-  { icon: 'ti-id', label: 'Kimlik (T.C.)', tab: 'kimlik' },
+  { icon: 'ti-id', label: 'Kimlik bilgisi', tab: 'kimlik' },
   { icon: 'ti-settings', label: 'Ayarlar', tab: 'ayarlar' },
   { icon: 'ti-help-circle', label: 'Yardım ve destek', tab: 'yardim' },
 ]
@@ -84,7 +84,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
         {!tcKayitli && (
           <button className="kb-drw-it" style={{ background: 'var(--redsoft)' }} onClick={() => git('kimlik')}>
             <span className="kb-ki"><i className="ti ti-id" /></span>
-            <span style={{ minWidth: 0 }}>T.C. kimlik no ekle<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>İlan vermek için gerekli</small></span>
+            <span style={{ minWidth: 0 }}>Kimlik bilgini ekle<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>İlan vermek için gerekli</small></span>
             <i className="ti ti-chevron-right ch" />
           </button>
         )}

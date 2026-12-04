@@ -316,12 +316,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
         hataGoster={false} placeholder="+90 5XX XXX XX XX" className="kb-in-tel" />
     </div>
   )
-  const tcBlock = (kim: string) => (
+  const tcBlock = (_kim: string) => (
     <>
-      <div className="kb-tcb">
-        <span className="ic"><i className="ti ti-id" /></span>
-        <div><b>T.C. kimlik numarası</b>Kap Beni’de tek kontrol {kim} T.C. kimlik numarasıdır. Numara kontrol haneleriyle denetlenir, ilanlarda görünmez ve açık olarak saklanmaz. Resmî kayıtla eşleştirme henüz yapılmadığından hesabında „doğrulama bekliyor“ olarak görünür.</div>
-      </div>
+      {/* Erklärkasten zur T.C. am 04.12.2026 entfernt (Burak: wirkt unseriös); Feld bleibt */}
       <div className="kb-row2">
         {feld('tc', 'T.C. kimlik no', true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: '11 haneli numara', nurZiffern: true }))}
         {feld('yil', 'Doğum yılı', true, (
@@ -370,7 +367,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
           {googleAktif && appleAktif ? 'Google veya Apple' : googleAktif ? 'Google' : 'Apple'} ile devam ederek <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
           <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı kabul etmiş olursun; kişisel verilerin{' '}
           <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.
-          T.C. kimlik numaran ilan verirken istenir.
         </p>
       )}
     </>
