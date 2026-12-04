@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.68.0 — 2026-12-04
+
+App-Modus: Capacitor-SPA (build:app), App-Login ohne Turnstile mit Limits, Google/Apple-Rückkehr in die App (tek-kod), CORS https://localhost, KYC-Texte ohne Fachbegriffe
+
 ## 1.67.1 — 2026-12-04
 
 KYC: TR-Kimlik-Stammzertifikate (T.C. Seyahat Belgesi Kök SHS Sürüm 1+2, sbdepo.tckk.gov.tr) und CRLs, Diagnose bei Kettenfehler

@@ -14,7 +14,14 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: '*', methods: ['GET','POST','PUT','DELETE','PATCH'] }));
+// CORS: wie bisher '*' für alle. Ausnahme Android-App (Capacitor-WebView, Origin https://localhost,
+// App-Vertrag 2): Origin gespiegelt + Allow-Credentials, weil die SPA mit credentials:'include'
+// abfragt (bei '*' verwirft der Browser solche Antworten). Erlaubte Request-Header spiegelt cors
+// (Authorization, Content-Type, X-Kapbeni-Istemci). Die API authentifiziert weiterhin nur per Bearer.
+const APP_ORIGINS = ['https://localhost'];
+const corsWeb = { origin: '*', methods: ['GET','POST','PUT','DELETE','PATCH'] };
+const corsApp = { origin: true, credentials: true, methods: ['GET','POST','PUT','DELETE','PATCH'], maxAge: 600 };
+app.use(cors((req, cb) => cb(null, APP_ORIGINS.includes(req.headers.origin) ? corsApp : corsWeb)));
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('combined'));
 // Archiv beendeter Inserate (Auftragssammlung G) ist NIE oeffentlich — der Admin
@@ -41,6 +48,21 @@ app.use('/uploads', express.static('/var/www/kapbeni/uploads', { setHeaders: (re
 const ipSchluessel = (req) => require('./lib/olay').istemciIp(req) || 'unbekannt';
 app.use(['/api/auth/giris', '/api/auth/kayit', '/api/auth/kurumsal-kayit'],
   rateLimit({ windowMs: 15*60*1000, max: 20, keyGenerator: ipSchluessel, message: { hata: 'Çok fazla istek' } }));
+// Android-App (X-Kapbeni-Istemci: android/…): ohne Turnstile, dafür enger (App-Vertrag 2).
+// Giriş: 5 Fehlversuche / 15 Min je IP + E-Posta; Kayıt: 3 / Std je IP; Şifremi unuttum: 3 / Std je IP;
+// Einlösen des OAuth-Einmalcodes: 10 / 10 Min je IP. Web-Anfragen (ohne Header) sind nicht betroffen.
+// RISIKO: Header fälschbar → später Play Integrity.
+{
+  const { appIstemci } = require('./routes/auth');
+  const nurApp = (o) => rateLimit({ standardHeaders: true, legacyHeaders: false, keyGenerator: ipSchluessel,
+    message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' }, ...o, skip: (req) => !appIstemci(req) });
+  app.use('/api/auth/giris', nurApp({ windowMs: 15*60*1000, limit: 5, skipSuccessfulRequests: true,
+    keyGenerator: (req) => ipSchluessel(req) + '|' + String(req.body?.email || '').trim().toLowerCase().slice(0, 200) }));
+  app.use(['/api/auth/kayit', '/api/auth/kurumsal-kayit'], nurApp({ windowMs: 60*60*1000, limit: 3 }));
+  app.use('/api/auth/sifre-unuttum', nurApp({ windowMs: 60*60*1000, limit: 3 }));
+  app.use('/api/auth/app/tek-kod', rateLimit({ windowMs: 10*60*1000, limit: 10, keyGenerator: ipSchluessel,
+    standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' } }));
+}
 // /ben ist ein billiger, angemeldeter Lesezugriff — grosszuegiger, aber nicht offen.
 app.use('/api/auth/ben', rateLimit({ windowMs: 1*60*1000, max: 60, keyGenerator: ipSchluessel }));
 app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: ipSchluessel }));

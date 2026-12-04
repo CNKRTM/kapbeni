@@ -9,6 +9,10 @@ import { AuthProvider } from './context/AuthContext'
 import App from './App'
 // Cookie-Banner liegt ausserhalb von App: erscheint auf jeder Ansicht, auch auf Rechtsseiten
 import CerezBanner from './components/CerezBanner'
+// Android-App (Capacitor): Adressen auf kapbeni.com, Header, html.kb-app, Tastatur – vor dem ersten Render
+import { appBaslat } from './lib/app'
+
+appBaslat()
 
 // Scrollposition stellt App.tsx je History-Station selbst wieder her.
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'

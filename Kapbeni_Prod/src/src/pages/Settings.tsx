@@ -10,6 +10,8 @@ import KimlikKart from '../components/kb/KimlikKart'
 import { ve, engelApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
+import { useGeriKapat } from '../lib/geriTusu'
+import { IST_APP } from '../lib/app'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
 
 interface Props {
@@ -113,6 +115,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const [silmeOnay, setSilmeOnay] = useState('')
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
+  // Android-App: Zurück-Taste schließt die Dialoge (Web unverändert)
+  useGeriKapat(IST_APP && showDeleteDialog, () => setShowDeleteDialog(false))
+  useGeriKapat(IST_APP && showLogoutDialog, () => setShowLogoutDialog(false))
   const [editAddress, setEditAddress] = useState<any>(null)
   const [savingAddress, setSavingAddress] = useState(false)
 

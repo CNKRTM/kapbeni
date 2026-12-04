@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell } from 'lucide-react'
 import { bildirimlerApi, type Bildirim } from '../api'
+import { useGeriKapat } from '../lib/geriTusu'
+import { IST_APP } from '../lib/app'
 
 interface Props {
   sayi: number
@@ -43,6 +45,8 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   const kutu = useRef<HTMLDivElement | null>(null)
   const fenster = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  // Android-App: Zurück-Taste schließt das Fenster (Web unverändert)
+  useGeriKapat(IST_APP && acik, () => setAcik(false))
 
   // Lage des Fensters (Desktop: rechtsbuendig unter der Glocke)
   useEffect(() => {

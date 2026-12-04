@@ -7,6 +7,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X, MessageCircle, Send, ChevronLeft, ThumbsUp, ThumbsDown, Headphones } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
+import { useGeriKapat } from '../lib/geriTusu'
+import { IST_APP } from '../lib/app'
 
 const WELCOME_MESSAGE = `Merhaba! 👋 Ben **KapBeni Bot**. Size nasıl yardımcı olabilirim?
 
@@ -41,6 +43,8 @@ interface Message {
 export default function Chatbot() {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
+  // Android-App: Zurück-Taste schließt den Chat (Web unverändert)
+  useGeriKapat(IST_APP && open, () => setOpen(false))
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)

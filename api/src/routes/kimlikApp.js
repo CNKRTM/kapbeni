@@ -46,7 +46,36 @@ function kodHash(kod) {
   return crypto.createHmac('sha256', _anahtar).update(String(kod)).digest('hex');
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// ── Texte für Nutzer (App-Vertrag 2, Punkt 9) ─────────────────────────────────
+// Die Prüfer liefern technische Begründungen (DG1, SOD, DSC, CSCA, CRL, AA, Hash-Verfahren …).
+// Nach außen (App-Antwort, GET /durum) geht nur ein kurzer, laienverständlicher Satz oder nichts.
+// Die technische Begründung bleibt als `detay` in kimlik_app_sonuclari.kontroller (für den Admin)
+// und steht bei Fehlschlägen im Log.
+const SADE = {
+  'Çip verisi değişmemiş': { true: 'Kimlikteki bilgiler değiştirilmemiş.', false: 'Kimlikteki bilgiler doğrulanamadı.' },
+  'Çip imzası': { true: 'Kimlik çipi geçerli.', false: 'Kimlik çipi doğrulanamadı.' },
+  'Ülke kök sertifikası': { true: 'Kimlik Türkiye tarafından verilmiş.', false: 'Kimliğin Türkiye tarafından verildiği doğrulanamadı.' },
+  'Klon koruması': { true: 'Kart kopya değil.', false: 'Kartın kopya olmadığı doğrulanamadı.', null: '' },
+};
+// Diese Zustände liegen nicht am Ausweis, sondern an fehlender Server-Ausstattung → eigener Satz
+const SUNUCU_EKSIK = /kök sertifikası yüklü değil/i;
+// Wörter, die nie nach außen gehen dürfen (Fachbegriffe); greift als letzte Sicherung bei Freitext
+const FACH_RE = /\b(DG\d+|SHA-?\d+|SOD|DSC|CSCA|CRL|AA|CA|PACE|BAC|MRZ|LDS|OID|ECDSA|RSA|PSS)\b/i;
+function sadeAciklama(k) {
+  const tab = SADE[k.ad];
+  if (tab) {
+    if (k.ad === 'Ülke kök sertifikası' && k.ok === false && SUNUCU_EKSIK.test(k.detay || k.aciklama || ''))
+      return 'Şu an kontrol edilemedi. Lütfen daha sonra tekrar deneyin.';
+    const t = tab[String(k.ok)];
+    return t === undefined ? '' : t;
+  }
+  const a = String(k.aciklama || '');
+  return FACH_RE.test(a) ? '' : a;
+}
+/** Kontrollliste für Nutzer: { ad, ok, aciklama } ohne technische Details. */
+const sadeKontroller = (liste) => (Array.isArray(liste) ? liste : []).map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama(k) }));
+
+const UUID_RE =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** „Burak Öz“ → „B*** Ö***“ */
 function adMaske(u) {
@@ -190,7 +219,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk;
     const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
     const yontem = dogrulandi ? (yuzOk ? 'nfc_yuz' : 'nfc') : null;
-    const kontroller = [
+    // Technische Begründung als `detay` (nur DB/Admin/Log), nach außen der einfache Satz (Punkt 9)
+    const tam = [
       { ad: 'Çip verisi değişmemiş', ...kk.hash },
       { ad: 'Çip imzası', ...kk.sod },
       { ad: 'Ülke kök sertifikası', ...kk.csca },
@@ -198,13 +228,14 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       { ad: 'T.C. hesapla eşleşiyor', ...tcK },
       { ad: 'Canlılık', ...canK },
       { ad: 'Yüz eşleşmesi', ...yuzK },
-    ];
+    ].map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama({ ...k, detay: k.aciklama }), detay: k.aciklama || '' }));
+    const kontroller = tam.map(({ detay, ...k }) => k);
 
     const sonucId = (await istemci.query(
       `INSERT INTO kimlik_app_sonuclari (user_id, kod_id, durum, yontem, dsc_sha256, csca_sha256, aa_turu, uygulama, kontroller)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [ot.user_id, ot.id, dogrulandi ? 'dogrulandi' : 'hatali', yontem, c.dsc ? c.dsc.fingerprint : null,
-        c.csca ? c.csca.fingerprint : null, c.aaTuru, uygulama, JSON.stringify(kontroller)])).rows[0].id;
+        c.csca ? c.csca.fingerprint : null, c.aaTuru, uygulama, JSON.stringify(tam)])).rows[0].id;
 
     if (dogrulandi) {
       const sp = {
@@ -229,6 +260,9 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     if (!dogrulandi) {
       const fehl = kontroller.slice(0, 5).filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => k.ad);
       out.hata = `Kimlik kontrolü tamamlanamadı: ${fehl.join(', ') || 'bilinmeyen hata'}`;
+      // Technische Gründe nur ins Log (keine personenbezogenen Daten: nur Prüfname + Begründung)
+      console.warn('[kimlik/app/dogrula] hatali', JSON.stringify({ sonuc: sonucId, uygulama,
+        fehler: tam.filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => `${k.ad}: ${k.detay}`) }));
     }
     res.json(out);
   } catch (e) {
@@ -258,7 +292,7 @@ router.get('/durum', authMiddleware, async (req, res) => {
       kimlik_kontrol: y && ROZET[y] && u.tc_dogrulama_durumu === 'dogrulandi'
         ? { yontem: y, zaman: u.kimlik_kontrol_zamani, rozet: ROZET[y] } : null,
       kod: kod ? { durum: kod.durum, son: kod.son, olusturma: kod.created_at } : null,
-      son_deneme: son ? { durum: son.durum, rozet: son.yontem ? ROZET[son.yontem] : null, zaman: son.created_at, kontroller: son.kontroller } : null,
+      son_deneme: son ? { durum: son.durum, rozet: son.yontem ? ROZET[son.yontem] : null, zaman: son.created_at, kontroller: sadeKontroller(son.kontroller) } : null,
       kok_sertifikasi_yuklu: P.depo().zertifikate.length > 0,
     });
   } catch (e) {
@@ -276,4 +310,4 @@ try {
 } catch (e) { console.error('[kimlik/app] CSCA-Speicher:', e.message); }
 
 module.exports = router;
-module.exports._test = { adEslesir, adMaske, normal };
+module.exports._test = { adEslesir, adMaske, normal, sadeAciklama, sadeKontroller, FACH_RE };

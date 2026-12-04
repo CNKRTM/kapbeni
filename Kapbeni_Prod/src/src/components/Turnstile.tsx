@@ -5,6 +5,9 @@
 //   live  -> echter Site-Key, der Server prueft per siteverify
 // Google-Login (vorbereitet) liest dieselbe Antwort.
 import { useEffect, useRef, useState } from 'react'
+// Android-App: kein Turnstile (WebView-Origin https://localhost); der Server erkennt die App am Header
+// X-Kapbeni-Istemci und setzt dafuer engere Limits (App-Vertrag 2).
+import { IST_APP } from '../lib/app'
 
 export interface AuthYapilandirma {
   turnstile: { aktif: boolean; mod: string; siteKey: string | null }
@@ -62,6 +65,7 @@ export default function Turnstile({ onToken, sifirla = 0 }: Props) {
 
   useEffect(() => {
     const ts = cfg?.turnstile
+    if (IST_APP) return
     if (!ts?.aktif || !ts.siteKey || !kutu.current) return
     let aktiv = true
     skriptLaden().then(() => {
@@ -80,6 +84,6 @@ export default function Turnstile({ onToken, sifirla = 0 }: Props) {
     if (sifirla && widget.current && window.turnstile) { window.turnstile.reset(widget.current); tokenRef.current(null) }
   }, [sifirla])
 
-  if (!cfg?.turnstile?.aktif) return null
+  if (IST_APP || !cfg?.turnstile?.aktif) return null
   return <div ref={kutu} className="flex justify-center min-h-[65px]" data-turnstile={cfg.turnstile.mod} />
 }

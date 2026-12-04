@@ -8,6 +8,8 @@ __pycache__/
 # dist/ wird von deploy.sh erzeugt und liegt auf dem Server; es gehört nicht
 # in die Versionierung, sonst wäre jeder Build ein Diff über 19 MB.
 dist/
+# dist-app/ = gebuendelte Oberflaeche fuer die Android-App (npm run build:app), holt der App-Agent ab
+dist-app/
 Kapbeni_Prod/_dist_backups/
 Kapbeni_Prod/src/dist_backup_pre-live-1zu1/
 

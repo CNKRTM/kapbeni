@@ -12,6 +12,7 @@ import TelefonInput from './TelefonInput'
 import { telefonNormalize, vergiNoGecerli, vknGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA,
   isletmeTelefonNormalize, isletmeTelefonMaske, ISLETME_TEL_HATA, unvanHata, adresHata, vergiDairesiHata } from '../lib/dogrula'
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
+import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
@@ -260,11 +261,30 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     } finally { setLoading(false) }
   }
 
+  // Android-App (App-Vertrag 2): natives Plugin statt Weiterleitung. Es öffnet Google/Apple im Custom Tab,
+  // tauscht den Einmalcode (POST /auth/app/tek-kod) und liefert dieselbe Antwort wie /auth/giris.
+  const appOauth = async (saglayici: 'google' | 'apple') => {
+    setError(''); setNotice(''); setLoading(true)
+    try {
+      const d = await KapBeniGiris.oauth({ saglayici })
+      if (!d?.token) throw new Error('')
+      loginWithToken(d.token, d.user as any)
+      await refreshUser().catch(() => {})
+      if (d.bilgi) { setNotice(d.bilgi); setTimeout(onClose, 4000); return }
+      onClose()
+    } catch (err: any) {
+      if (!iptalMi(err)) setError(`${saglayici === 'google' ? 'Google' : 'Apple'} ile giriş yapılamadı. Lütfen tekrar dene.`)
+    } finally { setLoading(false) }
+  }
   const handleGoogle = () => {
-    if (googleAktif) window.location.href = '/api/auth/google/baslat'
+    if (!googleAktif) return
+    if (IST_APP) { appOauth('google'); return }
+    window.location.href = '/api/auth/google/baslat'
   }
   const handleApple = () => {
-    if (appleAktif) window.location.href = '/api/auth/apple/baslat'
+    if (!appleAktif) return
+    if (IST_APP) { appOauth('apple'); return }
+    window.location.href = '/api/auth/apple/baslat'
   }
 
   // ── Bausteine (als Funktionen, nicht als Komponenten — sonst verlöre jedes Feld beim Tippen den Fokus) ──

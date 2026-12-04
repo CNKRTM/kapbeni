@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
@@ -15,16 +15,41 @@ function version(): string {
   return 'dev'
 }
 
-export default defineConfig({
-  plugins: [react()],
-  define: {
-    __APP_VERSION__: JSON.stringify(version()),
-    // Umgebung: Standard 'staging'. Der Prod-Bau setzt KAPBENI_ORTAM=prod
-    // (siehe CLAUDE.md, Staging/Prod). Nur bei 'prod' entfaellt das Banner.
-    __KAPBENI_ORTAM__: JSON.stringify(process.env.KAPBENI_ORTAM || 'staging'),
-  },
-  build: {
-    outDir: 'dist',
-    assetsDir: 'assets',
-  },
+// App-Bau (npm run build:app = Vite-Mode 'app', App-Vertrag 2): gebündelte Oberfläche fuer die
+// Android-App (Capacitor). base './', Ausgabe dist-app/, API und Medien absolut auf https://kapbeni.com
+// (src/lib/app.ts). In index.html: viewport-fit=cover (Safe Areas) und kein Abruf von kapbeni.com-Pfaden.
+// Die Web-Version (Mode 'production') bleibt unveraendert.
+function appHtml(): Plugin {
+  return {
+    name: 'kapbeni-app-html',
+    transformIndexHtml(html) {
+      return html
+        .replace('content="width=device-width, initial-scale=1.0"',
+          'content="width=device-width, initial-scale=1.0, viewport-fit=cover"')
+        // Wurzelpfade der public-Dateien relativ machen (die WebView liefert dist-app/ als Wurzel aus,
+        // relativ bleibt es auch beim Oeffnen aus einem Unterordner korrekt)
+        .replace(/(href|src)="\/(?!\/)/g, '$1="./')
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const app = mode === 'app'
+  return {
+    base: app ? './' : '/',
+    plugins: [react(), ...(app ? [appHtml()] : [])],
+    define: {
+      __APP_VERSION__: JSON.stringify(version()),
+      // Umgebung: Standard 'staging'. Der Prod-Bau setzt KAPBENI_ORTAM=prod
+      // (siehe CLAUDE.md, Staging/Prod). Nur bei 'prod' entfaellt das Banner.
+      __KAPBENI_ORTAM__: JSON.stringify(process.env.KAPBENI_ORTAM || 'staging'),
+      // Version der App-Oberflaeche fuer den Header X-Kapbeni-Istemci (android/<version>)
+      __APP_SURUM__: JSON.stringify(process.env.KAPBENI_APP_SURUM || '0.3.0'),
+    },
+    build: {
+      outDir: app ? 'dist-app' : 'dist',
+      assetsDir: 'assets',
+      emptyOutDir: true,
+    },
+  }
 })

@@ -30,8 +30,17 @@ const hesapSilme = require('../lib/hesapSilme');
 const entegrasyon = require('../lib/entegrasyon');
 const olay = require('../lib/olay');
 
+// Android-App (App-Vertrag 2): Die gebündelte SPA schickt bei jedem API-Aufruf
+// X-Kapbeni-Istemci: android/<version>. Turnstile läuft in der WebView (Origin https://localhost)
+// nicht – dafür gelten für diese Anfragen strengere Limits (appSinirlari in index.js).
+// RISIKO: Der Header ist fälschbar; wer ihn setzt, umgeht Turnstile und landet in den engeren
+// Limits. Später durch Play Integrity ersetzen.
+const APP_ISTEMCI_RE = /^android\/[0-9A-Za-z._-]{1,20}$/;
+const appIstemci = (req) => APP_ISTEMCI_RE.test(String(req.headers['x-kapbeni-istemci'] || '').trim());
+
 // Turnstile (Admin → Entegrasyonlar): live = siteverify, test/disabled = keine Pruefung.
 async function turnstileKontrol(req, res) {
+  if (appIstemci(req)) return true;
   const r = await entegrasyon.turnstileDogrula(req.body?.turnstile, req.headers['x-real-ip'] || req.ip);
   if (r.ok) return true;
   res.status(400).json({ hata: r.hata || 'Güvenlik doğrulaması başarısız', alan: 'turnstile' });
@@ -240,7 +249,7 @@ const gRedirectWaehlen = (cfg, req) => {
  * Konto über <spalte> (google_id | apple_id) oder die vom Anbieter bestätigte E-Mail finden, sonst anlegen.
  * Die T.C. kimlik no kommt wie bisher erst beim İlan vermek. Leitet selbst weiter (geri).
  */
-async function sozialGiris(req, geri, { yontem, spalte, sub, email, ad, soyad }) {
+async function sozialGiris(req, geri, { yontem, spalte, sub, email, ad, soyad }, basarili = null) {
   if (!['google_id', 'apple_id'].includes(spalte)) throw new Error('spalte');
   let { rows } = await query(`SELECT * FROM users WHERE ${spalte}=$1 OR lower(email)=$2 ORDER BY (${spalte}=$1) DESC LIMIT 1`, [sub, email]);
   let u = rows[0];
@@ -276,25 +285,73 @@ async function sozialGiris(req, geri, { yontem, spalte, sub, email, ad, soyad })
       await auditLog(`user.${yontem}_bagla`, 'api', { userId: u.id, ip: req.ip });
     }
   }
-  if (u.durum === 'silme_bekliyor') await hesapSilme.silmeIptal(u.id, { ip: req.ip });
+  const silmeIptal = u.durum === 'silme_bekliyor' && await hesapSilme.silmeIptal(u.id, { ip: req.ip });
   await auditLog('user.giris', 'api', { userId: u.id, ip: req.ip, detay: { yontem } });
   girisKaydet(query, u.id, req, true, yeni ? 'kayit' : undefined);
+  // App-Weg (istemci=app): Einmalcode statt Token in der Adresse
+  if (basarili) return basarili(u, { yeni, bilgi: silmeIptal ? SILME_IPTAL_BILGI : null });
   geri('google-giris?token=' + encodeURIComponent(token(u)) + (yeni ? '&yeni=1' : ''));
 }
+
+// ── App-Anmeldung über Google/Apple (App-Vertrag 2) ─────────────────────────
+// Native öffnet einen Custom Tab auf /<saglayici>/baslat?istemci=app. Der state merkt sich i='app';
+// nach dem Callback geht es auf kapbeni://giris?tek=<code> (Fehler: ?hata=<kurztext>, Abbruch: hata=iptal).
+// Der Code ist 32 Byte zufällig (base64url), gespeichert nur als SHA-256, 2 Minuten gültig, einmalig.
+const APP_DONUS = 'kapbeni://giris';
+const TEK_KOD_DK = 2;
+const SILME_IPTAL_BILGI = 'Hesap silme talebiniz iptal edildi. Hesabınız ve ilanlarınız yeniden aktif.';
+const tekHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+/** Weiterleitung für die App: geri('?giris_hata=x') → kapbeni://giris?hata=x, geri('') → hata=iptal. */
+const appGeri = (res, status = 302) => (h) => {
+  const m = String(h || '').match(/giris_hata=([a-z_]+)/);
+  res.redirect(status, `${APP_DONUS}?hata=${m ? m[1] : 'iptal'}`);
+};
+const appBasarili = (res, yontem, status = 302) => async (u, { bilgi }) => {
+  const tek = crypto.randomBytes(32).toString('base64url');
+  await query(`DELETE FROM app_giris_kodlari WHERE son < NOW() - INTERVAL '1 day'`).catch(() => {});
+  await query(`INSERT INTO app_giris_kodlari(kod_hash, user_id, yontem, bilgi, son)
+    VALUES($1,$2,$3,$4,NOW() + ($5 || ' minutes')::interval)`, [tekHash(tek), u.id, yontem, bilgi, String(TEK_KOD_DK)]);
+  res.redirect(status, `${APP_DONUS}?tek=${tek}`);
+};
+/** istemci aus dem (signierten) state lesen, auch wenn der Anbieter einen Fehler meldet. */
+const stateIstemci = (state, typ) => {
+  try { const st = jwt.verify(String(state || ''), process.env.JWT_SECRET); return st.t === typ && st.i === 'app' ? 'app' : 'web'; }
+  catch { return 'web'; }
+};
+
+// Einmalcode → gleiche JSON-Antwort wie POST /giris (token, bilgi, silme_iptal, user)
+router.post('/app/tek-kod', async (req, res) => {
+  try {
+    const tek = String(req.body?.tek || '');
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(tek)) return res.status(400).json({ hata: 'Giriş kodu geçersiz veya süresi dolmuş. Lütfen tekrar dene.' });
+    // Atomar einlösen: nur ein Aufruf gewinnt
+    const { rows: k } = await query(`UPDATE app_giris_kodlari SET kullanildi_at=NOW()
+      WHERE kod_hash=$1 AND kullanildi_at IS NULL AND son>NOW() RETURNING user_id, yontem, bilgi`, [tekHash(tek)]);
+    if (!k[0]) return res.status(400).json({ hata: 'Giriş kodu geçersiz veya süresi dolmuş. Lütfen tekrar dene.' });
+    const { rows } = await query('SELECT * FROM users WHERE id=$1', [k[0].user_id]);
+    if (!rows[0] || !['aktif', 'silme_bekliyor'].includes(rows[0].durum))
+      return res.status(403).json({ hata: 'Hesabınız askıya alındı', sebep: rows[0]?.ban_sebebi || null });
+    const bilgi = k[0].bilgi || null;
+    res.json({ token: token(rows[0]), bilgi, silme_iptal: !!bilgi,
+      user: { id: rows[0].id, email: rows[0].email, ad: rows[0].ad, musteri_no: rows[0].musteri_no } });
+  } catch (e) { console.error('[auth/app/tek-kod]', e.message); res.status(500).json({ hata: 'Giriş yapılamadı. Lütfen tekrar deneyin.' }); }
+});
 
 router.get('/google/baslat', async (req, res) => {
   const cfg = await entegrasyon.googleAyar('musteri').catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Google ile giriş henüz aktif değil' });
   const n = crypto.randomBytes(16).toString('hex');
   const redirectUri = gRedirectWaehlen(cfg, req);
-  const state = jwt.sign({ t: 'google-musteri', n, r: redirectUri }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const state = jwt.sign({ t: 'google-musteri', n, r: redirectUri, ...(req.query.istemci === 'app' ? { i: 'app' } : {}) },
+    process.env.JWT_SECRET, { expiresIn: '10m' });
   gCookieSetzen(res, n, 600);
   res.redirect(entegrasyon.googleAuthUrl(cfg, state, redirectUri));
 });
 router.get('/google/callback', async (req, res) => {
   const cfg = await entegrasyon.googleAyar('musteri').catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Google ile giriş henüz aktif değil' });
-  const geri = (h) => res.redirect('/#/' + h);
+  const app = stateIstemci(req.query.state, 'google-musteri') === 'app';
+  const geri = app ? appGeri(res) : (h) => res.redirect('/#/' + h);
   const cookieNonce = gCookieLesen(req);
   gCookieSetzen(res, '', 0); // Nonce ist einmal nutzbar
   // Abbruch im Google-Fenster („İptal“) ist kein Fehler: still zurück zur Startseite
@@ -306,7 +363,8 @@ router.get('/google/callback', async (req, res) => {
       || !crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(st.n))) throw new Error('state-nonce');
     const redirectUri = cfg.redirectUris.includes(st.r) ? st.r : cfg.redirectUris[0];
     const g = await entegrasyon.googleCodeTausch(cfg, req.query.code, redirectUri);
-    await sozialGiris(req, geri, { yontem: 'google', spalte: 'google_id', sub: g.sub, email: g.email, ad: g.ad, soyad: g.soyad });
+    await sozialGiris(req, geri, { yontem: 'google', spalte: 'google_id', sub: g.sub, email: g.email, ad: g.ad, soyad: g.soyad },
+      app ? appBasarili(res, 'google') : null);
   } catch (e) {
     console.error('[auth/google]', e.message);
     geri('?giris_hata=google');
@@ -333,7 +391,8 @@ router.get('/apple/baslat', async (req, res) => {
   if (!cfg) return res.status(404).json({ hata: 'Apple ile giriş henüz aktif değil' });
   const n = crypto.randomBytes(16).toString('hex');
   const redirectUri = gRedirectWaehlen(cfg, req);
-  const state = jwt.sign({ t: 'apple-musteri', n, r: redirectUri }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const state = jwt.sign({ t: 'apple-musteri', n, r: redirectUri, ...(req.query.istemci === 'app' ? { i: 'app' } : {}) },
+    process.env.JWT_SECRET, { expiresIn: '10m' });
   aCookieSetzen(res, n, 600);
   res.redirect(entegrasyon.appleAuthUrl(cfg, state, n, redirectUri));
 });
@@ -341,8 +400,9 @@ router.post('/apple/callback', require('express').urlencoded({ extended: false, 
   const cfg = await entegrasyon.appleAyar().catch(() => null);
   if (!cfg) return res.status(404).json({ hata: 'Apple ile giriş henüz aktif değil' });
   // 303: nach dem POST mit GET auf die Startseite (nicht den POST wiederholen)
-  const geri = (h) => res.redirect(303, '/#/' + h);
   const b = req.body || {};
+  const app = stateIstemci(b.state, 'apple-musteri') === 'app';
+  const geri = app ? appGeri(res, 303) : (h) => res.redirect(303, '/#/' + h);
   const cookieNonce = aCookieLesen(req);
   aCookieSetzen(res, '', 0); // Nonce ist einmal nutzbar
   if (b.error === 'user_cancelled_authorize') return geri('');
@@ -361,7 +421,8 @@ router.post('/apple/callback', require('express').urlencoded({ extended: false, 
       ad = String(u?.name?.firstName || '').trim().slice(0, 100) || null;
       soyad = String(u?.name?.lastName || '').trim().slice(0, 100) || null;
     } catch { /* kein user-Feld */ }
-    await sozialGiris(req, geri, { yontem: 'apple', spalte: 'apple_id', sub: a.sub, email: a.email, ad, soyad });
+    await sozialGiris(req, geri, { yontem: 'apple', spalte: 'apple_id', sub: a.sub, email: a.email, ad, soyad },
+      app ? appBasarili(res, 'apple', 303) : null);
   } catch (e) {
     console.error('[auth/apple]', e.message);
     geri('?giris_hata=apple');
@@ -454,3 +515,12 @@ router.put('/sifre', require('../middleware/auth').authMiddleware, sifreLimit, a
 });
 
 module.exports = router;
+module.exports.appIstemci = appIstemci;
+// Für die API-Tests: Einmalcode für ein (Test-)Konto anlegen, ohne echten Google-/Apple-Callback
+module.exports._test = {
+  tekKodOlustur: (userId, yontem = 'google', bilgi = null) => new Promise((ok, fehler) => {
+    const res = { redirect: (s, url) => ok(new URL(url).searchParams.get('tek')) };
+    appBasarili(res, yontem)({ id: userId }, { bilgi }).catch(fehler);
+  }),
+  tekHash,
+};

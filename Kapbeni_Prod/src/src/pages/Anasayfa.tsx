@@ -20,6 +20,7 @@ import KbHero from '../components/kb/KbHero'
 import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
+import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
 
 interface Props {
@@ -271,7 +272,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       )}
 
       <section className="kb-sec kb-wrap">
-        <UygulamaBlok onIlanVer={onOpenSell} />
+        {/* In der Android-App kein „Uygulamayı indir“-Block mit Store-Badges (App-Vertrag 2) */}
+        {!IST_APP && <UygulamaBlok onIlanVer={onOpenSell} />}
       </section>
     </div>
   )

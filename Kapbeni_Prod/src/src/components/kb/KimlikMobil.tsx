@@ -4,10 +4,13 @@
 //  die App koppelt damit (POST /api/kimlik/app/baslat), liest den Chip und schickt das Ergebnis.
 //  Solange ein Code offen ist, fragt diese Ansicht alle 5 s GET /api/kimlik/app/durum ab.
 //  Biometrie verlässt das Handy nie; der Server speichert nur Ergebnis, Zeit und Verfahren.
+//  In der Android-App selbst (IST_APP, App-Vertrag 2): kein Code zum Abtippen, sondern Knopf
+//  „Kimliğimi doğrula“ → POST /kimlik/app/kod → natives Plugin KapBeniKimlik.baslat → Nutzer neu laden.
 // ════════════════════════════════════════════════════════════════════════════
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ve } from '../../api'
 import { useAuth } from '../../context/AuthContext'
+import { IST_APP, API_BASE, KapBeniKimlik, iptalMi, type KimlikSonuc } from '../../lib/app'
 
 interface Kontrol { ad: string; ok: boolean | null; aciklama: string }
 interface Durum {
@@ -35,6 +38,8 @@ export default function KimlikMobil() {
   const [laeuft, setLaeuft] = useState(false)
   const [simdi, setSimdi] = useState(Date.now())
   const kontrolZaman = useRef<string | null>(null)
+  // Ergebnis des nativen Ablaufs (nur App)
+  const [appSonuc, setAppSonuc] = useState<KimlikSonuc | null>(null)
 
   const yukle = useCallback(async () => {
     try {
@@ -78,6 +83,22 @@ export default function KimlikMobil() {
     } finally { setLaeuft(false) }
   }
 
+  // App: Code holen und direkt an das native Plugin geben (kein Abtippen)
+  const appDogrula = async () => {
+    setHata(null); setAppSonuc(null); setLaeuft(true)
+    try {
+      const r = await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+      const s = await KapBeniKimlik.baslat({ kod: r.kod, apiBase: API_BASE })
+      setAppSonuc(s)
+    } catch (e: any) {
+      if (!iptalMi(e)) setHata(e?.message || 'Kimlik kontrolü başlatılamadı. Lütfen tekrar deneyin.')
+    } finally {
+      setLaeuft(false)
+      refreshUser().catch(() => {})
+      yukle()
+    }
+  }
+
   const kk = durum?.kimlik_kontrol
   // letzter Versuch nach dem aktuellen Code (nur dann anzeigen, sonst alte Ergebnisse)
   const deneme = durum?.son_deneme && kod && new Date(durum.son_deneme.zaman).getTime() >= kod.zaman - 1000 ? durum.son_deneme : null
@@ -89,10 +110,12 @@ export default function KimlikMobil() {
         <span className="ic"><i className="ti ti-nfc" /></span>
         <div className="tx">
           <b>Mobil uygulamada kimlik kontrolü</b>
-          <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : 'Kimlik kartının çipi Kap Beni uygulamasıyla okunur'}</small>
+          <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : IST_APP ? 'Kimlik kartının çipi bu telefonla okunur' : 'Kimlik kartının çipi Kap Beni uygulamasıyla okunur'}</small>
         </div>
         {kk
           ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Kontrol edildi</span>
+          : IST_APP
+          ? <button className="kb-btn kb-btn-red kb-btn-sm" onClick={appDogrula} disabled={laeuft}>{laeuft ? 'Başlatılıyor…' : 'Kimliğimi doğrula'}</button>
           : !offen && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={olustur} disabled={laeuft}>{laeuft ? 'Oluşturuluyor…' : 'Kod oluştur'}</button>}
       </div>
 
@@ -127,8 +150,26 @@ export default function KimlikMobil() {
       {deneme && deneme.durum === 'dogrulandi' && (
         <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {deneme.rozet}. T.C. kimlik durumunuz güncellendi.</p>
       )}
+      {IST_APP && appSonuc && appSonuc.durum === 'hatali' && (
+        <div style={{ marginTop: 10 }} role="status">
+          <div className="kb-hs-hata">Kimlik kontrolü tamamlanamadı.</div>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
+            {(appSonuc.kontroller || []).filter((k) => k.ok !== null || k.aciklama).map((k) => (
+              <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
+                <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
+                  style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
+                <span><b>{k.ad}</b>{k.aciklama ? ` – ${k.aciklama}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={appDogrula} disabled={laeuft}>Tekrar dene</button>
+        </div>
+      )}
+      {IST_APP && appSonuc && appSonuc.durum === 'dogrulandi' && (
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {appSonuc.rozet}. T.C. kimlik durumunuz güncellendi.</p>
+      )}
       {kk && !offen && (
-        <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6 }} onClick={olustur} disabled={laeuft}>Yeniden kontrol et</button>
+        <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6 }} onClick={IST_APP ? appDogrula : olustur} disabled={laeuft}>Yeniden kontrol et</button>
       )}
       {hata && <div className="kb-hs-hata" role="alert" style={{ marginTop: 8 }}>{hata}</div>}
 

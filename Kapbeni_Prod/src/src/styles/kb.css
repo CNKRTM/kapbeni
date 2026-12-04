@@ -1061,3 +1061,30 @@ html:has([aria-modal="true"]){overflow:hidden}
 @media(min-width:700px){.kb-dots.viele{right:auto;width:360px}.kb-dots-zahl{right:auto;left:420px}}
 .kb-slide-ic{position:absolute;right:6%;top:50%;transform:translateY(-50%);font-size:clamp(120px,22vw,240px);line-height:1;color:rgba(255,255,255,.18);pointer-events:none}
 .kb-pop-orn{margin-left:6px}
+
+/* ══ Android-App (Capacitor, App-Vertrag 2) ═══════════════════════════════════
+   Nur mit html.kb-app (lib/app.ts setzt die Klasse ausschließlich in der nativen App).
+   Die Web-Version bleibt unverändert. --kb-st/--kb-sb = Safe-Area oben/unten
+   (viewport-fit=cover im App-Bau; legt die native Seite eigene Insets an, sind die Werte 0). */
+html.kb-app{--kb-st:env(safe-area-inset-top,0px);--kb-sb:env(safe-area-inset-bottom,0px);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html.kb-app body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+/* keine Textauswahl auf Bedienelementen (Eingabefelder und Texte bleiben auswählbar) */
+html.kb-app button,html.kb-app [role="button"],html.kb-app a,html.kb-app label,html.kb-app nav,html.kb-app .kb-bnav,html.kb-app .kb-top,html.kb-app .kb-chip,html.kb-app img{-webkit-user-select:none;user-select:none}
+html.kb-app input,html.kb-app textarea,html.kb-app [contenteditable="true"]{-webkit-user-select:text;user-select:text}
+/* Kopf (sticky) unter die Statusleiste */
+html.kb-app .kb-top{padding-top:var(--kb-st)}
+/* Platz unter dem Inhalt für die untere Leiste + Gestenbalken */
+@media(max-width:899px){html.kb-app .pb-\[76px\]{padding-bottom:calc(76px + var(--kb-sb))}}
+/* Vollbild-Fenster und Drawer */
+html.kb-app .kb-kgz,html.kb-app .kb-drw{padding-top:var(--kb-st);padding-bottom:var(--kb-sb)}
+html.kb-app .kb-ivm .iv-top{padding-top:var(--kb-st)}
+html.kb-app .kb-ov{padding-top:var(--kb-st)}
+html.kb-app .kb-sheet{max-height:calc(92vh - var(--kb-st))}
+/* Tailwind-Overlays (fixed inset-0): Inhalt zwischen Statusleiste und Gestenbalken halten */
+html.kb-app .fixed.inset-0{top:var(--kb-st);bottom:var(--kb-sb)}
+html.kb-app .kb-au{max-height:calc(92vh - var(--kb-st) - var(--kb-sb))}
+/* Fixe Knöpfe und Hinweise über dem Gestenbalken */
+@media(max-width:767px){html.kb-app .kb-fab.bottom-\[156px\]{bottom:calc(156px + var(--kb-sb))}}
+html.kb-app .fixed.bottom-22,html.kb-app .fixed.bottom-24{bottom:calc(88px + var(--kb-sb))}
+@media(min-width:768px){html.kb-app .fixed.bottom-22,html.kb-app .fixed.bottom-24{bottom:calc(32px + var(--kb-sb))}}
+html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(--kb-sb))}

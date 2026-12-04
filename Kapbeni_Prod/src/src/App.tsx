@@ -76,6 +76,7 @@ import { useKategoriAgac, dbIdVonSlug, invalidateKategoriAgac } from './data/kat
 import { navZuHash, hashZuNav, navSchluessel, legalSlug, type NavState } from './navigation'
 import { useBildirimOzet } from './lib/bildirimOzet'
 import { nachZurueck, popVonOverlay } from './lib/geriTusu'
+import { geriTusuBagla, appKucult } from './lib/app'
 import type { Listing } from './api'
 
 // Einzelnes Inserat aus der API in die Listing-Form bringen — wird gebraucht,
@@ -427,6 +428,23 @@ export default function App() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [navAnwenden])
+
+  // Android-Zurück-Taste (nur App, App-Vertrag 2). Fenster/Drawer hängen über useGeriKapat am
+  // Verlauf (Eintrag mit ov), Ansichten über idx. Reihenfolge: offenes Fenster schließen → eine
+  // Station zurück → bei Direkteinstieg auf die Startseite → auf der Startseite App minimieren.
+  const geriDurum = useRef({ activeTab, legalAktiv, legalZurueck })
+  geriDurum.current = { activeTab, legalAktiv, legalZurueck }
+  useEffect(() => geriTusuBagla(() => {
+    const s = window.history.state || {}
+    const d = geriDurum.current
+    if ((Array.isArray(s.ov) && s.ov.length) || s.hizliIlan) { window.history.back(); return }
+    if (d.legalAktiv) { d.legalZurueck(); return }
+    if (typeof s.idx === 'number' && s.idx > 0) { window.history.back(); return }
+    if (d.activeTab !== 'home' || window.location.hash.replace(/^#\/?/, '') !== '') {
+      setEkRoute(null); setSelectedListing(null); setActiveTab('home'); window.scrollTo({ top: 0 }); return
+    }
+    appKucult()
+  }), [])
 
   const showToast = (msg: string) => {
     setToast(msg)
