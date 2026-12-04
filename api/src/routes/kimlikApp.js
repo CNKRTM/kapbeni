@@ -46,6 +46,19 @@ function kodHash(kod) {
   return crypto.createHmac('sha256', _anahtar).update(String(kod)).digest('hex');
 }
 
+// ── Demo-Modus (Burak 04.12.2026, nur Staging) ────────────────────────────────
+// Kimlik-Prüfung ohne Konto, nur zum Testen der App (10× aufs Logo tippen). Codes und Oturums
+// liegen nur im Speicher (15 Min), es wird nichts in Konten oder Tabellen geschrieben.
+// Auf Prod (KAPBENI_ORTAM=prod) ist der Demo-Weg abgeschaltet.
+const DEMO_AKTIF = process.env.KAPBENI_ORTAM !== 'prod';
+const demoKodlar = new Map();   // kodHash → son (ms)
+const demoOturum = new Map();   // oturum → { nonce, son, hata }
+function demoAufraeumen() {
+  const t = Date.now();
+  for (const [k, v] of demoKodlar) if (v < t) demoKodlar.delete(k);
+  for (const [k, v] of demoOturum) if (v.son < t) demoOturum.delete(k);
+}
+
 // ── Texte für Nutzer (App-Vertrag 2, Punkt 9) ─────────────────────────────────
 // Die Prüfer liefern technische Begründungen (DG1, SOD, DSC, CSCA, CRL, AA, Hash-Verfahren …).
 // Nach außen (App-Antwort, GET /durum) geht nur ein kurzer, laienverständlicher Satz oder nichts.
@@ -129,6 +142,18 @@ router.post('/kod', kodSinir, authMiddleware, async (req, res) => {
   }
 });
 
+// ── POST /demo/kod (App-Demo, ohne Anmeldung, nur Staging) ───────────────────
+const demoSinir = sinir(10, 5);
+router.post('/demo/kod', demoSinir, async (req, res) => {
+  if (!DEMO_AKTIF) return res.status(404).json({ hata: 'Demo kapalı.' });
+  demoAufraeumen();
+  if (demoKodlar.size > 200) return res.status(503).json({ hata: 'Lütfen biraz sonra tekrar deneyin.' });
+  const kod = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  demoKodlar.set(kodHash('demo:' + kod), Date.now() + KOD_DK * 60 * 1000);
+  console.log('[kimlik/app/demo] Kod erzeugt');
+  res.json({ kod, demo: true });
+});
+
 // ── POST /baslat (App, ohne Anmeldung) ────────────────────────────────────────
 router.post('/baslat', baslatSinir, baslatHataSinir, async (req, res) => {
   try {
@@ -136,6 +161,15 @@ router.post('/baslat', baslatSinir, baslatHataSinir, async (req, res) => {
     if (!/^\d{6}$/.test(kod)) return res.status(400).json({ hata: '6 haneli kodu girin.' });
     const nonce = crypto.randomBytes(8);
     const oturum = crypto.randomUUID();
+    if (DEMO_AKTIF) {
+      demoAufraeumen();
+      const dh = kodHash('demo:' + kod);
+      if (demoKodlar.has(dh)) {
+        demoKodlar.delete(dh);
+        demoOturum.set(oturum, { nonce, son: Date.now() + OTURUM_DK * 60 * 1000, hata: 0 });
+        return res.json({ oturum, nonce: nonce.toString('base64'), ad: 'DEMO' });
+      }
+    }
     // Code atomar verbrauchen: acik → baslatildi (neue Oturum-ID = Zeilen-ID bleibt; Oturum-Kennung separat)
     const { rows } = await query(
       `UPDATE kimlik_app_kodlari SET durum='baslatildi', oturum=$2, nonce=$3, baslat_at=NOW(),
@@ -162,6 +196,42 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
   const yuz = b.yuz && typeof b.yuz === 'object' ? b.yuz : null;
   const caSonuc = b.ca_sonuc === true ? true : b.ca_sonuc === false ? false : null;
   const uygulama = String(b.uygulama || '').slice(0, 20) || null;
+
+  // Demo-Oturum: gleiche Chipprüfung, aber ohne Konto und ohne Speichern
+  if (DEMO_AKTIF && demoOturum.has(oturum)) {
+    const d = demoOturum.get(oturum);
+    if (d.son < Date.now() || d.hata >= MAX_HATA) { demoOturum.delete(oturum); return res.status(404).json({ hata: 'Demo oturumu geçersiz. Yeniden başlatın.' }); }
+    try {
+      const c = D.cipPruefen(girdi, { nonce: d.nonce, ca_sonuc: caSonuc });
+      const kk = c.kontroller;
+      const tc = c.mrz && c.mrz.tc;
+      const tcK = tc ? { ok: true, aciklama: 'Demo: T.C. kimlik numarası okundu (hesapla karşılaştırılmadı)' }
+        : { ok: false, aciklama: 'Kimlikte T.C. kimlik numarası bulunamadı' };
+      const canK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+        : { ok: yuz.canlilik === true, aciklama: yuz.canlilik === true ? 'Canlılık kontrolü cihazda yapıldı' : 'Canlılık kontrolü cihazda başarısız' };
+      const yuzK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+        : { ok: yuz.eslesme === true, aciklama: yuz.eslesme === true ? 'Yüz, çipteki fotoğrafla cihazda eşleşti' : 'Yüz, çipteki fotoğrafla cihazda eşleşmedi' };
+      const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
+      const ok = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk;
+      const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
+      const yontem = ok ? (yuzOk ? 'nfc_yuz' : 'nfc') : null;
+      const tam = [
+        { ad: 'Çip verisi değişmemiş', ...kk.hash }, { ad: 'Çip imzası', ...kk.sod },
+        { ad: 'Ülke kök sertifikası', ...kk.csca }, { ad: 'Klon koruması', ...kk.klon },
+        { ad: 'T.C. okundu (demo)', ...tcK }, { ad: 'Canlılık', ...canK }, { ad: 'Yüz eşleşmesi', ...yuzK },
+      ];
+      const kontroller = tam.map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama({ ...k, detay: k.aciklama }) }));
+      if (ok) demoOturum.delete(oturum); else d.hata++;
+      console.log('[kimlik/app/demo] dogrula', JSON.stringify({ durum: ok ? 'dogrulandi' : 'hatali', yontem, uygulama,
+        fehler: ok ? [] : tam.filter((k) => k.ok === false).map((k) => `${k.ad}: ${k.aciklama}`) }));
+      const out = { durum: ok ? 'dogrulandi' : 'hatali', rozet: ok ? ROZET[yontem] : null, kontroller, demo: true };
+      if (!ok) out.hata = 'Demo: kimlik kontrolü tamamlanamadı';
+      return res.json(out);
+    } catch (e) {
+      console.error('[kimlik/app/demo/dogrula]', e.message);
+      return res.status(500).json({ hata: 'Kimlik kontrolü yapılamadı.' });
+    }
+  }
 
   const istemci = await pool.connect();
   try {

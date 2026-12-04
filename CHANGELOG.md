@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.69.0 — 2026-12-04
+
+App: untere Leiste wischbar mit Hesabım und Kimlik-Knopf, Kimlik-Einladung nach Anmeldung, Google/Apple oben, App-Kopf ohne Menü, kompakter Fußbereich, Demo-Kimlik ohne Konto (nur Staging), Fix leere Fläche
+
 ## 1.68.0 — 2026-12-04
 
 App-Modus: Capacitor-SPA (build:app), App-Login ohne Turnstile mit Limits, Google/Apple-Rückkehr in die App (tek-kod), CORS https://localhost, KYC-Texte ohne Fachbegriffe

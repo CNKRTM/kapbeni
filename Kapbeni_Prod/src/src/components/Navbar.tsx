@@ -6,7 +6,8 @@
 //  Props wie vorher, damit App.tsx (inkl. Rechtsseiten-Zweig) unverändert passt;
 //  neu und optional: onSelectIlan (Vorschlag der Suche öffnen).
 // ════════════════════════════════════════════════════════════════════════════
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { IST_APP } from '../lib/app'
 import { AnimatePresence } from 'framer-motion'
 import type { User as UserType, Listing } from '../api'
 import ProfileDrawer from './ProfileDrawer'
@@ -44,6 +45,17 @@ export default function Navbar({
 }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+
+  // Demo-Kimlik (Burak 04.12.2026): 10× aufs Logo innerhalb kurzer Zeit → 'kb-demo-ac' (nur App)
+  const tipp = useRef({ n: 0, t: 0 })
+  const logoKlick = () => {
+    navigate('home')
+    if (!IST_APP) return
+    const j = Date.now(), z = tipp.current
+    if (j - z.t > 2500) z.n = 0
+    z.n++; z.t = j
+    if (z.n >= 10) { z.n = 0; window.dispatchEvent(new Event('kb-demo-ac')) }
+  }
 
   const navigate = (tab: string) => {
     setActiveTab(tab)
@@ -86,7 +98,7 @@ export default function Navbar({
       <header className="kb-top">
         <div className="kb-wrap">
           <div className="inner">
-            <button type="button" className="kb-logo" onClick={() => navigate('home')} aria-label="Kap Beni ana sayfa">
+            <button type="button" className="kb-logo" onClick={logoKlick} aria-label="Kap Beni ana sayfa">
               <img src="/logo-navbar.webp" alt="Kap Beni" />
             </button>
 
@@ -131,8 +143,12 @@ export default function Navbar({
               </button>
             </nav>
 
-            {/* Handy */}
-            <div className="kb-nav-m">
+            {/* Handy; in der App kein Menü (alles in der unteren Leiste), nur die Glocke */}
+            {IST_APP ? (user && (
+              <div className="kb-nav-m">
+                <BildirimZili gorunum="masaustu" sayi={bildirimSayisi} onDegisti={onBildirimDegisti} onGit={onBildirimGit} />
+              </div>
+            )) : <div className="kb-nav-m">
               <button
                 type="button"
                 className={`kb-rund${mobileMenuOpen ? ' kb-rund-x' : ''}`}
@@ -143,10 +159,10 @@ export default function Navbar({
                 <i className={`ti ${mobileMenuOpen ? 'ti-x' : 'ti-menu-2'}`} />
                 {user && bildirimSayisi > 0 && !mobileMenuOpen && <span data-testid="bildirim-punkt" className="dot" />}
               </button>
-            </div>
+            </div>}
           </div>
 
-          {mobileMenuOpen && (
+          {!IST_APP && mobileMenuOpen && (
             <nav className="kb-mmenu" aria-label="Menü">
               <button type="button" onClick={hesap}>
                 {user ? avatar : <i className="ti ti-user" />}

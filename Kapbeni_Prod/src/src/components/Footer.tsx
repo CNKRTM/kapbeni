@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { SIRKET, tamAdres } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
+import { IST_APP } from '../lib/app'
 
 const KURUMSAL_LINKS = [
   { label: 'Hakkımızda', href: '/#/hakkimizda' },
@@ -41,6 +42,36 @@ export default function Footer() {
       {liste.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
     </ul>
   )
+  // In der App (Burak 04.12.2026): kurze Liste zum Aufklappen statt sechs Spalten
+  if (IST_APP) {
+    const gruppe = (t: string, liste: { label: string; href: string }[]) => (
+      <details key={t}><summary>{t}<i className="ti ti-chevron-down" /></summary>{linkListe(liste)}</details>
+    )
+    return (
+      <footer className="kb-ft kb-ft-app">
+        <div className="kb-wrap">
+          {gruppe('Kurumsal', KURUMSAL_LINKS)}
+          {gruppe('Yasal', YASAL_LINKS)}
+          {gruppe('Yardım', [...YARDIM_LINKS, { label: 'Paketler', href: '/#/paketler' }])}
+          <details>
+            <summary>İletişim<i className="ti ti-chevron-down" /></summary>
+            <ul>
+              <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
+              <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
+              <li><button type="button" onClick={cerezTercihleriniAc}>Çerez Tercihleri</button></li>
+            </ul>
+            <address className="not-italic text-sm space-y-1 text-kb-ink2 pb-3">
+              <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
+              <p>{tamAdres()}</p>
+            </address>
+          </details>
+          <div className="bot">
+            <span>© {new Date().getFullYear()} {SIRKET.marka} – bir Compendus ürünüdür · v{__APP_VERSION__}</span>
+          </div>
+        </div>
+      </footer>
+    )
+  }
   return (
     <>
       <footer className="kb-ft">

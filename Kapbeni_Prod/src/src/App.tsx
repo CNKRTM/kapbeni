@@ -6,6 +6,10 @@ import { ve, ilanZuListing, ilanlarApi as ilanlarApiEdit, DURUM_ETIKET } from '.
 
 import Navbar from './components/Navbar'
 import BottomNav from './components/BottomNav'
+import KimlikDemo from './components/kb/KimlikDemo'
+import KimlikDavet from './components/kb/KimlikDavet'
+import { kimlikAppBaslat, useKimlikKontrol } from './lib/kimlikAkis'
+import { IST_APP as IST_APP_K, iptalMi as iptalMiK } from './lib/app'
 import StagingBanner from './components/StagingBanner'
 import Footer from './components/Footer'
 import Chatbot from './components/Chatbot'
@@ -122,6 +126,40 @@ export default function App() {
   const showPackages = ekRoute === 'paketler'
   const setShowPackages = (an: boolean) => { if (an) setEkRoute('paketler'); else zurueck(() => setEkRoute(null)) }
   const { isLoggedIn, user } = useAuth()
+  // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
+  const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn)
+  const [demoAcik, setDemoAcik] = useState(false)
+  const [kimlikDavet, setKimlikDavet] = useState(false)
+  const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
+  const kimlikBekliyor = useRef(false)
+  const davetGosterildi = useRef(false)
+  useEffect(() => {
+    if (!IST_APP_K) return
+    const f = () => setDemoAcik(true)
+    window.addEventListener('kb-demo-ac', f)
+    return () => window.removeEventListener('kb-demo-ac', f)
+  }, [])
+  useEffect(() => {
+    if (!IST_APP_K || !isLoggedIn || kontrolEdildi !== false) return
+    if (kimlikBekliyor.current || !davetGosterildi.current) {
+      kimlikBekliyor.current = false
+      davetGosterildi.current = true
+      setKimlikDavet(true)
+    }
+  }, [isLoggedIn, kontrolEdildi])
+  const kimlikBaslat = async () => {
+    setKimlikDavet(false); setKimlikLaeuft(true)
+    try {
+      const s = await kimlikAppBaslat()
+      if (s?.durum === 'dogrulandi') showToast('Kimlik kontrolü tamamlandı')
+    } catch (e) {
+      if (!iptalMiK(e)) showToast((e as any)?.message || 'Kimlik kontrolü başlatılamadı')
+    } finally { setKimlikLaeuft(false) }
+  }
+  const kimlikKnopf = () => {
+    if (!isLoggedIn) { kimlikBekliyor.current = true; setShowAuthModal(true); return }
+    kimlikBaslat()
+  }
   // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini
   // tamamla“ anbieten; aus Hesabım jederzeit über das Ereignis „kapbeni:isletme-ac“.
   const [showIsletme, setShowIsletme] = useState(false)
@@ -781,7 +819,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-kb-bg flex flex-col pb-[76px] min-[900px]:pb-0">
+    <div className="min-h-screen bg-kb-bg flex flex-col pb-[100px] min-[900px]:pb-0">
       <StagingBanner />
       <Navbar
         activeTab={activeTab}
@@ -992,7 +1030,13 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenSellModal={openSell}
         unreadCount={unreadCount}
+        onHesabim={() => handleProfileClick('hesabim')}
+        kimlikGoster={IST_APP_K && kontrolEdildi !== true}
+        onKimlik={kimlikKnopf}
       />
+
+      {kimlikDavet && <KimlikDavet laeuft={kimlikLaeuft} onBaslat={kimlikBaslat} onSonra={() => setKimlikDavet(false)} />}
+      {demoAcik && <KimlikDemo onKapat={() => setDemoAcik(false)} />}
 
       {showSellModal && (
         <SellModal onClose={() => setShowSellModal(false)} onAddListing={submitListing}

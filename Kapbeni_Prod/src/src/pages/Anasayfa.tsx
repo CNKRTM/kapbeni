@@ -271,10 +271,13 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         </section>
       )}
 
-      <section className="kb-sec kb-wrap">
-        {/* In der Android-App kein „Uygulamayı indir“-Block mit Store-Badges (App-Vertrag 2) */}
-        {!IST_APP && <UygulamaBlok onIlanVer={onOpenSell} />}
-      </section>
+      {/* In der Android-App kein „Uygulamayı indir“-Block mit Store-Badges (App-Vertrag 2) –
+          dann auch keine leere Section (sonst graue Fläche über dem Fußbereich) */}
+      {!IST_APP && (
+        <section className="kb-sec kb-wrap">
+          <UygulamaBlok onIlanVer={onOpenSell} />
+        </section>
+      )}
     </div>
   )
 }

@@ -370,9 +370,10 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   )
   // Google-Knopf nach den Branding-Richtlinien (weiß, grauer Rand, Logo links, Text „Google ile …“).
   // Darunter (Giriş und Kayıt, da „devam et“ auch ein Konto anlegt): Hinweis auf Sözleşme/KVKK und darauf, dass die T.C. erst beim İlan vermek kommt.
-  const googleKnopf = (text: string, hinweis = false) => (
+  // oben=true (App, Burak 04.12.2026): Google/Apple zuerst, darunter „veya e-posta ile“
+  const googleKnopf = (text: string, hinweis = false, oben = false) => (
     <>
-      <div className="kb-or">veya</div>
+      {!oben && <div className="kb-or">veya</div>}
       <button type="button" className="kb-soc kb-soc-g" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'}>
         <GoogleIcon /> <span>Google ile {text}</span>
         {!googleAktif && <span className="kb-yakinda">Yakında</span>}
@@ -389,6 +390,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
           <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.
         </p>
       )}
+      {oben && <div className="kb-or">veya e-posta ile</div>}
     </>
   )
 
@@ -423,7 +425,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
           </div>
 
           <div ref={bodyRef} className="kb-au-body">
-            {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">E-posta adresin ve şifrenle giriş yap.</p></>}
+            {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">{IST_APP ? 'Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.' : 'E-posta adresin ve şifrenle giriş yap.'}</p></>}
             {tab === 'kayit' && <><h2 className="kb-au-t">Bireysel hesap</h2><p className="kb-au-sub">Evdeki fazlalığı sat, ikinci el al. Ücretsiz.</p></>}
             {tab === 'sifre' && <><h2 className="kb-au-t">Şifremi unuttum</h2><p className="kb-au-sub">Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.</p></>}
             {tab === 'yeni' && <><h2 className="kb-au-t">Yeni şifre belirle</h2><p className="kb-au-sub">Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.</p></>}
@@ -434,6 +436,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
             {istGiris && (
               <form onSubmit={handleLogin} noValidate>
+                {IST_APP && googleKnopf('devam et', true, true)}
                 {feld('l_mail', 'E-posta', true, eingabe('l_mail', loginEmail, setLoginEmail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
                 {feld('l_sifre', 'Şifre', true, sifreFeld('l_sifre', loginPassword, setLoginPassword, 'current-password', false))}
                 <div className="kb-au-zeile">
@@ -442,7 +445,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
-                {googleKnopf('devam et', true)}
+                {!IST_APP && googleKnopf('devam et', true)}
                 <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
               </form>
             )}
@@ -474,6 +477,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
             {tab === 'kayit' && (
               <form onSubmit={handleBireysel} noValidate>
+                {IST_APP && googleKnopf('kayıt ol', true, true)}
                 <div className="kb-row2">
                   {feld('ad', 'Ad', true, eingabe('ad', ad, setAd, { ac: 'given-name' }))}
                   {feld('soyad', 'Soyad', true, eingabe('soyad', soyad, setSoyad, { ac: 'family-name' }))}
@@ -485,7 +489,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
-                {googleKnopf('kayıt ol', true)}
+                {!IST_APP && googleKnopf('kayıt ol', true)}
                 <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
               </form>
             )}

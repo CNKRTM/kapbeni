@@ -1088,3 +1088,24 @@ html.kb-app .kb-au{max-height:calc(92vh - var(--kb-st) - var(--kb-sb))}
 html.kb-app .fixed.bottom-22,html.kb-app .fixed.bottom-24{bottom:calc(88px + var(--kb-sb))}
 @media(min-width:768px){html.kb-app .fixed.bottom-22,html.kb-app .fixed.bottom-24{bottom:calc(32px + var(--kb-sb))}}
 html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(--kb-sb))}
+
+/* ── Sitzung 17 (Burak 04.12.2026): untere Leiste seitlich wischbar, Kimlik-Knopf, Demo, App-Fußbereich ── */
+.kb-bnav.kaydir{display:block;background:none;border-top:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
+.kb-bnav.kaydir::before{content:"";position:absolute;left:0;right:0;top:24px;bottom:0;background:rgba(255,255,255,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:-1}
+.kb-bnav.kaydir .ray{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain;padding:30px max(4px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+.kb-bnav.kaydir .ray::-webkit-scrollbar{display:none}
+.kb-bnav.kaydir .ray>button{flex:0 0 19%;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);padding:4px 0;min-height:44px;position:relative;white-space:nowrap}
+.kb-bnav.kaydir .ray>button.on{color:var(--red)}.kb-bnav.kaydir .ray>button>i{font-size:22px;line-height:1}
+.kb-bnav.kaydir .ray>button.plus{flex:0 0 54px;width:54px;margin:-22px calc((19vw - 54px)/2) 0;color:#fff}
+.kb-bnav.kaydir .ray>button.kimlik{color:var(--red)}
+.kb-bnav.kaydir .ray>button.kimlik .dot{position:absolute;top:2px;left:58%;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
+.kb-sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto}
+.kb-demo-etk{display:inline-block;background:#111;color:#fff;font-weight:800;font-size:12px;letter-spacing:.08em;padding:4px 10px;border-radius:999px}
+.kb-davet-ic{width:64px;height:64px;margin:0 auto;border-radius:50%;background:var(--redsoft);color:var(--red);display:grid;place-items:center}.kb-davet-ic i{font-size:32px}
+.kb-ft-app{padding:14px 0 8px}
+.kb-ft-app details{border-bottom:1px solid var(--line)}
+.kb-ft-app summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:48px;font-weight:700;cursor:pointer}
+.kb-ft-app summary::-webkit-details-marker{display:none}
+.kb-ft-app details[open] summary i{transform:rotate(180deg)}
+.kb-ft-app ul{display:block;padding:0 0 10px;margin:0}.kb-ft-app li{padding:7px 0}
+.kb-ft-app .bot{margin-top:12px;display:block}
