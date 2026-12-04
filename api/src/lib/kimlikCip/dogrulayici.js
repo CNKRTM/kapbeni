@@ -249,6 +249,15 @@ function cipPruefen(g, o = {}) {
   } else {
     const z = P.zincirPruefen(s.dsc, o.depo || P.depo(), o.simdi || new Date());
     sonuc.csca = z.csca || null;
+    // Diagnose (04.12.2026): öffentliche DSC-Daten loggen und DSC ablegen, wenn die Kette scheitert (keine Personendaten)
+    if (!z.ok) {
+      try {
+        const d = s.dsc;
+        console.warn('[kimlik-app] Kette fehlgeschlagen', JSON.stringify({ issuer: d.issuer && d.issuer.teile, subject: d.subject && d.subject.teile, aki: d.aki, serial: d.serial && d.serial.toString('hex'), nb: d.notBefore, na: d.notAfter, alg: d.sigAlg && (d.sigAlg.oid || d.sigAlg), grund: z.grund }));
+        const roh = d.der || d.raw;
+        if (roh) { const fs = require('fs'); fs.mkdirSync('/var/lib/kapbeni/dsc-diag', { recursive: true }); fs.writeFileSync('/var/lib/kapbeni/dsc-diag/' + P.sha256Hex(roh) + '.der', roh); }
+      } catch (e) { console.warn('[kimlik-app] Diagnose fehlgeschlagen', e.message); }
+    }
     const crlMetin = z.crl === 'temiz' ? ' · iptal listesinde (CRL) değil' : z.crl === 'yok' ? ' · iptal listesi (CRL) yüklü değil' : '';
     k.csca = z.ok ? { ok: true, aciklama: `Türkiye kök sertifikasına (CSCA) bağlı, süresi geçerli${crlMetin}` } : { ok: false, aciklama: z.grund };
   }
