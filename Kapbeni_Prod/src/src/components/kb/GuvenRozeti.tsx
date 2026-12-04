@@ -2,7 +2,7 @@
 //  Güven rozeti (Stufe G2/G3, 09, 02.12.2026): grünes Häkchen neben dem Satıcı-Namen.
 //  Ehrliche Stufen – „doğrulandı“ nur bei echter Prüfung (tc_dogrulama_durumu='dogrulandi'):
 //   1. Kayıtlı satıcı   – Kurumsal mit vollständigen Pflichtangaben (Format geprüft, keine Behördenabfrage)
-//   2. T.C. kimlik doğrulandı – echter Abgleich (heute nur über KYC/e-Devlet)
+//   2. Kimlik kontrolü yapılmış üye – Chip der Kimlik mit der App geprüft, T.C. passt (Sitzung 17)
 //   3. T.C. kimlik girildi    – nur Prüfziffer, neutral grau statt grün
 //  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
 //  Dazu „Yeni üye“ in den ersten 30 Tagen.
@@ -51,10 +51,10 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
   const tarih = uyelikTarihi(kayitTarihi)
   const yeni = yeniUyeMi(kayitTarihi)
   if (!stufe && !yeni) return null
-  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : stufe === 'tc' ? 'T.C. kimlik doğrulandı' : 'T.C. kimlik girildi'
+  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : stufe === 'tc' ? 'Kimlik kontrolü yapılmış üye' : 'T.C. kimlik girildi'
   const erklaerung = stufe === 'kayitli'
     ? 'Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.'
-    : stufe === 'tc' ? 'T.C. kimlik numarası resmî kayıtla eşleştirildi.'
+    : stufe === 'tc' ? 'Kimlik kartının çipi Kap Beni uygulamasıyla okundu; çipteki T.C. kimlik numarası hesaptakiyle aynı. Kap Beni satışa taraf değildir.'
     : 'T.C. kimlik numarasını girdi; kontrol haneleri geçerli. Resmî kayıtla eşleştirme henüz yapılmadı.'
   return (
     <>

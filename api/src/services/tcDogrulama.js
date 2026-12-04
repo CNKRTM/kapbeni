@@ -108,4 +108,5 @@ function durumu(u) {
   return (u?.tc_hmac || u?.tc_no_hash) ? 'bekliyor' : 'yok';
 }
 
-module.exports = { modu, zorunlu, dogrula, dubletteVar, spalten, durumu, maske, MODI, DURUMLAR };
+// hmac/eskiHash auch für die App-Kimlik-Kontrolle (routes/kimlikApp.js), Klartext bleibt dort im Speicher
+module.exports = { modu, zorunlu, dogrula, dubletteVar, spalten, durumu, maske, hmac, eskiHash, MODI, DURUMLAR };

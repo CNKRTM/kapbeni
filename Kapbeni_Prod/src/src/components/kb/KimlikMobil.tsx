@@ -1,0 +1,141 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  „Mobil uygulamada kimlik kontrolü“ (Sitzung 17, 04.12.2026) – Block in der Kimlik-Karte.
+//  Die App hat keinen eigenen Login: Die Website erzeugt einen 6-stelligen Code (10 Min, einmal),
+//  die App koppelt damit (POST /api/kimlik/app/baslat), liest den Chip und schickt das Ergebnis.
+//  Solange ein Code offen ist, fragt diese Ansicht alle 5 s GET /api/kimlik/app/durum ab.
+//  Biometrie verlässt das Handy nie; der Server speichert nur Ergebnis, Zeit und Verfahren.
+// ════════════════════════════════════════════════════════════════════════════
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ve } from '../../api'
+import { useAuth } from '../../context/AuthContext'
+
+interface Kontrol { ad: string; ok: boolean | null; aciklama: string }
+interface Durum {
+  tc_dogrulama_durumu: string
+  kimlik_kontrol: { yontem: 'nfc' | 'nfc_yuz'; zaman: string; rozet: string } | null
+  kod: { durum: 'acik' | 'baslatildi'; son: string; olusturma: string } | null
+  son_deneme: { durum: 'dogrulandi' | 'hatali'; rozet: string | null; zaman: string; kontroller: Kontrol[] } | null
+}
+
+const tarih = (t?: string | null) => {
+  if (!t) return ''
+  const d = new Date(t)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+const kalan = (son: string, simdi: number) => {
+  const s = Math.max(0, Math.floor((new Date(son).getTime() - simdi) / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+export default function KimlikMobil() {
+  const { refreshUser } = useAuth()
+  const [durum, setDurum] = useState<Durum | null>(null)
+  const [kod, setKod] = useState<{ kod: string; son: string; zaman: number } | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [simdi, setSimdi] = useState(Date.now())
+  const kontrolZaman = useRef<string | null>(null)
+
+  const yukle = useCallback(async () => {
+    try {
+      const d = await ve.get<Durum>('/kimlik/app/durum')
+      setDurum(d)
+      // neues erfolgreiches Ergebnis → Nutzerdaten (Status „doğrulandı“) neu laden, Code schließen
+      const z = d.kimlik_kontrol?.zaman || null
+      if (z && kontrolZaman.current !== null && z !== kontrolZaman.current) {
+        setKod(null)
+        refreshUser().catch(() => {})
+      }
+      kontrolZaman.current = z || ''
+      return d
+    } catch { return null }
+  }, [refreshUser])
+
+  useEffect(() => { yukle() }, [yukle])
+
+  // Polling alle 5 s, solange ein Code bzw. eine Oturum offen ist; Sekundenzähler für die Restzeit
+  const offen = !!kod && new Date(kod.son).getTime() > simdi
+  const oturumAcik = !!durum?.kod
+  useEffect(() => {
+    if (!offen && !oturumAcik) return
+    const t = setInterval(() => { yukle() }, 5000)
+    return () => clearInterval(t)
+  }, [offen, oturumAcik, yukle])
+  useEffect(() => {
+    if (!kod) return
+    const t = setInterval(() => setSimdi(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [kod])
+
+  const olustur = async () => {
+    setHata(null); setLaeuft(true)
+    try {
+      const r = await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+      setKod({ ...r, zaman: Date.now() }); setSimdi(Date.now())
+      await yukle()
+    } catch (e: any) {
+      setHata(e?.message || 'Kod oluşturulamadı. Lütfen tekrar deneyin.')
+    } finally { setLaeuft(false) }
+  }
+
+  const kk = durum?.kimlik_kontrol
+  // letzter Versuch nach dem aktuellen Code (nur dann anzeigen, sonst alte Ergebnisse)
+  const deneme = durum?.son_deneme && kod && new Date(durum.son_deneme.zaman).getTime() >= kod.zaman - 1000 ? durum.son_deneme : null
+  const baglandi = durum?.kod?.durum === 'baslatildi'
+
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }} data-testid="kimlik-mobil">
+      <div className="kb-hs-row" style={{ borderTop: 0, paddingTop: 0 }}>
+        <span className="ic"><i className="ti ti-nfc" /></span>
+        <div className="tx">
+          <b>Mobil uygulamada kimlik kontrolü</b>
+          <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : 'Kimlik kartının çipi Kap Beni uygulamasıyla okunur'}</small>
+        </div>
+        {kk
+          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Kontrol edildi</span>
+          : !offen && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={olustur} disabled={laeuft}>{laeuft ? 'Oluşturuluyor…' : 'Kod oluştur'}</button>}
+      </div>
+
+      {offen && kod && (
+        <div style={{ marginTop: 8, padding: 16, borderRadius: 16, background: 'var(--bg)', textAlign: 'center' }}>
+          <div aria-label="Eşleştirme kodu" style={{ fontSize: 38, fontWeight: 800, letterSpacing: '0.18em', color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
+            {kod.kod.slice(0, 3)} {kod.kod.slice(3)}
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--mute)', marginTop: 4 }}>
+            {baglandi ? 'Uygulama bağlandı · kimlik okunuyor…' : `Kalan süre ${kalan(kod.son, simdi)}`}
+          </div>
+          <p className="kb-hs-not" style={{ marginTop: 10 }}>Kap Beni uygulamasını aç, ‚Kimliğimi doğrula‘ de ve bu kodu gir.</p>
+        </div>
+      )}
+      {kod && !offen && !kk && !deneme && <p className="kb-hs-not" style={{ marginTop: 8 }}>Kodun süresi doldu. Yeni kod oluşturabilirsiniz.</p>}
+
+      {deneme && deneme.durum === 'hatali' && (
+        <div style={{ marginTop: 10 }} role="status">
+          <div className="kb-hs-hata">Kimlik kontrolü tamamlanamadı. Ayrıntılar:</div>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
+            {deneme.kontroller.map((k) => (
+              <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
+                <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
+                  style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
+                <span><b>{k.ad}</b> – {k.aciklama}</span>
+              </li>
+            ))}
+          </ul>
+          {!offen && !oturumAcik && <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={olustur} disabled={laeuft}>Yeni kod oluştur</button>}
+        </div>
+      )}
+      {deneme && deneme.durum === 'dogrulandi' && (
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {deneme.rozet}. T.C. kimlik durumunuz güncellendi.</p>
+      )}
+      {kk && !offen && (
+        <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6 }} onClick={olustur} disabled={laeuft}>Yeniden kontrol et</button>
+      )}
+      {hata && <div className="kb-hs-hata" role="alert" style={{ marginTop: 8 }}>{hata}</div>}
+
+      <p className="kb-hs-not" style={{ marginTop: 10 }}>
+        Uygulama kimlik kartınızın çipini telefonda okur; yüz karşılaştırması da telefonda yapılır ve fotoğraflar telefondan çıkmaz.
+        Kap Beni yalnızca sonucu, tarihi ve yöntemi saklar.
+      </p>
+    </div>
+  )
+}

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.67.0 — 2026-12-04
+
+KYC per App: Kopplungscode, Chip-Prüfung mit TR-CSCA und CRL, Active Authentication, Website-Block Mobil kimlik kontrolü
+
 ## 1.66.1 — 2026-12-04
 
 T.C.-Hinweise aus Startseite, Chatbot, Anmeldung, Profilmenü und Google-Toast entfernt (Burak 04.12.)

@@ -1278,7 +1278,9 @@ async function aOzet(no,box,d){
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">Hesap özeti</p>
       ${[['Müşteri no',noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi,false)],['Kayıt',fmtTam(u.created_at)],['Son giriş',d.kpi.giris?.son?fmtTam(d.kpi.giris.son):'—'],
         ['Farklı IP (giriş)',fmt(d.kpi.giris?.ipler)],['E-posta doğrulandı',u.email_dogrulandi?'✓':'—'],['Telefon doğrulandı',u.telefon_dogrulandi||u.phone_verified?'✓':'—'],
-        ['T.C. durumu',tcRozet(u.tc_dogrulama_durumu||(u.tc_kayitli?'bekliyor':'yok'),u.tc_maske)],['Hesap durumu',escH(u.durum)+(u.ban_sebebi?' · '+escH(u.ban_sebebi):'')]]
+        ['T.C. durumu',tcRozet(u.tc_dogrulama_durumu||(u.tc_kayitli?'bekliyor':'yok'),u.tc_maske)],
+        // Sitzung 17: Kimlik-Kontrolle mit der Android-App (Verfahren + Datum)
+        ['Kimlik kontrolü (uygulama)',u.kimlik_kontrol_yontemi?escH(u.kimlik_kontrol_yontemi==='nfc_yuz'?'Çip + yüz eşleşmesi':'Çip okundu')+' · '+fmtTam(u.kimlik_kontrol_zamani):'—'],['Hesap durumu',escH(u.durum)+(u.ban_sebebi?' · '+escH(u.ban_sebebi):'')]]
         .map(([k,v])=>`<div class="ozb-row"><span style="color:#64748b">${k}</span><strong style="text-align:right">${v}</strong></div>`).join('')}</div></div>
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">Aktivite kuralı</p>
       <p style="margin:0;line-height:1.6;color:#334155;font-size:13px">Son <strong>28 gün</strong> içinde en az bir ilan veren müşteri <strong>AKTİF</strong> (yeşil, nabız gibi atan) rozetini alır; arşivlenen ilanlar da sayılır. Daha eski son ilan → <strong>AKTİF DEĞİL</strong>.</p>

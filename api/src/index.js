@@ -82,6 +82,7 @@ app.use('/api/kazanc',      require('./routes/kazanc')); // overnight7: Kapbeni 
 app.use('/api/geri-bildirim',require('./routes/geribildirim'));
 app.use('/api/yardim',      require('./routes/yardim'));
 app.use('/api/satici-dogrulama',require('./routes/dogrulama'));
+app.use('/api/kimlik/app',     require('./routes/kimlikApp')); // Sitzung 17: Kimlik-Kontrolle mit der Android-App (NFC-Chip)
 app.use('/api/dogrulama',   require('./routes/hesap-dogrulama')); // overnight5: email/gsm/kyc/status
 app.use('/api/favoriler',   require('./routes/favoriler'));
 app.use('/api/users',       require('./routes/users'));

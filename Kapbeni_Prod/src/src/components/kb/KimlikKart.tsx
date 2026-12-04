@@ -12,6 +12,7 @@ import { ve } from '../../api'
 import { useAuth } from '../../context/AuthContext'
 import { tcknGecerli, TCKN_HATA } from '../../lib/dogrula'
 import { tcDurumu, tcKayitliMi, TC_METIN, TC_BEKLIYOR_ACIKLAMA } from '../../lib/tcDurum'
+import KimlikMobil from './KimlikMobil'
 
 interface Props {
   /** optional: GSM-Bestätigung anbieten (nie Pflicht) */
@@ -105,6 +106,9 @@ export default function KimlikKart({ onGsm, kompakt = false }: Props) {
         Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan veren kişinin T.C. kimlik
         numarasıdır{kurumsal ? ' (kurumsal hesaplarda yetkili kişinin)' : ''}. Numara açık olarak saklanmaz ve kimseye gösterilmez.
       </p>
+
+      {/* Sitzung 17: Kimlik-Kontrolle mit der Android-App (Code-Kopplung, Ergebnis) */}
+      <KimlikMobil />
 
       {onGsm && (
         <div className="kb-hs-row" style={{ marginTop: 6 }}>

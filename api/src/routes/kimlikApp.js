@@ -1,0 +1,279 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  /api/kimlik/app — Kimlik-Kontrolle mit der Android-App (Vertrag Sitzung 17, 04.12.2026).
+//
+//  Ablauf: Website (angemeldet) → POST /kod (6 Ziffern, 10 Min, einmal) → App POST /baslat {kod}
+//  → { oturum, nonce (8 Byte, für AA), ad (maskiert) } → App liest den Chip, macht Canlılık und
+//  Gesichtsvergleich auf dem Gerät → POST /dogrula → Server prüft SOD/DG-Hashes/CSCA/AA und
+//  gleicht die T.C. aus DG1 mit dem Konto ab. GET /durum (angemeldet) für die Website.
+//
+//  Gespeichert wird nie Rohdaten: Code nur als HMAC, keine Chipdaten, kein Name/Geburtsdatum,
+//  keine Gesichtswerte (nur Ergebnis, Zeit, Verfahren, Zertifikats-Fingerprints).
+//  Biometrie verlässt das Handy nie. Kap Beni ist nur Plattform und am Verkauf nicht beteiligt.
+// ════════════════════════════════════════════════════════════════════════════
+const router = require('express').Router();
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const { query, pool, auditLog } = require('../db/pool');
+const { authMiddleware } = require('../middleware/auth');
+const tcModul = require('../services/tcDogrulama');
+const D = require('../lib/kimlikCip/dogrulayici');
+const P = require('../lib/kimlikCip/pki');
+require('dotenv').config({ path: '/etc/kapbeni.env' });
+
+const KOD_DK = 10;       // Code gültig (Minuten)
+const OTURUM_DK = 15;    // Oturum gültig nach baslat (Minuten)
+const MAX_HATA = 5;      // fehlgeschlagene Prüfungen je Oturum
+const ROZET = { nfc: 'Kimlik çipi okundu', nfc_yuz: 'Kimlik çipi ve yüz eşleşmesi kontrol edildi' };
+
+const ipSchluessel = (req) => require('../lib/olay').istemciIp(req) || 'unbekannt';
+const sinir = (dk, max, extra = {}) => rateLimit({
+  windowMs: dk * 60 * 1000, limit: max, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false,
+  message: { hata: 'Çok fazla deneme. Lütfen birkaç dakika sonra tekrar deneyin.' }, ...extra,
+});
+// baslat: 10 Anfragen / 10 Min je IP, davon höchstens 5 Fehlversuche (falscher/abgelaufener Code)
+const baslatSinir = sinir(10, 10);
+const baslatHataSinir = sinir(10, 5, { skipSuccessfulRequests: true });
+const dogrulaSinir = sinir(10, 10);
+const kodSinir = sinir(10, 10);
+
+// Code-HMAC mit eigenem, aus JWT_SECRET abgeleitetem Schlüssel (nie ausgegeben)
+let _anahtar = null;
+function kodHash(kod) {
+  if (!_anahtar) {
+    if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET fehlt');
+    _anahtar = crypto.createHmac('sha256', process.env.JWT_SECRET).update('kapbeni:kimlik-app-kod:v1').digest();
+  }
+  return crypto.createHmac('sha256', _anahtar).update(String(kod)).digest('hex');
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** „Burak Öz“ → „B*** Ö***“ */
+function adMaske(u) {
+  const ilk = (s) => { const t = String(s || '').trim(); return t ? t[0].toLocaleUpperCase('tr') + '***' : ''; };
+  const m = [ilk(u.ad), ilk(u.soyad)].filter(Boolean).join(' ');
+  return m || ilk(u.firma_adi) || '***';
+}
+
+/** Name für den Abgleich mit der MRZ: Großbuchstaben A–Z, türkische Zeichen umgeschrieben. */
+function normal(s) {
+  return String(s || '').toLocaleUpperCase('tr')
+    .replace(/Ç/g, 'C').replace(/Ğ/g, 'G').replace(/[İÎ]/g, 'I').replace(/Ö/g, 'O').replace(/Ş/g, 'S')
+    .replace(/[ÜÛ]/g, 'U').replace(/Â/g, 'A')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean);
+}
+/** Passen MRZ-Name und Kontoname zusammen? (MRZ kann lange Namen abschneiden → Präfix reicht ab 3 Zeichen) */
+function adEslesir(mrz, adaylar) {
+  const soyad = normal(mrz.soyad), adlar = normal(mrz.adlar);
+  if (!soyad.length || !adlar.length) return false;
+  const passt = (w, liste) => liste.some((x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x)));
+  return adaylar.some((ad) => {
+    const w = normal(ad);
+    return w.length >= 2 && soyad.every((s) => passt(s, w)) && passt(adlar[0], w);
+  });
+}
+
+// ── POST /kod (Website, angemeldet) ───────────────────────────────────────────
+router.post('/kod', kodSinir, authMiddleware, async (req, res) => {
+  try {
+    const uid = req.user.id;
+    // alte offene Codes/Oturums dieses Nutzers werden ungültig; Altlasten > 30 Tage weg
+    await query(`UPDATE kimlik_app_kodlari SET durum='iptal' WHERE user_id=$1 AND durum IN ('acik','baslatildi')`, [uid]);
+    await query(`DELETE FROM kimlik_app_kodlari WHERE created_at < NOW() - INTERVAL '30 days'`).catch(() => {});
+    let kod, hash;
+    for (let i = 0; i < 10; i++) {
+      kod = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      hash = kodHash(kod);
+      const { rows } = await query(`SELECT 1 FROM kimlik_app_kodlari WHERE kod_hash=$1 AND durum='acik' AND kod_son>NOW()`, [hash]);
+      if (!rows[0]) break;
+      kod = null;
+    }
+    if (!kod) return res.status(503).json({ hata: 'Kod oluşturulamadı. Lütfen tekrar deneyin.' });
+    const { rows } = await query(
+      `INSERT INTO kimlik_app_kodlari (id, user_id, kod_hash, kod_son) VALUES ($1,$2,$3,NOW() + ($4 || ' minutes')::interval)
+       RETURNING kod_son`, [crypto.randomUUID(), uid, hash, String(KOD_DK)]);
+    res.json({ kod, son: new Date(rows[0].kod_son).toISOString() });
+  } catch (e) {
+    console.error('[kimlik/app/kod]', e.message);
+    res.status(500).json({ hata: 'Kod oluşturulamadı.' });
+  }
+});
+
+// ── POST /baslat (App, ohne Anmeldung) ────────────────────────────────────────
+router.post('/baslat', baslatSinir, baslatHataSinir, async (req, res) => {
+  try {
+    const kod = String(req.body?.kod ?? '').replace(/\s/g, '');
+    if (!/^\d{6}$/.test(kod)) return res.status(400).json({ hata: '6 haneli kodu girin.' });
+    const nonce = crypto.randomBytes(8);
+    const oturum = crypto.randomUUID();
+    // Code atomar verbrauchen: acik → baslatildi (neue Oturum-ID = Zeilen-ID bleibt; Oturum-Kennung separat)
+    const { rows } = await query(
+      `UPDATE kimlik_app_kodlari SET durum='baslatildi', oturum=$2, nonce=$3, baslat_at=NOW(),
+              oturum_son=NOW() + ($4 || ' minutes')::interval
+        WHERE id = (SELECT id FROM kimlik_app_kodlari WHERE kod_hash=$1 AND durum='acik' AND kod_son>NOW() LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING user_id`, [kodHash(kod), oturum, nonce, String(OTURUM_DK)]);
+    if (!rows[0]) return res.status(404).json({ hata: 'Kod geçersiz veya süresi dolmuş. Web sitesinde yeni kod oluşturun.' });
+    const u = (await query('SELECT ad, soyad, firma_adi FROM users WHERE id=$1', [rows[0].user_id])).rows[0] || {};
+    res.json({ oturum, nonce: nonce.toString('base64'), ad: adMaske(u) });
+  } catch (e) {
+    console.error('[kimlik/app/baslat]', e.message);
+    res.status(500).json({ hata: 'Oturum başlatılamadı.' });
+  }
+});
+
+// ── POST /dogrula (App, Oturum) ───────────────────────────────────────────────
+router.post('/dogrula', dogrulaSinir, async (req, res) => {
+  const b = req.body || {};
+  const oturum = String(b.oturum || '');
+  if (!UUID_RE.test(oturum)) return res.status(400).json({ hata: 'Oturum bilgisi eksik.' });
+  let girdi;
+  try { girdi = D.girdiCoz(b); } catch (e) { return res.status(400).json({ hata: 'Çip verisi okunamadı (biçim hatası).' }); }
+  if (!girdi.sod || !girdi.dg1) return res.status(400).json({ hata: 'Çip verisi eksik (SOD ve DG1 gerekli).' });
+  const yuz = b.yuz && typeof b.yuz === 'object' ? b.yuz : null;
+  const caSonuc = b.ca_sonuc === true ? true : b.ca_sonuc === false ? false : null;
+  const uygulama = String(b.uygulama || '').slice(0, 20) || null;
+
+  const istemci = await pool.connect();
+  try {
+    await istemci.query('BEGIN');
+    const ot = (await istemci.query(
+      `SELECT k.id, k.user_id, k.nonce, k.hata_sayisi, u.ad, u.soyad, u.yetkili_kisi, u.hesap_tipi, u.durum AS hesap_durum,
+              u.tc_hmac, u.tc_no_hash, u.tc_dogrulama_durumu
+         FROM kimlik_app_kodlari k JOIN users u ON u.id=k.user_id
+        WHERE k.oturum=$1 AND k.durum='baslatildi' AND k.oturum_son>NOW() AND k.hata_sayisi<$2
+        FOR UPDATE OF k`, [oturum, MAX_HATA])).rows[0];
+    if (!ot || ot.hesap_durum !== 'aktif') {
+      await istemci.query('ROLLBACK');
+      return res.status(404).json({ hata: 'Oturum geçersiz veya süresi dolmuş. Web sitesinde yeni kod oluşturun.' });
+    }
+
+    // Chip prüfen (CPU, ohne DB)
+    const c = D.cipPruefen(girdi, { nonce: ot.nonce, ca_sonuc: caSonuc });
+    const kk = c.kontroller;
+
+    // T.C. aus DG1 gegen das Konto
+    let tcK = { ok: false, aciklama: 'Kimlikte T.C. kimlik numarası bulunamadı' };
+    let tcYeni = null; // Spalten, falls die T.C. erst jetzt hinterlegt wird
+    const tc = c.mrz && c.mrz.tc;
+    if (tc) {
+      const hmac = tcModul.hmac(tc);
+      if (ot.tc_hmac || ot.tc_no_hash) {
+        const gleich = ot.tc_hmac ? ot.tc_hmac === hmac : ot.tc_no_hash === tcModul.eskiHash(tc);
+        tcK = gleich ? { ok: true, aciklama: 'Kimlikteki T.C. kimlik numarası hesaptakiyle aynı' }
+          : { ok: false, aciklama: 'Kimlikteki T.C. kimlik numarası hesaptakiyle eşleşmiyor' };
+        if (gleich && !ot.tc_hmac) tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) }; // Alt-Hash ablösen
+      } else {
+        // Konto ohne T.C.: aus DG1 hinterlegen (wie PUT /auth/tc), mit Dubletten- und Namensabgleich
+        const kurumsal = (ot.hesap_tipi || 'bireysel') === 'kurumsal';
+        const sonucTc = { kayit: { tc_hmac: hmac }, eski_hash: tcModul.eskiHash(tc) };
+        if (!kurumsal && await tcModul.dubletteVar((s, p) => istemci.query(s, p), sonucTc, { haricId: ot.user_id })) {
+          tcK = { ok: false, aciklama: 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı' };
+        } else if (!adEslesir(c.mrz, [[ot.ad, ot.soyad].filter(Boolean).join(' '), ot.yetkili_kisi])) {
+          tcK = { ok: false, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşmiyor' };
+        } else {
+          tcK = { ok: true, aciklama: 'Hesapta T.C. yoktu; kimlikteki numara hesaba eklendi' };
+          tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) };
+        }
+      }
+    }
+
+    // Gesicht (nur Ergebnis der App, auf dem Gerät gerechnet)
+    const canK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+      : { ok: yuz.canlilik === true, aciklama: yuz.canlilik === true ? 'Canlılık kontrolü cihazda yapıldı' : 'Canlılık kontrolü cihazda başarısız' };
+    const yuzK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+      : { ok: yuz.eslesme === true, aciklama: yuz.eslesme === true ? 'Yüz, çipteki fotoğrafla cihazda eşleşti' : 'Yüz, çipteki fotoğrafla cihazda eşleşmedi' };
+
+    // Ergebnis: Pflicht sind DG-Hash, SOD, CSCA, T.C.; Klonschutz darf nicht fehlschlagen und muss
+    // vorliegen, wenn der Chip ihn unterstützt (sonst wären kopierte Chipdaten verwendbar).
+    const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
+    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk;
+    const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
+    const yontem = dogrulandi ? (yuzOk ? 'nfc_yuz' : 'nfc') : null;
+    const kontroller = [
+      { ad: 'Çip verisi değişmemiş', ...kk.hash },
+      { ad: 'Çip imzası', ...kk.sod },
+      { ad: 'Ülke kök sertifikası', ...kk.csca },
+      { ad: 'Klon koruması', ...kk.klon },
+      { ad: 'T.C. hesapla eşleşiyor', ...tcK },
+      { ad: 'Canlılık', ...canK },
+      { ad: 'Yüz eşleşmesi', ...yuzK },
+    ];
+
+    const sonucId = (await istemci.query(
+      `INSERT INTO kimlik_app_sonuclari (user_id, kod_id, durum, yontem, dsc_sha256, csca_sha256, aa_turu, uygulama, kontroller)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [ot.user_id, ot.id, dogrulandi ? 'dogrulandi' : 'hatali', yontem, c.dsc ? c.dsc.fingerprint : null,
+        c.csca ? c.csca.fingerprint : null, c.aaTuru, uygulama, JSON.stringify(kontroller)])).rows[0].id;
+
+    if (dogrulandi) {
+      const sp = {
+        tc_dogrulama_durumu: 'dogrulandi', tc_dogrulandi: true, tc_dogrulama_yontemi: yontem,
+        tc_dogrulama_referans: `app:${sonucId}`, kimlik_kontrol_yontemi: yontem,
+        ...(tcYeni ? { ...tcYeni, tc_no_hash: null } : {}),
+      };
+      const keys = Object.keys(sp);
+      await istemci.query(
+        `UPDATE users SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(', ')}, tc_dogrulama_zamani=NOW(), kimlik_kontrol_zamani=NOW()
+          WHERE id=$1`, [ot.user_id, ...keys.map((k) => sp[k])]);
+      await istemci.query(`UPDATE kimlik_app_kodlari SET durum='tamamlandi', tamam_at=NOW() WHERE id=$1`, [ot.id]);
+    } else {
+      await istemci.query(
+        `UPDATE kimlik_app_kodlari SET hata_sayisi=hata_sayisi+1,
+                durum=CASE WHEN hata_sayisi+1 >= $2 THEN 'kilitli' ELSE durum END WHERE id=$1`, [ot.id, MAX_HATA]);
+    }
+    await istemci.query('COMMIT');
+    await auditLog('kimlik.app_dogrula', 'api', { userId: ot.user_id, detay: { durum: dogrulandi ? 'dogrulandi' : 'hatali', yontem, aa: c.aaTuru, uygulama } }).catch(() => {});
+
+    const out = { durum: dogrulandi ? 'dogrulandi' : 'hatali', rozet: dogrulandi ? ROZET[yontem] : null, kontroller };
+    if (!dogrulandi) {
+      const fehl = kontroller.slice(0, 5).filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => k.ad);
+      out.hata = `Kimlik kontrolü tamamlanamadı: ${fehl.join(', ') || 'bilinmeyen hata'}`;
+    }
+    res.json(out);
+  } catch (e) {
+    await istemci.query('ROLLBACK').catch(() => {});
+    console.error('[kimlik/app/dogrula]', e.message);
+    res.status(500).json({ hata: 'Kimlik kontrolü yapılamadı.' });
+  } finally {
+    istemci.release();
+  }
+});
+
+// ── GET /durum (Website, angemeldet) ──────────────────────────────────────────
+router.get('/durum', authMiddleware, async (req, res) => {
+  try {
+    const uid = req.user.id;
+    const u = (await query(
+      `SELECT tc_no_hash, tc_hmac, tc_dogrulama_durumu, kimlik_kontrol_yontemi, kimlik_kontrol_zamani FROM users WHERE id=$1`, [uid])).rows[0] || {};
+    const kod = (await query(
+      `SELECT durum, CASE WHEN durum='acik' THEN kod_son ELSE oturum_son END AS son, created_at FROM kimlik_app_kodlari
+        WHERE user_id=$1 AND ((durum='acik' AND kod_son>NOW()) OR (durum='baslatildi' AND oturum_son>NOW()))
+        ORDER BY created_at DESC LIMIT 1`, [uid])).rows[0] || null;
+    const son = (await query(
+      `SELECT durum, yontem, kontroller, created_at FROM kimlik_app_sonuclari WHERE user_id=$1 ORDER BY id DESC LIMIT 1`, [uid])).rows[0] || null;
+    const y = u.kimlik_kontrol_yontemi;
+    res.json({
+      tc_dogrulama_durumu: tcModul.durumu(u),
+      kimlik_kontrol: y && ROZET[y] && u.tc_dogrulama_durumu === 'dogrulandi'
+        ? { yontem: y, zaman: u.kimlik_kontrol_zamani, rozet: ROZET[y] } : null,
+      kod: kod ? { durum: kod.durum, son: kod.son, olusturma: kod.created_at } : null,
+      son_deneme: son ? { durum: son.durum, rozet: son.yontem ? ROZET[son.yontem] : null, zaman: son.created_at, kontroller: son.kontroller } : null,
+      kok_sertifikasi_yuklu: P.depo().zertifikate.length > 0,
+    });
+  } catch (e) {
+    console.error('[kimlik/app/durum]', e.message);
+    res.status(500).json({ hata: 'Durum alınamadı.' });
+  }
+});
+
+// CSCA-Speicher beim Start laden und protokollieren (nur Fingerprints, keine Inhalte)
+try {
+  const d = P.depo();
+  console.log(`[kimlik/app] CSCA-Speicher ${d.dizin}: ${d.zertifikate.length} TR-Zertifikat(e), ${d.crls.length} CRL(s)`
+    + (d.zertifikate.length ? ' · ' + d.zertifikate.map((z) => z.fingerprint.slice(0, 16)).join(', ') : ''));
+  if (d.hatalar.length) console.warn('[kimlik/app] CSCA-Dateien nicht lesbar:', d.hatalar.join(' | '));
+} catch (e) { console.error('[kimlik/app] CSCA-Speicher:', e.message); }
+
+module.exports = router;
+module.exports._test = { adEslesir, adMaske, normal };
