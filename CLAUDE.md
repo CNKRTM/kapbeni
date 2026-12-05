@@ -2305,6 +2305,18 @@ Autonom nach Buraks GO („alles … ohne Stop bis zum Ende der Liste“). Liste
 - **Vertrauen (Punkt 20)**: Slogan **„Kimin sattığını bil, öyle kap.“** Neue Seite `#/kimlik-dogrulama` (`pages/legal/KimlikDogrulama.tsx`, Animation aus `docs/ui_entwurf/entwurf-a-kimlik.html`, CSS `styles/kimlik-sayfa.css` unter `.kb-kd`), Band auf der Startseite (`components/kb/KimlikBand.tsx`), „Nasıl doğrulanır?“ neben dem Abzeichen im İlan-Detail, App-Einladung (`KimlikDavet`) mit Slogan. Neue Seiten `#/uygulama` und `#/acik-kaynak-lisanslari` (über `LEGAL_SLUGS`).
 - **Doku**: `docs/iyzico-gemeinsam-konzept.md` (mit dem Cankartim-Agenten), `docs/emlak-arac-yol-haritasi.md`, `docs/genehmigungen-anleitung.md` (Schritt für Schritt für Burak). DB-Sicherung vorher: `/root/db-sicherung/vor-sammelliste2-202612050131.sql`.
 
+### v1.70.1 / v1.70.2 — ETBİS-Siegel, Store-Badges, KEP (06.12.2026, Sitzung 17, Auftrag Burak)
+
+- kapbeni.com ist seit 06.12.2026 in ETBİS eingetragen (Compendus, siteId `13362607-0f8b-4a8e-80c6-c751b30c0332`).
+  `data/sirket.ts`: `etbisKayitNo` = siteId, `etbisDogrulamaUrl` = ETBİS-`SiteSorgulamaSonuc`-Link, `kep` = `compendusbilisimteknolojileri@hs01.kep.tr`.
+- Footer-Siegel 1:1 wie cankartim.com (`.kb-ft-etbis2`): ETBİS-Logo (`public/etbis/logo-etbis.webp`, von cankartim übernommen),
+  QR `public/etbis/etbis-qr-kapbeni.png` (eigener QR auf die kapbeni-siteId, gleicher Stil: Punkte, rote Suchmuster;
+  mit WeChat-QR-Decoder geprüft), roter Text „ETBİS'e Kayıtlıdır.“. Künye-Platzhalter zeigt jetzt den Link „kayıt bilgisi“.
+- Store-Badges gleich hoch (40 px); Google-Play-PNG ohne transparenten Rand als `badge/google-play-tr-k.png`
+  (neuer Name wegen Cloudflare-Cache).
+- iyzico IP/Back URL (für Buraks Eintrag im Panel): IP `178.224.228.41` (Ausgang VM 102, gleiche IP wie remote.compendus.com),
+  Back URL `https://kapbeni.com/api/odeme/iyzico-callback` – Endpunkt noch nicht gebaut, Pfad festgelegt.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
