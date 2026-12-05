@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.70.0 — 2026-12-05
+
+Sammelliste 2: Kimlik nur mit allen Kontrollen + Widerruf, Telefon-Freigabe mit Anruf, Footer Store/ETBİS/Zahlungsleiste (Web), Bottom-Nav nur App, kein Chatbot, 9+, Anmelde-Reiter, Zustandsfarben, Kimlik-Seite und Band, Uygulama- und Lizenzseite, Push-Gerüst (FCM), Bilder in der App
+
 ## 1.69.0 — 2026-12-04
 
 App: untere Leiste wischbar mit Hesabım und Kimlik-Knopf, Kimlik-Einladung nach Anmeldung, Google/Apple oben, App-Kopf ohne Menü, kompakter Fußbereich, Demo-Kimlik ohne Konto (nur Staging), Fix leere Fläche

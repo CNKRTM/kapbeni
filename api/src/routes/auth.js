@@ -53,7 +53,11 @@ router.get('/yapilandirma', async (req, res) => {
   try { turnstile = await entegrasyon.turnstileGenel(); } catch {}
   try { google = { aktif: !!(await entegrasyon.googleAyar('musteri')) }; } catch {}
   try { apple = { aktif: !!(await entegrasyon.appleAyar()) }; } catch {}
-  res.json({ turnstile, google, apple });
+  // Sammelliste 2: Push (Punkt 19) und Zahlungslogos im Footer (Punkt 16) erst sichtbar, wenn live
+  let push = { aktif: false }, odeme = { logolar: false };
+  try { push = { aktif: !!(await require('../lib/push').aktifMi()) }; } catch {}
+  try { const iy = await entegrasyon.ayar('iyzico'); odeme = { logolar: iy.mod === 'live' && entegrasyon.ORTAM === 'prod' }; } catch {}
+  res.json({ turnstile, google, apple, push, odeme });
 });
 
 const token = (user) => jwt.sign(

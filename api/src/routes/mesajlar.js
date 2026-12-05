@@ -108,6 +108,13 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
       baslik: `${kimden} size mesaj gönderdi`,
       icerik: (bilgi[0] ? `${bildirim.kisalt(bilgi[0].baslik, 60)}: ` : '') + (kontrol.tehlikeli ? 'Yeni mesaj (dikkat: şüpheli içerik)' : String(metin || '')),
       link: `/#/mesajlar/${k[0].id}` });
+    // Sammelliste 2, Punkt 19: Push an die App des Empfängers (nur wenn FCM live ist; wartet nicht)
+    if (bilgi[0]) require('../lib/push').gonder(alan, {
+      baslik: `${kimden} size mesaj gönderdi`,
+      icerik: alan === k[0].satici_id
+        ? `„${bildirim.kisalt(bilgi[0].baslik, 50)}“ ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.`
+        : `„${bildirim.kisalt(bilgi[0].baslik, 50)}“ ilanı hakkında yeni mesajınız var.`,
+      link: `/#/mesajlar/${k[0].id}` });
     res.json({ mesaj: rows[0], uyari: kontrol.tehlikeli ? { var: true, tur: kontrol.tur } : null });
   } catch(e) { console.error('[mesajlar/mesaj]', e.message); res.status(500).json({ hata: 'Mesaj gönderilemedi.' }); }
 });

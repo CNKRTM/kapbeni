@@ -8,7 +8,7 @@
 //  bleibt (z. B. „Düzenle“ im Panel).
 // ════════════════════════════════════════════════════════════════════════════
 import { useState } from 'react'
-import { fiyatBirimiEk, fiyatTuru, type Listing } from '../api'
+import { fiyatBirimiEk, fiyatTuru, type Listing, durumSinifi } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
 import { PuanKisa } from './kb/Puan'
@@ -52,7 +52,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
       <div className="ph">
         <IlanResim url={listing.image} alt={title} sizes={isGridView ? SIZES.karteRaster : SIZES.karteListe} />
         {listing.condition && (
-          <span className={`kb-badge${sifir ? ' new' : ''}`}>{sifir ? '✦ Sıfır' : listing.condition}</span>
+          <span className={`kb-badge${sifir ? ' new' : durumSinifi(listing.durumKod)}`}>{sifir ? '✦ Sıfır' : listing.condition}</span>
         )}
         {istSuper && <span className="kb-badge sup">★ Süper</span>}
         {/* D3: Muster-İlan sichtbar kennzeichnen */}

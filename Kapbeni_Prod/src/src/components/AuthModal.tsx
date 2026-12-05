@@ -417,9 +417,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
         <div className="kb-au-sag flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
             <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
-              <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}>Giriş</button>
-              <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}>Bireysel</button>
-              <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}>Kurumsal</button>
+              <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}><span>Giriş</span><small>Üye girişi</small></button>
+              <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}><span>Bireysel</span><small>Kayıt</small></button>
+              <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}><span>Kurumsal</span><small>Kayıt</small></button>
             </div>
             <button type="button" className="kb-x" onClick={onClose} aria-label="Kapat"><i className="ti ti-x" /></button>
           </div>

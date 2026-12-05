@@ -47,6 +47,13 @@ const SAGLAYICILAR = [
       { key: 'baseUrl', label: 'Base URL (Live)', varsayilan: 'https://api.iyzipay.com' },
       { key: 'sandboxUrl', label: 'Sandbox URL (Test)', varsayilan: 'https://sandbox-api.iyzipay.com' },
     ] },
+  // Sammelliste 2, Punkt 19: Push an die App. Service-Account-JSON trägt Burak selbst ein (Firebase-Konsole).
+  { key: 'fcm', ad: 'Firebase Push (FCM)', aciklama: 'Uygulamaya anlık bildirim: yeni mesaj', kategori: 'bildirim', ikon: '🔔',
+    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
+    alanlar: [
+      { key: 'projectId', label: 'Firebase Project ID', zorunlu: true, placeholder: 'kapbeni-app' },
+      { key: 'serviceAccount', label: 'Service Account JSON (içeriğin tamamı)', secret: true, zorunlu: true, tip: 'textarea' },
+    ] },
   { key: 'resend', ad: 'Resend E-Posta', aciklama: 'Sistem e-postaları (şifre sıfırlama, bildirimler) Resend API ile', kategori: 'eposta', ikon: '📨',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
@@ -308,6 +315,7 @@ const TESTLER = {
   },
   async netgsm() { throw new Error('NetGSM entegrasyonu hazırlanıyor — test henüz yok'); },
   async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
+  async fcm(a) { return require('./push').test(a); },
   async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },
 };
 async function googleTest(a) {

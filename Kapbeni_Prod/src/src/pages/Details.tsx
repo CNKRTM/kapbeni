@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Listing, ve, fiyatBirimiEk, fiyatTuru } from '../api'
+import { Listing, ve, fiyatBirimiEk, fiyatTuru, durumSinifi } from '../api'
 import { formatFiyat } from '../components/ProductCard'
 import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
@@ -10,6 +10,12 @@ import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
 import { PuanRoller } from '../components/kb/Puan'
 import GuvenRozeti from '../components/kb/GuvenRozeti'
+
+// +905312345671 → 0531 234 56 71
+function telefonGoster(e164: string): string {
+  const d = e164.replace(/\D/g, '').replace(/^90/, '')
+  return d.length === 10 ? `0${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 8)} ${d.slice(8)}` : e164
+}
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -67,7 +73,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // null = Detail-Antwort noch nicht da (dann weder Teklif-Knopf noch Etikett, kein Flackern).
   const [ek, setEk] = useState<null | {
     pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; eldenTeslim: boolean; kargoVar: boolean
-    tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean
+    tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean; telefon: string | null; durumKod: string
     ornek: boolean
   }>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
@@ -221,6 +227,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           anaSlug: String(data.ana_kategori_slug || ''),
           kategoriYolu: String(data.kategori_yolu || ''),
           kiralikArac: data.kiralik_arac === true,
+          telefon: data.satici_telefon || null,
+          durumKod: String(data.durum || ''),
           ornek: data.test_verisi === true,
         })
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
@@ -409,7 +417,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               // Nur Fotos öffnen die Lightbox; beim Video kollidierte der Klick mit den Bedienelementen.
               <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} />
             )}
-            {(durumEtiket || listing.condition) && <span className="kb-badge">{durumEtiket || listing.condition}</span>}
+            {(durumEtiket || listing.condition) && <span className={`kb-badge${durumSinifi(ek?.durumKod || listing.durumKod)}`}>{durumEtiket || listing.condition}</span>}
             {(ek?.ornek || listing.ornek) && <span className="kb-badge orn">Örnek</span>}
             {stationen.length > 1 && (
               <>
@@ -535,6 +543,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   {/* G2/G3: grünes Abzeichen mit Tooltip „Üyelik tarihi“, ehrlich abgestuft; „Yeni üye“ < 30 Tage */}
                   <GuvenRozeti kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
                     tcDurumu={tcDogrulandi ? 'dogrulandi' : ek?.tcKayitli ? 'bekliyor' : null} />
+                  {tcDogrulandi && <a className="kb-det-how" href="#/kimlik-dogrulama">Nasıl doğrulanır?</a>}
                 </div>
               </div>
             </div>
@@ -549,11 +558,16 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   <i className="ti ti-user" /> {digerIlan > 0 ? `Satıcının diğer ilanları (${digerIlan})` : 'Satıcı profili'}
                 </button>
               )}
-              {!isOwner && listing.sellerPhone && (
-                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setShowPhone(!showPhone)}>
-                  <i className="ti ti-phone" /> {showPhone ? listing.sellerPhone : 'Numarayı göster'}
+              {/* Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat; Anruf mit einem Tipp */}
+              {!isOwner && ek?.telefon && (showPhone ? (
+                <a className="kb-btn kb-btn-ghost kb-btn-sm" href={`tel:${ek.telefon}`} data-testid="satici-ara">
+                  <i className="ti ti-phone-call" /> {telefonGoster(ek.telefon)}
+                </a>
+              ) : (
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setShowPhone(true)}>
+                  <i className="ti ti-phone" /> Numarayı göster
                 </button>
-              )}
+              ))}
             </div>
           </div>
 

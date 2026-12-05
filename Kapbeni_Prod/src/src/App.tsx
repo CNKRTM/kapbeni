@@ -12,7 +12,6 @@ import { kimlikAppBaslat, useKimlikKontrol } from './lib/kimlikAkis'
 import { IST_APP as IST_APP_K, iptalMi as iptalMiK } from './lib/app'
 import StagingBanner from './components/StagingBanner'
 import Footer from './components/Footer'
-import Chatbot from './components/Chatbot'
 // UI A Stufe 1 (Entwurf A „Pazar“): Kategorie-Leiste, Kategori gezgini, neue Startseite
 import KategoriLeiste from './components/kb/KategoriLeiste'
 import KategoriGezgini from './components/kb/KategoriGezgini'
@@ -69,6 +68,10 @@ import PackagesModal from './modals/PackagesModal'
 
 import Hakkimizda from './pages/legal/Hakkimizda'
 import NasilCalisir from './pages/legal/NasilCalisir'
+import KimlikDogrulama from './pages/legal/KimlikDogrulama'
+import Uygulama from './pages/legal/Uygulama'
+import AcikKaynakLisanslari from './pages/legal/AcikKaynakLisanslari'
+import { pushBaslat } from './lib/push'
 // Arbeitspaket D: alle 15 Rechtstexte ueber eine Komponente (ersetzt die
 // frueheren Einzelseiten Kullanım/Gizlilik/Mesafeli/Çerez/İade/Güvenli Alışveriş)
 import HukukSayfasi from './pages/legal/HukukSayfasi'
@@ -160,6 +163,19 @@ export default function App() {
     if (!isLoggedIn) { kimlikBekliyor.current = true; setShowAuthModal(true); return }
     kimlikBaslat()
   }
+  // Sammelliste 2: „Kimliğini doğrula“ auf der Seite #/kimlik-dogrulama startet in der App die Prüfung
+  const kimlikKnopfRef = useRef(kimlikKnopf)
+  kimlikKnopfRef.current = kimlikKnopf
+  useEffect(() => {
+    if (!IST_APP_K) return
+    const f = () => { window.location.hash = ''; kimlikKnopfRef.current() }
+    window.addEventListener('kb-kimlik-baslat', f)
+    return () => window.removeEventListener('kb-kimlik-baslat', f)
+  }, [])
+  // Sammelliste 2, Punkt 19: Push-Anmeldung nach dem Login (nur App, nur wenn FCM live)
+  useEffect(() => {
+    if (IST_APP_K && isLoggedIn) pushBaslat((l) => { window.location.hash = l.replace(/^\/?#?/, '') })
+  }, [isLoggedIn])
   // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini
   // tamamla“ anbieten; aus Hesabım jederzeit über das Ereignis „kapbeni:isletme-ac“.
   const [showIsletme, setShowIsletme] = useState(false)
@@ -749,6 +765,9 @@ export default function App() {
     const kanon = HUKUK_ALIAS[aktuellerLegalSlug] || aktuellerLegalSlug
     if (kanon === 'hakkimizda') legalInhalt = <Hakkimizda />
     else if (kanon === 'nasil-calisir') legalInhalt = <NasilCalisir onBack={legalZurueck} />
+    else if (kanon === 'kimlik-dogrulama') legalInhalt = <KimlikDogrulama onBack={legalZurueck} />
+    else if (kanon === 'uygulama') legalInhalt = <Uygulama onBack={legalZurueck} />
+    else if (kanon === 'acik-kaynak-lisanslari') legalInhalt = <AcikKaynakLisanslari onBack={legalZurueck} />
     else if (HUKUK_SLUGS.includes(kanon)) legalInhalt = <HukukSayfasi slug={kanon} onBack={legalZurueck} />
   }
 
@@ -819,7 +838,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-kb-bg flex flex-col pb-[100px] min-[900px]:pb-0">
+    <div className={`min-h-screen bg-kb-bg flex flex-col${IST_APP_K ? ' pb-[100px] min-[900px]:pb-0' : ''}`}>
       <StagingBanner />
       <Navbar
         activeTab={activeTab}
@@ -1025,7 +1044,8 @@ export default function App() {
 
       <Footer />
 
-      <BottomNav
+      {/* Sammelliste 2, Punkt 17: untere Handyleiste nur in der App, nicht auf der Website */}
+      {IST_APP_K && <BottomNav
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenSellModal={openSell}
@@ -1033,7 +1053,7 @@ export default function App() {
         onHesabim={() => handleProfileClick('hesabim')}
         kimlikGoster={IST_APP_K && kontrolEdildi !== true}
         onKimlik={kimlikKnopf}
-      />
+      />}
 
       {kimlikDavet && <KimlikDavet laeuft={kimlikLaeuft} onBaslat={kimlikBaslat} onSonra={() => setKimlikDavet(false)} />}
       {demoAcik && <KimlikDemo onKapat={() => setDemoAcik(false)} />}
@@ -1086,7 +1106,7 @@ export default function App() {
       )}
 
       {/* Im offenen Chat würde der runde Knopf den Senden-Knopf verdecken (UI A Stufe 4) */}
-      {!(activeTab === 'messages' && selectedChatId) && <Chatbot />}
+      {/* Sammelliste 2, Punkt 19: kein Chatbot mehr (Burak: Kontakt nur über Mesajlar) */}
 
       {showBackToTop && (
         <button

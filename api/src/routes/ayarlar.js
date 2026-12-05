@@ -10,7 +10,7 @@ const olay = require('../lib/olay');
 
 // G2: Kurumsal-Felder und hesap_tipi laufen über lib/kurumsal.js (Prüfung + Änderungsverlauf),
 // nicht mehr als freie Spalten.
-const ALLOWED = ['ad','soyad','phone','hakkinda','sehir','ilce','takma_ad','takma_ad_aktif',
+const ALLOWED = ['telefon_aranabilir','ad','soyad','phone','hakkinda','sehir','ilce','takma_ad','takma_ad_aktif',
   'bildirim_mesaj','bildirim_teklif','bildirim_ilan','bildirim_email','bildirim_sms'];
 // Nie an den Browser: Hashes, Token-Version, interne Prüfreferenzen
 const GEHEIM = ['password_hash','tc_no_hash','tc_hmac','tc_dogrulama_referans','token_version','google_id','iban'];

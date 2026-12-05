@@ -23,7 +23,9 @@ require('dotenv').config({ path: '/etc/kapbeni.env' });
 const KOD_DK = 10;       // Code gültig (Minuten)
 const OTURUM_DK = 15;    // Oturum gültig nach baslat (Minuten)
 const MAX_HATA = 5;      // fehlgeschlagene Prüfungen je Oturum
-const ROZET = { nfc: 'Kimlik çipi okundu', nfc_yuz: 'Kimlik çipi ve yüz eşleşmesi kontrol edildi' };
+// Sammelliste 2 (05.12.2026): Abzeichen nur, wenn ALLE Kontrollen bestehen (Chip + Canlılık + Yüz).
+// Text: Kimliği Doğrulanmış Satıcı. 'nfc' (nur Chip) vergibt kein Abzeichen mehr.
+const ROZET = { nfc_yuz: 'Kimliği Doğrulanmış Satıcı' };
 
 const ipSchluessel = (req) => require('../lib/olay').istemciIp(req) || 'unbekannt';
 const sinir = (dk, max, extra = {}) => rateLimit({
@@ -207,14 +209,14 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       const tc = c.mrz && c.mrz.tc;
       const tcK = tc ? { ok: true, aciklama: 'Demo: T.C. kimlik numarası okundu (hesapla karşılaştırılmadı)' }
         : { ok: false, aciklama: 'Kimlikte T.C. kimlik numarası bulunamadı' };
-      const canK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+      const canK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
         : { ok: yuz.canlilik === true, aciklama: yuz.canlilik === true ? 'Canlılık kontrolü cihazda yapıldı' : 'Canlılık kontrolü cihazda başarısız' };
-      const yuzK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+      const yuzK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
         : { ok: yuz.eslesme === true, aciklama: yuz.eslesme === true ? 'Yüz, çipteki fotoğrafla cihazda eşleşti' : 'Yüz, çipteki fotoğrafla cihazda eşleşmedi' };
       const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
-      const ok = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk;
       const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
-      const yontem = ok ? (yuzOk ? 'nfc_yuz' : 'nfc') : null;
+      const ok = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk && yuzOk;
+      const yontem = ok ? 'nfc_yuz' : null;
       const tam = [
         { ad: 'Çip verisi değişmemiş', ...kk.hash }, { ad: 'Çip imzası', ...kk.sod },
         { ad: 'Ülke kök sertifikası', ...kk.csca }, { ad: 'Klon koruması', ...kk.klon },
@@ -278,17 +280,18 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     }
 
     // Gesicht (nur Ergebnis der App, auf dem Gerät gerechnet)
-    const canK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+    const canK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
       : { ok: yuz.canlilik === true, aciklama: yuz.canlilik === true ? 'Canlılık kontrolü cihazda yapıldı' : 'Canlılık kontrolü cihazda başarısız' };
-    const yuzK = !yuz ? { ok: null, aciklama: 'Yüz kontrolü yapılmadı' }
+    const yuzK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
       : { ok: yuz.eslesme === true, aciklama: yuz.eslesme === true ? 'Yüz, çipteki fotoğrafla cihazda eşleşti' : 'Yüz, çipteki fotoğrafla cihazda eşleşmedi' };
 
     // Ergebnis: Pflicht sind DG-Hash, SOD, CSCA, T.C.; Klonschutz darf nicht fehlschlagen und muss
     // vorliegen, wenn der Chip ihn unterstützt (sonst wären kopierte Chipdaten verwendbar).
     const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
-    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk;
+    // Sammelliste 2, Punkt 6: zusätzlich Pflicht sind Canlılık und Yüz eşleşmesi
     const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
-    const yontem = dogrulandi ? (yuzOk ? 'nfc_yuz' : 'nfc') : null;
+    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk && yuzOk;
+    const yontem = dogrulandi ? 'nfc_yuz' : null;
     // Technische Begründung als `detay` (nur DB/Admin/Log), nach außen der einfache Satz (Punkt 9)
     const tam = [
       { ad: 'Çip verisi değişmemiş', ...kk.hash },
@@ -328,7 +331,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
 
     const out = { durum: dogrulandi ? 'dogrulandi' : 'hatali', rozet: dogrulandi ? ROZET[yontem] : null, kontroller };
     if (!dogrulandi) {
-      const fehl = kontroller.slice(0, 5).filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => k.ad);
+      const fehl = kontroller.filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => k.ad);
       out.hata = `Kimlik kontrolü tamamlanamadı: ${fehl.join(', ') || 'bilinmeyen hata'}`;
       // Technische Gründe nur ins Log (keine personenbezogenen Daten: nur Prüfname + Begründung)
       console.warn('[kimlik/app/dogrula] hatali', JSON.stringify({ sonuc: sonucId, uygulama,
@@ -339,6 +342,36 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     await istemci.query('ROLLBACK').catch(() => {});
     console.error('[kimlik/app/dogrula]', e.message);
     res.status(500).json({ hata: 'Kimlik kontrolü yapılamadı.' });
+  } finally {
+    istemci.release();
+  }
+});
+
+// ── POST /geri-al (angemeldet): Açık Rıza widerrufen (Sammelliste 2, Punkt 8) ─────
+// Abzeichen sofort weg, gespeicherte Prüfergebnisse gelöscht, nur der Zeitpunkt des Widerrufs
+// bleibt im Audit-Log. Die hinterlegte T.C. bleibt (Pflicht zum Inserieren, Status 'bekliyor').
+// Wiederherstellen gibt es nicht: neue vollständige Prüfung nötig.
+router.post('/geri-al', authMiddleware, async (req, res) => {
+  const uid = req.user.id;
+  const istemci = await pool.connect();
+  try {
+    await istemci.query('BEGIN');
+    const u = (await istemci.query('SELECT tc_hmac, tc_no_hash FROM users WHERE id=$1 FOR UPDATE', [uid])).rows[0];
+    if (!u) { await istemci.query('ROLLBACK'); return res.status(404).json({ hata: 'Hesap bulunamadı.' }); }
+    const tcVar = !!(u.tc_hmac || u.tc_no_hash);
+    await istemci.query(
+      `UPDATE users SET tc_dogrulama_durumu=$2, tc_dogrulandi=false, tc_dogrulama_yontemi=$3, tc_dogrulama_referans=NULL,
+              kimlik_kontrol_yontemi=NULL, kimlik_kontrol_zamani=NULL, tc_dogrulama_zamani=NULL WHERE id=$1`,
+      [uid, tcVar ? 'bekliyor' : 'yok', tcVar ? 'algoritma' : null]);
+    const sil = await istemci.query('DELETE FROM kimlik_app_sonuclari WHERE user_id=$1', [uid]);
+    await istemci.query("UPDATE kimlik_app_kodlari SET durum='iptal' WHERE user_id=$1 AND durum IN ('acik','baslatildi')", [uid]);
+    await istemci.query('COMMIT');
+    await auditLog('kimlik.app_geri_al', 'api', { userId: uid, detay: { silinen_sonuc: sil.rowCount } }).catch(() => {});
+    res.json({ tamam: true });
+  } catch (e) {
+    await istemci.query('ROLLBACK').catch(() => {});
+    console.error('[kimlik/app/geri-al]', e.message);
+    res.status(500).json({ hata: 'Onay geri alınamadı.' });
   } finally {
     istemci.release();
   }

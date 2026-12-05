@@ -20,6 +20,7 @@ import KbHero from '../components/kb/KbHero'
 import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
+import KimlikBand from '../components/kb/KimlikBand'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
 
@@ -239,6 +240,11 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             </button>
           </div>
         )}
+      </section>
+
+      {/* Sammelliste 2, Punkt 20: Kimlik-Band mit Slogan */}
+      <section className="kb-sec kb-wrap">
+        <KimlikBand />
       </section>
 
       <section className="kb-sec kb-wrap">

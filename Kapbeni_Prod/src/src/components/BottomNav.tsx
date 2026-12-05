@@ -37,7 +37,7 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
         <button type="button" className="plus" onClick={onOpenSellModal} aria-label="İlan ver">
           <i className="ti ti-plus" />
         </button>
-        {knopf('messages', 'ti-message-circle', 'Mesajlar', unreadCount > 0 ? <span className="kb-cnt">{unreadCount}</span> : null)}
+        {knopf('messages', 'ti-message-circle', 'Mesajlar', unreadCount > 0 ? <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span> : null)}
         {knopf('favorites', 'ti-heart', 'Favoriler')}
         <button type="button" className={hesapAktiv ? 'on' : ''} aria-current={hesapAktiv ? 'page' : undefined} onClick={onHesabim}>
           <i className="ti ti-user-circle" />

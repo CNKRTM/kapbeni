@@ -3,7 +3,8 @@
 // Spalten: Logo | Kurumsal | Yasal | Paketler (Links → #/paketler, Daten aus der API) | Yardım | İletişim
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ve } from '../api'
 import { SIRKET, tamAdres } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
 import { IST_APP } from '../lib/app'
@@ -29,6 +30,7 @@ const YASAL_LINKS = [
 
 const YARDIM_LINKS = [
   { label: 'Nasıl Çalışır?', href: '/#/nasil-calisir' },
+  { label: 'Kimlik Doğrulama', href: '/#/kimlik-dogrulama' },
   { label: 'Alışveriş İpuçları', href: '/#/alisveris-ipuclari' },
   { label: 'İlan Verme Kuralları', href: '/#/ilan-verme-kurallari' },
   { label: 'Yasaklı Ürünler', href: '/#/yasakli-urunler' },
@@ -36,6 +38,12 @@ const YARDIM_LINKS = [
 
 export default function Footer() {
   const [contactOpen, setContactOpen] = useState(false)
+  // Sammelliste 2, Punkt 16: Zahlungsleiste erst, wenn iyzico (aus Cankartim umgeleitet) live ist
+  const [odemeLogolar, setOdemeLogolar] = useState(false)
+  useEffect(() => {
+    if (IST_APP) return
+    ve.get<{ odeme?: { logolar?: boolean } }>('/auth/yapilandirma').then((d) => setOdemeLogolar(!!d?.odeme?.logolar)).catch(() => {})
+  }, [])
 
   const linkListe = (liste: { label: string; href: string }[]) => (
     <ul>
@@ -51,7 +59,7 @@ export default function Footer() {
       <footer className="kb-ft kb-ft-app">
         <div className="kb-wrap">
           {gruppe('Kurumsal', KURUMSAL_LINKS)}
-          {gruppe('Yasal', YASAL_LINKS)}
+          {gruppe('Yasal', [...YASAL_LINKS, { label: 'Açık Kaynak Lisansları', href: '/#/acik-kaynak-lisanslari' }])}
           {gruppe('Yardım', [...YARDIM_LINKS, { label: 'Paketler', href: '/#/paketler' }])}
           <details>
             <summary>İletişim<i className="ti ti-chevron-down" /></summary>
@@ -85,6 +93,17 @@ export default function Footer() {
                 <span className="text-xs text-kb-mute">{SIRKET.marka} bir Compendus ürünüdür</span>
                 <img src="/compendus-logo.webp" alt="Compendus" className="h-7 w-auto object-contain self-start" />
               </a>
+              {/* Sammelliste 2, Punkt 15: Store-Block unter dem Compendus-Logo (nur Website). Original-Badges ohne
+                  Link bis zur Veröffentlichung; der QR führt zu #/uygulama („Yakında“) und wird danach ersetzt. */}
+              <div className="kb-ft-store" data-testid="footer-store">
+                <div className="bdg">
+                  <span><img src="/badge/google-play-tr.png" alt="Google Play’den alın" /><b>Yakında</b></span>
+                  <span><img src="/badge/app-store-tr.svg" alt="App Store’dan indirin" /><b>Yakında</b></span>
+                </div>
+                <a href="/#/uygulama" className="qr" title="Kap Beni uygulaması (yakında)">
+                  <img src="/uygulama/qr.svg" alt="Kap Beni uygulaması QR kodu" />
+                </a>
+              </div>
             </div>
 
             <div>
@@ -148,9 +167,11 @@ export default function Footer() {
                     <span className="text-xs font-medium text-kb-ink2">ETBİS'e Kayıtlıdır.</span>
                   </a>
                 ) : (
-                  <a href="/#/kunye" className="kutu">
-                    <i className="ti ti-clock" />
-                    ETBİS kaydı yapılıyor
+                  /* Sammelliste 2, Punkt 14: Platz für das ETBİS-Siegel (QR + Logo wie bei Cankartim), bis zur
+                     eigenen Kayıt von kapbeni.com nur Platzhalter – kein fremder QR. */
+                  <a href="/#/kunye" className="kb-ft-etbis" title="ETBİS kaydı yapılıyor" data-testid="footer-etbis">
+                    <span className="qrb"><i className="ti ti-qrcode" /></span>
+                    <span><b>ETBİS</b><small>Kayıt işlemi sürüyor</small></span>
                   </a>
                 )}
               </div>
@@ -169,6 +190,14 @@ export default function Footer() {
               <a href="/#/kunye">Künye</a>
             </span>
           </div>
+          {/* Sammelliste 2, Punkt 16: Zahlungsleiste unter der Linie, nur Website und erst mit live iyzico.
+              Logos dann aus dem offiziellen iyzico-Markenpaket (public/odeme/iyzico-logo-band.svg). */}
+          {odemeLogolar && (
+            <div className="kb-ft-pay" data-testid="footer-odeme">
+              <img src="/odeme/iyzico-logo-band.svg" alt="iyzico ile öde, Visa, Mastercard, American Express, Troy" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+              <span>Paket ödemeleri iyzico altyapısıyla alınır.</span>
+            </div>
+          )}
         </div>
       </footer>
     </>

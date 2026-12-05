@@ -322,6 +322,8 @@ router.get('/:uuid', async (req, res) => {
               u.tc_dogrulama_durumu as satici_tc_durumu,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
+              -- Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat
+              CASE WHEN u.telefon_aranabilir THEN u.phone END as satici_telefon,
               (u.hesap_tipi='kurumsal' AND u.kayitli_satici) as satici_kayitli_satici,
               -- G1: Bewertungen je Rolle (nur 'yayinda', denormalisiert)
               u.satici_puan_ort, u.satici_puan_say, u.alici_puan_ort, u.alici_puan_say,

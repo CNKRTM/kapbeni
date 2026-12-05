@@ -122,7 +122,7 @@ export default function Navbar({
               </button>
               <button type="button" className={`lnk${activeTab === 'messages' ? ' on' : ''}`} onClick={() => navigate('messages')}>
                 <i className="ti ti-message-circle" />Mesajlar
-                {unreadCount > 0 && <span className="kb-cnt">{unreadCount}</span>}
+                {unreadCount > 0 && <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
               {user && (
                 <BildirimZili gorunum="masaustu" sayi={bildirimSayisi} onDegisti={onBildirimDegisti} onGit={onBildirimGit} />
@@ -180,7 +180,7 @@ export default function Navbar({
               </button>
               <button type="button" className={activeTab === 'messages' ? 'on' : ''} onClick={() => navigate('messages')}>
                 <i className="ti ti-message-circle" />Mesajlar
-                {unreadCount > 0 && <span className="kb-cnt">{unreadCount}</span>}
+                {unreadCount > 0 && <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
             </nav>
           )}

@@ -40,6 +40,9 @@ export default function KimlikMobil() {
   const kontrolZaman = useRef<string | null>(null)
   // Ergebnis des nativen Ablaufs (nur App)
   const [appSonuc, setAppSonuc] = useState<KimlikSonuc | null>(null)
+  // Widerruf der Açık Rıza (Sammelliste 2, Punkt 8)
+  const [geriAlSor, setGeriAlSor] = useState(false)
+  const [geriAlindi, setGeriAlindi] = useState(false)
 
   const yukle = useCallback(async () => {
     try {
@@ -99,6 +102,20 @@ export default function KimlikMobil() {
     }
   }
 
+  const geriAl = async () => {
+    setHata(null); setLaeuft(true)
+    try {
+      await ve.post('/kimlik/app/geri-al')
+      setGeriAlSor(false); setGeriAlindi(true); setAppSonuc(null); setKod(null)
+      kontrolZaman.current = ''
+      await refreshUser().catch(() => {})
+      window.dispatchEvent(new Event('kb-kimlik-degisti'))
+      await yukle()
+    } catch (e: any) {
+      setHata(e?.message || 'Onay geri alınamadı. Lütfen tekrar deneyin.')
+    } finally { setLaeuft(false) }
+  }
+
   const kk = durum?.kimlik_kontrol
   // letzter Versuch nach dem aktuellen Code (nur dann anzeigen, sonst alte Ergebnisse)
   const deneme = durum?.son_deneme && kod && new Date(durum.son_deneme.zaman).getTime() >= kod.zaman - 1000 ? durum.son_deneme : null
@@ -113,7 +130,7 @@ export default function KimlikMobil() {
           <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : IST_APP ? 'Kimlik kartının çipi bu telefonla okunur' : 'Kimlik kartının çipi Kap Beni uygulamasıyla okunur'}</small>
         </div>
         {kk
-          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Kontrol edildi</span>
+          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Doğrulandı</span>
           : IST_APP
           ? <button className="kb-btn kb-btn-red kb-btn-sm" onClick={appDogrula} disabled={laeuft}>{laeuft ? 'Başlatılıyor…' : 'Kimliğimi doğrula'}</button>
           : !offen && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={olustur} disabled={laeuft}>{laeuft ? 'Oluşturuluyor…' : 'Kod oluştur'}</button>}
@@ -134,9 +151,9 @@ export default function KimlikMobil() {
 
       {deneme && deneme.durum === 'hatali' && (
         <div style={{ marginTop: 10 }} role="status">
-          <div className="kb-hs-hata">Kimlik kontrolü tamamlanamadı. Ayrıntılar:</div>
+          <div className="kb-hs-hata">Onaylanmadı. Olmayan kontroller:</div>
           <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
-            {deneme.kontroller.map((k) => (
+            {deneme.kontroller.filter((k) => k.ok === false).map((k) => (
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
                 <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
                   style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
@@ -148,13 +165,13 @@ export default function KimlikMobil() {
         </div>
       )}
       {deneme && deneme.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {deneme.rozet}. T.C. kimlik durumunuz güncellendi.</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> „{deneme.rozet}“ işaretin profilinde ve ilanlarında görünüyor.</p>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'hatali' && (
         <div style={{ marginTop: 10 }} role="status">
-          <div className="kb-hs-hata">Kimlik kontrolü tamamlanamadı.</div>
+          <div className="kb-hs-hata">Onaylanmadı. Olmayan kontroller:</div>
           <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
-            {(appSonuc.kontroller || []).filter((k) => k.ok !== null || k.aciklama).map((k) => (
+            {(appSonuc.kontroller || []).filter((k) => k.ok === false).map((k) => (
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
                 <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
                   style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
@@ -166,16 +183,32 @@ export default function KimlikMobil() {
         </div>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {appSonuc.rozet}. T.C. kimlik durumunuz güncellendi.</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> „{appSonuc.rozet}“ işaretin profilinde ve ilanlarında görünüyor.</p>
       )}
-      {kk && !offen && (
-        <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6 }} onClick={IST_APP ? appDogrula : olustur} disabled={laeuft}>Yeniden kontrol et</button>
+      {kk && !offen && !geriAlSor && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={IST_APP ? appDogrula : olustur} disabled={laeuft}>Yeniden kontrol et</button>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(true)} disabled={laeuft} data-testid="kimlik-geri-al">Onayımı geri al</button>
+        </div>
+      )}
+      {kk && geriAlSor && (
+        <div className="kb-geri-al" role="alertdialog" aria-label="Onayı geri al">
+          <b>Onayını geri almak istiyor musun?</b>
+          <p>Onayını geri alırsan „Kimliği Doğrulanmış Satıcı“ işaretin kaldırılır ve kontrol sonucun silinir. Tekrar istersen kimlik doğrulamayı baştan yapman gerekir.</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={geriAl} disabled={laeuft}>{laeuft ? 'Geri alınıyor…' : 'Evet, geri al'}</button>
+            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(false)} disabled={laeuft}>Vazgeç</button>
+          </div>
+        </div>
+      )}
+      {geriAlindi && !kk && (
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-info-circle" /> Onayın geri alındı, işaret kaldırıldı. İstediğin zaman kimliğini yeniden doğrulayabilirsin.</p>
       )}
       {hata && <div className="kb-hs-hata" role="alert" style={{ marginTop: 8 }}>{hata}</div>}
 
       <p className="kb-hs-not" style={{ marginTop: 10 }}>
         Uygulama kimlik kartınızın çipini telefonda okur; yüz karşılaştırması da telefonda yapılır ve fotoğraflar telefondan çıkmaz.
-        Kap Beni yalnızca sonucu, tarihi ve yöntemi saklar.
+        Kap Beni yalnızca sonucu, tarihi ve yöntemi saklar. Onayını istediğin zaman buradan geri alabilirsin.
       </p>
     </div>
   )

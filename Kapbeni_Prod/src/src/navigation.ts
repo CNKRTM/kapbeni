@@ -29,7 +29,8 @@ export interface NavState {
 // Seit Arbeitspaket D: 15 Rechtstexte (HUKUK_SLUGS) + Hakkımızda/Nasıl Çalışır,
 // dazu Alias-Adressen (werden in App.tsx per location.replace umgeleitet).
 // Eine Abschnittsangabe (#/kvkk?b=<id>) gehört zur selben Seite.
-export const LEGAL_SLUGS = [...HUKUK_SLUGS, 'hakkimizda', 'nasil-calisir']
+// Sammelliste 2: Kimlik-Vertrauensseite, App-Seite (Ziel des QR-Codes) und Açık kaynak lisansları
+export const LEGAL_SLUGS = [...HUKUK_SLUGS, 'hakkimizda', 'nasil-calisir', 'kimlik-dogrulama', 'uygulama', 'acik-kaynak-lisanslari']
 
 /** Slug der Rechtsseite (auch Alias) oder null, wenn der Hash keine ist. */
 export function legalSlug(hash: string): string | null {

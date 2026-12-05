@@ -42,4 +42,18 @@ router.delete('/:id', authMiddleware, idGecerli, async (req, res) => {
   await query('DELETE FROM bildirimler WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
   res.json({ ok: true });
 });
+// Sammelliste 2, Punkt 19: FCM-Token der App (ein Token gehört immer genau einem Konto)
+router.post('/push-cihaz', authMiddleware, async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  const platform = ['android', 'ios'].includes(req.body?.platform) ? req.body.platform : 'android';
+  if (token.length < 20 || token.length > 4096) return res.status(400).json({ hata: 'Geçersiz cihaz anahtarı.' });
+  await query(`INSERT INTO push_cihazlari(user_id, token, platform) VALUES($1,$2,$3)
+    ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, son_gorulme=now()`, [req.user.id, token, platform]);
+  res.json({ ok: true });
+});
+router.delete('/push-cihaz', authMiddleware, async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  if (token) await query('DELETE FROM push_cihazlari WHERE token=$1 AND user_id=$2', [token, req.user.id]);
+  res.json({ ok: true });
+});
 module.exports = router;

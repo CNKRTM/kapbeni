@@ -28,6 +28,9 @@ ist die Unsplash-CDN-Adresse der Id; der Fotograf steht auf der zugehörigen Uns
 | hero/kat/ofis-kirtasiye.webp | Ofis & Kırtasiye | 1524758631624-e2822e304c36 | https://images.unsplash.com/photo-1524758631624-e2822e304c36 | nicht erfasst |
 | hero/kat/spor-outdoor.webp | Spor & Outdoor | 1576435728678-68d0fbf94e91 | https://images.unsplash.com/photo-1576435728678-68d0fbf94e91 | nicht erfasst |
 | hero/kat/diger-araclar.webp | Diğer Araçlar | 1527786356703-4b100091cd2c | https://images.unsplash.com/photo-1527786356703-4b100091cd2c | nicht erfasst |
+| hero/kat/motosiklet.webp | Motosiklet | 1558981403-c5f9899a28bc | https://images.unsplash.com/photo-1558981403-c5f9899a28bc | nicht erfasst (Unsplash License, 05.12.2026 über die Unsplash-Suche mit Filter „kostenlos“) |
+| hero/kat/kisisel-bakim-kozmetik.webp | Kişisel Bakım & Kozmetik | 1612817288484-6f916006741a | https://images.unsplash.com/photo-1612817288484-6f916006741a | nicht erfasst (Unsplash License, 05.12.2026 über die Unsplash-Suche mit Filter „kostenlos“) |
+| hero/kat/pet-shop.webp | Pet Shop | 1546377791-2e01b4449bf0 | https://images.unsplash.com/photo-1546377791-2e01b4449bf0 | nicht erfasst (Unsplash License, 05.12.2026 über die Unsplash-Suche mit Filter „kostenlos“) |
 | hero/kat/yapi-market-bahce.webp | Yapı Market & Bahçe | 1558618666-fcd25c85cd64 | https://images.unsplash.com/photo-1558618666-fcd25c85cd64 | nicht erfasst |
 | hero/kat/antika.webp | Antika | 1558060370-d644479cb6f7 | https://images.unsplash.com/photo-1558060370-d644479cb6f7 | nicht erfasst |
 | hero/kat/fabrika-satisi.webp | Fabrika Satışı | 1490481651871-ab68de25d43d | https://images.unsplash.com/photo-1490481651871-ab68de25d43d | nicht erfasst |

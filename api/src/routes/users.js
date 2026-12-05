@@ -32,7 +32,7 @@ router.get('/me', authMiddleware, async (req,res)=>{
 const { telefonNormalize, TELEFON_HATA } = require('../lib/dogrula');
 router.put('/profil', authMiddleware, async (req,res)=>{
   try{
-    const {ad,soyad,hakkinda,phone,sehir,ilce,takma_ad,takma_ad_aktif}=req.body;
+    const {ad,soyad,hakkinda,phone,sehir,ilce,takma_ad,takma_ad_aktif,telefon_aranabilir}=req.body;
     let np=null;
     if(phone!=null && String(phone).trim()!==''){
       np=telefonNormalize(phone);
@@ -43,10 +43,12 @@ router.put('/profil', authMiddleware, async (req,res)=>{
     await query(`UPDATE users SET ad=COALESCE($1,ad), soyad=COALESCE($2,soyad), hakkinda=COALESCE($3,hakkinda),
        phone=COALESCE($4,phone), sehir=COALESCE($5,sehir), ilce=COALESCE($6,ilce),
        takma_ad=COALESCE($7,takma_ad), takma_ad_aktif=COALESCE($8,takma_ad_aktif),
-       phone_verified = CASE WHEN $9 THEN false ELSE phone_verified END
+       phone_verified = CASE WHEN $9 THEN false ELSE phone_verified END,
+       telefon_aranabilir=COALESCE($11,telefon_aranabilir)
        WHERE id=$10`,
        [ad, soyad, hakkinda, np, sehir, ilce, takma_ad,
-        (typeof takma_ad_aktif==='boolean'?takma_ad_aktif:null), phoneChanged, req.user.id]);
+        (typeof takma_ad_aktif==='boolean'?takma_ad_aktif:null), phoneChanged, req.user.id,
+        (typeof telefon_aranabilir==='boolean'?telefon_aranabilir:null)]);
     res.json({ok:true, phone: np||cur?.phone, phone_verified_reset: phoneChanged});
   }catch(e){
     if(String(e.message).includes('users_phone_key')) return res.status(409).json({hata:'Bu telefon numarası zaten kullanılıyor'});

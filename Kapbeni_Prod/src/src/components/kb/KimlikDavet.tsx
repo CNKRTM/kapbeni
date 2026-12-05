@@ -9,9 +9,12 @@ export default function KimlikDavet({ onBaslat, onSonra, laeuft }: { onBaslat: (
       <div className="kb-sheet relative z-10 w-full bg-white rounded-t-[20px] p-5 text-center" data-testid="kimlik-davet">
         <div className="kb-davet-ic"><i className="ti ti-id" /></div>
         <h2 className="text-lg font-extrabold mt-2">Kimliğini doğrula</h2>
+        <p className="text-sm font-bold text-[var(--red)] mt-1">Kimin sattığını bil, öyle kap.</p>
         <p className="text-sm text-[var(--ink2)] mt-1">
-          İlan vermek için tek kontrol kimliğindir. Kimlik kartını telefonun arkasına tut, yüzünü göster: birkaç dakika sürer.
+          “Kimliği Doğrulanmış Satıcı” rozetin profilinde ve ilanlarında görünsün, alıcılar kiminle yazıştığını bilsin.
+          Kimlik kartını telefonun arkasına tut, yüzünü göster: birkaç dakika sürer.
         </p>
+        <p className="text-[11px] text-[var(--mute)] mt-2">Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir. <a href="#/kimlik-dogrulama" className="underline" onClick={onSonra}>Nasıl çalışır?</a></p>
         <button type="button" className="kb-btn kb-btn-red w-full mt-4" onClick={onBaslat} disabled={laeuft}>
           {laeuft ? 'Başlatılıyor…' : 'Şimdi doğrula'}
         </button>

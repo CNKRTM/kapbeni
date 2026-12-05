@@ -63,6 +63,7 @@ const DEFAULT_PROFILE = {
   ticari_adres: '', yetkili_kisi: '', sektor: '', takma_ad: '',
   isletme_turu: 'sirket', ticaret_sicil_no: '', oda_adi: '', isletme_telefon: '', isletme_eposta: '', kep_adresi: '',
   takma_ad_aktif: false,
+  telefon_aranabilir: false,
 }
 
 const DEFAULT_NOTIFS = {
@@ -127,6 +128,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       ad: u.ad || '',
       soyad: u.soyad || '',
       phone: u.phone || '',
+      telefon_aranabilir: u.telefon_aranabilir === true,
       hakkinda: u.hakkinda || '',
       sehir: u.sehir || '',
       ilce: u.ilce || '',
@@ -207,6 +209,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         ad: profile.ad.trim(),
         soyad: profile.soyad.trim(),
         phone: telefonNormalize(profile.phone) || '',
+        telefon_aranabilir: profile.telefon_aranabilir,
         hakkinda: profile.hakkinda.trim(),
         sehir: profile.sehir,
         ilce: profile.ilce,
@@ -382,6 +385,16 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 : <p className="text-[11px] text-gray-400 mt-1">0532…, 532… veya +90 532… yazabilirsiniz; her durumda <strong>+90 5XX XXX XX XX</strong> olarak kaydedilir.</p>
               }
             </div>
+
+            {/* Sammelliste 2, Punkt 10: Verkäufer entscheidet, ob seine Nummer in Inseraten steht */}
+            <label className="flex items-start gap-2.5 cursor-pointer -mt-1" data-testid="telefon-aranabilir">
+              <input type="checkbox" className="mt-1 w-4 h-4 accent-[#E53935]" checked={!!profile.telefon_aranabilir}
+                onChange={(e) => patchProfile({ telefon_aranabilir: e.target.checked })} />
+              <span className="text-sm">
+                <b>Telefonla aranmak istiyorum</b>
+                <span className="block text-[12px] text-gray-500 mt-0.5">İşaretlersen numaran ilanlarında görünür ve alıcılar seni tek dokunuşla arayabilir. İşaretlemezsen numaran kimseye gösterilmez.</span>
+              </span>
+            </label>
 
             {/* Hakkında */}
             <div>

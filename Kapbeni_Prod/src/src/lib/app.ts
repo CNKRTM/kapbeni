@@ -89,6 +89,29 @@ function adressenUmlenken() {
     }
     return setAttr.call(this, name, value)
   }
+  // Sammelliste 2, Punkt 11/12: React setzt src bei <img> teils über die Eigenschaft (img.src = …),
+  // nicht über setAttribute. Dann blieb die große Vorschau und der Banner leer (Abruf an https://localhost).
+  // Deshalb auch die Eigenschafts-Setter von img/video/source umlenken.
+  const eigenschaft = (proto: object, feld: string) => {
+    const d = Object.getOwnPropertyDescriptor(proto, feld)
+    if (!d?.set || !d.get) return
+    Object.defineProperty(proto, feld, {
+      configurable: true, enumerable: d.enumerable, get: d.get,
+      set(v: unknown) {
+        if (typeof v === 'string') {
+          if (feld === 'srcset') v = v.includes('/uploads/') ? v.replace(/(^|,\s*)\/uploads\//g, `$1${API_KOK}/uploads/`) : v
+          else if ((v as string).startsWith('/uploads/')) v = API_KOK + v
+        }
+        d.set!.call(this, v)
+      },
+    })
+  }
+  eigenschaft(HTMLImageElement.prototype, 'src')
+  eigenschaft(HTMLImageElement.prototype, 'srcset')
+  eigenschaft(HTMLMediaElement.prototype, 'src')
+  eigenschaft(HTMLVideoElement.prototype, 'poster')
+  eigenschaft(HTMLSourceElement.prototype, 'src')
+  eigenschaft(HTMLSourceElement.prototype, 'srcset')
 }
 
 /** Links in der App: interne Hash-Adressen in der App öffnen (auch target=_blank, z. B. Rechtstexte),

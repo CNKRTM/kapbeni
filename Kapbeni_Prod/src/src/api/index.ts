@@ -363,7 +363,7 @@ export const ilanZuListing = (d: any): Listing => {
   image: d.ana_foto || d.foto_url || (d.fotograflar && d.fotograflar[0]?.url) || '',
   description: d.aciklama || '',
   sellerName: [d.ad, d.soyad].filter(Boolean).join(' ') || 'Satıcı',
-  sellerPhone: d.phone || '',
+  sellerPhone: d.satici_telefon || '', // Sammelliste 2: nur wenn der Verkäufer es freigibt
   isFavorite: false,
   condition: DURUM_ETIKET[d.durum] || '',
   durumKod: d.durum || '',
@@ -410,4 +410,9 @@ export const kayitliAramaApi = {
     ve.post<any>('/kayitli-aramalar', data),
   delete: (id: string | number) => ve.del(`/kayitli-aramalar/${id}`),
   toggleBildirim: (id: string | number) => ve.put<any>(`/kayitli-aramalar/${id}/bildirim`, {}),
+}
+
+/** Sammelliste 2, Punkt 9: CSS-Klasse des Zustandsabzeichens (jede Stufe eigene Farbe, siehe kb.css .kb-badge.*) */
+export function durumSinifi(kod?: string | null): string {
+  return ({ sifir: ' new', yeni_gibi: ' yg', az_kullanilmis: ' azk', kullanilmis: ' kul', ikinci_el: ' kul' } as Record<string, string>)[kod || ''] || ''
 }
