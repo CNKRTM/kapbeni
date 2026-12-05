@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.70.1 — 2026-12-05
+
+Footer: ETBİS-Siegel wie cankartim (kapbeni.com eingetragen), Store-Badges gleich groß, KEP-Adresse
+
+- docs: Chronik v1.70.0 (Sammelliste 2)
+
 ## 1.70.0 — 2026-12-05
 
 Sammelliste 2: Kimlik nur mit allen Kontrollen + Widerruf, Telefon-Freigabe mit Anruf, Footer Store/ETBİS/Zahlungsleiste (Web), Bottom-Nav nur App, kein Chatbot, 9+, Anmelde-Reiter, Zustandsfarben, Kimlik-Seite und Band, Uygulama- und Lizenzseite, Push-Gerüst (FCM), Bilder in der App

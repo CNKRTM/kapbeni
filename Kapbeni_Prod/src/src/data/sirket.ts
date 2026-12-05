@@ -23,7 +23,7 @@ export const SIRKET = {
   eposta: 'info@compendus.com',
   destekEposta: 'destek@kapbeni.com',
   web: 'https://compendus.com',
-  kep: '',
+  kep: 'compendusbilisimteknolojileri@hs01.kep.tr',
   vkn: '',
   vergiDairesi: '',
   mersis: '',
@@ -36,8 +36,9 @@ export const SIRKET = {
   // QR/Link einer anderen Seite (z. B. cankartim.com) darf hier NICHT stehen.
   // Eigene ETBIS-Kayit von kapbeni.com (siteId/Kayit-Nr.). Leer = Platzhalter
   // "ETBİS kaydı yapılıyor" in Footer und Kuenye, ohne Logo-Link und ohne QR.
-  etbisKayitNo: '',
-  etbisDogrulamaUrl: 'https://www.eticaret.gov.tr/sitedogrulama',
+  // Seit 06.12.2026 eingetragen (ETBİS Site Sorgulama: kapbeni.com, Compendus). Wert = ETBİS-siteId.
+  etbisKayitNo: '13362607-0f8b-4a8e-80c6-c751b30c0332',
+  etbisDogrulamaUrl: 'https://etbis.ticaret.gov.tr/tr/SiteSorgulamaSonuc?siteId=13362607-0f8b-4a8e-80c6-c751b30c0332',
 } as const
 
 export const tamAdres = () =>

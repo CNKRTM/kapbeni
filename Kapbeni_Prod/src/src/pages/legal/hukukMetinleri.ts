@@ -96,7 +96,7 @@ function tokenWert(t: string): string {
   if (t === 'web') return `<a href="${kacir(SIRKET.web)}" target="_blank" rel="noopener noreferrer">${kacir(SIRKET.web)}</a>`
   if (t === 'etbis') {
     return SIRKET.etbisKayitNo
-      ? kacir(SIRKET.etbisKayitNo)
+      ? `ETBİS'e kayıtlıdır (<a href="${kacir(SIRKET.etbisDogrulamaUrl)}" target="_blank" rel="noopener noreferrer">kayıt bilgisi</a>).`
       : 'ETBİS kaydı yapılmaktadır; kayıt tamamlandığında kayıt bilgileri bu sayfada yayımlanacaktır.'
   }
   if (!(t in roh)) return EKLENECEK

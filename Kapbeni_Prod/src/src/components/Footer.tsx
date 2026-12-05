@@ -158,14 +158,15 @@ export default function Footer() {
                   <p><a href={SIRKET.telefonHref} className="hover:text-kb-red">{SIRKET.telefon}</a></p>
                 </address>
               )}
-              {/* ETBİS: Logo/Link erst mit eigener Kayit von kapbeni.com (SIRKET.etbisKayitNo).
-                  Bis dahin neutraler Platzhalter, kein fremder QR (Auftragssammlung E). */}
+              {/* ETBİS-Siegel 1:1 wie auf cankartim.com: Logo, QR (zeigt auf die ETBİS-Seite von kapbeni.com),
+                  roter Text. Eingetragen 06.12.2026. Ohne eigene Kayıt bliebe der Platzhalter. */}
               <div className="mt-3">
                 {SIRKET.etbisKayitNo ? (
-                  <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" title="ETBİS - Elektronik Ticaret Bilgi Sistemi" className="inline-flex flex-col items-center gap-1.5">
-                    <img src="/etbis-logo.png" alt="ETBİS Kayıtlı" className="h-14 w-auto object-contain" />
-                    <span className="text-xs font-medium text-kb-ink2">ETBİS'e Kayıtlıdır.</span>
-                  </a>
+                  <div className="kb-ft-etbis2" data-etbis="true" data-testid="footer-etbis">
+                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer"><img src="/etbis/logo-etbis.webp" alt="ETBİS'e Kayıtlıdır" width={132} /></a>
+                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" aria-label="ETBİS QR" title="ETBİS"><img src="/etbis/etbis-qr.png" alt="ETBİS QR" width={140} height={140} loading="lazy" className="qr" /></a>
+                    <p>ETBİS'e Kayıtlıdır.</p>
+                  </div>
                 ) : (
                   /* Sammelliste 2, Punkt 14: Platz für das ETBİS-Siegel (QR + Logo wie bei Cankartim), bis zur
                      eigenen Kayıt von kapbeni.com nur Platzhalter – kein fremder QR. */
