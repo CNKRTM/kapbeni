@@ -56,8 +56,16 @@ router.get('/yapilandirma', async (req, res) => {
   // Sammelliste 2: Push (Punkt 19) und Zahlungslogos im Footer (Punkt 16) erst sichtbar, wenn live
   let push = { aktif: false }, odeme = { logolar: false };
   try { push = { aktif: !!(await require('../lib/push').aktifMi()) }; } catch {}
-  try { const iy = await entegrasyon.ayar('iyzico'); odeme = { logolar: iy.mod === 'live' && entegrasyon.ORTAM === 'prod' }; } catch {}
-  res.json({ turnstile, google, apple, push, odeme });
+  // Zahlungsleiste und Social-Links pflegt der Admin unter „Sosyal Medya & Ödeme“ (site_ayarlari, 06.12.2026)
+  const sosyal = {};
+  try {
+    const { rows } = await query("SELECT anahtar, deger FROM site_ayarlari");
+    for (const r of rows) {
+      if (r.anahtar.startsWith('sosyal_') && /^https:\/\//.test(r.deger)) sosyal[r.anahtar.slice(7)] = r.deger;
+      if (r.anahtar === 'odeme_logolari') odeme = { logolar: r.deger === '1' };
+    }
+  } catch {}
+  res.json({ turnstile, google, apple, push, odeme, sosyal });
 });
 
 const token = (user) => jwt.sign(

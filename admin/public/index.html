@@ -761,6 +761,8 @@ const SIDEBAR=[
     {id:'entegrasyonlar',icon:'🔌',label:'Entegrasyonlar',modul:'ayarlar'},
     {id:'medya',icon:'🎞️',label:'Medya Motoru',modul:'ayarlar'},
     {id:'waayar',icon:'📱',label:'WhatsApp Ayarları',modul:'ayarlar'},
+    {id:'sosyal',icon:'🔗',label:'Sosyal Medya & Ödeme',modul:'ayarlar',yeni:'2026-12-06',
+      aciklama:'Website-Fußzeile: Social-Media-Links und iyzico/Banka-Logoleiste.'},
     {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları',modul:'ayarlar'},
     {id:'yedekleme',icon:'💾',label:'Yedekleme',modul:'yedekleme',
       aciklama:'Gece yedeği (veritabanı + yüklemeler + harici kopya), yedek geçmişi ve geri yükleme testi.'},
@@ -902,7 +904,7 @@ const PAGE_TITLES={
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',
   vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
-  waayar:'WhatsApp Ayarları',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
+  waayar:'WhatsApp Ayarları',sosyal:'Sosyal Medya & Ödeme',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
   personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme'
 };
 // Seiten ohne eigenen Sidebar-Eintrag → Modul für die Rechteprüfung
@@ -968,7 +970,7 @@ function routeAnwenden(){
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,
     vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
-    waayar:vWaAyar,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
+    waayar:vWaAyar,sosyal:vSosyal,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
     personel:vPersonel,roller:vRoller,log:vLog
   };
   (views[r]||vDashboard)();
@@ -2625,6 +2627,44 @@ async function ozSirala(tid,id,yon){
   const ids=[...document.querySelectorAll(`[data-tanim="${tid}"] .ozb-row`)].map(x=>+x.dataset.id);
   const i=ids.indexOf(id), j=i+yon; if(j<0||j>=ids.length) return; [ids[i],ids[j]]=[ids[j],ids[i]];
   await apiOk('/ozellik/'+tid+'/sirala',{method:'POST',body:JSON.stringify({ids})}); vOzellikler();
+}
+
+// ═══════════════════════════════════════════════
+// SOSYAL MEDYA & ÖDEME – Fußzeile der Website (06.12.2026)
+// Leere Felder = Symbol erscheint ohne Link (grau). Nur https://-Adressen.
+// ═══════════════════════════════════════════════
+const SOSYAL_ALAN=[['sosyal_instagram','Instagram','https://www.instagram.com/kapbeni'],['sosyal_tiktok','TikTok','https://www.tiktok.com/@kapbeni'],
+  ['sosyal_facebook','Facebook','https://www.facebook.com/kapbeni'],['sosyal_youtube','YouTube','https://www.youtube.com/@kapbeni'],
+  ['sosyal_x','X (Twitter)','https://x.com/kapbeni'],['sosyal_nsosyal','NSosyal','https://nsosyal.com/kapbeni']];
+let _sa={};
+async function vSosyal(){
+  Vloading();
+  const r=await api('/site-ayarlari').catch(()=>null);
+  _sa=(r&&!r.hata)?r:{};
+  const kilit=_sa.duzenleyebilir===false?'disabled':'';
+  V(`<div style="max-width:620px">
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">Sosyal medya bağlantıları</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 16px">Website fußzeile, unter den Store-Badges. Boş alan: simge bağlantısız (gri) görünür.</p>
+      <div style="display:flex;flex-direction:column;gap:12px">
+      ${SOSYAL_ALAN.map(([k,ad,ph])=>`<div><label>${ad}</label><input id="sa-${k}" value="${escH(_sa[k]||'')}" placeholder="${ph}" ${kilit}/></div>`).join('')}
+      </div>
+    </div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+        <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">Ödeme logoları</p>
+        <p style="font-size:13px;color:#94a3b8;margin-top:2px">iyzico, SSL, Visa, Mastercard, Troy ve banka logoları fußzeilede.</p></div>
+        <label class="toggle"><input type="checkbox" id="sa-odeme" ${_sa.odeme_logolari==='1'?'checked':''} ${kilit}><span class="slider"></span></label>
+      </div>
+    </div></div>
+    <button class="btn btn-primary" onclick="sosyalKaydet()" style="width:100%;justify-content:center;padding:13px" ${kilit}>💾 Kaydet</button>
+  </div>`);
+}
+async function sosyalKaydet(){
+  const b={}; for(const [k] of SOSYAL_ALAN) b[k]=el('sa-'+k).value.trim();
+  b.odeme_logolari=el('sa-odeme').checked?'1':'0';
+  const r=await api('/site-ayarlari',{method:'PATCH',body:JSON.stringify(b)}).catch(e=>({hata:e.message}));
+  if(r&&r.ok){ showToast('Kaydedildi ✓'); vSosyal(); } else showToast((r&&r.hata)||'Kaydedilemedi');
 }
 
 // ═══════════════════════════════════════════════

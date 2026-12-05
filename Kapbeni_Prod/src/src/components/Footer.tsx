@@ -36,13 +36,31 @@ const YARDIM_LINKS = [
   { label: 'Yasaklı Ürünler', href: '/#/yasakli-urunler' },
 ]
 
+
+// Social-Media-Symbole (Reihenfolge wie cankartim.com). NSosyal hat kein Tabler-Symbol: eigenes „N“.
+const SOSYAL: [string, string, JSX.Element][] = [
+  ['instagram', 'Instagram', <i className="ti ti-brand-instagram" />],
+  ['tiktok', 'TikTok', <i className="ti ti-brand-tiktok" />],
+  ['facebook', 'Facebook', <i className="ti ti-brand-facebook" />],
+  ['youtube', 'YouTube', <i className="ti ti-brand-youtube" />],
+  ['x', 'X', <i className="ti ti-brand-x" />],
+  ['nsosyal', 'NSosyal', <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M4 3h4.2l7.3 11.2V3H20v18h-4.2L8.5 9.8V21H4z" /></svg>],
+]
+const BANKALAR: [string, string][] = [
+  ['Akbank', 'Akbank'], ['Albaraka', 'Albaraka Türk'], ['DenizBank', 'DenizBank'], ['Garanti', 'Garanti BBVA'],
+  ['Halkbank', 'Halkbank'], ['IsBankasi', 'İş Bankası'], ['Kuveyt', 'Kuveyt Türk'], ['Qnb', 'QNB Finansbank'],
+  ['TEB', 'TEB'], ['Vakifbank', 'VakıfBank'], ['Yapi', 'Yapı Kredi'], ['Ziraat', 'Ziraat Bankası'],
+]
+
 export default function Footer() {
   const [contactOpen, setContactOpen] = useState(false)
   // Sammelliste 2, Punkt 16: Zahlungsleiste erst, wenn iyzico (aus Cankartim umgeleitet) live ist
   const [odemeLogolar, setOdemeLogolar] = useState(false)
+  const [sosyal, setSosyal] = useState<Record<string, string>>({})
   useEffect(() => {
     if (IST_APP) return
-    ve.get<{ odeme?: { logolar?: boolean } }>('/auth/yapilandirma').then((d) => setOdemeLogolar(!!d?.odeme?.logolar)).catch(() => {})
+    ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string> }>('/auth/yapilandirma')
+      .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}) }).catch(() => {})
   }, [])
 
   const linkListe = (liste: { label: string; href: string }[]) => (
@@ -103,6 +121,13 @@ export default function Footer() {
                 <a href="/#/uygulama" className="qr" title="Kap Beni uygulaması (yakında)">
                   <img src="/uygulama/qr.svg" alt="Kap Beni uygulaması QR kodu" />
                 </a>
+              </div>
+              {/* Social-Media-Symbole wie cankartim.com; Links pflegt der Admin (Sosyal Medya & Ödeme).
+                  Ohne Link bleibt das Symbol grau und nicht klickbar. */}
+              <div className="kb-ft-sosyal" data-testid="footer-sosyal">
+                {SOSYAL.map(([k, ad, ikon]) => sosyal[k]
+                  ? <a key={k} href={sosyal[k]} target="_blank" rel="noopener noreferrer" aria-label={ad} title={ad}>{ikon}</a>
+                  : <span key={k} aria-label={`${ad} (yakında)`} title={`${ad} (yakında)`}>{ikon}</span>)}
               </div>
             </div>
 
@@ -179,6 +204,23 @@ export default function Footer() {
             </div>
           </div>
 
+          {/* Zahlungsleiste 1:1 nach cankartim.com (06.12.2026), Schalter im Admin. Logos von cankartim übernommen.
+              Text bewusst ohne „güvence“ (Kap Beni ist nicht am Verkauf beteiligt, nur Paketzahlungen laufen über iyzico). */}
+          {odemeLogolar && (
+            <div className="kb-ft-pay" data-testid="footer-odeme">
+              <div className="logos">
+                <img src="/odeme/iyzico-logo.webp" alt="iyzico" style={{ height: 48 }} />
+                <img src="/odeme/ssl.webp" alt="SSL" width={120} height={48} loading="lazy" />
+                <img src="/odeme/visa.webp" alt="Visa" width={75} height={48} loading="lazy" />
+                <img src="/odeme/mastercard.webp" alt="Mastercard" width={75} height={48} loading="lazy" />
+                <img src="/odeme/troy.webp" alt="Troy" width={75} height={48} loading="lazy" />
+              </div>
+              <p><i className="ti ti-shield" /> Paket ödemeleri iyzico altyapısıyla alınır.</p>
+              <div className="banks">
+                {BANKALAR.map(([d, ad]) => <img key={d} src={`/odeme/${d}.webp`} alt={ad} title={ad} loading="lazy" />)}
+              </div>
+            </div>
+          )}
           <div className="bot">
             {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
             <span>
@@ -191,14 +233,6 @@ export default function Footer() {
               <a href="/#/kunye">Künye</a>
             </span>
           </div>
-          {/* Sammelliste 2, Punkt 16: Zahlungsleiste unter der Linie, nur Website und erst mit live iyzico.
-              Logos dann aus dem offiziellen iyzico-Markenpaket (public/odeme/iyzico-logo-band.svg). */}
-          {odemeLogolar && (
-            <div className="kb-ft-pay" data-testid="footer-odeme">
-              <img src="/odeme/iyzico-logo-band.svg" alt="iyzico ile öde, Visa, Mastercard, American Express, Troy" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-              <span>Paket ödemeleri iyzico altyapısıyla alınır.</span>
-            </div>
-          )}
         </div>
       </footer>
     </>

@@ -706,6 +706,33 @@ app.patch('/admin/api/whatsapp-ayar', adminAuth, async (req, res) => {
   } catch (e) { hataYanit(res, e); }
 });
 
+// ── SOSYAL MEDYA & ÖDEME (Footer der Website, 06.12.2026) ─────────────────
+const SITE_ANAHTAR = ['sosyal_instagram','sosyal_tiktok','sosyal_facebook','sosyal_youtube','sosyal_x','sosyal_nsosyal','odeme_logolari'];
+app.get('/admin/api/site-ayarlari', adminAuth, async (req, res) => {
+  try {
+    const { rows } = await db.query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [SITE_ANAHTAR]);
+    const o = {}; for (const k of SITE_ANAHTAR) o[k] = ''; for (const r of rows) o[r.anahtar] = r.deger;
+    res.json({ ...o, duzenleyebilir: Y.darf(req, 'ayarlar', 'duzenle') });
+  } catch (e) { hataYanit(res, e); }
+});
+app.patch('/admin/api/site-ayarlari', adminAuth, async (req, res) => {
+  try {
+    if (!Y.darf(req, 'ayarlar', 'duzenle')) return res.status(403).json({ hata: 'Bu ayarı değiştirme yetkiniz yok.' });
+    const yeni = {};
+    for (const k of SITE_ANAHTAR) {
+      if (!(k in (req.body || {}))) continue;
+      let v = String(req.body[k] ?? '').trim().slice(0, 300);
+      if (k === 'odeme_logolari') v = (v === '1' || v === 'true') ? '1' : '0';
+      else if (v && !/^https:\/\/[^\s<>"']+$/.test(v)) return res.status(400).json({ hata: 'Bağlantı https:// ile başlamalı.', alan: k });
+      yeni[k] = v;
+    }
+    for (const [k, v] of Object.entries(yeni))
+      await db.query('INSERT INTO site_ayarlari(anahtar,deger,guncelleme) VALUES($1,$2,now()) ON CONFLICT (anahtar) DO UPDATE SET deger=$2, guncelleme=now()', [k, v]);
+    await Y.adminLog(req, { olay: 'site.ayarlari', hedefTip: 'ayar', sonraki: yeni });
+    res.json({ ok: true });
+  } catch (e) { hataYanit(res, e); }
+});
+
 // ── KURUMSAL ONAY BEKLEYENLER ──────────────────────────────────────────
 app.get('/admin/api/kurumsal-bekleyenler', adminAuth, async (req, res) => {
   try {

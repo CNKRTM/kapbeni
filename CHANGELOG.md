@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.71.0 — 2026-12-05
+
+Footer: Social-Media-Symbole und Zahlungsleiste wie cankartim, Admin-Seite Sosyal Medya & Ödeme
+
 ## 1.70.3 — 2026-12-05
 
 Footer: ungeprüften Faaliyet Kodu ausgeblendet, doppelten Punkt nach Şti. entfernt
