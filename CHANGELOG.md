@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.70.2 — 2026-12-05
+
+Footer: Store-Badges gleiche Höhe, ETBİS-QR verkleinert
+
 ## 1.70.1 — 2026-12-05
 
 Footer: ETBİS-Siegel wie cankartim (kapbeni.com eingetragen), Store-Badges gleich groß, KEP-Adresse

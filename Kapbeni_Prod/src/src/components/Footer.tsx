@@ -97,7 +97,7 @@ export default function Footer() {
                   Link bis zur Veröffentlichung; der QR führt zu #/uygulama („Yakında“) und wird danach ersetzt. */}
               <div className="kb-ft-store" data-testid="footer-store">
                 <div className="bdg">
-                  <span><img src="/badge/google-play-tr.png" alt="Google Play’den alın" /><b>Yakında</b></span>
+                  <span><img src="/badge/google-play-tr-k.png" alt="Google Play’den alın" /><b>Yakında</b></span>
                   <span><img src="/badge/app-store-tr.svg" alt="App Store’dan indirin" /><b>Yakında</b></span>
                 </div>
                 <a href="/#/uygulama" className="qr" title="Kap Beni uygulaması (yakında)">
@@ -164,7 +164,7 @@ export default function Footer() {
                 {SIRKET.etbisKayitNo ? (
                   <div className="kb-ft-etbis2" data-etbis="true" data-testid="footer-etbis">
                     <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer"><img src="/etbis/logo-etbis.webp" alt="ETBİS'e Kayıtlıdır" width={132} /></a>
-                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" aria-label="ETBİS QR" title="ETBİS"><img src="/etbis/etbis-qr.png" alt="ETBİS QR" width={140} height={140} loading="lazy" className="qr" /></a>
+                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" aria-label="ETBİS QR" title="ETBİS"><img src="/etbis/etbis-qr-kapbeni.png" alt="ETBİS QR" width={140} height={140} loading="lazy" className="qr" /></a>
                     <p>ETBİS'e Kayıtlıdır.</p>
                   </div>
                 ) : (
