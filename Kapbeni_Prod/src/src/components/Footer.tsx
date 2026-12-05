@@ -182,11 +182,11 @@ export default function Footer() {
           <div className="bot">
             {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
             <span>
-              © {new Date().getFullYear()} {SIRKET.marka} – {SIRKET.unvan}. Tüm hakları saklıdır.
+              © {new Date().getFullYear()} {SIRKET.marka} – {SIRKET.unvan.replace(/\.$/, '')}. Tüm hakları saklıdır.
               <span className="ml-2">v{__APP_VERSION__}</span>
             </span>
             <span>
-              Faaliyet Kodu: {SIRKET.naceKodu} – {SIRKET.naceAciklama} ·{' '}
+              {SIRKET.naceKodu && <>Faaliyet Kodu: {SIRKET.naceKodu} – {SIRKET.naceAciklama} ·{' '}</>}
               <a href="/#/kvkk">KVKK</a> ·{' '}
               <a href="/#/kunye">Künye</a>
             </span>

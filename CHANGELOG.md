@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.70.3 — 2026-12-05
+
+Footer: ungeprüften Faaliyet Kodu ausgeblendet, doppelten Punkt nach Şti. entfernt
+
+- docs: Chronik v1.70.1/v1.70.2 (ETBİS-Siegel, Badges, KEP)
+
 ## 1.70.2 — 2026-12-05
 
 Footer: Store-Badges gleiche Höhe, ETBİS-QR verkleinert

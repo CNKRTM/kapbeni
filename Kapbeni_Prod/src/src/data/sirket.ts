@@ -30,8 +30,10 @@ export const SIRKET = {
   ticaretSicilNo: '',
   // Bagli olunan meslek kurulusu (Kuenye), z. B. die zustaendige Ticaret Odasi
   odaAdi: '',
-  naceKodu: '479114',
-  naceAciklama: 'İnternet üzerinden perakende ticaret / aracılık',
+  // Faaliyet Kodu: 479114 stammte aus dem Code des früheren Betreibers und war für Compendus nie geprüft.
+  // Leer = Zeile im Footer ausgeblendet (Burak 06.12.2026). Erst mit Code laut Vergi levhası wieder eintragen.
+  naceKodu: '',
+  naceAciklama: '',
   // ETBİS: Kayit muss fuer kapbeni.com selbst unter Compendus bestehen. Der
   // QR/Link einer anderen Seite (z. B. cankartim.com) darf hier NICHT stehen.
   // Eigene ETBIS-Kayit von kapbeni.com (siteId/Kayit-Nr.). Leer = Platzhalter
