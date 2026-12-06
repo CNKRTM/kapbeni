@@ -303,7 +303,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
 
   // ── E2E2: DEĞERLENDİRMELER (verdiği und aldığı, inkl. gizlenen) ──
   app.get('/admin/api/musteriler/:no/degerlendirmeler', adminAuth, mitKunde(async (req, res, u) => {
-    const { rows } = await q(`SELECT d.id, d.rol, d.puan, d.yorum, d.cevap, d.cevap_at, d.durum, d.gizli_sebep, d.gizli_at, d.sikayet_sayisi, d.created_at,
+    const { rows } = await q(`SELECT d.id, d.rol, d.puan, d.yorum, d.cevap, d.cevap_at, d.durum, d.gorunur_at, d.gizli_sebep, d.gizli_at, d.sikayet_sayisi, d.created_at,
         CASE WHEN d.degerlendiren=$1 THEN 'verdigi' ELSE 'aldigi' END AS yon,
         x.musteri_no AS karsi_no, COALESCE(NULLIF(x.firma_adi,''), trim(x.ad || ' ' || COALESCE(x.soyad,''))) AS karsi_ad,
         COALESCE(i.baslik, (SELECT baslik FROM ilan_arsiv WHERE ilan_uuid=d.ilan_uuid ORDER BY id DESC LIMIT 1)) AS ilan_baslik

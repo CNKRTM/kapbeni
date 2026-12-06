@@ -257,5 +257,7 @@ const s: Record<string, string> = {
   'Kırp ve devam et': 'قصّ ومتابعة',
   'Fotoğraf hazırlanamadı. Lütfen tekrar dene.': 'تعذّر تجهيز الصورة. يرجى المحاولة مرة أخرى.',
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'تعذّر فتح الصورة. اختر صورة أخرى.',
+  // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
+  '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': 'فيديو واحد، بحد أقصى 60 ثانية و90 ميغابايت (MP4 وWebM وMOV). بعد الحفظ يُصغَّر إلى 10 ميغابايت كحد أقصى (720p)؛ ولا يُحتفَظ بالملف الأصلي.',
 }
 export default s

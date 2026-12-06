@@ -9,6 +9,7 @@ import { geriBildirimApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { useAuth } from '../context/AuthContext'
 import { t } from '../lib/dil'
+import { eksikAlanaGit } from '../lib/ileri'
 
 export interface GbVorgabe { konu?: string; ilan_uuid?: string; konusma_id?: number | string; kategori?: string }
 
@@ -86,7 +87,8 @@ export default function GeriBildirimSheet({ vorgabe, onKapat }: { vorgabe: GbVor
             {durum === 'hata' && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{t('Geri bildirim gönderilemedi. Lütfen tekrar deneyin.')}</p>}
             <div className="kb-det-mbtn">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>{t('Vazgeç')}</button>
-              <button type="button" className="kb-btn kb-btn-red" disabled={!metin.trim() || durum === 'gonderiliyor'} onClick={gonder}>{durum === 'gonderiliyor' ? t('Gönderiliyor…') : t('Gönder')}</button>
+              <button type="button" className={`kb-btn kb-btn-red kb-ileri${metin.trim() ? '' : ' eksik'}`} aria-disabled={!metin.trim() || undefined} disabled={durum === 'gonderiliyor'}
+                onClick={() => (metin.trim() ? gonder() : eksikAlanaGit(document.getElementById('gbs-m')))}>{durum === 'gonderiliyor' ? t('Gönderiliyor…') : t('Gönder')}</button>
             </div>
           </>
         )}

@@ -677,6 +677,21 @@ app.get('/admin/api/oneriler', adminAuth, async (req, res) => {
   } catch (e) { hataYanit(res, e); }
 });
 
+// Paket C (Rest aus Paket B, P13): Geri bildirimler aus İlan/Chat/Hesabım mit İlan-Link und Konuşma
+app.get('/admin/api/geri-bildirimler', adminAuth, async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT g.id, g.kategori, g.konu, g.metin, g.status, g.created_at, g.konusma_id,
+              u.musteri_no, COALESCE(NULLIF(u.firma_adi,''), trim(COALESCE(u.ad,'') || ' ' || COALESCE(u.soyad,''))) AS kullanici_ad,
+              i.uuid AS ilan_uuid, i.baslik AS ilan_baslik, i.ilan_numarasi, i.ilan_durum
+         FROM geri_bildirimler g
+         LEFT JOIN users u ON u.id=g.user_id
+         LEFT JOIN ilanlar i ON i.id=g.ilan_id
+        ORDER BY g.created_at DESC LIMIT 300`);
+    res.json(rows);
+  } catch (e) { hataYanit(res, e); }
+});
+
 // ── WHATSAPP AYARLARI (aktif + online/offline durum toggle) ────────────
 app.get('/admin/api/whatsapp-ayar', adminAuth, async (req, res) => {
   try {

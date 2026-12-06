@@ -1,7 +1,8 @@
 // Untere Handyleiste im Stil von Entwurf A (.kb-bnav): Ana Sayfa, Keşfet, „+“ (İlan ver),
 // Mesajlar mit Zähler, Favoriler, Hesabım und – nur in der App, solange das Konto nicht geprüft
-// ist – „Kimlik“ (Burak 04.12.2026). Die Leiste lässt sich seitlich wischen (5 Knöpfe sichtbar,
-// der Rest rechts angeschnitten). Ab 900 px ausgeblendet (dann trägt der Kopf die Navigation).
+// ist – „Kimlik“ (Burak 04.12.2026). Sammelliste 4 (P7, 07.12.2026): alle Knöpfe passen immer ganz
+// in die Leiste (gleich breit, Beschriftung notfalls mit „…“ statt rechts abgeschnitten, auch bei
+// großer Systemschrift). Ab 900 px ausgeblendet (dann trägt der Kopf die Navigation).
 import { t } from '../lib/dil'
 
 interface Props {
@@ -26,7 +27,7 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
       onClick={() => setActiveTab(tab)}
     >
       <i className={`ti ${icon}`} />
-      {t(label)}
+      <span className="lbl">{t(label)}</span>
       {extra}
     </button>
   )
@@ -40,7 +41,7 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
         {kimlikGoster && onKimlik ? (
           <button type="button" className="kimlik" onClick={onKimlik} data-testid="bnav-kimlik">
             <i className="ti ti-id" />
-            {t('Kimlik')}
+            <span className="lbl">{t('Kimlik')}</span>
             <span className="dot" aria-hidden="true" />
           </button>
         ) : knopf('discover', 'ti-compass', 'Keşfet')}
@@ -51,7 +52,7 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
         {knopf('favorites', 'ti-heart', 'Favoriler')}
         <button type="button" className={hesapAktiv ? 'on' : ''} aria-current={hesapAktiv ? 'page' : undefined} onClick={onHesabim}>
           <i className="ti ti-user-circle" />
-          {t('Hesabım')}
+          <span className="lbl">{t('Hesabım')}</span>
         </button>
       </div>
     </nav>

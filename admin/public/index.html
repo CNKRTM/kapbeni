@@ -1545,7 +1545,7 @@ async function aDegerlendirmeler(no,box){
       <td><span class="badge ${g.yon==='verdigi'?'blue':'purple'}">${g.yon==='verdigi'?'Verdiği':'Aldığı'}</span><div style="font-size:11px;color:#64748b">${g.rol==='satici'?'satıcıya':'alıcıya'}</div></td>
       <td>${noRozet(g.karsi_no)} ${escH(g.karsi_ad||'')}</td><td style="white-space:nowrap" aria-label="${+g.puan} yıldız">${stars(g.puan)} <span style="font-size:11.5px;color:#64748b">${+g.puan}/5</span></td>
       <td style="max-width:300px;font-size:12.5px">${escH(g.yorum||'')}${g.cevap?`<div style="color:#64748b;margin-top:4px">↳ ${escH(g.cevap)}</div>`:''}</td><td style="font-size:12.5px">${escH(g.ilan_baslik||'—')}</td>
-      <td>${g.durum==='gizli'?`<span class="badge gray">Gizli</span><div style="font-size:11px;color:#64748b;max-width:160px">${escH(g.gizli_sebep||'')}</div>`:'<span class="badge green">Yayında</span>'}${g.sikayet_sayisi?` <span class="badge red">${g.sikayet_sayisi} şikayet</span>`:''}</td></tr>`).join('')
+      <td>${g.durum==='gizli'?`<span class="badge gray">Gizli</span><div style="font-size:11px;color:#64748b;max-width:160px">${escH(g.gizli_sebep||'')}</div>`:dgDurumRozet(g)}${g.sikayet_sayisi?` <span class="badge red">${g.sikayet_sayisi} şikayet</span>`:''}</td></tr>`).join('')
       :'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:32px">Değerlendirme yok</td></tr>'}</tbody></table></div>`;
 }
 // ── E2E2: Engeller (beide Richtungen) ──
@@ -1848,14 +1848,15 @@ async function vDegerlendirmeler(){
       <div class="stat-card"><p style="font-size:12px;color:#64748b">Ortalama puan</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.ort??'—'}</p></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b">Şikayetli (yayında)</p><p style="font-size:22px;font-weight:800;color:#b91c1c">${oz.sikayetli??0}</p></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b">Gizlenen</p><p style="font-size:22px;font-weight:800;color:#1a2e4a">${oz.gizli??0}</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b">Bekliyor (kör)</p><p style="font-size:22px;font-weight:800;color:#b45309">${oz.bekliyor??0}</p><p style="font-size:11px;color:#94a3b8;margin-top:2px">Karşı taraf değerlendirince veya 14 gün sonra yayına girer</p></div>
     </div>
     <div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      ${sel('durum',[['','Tüm durumlar'],['yayinda','Yayında'],['gizli','Gizlenen']])}
+      ${sel('durum',[['','Tüm durumlar'],['yayinda','Yayında'],['bekliyor','Bekliyor (kör)'],['gizli','Gizlenen']])}
       ${sel('rol',[['','Tüm roller'],['satici','Satıcı olarak'],['alici','Alıcı olarak']])}
       ${sel('puan',[['','Tüm puanlar'],['1','1 ★'],['2','2 ★'],['3','3 ★'],['4','4 ★'],['5','5 ★']])}
       ${sel('sikayetli',[['','Şikayet: hepsi'],['1','Yalnız şikayetli']])}
       <input id="dg-ara" value="${escH(f.ara)}" placeholder="Ara: müşteri no, ad, yorum, ilan" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')dgFiltre('ara',this.value)">
-      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Değerlendirmeler ön incelemesiz yayınlanır. Yalnızca etkileşim olan alıcı/satıcı (iki taraflı mesajlaşma, kabul edilen teklif, satıldı + seçilen alıcı) değerlendirebilir.</p>
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Değerlendirmeler ön incelemesiz yayınlanır; karşılıklı ve kör: yeni bir değerlendirme karşı taraf da değerlendirene veya 14 gün dolana kadar „Bekliyor“ durumundadır ve herkese görünmez. Yalnızca etkileşim olan alıcı/satıcı (iki taraflı mesajlaşma, kabul edilen teklif, satıldı + seçilen alıcı) değerlendirebilir.</p>
     </div></div>
     <div class="card"><div style="overflow-x:auto"><table>
       <thead><tr><th>Tarih</th><th>Değerlendiren → Değerlendirilen</th><th style="text-align:center">Puan</th><th>Yorum / Yanıt</th><th>İlan</th><th style="text-align:center">Durum</th><th style="text-align:center">İşlem</th></tr></thead>
@@ -1865,12 +1866,18 @@ async function vDegerlendirmeler(){
         <td style="text-align:center;white-space:nowrap">${stars(x.puan)}</td>
         <td style="max-width:280px;font-size:13px;color:#334155">${escH(x.yorum||'—')}${x.cevap?`<div style="margin-top:4px;color:#64748b;font-size:12px">↳ Yanıt: ${escH(x.cevap)}</div>`:''}${x.gizli_sebep?`<div style="margin-top:4px;color:#b91c1c;font-size:12px">Gizleme sebebi: ${escH(x.gizli_sebep)}${x.gizleyen?' · '+escH(x.gizleyen):''}</div>`:''}</td>
         <td style="font-size:12.5px">${x.ilan_uuid?`<a href="/#/ilan/${x.ilan_uuid}" target="_blank" rel="noopener">${escH(x.ilan_baslik||'İlan')}</a>`:'—'}</td>
-        <td style="text-align:center"><span class="badge ${x.durum==='gizli'?'red':'green'}">${x.durum==='gizli'?'Gizli':'Yayında'}</span>${x.sikayet_sayisi>0?`<br><button class="btn btn-secondary btn-sm" style="margin-top:4px" onclick="dgSikayetler(${x.id})">🚩 ${x.sikayet_sayisi}</button>`:''}</td>
+        <td style="text-align:center">${dgDurumRozet(x)}${x.sikayet_sayisi>0?`<br><button class="btn btn-secondary btn-sm" style="margin-top:4px" onclick="dgSikayetler(${x.id})">🚩 ${x.sikayet_sayisi}</button>`:''}</td>
         <td style="text-align:center;white-space:nowrap">${!duz?'—':x.durum==='gizli'
           ?`<button class="btn btn-success btn-sm" onclick="dgDurum(${x.id},'yayinda')">Tekrar yayınla</button>`
           :`<button class="btn btn-danger btn-sm" onclick="dgDurum(${x.id},'gizli')">Gizle</button>`}</td>
       </tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:32px">Değerlendirme bulunamadı</td></tr>`}</tbody>
     </table></div></div>`);
+}
+// Paket C: Status-Abzeichen inkl. „bekliyor“ (blind, Paket B P4) mit Freischaltdatum
+function dgDurumRozet(x){
+  if(x.durum==='gizli') return '<span class="badge red">Gizli</span>';
+  if(x.durum==='bekliyor') return `<span class="badge amber" title="Karşı taraf değerlendirince veya bu tarihte yayına girer">Bekliyor (kör)</span>${x.gorunur_at?`<div style="font-size:11px;color:#64748b;margin-top:2px">en geç ${new Date(x.gorunur_at).toLocaleDateString('tr-TR')}</div>`:''}`;
+  return '<span class="badge green">Yayında</span>';
 }
 function dgFiltre(k,v){ const {q}=aktuelleRoute(); if(v) q.set(k,v); else q.delete(k); const s=q.toString(); location.hash='#/degerlendirmeler'+(s?'?'+s:''); }
 async function dgDurum(id,durum){
@@ -1940,19 +1947,34 @@ async function ticketKapat(id){
 // ═══════════════════════════════════════════════
 async function vOneriler(){
   Vloading();
-  const d=await api('/oneriler').catch(()=>[]);
-  if(!(d||[]).length){V(`<div class="card"><div class="card-body" style="text-align:center;padding:48px;color:#94a3b8">Henüz öneri bulunmuyor</div></div>`);return;}
-  V(`<div style="display:flex;flex-direction:column;gap:12px">
-    ${(d||[]).map(o=>`<div class="card"><div class="card-body">
+  // Paket C: Geri bildirimler (mit İlan-Link aus İlan/Chat) + Öneriler (Destek-Merkezi); Texte immer escaped
+  const [d,gb]=await Promise.all([api('/oneriler').catch(()=>[]),api('/geri-bildirimler').catch(()=>[])]);
+  const ilanLink=g=>g.ilan_uuid?`<a href="/#/ilan/${encodeURIComponent(g.ilan_uuid)}" target="_blank" rel="noopener" style="color:#b61722;font-weight:700">${escH(g.ilan_baslik||'İlan')}${g.ilan_numarasi?' · İlan no '+escH(g.ilan_numarasi):''}</a>${g.ilan_durum&&g.ilan_durum!=='aktif'?` <span class="badge gray">${escH(g.ilan_durum)}</span>`:''}`:'';
+  const gbKart=g=>`<div class="card"><div class="card-body">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+        <div style="flex:1;min-width:0">
+          <p style="font-weight:700;color:#1a2e4a;margin-bottom:4px">${escH(g.konu||'(konu yok)')} ${g.kategori?`<span class="badge">${escH(g.kategori)}</span>`:''} ${g.status==='yeni'?'<span class="badge amber">yeni</span>':''}</p>
+          <p style="font-size:12.5px;color:#64748b;margin-bottom:6px">${g.musteri_no?noRozet(g.musteri_no)+' ':''}${escH(g.kullanici_ad||'Anonim')} · ${fmtDate(g.created_at)}${g.konusma_id?` · Konuşma #${+g.konusma_id}`:''}</p>
+          ${g.ilan_uuid?`<p style="font-size:12.5px;margin-bottom:8px">İlan: ${ilanLink(g)}</p>`:''}
+          <div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13.5px;color:#334155;white-space:pre-wrap">${escH(g.metin||'')}</div>
+        </div>
+        <span style="font-size:24px">💬</span>
+      </div></div></div>`;
+  const onKart=o=>`<div class="card"><div class="card-body">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
         <div style="flex:1">
-          <p style="font-weight:700;color:#1a2e4a;margin-bottom:4px">${o.konu||''}</p>
-          <p style="font-size:12.5px;color:#64748b;margin-bottom:8px">${o.kullanici_ad||'Anonim'} · ${fmtDate(o.created_at)}</p>
-          <div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13.5px;color:#334155">${o.mesaj||''}</div>
+          <p style="font-weight:700;color:#1a2e4a;margin-bottom:4px">${escH(o.konu||'')}</p>
+          <p style="font-size:12.5px;color:#64748b;margin-bottom:8px">${escH(o.kullanici_ad||'Anonim')} · ${fmtDate(o.created_at)}</p>
+          <div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13.5px;color:#334155">${escH(o.mesaj||'')}</div>
         </div>
         <span style="font-size:24px">💡</span>
-      </div>
-    </div></div>`).join('')}
+      </div></div></div>`;
+  const bos=t=>`<div class="card"><div class="card-body" style="text-align:center;padding:32px;color:#94a3b8">${t}</div></div>`;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <p class="section-title" style="margin:0">Geri bildirimler (${(gb||[]).length})</p>
+    ${(gb||[]).length?gb.map(gbKart).join(''):bos('Henüz geri bildirim yok')}
+    <p class="section-title" style="margin:8px 0 0">Öneriler (${(d||[]).length})</p>
+    ${(d||[]).length?d.map(onKart).join(''):bos('Henüz öneri bulunmuyor')}
   </div>`);
 }
 
@@ -2589,13 +2611,13 @@ async function vMedyaAyarlar(){
       <p style="font-size:12px;color:#64748b">Yeni ayarlar yalnızca yeni yüklemelere uygulanır; mevcut dosyalar değişmez.</p></div></div>
     <div class="card"><div class="card-body" style="display:grid;gap:12px"><p class="section-title" style="margin:0">Video</p>
       ${feld('video_max_sn','En uzun video','sn','Daha uzun videolar yüklemede reddedilir')}${feld('video_yukseklik','Yükseklik','px','H.264, faststart')}
-      ${feld('video_crf','CRF','','Yüksek = küçük dosya')}${feld('video_ses_kbit','Ses','kbit/s','AAC')}
+      ${feld('video_crf','CRF','','Yüksek = küçük dosya')}${feld('video_ses_kbit','Ses','kbit/s','AAC')}${feld('video_max_mb','Kaydedilen en büyük boyut','MB','Video bu boyutun altına küçültülür (bit hızı sınırı); yükleme sınırı 90 MB kalır, orijinal silinir')}
       ${feld('paralel','Paralel iş','','ffmpeg ~4,6 çekirdek kullanır')}</div></div>
   </div>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center">${d.duzenleyebilir?'<button class="btn btn-primary" onclick="medyaAyarKaydet()">Kaydet</button>':'<span class="badge gray">Yalnızca süper yönetici değiştirebilir</span>'}</div>`);
 }
 async function medyaAyarKaydet(){
-  const keys=['lg_px','lg_q','sm_px','sm_q','video_max_sn','video_yukseklik','video_crf','video_ses_kbit','paralel'];
+  const keys=['lg_px','lg_q','sm_px','sm_q','video_max_sn','video_yukseklik','video_crf','video_ses_kbit','video_max_mb','paralel'];
   const body={}; for(const k of keys) body[k]=+el('ma-'+k).value;
   const r=await fetch(API+'/medya/ayarlar',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({}));
   if(!r.ok) return showToast(j.hata||'Kaydedilemedi','err');

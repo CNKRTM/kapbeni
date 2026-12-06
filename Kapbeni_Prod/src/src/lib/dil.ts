@@ -63,24 +63,33 @@ export function dilBul(): Dil {
   return 'tr'
 }
 
-/** Vor dem ersten Render aufrufen: lädt die Sprachdateien und setzt lang/dir am <html>. */
-export async function dilYukle(): Promise<void> {
-  aktif = dilBul()
-  if (aktif !== 'tr') {
-    const yol = `../i18n/${aktif}/`
+/** Sprachdateien einer Sprache laden und aktivieren, <html lang/dir> setzen. */
+async function aktivieren(d: Dil): Promise<void> {
+  let ui: Record<string, string> = {}, kat: Record<string, string> = {}
+  if (d !== 'tr') {
+    const yol = `../i18n/${d}/`
     const dateien = Object.entries(DOSYALAR).filter(([p]) => p.startsWith(yol))
     const laden = (liste: typeof dateien) => Promise.all(liste.map(([, lade]) => lade().then((m) => m.default).catch(() => ({}))))
-    const [ui, kat] = await Promise.all([
+    const [u, k] = await Promise.all([
       laden(dateien.filter(([p]) => !p.endsWith('/katalog.ts'))),
       laden(dateien.filter(([p]) => p.endsWith('/katalog.ts'))),
     ])
-    sozluk = Object.assign({}, ...ui)
-    katalog = Object.assign({}, ...kat)
+    ui = Object.assign({}, ...u)
+    kat = Object.assign({}, ...k)
   }
+  // erst nach dem Laden umschalten – nie ein halb übersetzter Zustand
+  aktif = d
+  sozluk = ui
+  katalog = kat
   const el = document.documentElement
   el.lang = aktif
-  el.dir = DILLER.find((d) => d.kod === aktif)?.yon || 'ltr'
+  el.dir = DILLER.find((x) => x.kod === aktif)?.yon || 'ltr'
   el.classList.toggle('kb-rtl', el.dir === 'rtl')
+}
+
+/** Vor dem ersten Render aufrufen: lädt die Sprachdateien und setzt lang/dir am <html>. */
+export async function dilYukle(): Promise<void> {
+  await aktivieren(dilBul())
 }
 
 /** Übersetzt einen türkischen Oberflächentext; Rückfall = Türkisch. */
@@ -101,10 +110,24 @@ export const rtl = (): boolean => aktif === 'ar'
 /** Zahlen-/Datumsformat zur Sprache (Preise bleiben ₺). */
 export const yerel = (): string => ({ tr: 'tr-TR', de: 'de-DE', en: 'en-GB', ar: 'ar', ru: 'ru-RU', uk: 'uk-UA', az: 'az-Latn-AZ' } as const)[aktif]
 
-/** Manuelle Wahl: speichern (Vorrang vor der Automatik) und neu laden. */
-export function dilSec(d: Dil) {
+/** Ereignis nach einem Sprachwechsel (main.tsx zeichnet die ganze App neu, Kategorien werden neu übersetzt). */
+export const DIL_DEGISTI = 'kapbeni:dil-degisti'
+
+/** Manuelle Wahl (Sammelliste 4, P19): speichern (Vorrang vor der Automatik), Sprachdateien laden und die
+ *  Oberfläche SOFORT umstellen – ohne Neuladen. Vorher `location.replace(gleiche Adresse)`: bei einer
+ *  Hash-Adresse (#/ilan/…) lud der Browser nicht neu, die Sprache griff erst nach F5. */
+export async function dilSec(d: Dil): Promise<void> {
   try { localStorage.setItem(SPEICHER, d) } catch { /* privat */ }
-  const u = new URL(window.location.href)
-  u.searchParams.delete('dil')
-  window.location.replace(u.toString())
+  try {
+    // ?dil=xx aus der Adresse nehmen (sonst gewinnt sie beim nächsten Start), ohne neuen History-Eintrag
+    const u = new URL(window.location.href)
+    if (u.searchParams.has('dil')) { u.searchParams.delete('dil'); window.history.replaceState(window.history.state, '', u.toString()) }
+  } catch { /* alt */ }
+  try {
+    await aktivieren(d)
+  } catch {
+    window.location.reload()   // Notweg: Chunk nicht ladbar (z. B. offline nach neuem Deploy)
+    return
+  }
+  try { window.dispatchEvent(new CustomEvent(DIL_DEGISTI, { detail: d })) } catch { /* alt */ }
 }

@@ -423,7 +423,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                   <button type="button" className="kb-lnk" onClick={() => { setSifreMail(loginEmail); switchTab('sifre') }}>{t('Şifremi unuttum')}</button>
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Giriş yapılıyor…') : t('Giriş yap')}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Giriş yapılıyor…') : t('Giriş yap')}</button>
                 {!IST_APP && googleKnopf('devam et', true)}
                 <p className="kb-au-not">{t('Hesabın yok mu?')} <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>{t('Bireysel')}</button> {t('veya')} <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>{t('Kurumsal')}</button> {t('kayıt ol.')}</p>
               </form>
@@ -433,7 +433,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
               <form onSubmit={handleSifreUnuttum} noValidate>
                 {feld('s_mail', t('E-posta'), true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Gönderiliyor…') : t('Bağlantı gönder')}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Gönderiliyor…') : t('Bağlantı gönder')}</button>
                 <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>‹ {t('Girişe dön')}</button></p>
               </form>
             )}
@@ -442,13 +442,13 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
               yeniBitti || !sifirlamaToken ? (
                 <div>
                   {!sifirlamaToken && !yeniBitti && <div className="kb-au-hata" role="alert">{t('Bağlantı eksik. Lütfen yeni bağlantı iste.')}</div>}
-                  <button type="button" className="kb-btn kb-btn-red kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? t('Giriş yap') : t('Yeni bağlantı iste')}</button>
+                  <button type="button" className="kb-btn kb-btn-red kb-ileri kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? t('Giriş yap') : t('Yeni bağlantı iste')}</button>
                 </div>
               ) : (
                 <form onSubmit={handleYeniSifre} noValidate>
                   {feld('y_sifre', t('Yeni şifre'), true, sifreFeld('y_sifre', yeniSifre, setYeniSifre, 'new-password', true))}
                   {feld('y_sifre2', t('Yeni şifre (tekrar)'), true, sifreFeld('y_sifre2', yeniSifre2, setYeniSifre2, 'new-password', false))}
-                  <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Kaydediliyor…') : t('Şifreyi kaydet')}</button>
+                  <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Kaydediliyor…') : t('Şifreyi kaydet')}</button>
                   <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('sifre')}>{t('Bağlantı çalışmıyor mu? Yeni bağlantı iste')}</button></p>
                 </form>
               )
@@ -466,7 +466,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Hesap oluştur')}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Hesap oluştur')}</button>
                 {!IST_APP && googleKnopf('kayıt ol', true)}
                 <p className="kb-au-not">{t('Zaten hesabın var mı?')} <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>{t('Giriş yap')}</button></p>
               </form>
@@ -508,7 +508,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Kurumsal hesap oluştur')}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Kurumsal hesap oluştur')}</button>
                 <p className="kb-au-not">{t('Zaten hesabın var mı?')} <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>{t('Giriş yap')}</button></p>
               </form>
             )}

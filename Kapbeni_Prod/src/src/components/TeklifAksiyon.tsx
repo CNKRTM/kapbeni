@@ -9,6 +9,7 @@ import { teklifApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { formatFiyat } from './ProductCard'
 import { t } from '../lib/dil'
+import { eksikAlanaGit } from '../lib/ileri'
 
 /** Sprung zu einer SPA-Adresse über App.tsx (Ereignis „kapbeni:git“). */
 export const git = (link: string) => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: link }))
@@ -41,7 +42,8 @@ export function TutarSheet({ offen, titel, text, min, onGonder, onKapat }: {
         {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
         <div className="kb-det-mbtn">
           <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>{t('Vazgeç')}</button>
-          <button type="button" className="kb-btn kb-btn-red" disabled={laeuft || !wert} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
+          <button type="button" className={`kb-btn kb-btn-red kb-ileri${wert ? '' : ' eksik'}`} aria-disabled={!wert || undefined} disabled={laeuft}
+            onClick={() => (wert ? gonder() : eksikAlanaGit(document.getElementById('tk-tutar')))}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
         </div>
       </div>
     </div>
@@ -87,7 +89,7 @@ export function KabulSheet({ teklif, rol, onKapat, onSatildi }: {
               <i className="ti ti-circle-check" /> {t('Satıldı')}
             </button>
           )}
-          <button type="button" className="kb-btn kb-btn-red" disabled={laeuft} onClick={sohbet}><i className="ti ti-message-circle" /> {t('Mesajlara git')}</button>
+          <button type="button" className="kb-btn kb-btn-red kb-ileri" disabled={laeuft} onClick={sohbet}><i className="ti ti-message-circle" /> {t('Mesajlara git')}</button>
         </div>
         <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Kap Beni ödeme almaz ve satışa taraf değildir.')}</p>
       </div>

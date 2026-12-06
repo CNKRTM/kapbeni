@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.79.0 — 2026-12-06
+
+Paket C (Sammelliste 4): Live-Zähler Glocke/Mesajlar per Socket, app-weite Weiter-Knöpfe, Öneri-Zeilen + Elektronik-Zuordnung, Video ≤ 10 MB, Knopfpaare umbrechen, Safe-Area unten, Sprachwechsel ohne F5, Trend-Block füllt ersten Bildschirm, Admin bekliyor + Geri bildirim mit İlan-Link
+
 ## 1.78.1 — 2026-12-06
 
 Paket B: Satış kaydı – Parametertyp in satisKaydet (Bu ürünü aldım / Satıldı mit Käufer)

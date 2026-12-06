@@ -694,13 +694,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const o = fotoOneri && bilder[0] && fotoOneriKey === quelle(bilder[0]) ? fotoOneri : null
     const ROZET: React.CSSProperties = { fontSize: 10.5, fontWeight: 800, color: 'var(--red)', boxShadow: 'inset 0 0 0 1.2px var(--red)', borderRadius: 999, padding: '1px 7px', textTransform: 'uppercase', letterSpacing: '.03em' }
     const satir = (alan: OneriAlan, etiket: string, deger: string | undefined, simdiki: string) => deger ? (
-      <div key={alan} style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+      // Sammelliste 4 (P9): Zeile bricht um – Etikett + Aktion oben, Wert in eigener Zeile (CSS .iv-os)
+      <div key={alan} className="iv-os">
         <span style={ROZET}>{t('Öneri')}</span>
-        <b style={{ minWidth: 64 }}>{etiket}</b>
-        <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{alan === 'aciklama' && deger.length > 160 ? deger.slice(0, 160) + '…' : deger}</span>
-        {fotoYazilan.includes(alan) ? <span className="iv-opt">{t('boş alana yazıldı')}</span>
-          : simdiki.trim() === deger.trim() ? <span className="iv-opt">{t('alanda')}</span>
-          : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>{t('Kullan')}</button>}
+        <b>{etiket}</b>
+        <span className="w">{alan === 'aciklama' && deger.length > 160 ? deger.slice(0, 160) + '…' : deger}</span>
+        {fotoYazilan.includes(alan) ? <span className="iv-opt a">{t('boş alana yazıldı')}</span>
+          : simdiki.trim() === deger.trim() ? <span className="iv-opt a">{t('alanda')}</span>
+          : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm a" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>{t('Kullan')}</button>}
       </div>
     ) : null
     const kat = o?.kategoriSlug && !kategoriPasst(o.kategoriSlug) ? kategoriTreffer(o.kategoriSlug) : null
@@ -720,11 +721,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             {ozTanim('marka') && satir('marka', t('Marka'), o.marka, wertVon('marka'))}
             {ozTanim('model') && satir('model', t('Model'), o.model, wertVon('model'))}
             {kat && (
-              <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+              <div className="iv-os">
                 <span style={ROZET}>{t('Öneri')}</span>
-                <b style={{ minWidth: 64 }}>{t('Kategori')}</b>
-                <span style={{ flex: 1, minWidth: 0 }}>{kat.label}{o.kategoriGrund ? <span className="iv-opt">({o.kategoriGrund})</span> : null}</span>
-                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>
+                <b>{t('Kategori')}</b>
+                <span className="w">{kat.label}{o.kategoriGrund ? <span className="iv-opt"> ({o.kategoriGrund})</span> : null}</span>
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm a" onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>
               </div>
             )}
             {o.barkod && <div className="iv-hint" style={{ display: 'block' }}>{t('Barkod:')} {o.barkod}</div>}
@@ -1054,7 +1055,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               {kiOneri && (
                 <div className="iv-ki">
                   {kiOneri}
-                  <div>
+                  <div style={{ flexWrap: 'wrap' }}>
                     <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setDescription(kiOneri.slice(0, ACIKLAMA_MAX)); setKiOneri(null); badWeg('aciklama') }}>{t('Kullan')}</button>
                     <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setKiOneri(null)}>{t('Kapat')}</button>
                   </div>
@@ -1123,7 +1124,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         ) : (
           <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />{t('Video ekle')}</button>
         )}
-        <div className="iv-hint">{t('1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).')}</div>
+        <div className="iv-hint">{t('1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.')}</div>
         {errors.video && <div className="iv-err">{errors.video}</div>}
       </div>
       <p className="iv-note">{t('İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.')}{maske === 'emlak' ? ' ' + t('Emlakta her odadan bir fotoğraf iyi olur.') : ''}</p>
@@ -1204,7 +1205,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               {t('İlanın kaydedilir ve kimliğin doğrulanınca otomatik olarak yayına girer. 7 gün içinde doğrulanmazsa bekleyen ilan silinir; hesabın kalır.')}
             </p>
             {IST_APP ? (
-              <button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
+              <button type="button" className="kb-btn kb-btn-red kb-ileri" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
                 <i className="ti ti-id" aria-hidden="true" /> {kimlikLaeuft ? t('Kimlik doğrulanıyor…') : t('Kimliğimi şimdi doğrula')}
               </button>
             ) : (
@@ -1254,7 +1255,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         : t('Kimliğini Kap Beni uygulamasında doğrula. 7 gün içinde doğrulanmazsa bu ilan silinir; hesabın kalır.')}</p>
       {!fertig?.aktif && !kimlikOk && (
         IST_APP
-          ? <div className="row" style={{ marginBottom: 12 }}><button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
+          ? <div className="row" style={{ marginBottom: 12 }}><button type="button" className="kb-btn kb-btn-red kb-ileri" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
               <i className="ti ti-id" aria-hidden="true" /> {kimlikLaeuft ? t('Kimlik doğrulanıyor…') : t('Kimliğimi şimdi doğrula')}</button></div>
           : <div className="row" style={{ marginBottom: 12 }}><a className="kb-btn kb-btn-red" href={APP_INDIR_URL} target="_blank" rel="noopener">
               <i className="ti ti-download" aria-hidden="true" /> {t('Uygulamayı indir')}</a></div>
@@ -1329,7 +1330,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                   <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt || startMitWahl ? 'visible' : 'hidden' }} onClick={() => geheZu(schritt === 0 ? -1 : Math.max(0, schritt - 1))}>{t('‹ Geri')}</button>
                   <small>{schritt ? t('Adım {n} / 5 · {ad}', { n: schritt + 1, ad: t(SCHRITTE[schritt]) }) : ''}</small>
                   {schritt > 0 && (
-                    <button type="button" className="kb-btn kb-btn-red" onClick={weiter} disabled={speichert}>
+                    // P8 (Sammelliste 4): rot + pulsierend, wenn der Schritt vollständig ist; sonst grau, Klick springt zum fehlenden Feld
+                    <button type="button" className={`kb-btn kb-btn-red kb-ileri${pruefe(schritt).length ? ' eksik' : ''}`} aria-disabled={pruefe(schritt).length > 0 || undefined} onClick={weiter} disabled={speichert}>
                       {schritt < 4 ? t('Devam →') : speichert ? t('Kaydediliyor…') : bearbeiten ? t('Değişiklikleri kaydet') : t('Yayınla')}
                     </button>
                   )}

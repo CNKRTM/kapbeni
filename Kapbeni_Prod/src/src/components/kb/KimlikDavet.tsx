@@ -16,7 +16,7 @@ export default function KimlikDavet({ onBaslat, onSonra, laeuft }: { onBaslat: (
           {t('“Kimliği Doğrulanmış Satıcı” rozetin profilinde ve ilanlarında görünsün, alıcılar kiminle yazıştığını bilsin. Kimlik kartını telefonun arkasına tut, yüzünü göster: birkaç dakika sürer.')}
         </p>
         <p className="text-[11px] text-[var(--mute)] mt-2">{t('Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')} <a href="#/kimlik-dogrulama" className="underline" onClick={onSonra}>{t('Nasıl çalışır?')}</a></p>
-        <button type="button" className="kb-btn kb-btn-red w-full mt-4" onClick={onBaslat} disabled={laeuft}>
+        <button type="button" className="kb-btn kb-btn-red kb-ileri w-full mt-4" onClick={onBaslat} disabled={laeuft}>
           {laeuft ? t('Başlatılıyor…') : t('Şimdi doğrula')}
         </button>
         <button type="button" className="kb-btn kb-btn-ghost w-full mt-2" onClick={onSonra}>{t('Daha sonra')}</button>

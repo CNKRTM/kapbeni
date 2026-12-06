@@ -10,6 +10,7 @@ import { degerlendirmeApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
 import { useAuth } from '../context/AuthContext'
+import { eksikAlanaGit } from '../lib/ileri'
 
 /** Gleiche Maske wie api/src/lib/gorunenAd.js: „Ali Burak“ → „A*** B***“ */
 const maske = (s?: string) => String(s || '').trim().split(/\s+/).filter(Boolean).map((w) => w[0].toLocaleUpperCase('tr-TR') + '***').join(' ')
@@ -161,7 +162,8 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
             {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
             <div className="kb-det-mbtn">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>{t('Vazgeç')}</button>
-              <button type="button" className="kb-btn kb-btn-red" disabled={!bereit || laeuft} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
+              <button type="button" className={`kb-btn kb-btn-red kb-ileri${bereit ? '' : ' eksik'}`} aria-disabled={!bereit || undefined} disabled={laeuft}
+                onClick={(e) => (bereit ? gonder() : eksikAlanaGit((e.currentTarget.closest('.kb-sheet') as HTMLElement | null)?.querySelector('.kb-dg-yildiz, [role="radiogroup"], textarea') as HTMLElement | null))}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
             </div>
           </>
         )}

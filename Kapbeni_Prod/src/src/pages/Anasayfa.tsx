@@ -28,6 +28,48 @@ import KbSlider from '../components/kb/KbSlider'
 import { t, yerel } from '../lib/dil'
 import { useIller, tuerkischGleich } from '../data/iller'
 
+// Sammelliste 4 (P24, Burak 06.12.2026): Am Handy (< 700 px, App und Browser) füllen Banner + „Trend Kategoriler“
+// genau den ersten Bildschirm; die nächste Überschrift („Öne çıkan“) beginnt erst beim Scrollen. Kein fester
+// Pixelwert: verfügbare Höhe = sichtbare Höhe − Oberkante des Blocks − untere Leiste (inkl. Safe-Area).
+// Die Kartenbilder wachsen mit (höchstens 2,2-fach); reicht das nicht, bekommt der Block eine Mindesthöhe.
+// Auf sehr kleinen Bildschirmen (kein Platz übrig) bleibt alles wie bisher. Desktop unverändert.
+function useTrendFuellen(ref: React.RefObject<HTMLElement>, abh: unknown) {
+  useEffect(() => {
+    const sec = ref.current
+    if (!sec || typeof window === 'undefined') return
+    const mq = window.matchMedia('(max-width: 699px)')
+    let breite = window.innerWidth
+    const rechnen = () => {
+      sec.classList.remove('gross'); sec.style.removeProperty('--kb-trend-im'); sec.style.minHeight = ''
+      if (!mq.matches) return
+      const im = sec.querySelector('.kb-tcat .im') as HTMLElement | null
+      if (!im) return
+      const nav = document.querySelector('.kb-bnav') as HTMLElement | null
+      const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null
+      // die kaydir-Leiste ist oben 24 px durchsichtig (Platz für den „+“-Knopf)
+      const unten = nr ? Math.max(0, window.innerHeight - (nr.top + (nav!.classList.contains('kaydir') ? 24 : 0))) : 0
+      const r = sec.getBoundingClientRect()
+      const oben = r.top + window.scrollY
+      const verfuegbar = window.innerHeight - unten - oben
+      const extra = verfuegbar - r.height
+      if (extra <= 4) return
+      const imH = im.getBoundingClientRect().height
+      const neu = Math.min(imH + extra, imH * 2.2)
+      sec.style.setProperty('--kb-trend-im', `${Math.floor(neu)}px`)
+      sec.classList.add('gross')
+      if (imH + extra > neu) sec.style.minHeight = `${Math.ceil(verfuegbar)}px`
+    }
+    // erst nach dem Aufbau des Sliders messen (Kartenbreite kommt per JS)
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(rechnen) })
+    const spaet = window.setTimeout(rechnen, 600)
+    // nur bei echter Größenänderung (Drehen), nicht beim Ein-/Ausblenden der Adressleiste
+    const resize = () => { if (Math.abs(window.innerWidth - breite) > 20 || !sec.classList.contains('gross')) { breite = window.innerWidth; rechnen() } }
+    window.addEventListener('resize', resize)
+    window.addEventListener('orientationchange', rechnen)
+    return () => { cancelAnimationFrame(raf); clearTimeout(spaet); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', rechnen) }
+  }, [ref, abh])
+}
+
 interface Props {
   /** Die neuesten İlanlar aus App.tsx (Hero, Favoriten-Zustand) */
   listings: Listing[]
@@ -167,6 +209,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
   const setzeFiltre = (f: string) => { setFiltre(f); setFiltreZaehler((n) => n + 1) }
   const trend = kategoriler.filter((k) => KATEGORI_FOTO[k.id])
   const supers = boosted || []
+  const trendRef = useRef<HTMLElement>(null)
+  useTrendFuellen(trendRef, trend.length)
 
   return (
     <div className="kb-anim pb-6">
@@ -186,7 +230,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       </section>
 
       {trend.length > 0 && (
-        <section className="kb-sec kb-wrap">
+        <section className="kb-sec kb-wrap kb-trend-sec" ref={trendRef}>
           <div className="kb-sec-h">
             <h2>{t('Trend Kategoriler')}</h2>
             <button type="button" className="kb-link" onClick={() => onGezgin(null)}>{t('Tümünü Gör →')}</button>

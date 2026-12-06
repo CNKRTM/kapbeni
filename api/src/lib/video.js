@@ -22,7 +22,20 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 
-const ZIEL_BYTE = 20 * 1024 * 1024;   // ab dieser Größe wird umgerechnet
+const ZIEL_BYTE = 20 * 1024 * 1024;   // ab dieser Größe wird umgerechnet (Altwert; die Engine rechnet immer um)
+// Sammelliste 4 (P10, Burak 06.12.2026): gespeichertes Video höchstens 10 MB. Upload-Grenze bleibt 90 MB
+// (Handyvideos sind roh 50–150 MB). Umsetzung: CRF mit Bitrate-Deckel (-maxrate/-bufsize), berechnet aus
+// Länge und Zielgröße (≈ 1,2 Mbit/s bei 60 s); ist das Ergebnis trotzdem größer, ein zweiter Lauf mit
+// fester, niedrigerer Bitrate. Das Original löscht der Medya-Motor nach dem Umrechnen (weg(quelle)).
+const SPEICHER_MAX_BYTE = 10 * 1024 * 1024;
+
+/** Video-Bitrate (kbit/s), damit dauer × (video + ton) sicher unter maxByte bleibt (8 % Reserve für Container). */
+function bitrateDeckel(dauer, maxByte = SPEICHER_MAX_BYTE, sesKbit = 64) {
+  const sn = Math.max(Number(dauer) || 60, 1);
+  const gesamt = Math.floor((maxByte * 8 * 0.92) / 1000 / sn);
+  return Math.max(200, Math.min(2500, gesamt - sesKbit));
+}
+
 const HOEHE = 720;
 const CRF = 28;
 const GLEICHZEITIG = 2;
@@ -90,11 +103,34 @@ function pruefen(pfad) {
  * Video mit ffmpeg auf Zielgröße herunterrechnen.
  * Wirft bei Fehler oder Zeitüberschreitung; die Zieldatei wird dann entfernt.
  */
-async function umrechnen(quelle, ziel, { hoehe = HOEHE, crf = CRF, sesKbit = 96 } = {}) {
+async function umrechnen(quelle, ziel, { hoehe = HOEHE, crf = CRF, sesKbit = 64, dauer = 0, maxByte = SPEICHER_MAX_BYTE } = {}) {
   await platzNehmen();
   const start = Date.now();
   try {
-    await new Promise((fertig, fehler) => {
+    const deckel = bitrateDeckel(dauer, maxByte, sesKbit);
+    await ffmpegLauf(quelle, ziel, hoehe, ['-crf', String(crf), '-maxrate', `${deckel}k`, '-bufsize', `${deckel * 2}k`], sesKbit);
+    let groesse = fs.statSync(ziel).size;
+    if (groesse > maxByte) {
+      // Zweiter Lauf: feste Bitrate mit Abschlag – selten (z. B. falsche Längenangabe im Container)
+      const fest = Math.max(150, Math.floor(deckel * 0.75 * (maxByte / groesse)));
+      console.log(`[video] ${(groesse / 1048576).toFixed(1)}MB > Grenze → zweiter Lauf mit ${fest}k`);
+      await ffmpegLauf(quelle, ziel, hoehe, ['-b:v', `${fest}k`, '-maxrate', `${fest}k`, '-bufsize', `${fest * 2}k`], Math.min(sesKbit, 48));
+      groesse = fs.statSync(ziel).size;
+    }
+    console.log(`[video] umgerechnet in ${((Date.now() - start) / 1000).toFixed(1)}s → ${(groesse / 1048576).toFixed(1)}MB (Deckel ${deckel}k)`);
+    return groesse;
+  } catch (e) {
+    try { if (fs.existsSync(ziel)) fs.unlinkSync(ziel); } catch { /* schon weg */ }
+    throw e;
+  } finally {
+    platzFreigeben();
+  }
+}
+
+/** Ein ffmpeg-Lauf (720p H.264 + AAC, faststart) mit der übergebenen Ratensteuerung. */
+function ffmpegLauf(quelle, ziel, hoehe, rate, sesKbit) {
+    return new Promise((fertig, fehler) => {
+
       const p = spawn('ffmpeg', [
         '-i', quelle,
         // -2 statt -1: die Breite muss gerade sein, sonst lehnt libx264 ab.
@@ -103,7 +139,7 @@ async function umrechnen(quelle, ziel, { hoehe = HOEHE, crf = CRF, sesKbit = 96 
         // yuv420p: sonst bleiben z. B. 4:2:2-Quellen 4:2:2 und spielen in
         // Safari/iOS nicht ab.
         '-pix_fmt', 'yuv420p',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf),
+        '-c:v', 'libx264', '-preset', 'veryfast', ...rate,
         '-c:a', 'aac', '-b:a', `${sesKbit}k`,
         // Der Index wandert an den Dateianfang, damit das Video sofort startet
         // und nicht erst vollständig geladen sein muss.
@@ -127,15 +163,6 @@ async function umrechnen(quelle, ziel, { hoehe = HOEHE, crf = CRF, sesKbit = 96 
       });
     });
 
-    const groesse = fs.statSync(ziel).size;
-    console.log(`[video] umgerechnet in ${((Date.now() - start) / 1000).toFixed(1)}s → ${(groesse / 1048576).toFixed(1)}MB`);
-    return groesse;
-  } catch (e) {
-    try { if (fs.existsSync(ziel)) fs.unlinkSync(ziel); } catch { /* schon weg */ }
-    throw e;
-  } finally {
-    platzFreigeben();
-  }
 }
 
 /**
@@ -160,4 +187,4 @@ function posterRoh(pfad, dauer = 0) {
   });
 }
 
-module.exports = { pruefen, umrechnen, posterRoh, auslastung, ZIEL_BYTE, HOEHE, CRF, GLEICHZEITIG, ZEITGRENZE_MS };
+module.exports = { pruefen, umrechnen, posterRoh, auslastung, bitrateDeckel, SPEICHER_MAX_BYTE, ZIEL_BYTE, HOEHE, CRF, GLEICHZEITIG, ZEITGRENZE_MS };

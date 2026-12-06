@@ -3,13 +3,9 @@ const router = require('express').Router();
 const { query } = require('../db/pool');
 const { authMiddleware } = require('../middleware/auth');
 
-const sayilar = async (userId) => {
-  const { rows } = await query(
-    `SELECT (SELECT count(*)::int FROM bildirimler WHERE user_id=$1 AND okundu=false) AS bildirim,
-            (SELECT count(*)::int FROM mesajlar m JOIN konusmalar k ON k.id=m.konusma_id
-              WHERE (k.alici_id=$1 OR k.satici_id=$1) AND m.gonderen_id<>$1 AND m.okundu=false) AS mesaj`, [userId]);
-  return rows[0];
-};
+// Sammelliste 4 (P7): Zähler zentral in lib/canli.js (Glocke ohne Chat-Meldungen, Mesajlar = ungelesene Nachrichten)
+const canli = require('../lib/canli');
+const sayilar = canli.sayilar;
 
 // Liste (neueste zuerst) + ungelesen-Zaehler
 router.get('/', authMiddleware, async (req, res) => {
@@ -31,15 +27,18 @@ router.get('/ozet', authMiddleware, async (req, res) => {
 
 router.put('/tumu-oku', authMiddleware, async (req, res) => {
   await query('UPDATE bildirimler SET okundu=true WHERE user_id=$1 AND okundu=false', [req.user.id]);
+  canli.bildir(req.user.id);
   res.json({ ok: true });
 });
 const idGecerli = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : res.status(400).json({ hata: 'Geçersiz id' }));
 router.put('/:id/oku', authMiddleware, idGecerli, async (req, res) => {
   await query('UPDATE bildirimler SET okundu=true WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+  canli.bildir(req.user.id);
   res.json({ ok: true });
 });
 router.delete('/:id', authMiddleware, idGecerli, async (req, res) => {
   await query('DELETE FROM bildirimler WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+  canli.bildir(req.user.id);
   res.json({ ok: true });
 });
 // Sammelliste 2, Punkt 19: FCM-Token der App (ein Token gehört immer genau einem Konto)

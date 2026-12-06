@@ -493,7 +493,8 @@ html{overflow-x:clip}
    Alles unter .kb-ivm und mit Praefix iv-, weil .ti/.f/.box mit Tabler/Tailwind kollidieren.
    ════════════════════════════════════════════════════════════════════════════ */
 .kb-ivm{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;font-family:var(--kb-font);color:var(--ink);-webkit-overflow-scrolling:touch}
-.kb-ivm button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+/* :where() = Spezifität 0,0,1 – sonst überschrieb dieser Reset .kb-btn-red (blasser „Devam“, Sammelliste 4 P8) */
+:where(.kb-ivm) button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .kb-ivm .iv-top{position:sticky;top:0;z-index:6;background:rgba(246,247,249,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .kb-ivm .iv-top>div{display:flex;align-items:center;gap:10px;min-height:56px}
 .kb-ivm .iv-top b{flex:1;font-size:15px;font-weight:800}
@@ -1336,3 +1337,64 @@ img.kb-img-lade{background:#e6e8ec;color:transparent;animation:kb-puls 1.4s ease
 .kb-msg-f button.kg.pasif{opacity:.45}
 .kb-msg-f button.kg.emo.on{box-shadow:var(--kb-shadow-sm),inset 0 0 0 1.5px var(--ink)}
 @media (max-width:420px){.kb-msg-f{gap:6px}.kb-msg-f button{width:42px;height:42px}}
+
+/* ═══ Sammelliste 4 – Paket C (07.12.2026) ═══════════════════════════════════════════════ */
+:root{--kb-sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))}
+
+/* P7: untere Leiste – alle Knöpfe passen ganz hinein (auch bei großer Systemschrift), Text notfalls „…“ */
+.kb-bnav.kaydir .ray{overflow-x:hidden;scroll-snap-type:none}
+.kb-bnav.kaydir .ray>button{flex:1 1 0;min-width:0;padding:4px 2px}
+.kb-bnav.kaydir .ray>button.plus{flex:0 0 54px;margin:-22px 4px 0}
+.kb-bnav .lbl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(11px,3vw)}
+
+/* P8: app-weite Regel für Haupt-Weiter-Knöpfe (Devam, Yayınla, Kaydet, Gönder, Kırp ve devam et, Teklif ver …):
+   rot + weiße Schrift; pulsiert, sobald man weiter kann; grau, solange etwas fehlt (Klick springt zum ersten
+   fehlenden Feld, lib/ileri.ts); bei „Bewegung reduzieren“ ohne Animation. */
+.kb-btn.kb-ileri{background:var(--red);color:#fff}
+.kb-btn.kb-ileri:hover{background:var(--red2)}
+.kb-btn.kb-ileri:not(.eksik):not(:disabled){animation:kb-ileri-puls 1.8s ease-out infinite}
+.kb-btn.kb-ileri.eksik,.kb-btn.kb-ileri:disabled{background:var(--mute);color:#fff;box-shadow:none;animation:none;opacity:1}
+.kb-btn.kb-ileri:disabled{cursor:default}
+@keyframes kb-ileri-puls{0%{box-shadow:0 0 0 0 rgba(229,57,53,.55)}70%{box-shadow:0 0 0 12px rgba(229,57,53,0)}100%{box-shadow:0 0 0 0 rgba(229,57,53,0)}}
+.kb-eksik-vurgu{outline:2px solid var(--red)!important;outline-offset:2px;border-radius:12px;animation:kb-eksik-blink .9s ease-in-out 2}
+@keyframes kb-eksik-blink{50%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){.kb-btn.kb-ileri,.kb-eksik-vurgu{animation:none!important}}
+
+/* P9: Öneri-Zeilen im „Fotoğraftan doldur“-Kasten umbrechen: Etikett + Knopf oben, Wert eigene Zeile */
+.kb-ivm .iv-ki div.iv-os{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px}
+.kb-ivm .iv-os>b{min-width:0}
+.kb-ivm .iv-os>.w{order:3;flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+.kb-ivm .iv-os>.a{margin-left:auto;max-width:100%}
+.kb-ivm .iv-os>.a.kb-btn{white-space:normal;text-align:center;line-height:1.2;padding-block:6px}
+.kb-ivm .iv-os .iv-opt{white-space:normal;margin-left:0}
+
+/* P11: Knopfpaare (İlan-Detail u. a.) – nebeneinander, wenn der Text passt, sonst untereinander; nie über den Rand */
+.kb-det-knopf,.kb-knopf-paar{display:flex;flex-wrap:wrap;gap:8px}
+.kb-det-knopf{margin-top:14px}
+.kb-det-knopf>.kb-btn,.kb-knopf-paar>.kb-btn{flex:1 1 max-content;min-width:0;max-width:100%;white-space:normal;text-align:center;line-height:1.2;padding:8px 14px}
+.kb-det-knopf>.kb-btn>i,.kb-knopf-paar>.kb-btn>i{flex:none}
+
+/* P12: Android-Navigationsleiste – nichts läuft darunter. Fester Streifen hinter der Leiste (über allem),
+   Vollbild-Fenster bekommen unten den Sicherheitsabstand. Dunkle Vollbilder (Zuschnitt, Lightbox) dunkel. */
+html.kb-app body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(--kb-sab);background:var(--card);z-index:2147483646;pointer-events:none}
+html.kb-app:has(.kb-kirp,[data-kb-dunkel]) body::after{background:#0F1117}
+.kb-ivm::after{content:"";display:block;height:var(--kb-sab)}
+html.kb-app .fixed.inset-0[aria-modal="true"]{padding-bottom:var(--kb-sab)}
+html.kb-app .kb-ivm .iv-act{padding-bottom:calc(12px + var(--kb-sab))}
+
+/* P24: App-Startseite – Trend-Block füllt den ersten Bildschirm (Höhe per JS in Anasayfa.tsx), Karten wachsen mit */
+@media (max-width:699px){
+  .kb-trend-sec.gross .kb-tcat .im{height:var(--kb-trend-im);aspect-ratio:auto}
+}
+/* Slider-Pfeile nie auf Touch-Geräten/in der App (Wischen reicht; überdeckten die Trend-Karte) */
+html.kb-app .kb-sl-pf,html.kb-app .kb-arrows{display:none!important}
+@media (hover:none),(pointer:coarse){.kb-sl-pf{display:none!important}}
+/* P11: auch die Knopfpaare in Sheets (Vazgeç / Gönder, Teklifi gönder …) umbrechen statt überlaufen */
+.kb-det-mbtn{flex-wrap:wrap}
+.kb-det-mbtn>.kb-btn{flex:1 1 max-content;min-width:0;max-width:100%;white-space:normal;text-align:center;line-height:1.2;padding-block:8px}
+.kb-det-sbtn>.kb-btn,.kb-det-act>.kb-btn{max-width:100%;white-space:normal;text-align:center;line-height:1.2}
+.kb-det-act{flex-wrap:wrap}
+/* P19: Ladeanzeige am Sprachwähler */
+.kb-spin{display:inline-block;animation:kb-spin .8s linear infinite}
+@keyframes kb-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.kb-spin{animation:none}}

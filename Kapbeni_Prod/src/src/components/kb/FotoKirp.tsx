@@ -149,7 +149,7 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
           <input type="range" min={1} max={ZOOM_MAX} step={0.01} value={lage.s} aria-label={t('Yakınlaştırma')} onChange={(e) => zoomAuf(Number(e.target.value))} />
           <button type="button" aria-label={t('Yakınlaştır')} onClick={() => zoomAuf(lage.s * 1.25)}><i className="ti ti-zoom-in" /></button>
         </div>
-        <button type="button" className="kb-btn kb-btn-red" style={{ width: '100%' }} onClick={fertig} disabled={!bild || laeuft}>
+        <button type="button" className={`kb-btn kb-btn-red kb-ileri${bild ? '' : ' eksik'}`} style={{ width: '100%' }} onClick={fertig} disabled={!bild || laeuft}>
           {laeuft ? t('Fotoğraf hazırlanıyor…') : t('Kırp ve devam et')}
         </button>
       </div>

@@ -136,12 +136,12 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
           </button>
           {adim < 2 ? (
             <button type="button" onClick={() => setAdim(adim + 1)}
-              className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer">
+              className="flex-1 kb-btn kb-btn-red kb-ileri">
               {t('İleri')}
             </button>
           ) : (
             <button type="button" onClick={() => schliessen('ilanver')}
-              className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer">
+              className="flex-1 kb-btn kb-btn-red kb-ileri">
               {t('Şimdi ilan ver')}
             </button>
           )}

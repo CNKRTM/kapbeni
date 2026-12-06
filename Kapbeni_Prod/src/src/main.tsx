@@ -1,6 +1,6 @@
 // Zuerst: registriert den popstate-Waechter fuer Fenster (Auftragssammlung K)
 import { startNachOverlayBereinigung } from './lib/geriTusu'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 // Design-Grundlage Entwurf A (UI A Stufe 1) — nach Tailwind laden, damit Preflight die kb-Klassen nicht überschreibt
@@ -12,18 +12,35 @@ import CerezBanner from './components/CerezBanner'
 // Android-App (Capacitor): Adressen auf kapbeni.com, Header, html.kb-app, Tastatur – vor dem ersten Render
 import { appBaslat } from './lib/app'
 // Mehrsprachigkeit: Sprache wählen und Sprachdateien laden, bevor gerendert wird (lib/dil.ts)
-import { dilYukle } from './lib/dil'
+import { dilYukle, DIL_DEGISTI } from './lib/dil'
 
 appBaslat()
 
 // Scrollposition stellt App.tsx je History-Station selbst wieder her.
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
 
+// Sammelliste 4 (P19): Sprachwechsel ohne Neuladen. Nach dilSec() wird die App mit neuem Schlüssel neu
+// aufgebaut – so sind auch Texte, die Komponenten einmalig berechnet/zwischengespeichert haben, sofort übersetzt.
+// Die Anmeldung (AuthProvider) bleibt erhalten, die Seite kommt aus der Adresse (#/…) zurück.
+function DilKoku() {
+  const [surum, setSurum] = useState(0)
+  useEffect(() => {
+    const f = () => setSurum((n) => n + 1)
+    window.addEventListener(DIL_DEGISTI, f)
+    return () => window.removeEventListener(DIL_DEGISTI, f)
+  }, [])
+  return (
+    <div key={surum} style={{ display: 'contents' }}>
+      <App />
+      <CerezBanner />
+    </div>
+  )
+}
+
 dilYukle().catch(() => {}).finally(() => startNachOverlayBereinigung(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <App />
-      <CerezBanner />
+      <DilKoku />
     </AuthProvider>
   </StrictMode>,
 )))

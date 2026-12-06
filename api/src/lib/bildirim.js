@@ -28,6 +28,8 @@ const pushKanal = (tip) => (String(tip).startsWith('teklif') ? 'teklifler' : 'me
 const kisalt = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakTip = null, kaynakId = null, push }) {
+  // Sammelliste 4 (P7): Zähler des Empfängers live nachziehen (auch wenn die Meldung abgeschaltet ist –
+  // eine neue Chat-Nachricht ändert den Mesajlar-Zähler trotzdem)
   try {
     if (!userId || !tip) return null;
     const kol = TERCIH[tip];
@@ -50,6 +52,8 @@ async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakT
   } catch (e) {
     console.warn('[bildirim] nicht gespeichert:', e.message);
     return null;
+  } finally {
+    try { require('./canli').bildir(userId); } catch { /* nie stören */ }
   }
 }
 
@@ -70,6 +74,7 @@ async function okunduYap(userId, kaynakTip, kaynakId) {
   try {
     await query('UPDATE bildirimler SET okundu=true WHERE user_id=$1 AND kaynak_tip=$2 AND kaynak_id=$3 AND okundu=false',
       [userId, kaynakTip, kaynakId]);
+    require('./canli').bildir(userId);
   } catch (e) { console.warn('[bildirim] okundu:', e.message); }
 }
 

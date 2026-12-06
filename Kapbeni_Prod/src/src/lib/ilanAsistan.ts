@@ -74,6 +74,18 @@ const ETIKET_KATEGORI: Record<string, string> = {
   'cosmetics': 'kisisel-bakim-kozmetik', 'perfume': 'parfum',
 }
 
+// Sammelliste 4 (P9): Ein Multimeter wurde als „Telefon (%82)“ vorgeschlagen. ML Kit hält viele Geräte mit
+// Display/Tasten für „Mobile phone“. Regel jetzt allgemein:
+//  - SPEZIFISCH: diese Zuordnungen gelten nur bei hoher Sicherheit (≥ 0,9) und wenn kein anderes Etikett
+//    der Liste etwas anderes nahelegt; sonst wird auf die Elternkategorie abgebildet (ELTERN).
+//  - Allgemeine Elektronik-Etiketten führen auf „Elektronik“ statt auf eine Unterkategorie.
+const SPEZIFISCH_SCHWELLE = 0.9
+const ELTERN: Record<string, string> = {
+  telefon: 'elektronik', tablet: 'elektronik', bilgisayar: 'elektronik', 'giyilebilir-teknoloji': 'elektronik',
+}
+const ALLGEMEIN_ELEKTRONIK = new Set(['gadget', 'electronics', 'electronic device', 'electronic instrument',
+  'measuring instrument', 'multimeter', 'remote control', 'calculator', 'electrical supply', 'cable', 'circuit'])
+
 // Zeilen, die eher Aufdruck als Marke sind
 const KEINE_MARKE = /^(MADE IN|MODEL|TYPE|TİP|TIP|SERIAL|S\/N|SN|INPUT|OUTPUT|POWER|BARCODE|LOT|REF|CE|ROHS|NEW|YENİ|YENI)\b/
 const EINHEIT = /^\d+([.,]\d+)?(W|V|L|KG|G|MM|CM|M|GB|TB|MB|MAH|HZ|KHZ|MHZ|A|MA|ML|LT|CC|"|INCH)$/i
@@ -112,10 +124,18 @@ function ausGeraet(s: AnalizSonuc): FotoOneri {
   }
   let kategoriSlug: string | undefined
   let kategoriGrund: string | undefined
-  for (const e of [...(s.etiketler || [])].sort((a, b) => b.guven - a.guven)) {
+  const sortiert = [...(s.etiketler || [])].sort((a, b) => b.guven - a.guven)
+  const allgemeinDa = sortiert.some((e) => e.guven >= 0.5 && ALLGEMEIN_ELEKTRONIK.has(e.ad.toLowerCase()))
+  for (const e of sortiert) {
     if (e.guven < 0.7) break
-    const k = ETIKET_KATEGORI[e.ad.toLowerCase()]
-    if (k) { kategoriSlug = k; kategoriGrund = `${e.ad} %${Math.round(e.guven * 100)}`; break }
+    const ad = e.ad.toLowerCase()
+    const grund = `${e.ad} %${Math.round(e.guven * 100)}`
+    if (ALLGEMEIN_ELEKTRONIK.has(ad)) { kategoriSlug = 'elektronik'; kategoriGrund = grund; break }
+    const k = ETIKET_KATEGORI[ad]
+    if (!k) continue
+    // Unterkategorie nur bei hoher Sicherheit ohne Gegenhinweis, sonst die allgemeinere Kategorie
+    if (ELTERN[k] && (e.guven < SPEZIFISCH_SCHWELLE || allgemeinDa)) { kategoriSlug = ELTERN[k]; kategoriGrund = grund; break }
+    kategoriSlug = k; kategoriGrund = grund; break
   }
   return {
     baslik: baslik?.slice(0, 70), marka: markaH, model, kategoriSlug, kategoriGrund,

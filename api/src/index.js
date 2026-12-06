@@ -132,6 +132,8 @@ app.get('/api/health', (req, res) => res.json({ durum: 'ok', zaman: new Date() }
 
 // Socket.IO — gerçek zamanlı mesajlaşma
 const onlineUsers = {};
+// Sammelliste 4 (P7): Live-Zähler Glocke/Mesajlar je Konto (lib/canli.js, JWT im Handshake)
+require('./lib/canli').kur(io);
 io.on('connection', (socket) => {
   socket.on('giris', (userId) => { onlineUsers[userId] = socket.id; });
   socket.on('konusma_gir', (konusmaId) => socket.join(`konusma_${konusmaId}`));

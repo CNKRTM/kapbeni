@@ -25,7 +25,7 @@ import OnayModal from '../components/OnayModal'
 import { useGeriKapat } from '../lib/geriTusu'
 import { yeniUyeMi } from '../components/kb/GuvenRozeti'
 import { useAuth } from '../context/AuthContext'
-import { bildirimYenile } from '../lib/bildirimOzet'
+import { bildirimYenile, SAYAC_DEGISTI } from '../lib/bildirimOzet'
 import { formatFiyat } from '../components/ProductCard'
 import IlanResim from '../components/IlanResim'
 
@@ -98,7 +98,7 @@ function SohbetSikayet({ konusmaId, onKapat }: { konusmaId: string | number | nu
             {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
             <div className="kb-det-mbtn">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>{t('Vazgeç')}</button>
-              <button type="button" className="kb-btn kb-btn-red" disabled={laeuft} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
+              <button type="button" className="kb-btn kb-btn-red kb-ileri" disabled={laeuft} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
             </div>
           </>
         )}
@@ -201,7 +201,7 @@ function KargoPaylas({ konusmaId, onKapat, onGonderildi }: { konusmaId: string |
         {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
         <div className="kb-det-mbtn">
           <button type="button" className="kb-btn kb-btn-ghost" onClick={kapat}>{t('Vazgeç')}</button>
-          <button type="button" className="kb-btn kb-btn-red" disabled={laeuft} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
+          <button type="button" className="kb-btn kb-btn-red kb-ileri" disabled={laeuft} onClick={gonder}>{laeuft ? t('Gönderiliyor…') : t('Gönder')}</button>
         </div>
       </div>
     </div>
@@ -356,6 +356,16 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   }
 
   useEffect(() => { if (user) loadChats() }, [user])
+  // Sammelliste 4 (P7): neuer Zählerstand per Socket → Liste und offene Konversation sofort nachladen
+  const aktivIdRef = useRef<string | number | null>(null)
+  aktivIdRef.current = activeChat?.id ?? null
+  useEffect(() => {
+    if (!user) return
+    const f = () => { loadChats(); if (aktivIdRef.current != null) loadMessages(aktivIdRef.current) }
+    window.addEventListener(SAYAC_DEGISTI, f)
+    return () => window.removeEventListener(SAYAC_DEGISTI, f)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
   useEffect(() => { if (messages.some((m) => m.tip === 'kargo') && !kargoFirmalar.length) kargoFirmalariYukle().then(setKargoFirmalar) }, [messages, kargoFirmalar.length])
 
   useEffect(() => {

@@ -46,7 +46,7 @@ const ROUTEN = [
   [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
   [/^\/degerlendirme(\/|$)/, 'degerlendirmeler'],
   [/^\/mesajlar(\/|$)/, 'mesajlar'],
-  [/^\/(support-tickets|oneriler)(\/|$)/, 'destek'],
+  [/^\/(support-tickets|oneriler|geri-bildirimler)(\/|$)/, 'destek'],
   [/^\/(kategoriler|ozellik|secenek)(\/|$)/, 'kategoriler'],
   [/^\/(vitrin|slider)(\/|$)/, 'vitrin'],
   [/^\/(siparisler|odemeler|iyzico-durum)(\/|$)/, 'finans'],   // Etappe 1 Zahlung (07.12.2026)

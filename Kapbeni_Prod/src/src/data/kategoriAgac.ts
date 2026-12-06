@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
-import { tk } from '../lib/dil'
+import { tk, DIL_DEGISTI } from '../lib/dil'
 
 export interface SubCategory {
   id: string        // DB-Slug — identisch mit dem, was der Filter vergleicht
@@ -115,13 +115,24 @@ export function adapt(api: ApiAna[]): Category[] {
 
 // ── Modul-weiter Zustand: ein Fetch für alle Ansichten ──────────────────────
 let cache: Category[] | null = null
+let roh: ApiAna[] | null = null   // P19: Rohdaten für die Neu-Übersetzung beim Sprachwechsel
 let inflight: Promise<Category[]> | null = null
 const abonnenten = new Set<(c: Category[]) => void>()
+
+// Sammelliste 4 (P19): nach einem Sprachwechsel die Namen sofort neu übersetzen (ohne neuen Abruf)
+if (typeof window !== 'undefined') {
+  window.addEventListener(DIL_DEGISTI, () => {
+    if (!roh) return
+    cache = adapt(roh)
+    abonnenten.forEach(fn => fn(cache!))
+  })
+}
 
 async function laden(): Promise<Category[]> {
   if (inflight) return inflight
   inflight = ve.get<ApiAna[]>('/kategoriler')
     .then(res => {
+      roh = res
       cache = adapt(res)
       abonnenten.forEach(fn => fn(cache!))
       return cache

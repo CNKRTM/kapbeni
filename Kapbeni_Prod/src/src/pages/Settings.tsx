@@ -668,7 +668,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 {sfMeldung && <div className={sfMeldung.ok ? 'kb-au-bilgi' : 'kb-au-hata'} role={sfMeldung.ok ? 'status' : 'alert'}>{sfMeldung.text}</div>}
                 <div className="flex gap-2">
                   <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { setSfOffen(false); setSfEski(''); setSfYeni(''); setSfYeni2('') }}>{t('Vazgeç')}</button>
-                  <button type="submit" className="kb-btn kb-btn-red flex-1" disabled={sfLaeuft}>{sfLaeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>
+                  <button type="submit" className="kb-btn kb-btn-red kb-ileri flex-1" disabled={sfLaeuft}>{sfLaeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>
                 </div>
                 <p className="text-[11px] text-gray-500">{t('Şifreni unuttuysan çıkış yapıp giriş penceresindeki „Şifremi unuttum“ bağlantısını kullan.')}</p>
               </form>

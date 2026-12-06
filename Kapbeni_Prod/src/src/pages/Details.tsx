@@ -22,6 +22,7 @@ import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
 import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
 import { t, tk, yerel } from '../lib/dil'
+import { eksikAlanaGit } from '../lib/ileri'
 
 interface Props {
   listing: Listing
@@ -602,7 +603,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
       {/* Lightbox – dieselbe Datenquelle wie die Galerie (stationen), per Portal an body */}
       {lightbox && jetzt && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" role="dialog" aria-modal="true" aria-label={t('Fotoğraflar')} onClick={lightboxZu}>
+        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" data-kb-dunkel role="dialog" aria-modal="true" aria-label={t('Fotoğraflar')} onClick={lightboxZu}>
           <div className="flex items-center justify-between px-4 py-3 text-white/90 flex-shrink-0">
             <span className="text-sm font-bold">{stationen.length > 1 ? `${i + 1} / ${stationen.length}` : ''}</span>
             <button onClick={lightboxZu} aria-label={t('Kapat')} className="kb-x">
@@ -711,7 +712,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 {teklifHata && <p role="alert" className="kb-hs-hata">{teklifHata}</p>}
                 <div className="kb-det-mbtn">
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>{t('Vazgeç')}</button>
-                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}>{t('Teklifi gönder')}</button>
+                  <button type="button" className={`kb-btn kb-btn-red kb-ileri${teklifFiyat && parseFloat(teklifFiyat) > 0 ? '' : ' eksik'}`} style={{ flex: 1 }}
+                    aria-disabled={!(teklifFiyat && parseFloat(teklifFiyat) > 0) || undefined}
+                    onClick={(e) => (teklifFiyat && parseFloat(teklifFiyat) > 0 ? handleTeklifGonder() : eksikAlanaGit((e.currentTarget.closest('.kb-sheet') as HTMLElement | null)?.querySelector('input') as HTMLElement | null))}>{t('Teklifi gönder')}</button>
                 </div>
               </>
             )}
@@ -747,7 +750,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 {reportHata && <p role="alert" className="kb-hs-hata">{reportHata}</p>}
                 <div className="kb-det-mbtn">
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={reportZu}>{t('Vazgeç')}</button>
-                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleReport} disabled={!reportType}>{t('Şikayeti gönder')}</button>
+                  <button type="button" className={`kb-btn kb-btn-red kb-ileri${reportType ? '' : ' eksik'}`} style={{ flex: 1 }} aria-disabled={!reportType || undefined}
+                    onClick={(e) => (reportType ? handleReport() : eksikAlanaGit((e.currentTarget.closest('.kb-sheet') as HTMLElement | null)?.querySelector('select, [role="radiogroup"], input') as HTMLElement | null))}>{t('Şikayeti gönder')}</button>
                 </div>
               </>
             )}

@@ -132,7 +132,9 @@ async function videoJob(job) {
   const tmpPoster = path.join(TMP_MEDYA(), `aus_${posterName}`);
   try {
     try {
-      await videoLib.umrechnen(quelle, tmpVideo, { hoehe: ayar.video_yukseklik, crf: ayar.video_crf, sesKbit: ayar.video_ses_kbit });
+      // P10 (Sammelliste 4): Länge für den Bitrate-Deckel, gespeichert ≤ video_max_mb (Standard 10 MB)
+      await videoLib.umrechnen(quelle, tmpVideo, { hoehe: ayar.video_yukseklik, crf: ayar.video_crf, sesKbit: ayar.video_ses_kbit,
+        dauer: probe.dauer, maxByte: ayar.video_max_mb * 1024 * 1024 });
     } catch (e) {
       // Zeitgrenze kann an Last liegen → wiederholen; alles andere ist die Datei.
       const zeit = /Zeitgrenze/.test(e.message);

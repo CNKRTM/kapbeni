@@ -163,7 +163,7 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
       {hata && <div className="kb-au-hata" role="alert">{hata}</div>}
       <div className="kb-kirp-knoepfe">
         <button type="button" className="kb-btn kb-btn-ghost" onClick={src ? () => { setSrc(null); setNat(null) } : onVazgec}>{src ? t('Başka görsel') : t('Vazgeç')}</button>
-        {src && <button type="button" className="kb-btn kb-btn-red" disabled={!nat || laeuft} onClick={kaydet}>{laeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>}
+        {src && <button type="button" className="kb-btn kb-btn-red kb-ileri" disabled={!nat || laeuft} onClick={kaydet}>{laeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>}
       </div>
     </div>
   )

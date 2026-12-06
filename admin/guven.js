@@ -22,7 +22,7 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
     try {
       const w = ['1=1']; const p = [];
       const add = (sql, v) => { p.push(v); w.push(sql.replace('$?', '$' + p.length)); };
-      if (['yayinda', 'gizli'].includes(req.query.durum)) add('d.durum=$?', req.query.durum);
+      if (['yayinda', 'gizli', 'bekliyor'].includes(req.query.durum)) add('d.durum=$?', req.query.durum);   // Paket C: blind wartende
       if (['satici', 'alici'].includes(req.query.rol)) add('d.rol=$?', req.query.rol);
       if (/^[1-5]$/.test(String(req.query.puan || ''))) add('d.puan=$?', Number(req.query.puan));
       if (req.query.sikayetli === '1') w.push('d.sikayet_sayisi>0');
@@ -35,7 +35,7 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
       }
       const sql = w.join(' AND ');
       const { rows } = await q(`
-        SELECT d.id, d.puan, d.yorum, d.rol, d.durum, d.created_at, d.cevap, d.cevap_at, d.gizli_sebep, d.gizli_at,
+        SELECT d.id, d.puan, d.yorum, d.rol, d.durum, d.gorunur_at, d.created_at, d.cevap, d.cevap_at, d.gizli_sebep, d.gizli_at,
                d.sikayet_sayisi, d.test_verisi, i.uuid AS ilan_uuid, i.baslik AS ilan_baslik,
                v.musteri_no AS veren_no, concat_ws(' ',v.ad,v.soyad) AS veren_ad, v.cinsiyet AS veren_c, v.hesap_tipi AS veren_tip,
                a.musteri_no AS alan_no, concat_ws(' ',a.ad,a.soyad) AS alan_ad, a.cinsiyet AS alan_c, a.hesap_tipi AS alan_tip,
@@ -46,7 +46,7 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
           LEFT JOIN admin_users au ON au.id=d.gizli_admin_id
          WHERE ${sql} ORDER BY d.created_at DESC LIMIT 300`, p);
       const { rows: k } = await q(`SELECT count(*)::int toplam, count(*) FILTER (WHERE durum='gizli')::int gizli,
-          count(*) FILTER (WHERE sikayet_sayisi>0 AND durum='yayinda')::int sikayetli, ROUND((AVG(puan) FILTER (WHERE durum='yayinda'))::numeric,2) ort  -- E2E2: Ø nur sichtbare
+          count(*) FILTER (WHERE sikayet_sayisi>0 AND durum='yayinda')::int sikayetli, count(*) FILTER (WHERE durum='bekliyor')::int bekliyor, ROUND((AVG(puan) FILTER (WHERE durum='yayinda'))::numeric,2) ort  -- E2E2: Ø nur sichtbare
           FROM degerlendirmeler`);
       res.json({ ozet: k[0], degerlendirmeler: rows });
     } catch (e) { hataYanit(res, e); }
