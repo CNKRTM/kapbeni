@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.72.2 — 2026-12-06
+
+Zahlung: Ergebnis-Symbole aus dem vorhandenen Icon-Satz
+
+- Chronik: Zahlung Etappe 1 (iyzico Sandbox), v1.72.0/v1.72.1
+
 ## 1.72.1 — 2026-12-06
 
 Zahlung: Ergebnis-Symbol ohne Bestellnr.; Kimlik-Band Musterkarte Örnek (Hauptagent)
