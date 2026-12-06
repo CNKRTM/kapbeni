@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.73.1 — 2026-12-06
+
+Fotoğraftan doldur (App, IlanAsistan) + site-ayarlari → Modul ayarlar
+
+- Chronik: v1.73.0 Etappe 2 (Rechnung, İade, Muhasebe, PDF, lokale Sicherung)
+
 ## 1.73.0 — 2026-12-06
 
 Etappe 2: KolayBi-Rechnung, İade, Muhasebe-Seiten, PDF-Vorlagen, lokale DB-Sicherung, ti-filled-Aliase

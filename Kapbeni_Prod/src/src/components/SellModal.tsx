@@ -18,6 +18,8 @@ import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import KatIcon, { KatEtiket } from './kb/KatIcon'
 import { bilderVerkleinern } from '../lib/bildVerkleinern'
+import { mutlakUrl } from '../lib/app'
+import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri } from '../lib/ilanAsistan'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -250,6 +252,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [ozellikDeger, setOzellikDeger] = useState<Record<string, string>>(vorgabe?.ozellikler || {})
   const [kiOneri, setKiOneri] = useState<string | null>(null)
   const [kiLaeuft, setKiLaeuft] = useState(false)
+  // Fotoğraftan doldur (App 0.3.6): Vorschlag aus dem Kapak-Foto, auf dem Gerät erzeugt
+  const asistanVar = useMemo(() => ilanAsistanVar(), [])
+  const [fotoOneri, setFotoOneri] = useState<FotoOneri | null>(null)
+  const [fotoOneriKey, setFotoOneriKey] = useState('')
+  const [fotoOkunuyor, setFotoOkunuyor] = useState(false)
+  const [fotoOneriHata, setFotoOneriHata] = useState<string | null>(null)
+  const [fotoYazilan, setFotoYazilan] = useState<string[]>([])
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
   const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url })))
   const [video, setVideo] = useState<File | null>(null)
@@ -502,6 +511,100 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     } catch (err: any) {
       setErrors((p) => ({ ...p, description: err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : 'Şu anda öneri oluşturulamadı.' }))
     } finally { setKiLaeuft(false) }
+  }
+
+  // ── Fotoğraftan doldur (nur App, natives Plugin IlanAsistan; Foto bleibt auf dem Gerät) ──
+  // Leere Felder werden direkt gefüllt, belegte nur als Öneri angeboten. Preis nie.
+  type OneriAlan = 'baslik' | 'aciklama' | 'marka' | 'model'
+  const ozTanim = (alan: string) => tanimlar.find((x) => x.alan_adi === alan)
+  const ozPassend = (t: OzellikTanim, v: string) =>
+    t.tip === 'secim' ? (t.secenekler.find((o) => tuerkischGleich(o, v)) || '') : t.tip === 'sayi' ? '' : v.slice(0, 120)
+  const kategoriTreffer = (k?: string) => {
+    if (!k) return null
+    for (const h of kategoriler) {
+      if (h.id === k) return { h, slug: h.id, label: h.label }
+      const g = h.gruppen.find((x) => x.id === k)
+      if (g) return { h, slug: g.id, label: `${h.label} › ${g.label}` }
+    }
+    return null
+  }
+  const kategoriPasst = (k: string) => {
+    const t = kategoriTreffer(k)
+    if (!t) return true   // unbekannter Slug → kein Vorschlag
+    if (t.slug === t.h.id) return hauptId === t.h.id
+    return slug === t.slug || !!t.h.gruppen.find((x) => x.id === t.slug)?.sub.some((x) => x.id === slug)
+  }
+  const fotoOneriUygula = (alan: OneriAlan, v: string) => {
+    if (alan === 'baslik') { setTitle(v.slice(0, BASLIK_MAX)); badWeg('baslik') }
+    else if (alan === 'aciklama') { setDescription(v.slice(0, ACIKLAMA_MAX)); badWeg('aciklama') }
+    else { const t = ozTanim(alan); const w = t ? ozPassend(t, v) : ''; if (t && w) ozellikSetzen(t.id, w) }
+  }
+  const fotodanDoldur = async () => {
+    const b = bilder[0]
+    if (!b) return
+    setFotoOkunuyor(true); setFotoOneri(null); setFotoOneriHata(null); setFotoYazilan([])
+    try {
+      const blob = b.art === 'neu' ? b.datei
+        : await fetch(mutlakUrl(b.url)).then((r) => { if (!r.ok) throw new Error('foto'); return r.blob() })
+      const o = oneriCikar(await IlanAsistan.analiz({ base64: await base64Oku(blob) }))
+      const yazilan: string[] = []
+      if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
+      if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
+      for (const alan of ['marka', 'model'] as const) {
+        const v = o[alan]; const t = ozTanim(alan)
+        if (v && t && !String(ozellikDeger[String(t.id)] || '').trim() && ozPassend(t, v)) { fotoOneriUygula(alan, v); yazilan.push(alan) }
+      }
+      setFotoYazilan(yazilan); setFotoOneri(o); setFotoOneriKey(quelle(b))
+      if (!o.baslik && !o.aciklama && !o.marka && !o.model && !o.kategoriSlug && !o.barkod && !o.metin)
+        setFotoOneriHata('Bu fotoğraftan öneri çıkmadı. Bilgileri kendin girebilirsin.')
+    } catch {
+      setFotoOneriHata('Fotoğraf okunamadı. Bilgileri kendin girebilirsin.')
+    } finally { setFotoOkunuyor(false) }
+  }
+  const fotoOneriKutusu = () => {
+    const o = fotoOneri && bilder[0] && fotoOneriKey === quelle(bilder[0]) ? fotoOneri : null
+    const ROZET: React.CSSProperties = { fontSize: 10.5, fontWeight: 800, color: 'var(--red)', boxShadow: 'inset 0 0 0 1.2px var(--red)', borderRadius: 999, padding: '1px 7px', textTransform: 'uppercase', letterSpacing: '.03em' }
+    const satir = (alan: OneriAlan, etiket: string, deger: string | undefined, simdiki: string) => deger ? (
+      <div key={alan} style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+        <span style={ROZET}>Öneri</span>
+        <b style={{ minWidth: 64 }}>{etiket}</b>
+        <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{alan === 'aciklama' && deger.length > 160 ? deger.slice(0, 160) + '…' : deger}</span>
+        {fotoYazilan.includes(alan) ? <span className="iv-opt">boş alana yazıldı</span>
+          : simdiki.trim() === deger.trim() ? <span className="iv-opt">alanda</span>
+          : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>Kullan</button>}
+      </div>
+    ) : null
+    const kat = o?.kategoriSlug && !kategoriPasst(o.kategoriSlug) ? kategoriTreffer(o.kategoriSlug) : null
+    return (
+      <div className="iv-ki" data-f="fotoOneri" style={{ background: '#F4F1FF', marginTop: 12, whiteSpace: 'normal' }}>
+        <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 0 }}>
+          <button type="button" className="iv-mini" onClick={fotodanDoldur} disabled={fotoOkunuyor}>
+            <i className="ti ti-sparkles" aria-hidden="true" />{fotoOkunuyor ? 'Fotoğraf telefonunda okunuyor…' : 'Fotoğraftan doldur'}
+          </button>
+          {!o && !fotoOkunuyor && <span style={{ fontSize: 12, color: 'var(--mute)' }}>Kapak fotoğrafından başlık, marka ve kategori önerisi</span>}
+        </div>
+        {fotoOneriHata && <div className="iv-hint">{fotoOneriHata}</div>}
+        {o && (
+          <div style={{ display: 'block' }}>
+            {satir('baslik', 'Başlık', o.baslik, title)}
+            {satir('aciklama', 'Açıklama', o.aciklama, description)}
+            {ozTanim('marka') && satir('marka', 'Marka', o.marka, wertVon('marka'))}
+            {ozTanim('model') && satir('model', 'Model', o.model, wertVon('model'))}
+            {kat && (
+              <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+                <span style={ROZET}>Öneri</span>
+                <b style={{ minWidth: 64 }}>Kategori</b>
+                <span style={{ flex: 1, minWidth: 0 }}>{kat.label}{o.kategoriGrund ? <span className="iv-opt">({o.kategoriGrund})</span> : null}</span>
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => waehle(kat.h, kat.slug, kat.label)}>Bu kategoriye geç</button>
+              </div>
+            )}
+            {o.barkod && <div className="iv-hint" style={{ display: 'block' }}>Barkod: {o.barkod}</div>}
+            {o.metin && <div className="iv-hint" style={{ display: 'block' }}>Fotoğraftaki yazı: {o.metin}</div>}
+          </div>
+        )}
+        <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.</small>
+      </div>
+    )
   }
 
   // ── Pruefung je Schritt ──
@@ -875,6 +978,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       </div>
       {bad.has('foto') && <div className="iv-err">En az bir fotoğraf ekle.</div>}
       {errors.foto && <div className="iv-err">{errors.foto}</div>}
+      {asistanVar && bilder.length > 0 && fotoOneriKutusu()}
       {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {(medienBytes() / 1048576).toFixed(1)}MB). Videoyu kısaltın veya fotoğraf çıkarın.</div>}
 
       <div className="iv-vid">

@@ -53,7 +53,7 @@ const ROUTEN = [
   [/^\/(finans|faturalar|iadeler|kolaybi-durum)(\/|$)/, 'finans'],   // Etappe 2 (08.12.2026): Rechnung, İade, KolayBi
   [/^\/pdf-motoru(\/|$)/, 'ayarlar'],   // Etappe 2: PDF-Engine (Sistem)
   [/^\/(paketler|paket-kuponlari|abonelikler|vitaminler)(\/|$)/, 'paketler'],
-  [/^\/(entegrasyonlar|whatsapp-ayar|medya)(\/|$)/, 'ayarlar'],
+  [/^\/(entegrasyonlar|whatsapp-ayar|medya|site-ayarlari)(\/|$)/, 'ayarlar'],   // site-ayarlari: Sosyal Medya & Ödeme
   [/^\/(personel|roller)(\/|$)/, 'personel'],
   [/^\/yedekleme(\/|$)/, 'yedekleme'],
   [/^\/(log|audit)(\/|$)/, 'log'],
