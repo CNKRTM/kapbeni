@@ -122,10 +122,9 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
           </div>
         )}
 
+        {/* Keine Prüfung durch Kap Beni/KI vor der Veröffentlichung (Burak 06.12.2026) */}
         {adim === 2 && (
           <ul className="space-y-2.5">
-            <Madde icon="shield-check">{t('İlanınız, gönderildikten sonra')} <strong>{t('birkaç saniye içinde')}</strong> {t('yapay zekâ ile kontrol edilir.')}</Madde>
-            <Madde icon="clock">{t('Uygunsa hemen yayına girer. Emin olunamazsa ekibimiz inceler; bu durumda yayına alınması biraz sürebilir.')}</Madde>
             <Madde icon="rocket"><strong>{t('Öne Çıkan / Doping')}</strong> {t('ile ilanınızı daha fazla kişiye gösterebilirsiniz.')}</Madde>
           </ul>
         )}

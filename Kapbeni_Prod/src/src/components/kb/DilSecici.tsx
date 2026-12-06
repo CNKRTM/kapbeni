@@ -4,7 +4,7 @@
 //  und hat Vorrang vor der Browser-/Handysprache (lib/dil.ts → dilSec lädt neu).
 //  Varianten: `tam` (Flagge + Name, Footer/Ayarlar), `kompakt` (Flagge + Kürzel, Navbar).
 // ════════════════════════════════════════════════════════════════════════════
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { DILLER, aktifDil, dilSec, t } from '../../lib/dil'
 
 export function Bayrak({ kod, boy = 16 }: { kod: string; boy?: number }) {
@@ -13,8 +13,22 @@ export function Bayrak({ kod, boy = 16 }: { kod: string; boy?: number }) {
 
 export default function DilSecici({ varyant = 'tam', yukari = false }: { varyant?: 'tam' | 'kompakt'; yukari?: boolean }) {
   const [acik, setAcik] = useState(false)
+  // Lage der Liste: am Knopf ausgerichtet, aber nie aus dem Bildschirm (Handy-Footer schnitt links ab, Burak 06.12.2026)
+  const [lage, setLage] = useState<CSSProperties>({})
   const kutu = useRef<HTMLDivElement>(null)
   const aktif = DILLER.find((d) => d.kod === aktifDil()) || DILLER[0]
+
+  const oeffnen = () => {
+    const r = kutu.current?.getBoundingClientRect()
+    if (r) {
+      const breite = 200, rand = 8, vw = window.innerWidth, vh = window.innerHeight
+      const st: CSSProperties = r.left + breite <= vw - rand ? { left: 0, right: 'auto' } : r.right - breite >= rand ? { right: 0, left: 'auto' } : { left: rand - r.left, right: 'auto' }
+      st.maxHeight = Math.max(160, (yukari ? r.top : vh - r.bottom) - 16)
+      st.overflowY = 'auto'
+      setLage(st)
+    }
+    setAcik(true)
+  }
 
   useEffect(() => {
     if (!acik) return
@@ -33,13 +47,13 @@ export default function DilSecici({ varyant = 'tam', yukari = false }: { varyant
   return (
     <div ref={kutu} className={`kb-dil kb-dil-${varyant}${yukari ? ' yukari' : ''}`}>
       <button type="button" className="kb-dil-btn" aria-haspopup="listbox" aria-expanded={acik}
-        aria-label={t('Dil seç')} title={t('Dil seç')} onClick={() => setAcik((v) => !v)}>
+        aria-label={t('Dil seç')} title={t('Dil seç')} onClick={() => (acik ? setAcik(false) : oeffnen())}>
         <Bayrak kod={aktif.bayrak} />
         <span>{varyant === 'kompakt' ? aktif.kod.toUpperCase() : aktif.ad}</span>
         <i className="ti ti-chevron-down" aria-hidden="true" />
       </button>
       {acik && (
-        <ul className="kb-dil-liste" role="listbox" aria-label={t('Dil seç')}>
+        <ul className="kb-dil-liste" style={lage} role="listbox" aria-label={t('Dil seç')}>
           {DILLER.map((d) => (
             <li key={d.kod}>
               <button type="button" role="option" aria-selected={d.kod === aktif.kod} lang={d.kod} dir={d.yon || 'ltr'}

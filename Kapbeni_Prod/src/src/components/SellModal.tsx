@@ -11,6 +11,7 @@
 //  nur ein Hinweis auf die App im Schritt Kategori.
 //  Oberflächentexte über t() (lib/dil.ts), Übersetzungen in src/i18n/<dil>/ilanver.ts.
 // ════════════════════════════════════════════════════════════════════════════
+import FotoKirp from './kb/FotoKirp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
@@ -209,7 +210,7 @@ function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: s
           <div key={v} role="option" aria-selected={n === mitte}
             className={n === mitte ? 'on' : ''}
             onClick={() => { beruehrt.current = true; if (liste.current) liste.current.scrollTop = n * 44; setMitte(n); onChange(v) }}>
-            {v}
+            {t(v)}
           </div>
         ))}
       </div>
@@ -293,6 +294,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   const fileRef = useRef<HTMLInputElement>(null)
   const yzFileRef = useRef<HTMLInputElement>(null)
+  const yzKameraRef = useRef<HTMLInputElement>(null)
+  // YZ-Start: erst Quelle wählen (Kamera/Galerie), dann das erste Foto zuschneiden (Burak 06.12.2026)
+  const [yzKaynak, setYzKaynak] = useState(false)
+  const [kirp, setKirp] = useState<{ datei: File; rest: File[] } | null>(null)
   const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
 
@@ -584,10 +589,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     } finally { setFotoOkunuyor(false) }
   }
   // ── YZ-Weg (Sammelliste 3, Punkt 1): Foto zuerst, dann belegt die Handy-KI vor ──
-  const yzFotoSecildi = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const yzFotoSecildi = (e: React.ChangeEvent<HTMLInputElement>) => {
     const roh = Array.from(e.target.files || [])
     if (e.target) e.target.value = ''
     if (!roh.length) return
+    setYzKaynak(false)
+    setKirp({ datei: roh[0], rest: roh.slice(1) })
+  }
+  const yzVerarbeiten = async (roh: File[]) => {
     setYzLaeuft(true); setFotoOneriHata(null)
     try {
       const neu = await dateienUebernehmen(roh)
@@ -638,8 +647,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     <div className="iv-box iv-basla">
       <h2>{t('Nasıl başlamak istersin?')}<small>{t('Yapay zekâ desteğiyle mi ilan vermek istersin, yoksa kendin mi seçersin?')}</small></h2>
       <input ref={yzFileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={yzFotoSecildi} />
+      <input ref={yzKameraRef} type="file" accept="image/*" capture="environment" hidden onChange={yzFotoSecildi} />
       <div className="iv-basla-sec">
-        <button type="button" className="on" onClick={() => yzFileRef.current?.click()} disabled={yzLaeuft}>
+        <button type="button" className="on" aria-expanded={yzKaynak} onClick={() => setYzKaynak((v) => !v)} disabled={yzLaeuft}>
           <i className="ti ti-sparkles" aria-hidden="true" />
           <b>{yzLaeuft ? t('Fotoğraf telefonunda okunuyor…') : t('Yapay zekâ desteğiyle')}</b>
           <small>{t('Önce fotoğrafı çek veya seç. Telefonun kategori, başlık, açıklama ve marka/model önerir; sen kontrol edip tamamlarsın.')}</small>
@@ -650,6 +660,20 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <small>{t('Kategoriyi seç, bilgileri doldur, fotoğraf ekle, fiyatı belirle.')}</small>
         </button>
       </div>
+      {yzKaynak && !yzLaeuft && (
+        <div role="group" aria-label={t('Fotoğrafı nereden eklemek istersin?')}>
+          <p className="iv-note" style={{ marginTop: 12 }}>{t('Fotoğrafı nereden eklemek istersin?')}</p>
+          <div className="iv-yz-kaynak">
+            <button type="button" onClick={() => yzKameraRef.current?.click()}><i className="ti ti-camera" aria-hidden="true" />{t('Kamerayla çek')}</button>
+            <button type="button" onClick={() => yzFileRef.current?.click()}><i className="ti ti-photo" aria-hidden="true" />{t('Galeriden seç')}</button>
+          </div>
+        </div>
+      )}
+      {kirp && (
+        <FotoKirp datei={kirp.datei}
+          onAbbruch={() => setKirp(null)}
+          onFertig={(f) => { const rest = kirp.rest; setKirp(null); void yzVerarbeiten([f, ...rest]) }} />
+      )}
       <p className="iv-note">{t('Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.')}</p>
     </div>
   )
@@ -819,7 +843,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Bausteine ──
   const lab = (text: string, pflicht: boolean) => (
-    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
+    <span className="iv-lb">{t(text)}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
   )
   const cls = (k: string, breit = false) => `iv-f${breit ? '' : ' w'}${bad.has(k) ? ' bad' : ''}`
 
@@ -830,22 +854,22 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div key={td.id} className={cls(k)} data-f={k}>
         {lab(td.etiket, td.zorunlu)}
         <Combobox value={wert} onChange={(v) => ozellikSetzen(td.id, v)} secenekler={td.secenekler}
-          placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={td.etiket} />
+          placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={t(td.etiket)} />
       </div>
     )
     if (td.tip === 'secim' && td.secenekler.length > 12) return (
       <div key={td.id} className={cls(k)} data-f={k}>
         {lab(td.etiket, td.zorunlu)}
-        <Rad werte={td.secenekler} wert={wert} start={Math.min(5, td.secenekler.length - 1)} label={td.etiket} onChange={(v) => ozellikSetzen(td.id, v)} />
+        <Rad werte={td.secenekler} wert={wert} start={Math.min(5, td.secenekler.length - 1)} label={t(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
       </div>
     )
     if (td.tip === 'secim') return (
       <div key={td.id} className={cls(k, td.secenekler.length > 3 || td.secenekler.some((o) => o.length > 12))} data-f={k}>
         {lab(td.etiket, td.zorunlu)}
-        <div className="iv-chs" role="radiogroup" aria-label={td.etiket}>
+        <div className="iv-chs" role="radiogroup" aria-label={t(td.etiket)}>
           {td.secenekler.map((o) => (
             <button key={o} type="button" role="radio" aria-checked={wert === o} className={`iv-ch${wert === o ? ' on' : ''}`}
-              onClick={() => ozellikSetzen(td.id, wert === o && !td.zorunlu ? '' : o)}>{o}</button>
+              onClick={() => ozellikSetzen(td.id, wert === o && !td.zorunlu ? '' : o)}>{t(o)}</button>
           ))}
         </div>
       </div>
@@ -856,7 +880,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       return (
         <div key={td.id} className={cls(k)} data-f={k}>
           {lab(td.etiket, td.zorunlu)}
-          <Rad werte={jahre} wert={wert} start={7} label={td.etiket} onChange={(v) => ozellikSetzen(td.id, v)} />
+          <Rad werte={jahre} wert={wert} start={7} label={t(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
         </div>
       )
     }
@@ -864,7 +888,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const u = einheit(td.alan_adi, satisBirimi)
       return (
         <div key={td.id} className={cls(k)} data-f={k}>
-          <label htmlFor={`iv_${td.id}`}>{lab(u ? td.etiket.replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : td.etiket, td.zorunlu)}</label>
+          <label htmlFor={`iv_${td.id}`}>{lab(u ? t(td.etiket).replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : td.etiket, td.zorunlu)}</label>
           <div className="iv-inp">
             <input id={`iv_${td.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
               value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(td.id, nurZiffern(e.target.value).slice(0, 9))} />
@@ -900,7 +924,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       .map((td) => {
         const v = ozellikDeger[String(td.id)]
         const u = td.tip === 'sayi' && td.alan_adi !== 'yil' ? einheit(td.alan_adi, satisBirimi) : ''
-        return td.tip === 'sayi' && td.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : v
+        return td.tip === 'sayi' && td.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : t(v)
       })
     if (durumNoetig && condition) tags.unshift(DURUM_ETIKET[condition] ? t(DURUM_ETIKET[condition]) : '')
     const rozet = ilanTipi ? t(ilanTipi) : (maske === 'kira' ? t('Kiralık') : '')

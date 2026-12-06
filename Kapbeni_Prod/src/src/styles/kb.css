@@ -1213,3 +1213,25 @@ html[dir=rtl] .kb-ft li>a,html[dir=rtl] .kb-ft li>button{text-align:right}
 .kb-lbl{display:block;font-size:13px;font-weight:700;color:var(--ink);margin:0 0 6px}
 .kb-mmenu-dil{padding:10px 4px 4px;border-top:1px solid var(--line);margin-top:6px}
 .kb-ft .bot{align-items:center}
+
+/* ── Foto zuschneiden (components/kb/FotoKirp.tsx, 06.12.2026) ── */
+.kb-kirp{position:fixed;inset:0;z-index:120;background:#0F1117;color:#fff;display:flex;flex-direction:column;font-family:var(--kb-font)}
+.kb-kirp-kopf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px}
+.kb-kirp-kopf b{font-size:16px;font-weight:800}
+.kb-kirp-txt{min-width:64px;padding:10px 6px;font-size:15px;font-weight:700;color:#fff;text-align:start}
+.kb-kirp-buehne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
+.kb-kirp-buehne:active{cursor:grabbing}
+.kb-kirp-rahmen{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 0 0 2px #fff,0 0 0 9999px rgba(15,17,23,.6)}
+.kb-kirp-rahmen img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;pointer-events:none}
+.kb-kirp-gitter{position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px)),
+  linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px))}
+.kb-kirp-fuss{padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-width:640px;width:100%;margin:0 auto}
+.kb-kirp-fuss p{margin:0;font-size:13px;color:rgba(255,255,255,.75);text-align:center}
+.kb-kirp-zoom{display:flex;align-items:center;gap:10px}
+.kb-kirp-zoom button{width:44px;height:44px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;display:grid;place-items:center;flex:none}
+.kb-kirp-zoom input{flex:1;accent-color:var(--red)}
+/* Quelle wählen im YZ-Start (Kamera / Galerie) */
+.iv-yz-kaynak{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.iv-yz-kaynak button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;border-radius:16px;background:var(--card);box-shadow:var(--kb-shadow-sm);font-weight:800;font-size:14px;color:var(--ink)}
+.iv-yz-kaynak button .ti{font-size:28px;color:var(--red)}

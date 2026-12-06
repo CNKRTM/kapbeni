@@ -322,11 +322,11 @@ export default function Discover({
           if (!opts.length) return null
           return (
             <div className="kb-fg" key={td.alan_adi}>
-              <h4>{td.etiket}</h4>
+              <h4>{t(td.etiket)}</h4>
               <div className={`kb-fchips${opts.length > 12 ? ' lang' : ''}`}>
                 {opts.map((s) => {
                   const on = secili.includes(s)
-                  return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(td.alan_adi, s)}>{s} <span className="kb-fn">{z[s] || 0}</span></button>
+                  return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(td.alan_adi, s)}>{t(s)} <span className="kb-fn">{z[s] || 0}</span></button>
                 })}
               </div>
             </div>
@@ -337,12 +337,12 @@ export default function Discover({
         if (!st && !(r && (r.min || r.max))) return null
         return (
           <div className="kb-fg" key={td.alan_adi}>
-            <h4>{td.etiket}</h4>
+            <h4>{t(td.etiket)}</h4>
             <div className="kb-row2">
               {(['min', 'max'] as const).map((k) => (
                 <input key={k} className="kb-inp" inputMode="numeric"
                   placeholder={k === 'min' ? t('En az') : t('En çok')}
-                  aria-label={`${td.etiket} ${k === 'min' ? t('en az') : t('en çok')}`}
+                  aria-label={`${t(td.etiket)} ${k === 'min' ? t('en az') : t('en çok')}`}
                   value={r?.[k] || ''}
                   onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setOzAralik((p) => ({ ...p, [td.alan_adi]: { min: p[td.alan_adi]?.min || '', max: p[td.alan_adi]?.max || '', [k]: v } })) }} />
               ))}

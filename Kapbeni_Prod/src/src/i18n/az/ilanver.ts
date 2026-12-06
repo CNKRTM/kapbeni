@@ -248,5 +248,14 @@ const s: Record<string, string> = {
   'Sürükleyin veya okları kullanın; iki parmakla da yakınlaştırabilirsiniz.': 'Sürüşdür və ya oxlardan istifadə et; iki barmaqla da yaxınlaşdıra bilərsən.',
   'Başka görsel': 'Başqa şəkil',
   'Kaydet': 'Yadda saxla',
+  // Foto-Quelle und Zuschneiden (06.12.2026)
+  'Fotoğrafı nereden eklemek istersin?': 'Şəkli haradan əlavə etmək istəyirsən?',
+  'Kamerayla çek': 'Kamera ilə çək',
+  'Fotoğrafı ayarla': 'Şəkli tənzimlə',
+  'Parmağınla kaydır, iki parmakla yakınlaştır veya uzaklaştır.': 'Barmağınla sürüşdür, iki barmaqla böyüt və ya kiçilt.',
+  'Fotoğraf hazırlanıyor…': 'Şəkil hazırlanır…',
+  'Kırp ve devam et': 'Kəs və davam et',
+  'Fotoğraf hazırlanamadı. Lütfen tekrar dene.': 'Şəkil hazırlana bilmədi. Yenidən cəhd et.',
+  'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'Şəkil açıla bilmədi. Başqa şəkil seç.',
 }
 export default s

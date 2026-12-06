@@ -248,5 +248,14 @@ const s: Record<string, string> = {
   'Sürükleyin veya okları kullanın; iki parmakla da yakınlaştırabilirsiniz.': 'Drag or use the arrows; you can also zoom with two fingers.',
   'Başka görsel': 'Another image',
   'Kaydet': 'Save',
+  // Foto-Quelle und Zuschneiden (06.12.2026)
+  'Fotoğrafı nereden eklemek istersin?': 'Where would you like to add the photo from?',
+  'Kamerayla çek': 'Take with camera',
+  'Fotoğrafı ayarla': 'Adjust photo',
+  'Parmağınla kaydır, iki parmakla yakınlaştır veya uzaklaştır.': 'Drag with your finger, pinch with two fingers to zoom in or out.',
+  'Fotoğraf hazırlanıyor…': 'Preparing photo…',
+  'Kırp ve devam et': 'Crop and continue',
+  'Fotoğraf hazırlanamadı. Lütfen tekrar dene.': 'The photo could not be prepared. Please try again.',
+  'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'The photo could not be opened. Choose another photo.',
 }
 export default s

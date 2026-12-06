@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.75.0 — 2026-12-06
+
+Katalog (Kategorien/Merkmale) in allen Sprachen, YZ-Start mit Kamera/Galerie und Zuschneiden, Sprachwahl im Bildschirm, Hizli-Ilan ohne Pruefhinweis
+
 ## 1.74.0 — 2026-12-06
 
 Sammelliste 3: Mehrsprachigkeit (TR/DE/EN/AR/RU/UK/AZ, Sprachwähler, RTL), İlan ver mit YZ-Wahl, App-Band YZ, Kargo-Nummer im Chat
