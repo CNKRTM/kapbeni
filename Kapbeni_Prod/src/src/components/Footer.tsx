@@ -8,6 +8,8 @@ import { ve } from '../api'
 import { SIRKET, tamAdres } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
 import { IST_APP } from '../lib/app'
+import DilSecici from './kb/DilSecici'
+import { t } from '../lib/dil'
 
 const KURUMSAL_LINKS = [
   { label: 'Hakkımızda', href: '/#/hakkimizda' },
@@ -65,13 +67,13 @@ export default function Footer() {
 
   const linkListe = (liste: { label: string; href: string }[]) => (
     <ul>
-      {liste.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
+      {liste.map((l) => <li key={l.href}><a href={l.href}>{t(l.label)}</a></li>)}
     </ul>
   )
   // In der App (Burak 04.12.2026): kurze Liste zum Aufklappen statt sechs Spalten
   if (IST_APP) {
-    const gruppe = (t: string, liste: { label: string; href: string }[]) => (
-      <details key={t}><summary>{t}<i className="ti ti-chevron-down" /></summary>{linkListe(liste)}</details>
+    const gruppe = (baslik: string, liste: { label: string; href: string }[]) => (
+      <details key={baslik}><summary>{t(baslik)}<i className="ti ti-chevron-down" /></summary>{linkListe(liste)}</details>
     )
     return (
       <footer className="kb-ft kb-ft-app">
@@ -80,11 +82,11 @@ export default function Footer() {
           {gruppe('Yasal', [...YASAL_LINKS, { label: 'Açık Kaynak Lisansları', href: '/#/acik-kaynak-lisanslari' }])}
           {gruppe('Yardım', [...YARDIM_LINKS, { label: 'Paketler', href: '/#/paketler' }])}
           <details>
-            <summary>İletişim<i className="ti ti-chevron-down" /></summary>
+            <summary>{t('İletişim')}<i className="ti ti-chevron-down" /></summary>
             <ul>
               <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
               <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
-              <li><button type="button" onClick={cerezTercihleriniAc}>Çerez Tercihleri</button></li>
+              <li><button type="button" onClick={cerezTercihleriniAc}>{t('Çerez Tercihleri')}</button></li>
             </ul>
             <address className="not-italic text-sm space-y-1 text-kb-ink2 pb-3">
               <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
@@ -92,7 +94,8 @@ export default function Footer() {
             </address>
           </details>
           <div className="bot">
-            <span>© {new Date().getFullYear()} {SIRKET.marka} – bir Compendus ürünüdür · v{__APP_VERSION__}</span>
+            <span>© {new Date().getFullYear()} {t('{marka} – bir Compendus ürünüdür', { marka: SIRKET.marka })} · v{__APP_VERSION__}</span>
+            <DilSecici yukari />
           </div>
         </div>
       </footer>
@@ -105,21 +108,21 @@ export default function Footer() {
           <div className="cols">
             <div className="brand">
               <img src="/logo-navbar.webp" alt="Kap Beni" />
-              <p>Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.</p>
+              <p>{t("Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.")}</p>
               {/* Betreiber: Compendus */}
               <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1.5" title={SIRKET.unvan}>
-                <span className="text-xs text-kb-mute">{SIRKET.marka} bir Compendus ürünüdür</span>
+                <span className="text-xs text-kb-mute">{t('{marka} bir Compendus ürünüdür', { marka: SIRKET.marka })}</span>
                 <img src="/compendus-logo.webp" alt="Compendus" className="h-7 w-auto object-contain self-start" />
               </a>
               {/* Sammelliste 2, Punkt 15: Store-Block unter dem Compendus-Logo (nur Website). Original-Badges ohne
                   Link bis zur Veröffentlichung; der QR führt zu #/uygulama („Yakında“) und wird danach ersetzt. */}
               <div className="kb-ft-store" data-testid="footer-store">
                 <div className="bdg">
-                  <span><img src="/badge/google-play-tr-k.png" alt="Google Play’den alın" /><b>Yakında</b></span>
-                  <span><img src="/badge/app-store-tr.svg" alt="App Store’dan indirin" /><b>Yakında</b></span>
+                  <span><img src="/badge/google-play-tr-k.png" alt={t('Google Play’den alın')} /><b>{t('Yakında')}</b></span>
+                  <span><img src="/badge/app-store-tr.svg" alt={t('App Store’dan indirin')} /><b>{t('Yakında')}</b></span>
                 </div>
-                <a href="/#/uygulama" className="qr" title="Kap Beni uygulaması (yakında)">
-                  <img src="/uygulama/qr.svg" alt="Kap Beni uygulaması QR kodu" />
+                <a href="/#/uygulama" className="qr" title={t('Kap Beni uygulaması (yakında)')}>
+                  <img src="/uygulama/qr.svg" alt={t('Kap Beni uygulaması QR kodu')} />
                 </a>
               </div>
               {/* Social-Media-Symbole wie cankartim.com; Links pflegt der Admin (Sosyal Medya & Ödeme).
@@ -127,35 +130,35 @@ export default function Footer() {
               <div className="kb-ft-sosyal" data-testid="footer-sosyal">
                 {SOSYAL.map(([k, ad, ikon]) => sosyal[k]
                   ? <a key={k} href={sosyal[k]} target="_blank" rel="noopener noreferrer" aria-label={ad} title={ad}>{ikon}</a>
-                  : <span key={k} aria-label={`${ad} (yakında)`} title={`${ad} (yakında)`}>{ikon}</span>)}
+                  : <span key={k} aria-label={t('{ad} (yakında)', { ad })} title={t('{ad} (yakında)', { ad })}>{ikon}</span>)}
               </div>
             </div>
 
             <div>
-              <h5>Kurumsal</h5>
+              <h5>{t('Kurumsal')}</h5>
               {linkListe(KURUMSAL_LINKS)}
             </div>
 
             <div>
-              <h5>Yasal</h5>
+              <h5>{t('Yasal')}</h5>
               {linkListe(YASAL_LINKS)}
             </div>
 
             <div>
-              <h5>Paketler</h5>
+              <h5>{t('Paketler')}</h5>
               {/* UI A Stufe 4: keine fest eingebauten Preise/Versprechen mehr („3× … garantisi“) –
                   die Pakete kommen nur noch aus der API (#/paketler → PackagesModal). */}
               <ul>
-                <li><a href="/#/paketler">Bireysel paketler</a></li>
-                <li><a href="/#/paketler">Kurumsal paketler</a></li>
+                <li><a href="/#/paketler">{t('Bireysel paketler')}</a></li>
+                <li><a href="/#/paketler">{t('Kurumsal paketler')}</a></li>
               </ul>
             </div>
 
             <div>
-              <h5>Yardım</h5>
+              <h5>{t('Yardım')}</h5>
               <ul>
-                {YARDIM_LINKS.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
-                <li><button type="button" onClick={cerezTercihleriniAc}>Çerez Tercihleri</button></li>
+                {YARDIM_LINKS.map((l) => <li key={l.href}><a href={l.href}>{t(l.label)}</a></li>)}
+                <li><button type="button" onClick={cerezTercihleriniAc}>{t('Çerez Tercihleri')}</button></li>
                 <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
                 <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
               </ul>
@@ -163,11 +166,11 @@ export default function Footer() {
 
             {/* İletişim + ETBİS */}
             <div>
-              <h5>İletişim</h5>
+              <h5>{t('İletişim')}</h5>
               <ul>
                 <li>
                   <button type="button" onClick={() => setContactOpen((v) => !v)} aria-expanded={contactOpen}>
-                    İletişim Bilgileri
+                    {t('İletişim Bilgileri')}
                     <i className={`ti ti-chevron-down transition-transform ${contactOpen ? 'rotate-180' : ''}`} />
                   </button>
                 </li>
@@ -188,16 +191,16 @@ export default function Footer() {
               <div className="mt-3">
                 {SIRKET.etbisKayitNo ? (
                   <div className="kb-ft-etbis2" data-etbis="true" data-testid="footer-etbis">
-                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer"><img src="/etbis/logo-etbis.webp" alt="ETBİS'e Kayıtlıdır" width={132} /></a>
+                    <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer"><img src="/etbis/logo-etbis.webp" alt={t("ETBİS'e Kayıtlıdır")} width={132} /></a>
                     <a href={SIRKET.etbisDogrulamaUrl} target="_blank" rel="noopener noreferrer" aria-label="ETBİS QR" title="ETBİS"><img src="/etbis/etbis-qr-kapbeni.png" alt="ETBİS QR" width={140} height={140} loading="lazy" className="qr" /></a>
-                    <p>ETBİS'e Kayıtlıdır.</p>
+                    <p>{t("ETBİS'e Kayıtlıdır.")}</p>
                   </div>
                 ) : (
                   /* Sammelliste 2, Punkt 14: Platz für das ETBİS-Siegel (QR + Logo wie bei Cankartim), bis zur
                      eigenen Kayıt von kapbeni.com nur Platzhalter – kein fremder QR. */
-                  <a href="/#/kunye" className="kb-ft-etbis" title="ETBİS kaydı yapılıyor" data-testid="footer-etbis">
+                  <a href="/#/kunye" className="kb-ft-etbis" title={t('ETBİS kaydı yapılıyor')} data-testid="footer-etbis">
                     <span className="qrb"><i className="ti ti-qrcode" /></span>
-                    <span><b>ETBİS</b><small>Kayıt işlemi sürüyor</small></span>
+                    <span><b>ETBİS</b><small>{t('Kayıt işlemi sürüyor')}</small></span>
                   </a>
                 )}
               </div>
@@ -215,7 +218,7 @@ export default function Footer() {
                 <img src="/odeme/mastercard.webp" alt="Mastercard" width={75} height={48} loading="lazy" />
                 <img src="/odeme/troy.webp" alt="Troy" width={75} height={48} loading="lazy" />
               </div>
-              <p><i className="ti ti-shield" /> Paket ödemeleri iyzico altyapısıyla alınır.</p>
+              <p><i className="ti ti-shield" /> {t('Paket ödemeleri iyzico altyapısıyla alınır.')}</p>
               <div className="banks">
                 {BANKALAR.map(([d, ad]) => <img key={d} src={`/odeme/${d}.webp`} alt={ad} title={ad} loading="lazy" />)}
               </div>
@@ -224,14 +227,16 @@ export default function Footer() {
           <div className="bot">
             {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
             <span>
-              © {new Date().getFullYear()} {SIRKET.marka} – {SIRKET.unvan.replace(/\.$/, '')}. Tüm hakları saklıdır.
+              © {new Date().getFullYear()} {SIRKET.marka} – {SIRKET.unvan.replace(/\.$/, '')}. {t('Tüm hakları saklıdır.')}
               <span className="ml-2">v{__APP_VERSION__}</span>
             </span>
             <span>
-              {SIRKET.naceKodu && <>Faaliyet Kodu: {SIRKET.naceKodu} – {SIRKET.naceAciklama} ·{' '}</>}
+              {SIRKET.naceKodu && <>{t('Faaliyet Kodu')}: {SIRKET.naceKodu} – {SIRKET.naceAciklama} ·{' '}</>}
               <a href="/#/kvkk">KVKK</a> ·{' '}
-              <a href="/#/kunye">Künye</a>
+              <a href="/#/kunye">{t('Künye')}</a>
             </span>
+            {/* Sammelliste 3, Punkt 4: Sprachwähler unten rechts */}
+            <DilSecici yukari />
           </div>
         </div>
       </footer>

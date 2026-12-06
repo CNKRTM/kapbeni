@@ -19,6 +19,7 @@ function telefonGoster(e164: string): string {
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   listing: Listing
@@ -103,7 +104,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // E2E 1: Meldungen im Fenster statt alert() (Teklif im Sheet, Takip/Sil als Hinweis unten)
   const [teklifHata, setTeklifHata] = useState('')
   const [islemHata, setIslemHata] = useState('')
-  useEffect(() => { if (!islemHata) return; const t = setTimeout(() => setIslemHata(''), 5000); return () => clearTimeout(t) }, [islemHata])
+  useEffect(() => { if (!islemHata) return; const zt = setTimeout(() => setIslemHata(''), 5000); return () => clearTimeout(zt) }, [islemHata])
   // Galerie: Fotos und optionales Video kommen aus derselben Detail-Antwort,
   // die weiter unten ohnehin geholt wird — keine zusaetzliche Anfrage.
   // poster/isleniyor/hata: Medya Motoru (v1.28) — Video wird asynchron umgerechnet.
@@ -169,16 +170,16 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // bewusst schlicht: nur die waagerechte Strecke zaehlt, und erst ab 50 px.
   const wischStart = useRef<{ x: number; y: number } | null>(null)
   const wischAnfang = (e: React.TouchEvent) => {
-    const t = e.touches[0]
-    wischStart.current = { x: t.clientX, y: t.clientY }
+    const tp = e.touches[0]
+    wischStart.current = { x: tp.clientX, y: tp.clientY }
   }
   const wischEnde = (e: React.TouchEvent) => {
     const a = wischStart.current
     wischStart.current = null
     if (!a) return
-    const t = e.changedTouches[0]
-    const dx = t.clientX - a.x
-    const dy = t.clientY - a.y
+    const tp = e.changedTouches[0]
+    const dx = tp.clientX - a.x
+    const dy = tp.clientY - a.y
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return
     springe(dx < 0 ? 1 : -1)
   }
@@ -254,8 +255,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     if (!medien.isleniyor || !listing?.id) return
     let active = true
     let n = 0
-    const t = setInterval(() => {
-      if (++n > 36) { clearInterval(t); return }
+    const iv = setInterval(() => {
+      if (++n > 36) { clearInterval(iv); return }
       ve.get<any>(`/ilanlar/${listing.id}?medya=1`)
         .then((data: any) => {
           if (!active || !data || data.video_durum === 'isleniyor') return
@@ -264,7 +265,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         })
         .catch(() => {})
     }, 5000)
-    return () => { active = false; clearInterval(t) }
+    return () => { active = false; clearInterval(iv) }
   }, [medien.isleniyor, listing?.id])
 
   // overnight5: Görüntülenme sayacı (öffentlich) + Takip durumu (Token-Auth über ve)
@@ -286,7 +287,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       setTakip(!!d.takip)
       setTakipSayisi((p) => (d.takip ? p + 1 : Math.max(0, p - 1)))
     } catch (err: any) {
-      setIslemHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'İşlem tamamlanamadı. Lütfen tekrar deneyin.')
+      setIslemHata(err?.message && err.message !== 'Unauthorized' ? err.message : t('İşlem tamamlanamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -311,7 +312,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       teklifGecmisiYukle()
       setTimeout(() => { teklifZu(); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('') }, 1800)
     } catch (err: any) {
-      setTeklifHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'Teklif gönderilemedi. Lütfen tekrar deneyin.')
+      setTeklifHata(err?.message && err.message !== 'Unauthorized' ? err.message : t('Teklif gönderilemedi. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -335,8 +336,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       // Fix in api/index.ts auch aus, statt immer 'Hata oluştu' zu melden.
       setLoeschFrage(false)
       setIslemHata(err?.message === 'Unauthorized'
-        ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.'
-        : (err?.message || 'İlan silinemedi. Lütfen tekrar deneyin.'))
+        ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.')
+        : (err?.message || t('İlan silinemedi. Lütfen tekrar deneyin.')))
       setIsDeleting(false)
     }
   }
@@ -352,17 +353,17 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       setReportSent(true); setReportHata('')
     } catch (err: any) {
       // Statt Browser-alert: Meldung im Fenster (z. B. „Bu ilanı zaten şikayet ettiniz“ vom Server)
-      setReportHata(err?.message && err.message !== 'Unauthorized' ? err.message : 'Şikayet gönderilemedi. Lütfen tekrar deneyin.')
+      setReportHata(err?.message && err.message !== 'Unauthorized' ? err.message : t('Şikayet gönderilemedi. Lütfen tekrar deneyin.'))
     }
   }
 
   // Preis mit Einheit (Kiralama: /gün, /hafta, /ay · Fabrika Satışı: / adet …)
   const ozMap = Object.fromEntries(ozellikler.map((o) => [o.alan_adi, o.deger]))
-  const birim = listing.price ? fiyatBirimiEk(ozMap) : ''
+  const birim = listing.price ? t(fiyatBirimiEk(ozMap)) : ''
   const sayiGoster = (o: { tip?: string; deger: string }) => {
     if (o.tip !== 'sayi') return o.deger
     const n = Number(String(o.deger).replace(/[.\s]/g, ''))
-    return Number.isFinite(n) ? n.toLocaleString('tr-TR') : o.deger
+    return Number.isFinite(n) ? n.toLocaleString(yerel()) : o.deger
   }
   const kurumsalMi = kurumsal?.hesap_tipi === 'kurumsal'
   // Kiralama (und „Kiralık Araçlar“ unter Araba, ohne Umleitung): fester Preis, kein Teklif,
@@ -371,10 +372,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Teklif nur bei „Pazarlık payı var“ und aktivem İlan (Punkt 8; die API prüft dasselbe)
   const teklifMoeglich = !!ek && ek.pazarlik && ek.teklifeAcik && ek.ilanDurum === 'aktif' && !kiraArt
   const satildi = ek?.ilanDurum === 'satildi'
-  const turEtiket = ek && listing.price ? fiyatTuru(ek.pazarlik && !kiraArt) : ''
+  const turEtiket = ek && listing.price ? t(fiyatTuru(ek.pazarlik && !kiraArt)) : ''
   // Teslim şekli nur bei Waren (nicht Emlak/Kiralama)
   const teslimText = ek && ek.anaSlug && !kiraArt && ek.anaSlug !== 'emlak'
-    ? [ek.eldenTeslim && 'Elden teslim', ek.kargoVar && 'Kargo ile gönderim'].filter(Boolean).join(' · ')
+    ? [ek.eldenTeslim && t('Elden teslim'), ek.kargoVar && t('Kargo ile gönderim')].filter(Boolean).join(' · ')
     : ''
   const digerIlan = ek ? Math.max(0, ek.aktifIlan - (ek.ilanDurum === 'aktif' ? 1 : 0)) : 0
   const saticiAdi = (kurumsalMi && kurumsal?.firma_adi) || listing.sellerName
@@ -384,22 +385,22 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       {/* Kopfzeile: Zurück, Aktionen */}
       <div className="kb-det-top">
         <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}>
-          <i className="ti ti-chevron-left" /> Geri
+          <i className="ti ti-chevron-left" /> {t('Geri')}
         </button>
         <div className="kb-det-act">
           <PaylasMenu ilanId={listing.id} baslik={listing.title} fiyat={listing.price} />
           <button type="button" className={`kb-iconbtn${listing.isFavorite ? ' on' : ''}`} aria-pressed={!!listing.isFavorite}
-            aria-label={listing.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'} onClick={(e) => onToggleFavorite(listing.id, e)}>
+            aria-label={listing.isFavorite ? t('Favorilerden çıkar') : t('Favorilere ekle')} onClick={(e) => onToggleFavorite(listing.id, e)}>
             <i className={`ti ${listing.isFavorite ? 'ti-heart-filled' : 'ti-heart'}`} />
           </button>
           {isOwner && onEdit && (
             <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onEdit(listing.id)}>
-              <i className="ti ti-pencil" /> Düzenle
+              <i className="ti ti-pencil" /> {t('Düzenle')}
             </button>
           )}
           {isOwner && (
             <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm kb-det-sil" onClick={() => setLoeschFrage(true)} disabled={isDeleting}>
-              <i className="ti ti-trash" /> Sil
+              <i className="ti ti-trash" /> {t('Sil')}
             </button>
           )}
         </div>
@@ -417,17 +418,17 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               // Nur Fotos öffnen die Lightbox; beim Video kollidierte der Klick mit den Bedienelementen.
               <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} />
             )}
-            {(durumEtiket || listing.condition) && <span className={`kb-badge${durumSinifi(ek?.durumKod || listing.durumKod)}`}>{durumEtiket || listing.condition}</span>}
-            {(ek?.ornek || listing.ornek) && <span className="kb-badge orn">Örnek</span>}
+            {(durumEtiket || listing.condition) && <span className={`kb-badge${durumSinifi(ek?.durumKod || listing.durumKod)}`}>{t(durumEtiket || listing.condition)}</span>}
+            {(ek?.ornek || listing.ornek) && <span className="kb-badge orn">{t('Örnek')}</span>}
             {stationen.length > 1 && (
               <>
-                <button type="button" className="kb-det-pf l" aria-label="Önceki" onClick={() => springe(-1)}><i className="ti ti-chevron-left" /></button>
-                <button type="button" className="kb-det-pf r" aria-label="Sonraki" onClick={() => springe(1)}><i className="ti ti-chevron-right" /></button>
+                <button type="button" className="kb-det-pf l" aria-label={t('Önceki')} onClick={() => springe(-1)}><i className="ti ti-chevron-left" /></button>
+                <button type="button" className="kb-det-pf r" aria-label={t('Sonraki')} onClick={() => springe(1)}><i className="ti ti-chevron-right" /></button>
                 <span className="kb-det-z">{i + 1} / {stationen.length}</span>
               </>
             )}
             {jetzt?.art === 'foto' && (
-              <button type="button" className="kb-det-lupe" aria-label="Büyüt" onClick={() => setLightbox(true)}><i className="ti ti-arrows-maximize" /></button>
+              <button type="button" className="kb-det-lupe" aria-label={t('Büyüt')} onClick={() => setLightbox(true)}><i className="ti ti-arrows-maximize" /></button>
             )}
           </div>
 
@@ -435,7 +436,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-det-th">
               {stationen.map((st, idx) => (
                 <button key={st.url + idx} type="button" className={idx === i ? 'on' : ''} onClick={() => setAktiv(idx)}
-                  aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}>
+                  aria-label={st.art === 'video' ? t('Video') : t('Fotoğraf {n}', { n: idx + 1 })}>
                   {st.art === 'isleniyor' ? <MedyaIsleniyor klein />
                     : st.art === 'video' ? (
                       <span className="vid">
@@ -451,25 +452,25 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           {medien.hata && isOwner && (
             <div className="kb-det-hata">
               <i className="ti ti-alert-triangle" />
-              <span><b>Video işlenemedi.</b> {medien.hata} İlanınız videosuz yayında; düzenleyerek yeni bir video yükleyebilirsiniz.</span>
+              <span><b>{t('Video işlenemedi.')}</b> {t(medien.hata)} {t('İlanınız videosuz yayında; düzenleyerek yeni bir video yükleyebilirsiniz.')}</span>
             </div>
           )}
 
           <div className="kb-det-card">
-            <h2>Açıklama</h2>
-            <p className="kb-det-aciklama">{listing.description || 'Satıcı açıklama eklememiş.'}</p>
+            <h2>{t('Açıklama')}</h2>
+            <p className="kb-det-aciklama">{listing.description || t('Satıcı açıklama eklememiş.')}</p>
           </div>
 
           <div className="kb-det-card">
-            <h2>Özellikler</h2>
+            <h2>{t('Özellikler')}</h2>
             <div className="kb-kv">
-              {(durumEtiket || listing.condition) && <div>Durum<b>{durumEtiket || listing.condition}</b></div>}
+              {(durumEtiket || listing.condition) && <div>{t('Durum')}<b>{t(durumEtiket || listing.condition)}</b></div>}
               {ozellikler.map((o) => <div key={o.tanim_id}>{o.etiket}<b>{sayiGoster(o)}</b></div>)}
-              {turEtiket && <div>Fiyat türü<b>{turEtiket}</b></div>}
-              {teslimText && <div>Teslim şekli<b>{teslimText}</b></div>}
-              {(ek?.kategoriYolu || listing.category) && <div>Kategori<b>{ek?.kategoriYolu || listing.category}</b></div>}
-              {listing.date && <div>İlan tarihi<b>{listing.date}</b></div>}
-              {ilanNo && <div>İlan no<b>#{ilanNo}</b></div>}
+              {turEtiket && <div>{t('Fiyat türü')}<b>{turEtiket}</b></div>}
+              {teslimText && <div>{t('Teslim şekli')}<b>{teslimText}</b></div>}
+              {(ek?.kategoriYolu || listing.category) && <div>{t('Kategori')}<b>{ek?.kategoriYolu || listing.category}</b></div>}
+              {listing.date && <div>{t('İlan tarihi')}<b>{listing.date}</b></div>}
+              {ilanNo && <div>{t('İlan no')}<b>#{ilanNo}</b></div>}
             </div>
           </div>
 
@@ -477,12 +478,12 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-det-card kb-det-konum">
               <span className="kb-det-pin"><i className="ti ti-map-pin" /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 style={{ margin: 0 }}>Konum</h2>
+                <h2 style={{ margin: 0 }}>{t('Konum')}</h2>
                 <p>{listing.location}</p>
               </div>
               {/* Bewusst keine eingebettete Karte (kein Drittanbieter-Request beim Seitenaufruf) */}
               <a className="kb-btn kb-btn-ghost kb-btn-sm" href={`https://www.google.com/maps/search/${encodeURIComponent(listing.location)}`} target="_blank" rel="noopener noreferrer">
-                <i className="ti ti-map-2" /> Haritada gör
+                <i className="ti ti-map-2" /> {t('Haritada gör')}
               </a>
             </div>
           )}
@@ -495,11 +496,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <h1>{listing.title}</h1>
             <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
             {(ek?.ornek || listing.ornek) && (
-              <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.</p>
+              <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> {t('Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.')}</p>
             )}
             {(turEtiket || satildi) && (
               <div className="kb-det-ft">
-                {satildi && <span className="kb-det-tag kur">Satıldı</span>}
+                {satildi && <span className="kb-det-tag kur">{t('Satıldı')}</span>}
                 {turEtiket && <span className={`kb-det-tag${ek?.pazarlik && !kiraArt ? ' vhb' : ''}`}><i className={`ti ${ek?.pazarlik && !kiraArt ? 'ti-arrows-exchange' : 'ti-lock'}`} /> {turEtiket}</span>}
               </div>
             )}
@@ -511,23 +512,23 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             {!isOwner && (
               <div className={`kb-det-knopf${teklifMoeglich ? '' : ' tek'}`}>
                 <button type="button" className="kb-btn kb-btn-red" onClick={() => onStartChat(listing)}>
-                  <i className="ti ti-message-circle" /> Mesaj gönder
+                  <i className="ti ti-message-circle" /> {t('Mesaj gönder')}
                 </button>
                 {teklifMoeglich && (
                   <button type="button" className="kb-btn kb-btn-ghost"
                     onClick={() => { if (!user) { onStartChat(listing); return } setTeklifModal(true); teklifGecmisiYukle() }}>
-                    <i className="ti ti-tag" /> Teklif ver
+                    <i className="ti ti-tag" /> {t('Teklif ver')}
                   </button>
                 )}
               </div>
             )}
             {!isOwner && ek && !satildi && (kiraArt
-              ? <p className="kb-det-hint">Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.</p>
-              : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.</p>)}
+              ? <p className="kb-det-hint">{t('Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.')}</p>
+              : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">{t('Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.')}</p>)}
             {user && !isOwner && ilanNumId && (
               <button type="button" className={`kb-det-takip${takip ? ' on' : ''}`} onClick={handleTakip} aria-pressed={takip}>
                 <i className={`ti ${takip ? 'ti-bell-ringing' : 'ti-bell'}`} />
-                {takip ? 'Takip ediliyor' : 'İlanı takip et'}{takipSayisi > 0 ? ` · ${takipSayisi}` : ''}
+                {takip ? t('Takip ediliyor') : t('İlanı takip et')}{takipSayisi > 0 ? ` · ${takipSayisi}` : ''}
               </button>
             )}
           </div>
@@ -539,11 +540,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 <b>{saticiAdi}</b>
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small>{listing.sellerName}</small>}
                 <div className="tags">
-                  <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? 'Kurumsal satıcı' : 'Bireysel satıcı'}</span>
+                  <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>
                   {/* G2/G3: grünes Abzeichen mit Tooltip „Üyelik tarihi“, ehrlich abgestuft; „Yeni üye“ < 30 Tage */}
                   <GuvenRozeti kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
                     tcDurumu={tcDogrulandi ? 'dogrulandi' : ek?.tcKayitli ? 'bekliyor' : null} />
-                  {tcDogrulandi && <a className="kb-det-how" href="#/kimlik-dogrulama">Nasıl doğrulanır?</a>}
+                  {tcDogrulandi && <a className="kb-det-how" href="#/kimlik-dogrulama">{t('Nasıl doğrulanır?')}</a>}
                 </div>
               </div>
             </div>
@@ -555,7 +556,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-det-sbtn">
               {sellerUuid && onViewSeller && !isOwner && (
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onViewSeller(sellerUuid)}>
-                  <i className="ti ti-user" /> {digerIlan > 0 ? `Satıcının diğer ilanları (${digerIlan})` : 'Satıcı profili'}
+                  <i className="ti ti-user" /> {digerIlan > 0 ? t('Satıcının diğer ilanları ({n})', { n: digerIlan }) : t('Satıcı profili')}
                 </button>
               )}
               {/* Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat; Anruf mit einem Tipp */}
@@ -565,7 +566,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </a>
               ) : (
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setShowPhone(true)}>
-                  <i className="ti ti-phone" /> Numarayı göster
+                  <i className="ti ti-phone" /> {t('Numarayı göster')}
                 </button>
               ))}
             </div>
@@ -575,14 +576,14 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           <div className="kb-det-not">
             <i className="ti ti-info-circle" />
             <p>{kiraArt
-              ? 'Kap Beni yalnızca ilan platformudur ve kiralamaya taraf değildir. Tarih, ödeme ve teslimi ilan sahibi ile kiracı kendi aralarında belirler.'
-              : 'Kap Beni yalnızca ilan platformudur. Ödeme ve teslimatı alıcı ile satıcı kendi aralarında yapar; Kap Beni satışa taraf değildir.'}</p>
+              ? t('Kap Beni yalnızca ilan platformudur ve kiralamaya taraf değildir. Tarih, ödeme ve teslimi ilan sahibi ile kiracı kendi aralarında belirler.')
+              : t('Kap Beni yalnızca ilan platformudur. Ödeme ve teslimatı alıcı ile satıcı kendi aralarında yapar; Kap Beni satışa taraf değildir.')}</p>
           </div>
 
           {!isOwner && (
             // E2E 1: ohne Anmeldung erst das Anmeldefenster (vorher Formular ausfüllen → Browser-alert „gönderilemedi“)
             <button type="button" className="kb-det-sikayet" onClick={() => { if (!user) { onStartChat(listing); return } setShowReport(true) }}>
-              <i className="ti ti-flag" /> İlanı şikayet et
+              <i className="ti ti-flag" /> {t('İlanı şikayet et')}
             </button>
           )}
         </aside>
@@ -590,10 +591,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
       {/* Lightbox – dieselbe Datenquelle wie die Galerie (stationen), per Portal an body */}
       {lightbox && jetzt && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" role="dialog" aria-modal="true" aria-label="Fotoğraflar" onClick={lightboxZu}>
+        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col" role="dialog" aria-modal="true" aria-label={t('Fotoğraflar')} onClick={lightboxZu}>
           <div className="flex items-center justify-between px-4 py-3 text-white/90 flex-shrink-0">
             <span className="text-sm font-bold">{stationen.length > 1 ? `${i + 1} / ${stationen.length}` : ''}</span>
-            <button onClick={lightboxZu} aria-label="Kapat" className="kb-x">
+            <button onClick={lightboxZu} aria-label={t('Kapat')} className="kb-x">
               <i className="ti ti-x" style={{ fontSize: 20 }} />
             </button>
           </div>
@@ -607,10 +608,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             )}
             {stationen.length > 1 && (
               <>
-                <button onClick={() => springe(-1)} aria-label="Önceki" className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
+                <button onClick={() => springe(-1)} aria-label={t('Önceki')} className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
                   <i className="ti ti-chevron-left" style={{ fontSize: 22 }} />
                 </button>
-                <button onClick={() => springe(1)} aria-label="Sonraki" className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
+                <button onClick={() => springe(1)} aria-label={t('Sonraki')} className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--red)] hover:bg-[var(--red2)] text-white shadow-[0_4px_14px_rgba(229,57,53,.35)] flex items-center justify-center transition-colors cursor-pointer">
                   <i className="ti ti-chevron-right" style={{ fontSize: 22 }} />
                 </button>
               </>
@@ -619,7 +620,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           {stationen.length > 1 && (
             <div className="flex gap-2 overflow-x-auto px-4 py-3 flex-shrink-0 justify-start md:justify-center" style={{ scrollbarWidth: 'none' }} onClick={(e) => e.stopPropagation()}>
               {stationen.map((st, idx) => (
-                <button key={st.url + idx} onClick={() => setAktiv(idx)} aria-label={st.art === 'video' ? 'Video' : `Fotoğraf ${idx + 1}`}
+                <button key={st.url + idx} onClick={() => setAktiv(idx)} aria-label={st.art === 'video' ? t('Video') : t('Fotoğraf {n}', { n: idx + 1 })}
                   className={`relative w-14 h-14 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${idx === i ? 'border-primary' : 'border-white/25 hover:border-white/60'}`}>
                   {st.art === 'isleniyor' ? <MedyaIsleniyor klein />
                     : st.art === 'video' ? (
@@ -643,9 +644,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
       <OnayModal
         offen={loeschFrage}
-        titel="İlanı sil"
-        text="Bu ilan kalıcı olarak silinecek. Fotoğrafları ve videosu da kaldırılacak. Emin misiniz?"
-        bestaetigen="Evet, sil"
+        titel={t('İlanı sil')}
+        text={t('Bu ilan kalıcı olarak silinecek. Fotoğrafları ve videosu da kaldırılacak. Emin misiniz?')}
+        bestaetigen={t('Evet, sil')}
         gefaehrlich
         icon="trash"
         laeuft={isDeleting}
@@ -667,39 +668,39 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       {/* Teklif ver — vorhandene API POST /teklifler, Verlauf GET /teklifler?rol=alici&ilan_uuid= */}
       {teklifModal && createPortal(
         <div className="kb-ov" onClick={teklifZu}>
-          <div ref={teklifRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label="Teklif ver" onClick={(e) => e.stopPropagation()}>
+          <div ref={teklifRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label={t('Teklif ver')} onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
-            <button type="button" className="kb-x" aria-label="Kapat" onClick={teklifZu}><i className="ti ti-x" /></button>
+            <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={teklifZu}><i className="ti ti-x" /></button>
             {teklifGonderildi ? (
-              <div className="kb-det-ok"><span><i className="ti ti-check" /></span><h3>Teklifin iletildi</h3><p>Satıcı cevap verdiğinde bildirim alırsın.</p></div>
+              <div className="kb-det-ok"><span><i className="ti ti-check" /></span><h3>{t('Teklifin iletildi')}</h3><p>{t('Satıcı cevap verdiğinde bildirim alırsın.')}</p></div>
             ) : (
               <>
-                <h3>Teklif ver</h3>
-                <p className="kb-det-sub">{listing.title} · İlan fiyatı {formatFiyat(listing.price)}{birim}</p>
+                <h3>{t('Teklif ver')}</h3>
+                <p className="kb-det-sub">{listing.title} · {t('İlan fiyatı')} {formatFiyat(listing.price)}{birim}</p>
                 {teklifGecmisi.length > 0 && (
                   <div className="kb-det-gecmis">
-                    <b>Önceki tekliflerin</b>
-                    {teklifGecmisi.map((t: any) => {
-                      const [renk, arka] = TEKLIF_DURUM_RENK[t.status] || TEKLIF_DURUM_RENK.bekliyor
+                    <b>{t('Önceki tekliflerin')}</b>
+                    {teklifGecmisi.map((tk: any) => {
+                      const [renk, arka] = TEKLIF_DURUM_RENK[tk.status] || TEKLIF_DURUM_RENK.bekliyor
                       return (
-                        <div key={t.id}>
-                          <span>{formatFiyat(Number(t.teklif_fiyat))}</span>
-                          <span className="st" style={{ background: arka, color: renk }}>{TEKLIF_DURUM_ETIKET[t.status] || 'Cevap Bekliyor'}</span>
+                        <div key={tk.id}>
+                          <span>{formatFiyat(Number(tk.teklif_fiyat))}</span>
+                          <span className="st" style={{ background: arka, color: renk }}>{t(TEKLIF_DURUM_ETIKET[tk.status] || 'Cevap Bekliyor')}</span>
                         </div>
                       )
                     })}
                   </div>
                 )}
-                <label className="kb-det-lbl" htmlFor="teklif-tutar">Teklif tutarı (₺)</label>
+                <label className="kb-det-lbl" htmlFor="teklif-tutar">{t('Teklif tutarı (₺)')}</label>
                 <input id="teklif-tutar" className="kb-inp" inputMode="numeric" value={teklifFiyat}
                   onChange={(e) => setTeklifFiyat(e.target.value.replace(/[^\d]/g, ''))}
-                  placeholder={listing.price ? `ör. ${Math.round(listing.price * 0.9).toLocaleString('tr-TR')}` : 'Tutar gir'} />
-                <label className="kb-det-lbl" htmlFor="teklif-mesaj">Mesaj <span>(isteğe bağlı)</span></label>
-                <textarea id="teklif-mesaj" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder="Kısa bir not ekleyebilirsin…" />
+                  placeholder={listing.price ? t('ör. {tutar}', { tutar: Math.round(listing.price * 0.9).toLocaleString(yerel()) }) : t('Tutar gir')} />
+                <label className="kb-det-lbl" htmlFor="teklif-mesaj">{t('Mesaj')} <span>{t('(isteğe bağlı)')}</span></label>
+                <textarea id="teklif-mesaj" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder={t('Kısa bir not ekleyebilirsin…')} />
                 {teklifHata && <p role="alert" className="kb-hs-hata">{teklifHata}</p>}
                 <div className="kb-det-mbtn">
-                  <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>Vazgeç</button>
-                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}>Teklifi gönder</button>
+                  <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>{t('Vazgeç')}</button>
+                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleTeklifGonder} disabled={!teklifFiyat || parseFloat(teklifFiyat) <= 0}>{t('Teklifi gönder')}</button>
                 </div>
               </>
             )}
@@ -712,30 +713,30 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       {/* Şikayet */}
       {showReport && createPortal(
         <div className="kb-ov" onClick={reportZu}>
-          <div ref={reportRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label="İlanı şikayet et" onClick={(e) => e.stopPropagation()}>
+          <div ref={reportRef} className="kb-sheet" role="dialog" aria-modal="true" aria-label={t('İlanı şikayet et')} onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
-            <button type="button" className="kb-x" aria-label="Kapat" onClick={reportZu}><i className="ti ti-x" /></button>
+            <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={reportZu}><i className="ti ti-x" /></button>
             {reportSent ? (
               <div className="kb-det-ok">
-                <span><i className="ti ti-check" /></span><h3>Şikayetin alındı</h3><p>Ekibimiz en kısa sürede bakacak.</p>
-                <button type="button" className="kb-btn kb-btn-red" onClick={() => { reportZu(); setReportSent(false); setReportType(''); setReportDesc('') }}>Kapat</button>
+                <span><i className="ti ti-check" /></span><h3>{t('Şikayetin alındı')}</h3><p>{t('Ekibimiz en kısa sürede bakacak.')}</p>
+                <button type="button" className="kb-btn kb-btn-red" onClick={() => { reportZu(); setReportSent(false); setReportType(''); setReportDesc('') }}>{t('Kapat')}</button>
               </div>
             ) : (
               <>
-                <h3>İlanı şikayet et</h3>
+                <h3>{t('İlanı şikayet et')}</h3>
                 <div className="kb-det-radio">
                   {REPORT_TYPES.map((rt) => (
                     <label key={rt.v} className={reportType === rt.v ? 'on' : ''}>
                       <input type="radio" name="report" value={rt.v} checked={reportType === rt.v} onChange={() => setReportType(rt.v)} />
-                      <span>{rt.l}</span>
+                      <span>{t(rt.l)}</span>
                     </label>
                   ))}
                 </div>
-                <textarea className="kb-inp kb-ta" rows={3} value={reportDesc} onChange={(e) => setReportDesc(e.target.value)} placeholder="Ek açıklama (isteğe bağlı)…" />
+                <textarea className="kb-inp kb-ta" rows={3} value={reportDesc} onChange={(e) => setReportDesc(e.target.value)} placeholder={t('Ek açıklama (isteğe bağlı)…')} />
                 {reportHata && <p role="alert" className="kb-hs-hata">{reportHata}</p>}
                 <div className="kb-det-mbtn">
-                  <button type="button" className="kb-btn kb-btn-ghost" onClick={reportZu}>Vazgeç</button>
-                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleReport} disabled={!reportType}>Şikayeti gönder</button>
+                  <button type="button" className="kb-btn kb-btn-ghost" onClick={reportZu}>{t('Vazgeç')}</button>
+                  <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={handleReport} disabled={!reportType}>{t('Şikayeti gönder')}</button>
                 </div>
               </>
             )}

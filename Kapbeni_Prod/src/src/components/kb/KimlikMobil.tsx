@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ve } from '../../api'
 import { useAuth } from '../../context/AuthContext'
 import { IST_APP, API_BASE, KapBeniKimlik, iptalMi, type KimlikSonuc } from '../../lib/app'
+import { t, yerel } from '../../lib/dil'
 
 interface Kontrol { ad: string; ok: boolean | null; aciklama: string }
 interface Durum {
@@ -20,10 +21,10 @@ interface Durum {
   son_deneme: { durum: 'dogrulandi' | 'hatali'; rozet: string | null; zaman: string; kontroller: Kontrol[] } | null
 }
 
-const tarih = (t?: string | null) => {
-  if (!t) return ''
-  const d = new Date(t)
-  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+const tarih = (z?: string | null) => {
+  if (!z) return ''
+  const d = new Date(z)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString(yerel(), { day: 'numeric', month: 'long', year: 'numeric' })
 }
 const kalan = (son: string, simdi: number) => {
   const s = Math.max(0, Math.floor((new Date(son).getTime() - simdi) / 1000))
@@ -66,13 +67,13 @@ export default function KimlikMobil() {
   const oturumAcik = !!durum?.kod
   useEffect(() => {
     if (!offen && !oturumAcik) return
-    const t = setInterval(() => { yukle() }, 5000)
-    return () => clearInterval(t)
+    const iv = setInterval(() => { yukle() }, 5000)
+    return () => clearInterval(iv)
   }, [offen, oturumAcik, yukle])
   useEffect(() => {
     if (!kod) return
-    const t = setInterval(() => setSimdi(Date.now()), 1000)
-    return () => clearInterval(t)
+    const iv = setInterval(() => setSimdi(Date.now()), 1000)
+    return () => clearInterval(iv)
   }, [kod])
 
   const olustur = async () => {
@@ -82,7 +83,7 @@ export default function KimlikMobil() {
       setKod({ ...r, zaman: Date.now() }); setSimdi(Date.now())
       await yukle()
     } catch (e: any) {
-      setHata(e?.message || 'Kod oluşturulamadı. Lütfen tekrar deneyin.')
+      setHata(e?.message || t('Kod oluşturulamadı. Lütfen tekrar deneyin.'))
     } finally { setLaeuft(false) }
   }
 
@@ -94,7 +95,7 @@ export default function KimlikMobil() {
       const s = await KapBeniKimlik.baslat({ kod: r.kod, apiBase: API_BASE })
       setAppSonuc(s)
     } catch (e: any) {
-      if (!iptalMi(e)) setHata(e?.message || 'Kimlik kontrolü başlatılamadı. Lütfen tekrar deneyin.')
+      if (!iptalMi(e)) setHata(e?.message || t('Kimlik kontrolü başlatılamadı. Lütfen tekrar deneyin.'))
     } finally {
       setLaeuft(false)
       refreshUser().catch(() => {})
@@ -112,7 +113,7 @@ export default function KimlikMobil() {
       window.dispatchEvent(new Event('kb-kimlik-degisti'))
       await yukle()
     } catch (e: any) {
-      setHata(e?.message || 'Onay geri alınamadı. Lütfen tekrar deneyin.')
+      setHata(e?.message || t('Onay geri alınamadı. Lütfen tekrar deneyin.'))
     } finally { setLaeuft(false) }
   }
 
@@ -126,32 +127,32 @@ export default function KimlikMobil() {
       <div className="kb-hs-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <span className="ic"><i className="ti ti-nfc" /></span>
         <div className="tx">
-          <b>Mobil uygulamada kimlik kontrolü</b>
-          <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : IST_APP ? 'Kimlik kartının çipi bu telefonla okunur' : 'Kimlik kartının çipi Kap Beni uygulamasıyla okunur'}</small>
+          <b>{t('Mobil uygulamada kimlik kontrolü')}</b>
+          <small>{kk ? `${kk.rozet} · ${tarih(kk.zaman)}` : IST_APP ? t('Kimlik kartının çipi bu telefonla okunur') : t('Kimlik kartının çipi Kap Beni uygulamasıyla okunur')}</small>
         </div>
         {kk
-          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Doğrulandı</span>
+          ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> {t('Doğrulandı')}</span>
           : IST_APP
-          ? <button className="kb-btn kb-btn-red kb-btn-sm" onClick={appDogrula} disabled={laeuft}>{laeuft ? 'Başlatılıyor…' : 'Kimliğimi doğrula'}</button>
-          : !offen && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={olustur} disabled={laeuft}>{laeuft ? 'Oluşturuluyor…' : 'Kod oluştur'}</button>}
+          ? <button className="kb-btn kb-btn-red kb-btn-sm" onClick={appDogrula} disabled={laeuft}>{laeuft ? t('Başlatılıyor…') : t('Kimliğimi doğrula')}</button>
+          : !offen && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={olustur} disabled={laeuft}>{laeuft ? t('Oluşturuluyor…') : t('Kod oluştur')}</button>}
       </div>
 
       {offen && kod && (
         <div style={{ marginTop: 8, padding: 16, borderRadius: 16, background: 'var(--bg)', textAlign: 'center' }}>
-          <div aria-label="Eşleştirme kodu" style={{ fontSize: 38, fontWeight: 800, letterSpacing: '0.18em', color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
+          <div aria-label={t('Eşleştirme kodu')} style={{ fontSize: 38, fontWeight: 800, letterSpacing: '0.18em', color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
             {kod.kod.slice(0, 3)} {kod.kod.slice(3)}
           </div>
           <div style={{ fontSize: 13, color: 'var(--mute)', marginTop: 4 }}>
-            {baglandi ? 'Uygulama bağlandı · kimlik okunuyor…' : `Kalan süre ${kalan(kod.son, simdi)}`}
+            {baglandi ? t('Uygulama bağlandı · kimlik okunuyor…') : t('Kalan süre {s}', { s: kalan(kod.son, simdi) })}
           </div>
-          <p className="kb-hs-not" style={{ marginTop: 10 }}>Kap Beni uygulamasını aç, ‚Kimliğimi doğrula‘ de ve bu kodu gir.</p>
+          <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Kap Beni uygulamasını aç, ‚Kimliğimi doğrula‘ de ve bu kodu gir.')}</p>
         </div>
       )}
-      {kod && !offen && !kk && !deneme && <p className="kb-hs-not" style={{ marginTop: 8 }}>Kodun süresi doldu. Yeni kod oluşturabilirsiniz.</p>}
+      {kod && !offen && !kk && !deneme && <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Kodun süresi doldu. Yeni kod oluşturabilirsiniz.')}</p>}
 
       {deneme && deneme.durum === 'hatali' && (
         <div style={{ marginTop: 10 }} role="status">
-          <div className="kb-hs-hata">Onaylanmadı. Olmayan kontroller:</div>
+          <div className="kb-hs-hata">{t('Onaylanmadı. Olmayan kontroller:')}</div>
           <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
             {deneme.kontroller.filter((k) => k.ok === false).map((k) => (
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
@@ -161,15 +162,15 @@ export default function KimlikMobil() {
               </li>
             ))}
           </ul>
-          {!offen && !oturumAcik && <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={olustur} disabled={laeuft}>Yeni kod oluştur</button>}
+          {!offen && !oturumAcik && <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={olustur} disabled={laeuft}>{t('Yeni kod oluştur')}</button>}
         </div>
       )}
       {deneme && deneme.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> „{deneme.rozet}“ işaretin profilinde ve ilanlarında görünüyor.</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('„{rozet}“ işaretin profilinde ve ilanlarında görünüyor.', { rozet: deneme.rozet ?? '' })}</p>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'hatali' && (
         <div style={{ marginTop: 10 }} role="status">
-          <div className="kb-hs-hata">Onaylanmadı. Olmayan kontroller:</div>
+          <div className="kb-hs-hata">{t('Onaylanmadı. Olmayan kontroller:')}</div>
           <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13 }}>
             {(appSonuc.kontroller || []).filter((k) => k.ok === false).map((k) => (
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
@@ -179,36 +180,35 @@ export default function KimlikMobil() {
               </li>
             ))}
           </ul>
-          <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={appDogrula} disabled={laeuft}>Tekrar dene</button>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 8 }} onClick={appDogrula} disabled={laeuft}>{t('Tekrar dene')}</button>
         </div>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> „{appSonuc.rozet}“ işaretin profilinde ve ilanlarında görünüyor.</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('„{rozet}“ işaretin profilinde ve ilanlarında görünüyor.', { rozet: appSonuc.rozet ?? '' })}</p>
       )}
       {kk && !offen && !geriAlSor && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={IST_APP ? appDogrula : olustur} disabled={laeuft}>Yeniden kontrol et</button>
-          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(true)} disabled={laeuft} data-testid="kimlik-geri-al">Onayımı geri al</button>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={IST_APP ? appDogrula : olustur} disabled={laeuft}>{t('Yeniden kontrol et')}</button>
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(true)} disabled={laeuft} data-testid="kimlik-geri-al">{t('Onayımı geri al')}</button>
         </div>
       )}
       {kk && geriAlSor && (
-        <div className="kb-geri-al" role="alertdialog" aria-label="Onayı geri al">
-          <b>Onayını geri almak istiyor musun?</b>
-          <p>Onayını geri alırsan „Kimliği Doğrulanmış Satıcı“ işaretin kaldırılır ve kontrol sonucun silinir. Tekrar istersen kimlik doğrulamayı baştan yapman gerekir.</p>
+        <div className="kb-geri-al" role="alertdialog" aria-label={t('Onayı geri al')}>
+          <b>{t('Onayını geri almak istiyor musun?')}</b>
+          <p>{t('Onayını geri alırsan „Kimliği Doğrulanmış Satıcı“ işaretin kaldırılır ve kontrol sonucun silinir. Tekrar istersen kimlik doğrulamayı baştan yapman gerekir.')}</p>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={geriAl} disabled={laeuft}>{laeuft ? 'Geri alınıyor…' : 'Evet, geri al'}</button>
-            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(false)} disabled={laeuft}>Vazgeç</button>
+            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={geriAl} disabled={laeuft}>{laeuft ? t('Geri alınıyor…') : t('Evet, geri al')}</button>
+            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(false)} disabled={laeuft}>{t('Vazgeç')}</button>
           </div>
         </div>
       )}
       {geriAlindi && !kk && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-info-circle" /> Onayın geri alındı, işaret kaldırıldı. İstediğin zaman kimliğini yeniden doğrulayabilirsin.</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-info-circle" /> {t('Onayın geri alındı, işaret kaldırıldı. İstediğin zaman kimliğini yeniden doğrulayabilirsin.')}</p>
       )}
       {hata && <div className="kb-hs-hata" role="alert" style={{ marginTop: 8 }}>{hata}</div>}
 
       <p className="kb-hs-not" style={{ marginTop: 10 }}>
-        Uygulama kimlik kartınızın çipini telefonda okur; yüz karşılaştırması da telefonda yapılır ve fotoğraflar telefondan çıkmaz.
-        Kap Beni yalnızca sonucu, tarihi ve yöntemi saklar. Onayını istediğin zaman buradan geri alabilirsin.
+        {t('Uygulama kimlik kartınızın çipini telefonda okur; yüz karşılaştırması da telefonda yapılır ve fotoğraflar telefondan çıkmaz. Kap Beni yalnızca sonucu, tarihi ve yöntemi saklar. Onayını istediğin zaman buradan geri alabilirsin.')}
       </p>
     </div>
   )

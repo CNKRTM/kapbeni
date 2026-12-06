@@ -12,6 +12,7 @@ import { fiyatBirimiEk, fiyatTuru, type Listing, durumSinifi } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
 import { PuanKisa } from './kb/Puan'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   listing: Listing
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export function formatFiyat(p: number) {
-  return p ? new Intl.NumberFormat('tr-TR').format(p) + ' ₺' : 'Fiyat sorulur'
+  return p ? new Intl.NumberFormat(yerel()).format(p) + ' ₺' : t('Fiyat sorulur')
 }
 
 export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '', favGizle = false }: Props) {
@@ -52,15 +53,15 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
       <div className="ph">
         <IlanResim url={listing.image} alt={title} sizes={isGridView ? SIZES.karteRaster : SIZES.karteListe} />
         {listing.condition && (
-          <span className={`kb-badge${sifir ? ' new' : durumSinifi(listing.durumKod)}`}>{sifir ? '✦ Sıfır' : listing.condition}</span>
+          <span className={`kb-badge${sifir ? ' new' : durumSinifi(listing.durumKod)}`}>{sifir ? '✦ ' + t('Sıfır') : t(listing.condition)}</span>
         )}
-        {istSuper && <span className="kb-badge sup">★ Süper</span>}
+        {istSuper && <span className="kb-badge sup">★ {t('Süper')}</span>}
         {/* D3: Muster-İlan sichtbar kennzeichnen */}
-        {listing.ornek && <span className="kb-badge orn" title="Örnek ilan (test verisi)">Örnek</span>}
+        {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
         {!favGizle && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}
-          aria-label={isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+          aria-label={isFav ? t('Favorilerden çıkar') : t('Favorilere ekle')}
           aria-pressed={isFav}
           onClick={fav}
         >
@@ -71,10 +72,10 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         <div className="pr">
           {/* G1: Sterne des Verkäufers rechts in der Preiszeile, nur ab 1 Bewertung */}
           {listing.saticiPuanSay ? <PuanKisa ort={listing.saticiPuan} say={listing.saticiPuanSay} etiket="Satıcı puanı" /> : null}
-          {formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{fiyatBirimiEk(listing.ozellik)}</small> : null}</div>
+          {formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{t(fiyatBirimiEk(listing.ozellik))}</small> : null}</div>
         <div className="tt" title={title}>{title}</div>
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
-        {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{fiyatTuru(listing.pazarlik)}</div>}
+        {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{t(fiyatTuru(listing.pazarlik))}</div>}
         {ort && <div className="lo"><i className="ti ti-map-pin" /><span>{ort}</span></div>}
       </div>
     </article>

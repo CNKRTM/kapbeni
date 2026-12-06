@@ -4,9 +4,19 @@
 //  neutral grau, damit es neben "Onaylı Satıcı" (gruen) nicht konkurriert.
 // ════════════════════════════════════════════════════════════════════════════
 import { uyelikMetni } from '../lib/dogrula'
+import { t, aktifDil, yerel } from '../lib/dil'
+
+// Türkisch mit Vokalharmonie aus lib/dogrula, andere Sprachen über t() mit lokalem Monatsnamen
+function uyelikYazi(tarih?: string | null): string | null {
+  if (aktifDil() === 'tr') return uyelikMetni(tarih)
+  if (!tarih) return null
+  const d = new Date(tarih)
+  if (isNaN(d.getTime())) return null
+  return t('{ay} {yil} tarihinden beri üye', { ay: d.toLocaleDateString(yerel(), { month: 'long' }), yil: d.getFullYear() })
+}
 
 export function UyelikChip({ tarih, className = '' }: { tarih?: string | null; className?: string }) {
-  const metin = uyelikMetni(tarih)
+  const metin = uyelikYazi(tarih)
   if (!metin) return null
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200 ${className}`}>
@@ -20,7 +30,7 @@ export function MusteriNo({ no, className = '' }: { no?: string | null; classNam
   if (!no) return null
   return (
     <span className={`text-xs text-gray-500 ${className}`}>
-      Müşteri No: <span className="font-mono font-semibold text-gray-700">{no}</span>
+      {t('Müşteri No:')} <span className="font-mono font-semibold text-gray-700">{no}</span>
     </span>
   )
 }

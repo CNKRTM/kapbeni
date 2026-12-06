@@ -17,6 +17,7 @@ import { useIller, useIlceler, tuerkischGleich } from '../../data/iller'
 import { KbMehrHinweis } from './KbScrollHint'
 import GorselKirp from './GorselKirp'
 import { bildVerkleinern } from '../../lib/bildVerkleinern'
+import { t } from '../../lib/dil'
 
 interface Belge { id: number; tur: string; etiket: string; dosya_adi: string | null; durum: string; red_sebebi: string | null; created_at: string }
 interface Daten {
@@ -48,23 +49,23 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
 
   const laden = () => ve.get<Daten>('/isletme').then((x) => {
     setD(x); setIl(x.il); setIlce(x.ilce); setSokak(x.sokak); setMersis(x.mersis_no)
-  }).catch((e) => setHata(e.message || 'Bilgiler yüklenemedi.'))
+  }).catch((e) => setHata(e.message || t('Bilgiler yüklenemedi.')))
   useEffect(() => { if (acik) { setHata(''); setBilgi(''); laden() } }, [acik])
   if (!acik) return null
 
   const sirket = d?.isletme_turu === 'sirket'
   const adresKaydet = async () => {
     setHata(''); setBilgi(''); setBad('')
-    if (!iller.some((x) => tuerkischGleich(x.ad, il))) { setBad('il'); setHata('İli listeden seçin.'); return }
-    if (!ilceler.some((x) => tuerkischGleich(x, ilce))) { setBad('ilce'); setHata('İlçeyi listeden seçin.'); return }
+    if (!iller.some((x) => tuerkischGleich(x.ad, il))) { setBad('il'); setHata(t('İli listeden seçin.')); return }
+    if (!ilceler.some((x) => tuerkischGleich(x, ilce))) { setBad('ilce'); setHata(t('İlçeyi listeden seçin.')); return }
     const s = sokak.replace(/\s+/g, ' ').trim()
-    if (s.length < 8 || s.split(' ').length < 2 || !/\d/.test(s)) { setBad('sokak'); setHata('Mahalle, cadde/sokak ve kapı numarasını eksiksiz girin.'); return }
-    if (mersis && mersis.length !== 16) { setBad('mersis_no'); setHata('MERSİS No 16 haneli olmalıdır.'); return }
+    if (s.length < 8 || s.split(' ').length < 2 || !/\d/.test(s)) { setBad('sokak'); setHata(t('Mahalle, cadde/sokak ve kapı numarasını eksiksiz girin.')); return }
+    if (mersis && mersis.length !== 16) { setBad('mersis_no'); setHata(t('MERSİS No 16 haneli olmalıdır.')); return }
     setSpeichert(true)
     try {
       await ve.put('/isletme/adres', { il, ilce, sokak: s, mersis_no: mersis })
-      setBilgi('Adres kaydedildi.'); await laden(); refreshUser().catch(() => {})
-    } catch (e: any) { setHata(e.message || 'Adres kaydedilemedi.') }
+      setBilgi(t('Adres kaydedildi.')); await laden(); refreshUser().catch(() => {})
+    } catch (e: any) { setHata(e.message || t('Adres kaydedilemedi.')) }
     finally { setSpeichert(false) }
   }
   const belgeYukle = async (tur: string, f: File | undefined) => {
@@ -72,89 +73,89 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
     setHata(''); setBilgi('')
     // v1.64: Fotos von Belgen vorher verkleinern (lesbar bleiben: 2400 px wie auf dem Server)
     if (f.type.startsWith('image/')) f = await bildVerkleinern(f, { kante: 2400, qualitaet: 0.88 })
-    if (f.size > d.max_mb * 1024 * 1024) { setHata(`Dosya en fazla ${d.max_mb} MB olabilir.`); return }
+    if (f.size > d.max_mb * 1024 * 1024) { setHata(t('Dosya en fazla {n} MB olabilir.', { n: d.max_mb })); return }
     const form = new FormData(); form.append('dosya', f, f.name)
     setLaedt(tur)
-    try { await ve.postForm(`/isletme/belge/${tur}`, form); setBilgi(`${d.belge_turleri[tur]} yüklendi.`); await laden() }
-    catch (e: any) { setHata(e.message || 'Belge yüklenemedi.') }
+    try { await ve.postForm(`/isletme/belge/${tur}`, form); setBilgi(t('{belge} yüklendi.', { belge: d.belge_turleri[tur] })); await laden() }
+    catch (e: any) { setHata(e.message || t('Belge yüklenemedi.')) }
     finally { setLaedt(null) }
   }
   const belgeSil = async (b: Belge) => {
     setHata('')
-    try { await ve.del(`/isletme/belge/${b.id}`); await laden() } catch (e: any) { setHata(e.message || 'Belge silinemedi.') }
+    try { await ve.del(`/isletme/belge/${b.id}`); await laden() } catch (e: any) { setHata(e.message || t('Belge silinemedi.')) }
   }
   const logoKaydet = async (blob: Blob) => {
     await profileApi.uploadAvatar(blob)
-    setLogoOffen(false); setBilgi('Logo kaydedildi.'); await laden(); await refreshUser().catch(() => {})
+    setLogoOffen(false); setBilgi(t('Logo kaydedildi.')); await laden(); await refreshUser().catch(() => {})
   }
   const spaeter = () => { if (user?.id) sessionStorage.setItem(isletmeErteleKey(user.id), '1'); kapat() }
   const fertig = d && d.eksik.length === 0
 
   return (
-    <div className="kb-ov" role="dialog" aria-modal="true" aria-label="İşletme bilgilerini tamamla" onClick={spaeter}>
+    <div className="kb-ov" role="dialog" aria-modal="true" aria-label={t('İşletme bilgilerini tamamla')} onClick={spaeter}>
       <div className="kb-sheet kb-isl" ref={bodyRef} onClick={(e) => e.stopPropagation()}>
         <div className="grab" />
-        <button type="button" className="kb-x" aria-label="Kapat" onClick={spaeter}><i className="ti ti-x" /></button>
-        <h2 className="kb-au-t">İşletme bilgilerini tamamla</h2>
-        <p className="kb-au-sub">{d?.firma_adi ? <b>{d.firma_adi}</b> : 'Kurumsal hesabın'} için eksik bilgileri şimdi veya daha sonra Hesabım’dan ekleyebilirsin.</p>
+        <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={spaeter}><i className="ti ti-x" /></button>
+        <h2 className="kb-au-t">{t('İşletme bilgilerini tamamla')}</h2>
+        <p className="kb-au-sub">{d?.firma_adi ? <b>{d.firma_adi}</b> : t('Kurumsal hesabın')} {t('için eksik bilgileri şimdi veya daha sonra Hesabım’dan ekleyebilirsin.')}</p>
         {d && (
-          <div className="kb-isl-ilerleme" aria-label="Durum">
-            {fertig ? <span className="ok"><i className="ti ti-circle-check" /> Tüm bilgiler tamam</span>
-              : <span><i className="ti ti-list-check" /> {d.eksik.length} eksik bilgi</span>}
+          <div className="kb-isl-ilerleme" aria-label={t('Durum')}>
+            {fertig ? <span className="ok"><i className="ti ti-circle-check" /> {t('Tüm bilgiler tamam')}</span>
+              : <span><i className="ti ti-list-check" /> {t('{n} eksik bilgi', { n: d.eksik.length })}</span>}
           </div>
         )}
         {hata && <div className="kb-au-hata" role="alert">{hata}</div>}
         {bilgi && <div className="kb-au-bilgi" role="status">{bilgi}</div>}
-        {!d && !hata && <p className="kb-f-hint">Yükleniyor…</p>}
+        {!d && !hata && <p className="kb-f-hint">{t('Yükleniyor…')}</p>}
 
         {d && (
           <>
             {/* 1. Adres */}
             <section className="kb-isl-blk">
-              <h3><span className="nr">1</span> İşletme adresi {d.eksik.some((e) => e === 'il_ilce' || e === 'adres') && <span className="eks">eksik</span>}</h3>
+              <h3><span className="nr">1</span> {t('İşletme adresi')} {d.eksik.some((e) => e === 'il_ilce' || e === 'adres') && <span className="eks">{t('eksik')}</span>}</h3>
               <div className="kb-row2">
                 <div className={`kb-f${bad === 'il' ? ' bad' : ''}`}>
-                  <label htmlFor="isl_il">İl<span className="req">*</span></label>
+                  <label htmlFor="isl_il">{t('İl')}<span className="req">*</span></label>
                   <div className="kb-in">
                     <select id="isl_il" value={iller.some((x) => x.ad === il) ? il : ''} onChange={(e) => { setIl(e.target.value); setIlce(''); setBad('') }}>
-                      <option value="">İl seç</option>
+                      <option value="">{t('İl seç')}</option>
                       {iller.map((x) => <option key={x.kod} value={x.ad}>{x.ad}</option>)}
                     </select>
                   </div>
                 </div>
                 <div className={`kb-f${bad === 'ilce' ? ' bad' : ''}`}>
-                  <label htmlFor="isl_ilce">İlçe<span className="req">*</span></label>
+                  <label htmlFor="isl_ilce">{t('İlçe')}<span className="req">*</span></label>
                   <div className="kb-in">
                     <select id="isl_ilce" value={ilceler.includes(ilce) ? ilce : ''} disabled={!il} onChange={(e) => { setIlce(e.target.value); setBad('') }}>
-                      <option value="">{il ? 'İlçe seç' : 'Önce il seç'}</option>
+                      <option value="">{il ? t('İlçe seç') : t('Önce il seç')}</option>
                       {ilceler.map((x) => <option key={x} value={x}>{x}</option>)}
                     </select>
                   </div>
                 </div>
               </div>
               <div className={`kb-f${bad === 'sokak' ? ' bad' : ''}`}>
-                <label htmlFor="isl_sokak">Mahalle, cadde/sokak, bina ve kapı no<span className="req">*</span></label>
+                <label htmlFor="isl_sokak">{t('Mahalle, cadde/sokak, bina ve kapı no')}<span className="req">*</span></label>
                 <div className="kb-in">
-                  <input id="isl_sokak" value={sokak} maxLength={500} autoComplete="street-address" placeholder="ör. Caferağa Mah. Moda Cad. No: 12 D: 3"
+                  <input id="isl_sokak" value={sokak} maxLength={500} autoComplete="street-address" placeholder={t('ör. Caferağa Mah. Moda Cad. No: 12 D: 3')}
                     onChange={(e) => { setSokak(e.target.value); setBad('') }} />
                 </div>
-                <div className="kb-f-hint">Açık adres olarak kaydedilir: „{(sokak.trim() || '…')}, {ilce || 'ilçe'} / {il || 'il'}“</div>
+                <div className="kb-f-hint">{t('Açık adres olarak kaydedilir: „{adres}, {ilce} / {il}“', { adres: sokak.trim() || '…', ilce: ilce || t('ilçe'), il: il || t('il') })}</div>
               </div>
               <div className={`kb-f${bad === 'mersis_no' ? ' bad' : ''}`}>
-                <label htmlFor="isl_mersis">MERSİS no{sirket ? <span className="req">*</span> : <span className="opt">varsa</span>}</label>
+                <label htmlFor="isl_mersis">MERSİS no{sirket ? <span className="req">*</span> : <span className="opt">{t('varsa')}</span>}</label>
                 <div className="kb-in">
-                  <input id="isl_mersis" value={mersis} inputMode="numeric" maxLength={16} placeholder="16 hane"
+                  <input id="isl_mersis" value={mersis} inputMode="numeric" maxLength={16} placeholder={t('16 hane')}
                     onChange={(e) => { setMersis(e.target.value.replace(/\D/g, '')); setBad('') }} />
                 </div>
-                {mersis && mersis.length !== 16 && <div className="kb-f-hint">{mersis.length}/16 hane</div>}
+                {mersis && mersis.length !== 16 && <div className="kb-f-hint">{t('{n}/16 hane', { n: mersis.length })}</div>}
               </div>
-              <button type="button" className="kb-btn kb-btn-red" disabled={speichert} onClick={adresKaydet}>{speichert ? 'Kaydediliyor…' : 'Adresi kaydet'}</button>
+              <button type="button" className="kb-btn kb-btn-red" disabled={speichert} onClick={adresKaydet}>{speichert ? t('Kaydediliyor…') : t('Adresi kaydet')}</button>
             </section>
 
             {/* 2. Belgeler */}
             <section className="kb-isl-blk">
-              <h3><span className="nr">2</span> Belgeler {d.eksik.some((e) => e in d.belge_turleri) && <span className="eks">eksik</span>}</h3>
-              <p className="kb-f-hint" style={{ marginTop: -4 }}>PDF veya fotoğraf, en fazla {d.max_mb} MB. Belgeler profilinde gösterilmez; yalnızca Kap Beni kayıtlarında saklanır.</p>
+              <h3><span className="nr">2</span> {t('Belgeler')} {d.eksik.some((e) => e in d.belge_turleri) && <span className="eks">{t('eksik')}</span>}</h3>
+              <p className="kb-f-hint" style={{ marginTop: -4 }}>{t('PDF veya fotoğraf, en fazla {n} MB. Belgeler profilinde gösterilmez; yalnızca Kap Beni kayıtlarında saklanır.', { n: d.max_mb })}</p>
               {Object.entries(d.belge_turleri).map(([tur, etiket]) => {
                 const b = d.belgeler.find((x) => x.tur === tur)
                 return (
@@ -163,20 +164,20 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
                       <i className={`ti ${b && b.durum !== 'reddedildi' ? 'ti-file-check' : 'ti-file-upload'}`} />
                       <div>
                         <b>{etiket}{sirket && <span className="req">*</span>}</b>
-                        {b ? <small>{b.dosya_adi || 'Dosya'} · {DURUM[b.durum] || b.durum}{b.red_sebebi ? ` · ${b.red_sebebi}` : ''}</small>
-                          : <small>Henüz yüklenmedi</small>}
+                        {b ? <small>{b.dosya_adi || t('Dosya')} · {DURUM[b.durum] ? t(DURUM[b.durum]) : b.durum}{b.red_sebebi ? ` · ${b.red_sebebi}` : ''}</small>
+                          : <small>{t('Henüz yüklenmedi')}</small>}
                       </div>
                     </div>
                     <div className="akt">
                       <label className="kb-btn kb-btn-ghost kb-btn-sm">
-                        <i className="ti ti-camera" /> Çek
+                        <i className="ti ti-camera" /> {t('Çek')}
                         <input type="file" accept="image/*" capture="environment" hidden disabled={!!laedt} onChange={(e) => { belgeYukle(tur, e.target.files?.[0]); e.target.value = '' }} />
                       </label>
                       <label className="kb-btn kb-btn-ghost kb-btn-sm">
-                        <i className="ti ti-upload" /> {laedt === tur ? 'Yükleniyor…' : b ? 'Değiştir' : 'Dosya seç'}
+                        <i className="ti ti-upload" /> {laedt === tur ? t('Yükleniyor…') : b ? t('Değiştir') : t('Dosya seç')}
                         <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden disabled={!!laedt} onChange={(e) => { belgeYukle(tur, e.target.files?.[0]); e.target.value = '' }} />
                       </label>
-                      {b && b.durum === 'bekliyor' && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" aria-label={`${etiket} sil`} onClick={() => belgeSil(b)}><i className="ti ti-trash" /></button>}
+                      {b && b.durum === 'bekliyor' && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" aria-label={t('{belge} sil', { belge: etiket })} onClick={() => belgeSil(b)}><i className="ti ti-trash" /></button>}
                     </div>
                   </div>
                 )
@@ -185,21 +186,21 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
 
             {/* 3. Logo */}
             <section className="kb-isl-blk">
-              <h3><span className="nr">3</span> Logo / profil görseli {d.eksik.includes('logo') && <span className="eks">eksik</span>}</h3>
+              <h3><span className="nr">3</span> {t('Logo / profil görseli')} {d.eksik.includes('logo') && <span className="eks">{t('eksik')}</span>}</h3>
               {logoOffen ? (
                 <GorselKirp onKaydet={logoKaydet} onVazgec={() => setLogoOffen(false)} />
               ) : (
                 <div className="kb-isl-logo">
                   <span className="kb-avatar lg">{d.avatar_url ? <img src={d.avatar_url} alt="" /> : <i className="ti ti-building-store" />}</span>
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={() => setLogoOffen(true)}>
-                    <i className="ti ti-photo-edit" /> {d.avatar_url ? 'Görseli değiştir' : 'Görsel ekle'}
+                    <i className="ti ti-photo-edit" /> {d.avatar_url ? t('Görseli değiştir') : t('Görsel ekle')}
                   </button>
                 </div>
               )}
             </section>
 
             <div className="kb-isl-fuss">
-              <button type="button" className="kb-btn kb-btn-ghost" onClick={spaeter}>{fertig ? 'Kapat' : 'Daha sonra'}</button>
+              <button type="button" className="kb-btn kb-btn-ghost" onClick={spaeter}>{fertig ? t('Kapat') : t('Daha sonra')}</button>
             </div>
           </>
         )}

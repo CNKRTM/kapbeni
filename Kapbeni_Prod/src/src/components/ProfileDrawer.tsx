@@ -7,6 +7,8 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
+import DilSecici from './kb/DilSecici'
+import { t } from '../lib/dil'
 import { useAuth } from '../context/AuthContext'
 import { profileApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -49,11 +51,11 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
     if (!file || !file.type.startsWith('image/')) return
     setUploading(true); setFotoHata(null)
     try { await profileApi.uploadAvatar(await (await import('../lib/bildVerkleinern')).bildVerkleinern(file, { kante: 1200 })); await refreshUser() }
-    catch { setFotoHata('Fotoğraf yüklenemedi. Lütfen tekrar deneyin.') }
+    catch { setFotoHata(t('Fotoğraf yüklenemedi. Lütfen tekrar deneyin.')) }
     finally { setUploading(false) }
   }
 
-  const displayName = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || 'Kullanıcı'
+  const displayName = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
   const git = (tab: string) => { onNavigate(tab); onClose() }
 
   return createPortal(
@@ -63,10 +65,10 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
       <motion.div
         initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
         transition={{ type: 'tween', duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
-        className="kb-drw" role="dialog" aria-modal="true" aria-label="Hesap menüsü"
+        className="kb-drw" role="dialog" aria-modal="true" aria-label={t('Hesap menüsü')}
       >
         <div className="kb-drw-kopf">
-          <button className="kb-hs-av" style={{ position: 'relative' }} onClick={() => fileRef.current?.click()} title="Profil fotoğrafını değiştir" aria-label="Profil fotoğrafını değiştir">
+          <button className="kb-hs-av" style={{ position: 'relative' }} onClick={() => fileRef.current?.click()} title={t('Profil fotoğrafını değiştir')} aria-label={t('Profil fotoğrafını değiştir')}>
             {u.avatar_url ? <img src={u.avatar_url} alt="" /> : (displayName[0] || '?').toUpperCase()}
             {uploading && <span className="absolute inset-0 grid place-items-center rounded-full" style={{ background: 'rgba(0,0,0,.45)' }}>
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /></span>}
@@ -75,16 +77,16 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
           <div className="tx">
             <b>{displayName}</b>
             <small>{u.email}</small>
-            <button className="kb-lnk" onClick={() => git('profilim')}>Profilim →</button>
+            <button className="kb-lnk" onClick={() => git('profilim')}>{t('Profilim')} →</button>
           </div>
-          <button className="kb-x" aria-label="Kapat" onClick={onClose}><i className="ti ti-x" /></button>
+          <button className="kb-x" aria-label={t('Kapat')} onClick={onClose}><i className="ti ti-x" /></button>
         </div>
         {fotoHata && <div className="kb-hs-hata" role="alert" style={{ margin: '8px 16px 0' }}>{fotoHata}</div>}
 
         {!tcKayitli && (
           <button className="kb-drw-it" style={{ background: 'var(--redsoft)' }} onClick={() => git('kimlik')}>
             <span className="kb-ki"><i className="ti ti-id" /></span>
-            <span style={{ minWidth: 0 }}>Kimlik bilgini ekle<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>İlan vermek için gerekli</small></span>
+            <span style={{ minWidth: 0 }}>{t('Kimlik bilgini ekle')}<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>{t('İlan vermek için gerekli')}</small></span>
             <i className="ti ti-chevron-right ch" />
           </button>
         )}
@@ -93,18 +95,20 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
           {[...MENU, ...(istAdmin ? [{ icon: 'ti-shield', label: 'Admin paneli', tab: 'admin' }] : [])].map((m) => (
             <button key={m.tab} className="kb-drw-it" onClick={() => git(m.tab)}>
               <span className="kb-ki"><i className={`ti ${m.icon}`} /></span>
-              <span>{m.label}</span>
+              <span>{t(m.label)}</span>
               {m.tab === 'kimlik' && tcKayitli
-                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> {u.tc_dogrulama_durumu === 'dogrulandi' ? 'Doğrulandı' : 'Girildi'}</span>
+                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> {u.tc_dogrulama_durumu === 'dogrulandi' ? t('Doğrulandı') : t('Girildi')}</span>
                 : <i className="ti ti-chevron-right ch" />}
             </button>
           ))}
         </nav>
 
+        {/* Sammelliste 3, Punkt 4: Sprache auch in Hesabım (App) erreichbar */}
+        <div style={{ padding: '4px 16px 10px' }}><DilSecici yukari /></div>
         <div style={{ borderTop: '1px solid var(--line)', padding: '6px 0 calc(16px + env(safe-area-inset-bottom,0px))' }}>
           <button className="kb-drw-it cik" onClick={() => { logout(); onClose() }}>
             <span className="kb-ki"><i className="ti ti-logout" style={{ color: 'var(--red2)' }} /></span>
-            <span>Çıkış yap</span>
+            <span>{t('Çıkış yap')}</span>
           </button>
         </div>
       </motion.div>

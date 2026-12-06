@@ -7,6 +7,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useState } from 'react'
 import { telefonGoster, telefonNormalize, TELEFON_HATA } from '../lib/dogrula'
+import { t } from '../lib/dil'
 
 interface Props {
   value: string
@@ -56,7 +57,7 @@ export default function TelefonInput({
         aria-invalid={!!hata}
         className={className + (hata ? FEHLER_RAND : '')}
       />
-      {hataGoster && hata && <p className="text-red-500 text-xs mt-1">{hata}</p>}
+      {hataGoster && hata && <p className="text-red-500 text-xs mt-1">{t(hata)}</p>}
     </>
   )
 }

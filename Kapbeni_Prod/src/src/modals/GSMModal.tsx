@@ -6,6 +6,7 @@ import { telefonNormalize, telefonGoster, TELEFON_HATA } from '../lib/dogrula'
 import { useAuth } from '../context/AuthContext'
 import { gsmApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t } from '../lib/dil'
 
 interface Props {
   onClose: () => void
@@ -24,13 +25,13 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
   const sendCode = async () => {
     setError('')
     const np = telefonNormalize(phone)
-    if (!np) { setError(TELEFON_HATA); return }
+    if (!np) { setError(t(TELEFON_HATA)); return }
     setLoading(true)
     try {
       await gsmApi.gonder(np)
       setState('code')
     } catch (e: any) {
-      setError(e?.message && e.message !== 'Unauthorized' ? e.message : 'Kod gönderilemedi. Lütfen tekrar deneyin.')
+      setError(e?.message && e.message !== 'Unauthorized' ? e.message : t('Kod gönderilemedi. Lütfen tekrar deneyin.'))
     } finally {
       setLoading(false)
     }
@@ -44,7 +45,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
       await refreshUser()
       setState('done')
     } catch {
-      setError('Kod hatalı. Lütfen tekrar deneyin.')
+      setError(t('Kod hatalı. Lütfen tekrar deneyin.'))
     } finally {
       setLoading(false)
     }
@@ -53,7 +54,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
   return createPortal(
     <div
       className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[80] p-4"
-      role="dialog" aria-modal="true" aria-label="Telefon doğrulama"
+      role="dialog" aria-modal="true" aria-label={t('Telefon doğrulama')}
       onClick={onClose}
     >
       <div
@@ -63,12 +64,12 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
         <div className="p-5 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Smartphone className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-gray-900">GSM Doğrulama</h2>
+            <h2 className="text-lg font-bold text-gray-900">{t('GSM Doğrulama')}</h2>
           </div>
           <button
             onClick={onClose}
             className="kb-x"
-            aria-label="Kapat"
+            aria-label={t('Kapat')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -78,7 +79,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
           {state === 'phone' && (
             <>
               <p className="text-sm text-gray-500">
-                Telefon numaranıza bir doğrulama kodu göndereceğiz.
+                {t('Telefon numaranıza bir doğrulama kodu göndereceğiz.')}
               </p>
               <TelefonInput
                 value={phone}
@@ -92,7 +93,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
                 disabled={loading || !telefonNormalize(phone)}
                 className="w-full bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
               >
-                {loading ? 'Gönderiliyor...' : 'Kodu Gönder'}
+                {loading ? t('Gönderiliyor...') : t('Kodu Gönder')}
               </button>
             </>
           )}
@@ -100,7 +101,7 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
           {state === 'code' && (
             <>
               <p className="text-sm text-gray-500">
-                <strong>{telefonGoster(phone)}</strong> numarasına gönderilen 6 haneli kodu girin.
+                <strong>{telefonGoster(phone)}</strong> {t('numarasına gönderilen 6 haneli kodu girin.')}
               </p>
               <input
                 type="text"
@@ -117,13 +118,13 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
                 disabled={loading || code.length < 6}
                 className="w-full bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
               >
-                {loading ? 'Doğrulanıyor...' : 'Doğrula'}
+                {loading ? t('Doğrulanıyor...') : t('Doğrula')}
               </button>
               <button
                 onClick={() => setState('phone')}
                 className="w-full text-xs text-gray-400 hover:text-gray-600"
               >
-                Numarayı değiştir
+                {t('Numarayı değiştir')}
               </button>
             </>
           )}
@@ -133,13 +134,13 @@ export default function GSMModal({ onClose: onCloseProp }: Props) {
               <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-3">
                 <Check className="h-8 w-8 text-green-600" />
               </div>
-              <p className="font-bold text-gray-900">GSM Doğrulaması Tamamlandı</p>
-              <p className="text-sm text-gray-500 mt-1">Telefon numaranız başarıyla doğrulandı.</p>
+              <p className="font-bold text-gray-900">{t('GSM Doğrulaması Tamamlandı')}</p>
+              <p className="text-sm text-gray-500 mt-1">{t('Telefon numaranız başarıyla doğrulandı.')}</p>
               <button
                 onClick={onClose}
                 className="mt-5 w-full bg-primary hover:bg-primary/95 text-white py-3 rounded-xl font-bold text-sm active:scale-95 transition-all"
               >
-                Tamam
+                {t('Tamam')}
               </button>
             </div>
           )}

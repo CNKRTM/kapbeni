@@ -11,6 +11,7 @@ import { Bell } from 'lucide-react'
 import { bildirimlerApi, type Bildirim } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { IST_APP } from '../lib/app'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   sayi: number
@@ -28,14 +29,14 @@ const IKON: Record<string, string> = {
 }
 
 export function zamanOnce(iso: string, simdi = Date.now()): string {
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return ''
-  const sn = Math.max(0, Math.round((simdi - t) / 1000))
-  if (sn < 60) return 'az önce'
-  if (sn < 3600) return `${Math.floor(sn / 60)} dk önce`
-  if (sn < 86400) return `${Math.floor(sn / 3600)} sa önce`
-  if (sn < 7 * 86400) return `${Math.floor(sn / 86400)} gün önce`
-  return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
+  const ms = new Date(iso).getTime()
+  if (!Number.isFinite(ms)) return ''
+  const sn = Math.max(0, Math.round((simdi - ms) / 1000))
+  if (sn < 60) return t('az önce')
+  if (sn < 3600) return t('{n} dk önce', { n: Math.floor(sn / 60) })
+  if (sn < 86400) return t('{n} sa önce', { n: Math.floor(sn / 3600) })
+  if (sn < 7 * 86400) return t('{n} gün önce', { n: Math.floor(sn / 86400) })
+  return new Date(ms).toLocaleDateString(yerel(), { day: 'numeric', month: 'short' })
 }
 
 export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props) {
@@ -108,15 +109,15 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   return (
     <div className="relative" ref={kutu}>
       {gorunum === 'masaustu' ? (
-        <button onClick={() => setAcik((v) => !v)} aria-label="Bildirimler" aria-expanded={acik} title="Bildirimler"
+        <button onClick={() => setAcik((v) => !v)} aria-label={t('Bildirimler')} aria-expanded={acik} title={t('Bildirimler')}
           className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${acik ? 'text-[var(--red2)] bg-[var(--redsoft)]' : 'text-[var(--ink2)] hover:bg-[var(--bg)] hover:text-[var(--ink)]'}`}>
           <Bell className="h-5 w-5" />{rozet}
         </button>
       ) : (
-        <button onClick={() => setAcik((v) => !v)} aria-label="Bildirimler" aria-expanded={acik}
+        <button onClick={() => setAcik((v) => !v)} aria-label={t('Bildirimler')} aria-expanded={acik}
           className={`w-full flex items-center gap-3 px-2 py-3 min-h-[44px] text-sm font-semibold rounded-xl ${acik ? 'text-[var(--red)] bg-[var(--redsoft)]' : 'text-[var(--ink2)]'}`}>
           <Bell className="h-5 w-5" />
-          Bildirimler
+          {t('Bildirimler')}
           {sayi > 0 && (
             <span data-testid="bildirim-sayi" className="kb-cnt ml-auto">
               {sayi > 99 ? '99+' : sayi}
@@ -126,27 +127,27 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
       )}
 
       {acik && createPortal(
-        <div role="dialog" aria-label="Bildirimler" ref={fenster}
+        <div role="dialog" aria-label={t('Bildirimler')} ref={fenster}
           style={pos ? { top: pos.top, right: pos.right } : undefined}
           className={`fixed z-[60] bg-white rounded-[var(--r)] shadow-[var(--sh2)] overflow-hidden text-[var(--ink)] ${pos ? 'w-[360px] max-w-[calc(100vw-24px)]' : 'left-3 right-3 top-[84px]'}`}>
           <div className="flex items-center justify-between gap-2 px-4 py-2 min-h-[52px] border-b border-[var(--line)]">
-            <span className="font-extrabold text-[15px]">Bildirimler</span>
+            <span className="font-extrabold text-[15px]">{t('Bildirimler')}</span>
             {liste && liste.some((b) => !b.okundu) && (
-              <button onClick={tumunuOku} className="kb-lnk" style={{ fontSize: 12.5, minHeight: 40 }}>Tümünü okundu işaretle</button>
+              <button onClick={tumunuOku} className="kb-lnk" style={{ fontSize: 12.5, minHeight: 40 }}>{t('Tümünü okundu işaretle')}</button>
             )}
           </div>
           <div className="max-h-[60vh] md:max-h-[420px] overflow-y-auto">
             {liste === null ? (
-              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">Yükleniyor...</p>
+              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">{t('Yükleniyor...')}</p>
             ) : hata && liste.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">Bildirimler yüklenemedi.</p>
+              <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">{t('Bildirimler yüklenemedi.')}</p>
             ) : liste.length === 0 ? (
               <div className="px-4 py-10 text-center text-[var(--ink2)]">
                 <span className="w-14 h-14 rounded-full grid place-items-center mx-auto mb-3 bg-[var(--redsoft)] text-[var(--red2)]">
                   <Bell className="h-6 w-6" />
                 </span>
-                <p className="text-sm font-bold text-[var(--ink)]">Henüz bildiriminiz yok</p>
-                <p className="text-xs mt-1 text-[var(--mute)]">Mesaj, teklif ve ilan durumları burada görünür.</p>
+                <p className="text-sm font-bold text-[var(--ink)]">{t('Henüz bildiriminiz yok')}</p>
+                <p className="text-xs mt-1 text-[var(--mute)]">{t('Mesaj, teklif ve ilan durumları burada görünür.')}</p>
               </div>
             ) : (
               liste.map((b) => (
@@ -160,7 +161,7 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
                     {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2">{b.icerik}</span>}
                     <span className="block text-[11px] text-[var(--mute)] mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
                   </span>
-                  {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label="okunmadı" />}
+                  {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label={t('okunmadı')} />}
                 </button>
               ))
             )}

@@ -11,6 +11,7 @@ import ProductCard from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
 import KimlikKart from '../components/kb/KimlikKart'
 import { telefonGoster } from '../lib/dogrula'
+import { t } from '../lib/dil'
 
 interface Props {
   onOpenGsm?: () => void
@@ -40,10 +41,10 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
       .finally(() => setLoading(false))
   }, [user])
 
-  if (!user) return <div className="kb-bos" style={{ marginBlock: 24 }}>Profilinizi görmek için giriş yapın.</div>
+  if (!user) return <div className="kb-bos" style={{ marginBlock: 24 }}>{t('Profilinizi görmek için giriş yapın.')}</div>
 
   const kurumsal = u.hesap_tipi === 'kurumsal'
-  const ad = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || 'Kullanıcı'
+  const ad = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
   const tel = u.phone || u.telefon
 
   return (
@@ -54,37 +55,37 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
           <div>
             <h1>{kurumsal && u.firma_adi ? u.firma_adi : ad}</h1>
             <div className="tags">
-              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> Kurumsal</span>}
+              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> {t('Kurumsal')}</span>}
               {u.created_at && <UyelikChip tarih={u.created_at} />}
-              {u.musteri_no && <span className="kb-hs-tag">Müşteri no {u.musteri_no}</span>}
+              {u.musteri_no && <span className="kb-hs-tag">{t('Müşteri no {no}', { no: u.musteri_no })}</span>}
             </div>
           </div>
         </div>
         {u.hakkinda && <p style={{ fontSize: 14, color: 'var(--ink2)', margin: '12px 0 0', overflowWrap: 'anywhere' }}>{u.hakkinda}</p>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-          <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onEditProfile}><i className="ti ti-pencil" /> Profili düzenle</button>
-          {u.uuid && <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onSatici(String(u.uuid))}><i className="ti ti-eye" /> Herkese açık profilim</button>}
-          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onAyarlar}><i className="ti ti-settings" /> Ayarlar</button>
+          <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onEditProfile}><i className="ti ti-pencil" /> {t('Profili düzenle')}</button>
+          {u.uuid && <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onSatici(String(u.uuid))}><i className="ti ti-eye" /> {t('Herkese açık profilim')}</button>}
+          <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onAyarlar}><i className="ti ti-settings" /> {t('Ayarlar')}</button>
         </div>
       </div>
 
       <div className="kb-hs-kart">
-        <h2>İletişim bilgileri</h2>
-        <div className="kb-hs-row"><span className="ic"><i className="ti ti-mail" /></span><div className="tx"><b>{u.email || '—'}</b><small>E-posta</small></div></div>
-        <div className="kb-hs-row"><span className="ic"><i className="ti ti-phone" /></span><div className="tx"><b>{tel ? telefonGoster(tel) : 'Eklenmedi'}</b><small>Telefon (isteğe bağlı)</small></div></div>
-        <div className="kb-hs-row"><span className="ic"><i className="ti ti-map-pin" /></span><div className="tx"><b>{[u.ilce, u.sehir].filter(Boolean).join(', ') || 'Eklenmedi'}</b><small>Konum</small></div></div>
+        <h2>{t('İletişim bilgileri')}</h2>
+        <div className="kb-hs-row"><span className="ic"><i className="ti ti-mail" /></span><div className="tx"><b>{u.email || '—'}</b><small>{t('E-posta')}</small></div></div>
+        <div className="kb-hs-row"><span className="ic"><i className="ti ti-phone" /></span><div className="tx"><b>{tel ? telefonGoster(tel) : t('Eklenmedi')}</b><small>{t('Telefon (isteğe bağlı)')}</small></div></div>
+        <div className="kb-hs-row"><span className="ic"><i className="ti ti-map-pin" /></span><div className="tx"><b>{[u.ilce, u.sehir].filter(Boolean).join(', ') || t('Eklenmedi')}</b><small>{t('Konum')}</small></div></div>
       </div>
 
       <div style={{ marginTop: 12 }}><KimlikKart onGsm={onOpenGsm} /></div>
 
       <div className="kb-hs-h" style={{ marginTop: 22 }}>
-        <div><h1 style={{ fontSize: 20 }}>Yayındaki ilanlarım</h1></div>
-        <button className="kb-lnk" onClick={() => onPanel('ilanlarim')}>Tümünü yönet →</button>
+        <div><h1 style={{ fontSize: 20 }}>{t('Yayındaki ilanlarım')}</h1></div>
+        <button className="kb-lnk" onClick={() => onPanel('ilanlarim')}>{t('Tümünü yönet')} →</button>
       </div>
-      {loading ? <div className="kb-bos">Yükleniyor…</div> : ilanlar.length === 0 ? (
+      {loading ? <div className="kb-bos">{t('Yükleniyor…')}</div> : ilanlar.length === 0 ? (
         <div className="kb-bos" style={{ padding: 30 }}>
-          <p>Yayında ilanınız yok.</p>
-          {onOpenSell && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => onOpenSell()}>+ İlan ver</button>}
+          <p>{t('Yayında ilanınız yok.')}</p>
+          {onOpenSell && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => onOpenSell()}>+ {t('İlan ver')}</button>}
         </div>
       ) : (
         <div className="kb-grid">

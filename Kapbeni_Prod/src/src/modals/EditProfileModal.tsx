@@ -7,6 +7,7 @@ import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
 import { telefonNormalize, TELEFON_HATA } from '../lib/dogrula'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t } from '../lib/dil'
 
 const CROP_SIZE = 280
 const OUTPUT_SIZE = 400
@@ -106,7 +107,7 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-[var(--ink2)] text-center m-0">Kaydırarak konumlandırın, yakınlaştırın veya döndürün.</p>
+      <p className="text-xs text-[var(--ink2)] text-center m-0">{t('Kaydırarak konumlandırın, yakınlaştırın veya döndürün.')}</p>
       <div
         className="relative mx-auto rounded-full overflow-hidden bg-[var(--bg)] cursor-move select-none touch-none"
         style={{ width: CROP_SIZE, height: CROP_SIZE }}
@@ -152,8 +153,8 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
         <button
           type="button"
           onClick={rotate}
-          title="Döndür"
-          aria-label="Döndür"
+          title={t('Döndür')}
+          aria-label={t('Döndür')}
           className="kb-iconbtn flex-shrink-0"
         >
           <RotateCcw className="h-4 w-4" />
@@ -165,14 +166,14 @@ function AvatarCropper({ file, onCancel, onCropped }: { file: File; onCancel: ()
           onClick={onCancel}
           className="kb-btn kb-btn-ghost flex-1"
         >
-          <X className="h-4 w-4" /> Vazgeç
+          <X className="h-4 w-4" /> {t('Vazgeç')}
         </button>
         <button
           type="button"
           onClick={crop}
           className="kb-btn kb-btn-red flex-1"
         >
-          <Check className="h-4 w-4" /> Kırp & Kullan
+          <Check className="h-4 w-4" /> {t('Kırp & Kullan')}
         </button>
       </div>
     </div>
@@ -226,7 +227,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
       await profileApi.uploadAvatar(blob)
       await refreshUser()
     } catch {
-      setSaveErr('Fotoğraf yüklenemedi.')
+      setSaveErr(t('Fotoğraf yüklenemedi.'))
     } finally {
       setUploading(false)
     }
@@ -234,7 +235,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
 
   const handleSave = async () => {
     setSaveErr('')
-    if (phone.trim() && !telefonNormalize(phone)) { setSaveErr(TELEFON_HATA); return }
+    if (phone.trim() && !telefonNormalize(phone)) { setSaveErr(t(TELEFON_HATA)); return }
     setSaving(true)
     try {
       await profileApi.updateProfile({
@@ -253,8 +254,8 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
     } catch (e: any) {
       setSaveErr(
         e?.message?.includes('kullanılıyor')
-          ? 'Bu telefon numarası zaten kullanılıyor.'
-          : (e?.message && e.message !== 'Unauthorized' ? e.message : 'Kaydedilemedi. Lütfen tekrar deneyin.')
+          ? t('Bu telefon numarası zaten kullanılıyor.')
+          : (e?.message && e.message !== 'Unauthorized' ? e.message : t('Kaydedilemedi. Lütfen tekrar deneyin.'))
       )
     } finally {
       setSaving(false)
@@ -268,12 +269,12 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
         style={{ paddingBottom: 0 }}
         role="dialog"
         aria-modal="true"
-        aria-label="Profili düzenle"
+        aria-label={t('Profili düzenle')}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="grab" />
-        <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><X className="h-5 w-5" /></button>
-        <h3 className="pr-11">Profili düzenle</h3>
+        <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={onClose}><X className="h-5 w-5" /></button>
+        <h3 className="pr-11">{t('Profili düzenle')}</h3>
 
         <div className="mt-4 space-y-4">
           {cropFile ? (
@@ -287,7 +288,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  aria-label={avatarUrl ? 'Fotoğrafı değiştir' : 'Profil fotoğrafı ekle'}
+                  aria-label={avatarUrl ? t('Fotoğrafı değiştir') : t('Profil fotoğrafı ekle')}
                   className="relative w-20 h-20 rounded-full overflow-hidden flex-none grid place-items-center group bg-[var(--redsoft)]"
                 >
                   {avatarUrl ? (
@@ -312,9 +313,9 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                     style={{ minHeight: 40 }}
                   >
                     <Camera className="h-4 w-4" />
-                    {avatarUrl ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}
+                    {avatarUrl ? t('Fotoğrafı değiştir') : t('Fotoğraf ekle')}
                   </button>
-                  <p className="kb-f-hint">Kırpabilir, yakınlaştırabilir ve döndürebilirsiniz.</p>
+                  <p className="kb-f-hint">{t('Kırpabilir, yakınlaştırabilir ve döndürebilirsiniz.')}</p>
                 </div>
                 <input
                   ref={fileInputRef}
@@ -328,21 +329,21 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
               {/* Ad / Soyad */}
               <div className="kb-row2" style={{ gap: 12 }}>
                 <div className="min-w-0">
-                  <label className={LABEL_CLS} htmlFor="ep-ad">Ad</label>
-                  <input id="ep-ad" value={ad} onChange={(e) => setAd(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Adınız" />
+                  <label className={LABEL_CLS} htmlFor="ep-ad">{t('Ad')}</label>
+                  <input id="ep-ad" value={ad} onChange={(e) => setAd(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder={t('Adınız')} />
                 </div>
                 <div className="min-w-0">
-                  <label className={LABEL_CLS} htmlFor="ep-soyad">Soyad</label>
-                  <input id="ep-soyad" value={soyad} onChange={(e) => setSoyad(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder="Soyadınız" />
+                  <label className={LABEL_CLS} htmlFor="ep-soyad">{t('Soyad')}</label>
+                  <input id="ep-soyad" value={soyad} onChange={(e) => setSoyad(e.target.value)} maxLength={100} className={INPUT_CLS} placeholder={t('Soyadınız')} />
                 </div>
               </div>
 
               {/* Takma ad */}
               <div>
                 <label className={LABEL_CLS} htmlFor="ep-takma">
-                  Takma ad <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">isteğe bağlı</span>
+                  {t('Takma ad')} <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">{t('isteğe bağlı')}</span>
                 </label>
-                <input id="ep-takma" value={takmaAd} onChange={(e) => setTakmaAd(e.target.value)} maxLength={60} className={INPUT_CLS} placeholder="Örn: burako_34" />
+                <input id="ep-takma" value={takmaAd} onChange={(e) => setTakmaAd(e.target.value)} maxLength={60} className={INPUT_CLS} placeholder={t('Örn: burako_34')} />
                 <label className="kb-chk" style={{ marginTop: 10 }}>
                   <input
                     type="checkbox"
@@ -350,8 +351,8 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                     onChange={(e) => setTakmaAdAktif(e.target.checked)}
                   />
                   <span>
-                    <b className="text-[var(--ink)]">Takma adım herkese görünsün</b>{' '}
-                    — İlanlarınızda ve profilinizde ad-soyad yerine takma adınız gösterilir. Kapalıysa adınız ve soyadınız görünür.
+                    <b className="text-[var(--ink)]">{t('Takma adım herkese görünsün')}</b>{' '}
+                    — {t('İlanlarınızda ve profilinizde ad-soyad yerine takma adınız gösterilir. Kapalıysa adınız ve soyadınız görünür.')}
                   </span>
                 </label>
               </div>
@@ -371,14 +372,14 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
 
               {/* Telefon; Bestätigung nur als Angebot, nie Pflicht */}
               <div>
-                <label className={LABEL_CLS} htmlFor="ep-tel">GSM numarası</label>
+                <label className={LABEL_CLS} htmlFor="ep-tel">{t('GSM numarası')}</label>
                 <TelefonInput id="ep-tel" value={phone} onChange={setPhone} className={INPUT_CLS} />
                 <p className="kb-f-hint">
-                  0532…, 532… veya +90 532… yazabilirsiniz; <b>+90 5XX XXX XX XX</b> olarak kaydedilir.
+                  {t('0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.').split('{x}')[0]}<b>+90 5XX XXX XX XX</b>{t('0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.').split('{x}')[1]}
                 </p>
                 {isPhone ? (
                   <p className="flex items-center gap-1.5 text-[13px] font-bold mt-2 mb-0" style={{ color: 'var(--green)' }}>
-                    <i className="ti ti-circle-check" /> Telefon doğrulandı
+                    <i className="ti ti-circle-check" /> {t('Telefon doğrulandı')}
                   </p>
                 ) : onOpenGsm ? (
                   <button
@@ -387,7 +388,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                     className="kb-btn kb-btn-ghost kb-btn-sm mt-2"
                     style={{ minHeight: 40 }}
                   >
-                    <i className="ti ti-device-mobile" /> Telefonu doğrula (isteğe bağlı)
+                    <i className="ti ti-device-mobile" /> {t('Telefonu doğrula (isteğe bağlı)')}
                   </button>
                 ) : null}
               </div>
@@ -395,7 +396,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
               {/* Hakkında */}
               <div>
                 <label className={LABEL_CLS} htmlFor="ep-hakkinda">
-                  Hakkında <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">isteğe bağlı</span>
+                  {t('Hakkında')} <span className="text-[var(--mute)] font-semibold text-[11.5px] ml-1">{t('isteğe bağlı')}</span>
                 </label>
                 <textarea
                   id="ep-hakkinda"
@@ -404,7 +405,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                   onChange={(e) => setHakkinda(e.target.value.slice(0, 200))}
                   maxLength={200}
                   className="kb-inp kb-ta"
-                  placeholder="Kendinizden kısaca bahsedin..."
+                  placeholder={t('Kendinizden kısaca bahsedin...')}
                 />
                 <p className="kb-f-hint text-right">{hakkinda.length}/200</p>
               </div>
@@ -412,7 +413,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
               {/* T.C. kimlik no: einzige Prüfung, wird im Panel gepflegt (kein Link nötig) */}
               <div className="kb-det-not">
                 <i className="ti ti-id" />
-                <p>T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.</p>
+                <p>{t('T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.')}</p>
               </div>
 
               {saveErr && <div className="kb-au-hata" role="alert">{saveErr}</div>}
@@ -427,7 +428,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
             style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
           >
             <button type="button" onClick={onClose} className="kb-btn kb-btn-ghost">
-              Vazgeç
+              {t('Vazgeç')}
             </button>
             <button
               type="button"
@@ -436,8 +437,8 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
               className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
             >
               {saved ? (
-                <><Check className="h-4 w-4" /> Kaydedildi</>
-              ) : saving ? 'Kaydediliyor...' : 'Kaydet'}
+                <><Check className="h-4 w-4" /> {t('Kaydedildi')}</>
+              ) : saving ? t('Kaydediliyor...') : t('Kaydet')}
             </button>
           </div>
         )}

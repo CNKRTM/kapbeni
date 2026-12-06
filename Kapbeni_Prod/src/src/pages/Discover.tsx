@@ -19,6 +19,7 @@ import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
 import { ilanZuListing } from '../api'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   /** Favoriten-Kennungen (Herz-Zustand der Karten) */
@@ -54,7 +55,7 @@ function pfadVon(kats: Category[], slug: string | null): Pfad {
 
 const LIMIT = 24
 const zahl = (v: string) => { const n = Number(String(v).replace(/\D/g, '')); return v && Number.isFinite(n) ? n : null }
-const fmtN = (n: number) => n.toLocaleString('tr-TR')
+const fmtN = (n: number) => n.toLocaleString(yerel())
 const fmt = (v: string) => { const n = zahl(v); return n != null ? fmtN(n) : v }
 
 export default function Discover({
@@ -118,7 +119,7 @@ export default function Discover({
   useEffect(() => {
     const nr = ++anfrageNr.current
     setLaedt(true); setFehler(false)
-    const t = window.setTimeout(() => {
+    const zt = window.setTimeout(() => {
       // Begriff nur einmal je neuem Suchbegriff protokollieren (nicht bei jedem Filterklick)
       const log = !!searchTerm.trim() && geloggt.current !== searchTerm.trim()
       if (log) geloggt.current = searchTerm.trim()
@@ -131,7 +132,7 @@ export default function Discover({
         .catch(() => { if (nr === anfrageNr.current) { setFehler(true); setIlanlar([]); setSonuc(null) } })
         .finally(() => { if (nr === anfrageNr.current) setLaedt(false) })
     }, 220)
-    return () => window.clearTimeout(t)
+    return () => window.clearTimeout(zt)
   }, [schluessel]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const mehrLaden = () => {
@@ -212,14 +213,14 @@ export default function Discover({
   }, [isLoggedIn, kayit, searchTerm, filtre, haupt, gruppe, blatt])
 
   // ── Aktive Filter als entfernbare Chips ───────────────────────
-  const tanimEtiket = (alan: string) => alanlar.find((t) => t.alan_adi === alan)?.etiket || alan
+  const tanimEtiket = (alan: string) => alanlar.find((x) => x.alan_adi === alan)?.etiket || alan
   const aktive: { k: string; l: string; weg: () => void }[] = []
   if (searchTerm) aktive.push({ k: 'q', l: `“${searchTerm}”`, weg: () => onClearSearch?.() })
   if (il.trim()) aktive.push({ k: 'il', l: il.trim(), weg: () => { setIl(''); setIlce('') } })
   if (ilce) aktive.push({ k: 'ilce', l: ilce, weg: () => setIlce('') })
   if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${maxPrice ? fmt(maxPrice) : '∞'} ₺`, weg: () => { setMinPrice(''); setMaxPrice('') } })
-  for (const d of durum) aktive.push({ k: 'durum-' + d, l: DURUM_SECENEKLERI.find((x) => x.kod === d)?.etiket || d, weg: () => setDurum((p) => p.filter((x) => x !== d)) })
-  if (videolu) aktive.push({ k: 'video', l: 'Videolu', weg: () => setVideolu(false) })
+  for (const d of durum) aktive.push({ k: 'durum-' + d, l: t(DURUM_SECENEKLERI.find((x) => x.kod === d)?.etiket || d), weg: () => setDurum((p) => p.filter((x) => x !== d)) })
+  if (videolu) aktive.push({ k: 'video', l: t('Videolu'), weg: () => setVideolu(false) })
   for (const [alan, werte] of Object.entries(ozSecim)) for (const w of werte)
     aktive.push({ k: `oz-${alan}-${w}`, l: `${tanimEtiket(alan)}: ${w}`, weg: () => setOzSecim((p) => ({ ...p, [alan]: (p[alan] || []).filter((x) => x !== w) })) })
   for (const [alan, r] of Object.entries(ozAralik)) if (r.min || r.max)
@@ -242,13 +243,13 @@ export default function Discover({
   let ebene: Chip[] = []
   let tuemue: { label: string; ziel: string | null } | null = null
   if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: zaehler(m.id, m.adet), yeni: m.yeni, yakinda: m.yakinda, icon: m.icon }))
-  else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: zaehler(g.id, g.adet) })); tuemue = { label: 'Tüm kategoriler', ziel: null } }
-  else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: `Tüm ${haupt.label}`, ziel: haupt.id } }
-  else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === blatt.id })); tuemue = { label: `Tüm ${gruppe.label}`, ziel: gruppe.id } }
+  else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: zaehler(g.id, g.adet) })); tuemue = { label: t('Tüm kategoriler'), ziel: null } }
+  else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: t('Tüm {kat}', { kat: haupt.label }), ziel: haupt.id } }
+  else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === blatt.id })); tuemue = { label: t('Tüm {kat}', { kat: gruppe.label }), ziel: gruppe.id } }
   // Bei einer Suche nur Kategorien mit Treffern; sonst nach Zahl, bekannte Reihenfolge bei Gleichstand
   if (searchTerm || filtreSayisi) ebene = ebene.filter((c) => c.adet > 0 || c.on)
 
-  const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? `“${searchTerm}” için sonuçlar` : 'Tüm ilanlar')
+  const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? t('“{q}” için sonuçlar', { q: searchTerm }) : t('Tüm ilanlar'))
   const sehirListe = fc ? Object.entries(fc.sehir).sort((a, b) => b[1] - a[1]).slice(0, 10) : []
   const ilceListe = fc && il ? Object.entries(fc.ilce).sort((a, b) => b[1] - a[1]).slice(0, 14) : []
   const fiyatSpanne = sonuc?.istatistik?.fiyat
@@ -257,9 +258,9 @@ export default function Discover({
   const filterInhalt = (
     <div className="kb-filtre">
       <div className="kb-fg">
-        <h4>Konum
+        <h4>{t('Konum')}
           <button type="button" className="kb-link-sm" onClick={konumuKullan} disabled={geoLoading}>
-            <i className="ti ti-current-location" /> {geoLoading ? 'Alınıyor…' : 'Konumumu kullan'}
+            <i className="ti ti-current-location" /> {geoLoading ? t('Alınıyor…') : t('Konumumu kullan')}
           </button>
         </h4>
         <div style={{ display: 'grid', gap: 6 }}>
@@ -284,18 +285,18 @@ export default function Discover({
       </div>
 
       <div className="kb-fg">
-        <h4>Fiyat (₺)</h4>
+        <h4>{t('Fiyat (₺)')}</h4>
         <div className="kb-row2">
-          <input className="kb-inp" inputMode="numeric" placeholder="En az" aria-label="En az fiyat" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
-          <input className="kb-inp" inputMode="numeric" placeholder="En çok" aria-label="En çok fiyat" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder={t('En az')} aria-label={t('En az fiyat')} value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} />
+          <input className="kb-inp" inputMode="numeric" placeholder={t('En çok')} aria-label={t('En çok fiyat')} value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
         </div>
         {/* Stufe E: Spanne als Hinweis statt im Platzhalter (dort am Desktop abgeschnitten) */}
-        {fiyatSpanne && <small className="kb-fspan">Bu sonuçlarda {fmtN(Math.floor(fiyatSpanne.min))} – {fmtN(Math.ceil(fiyatSpanne.max))} ₺</small>}
+        {fiyatSpanne && <small className="kb-fspan">{t('Bu sonuçlarda {min} – {max} ₺', { min: fmtN(Math.floor(fiyatSpanne.min)), max: fmtN(Math.ceil(fiyatSpanne.max)) })}</small>}
       </div>
 
       {/* Stufe E: leere Facette ausblenden statt „Bu sonuçlarda durum bilgisi yok“ */}
       {!(fc && !DURUM_SECENEKLERI.some((d) => fc.durum[d.kod] || durum.includes(d.kod))) && <div className="kb-fg">
-        <h4>Durum</h4>
+        <h4>{t('Durum')}</h4>
         <div className="kb-fchips">
           {DURUM_SECENEKLERI.map((d) => {
             const on = durum.includes(d.kod)
@@ -304,49 +305,49 @@ export default function Discover({
             return (
               <button key={d.kod} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on}
                 onClick={() => setDurum((p) => (on ? p.filter((x) => x !== d.kod) : [...p, d.kod]))}>
-                {d.etiket}{fc && <span className="kb-fn">{n}</span>}
+                {t(d.etiket)}{fc && <span className="kb-fn">{n}</span>}
               </button>
             )
           })}
         </div>
       </div>}
 
-      {alanlar.map((t) => {
-        if (t.tip === 'secim') {
-          const z = fc?.oz[t.alan_adi] || {}
-          const secili = ozSecim[t.alan_adi] || []
-          const opts = t.secenekler.filter((s) => (z[s] || 0) > 0 || secili.includes(s))
+      {alanlar.map((td) => {
+        if (td.tip === 'secim') {
+          const z = fc?.oz[td.alan_adi] || {}
+          const secili = ozSecim[td.alan_adi] || []
+          const opts = td.secenekler.filter((s) => (z[s] || 0) > 0 || secili.includes(s))
           // Werte, die im Bestand vorkommen, aber nicht (mehr) in der Liste stehen (z. B. freie Marke)
           for (const s of Object.keys(z)) if (!opts.includes(s)) opts.push(s)
           if (!opts.length) return null
           return (
-            <div className="kb-fg" key={t.alan_adi}>
-              <h4>{t.etiket}</h4>
+            <div className="kb-fg" key={td.alan_adi}>
+              <h4>{td.etiket}</h4>
               <div className={`kb-fchips${opts.length > 12 ? ' lang' : ''}`}>
                 {opts.map((s) => {
                   const on = secili.includes(s)
-                  return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(t.alan_adi, s)}>{s} <span className="kb-fn">{z[s] || 0}</span></button>
+                  return <button key={s} type="button" className={`kb-fchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => ozToggle(td.alan_adi, s)}>{s} <span className="kb-fn">{z[s] || 0}</span></button>
                 })}
               </div>
             </div>
           )
         }
-        const st = sonuc?.istatistik?.oz?.[t.alan_adi]
-        const r = ozAralik[t.alan_adi]
+        const st = sonuc?.istatistik?.oz?.[td.alan_adi]
+        const r = ozAralik[td.alan_adi]
         if (!st && !(r && (r.min || r.max))) return null
         return (
-          <div className="kb-fg" key={t.alan_adi}>
-            <h4>{t.etiket}</h4>
+          <div className="kb-fg" key={td.alan_adi}>
+            <h4>{td.etiket}</h4>
             <div className="kb-row2">
               {(['min', 'max'] as const).map((k) => (
                 <input key={k} className="kb-inp" inputMode="numeric"
-                  placeholder={k === 'min' ? 'En az' : 'En çok'}
-                  aria-label={`${t.etiket} ${k === 'min' ? 'en az' : 'en çok'}`}
+                  placeholder={k === 'min' ? t('En az') : t('En çok')}
+                  aria-label={`${td.etiket} ${k === 'min' ? t('en az') : t('en çok')}`}
                   value={r?.[k] || ''}
-                  onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setOzAralik((p) => ({ ...p, [t.alan_adi]: { min: p[t.alan_adi]?.min || '', max: p[t.alan_adi]?.max || '', [k]: v } })) }} />
+                  onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setOzAralik((p) => ({ ...p, [td.alan_adi]: { min: p[td.alan_adi]?.min || '', max: p[td.alan_adi]?.max || '', [k]: v } })) }} />
               ))}
             </div>
-            {st && <small className="kb-fspan">Bu sonuçlarda {fmtN(Math.floor(st.min))} – {fmtN(Math.ceil(st.max))}</small>}
+            {st && <small className="kb-fspan">{t('Bu sonuçlarda {min} – {max}', { min: fmtN(Math.floor(st.min)), max: fmtN(Math.ceil(st.max)) })}</small>}
           </div>
         )
       })}
@@ -354,10 +355,10 @@ export default function Discover({
       {/* E-Fix #15: leere Facette „Videolu 0“ ausblenden (außer sie ist gerade gewählt) */}
       {(videolu || !fc || fc.videolu > 0) && (
       <div className="kb-fg">
-        <h4>Diğer</h4>
+        <h4>{t('Diğer')}</h4>
         <div className="kb-fchips">
           <button type="button" className={`kb-fchip${videolu ? ' on' : ''}`} aria-pressed={videolu} onClick={() => setVideolu(!videolu)}>
-            <i className="ti ti-video" /> Videolu{fc && <span className="kb-fn">{fc.videolu}</span>}
+            <i className="ti ti-video" /> {t('Videolu')}{fc && <span className="kb-fn">{fc.videolu}</span>}
           </button>
         </div>
       </div>
@@ -367,39 +368,39 @@ export default function Discover({
         {isLoggedIn && (
           <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={aramayiKaydet} disabled={kayit === 'laeuft'}>
             <i className={`ti ${kayit === 'ok' ? 'ti-bookmark-filled' : 'ti-bookmark'}`} />
-            {kayit === 'ok' ? 'Arama kaydedildi' : kayit === 'hata' ? 'Kaydedilemedi' : 'Aramayı kaydet'}
+            {kayit === 'ok' ? t('Arama kaydedildi') : kayit === 'hata' ? t('Kaydedilemedi') : t('Aramayı kaydet')}
           </button>
         )}
-        {filtreSayisi > 0 && <button type="button" className="kb-link-sm" onClick={filtreTemizle}>Filtreleri temizle</button>}
+        {filtreSayisi > 0 && <button type="button" className="kb-link-sm" onClick={filtreTemizle}>{t('Filtreleri temizle')}</button>}
       </div>
     </div>
   )
 
   return (
     <section className="kb-disc">
-      <aside className="kb-fcol" aria-label="Filtreler">
-        <div className="kb-fcol-h"><b>Filtreler</b>{filtreSayisi > 0 && <span className="kb-cnt">{filtreSayisi}</span>}</div>
+      <aside className="kb-fcol" aria-label={t('Filtreler')}>
+        <div className="kb-fcol-h"><b>{t('Filtreler')}</b>{filtreSayisi > 0 && <span className="kb-cnt">{filtreSayisi}</span>}</div>
         {filterInhalt}
       </aside>
 
       <div style={{ minWidth: 0 }}>
         {/* Brotkrumen */}
-        <nav className="kb-crumb" aria-label="Konum">
-          <button type="button" onClick={() => { onSelectCategory(null); onClearSearch?.() }}>Tüm ilanlar</button>
+        <nav className="kb-crumb" aria-label={t('Konum')}>
+          <button type="button" onClick={() => { onSelectCategory(null); onClearSearch?.() }}>{t('Tüm ilanlar')}</button>
           {haupt && <><i className="ti ti-chevron-right" /><button type="button" className={!gruppe ? 'on' : ''} onClick={() => onSelectCategory(haupt.id)}>{haupt.label}</button></>}
           {gruppe && <><i className="ti ti-chevron-right" /><button type="button" className={!blatt ? 'on' : ''} onClick={() => onSelectCategory(gruppe.id)}>{gruppe.label}</button></>}
           {blatt && <><i className="ti ti-chevron-right" /><span className="on">{blatt.label}</span></>}
-          {searchTerm && <><i className="ti ti-chevron-right" /><span className="on">Arama</span></>}
+          {searchTerm && <><i className="ti ti-chevron-right" /><span className="on">{t('Arama')}</span></>}
         </nav>
 
         <div className="kb-disc-h">
           <h1>{titel} {!gruppe && <KatEtiket kat={haupt} />}</h1>
-          <p>{laedt && !sonuc ? 'Yükleniyor…' : `${fmtN(toplam)} ilan`}{searchTerm && (haupt) ? ` · “${searchTerm}”` : ''}</p>
+          <p>{laedt && !sonuc ? t('Yükleniyor…') : t('{n} ilan', { n: fmtN(toplam) })}{searchTerm && (haupt) ? ` · “${searchTerm}”` : ''}</p>
         </div>
 
         {/* Unterkategorien der aktuellen Ebene */}
         {(ebene.length > 0 || tuemue) && (
-          <KbSlider chips gap={8} className="kb-subcats" label="Alt kategoriler">
+          <KbSlider chips gap={8} className="kb-subcats" label={t('Alt kategoriler')}>
             {tuemue && (
               <button type="button" className="kb-chip" onClick={() => onSelectCategory(tuemue!.ziel)}>
                 <i className="ti ti-arrow-left" /> {tuemue.label}
@@ -420,19 +421,19 @@ export default function Discover({
         {/* Werkzeugleiste */}
         <div className="kb-tool">
           <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm kb-fbtn" onClick={() => setSheet(true)}>
-            <i className="ti ti-adjustments-horizontal" /> Filtrele{filtreSayisi > 0 && <span className="kb-cnt">{filtreSayisi}</span>}
+            <i className="ti ti-adjustments-horizontal" /> {t('Filtrele')}{filtreSayisi > 0 && <span className="kb-cnt">{filtreSayisi}</span>}
           </button>
           <div className="kb-tool-r">
             <label className="kb-selw">
-              <span className="kb-sr">Sıralama</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as Siralama)} aria-label="Sıralama">
-                {SIRALAMALAR.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+              <span className="kb-sr">{t('Sıralama')}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as Siralama)} aria-label={t('Sıralama')}>
+                {SIRALAMALAR.map((s) => <option key={s.v} value={s.v}>{t(s.l)}</option>)}
               </select>
               <i className="ti ti-chevron-down" />
             </label>
-            <div className="kb-view-t" role="group" aria-label="Görünüm">
-              <button type="button" className={isGridView ? 'on' : ''} aria-pressed={isGridView} aria-label="Izgara" onClick={() => setIsGridView(true)}><i className="ti ti-layout-grid" /></button>
-              <button type="button" className={!isGridView ? 'on' : ''} aria-pressed={!isGridView} aria-label="Liste" onClick={() => setIsGridView(false)}><i className="ti ti-list" /></button>
+            <div className="kb-view-t" role="group" aria-label={t('Görünüm')}>
+              <button type="button" className={isGridView ? 'on' : ''} aria-pressed={isGridView} aria-label={t('Izgara')} onClick={() => setIsGridView(true)}><i className="ti ti-layout-grid" /></button>
+              <button type="button" className={!isGridView ? 'on' : ''} aria-pressed={!isGridView} aria-label={t('Liste')} onClick={() => setIsGridView(false)}><i className="ti ti-list" /></button>
             </div>
           </div>
         </div>
@@ -442,22 +443,22 @@ export default function Discover({
           <div className="kb-achips">
             {aktive.map((a) => (
               <span key={a.k} className="kb-achip">{a.l}
-                <button type="button" className="kb-x kb-x-xs" aria-label={`${a.l} filtresini kaldır`} onClick={a.weg}><i className="ti ti-x" /></button>
+                <button type="button" className="kb-x kb-x-xs" aria-label={t('{f} filtresini kaldır', { f: a.l })} onClick={a.weg}><i className="ti ti-x" /></button>
               </span>
             ))}
-            {filtreSayisi > 1 && <button type="button" className="kb-link-sm" onClick={filtreTemizle}>Tümünü temizle</button>}
+            {filtreSayisi > 1 && <button type="button" className="kb-link-sm" onClick={filtreTemizle}>{t('Tümünü temizle')}</button>}
           </div>
         )}
 
         {sonuc?.gevsek && (
-          <p className="kb-disc-not"><i className="ti ti-info-circle" /> Tüm kelimeleri içeren ilan bulunamadı, benzer sonuçlar gösteriliyor.</p>
+          <p className="kb-disc-not"><i className="ti ti-info-circle" /> {t('Tüm kelimeleri içeren ilan bulunamadı, benzer sonuçlar gösteriliyor.')}</p>
         )}
 
         {/* Süper İlanlar (bezahlte Hervorhebung) */}
         {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
           <div className="kb-disc-sup">
-            <div className="kb-disc-st"><span className="kb-eyebrow">Süper ilanlar</span></div>
-            <KbSlider min={[150, 220]} label="Süper ilanlar">
+            <div className="kb-disc-st"><span className="kb-eyebrow">{t('Süper ilanlar')}</span></div>
+            <KbSlider min={[150, 220]} label={t('Süper ilanlar')}>
               {superIlanlar.map((l) => (
                 <ProductCard key={l.id} listing={mitFav(l)} isGridView super onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />
               ))}
@@ -469,7 +470,7 @@ export default function Discover({
           <>
             {/* Stufe E: Süper zählt nicht mit – Ergebnisse klar getrennt beschriften */}
             {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
-              <div className="kb-disc-st"><span className="kb-eyebrow" style={{ color: 'var(--ink2)' }}>Tüm ilanlar · {fmtN(toplam)}</span></div>
+              <div className="kb-disc-st"><span className="kb-eyebrow" style={{ color: 'var(--ink2)' }}>{t('Tüm ilanlar')} · {fmtN(toplam)}</span></div>
             )}
             <div className={`kb-grid kb-disc-grid${isGridView ? '' : ' list'}`} style={laedt ? { opacity: 0.55, transition: 'opacity .2s' } : undefined} aria-busy={laedt}>
               {ilanlar.map((l) => (
@@ -477,23 +478,23 @@ export default function Discover({
               ))}
             </div>
             <div className="kb-mehr">
-              <small>{fmtN(ilanlar.length)} / {fmtN(toplam)} ilan gösteriliyor</small>
+              <small>{t('{n} / {toplam} ilan gösteriliyor', { n: fmtN(ilanlar.length), toplam: fmtN(toplam) })}</small>
               {ilanlar.length < toplam && (
                 <button type="button" className="kb-btn kb-btn-ghost" onClick={mehrLaden} disabled={mehrLaedt}>
-                  {mehrLaedt ? 'Yükleniyor…' : 'Daha fazla yükle'}
+                  {mehrLaedt ? t('Yükleniyor…') : t('Daha fazla yükle')}
                 </button>
               )}
             </div>
           </>
         ) : laedt ? (
-          <div className="kb-bos">İlanlar yükleniyor…</div>
+          <div className="kb-bos">{t('İlanlar yükleniyor…')}</div>
         ) : fehler ? (
-          <div className="kb-bos">Arama şu anda yapılamadı. Lütfen biraz sonra tekrar deneyin.</div>
+          <div className="kb-bos">{t('Arama şu anda yapılamadı. Lütfen biraz sonra tekrar deneyin.')}</div>
         ) : (
           <div className="kb-bos kb-disc-bos">
             <span className="kb-bos-ic"><i className="ti ti-search-off" /></span>
-            <h3>{searchTerm ? `“${searchTerm}” için ilan bulunamadı` : 'Bu filtrelerle ilan bulunamadı'}</h3>
-            <p>{searchTerm ? 'Yazımı kontrol et, daha genel bir kelime dene ya da filtreleri azalt.' : 'Filtreleri azaltmayı ya da üst kategoriye geçmeyi dene.'}{isLoggedIn ? ' Aramayı kaydedersen yeni ilanları panelinden takip edebilirsin.' : ''}</p>
+            <h3>{searchTerm ? t('“{q}” için ilan bulunamadı', { q: searchTerm }) : t('Bu filtrelerle ilan bulunamadı')}</h3>
+            <p>{searchTerm ? t('Yazımı kontrol et, daha genel bir kelime dene ya da filtreleri azalt.') : t('Filtreleri azaltmayı ya da üst kategoriye geçmeyi dene.')}{isLoggedIn ? ' ' + t('Aramayı kaydedersen yeni ilanları panelinden takip edebilirsin.') : ''}</p>
             {katVorschlag.length > 0 && (
               <div className="kb-bos-row">
                 {katVorschlag.map((k) => (
@@ -504,9 +505,9 @@ export default function Discover({
               </div>
             )}
             <div className="kb-bos-row">
-              {filtreSayisi > 0 && <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={filtreTemizle}>Filtreleri temizle</button>}
-              {(haupt || searchTerm) && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { onSelectCategory(gruppe ? haupt!.id : null); if (!gruppe) onClearSearch?.() }}>{gruppe ? `Tüm ${haupt!.label}` : 'Tüm ilanlar'}</button>}
-              {isLoggedIn && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={aramayiKaydet}>{kayit === 'ok' ? 'Arama kaydedildi' : 'Aramayı kaydet'}</button>}
+              {filtreSayisi > 0 && <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={filtreTemizle}>{t('Filtreleri temizle')}</button>}
+              {(haupt || searchTerm) && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { onSelectCategory(gruppe ? haupt!.id : null); if (!gruppe) onClearSearch?.() }}>{gruppe ? t('Tüm {kat}', { kat: haupt!.label }) : t('Tüm ilanlar')}</button>}
+              {isLoggedIn && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={aramayiKaydet}>{kayit === 'ok' ? t('Arama kaydedildi') : t('Aramayı kaydet')}</button>}
             </div>
           </div>
         )}
@@ -515,15 +516,15 @@ export default function Discover({
       {/* Handy: Filter als Bottom-Sheet */}
       {sheet && (
         <div className="kb-ov" onClick={sheetZu}>
-          <div ref={sheetRef} className="kb-sheet kb-fsheet" role="dialog" aria-modal="true" aria-label="Filtreler" onClick={(e) => e.stopPropagation()}>
+          <div ref={sheetRef} className="kb-sheet kb-fsheet" role="dialog" aria-modal="true" aria-label={t('Filtreler')} onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
-            <button type="button" className="kb-x" aria-label="Kapat" onClick={sheetZu}><i className="ti ti-x" /></button>
-            <h3>Filtreler</h3>
+            <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={sheetZu}><i className="ti ti-x" /></button>
+            <h3>{t('Filtreler')}</h3>
             {filterInhalt}
             <KbMehrHinweis ziel={sheetRef} unten={84} />
             <div className="kb-fsheet-f">
-              <button type="button" className="kb-btn kb-btn-ghost" onClick={filtreTemizle}>Temizle</button>
-              <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{laedt ? 'Yükleniyor…' : `${fmtN(toplam)} ilanı göster`}</button>
+              <button type="button" className="kb-btn kb-btn-ghost" onClick={filtreTemizle}>{t('Temizle')}</button>
+              <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{laedt ? t('Yükleniyor…') : t('{n} ilanı göster', { n: fmtN(toplam) })}</button>
             </div>
           </div>
         </div>

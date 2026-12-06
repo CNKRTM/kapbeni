@@ -19,6 +19,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
+import { t } from '../../lib/dil'
 
 interface Props {
   children: ReactNode
@@ -96,7 +97,7 @@ export default function KbSlider({ children, min = [150, 220], gap = 12, auto, i
   // Auto-Slide
   useEffect(() => {
     if (!autoAn) return
-    const t = window.setInterval(() => {
+    const iv = window.setInterval(() => {
       const el = vp.current
       const p = pause.current
       if (!el || p.hover || p.fokus || p.finger || !p.sichtbar || document.hidden) return
@@ -104,7 +105,7 @@ export default function KbSlider({ children, min = [150, 220], gap = 12, auto, i
       if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) el.scrollTo({ left: 0, behavior: 'smooth' })
       else schiebe(1)
     }, intervall)
-    return () => window.clearInterval(t)
+    return () => window.clearInterval(iv)
   }, [autoAn, intervall, anzahl])
 
   const fingerAb = () => { window.clearTimeout(fingerTimer.current); pause.current.finger = true }
@@ -132,13 +133,13 @@ export default function KbSlider({ children, min = [150, 220], gap = 12, auto, i
       onTouchStart={fingerAb}
       onTouchEnd={fingerAuf}
     >
-      <button type="button" className="kb-sl-pf l" aria-label="Geri kaydır" tabIndex={links ? 0 : -1} aria-hidden={!links} onClick={() => schiebe(-1, true)}>
+      <button type="button" className="kb-sl-pf l" aria-label={t('Geri kaydır')} tabIndex={links ? 0 : -1} aria-hidden={!links} onClick={() => schiebe(-1, true)}>
         <i className="ti ti-chevron-left" aria-hidden="true" />
       </button>
       <div ref={vp} className="kb-sl-vp">
         {Children.map(children, (c) => (c == null || c === false ? null : <div className="kb-sl-it" role={itemRole}>{c}</div>))}
       </div>
-      <button type="button" className="kb-sl-pf r" aria-label="İleri kaydır" tabIndex={rechts ? 0 : -1} aria-hidden={!rechts} onClick={() => schiebe(1, true)}>
+      <button type="button" className="kb-sl-pf r" aria-label={t('İleri kaydır')} tabIndex={rechts ? 0 : -1} aria-hidden={!rechts} onClick={() => schiebe(1, true)}>
         <i className="ti ti-chevron-right" aria-hidden="true" />
       </button>
     </div>

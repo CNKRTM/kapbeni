@@ -6,6 +6,7 @@
 //  Kein Fremdpaket: Anzeige per CSS-Transform, Ausgabe per <canvas>.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lib/dil'
 
 const RAHMEN = 260          // sichtbarer Ausschnitt (px, quadratisch)
 const AUSGABE = 800         // Kantenlänge des Ergebnisses
@@ -52,8 +53,8 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
   const dateiGewaehlt = (f: File | undefined) => {
     setHata('')
     if (!f) return
-    if (!/^image\//.test(f.type)) { setHata('Lütfen bir görsel seçin (JPG, PNG, WebP).'); return }
-    if (f.size > 15 * 1024 * 1024) { setHata('Görsel en fazla 15 MB olabilir.'); return }
+    if (!/^image\//.test(f.type)) { setHata(t('Lütfen bir görsel seçin (JPG, PNG, WebP).')); return }
+    if (f.size > 15 * 1024 * 1024) { setHata(t('Görsel en fazla 15 MB olabilir.')); return }
     if (src) URL.revokeObjectURL(src)
     setNat(null); setZoom(1); setPos({ x: 0, y: 0 })
     setSrc(URL.createObjectURL(f))
@@ -74,9 +75,9 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
       const sy = nat.h / 2 - (RAHMEN / 2 + pos.y) / s
       ctx.drawImage(img, sx, sy, RAHMEN / s, RAHMEN / s, 0, 0, AUSGABE, AUSGABE)
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.9))
-      if (!blob) throw new Error('Görsel hazırlanamadı.')
+      if (!blob) throw new Error(t('Görsel hazırlanamadı.'))
       await onKaydet(blob)
-    } catch (e: any) { setHata(e?.message || 'Görsel kaydedilemedi.') }
+    } catch (e: any) { setHata(e?.message || t('Görsel kaydedilemedi.')) }
     finally { setLaeuft(false) }
   }
 
@@ -115,11 +116,11 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
         <div className="kb-kirp-sec">
           {/* capture öffnet am Handy direkt die Kamera; ohne capture kommt die Galerie/Dateiauswahl */}
           <label className="kb-btn kb-btn-ghost">
-            <i className="ti ti-camera" /> Fotoğraf çek
+            <i className="ti ti-camera" /> {t('Fotoğraf çek')}
             <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => dateiGewaehlt(e.target.files?.[0])} />
           </label>
           <label className="kb-btn kb-btn-ghost">
-            <i className="ti ti-photo" /> Galeriden seç
+            <i className="ti ti-photo" /> {t('Galeriden seç')}
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => dateiGewaehlt(e.target.files?.[0])} />
           </label>
         </div>
@@ -131,7 +132,7 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
             style={{ width: RAHMEN, height: RAHMEN }}
             tabIndex={0}
             role="img"
-            aria-label="Kırpma alanı: sürükleyerek veya ok tuşlarıyla kaydırın"
+            aria-label={t('Kırpma alanı: sürükleyerek veya ok tuşlarıyla kaydırın')}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onWheel={(e) => zoomSetzen(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}
             onKeyDown={taste}
@@ -143,26 +144,26 @@ export default function GorselKirp({ onKaydet, onVazgec, rund = false }: Props) 
             />
           </div>
           <div className="kb-kirp-kontrol">
-            <div className="kb-kirp-pfeile" aria-label="Kaydır">
-              <button type="button" className="u" aria-label="Yukarı" onClick={() => schieben(0, -SCHRITT)}><i className="ti ti-arrow-up" /></button>
-              <button type="button" className="l" aria-label="Sola" onClick={() => schieben(-SCHRITT, 0)}><i className="ti ti-arrow-left" /></button>
-              <button type="button" className="m" aria-label="Ortala" onClick={() => setPos({ x: 0, y: 0 })}><i className="ti ti-focus-centered" /></button>
-              <button type="button" className="r" aria-label="Sağa" onClick={() => schieben(SCHRITT, 0)}><i className="ti ti-arrow-right" /></button>
-              <button type="button" className="d" aria-label="Aşağı" onClick={() => schieben(0, SCHRITT)}><i className="ti ti-arrow-down" /></button>
+            <div className="kb-kirp-pfeile" aria-label={t('Kaydır')}>
+              <button type="button" className="u" aria-label={t('Yukarı')} onClick={() => schieben(0, -SCHRITT)}><i className="ti ti-arrow-up" /></button>
+              <button type="button" className="l" aria-label={t('Sola')} onClick={() => schieben(-SCHRITT, 0)}><i className="ti ti-arrow-left" /></button>
+              <button type="button" className="m" aria-label={t('Ortala')} onClick={() => setPos({ x: 0, y: 0 })}><i className="ti ti-focus-centered" /></button>
+              <button type="button" className="r" aria-label={t('Sağa')} onClick={() => schieben(SCHRITT, 0)}><i className="ti ti-arrow-right" /></button>
+              <button type="button" className="d" aria-label={t('Aşağı')} onClick={() => schieben(0, SCHRITT)}><i className="ti ti-arrow-down" /></button>
             </div>
             <div className="kb-kirp-zoom">
-              <button type="button" aria-label="Uzaklaştır" onClick={() => zoomSetzen(zoom - 0.2)} disabled={zoom <= 1}><i className="ti ti-zoom-out" /></button>
-              <input type="range" min={1} max={ZMAX} step={0.01} value={zoom} aria-label="Yakınlaştırma" onChange={(e) => zoomSetzen(+e.target.value)} />
-              <button type="button" aria-label="Yakınlaştır" onClick={() => zoomSetzen(zoom + 0.2)} disabled={zoom >= ZMAX}><i className="ti ti-zoom-in" /></button>
+              <button type="button" aria-label={t('Uzaklaştır')} onClick={() => zoomSetzen(zoom - 0.2)} disabled={zoom <= 1}><i className="ti ti-zoom-out" /></button>
+              <input type="range" min={1} max={ZMAX} step={0.01} value={zoom} aria-label={t('Yakınlaştırma')} onChange={(e) => zoomSetzen(+e.target.value)} />
+              <button type="button" aria-label={t('Yakınlaştır')} onClick={() => zoomSetzen(zoom + 0.2)} disabled={zoom >= ZMAX}><i className="ti ti-zoom-in" /></button>
             </div>
           </div>
-          <p className="kb-f-hint" style={{ textAlign: 'center' }}>Sürükleyin veya okları kullanın; iki parmakla da yakınlaştırabilirsiniz.</p>
+          <p className="kb-f-hint" style={{ textAlign: 'center' }}>{t('Sürükleyin veya okları kullanın; iki parmakla da yakınlaştırabilirsiniz.')}</p>
         </>
       )}
       {hata && <div className="kb-au-hata" role="alert">{hata}</div>}
       <div className="kb-kirp-knoepfe">
-        <button type="button" className="kb-btn kb-btn-ghost" onClick={src ? () => { setSrc(null); setNat(null) } : onVazgec}>{src ? 'Başka görsel' : 'Vazgeç'}</button>
-        {src && <button type="button" className="kb-btn kb-btn-red" disabled={!nat || laeuft} onClick={kaydet}>{laeuft ? 'Kaydediliyor…' : 'Kaydet'}</button>}
+        <button type="button" className="kb-btn kb-btn-ghost" onClick={src ? () => { setSrc(null); setNat(null) } : onVazgec}>{src ? t('Başka görsel') : t('Vazgeç')}</button>
+        {src && <button type="button" className="kb-btn kb-btn-red" disabled={!nat || laeuft} onClick={kaydet}>{laeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>}
       </div>
     </div>
   )

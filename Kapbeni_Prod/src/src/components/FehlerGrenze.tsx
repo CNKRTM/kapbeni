@@ -13,6 +13,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
+import { t } from '../lib/dil'
 
 interface Props {
   children: ReactNode
@@ -75,16 +76,16 @@ export default class FehlerGrenze extends Component<Props, State> {
           <i className="ti ti-alert-triangle" style={{ fontSize: 22, color: '#dc2626' }} />
         </div>
         <h3 className="font-bold text-gray-900 text-sm mb-1">
-          {this.props.titel || 'Bu bölüm yüklenemedi'}
+          {this.props.titel || t('Bu bölüm yüklenemedi')}
         </h3>
         <p className="text-xs text-gray-500 leading-relaxed max-w-sm mx-auto mb-4">
-          Beklenmeyen bir hata oluştu. Sayfanın geri kalanı çalışmaya devam ediyor.
+          {t('Beklenmeyen bir hata oluştu. Sayfanın geri kalanı çalışmaya devam ediyor.')}
         </p>
         <button
           onClick={this.erneut}
           className="bg-primary hover:bg-primary/95 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer"
         >
-          Tekrar Dene
+          {t('Tekrar Dene')}
         </button>
       </div>
     )

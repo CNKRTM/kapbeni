@@ -12,6 +12,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   /** UUID des Inserats — daraus entsteht die geteilte Adresse. */
@@ -31,15 +32,15 @@ interface Ziel {
 // vorbereitet, damit kein Klick die Seite verlässt, bevor der Nutzer es will.
 const ZIELE: Ziel[] = [
   { schluessel: 'whatsapp', etikett: 'WhatsApp', icon: 'ti-brand-whatsapp',
-    href: (a, t) => `https://wa.me/?text=${encodeURIComponent(`${t}\n${a}`)}` },
+    href: (a, tx) => `https://wa.me/?text=${encodeURIComponent(`${tx}\n${a}`)}` },
   { schluessel: 'telegram', etikett: 'Telegram', icon: 'ti-brand-telegram',
-    href: (a, t) => `https://t.me/share/url?url=${encodeURIComponent(a)}&text=${encodeURIComponent(t)}` },
+    href: (a, tx) => `https://t.me/share/url?url=${encodeURIComponent(a)}&text=${encodeURIComponent(tx)}` },
   { schluessel: 'x', etikett: 'X', icon: 'ti-brand-x',
-    href: (a, t) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(a)}&text=${encodeURIComponent(t)}` },
+    href: (a, tx) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(a)}&text=${encodeURIComponent(tx)}` },
   { schluessel: 'facebook', etikett: 'Facebook', icon: 'ti-brand-facebook',
     href: (a) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(a)}` },
   { schluessel: 'eposta', etikett: 'E-posta', icon: 'ti-mail',
-    href: (a, t) => `mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(`${t}\n${a}`)}` },
+    href: (a, tx) => `mailto:?subject=${encodeURIComponent(tx)}&body=${encodeURIComponent(`${tx}\n${a}`)}` },
 ]
 
 /**
@@ -79,7 +80,7 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
   // Die Adresse wird aufgebaut statt window.location.href zu nehmen: so wird
   // immer genau dieses Inserat geteilt, unabhängig davon, was gerade im Hash steht.
   const adresse = `${window.location.origin}/#/ilan/${encodeURIComponent(ilanId)}`
-  const text = `${baslik} — ₺${Number(fiyat || 0).toLocaleString('tr-TR')} | Kap Beni`
+  const text = `${baslik} — ₺${Number(fiyat || 0).toLocaleString(yerel())} | Kap Beni`
 
   useEffect(() => {
     if (!offen) return
@@ -114,8 +115,8 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
         aria-haspopup="menu"
         aria-expanded={offen}
         className="kb-iconbtn"
-        title="Paylaş"
-        aria-label="Paylaş"
+        title={t('Paylaş')}
+        aria-label={t('Paylaş')}
       >
         {kopiert
           ? <i className="ti ti-check" style={{ fontSize: 18, color: '#15803d' }} />
@@ -129,14 +130,14 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
         >
           <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
             <i className="ti ti-share" style={{ color: 'var(--red)', fontSize: 18 }} />
-            <span className="font-bold text-sm" style={{ color: 'var(--ink)' }}>Paylaş</span>
+            <span className="font-bold text-sm" style={{ color: 'var(--ink)' }}>{t('Paylaş')}</span>
           </div>
 
           <div className="py-1">
             {nativVorhanden && (
               <button onClick={nativTeilen} className={zeile} role="menuitem">
                 <span className={quadrat}><i className="ti ti-share" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
-                <span className={etikett}>Cihazda paylaş</span>
+                <span className={etikett}>{t('Cihazda paylaş')}</span>
               </button>
             )}
 
@@ -151,19 +152,19 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
                 role="menuitem"
               >
                 <span className={quadrat}><i className={`ti ${z.icon}`} style={{ color: 'var(--red)', fontSize: 17 }} /></span>
-                <span className={etikett}>{z.etikett}</span>
+                <span className={etikett}>{t(z.etikett)}</span>
               </a>
             ))}
 
             <button onClick={kopieren} className={zeile} role="menuitem">
               <span className={quadrat}><i className="ti ti-link" style={{ color: 'var(--red)', fontSize: 17 }} /></span>
-              <span className={etikett}>Bağlantıyı kopyala</span>
+              <span className={etikett}>{t('Bağlantıyı kopyala')}</span>
             </button>
           </div>
 
           {fehler && (
             <p className="px-4 py-2 text-[11px] text-gray-500 border-t border-gray-100 break-all">
-              Kopyalanamadı. Bağlantı: {adresse}
+              {t('Kopyalanamadı. Bağlantı: {adres}', { adres: adresse })}
             </p>
           )}
         </div>

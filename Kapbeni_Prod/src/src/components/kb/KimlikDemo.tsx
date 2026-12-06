@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { kimlikDemoBaslat } from '../../lib/kimlikAkis'
 import { iptalMi, type KimlikSonuc } from '../../lib/app'
+import { t } from '../../lib/dil'
 
 export default function KimlikDemo({ onKapat }: { onKapat: () => void }) {
   const [laeuft, setLaeuft] = useState(false)
@@ -17,27 +18,27 @@ export default function KimlikDemo({ onKapat }: { onKapat: () => void }) {
     try {
       setSonuc(await kimlikDemoBaslat())
     } catch (e: any) {
-      if (!iptalMi(e)) setHata(e?.message || 'Demo başlatılamadı.')
+      if (!iptalMi(e)) setHata(e?.message || t('Demo başlatılamadı.'))
     } finally { setLaeuft(false) }
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Demo kimlik kontrolü">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Demo kimlik kontrolü')}>
       <div className="absolute inset-0 bg-black/50" onClick={onKapat} />
       <div className="kb-sheet relative z-10 w-full bg-white rounded-t-[20px] p-5" data-testid="kimlik-demo">
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="kb-demo-etk">DEMO</span>
-          <button type="button" className="kb-x" onClick={onKapat} aria-label="Kapat"><i className="ti ti-x" /></button>
+          <button type="button" className="kb-x" onClick={onKapat} aria-label={t('Kapat')}><i className="ti ti-x" /></button>
         </div>
-        <h2 className="text-lg font-extrabold">Kimlik kontrolü (test)</h2>
+        <h2 className="text-lg font-extrabold">{t('Kimlik kontrolü (test)')}</h2>
         <p className="text-sm text-[var(--ink2)] mt-1">
-          Sadece test içindir: hesap gerekmez ve sonuç hiçbir hesaba kaydedilmez. Çip, canlılık ve yüz kontrolü gerçek olarak yapılır.
+          {t('Sadece test içindir: hesap gerekmez ve sonuç hiçbir hesaba kaydedilmez. Çip, canlılık ve yüz kontrolü gerçek olarak yapılır.')}
         </p>
         {hata && <div className="kb-hs-hata mt-3" role="alert">{hata}</div>}
         {sonuc && (
           <div className="mt-3">
             <p className={`font-bold ${sonuc.durum === 'dogrulandi' ? 'text-green-700' : 'text-[var(--red)]'}`}>
-              {sonuc.durum === 'dogrulandi' ? `Onaylandı · ${sonuc.rozet || ''}` : 'Kontrol tamamlanamadı'}
+              {sonuc.durum === 'dogrulandi' ? t('Onaylandı · {rozet}', { rozet: sonuc.rozet || '' }) : t('Kontrol tamamlanamadı')}
             </p>
             <ul className="mt-2 space-y-1 text-sm">
               {sonuc.kontroller.map((k) => (
@@ -50,7 +51,7 @@ export default function KimlikDemo({ onKapat }: { onKapat: () => void }) {
           </div>
         )}
         <button type="button" className="kb-btn kb-btn-red w-full mt-4" onClick={baslat} disabled={laeuft}>
-          {laeuft ? 'Başlatılıyor…' : sonuc ? 'Yeniden dene' : 'Demo kontrolünü başlat'}
+          {laeuft ? t('Başlatılıyor…') : sonuc ? t('Yeniden dene') : t('Demo kontrolünü başlat')}
         </button>
       </div>
     </div>

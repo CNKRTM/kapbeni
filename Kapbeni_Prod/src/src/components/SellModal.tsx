@@ -5,6 +5,11 @@
 //  /api/ilanlar ueber App.tsx), Felder je Kategorie dynamisch aus
 //  GET /api/ilanlar/ozellikler/:id. Gesetzte `vorgabe` = Bearbeiten-Modus.
 //  Einzige Pruefung vor dem Veroeffentlichen: hinterlegte T.C. kimlik no.
+//  Sammelliste 3, Punkt 1 (06.12.2026): In der App zuerst die Wahl „Yapay zekâ desteğiyle“
+//  (Foto zuerst → Handy-KI belegt Kategorie, Başlık, Açıklama, Marka/Model vor → prüfen) oder
+//  „Kendim seçerim“ (5 Schritte wie bisher). Auf der Website gibt es keine Handy-KI: keine Frage,
+//  nur ein Hinweis auf die App im Schritt Kategori.
+//  Oberflächentexte über t() (lib/dil.ts), Übersetzungen in src/i18n/<dil>/ilanver.ts.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
@@ -20,6 +25,8 @@ import KatIcon, { KatEtiket } from './kb/KatIcon'
 import { bilderVerkleinern } from '../lib/bildVerkleinern'
 import { mutlakUrl } from '../lib/app'
 import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri } from '../lib/ilanAsistan'
+import { IST_APP } from '../lib/app'
+import { t } from '../lib/dil'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -156,11 +163,11 @@ function tcOk(v: string) {
 function einheit(alan: string, satisBirimi: string): string {
   if (/^m2/.test(alan)) return 'm²'
   if (alan === 'km') return 'km'
-  if (alan === 'aidat' || alan === 'aylik_kira') return '₺ / ay'
+  if (alan === 'aidat' || alan === 'aylik_kira') return '₺ / ' + t('ay')
   if (alan === 'depozito') return '₺'
-  if (alan === 'kapasite') return 'kişi'
+  if (alan === 'kapasite') return t('kişi')
   if (alan === 'pil_sagligi') return '%'
-  if (alan === 'min_siparis' || alan === 'stok_miktari') return kleinTr(satisBirimi || 'adet')
+  if (alan === 'min_siparis' || alan === 'stok_miktari') return kleinTr(satisBirimi || t('adet'))
   return ''
 }
 
@@ -187,7 +194,7 @@ function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: s
   const anfassen = () => { beruehrt.current = true }
   return (
     <div className={`iv-wh${wert ? '' : ' unset'}`}>
-      <span className="iv-whh">kaydır</span>
+      <span className="iv-whh">{t('kaydır')}</span>
       <div ref={liste} className="iv-whl" tabIndex={0} aria-label={label} role="listbox"
         onScroll={() => { window.clearTimeout(uhr.current); uhr.current = window.setTimeout(setzen, 110) }}
         onPointerDown={anfassen} onWheel={anfassen} onTouchStart={anfassen}
@@ -221,7 +228,7 @@ export default function SellModal(props: Props) {
     return () => { document.body.style.overflow = alt }
   }, [])
   return (
-    <div ref={ivmRef} className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? 'İlanı düzenle' : 'İlan ver'}>
+    <div ref={ivmRef} className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? t('İlanı düzenle') : t('İlan ver')}>
       <Maske key={runde} {...props} ivmRef={ivmRef} schliessen={onClose} neueRunde={() => setRunde((r) => r + 1)} />
     </div>
   )
@@ -235,7 +242,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const kutu = useRef<HTMLDivElement>(null)
 
   // ── Zustand ──
-  const [schritt, setSchritt] = useState(bearbeiten ? 1 : 0)
+  const [schritt, setSchritt] = useState(() => {
+    if (bearbeiten) return 1
+    const vorwahlDa = !!kategoriVorwahl || (typeof window !== 'undefined' && !!new URLSearchParams(window.location.search).get('k'))
+    return !vorwahlDa && ilanAsistanVar() ? -1 : 0
+  })
   const [hauptId, setHauptId] = useState('')          // Ebene 1 (Slug)
   const [slug, setSlug] = useState('')                // feinste gewaehlte Ebene (Gruppe oder Unterpunkt)
   const [blick, setBlick] = useState('')              // im Schritt Kategorie geoeffnete Hauptkategorie
@@ -259,6 +270,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [fotoOkunuyor, setFotoOkunuyor] = useState(false)
   const [fotoOneriHata, setFotoOneriHata] = useState<string | null>(null)
   const [fotoYazilan, setFotoYazilan] = useState<string[]>([])
+  // YZ-Weg (Punkt 1): läuft die Analyse, Hinweis nach der Analyse, Marke/Modell bis die Felder geladen sind
+  const [yzLaeuft, setYzLaeuft] = useState(false)
+  const [yzHinweis, setYzHinweis] = useState<'' | 'kategori' | 'bilgiler' | 'bos'>('')
+  const [yzBekleyen, setYzBekleyen] = useState<{ marka?: string; model?: string } | null>(null)
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
   const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url })))
   const [video, setVideo] = useState<File | null>(null)
@@ -277,6 +292,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [loescht, setLoescht] = useState(false)
 
   const fileRef = useRef<HTMLInputElement>(null)
+  const yzFileRef = useRef<HTMLInputElement>(null)
+  const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
 
   const tcKayitli = !!((user as any)?.tc_kayitli || (user as any)?.tc_maske)
@@ -308,9 +325,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (!kategorieDbId) { setTanimlar([]); return }
     let aktiv = true
     ve.get<OzellikTanim[]>(`/ilanlar/ozellikler/${kategorieDbId}`)
-      .then((t) => {
+      .then((td) => {
         if (!aktiv) return
-        const liste = Array.isArray(t) ? t : []
+        const liste = Array.isArray(td) ? td : []
         setTanimlar(liste)
         const ids = new Set(liste.map((x) => String(x.id)))
         setOzellikDeger((p) => {
@@ -335,8 +352,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   }, [kategorieDbId])
 
   const wertVon = (alan: string) => {
-    const t = tanimlar.find((x) => x.alan_adi === alan)
-    return t ? String(ozellikDeger[String(t.id)] || '') : ''
+    const td = tanimlar.find((x) => x.alan_adi === alan)
+    return td ? String(ozellikDeger[String(td.id)] || '') : ''
   }
   const maske: 'emlak' | 'kira' | 'fab' | 'gen' =
     hauptId === 'emlak' ? 'emlak' : hauptId === 'kiralama' ? 'kira' : hauptId === 'fabrika-satisi' ? 'fab' : 'gen'
@@ -351,31 +368,31 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const ilanTipi = wertVon('ilan_tipi')
   const satisBirimi = wertVon('satis_birimi')
 
-  const bilgiFelder = tanimlar.filter((t) => !PREIS_ALANLAR.has(t.alan_adi))
-  const preisFeldSichtbar = (t: OzellikTanim) => {
+  const bilgiFelder = tanimlar.filter((td) => !PREIS_ALANLAR.has(td.alan_adi))
+  const preisFeldSichtbar = (td: OzellikTanim) => {
     if (maske !== 'emlak') return true
-    if (t.alan_adi === 'depozito') return /Kiralık/.test(ilanTipi)
-    if (t.alan_adi === 'aylik_kira') return ilanTipi === 'Devren'
+    if (td.alan_adi === 'depozito') return /Kiralık/.test(ilanTipi)
+    if (td.alan_adi === 'aylik_kira') return ilanTipi === 'Devren'
     return true
   }
-  const preisFelder = tanimlar.filter((t) => PREIS_ALANLAR.has(t.alan_adi) && preisFeldSichtbar(t))
+  const preisFelder = tanimlar.filter((td) => PREIS_ALANLAR.has(td.alan_adi) && preisFeldSichtbar(td))
 
   /** Preisbeschriftung + Einheit je Kategorie */
   const preisInfo = (() => {
     if (maske === 'emlak') {
-      if (ilanTipi === 'Kiralık') return { label: 'Aylık kira', u: '₺ / ay', per: '/ ay' }
+      if (ilanTipi === 'Kiralık') return { label: 'Aylık kira', u: '₺ / ' + t('ay'), per: '/ ' + t('ay') }
       if (ilanTipi === 'Devren') return { label: 'Devir bedeli', u: '₺', per: '' }
-      if (ilanTipi === 'Günlük Kiralık') return { label: 'Günlük fiyat', u: '₺ / gün', per: '/ gün' }
+      if (ilanTipi === 'Günlük Kiralık') return { label: 'Günlük fiyat', u: '₺ / ' + t('gün'), per: '/ ' + t('gün') }
       return { label: 'Satış fiyatı', u: '₺', per: '' }
     }
     if (kiraArt) {  // auch Kiralık Araçlar unter Araba (fiyat_birimi seit Stufe B)
       const b = wertVon('fiyat_birimi')
       const M: Record<string, [string, string]> = { 'Günlük': ['gün', 'Günlük fiyat'], 'Haftalık': ['hafta', 'Haftalık fiyat'], 'Aylık': ['ay', 'Aylık fiyat'] }
       const m = M[b]
-      return m ? { label: m[1], u: '₺ / ' + m[0], per: '/ ' + m[0] } : { label: 'Kiralama fiyatı', u: '₺', per: '' }
+      return m ? { label: m[1], u: '₺ / ' + t(m[0]), per: '/ ' + t(m[0]) } : { label: 'Kiralama fiyatı', u: '₺', per: '' }
     }
     if (maske === 'fab') {
-      const b = kleinTr(satisBirimi || 'adet')
+      const b = kleinTr(satisBirimi || t('adet'))
       return { label: 'Toptan birim fiyat', u: '₺ / ' + b, per: '/ ' + b }
     }
     return { label: 'Fiyat', u: '₺', per: '' }
@@ -415,6 +432,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const roh = Array.from(e.target.files || [])
     if (e.target) e.target.value = ''
+    await dateienUebernehmen(roh)
+  }
+  /** Fotos prüfen, verkleinern und anhängen; gibt die übernommenen Dateien zurück (YZ-Weg analysiert die erste). */
+  const dateienUebernehmen = async (roh: File[]): Promise<File[]> => {
     const gewaehlt = await bilderVerkleinern(roh.filter((f) => f.size <= FOTO_ROH_BYTE).slice(0, Math.max(0, FOTO_MAX - bilder.length) + 2))
       .then((v) => [...v, ...roh.filter((f) => f.size > FOTO_ROH_BYTE)])
     const brauchbar = gewaehlt.filter((f) => f.type.startsWith('image/') && f.size <= FOTO_BYTE)
@@ -424,13 +445,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const abgeschnitten = brauchbar.length - nehmen.length
     setErrors((p) => {
       const { foto, ...rest } = p
-      if (uebersprungen > 0) return { ...rest, foto: `${uebersprungen} dosya atlandı (en fazla 10MB, sadece görsel).` }
-      if (abgeschnitten > 0) return { ...rest, foto: `En fazla ${FOTO_MAX} fotoğraf eklenebilir.` }
+      if (uebersprungen > 0) return { ...rest, foto: t('{n} dosya atlandı (en fazla 10MB, sadece görsel).', { n: uebersprungen }) }
+      if (abgeschnitten > 0) return { ...rest, foto: t('En fazla {n} fotoğraf eklenebilir.', { n: FOTO_MAX }) }
       return rest
     })
-    if (!nehmen.length) return
+    if (!nehmen.length) return []
     badWeg('foto')
     setBilder((p) => [...p, ...nehmen.map((datei) => ({ art: 'neu' as const, datei, vorschau: URL.createObjectURL(datei) }))])
+    return nehmen
   }
   const removeImage = (idx: number) => {
     setBilder((p) => {
@@ -447,13 +469,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const f = (e.target.files || [])[0]
     if (e.target) e.target.value = ''
     if (!f) return
-    if (!VIDEO_TYPEN.includes(f.type)) { setErrors((p) => ({ ...p, video: 'Sadece MP4, WebM veya MOV yükleyebilirsiniz.' })); return }
-    if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: `Video en fazla 90MB olabilir (seçilen: ${(f.size / 1048576).toFixed(1)}MB).` })); return }
+    if (!VIDEO_TYPEN.includes(f.type)) { setErrors((p) => ({ ...p, video: t('Sadece MP4, WebM veya MOV yükleyebilirsiniz.') })); return }
+    if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: t('Video en fazla 90MB olabilir (seçilen: {mb}MB).', { mb: (f.size / 1048576).toFixed(1) }) })); return }
     const neueUrl = URL.createObjectURL(f)
     const dauer = await videoDauer(neueUrl)
     if (Number.isFinite(dauer) && dauer > VIDEO_MAX_SN + 0.5) {
       URL.revokeObjectURL(neueUrl)
-      setErrors((p) => ({ ...p, video: `Video en fazla ${VIDEO_MAX_SN} saniye olabilir (seçilen: ${Math.round(dauer)} sn). Lütfen videoyu kısaltın.` }))
+      setErrors((p) => ({ ...p, video: t('Video en fazla {n} saniye olabilir (seçilen: {s} sn). Lütfen videoyu kısaltın.', { n: VIDEO_MAX_SN, s: Math.round(dauer) }) }))
       return
     }
     setErrors((p) => { const { video, ...rest } = p; return rest })
@@ -468,7 +490,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Konum ueber den eigenen Server (GET /api/iller/konum), wie bisher ──
   const konumuKullan = () => {
-    if (!navigator.geolocation) { setErrors((p) => ({ ...p, konum: 'Tarayıcınız konum özelliğini desteklemiyor.' })); return }
+    if (!navigator.geolocation) { setErrors((p) => ({ ...p, konum: t('Tarayıcınız konum özelliğini desteklemiyor.') })); return }
     setKonumLaeuft(true)
     setErrors((p) => { const { konum, ...rest } = p; return rest })
     navigator.geolocation.getCurrentPosition(
@@ -477,18 +499,18 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           const d = await ve.get<{ il: string; ilce: string | null }>(`/iller/konum?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)
           const iller = await illerYukle()
           const il = iller.find((c) => tuerkischGleich(c.ad, d.il))
-          if (!il) { setErrors((p) => ({ ...p, konum: `Konumunuz bulundu (${d.il}), ancak listede yok. Lütfen elle seçin.` })); return }
+          if (!il) { setErrors((p) => ({ ...p, konum: t('Konumunuz bulundu ({il}), ancak listede yok. Lütfen elle seçin.', { il: d.il }) })); return }
           setCity(il.ad); badWeg('il')
           const bezirk = d.ilce ? (await ilcelerYukle(il.kod)).find((x) => tuerkischGleich(x, d.ilce!)) : null
           setDistrict(bezirk || '')
-          if (d.ilce && !bezirk) setErrors((p) => ({ ...p, konum: `${il.ad} seçildi. İlçe (${d.ilce}) listede bulunamadı, lütfen seçin.` }))
+          if (d.ilce && !bezirk) setErrors((p) => ({ ...p, konum: t('{il} seçildi. İlçe ({ilce}) listede bulunamadı, lütfen seçin.', { il: il.ad, ilce: d.ilce || '' }) }))
         } catch (err: any) {
-          setErrors((p) => ({ ...p, konum: err?.message || 'Konum belirlenemedi. Lütfen elle seçin.' }))
+          setErrors((p) => ({ ...p, konum: err?.message || t('Konum belirlenemedi. Lütfen elle seçin.') }))
         } finally { setKonumLaeuft(false) }
       },
       (err) => {
         setKonumLaeuft(false)
-        setErrors((p) => ({ ...p, konum: err.code === err.PERMISSION_DENIED ? 'Konum izni verilmedi. İl ve ilçeyi elle seçebilirsiniz.' : 'Konum alınamadı. Lütfen elle seçin.' }))
+        setErrors((p) => ({ ...p, konum: err.code === err.PERMISSION_DENIED ? t('Konum izni verilmedi. İl ve ilçeyi elle seçebilirsiniz.') : t('Konum alınamadı. Lütfen elle seçin.') }))
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
     )
@@ -496,7 +518,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── KI-Vorschlag (vorhandene Route /ilanlar/ai/aciklama-oner) ──
   const kiOner = async () => {
-    if (!title.trim()) { setErrors((p) => ({ ...p, description: 'Öneri için önce başlık girin.' })); return }
+    if (!title.trim()) { setErrors((p) => ({ ...p, description: t('Öneri için önce başlık girin.') })); return }
     setKiLaeuft(true); setKiOneri(null)
     setErrors((p) => { const { description, ...rest } = p; return rest })
     try {
@@ -507,9 +529,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         fiyat: price || '',
       })
       if (d?.aciklama) setKiOneri(d.aciklama)
-      else setErrors((p) => ({ ...p, description: 'Şu anda öneri oluşturulamadı. Lütfen kendiniz yazın.' }))
+      else setErrors((p) => ({ ...p, description: t('Şu anda öneri oluşturulamadı. Lütfen kendiniz yazın.') }))
     } catch (err: any) {
-      setErrors((p) => ({ ...p, description: err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : 'Şu anda öneri oluşturulamadı.' }))
+      setErrors((p) => ({ ...p, description: err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : t('Şu anda öneri oluşturulamadı.') }))
     } finally { setKiLaeuft(false) }
   }
 
@@ -517,8 +539,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   // Leere Felder werden direkt gefüllt, belegte nur als Öneri angeboten. Preis nie.
   type OneriAlan = 'baslik' | 'aciklama' | 'marka' | 'model'
   const ozTanim = (alan: string) => tanimlar.find((x) => x.alan_adi === alan)
-  const ozPassend = (t: OzellikTanim, v: string) =>
-    t.tip === 'secim' ? (t.secenekler.find((o) => tuerkischGleich(o, v)) || '') : t.tip === 'sayi' ? '' : v.slice(0, 120)
+  const ozPassend = (td: OzellikTanim, v: string) =>
+    td.tip === 'secim' ? (td.secenekler.find((o) => tuerkischGleich(o, v)) || '') : td.tip === 'sayi' ? '' : v.slice(0, 120)
   const kategoriTreffer = (k?: string) => {
     if (!k) return null
     for (const h of kategoriler) {
@@ -529,15 +551,15 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     return null
   }
   const kategoriPasst = (k: string) => {
-    const t = kategoriTreffer(k)
-    if (!t) return true   // unbekannter Slug → kein Vorschlag
-    if (t.slug === t.h.id) return hauptId === t.h.id
-    return slug === t.slug || !!t.h.gruppen.find((x) => x.id === t.slug)?.sub.some((x) => x.id === slug)
+    const td = kategoriTreffer(k)
+    if (!td) return true   // unbekannter Slug → kein Vorschlag
+    if (td.slug === td.h.id) return hauptId === td.h.id
+    return slug === td.slug || !!td.h.gruppen.find((x) => x.id === td.slug)?.sub.some((x) => x.id === slug)
   }
   const fotoOneriUygula = (alan: OneriAlan, v: string) => {
     if (alan === 'baslik') { setTitle(v.slice(0, BASLIK_MAX)); badWeg('baslik') }
     else if (alan === 'aciklama') { setDescription(v.slice(0, ACIKLAMA_MAX)); badWeg('aciklama') }
-    else { const t = ozTanim(alan); const w = t ? ozPassend(t, v) : ''; if (t && w) ozellikSetzen(t.id, w) }
+    else { const td = ozTanim(alan); const w = td ? ozPassend(td, v) : ''; if (td && w) ozellikSetzen(td.id, w) }
   }
   const fotodanDoldur = async () => {
     const b = bilder[0]
@@ -551,27 +573,98 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
       for (const alan of ['marka', 'model'] as const) {
-        const v = o[alan]; const t = ozTanim(alan)
-        if (v && t && !String(ozellikDeger[String(t.id)] || '').trim() && ozPassend(t, v)) { fotoOneriUygula(alan, v); yazilan.push(alan) }
+        const v = o[alan]; const td = ozTanim(alan)
+        if (v && td && !String(ozellikDeger[String(td.id)] || '').trim() && ozPassend(td, v)) { fotoOneriUygula(alan, v); yazilan.push(alan) }
       }
       setFotoYazilan(yazilan); setFotoOneri(o); setFotoOneriKey(quelle(b))
       if (!o.baslik && !o.aciklama && !o.marka && !o.model && !o.kategoriSlug && !o.barkod && !o.metin)
-        setFotoOneriHata('Bu fotoğraftan öneri çıkmadı. Bilgileri kendin girebilirsin.')
+        setFotoOneriHata(t('Bu fotoğraftan öneri çıkmadı. Bilgileri kendin girebilirsin.'))
     } catch {
-      setFotoOneriHata('Fotoğraf okunamadı. Bilgileri kendin girebilirsin.')
+      setFotoOneriHata(t('Fotoğraf okunamadı. Bilgileri kendin girebilirsin.'))
     } finally { setFotoOkunuyor(false) }
   }
+  // ── YZ-Weg (Sammelliste 3, Punkt 1): Foto zuerst, dann belegt die Handy-KI vor ──
+  const yzFotoSecildi = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const roh = Array.from(e.target.files || [])
+    if (e.target) e.target.value = ''
+    if (!roh.length) return
+    setYzLaeuft(true); setFotoOneriHata(null)
+    try {
+      const neu = await dateienUebernehmen(roh)
+      if (!neu.length) { setYzLaeuft(false); return }
+      const o = oneriCikar(await IlanAsistan.analiz({ base64: await base64Oku(neu[0]) }))
+      const yazilan: string[] = []
+      if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
+      if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
+      // Marke/Modell erst, wenn die Felder der Kategorie geladen sind (Effekt unten)
+      if (o.marka || o.model) setYzBekleyen({ marka: o.marka, model: o.model })
+      setFotoYazilan(yazilan); setFotoOneri(o)
+      setBilder((p) => { if (p[0]) setFotoOneriKey(quelle(p[0])); return p })
+      const kat = kategoriTreffer(o.kategoriSlug)
+      const etwas = !!(o.baslik || o.aciklama || o.marka || o.model || kat)
+      if (kat) { setYzHinweis('bilgiler'); waehle(kat.h, kat.slug, kat.label) }
+      else { setYzHinweis(etwas ? 'kategori' : 'bos'); geheZu(0) }
+    } catch {
+      setYzHinweis('bos'); geheZu(0)
+    } finally { setYzLaeuft(false) }
+  }
+  useEffect(() => {
+    if (!yzBekleyen || !tanimlar.length) return
+    const yaz: string[] = []
+    for (const alan of ['marka', 'model'] as const) {
+      const v = yzBekleyen[alan]; const td = ozTanim(alan)
+      if (v && td && !String(ozellikDeger[String(td.id)] || '').trim() && ozPassend(td, v)) { fotoOneriUygula(alan, v); yaz.push(alan) }
+    }
+    if (yaz.length) setFotoYazilan((p) => [...p, ...yaz])
+    setYzBekleyen(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tanimlar, yzBekleyen])
+
+  const yzHinweisKutusu = () => yzHinweis && (schritt === 0 || schritt === 1) ? (
+    <div className="iv-ki" style={{ background: '#F4F1FF', whiteSpace: 'normal', marginBottom: 12 }} role="status">
+      <div style={{ alignItems: 'flex-start', marginTop: 0 }}>
+        <i className="ti ti-sparkles" aria-hidden="true" style={{ color: 'var(--red)', fontSize: 18 }} />
+        <span style={{ flex: 1 }}>
+          {yzHinweis === 'bilgiler' && t('Yapay zekâ fotoğrafından kategori ve bilgileri önerdi. Lütfen kontrol et ve eksikleri tamamla; son söz senin.')}
+          {yzHinweis === 'kategori' && t('Yapay zekâ başlık ve açıklama önerdi, kategoriyi bulamadı. Lütfen kategoriyi sen seç.')}
+          {yzHinweis === 'bos' && t('Bu fotoğraftan öneri çıkmadı. Kategoriyi ve bilgileri kendin seçebilirsin; fotoğrafın eklendi.')}
+        </span>
+        <button type="button" className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setYzHinweis('')}><i className="ti ti-x" /></button>
+      </div>
+    </div>
+  ) : null
+
+  const sBasla = () => (
+    <div className="iv-box iv-basla">
+      <h2>{t('Nasıl başlamak istersin?')}<small>{t('Yapay zekâ desteğiyle mi ilan vermek istersin, yoksa kendin mi seçersin?')}</small></h2>
+      <input ref={yzFileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={yzFotoSecildi} />
+      <div className="iv-basla-sec">
+        <button type="button" className="on" onClick={() => yzFileRef.current?.click()} disabled={yzLaeuft}>
+          <i className="ti ti-sparkles" aria-hidden="true" />
+          <b>{yzLaeuft ? t('Fotoğraf telefonunda okunuyor…') : t('Yapay zekâ desteğiyle')}</b>
+          <small>{t('Önce fotoğrafı çek veya seç. Telefonun kategori, başlık, açıklama ve marka/model önerir; sen kontrol edip tamamlarsın.')}</small>
+        </button>
+        <button type="button" onClick={() => geheZu(0)} disabled={yzLaeuft}>
+          <i className="ti ti-list-check" aria-hidden="true" />
+          <b>{t('Kendim seçerim')}</b>
+          <small>{t('Kategoriyi seç, bilgileri doldur, fotoğraf ekle, fiyatı belirle.')}</small>
+        </button>
+      </div>
+      <p className="iv-note">{t('Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.')}</p>
+    </div>
+  )
+
   const fotoOneriKutusu = () => {
     const o = fotoOneri && bilder[0] && fotoOneriKey === quelle(bilder[0]) ? fotoOneri : null
     const ROZET: React.CSSProperties = { fontSize: 10.5, fontWeight: 800, color: 'var(--red)', boxShadow: 'inset 0 0 0 1.2px var(--red)', borderRadius: 999, padding: '1px 7px', textTransform: 'uppercase', letterSpacing: '.03em' }
     const satir = (alan: OneriAlan, etiket: string, deger: string | undefined, simdiki: string) => deger ? (
       <div key={alan} style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-        <span style={ROZET}>Öneri</span>
+        <span style={ROZET}>{t('Öneri')}</span>
         <b style={{ minWidth: 64 }}>{etiket}</b>
         <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{alan === 'aciklama' && deger.length > 160 ? deger.slice(0, 160) + '…' : deger}</span>
-        {fotoYazilan.includes(alan) ? <span className="iv-opt">boş alana yazıldı</span>
-          : simdiki.trim() === deger.trim() ? <span className="iv-opt">alanda</span>
-          : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>Kullan</button>}
+        {fotoYazilan.includes(alan) ? <span className="iv-opt">{t('boş alana yazıldı')}</span>
+          : simdiki.trim() === deger.trim() ? <span className="iv-opt">{t('alanda')}</span>
+          : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>{t('Kullan')}</button>}
       </div>
     ) : null
     const kat = o?.kategoriSlug && !kategoriPasst(o.kategoriSlug) ? kategoriTreffer(o.kategoriSlug) : null
@@ -579,30 +672,30 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div className="iv-ki" data-f="fotoOneri" style={{ background: '#F4F1FF', marginTop: 12, whiteSpace: 'normal' }}>
         <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 0 }}>
           <button type="button" className="iv-mini" onClick={fotodanDoldur} disabled={fotoOkunuyor}>
-            <i className="ti ti-sparkles" aria-hidden="true" />{fotoOkunuyor ? 'Fotoğraf telefonunda okunuyor…' : 'Fotoğraftan doldur'}
+            <i className="ti ti-sparkles" aria-hidden="true" />{fotoOkunuyor ? t('Fotoğraf telefonunda okunuyor…') : t('Fotoğraftan doldur')}
           </button>
-          {!o && !fotoOkunuyor && <span style={{ fontSize: 12, color: 'var(--mute)' }}>Kapak fotoğrafından başlık, marka ve kategori önerisi</span>}
+          {!o && !fotoOkunuyor && <span style={{ fontSize: 12, color: 'var(--mute)' }}>{t('Kapak fotoğrafından başlık, marka ve kategori önerisi')}</span>}
         </div>
         {fotoOneriHata && <div className="iv-hint">{fotoOneriHata}</div>}
         {o && (
           <div style={{ display: 'block' }}>
-            {satir('baslik', 'Başlık', o.baslik, title)}
-            {satir('aciklama', 'Açıklama', o.aciklama, description)}
-            {ozTanim('marka') && satir('marka', 'Marka', o.marka, wertVon('marka'))}
-            {ozTanim('model') && satir('model', 'Model', o.model, wertVon('model'))}
+            {satir('baslik', t('Başlık'), o.baslik, title)}
+            {satir('aciklama', t('Açıklama'), o.aciklama, description)}
+            {ozTanim('marka') && satir('marka', t('Marka'), o.marka, wertVon('marka'))}
+            {ozTanim('model') && satir('model', t('Model'), o.model, wertVon('model'))}
             {kat && (
               <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-                <span style={ROZET}>Öneri</span>
-                <b style={{ minWidth: 64 }}>Kategori</b>
+                <span style={ROZET}>{t('Öneri')}</span>
+                <b style={{ minWidth: 64 }}>{t('Kategori')}</b>
                 <span style={{ flex: 1, minWidth: 0 }}>{kat.label}{o.kategoriGrund ? <span className="iv-opt">({o.kategoriGrund})</span> : null}</span>
-                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => waehle(kat.h, kat.slug, kat.label)}>Bu kategoriye geç</button>
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>
               </div>
             )}
-            {o.barkod && <div className="iv-hint" style={{ display: 'block' }}>Barkod: {o.barkod}</div>}
-            {o.metin && <div className="iv-hint" style={{ display: 'block' }}>Fotoğraftaki yazı: {o.metin}</div>}
+            {o.barkod && <div className="iv-hint" style={{ display: 'block' }}>{t('Barkod:')} {o.barkod}</div>}
+            {o.metin && <div className="iv-hint" style={{ display: 'block' }}>{t('Fotoğraftaki yazı:')} {o.metin}</div>}
           </div>
         )}
-        <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.</small>
+        <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>{t('Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.')}</small>
       </div>
     )
   }
@@ -614,7 +707,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const b: string[] = []
     if (n === 0 && !slug) b.push('kat')
     if (n === 1) {
-      bilgiFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
+      bilgiFelder.forEach((td) => { if (td.zorunlu && !String(ozellikDeger[String(td.id)] || '').trim()) b.push('oz' + td.id) })
       if (durumNoetig && !condition) b.push('durum')
       if (!title.trim()) b.push('baslik')
       if (description.trim().length < 10) b.push('aciklama')
@@ -624,7 +717,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (n === 2 && medienBytes() > GESAMT_BYTE) b.push('medienGroesse')
     if (n === 3) {
       if (!(Number(price) > 0)) b.push('fiyat')
-      preisFelder.forEach((t) => { if (t.zorunlu && !String(ozellikDeger[String(t.id)] || '').trim()) b.push('oz' + t.id) })
+      preisFelder.forEach((td) => { if (td.zorunlu && !String(ozellikDeger[String(td.id)] || '').trim()) b.push('oz' + td.id) })
       if (teslimSichtbar && !eldenTeslim && !kargoVar) b.push('teslim')
     }
     if (n === 4 && !bearbeiten) {
@@ -656,7 +749,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   // Nur Werte sichtbarer Felder der aktuellen Kategorie senden
   const ozellikPaket = () => {
     const sichtbar = [...bilgiFelder, ...preisFelder]
-    return Object.fromEntries(sichtbar.map((t) => [String(t.id), String(ozellikDeger[String(t.id)] || '').trim()]).filter(([, v]) => v))
+    return Object.fromEntries(sichtbar.map((td) => [String(td.id), String(ozellikDeger[String(td.id)] || '').trim()]).filter(([, v]) => v))
   }
 
   const absenden = async () => {
@@ -711,8 +804,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif' })
       nachOben()
     } catch (err: any) {
-      const m = err?.message || 'İlan kaydedilemedi.'
-      setErrors((p) => ({ ...p, speichern: m === 'Unauthorized' ? 'Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.' : m }))
+      const m = err?.message || t('İlan kaydedilemedi.')
+      setErrors((p) => ({ ...p, speichern: m === 'Unauthorized' ? t('Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.') : m }))
     } finally { setSpeichert(false) }
   }
 
@@ -720,73 +813,73 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (!vorgabe || !onDelete) return
     setLoescht(true)
     try { await Promise.resolve(onDelete(vorgabe.uuid)) }
-    catch (err: any) { setLoeschFrage(false); setErrors((prev) => ({ ...prev, speichern: err?.message || 'İlan silinemedi.' })) }
+    catch (err: any) { setLoeschFrage(false); setErrors((prev) => ({ ...prev, speichern: err?.message || t('İlan silinemedi.') })) }
     finally { setLoescht(false) }
   }
 
   // ── Bausteine ──
   const lab = (text: string, pflicht: boolean) => (
-    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">isteğe bağlı</span>}</span>
+    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
   )
   const cls = (k: string, breit = false) => `iv-f${breit ? '' : ' w'}${bad.has(k) ? ' bad' : ''}`
 
-  const feld = (t: OzellikTanim) => {
-    const wert = ozellikDeger[String(t.id)] || ''
-    const k = 'oz' + t.id
-    if (t.serbest) return (
-      <div key={t.id} className={cls(k)} data-f={k}>
-        {lab(t.etiket, t.zorunlu)}
-        <Combobox value={wert} onChange={(v) => ozellikSetzen(t.id, v)} secenekler={t.secenekler}
-          placeholder="Seçin veya yazın" className="iv-cb" ariaLabel={t.etiket} />
+  const feld = (td: OzellikTanim) => {
+    const wert = ozellikDeger[String(td.id)] || ''
+    const k = 'oz' + td.id
+    if (td.serbest) return (
+      <div key={td.id} className={cls(k)} data-f={k}>
+        {lab(td.etiket, td.zorunlu)}
+        <Combobox value={wert} onChange={(v) => ozellikSetzen(td.id, v)} secenekler={td.secenekler}
+          placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={td.etiket} />
       </div>
     )
-    if (t.tip === 'secim' && t.secenekler.length > 12) return (
-      <div key={t.id} className={cls(k)} data-f={k}>
-        {lab(t.etiket, t.zorunlu)}
-        <Rad werte={t.secenekler} wert={wert} start={Math.min(5, t.secenekler.length - 1)} label={t.etiket} onChange={(v) => ozellikSetzen(t.id, v)} />
+    if (td.tip === 'secim' && td.secenekler.length > 12) return (
+      <div key={td.id} className={cls(k)} data-f={k}>
+        {lab(td.etiket, td.zorunlu)}
+        <Rad werte={td.secenekler} wert={wert} start={Math.min(5, td.secenekler.length - 1)} label={td.etiket} onChange={(v) => ozellikSetzen(td.id, v)} />
       </div>
     )
-    if (t.tip === 'secim') return (
-      <div key={t.id} className={cls(k, t.secenekler.length > 3 || t.secenekler.some((o) => o.length > 12))} data-f={k}>
-        {lab(t.etiket, t.zorunlu)}
-        <div className="iv-chs" role="radiogroup" aria-label={t.etiket}>
-          {t.secenekler.map((o) => (
+    if (td.tip === 'secim') return (
+      <div key={td.id} className={cls(k, td.secenekler.length > 3 || td.secenekler.some((o) => o.length > 12))} data-f={k}>
+        {lab(td.etiket, td.zorunlu)}
+        <div className="iv-chs" role="radiogroup" aria-label={td.etiket}>
+          {td.secenekler.map((o) => (
             <button key={o} type="button" role="radio" aria-checked={wert === o} className={`iv-ch${wert === o ? ' on' : ''}`}
-              onClick={() => ozellikSetzen(t.id, wert === o && !t.zorunlu ? '' : o)}>{o}</button>
+              onClick={() => ozellikSetzen(td.id, wert === o && !td.zorunlu ? '' : o)}>{o}</button>
           ))}
         </div>
       </div>
     )
-    if (t.tip === 'sayi' && t.alan_adi === 'yil') {
+    if (td.tip === 'sayi' && td.alan_adi === 'yil') {
       const buYil = new Date().getFullYear()
       const jahre = Array.from({ length: buYil + 1 - 1960 }, (_, i) => String(buYil + 1 - i))
       return (
-        <div key={t.id} className={cls(k)} data-f={k}>
-          {lab(t.etiket, t.zorunlu)}
-          <Rad werte={jahre} wert={wert} start={7} label={t.etiket} onChange={(v) => ozellikSetzen(t.id, v)} />
+        <div key={td.id} className={cls(k)} data-f={k}>
+          {lab(td.etiket, td.zorunlu)}
+          <Rad werte={jahre} wert={wert} start={7} label={td.etiket} onChange={(v) => ozellikSetzen(td.id, v)} />
         </div>
       )
     }
-    if (t.tip === 'sayi') {
-      const u = einheit(t.alan_adi, satisBirimi)
+    if (td.tip === 'sayi') {
+      const u = einheit(td.alan_adi, satisBirimi)
       return (
-        <div key={t.id} className={cls(k)} data-f={k}>
-          <label htmlFor={`iv_${t.id}`}>{lab(u ? t.etiket.replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : t.etiket, t.zorunlu)}</label>
+        <div key={td.id} className={cls(k)} data-f={k}>
+          <label htmlFor={`iv_${td.id}`}>{lab(u ? td.etiket.replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : td.etiket, td.zorunlu)}</label>
           <div className="iv-inp">
-            <input id={`iv_${t.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
-              value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(t.id, nurZiffern(e.target.value).slice(0, 9))} />
+            <input id={`iv_${td.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
+              value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(td.id, nurZiffern(e.target.value).slice(0, 9))} />
             {u && <u>{u}</u>}
           </div>
         </div>
       )
     }
     return (
-      <div key={t.id} className={cls(k)} data-f={k}>
-        <label htmlFor={`iv_${t.id}`}>{lab(t.etiket, t.zorunlu)}</label>
+      <div key={td.id} className={cls(k)} data-f={k}>
+        <label htmlFor={`iv_${td.id}`}>{lab(td.etiket, td.zorunlu)}</label>
         <div className="iv-inp">
-          <input id={`iv_${t.id}`} autoComplete="off" maxLength={120} value={wert}
-            placeholder={t.alan_adi === 'uretim_yeri' ? 'İl / ilçe, ör. Denizli' : t.alan_adi === 'model' ? 'ör. Clio 1.0 TCe' : ''}
-            onChange={(e) => ozellikSetzen(t.id, e.target.value)} />
+          <input id={`iv_${td.id}`} autoComplete="off" maxLength={120} value={wert}
+            placeholder={td.alan_adi === 'uretim_yeri' ? t('İl / ilçe, ör. Denizli') : td.alan_adi === 'model' ? t('ör. Clio 1.0 TCe') : ''}
+            onChange={(e) => ozellikSetzen(td.id, e.target.value)} />
         </div>
       </div>
     )
@@ -796,21 +889,21 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     <div className="iv-path">
       <KatIcon icon={haupt.icon} />
       <b>{pfad.join(' › ')}{(haupt.yeni || haupt.yakinda) && <> <KatEtiket kat={haupt} /></>}</b>
-      <button type="button" onClick={() => { setBlick(haupt.id); geheZu(0) }}>Değiştir</button>
+      <button type="button" onClick={() => { setBlick(haupt.id); geheZu(0) }}>{t('Değiştir')}</button>
     </div>
   )
 
   // ── Live-Önizleme ──
   const vorschauKarte = () => {
     const tags = tanimlar
-      .filter((t) => (t.tip === 'secim' || t.tip === 'sayi') && !PREIS_ALANLAR.has(t.alan_adi) && t.alan_adi !== 'ilan_tipi' && ozellikDeger[String(t.id)])
-      .map((t) => {
-        const v = ozellikDeger[String(t.id)]
-        const u = t.tip === 'sayi' && t.alan_adi !== 'yil' ? einheit(t.alan_adi, satisBirimi) : ''
-        return t.tip === 'sayi' && t.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : v
+      .filter((td) => (td.tip === 'secim' || td.tip === 'sayi') && !PREIS_ALANLAR.has(td.alan_adi) && td.alan_adi !== 'ilan_tipi' && ozellikDeger[String(td.id)])
+      .map((td) => {
+        const v = ozellikDeger[String(td.id)]
+        const u = td.tip === 'sayi' && td.alan_adi !== 'yil' ? einheit(td.alan_adi, satisBirimi) : ''
+        return td.tip === 'sayi' && td.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : v
       })
-    if (durumNoetig && condition) tags.unshift(DURUM_ETIKET[condition] || '')
-    const rozet = ilanTipi || (maske === 'kira' ? 'Kiralık' : '')
+    if (durumNoetig && condition) tags.unshift(DURUM_ETIKET[condition] ? t(DURUM_ETIKET[condition]) : '')
+    const rozet = ilanTipi ? t(ilanTipi) : (maske === 'kira' ? t('Kiralık') : '')
     return (
       <div className="iv-pv">
         <div className="im">
@@ -818,10 +911,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           {rozet && <span className="tip">{rozet}</span>}
         </div>
         <div className="bd">
-          <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : 'Fiyat'} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
-          <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>İlan başlığı</span>}</div>
-          <div className="lo">{[district, city].filter(Boolean).join(', ') || 'Konum'} · {haupt?.label || 'Kategori'}{Number(price) > 0 ? ` · ${fiyatTuru(pazarlikAktiv)}` : ''}</div>
-          {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((t, i) => <span key={i}>{t}</span>)}</div>}
+          <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : t('Fiyat')} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
+          <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>{t('İlan başlığı')}</span>}</div>
+          <div className="lo">{[district, city].filter(Boolean).join(', ') || t('Konum')} · {haupt?.label || t('Kategori')}{Number(price) > 0 ? ` · ${t(fiyatTuru(pazarlikAktiv))}` : ''}</div>
+          {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((td, i) => <span key={i}>{td}</span>)}</div>}
         </div>
       </div>
     )
@@ -832,10 +925,17 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const offen = kategoriler.find((k) => k.id === blick)
     return (
       <div className="iv-box">
-        <h2>Ne satıyorsun?<small>Ana kategoriyi seç, sonra alt kategoriye dokun ya da aşağıdan ara.</small></h2>
+        {yzHinweisKutusu()}
+        <h2>{t('Ne satıyorsun?')}<small>{t('Ana kategoriyi seç, sonra alt kategoriye dokun ya da aşağıdan ara.')}</small></h2>
+        {!IST_APP && !bearbeiten && (
+          <a href="/#/uygulama" className="iv-app-not">
+            <i className="ti ti-sparkles" aria-hidden="true" />
+            <span>{t('Fotoğraftan yapay zekâ önerisiyle ilan vermek Kap Beni uygulamasında mümkün olacak.')}</span>
+          </a>
+        )}
         <div className="iv-ks" data-f="kat">
           <i className="ti ti-search" aria-hidden="true" />
-          <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Kategori ara: ör. daire, gulet, iPhone" autoComplete="off" aria-label="Kategori ara" />
+          <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder={t('Kategori ara: ör. daire, gulet, iPhone')} autoComplete="off" aria-label={t('Kategori ara')} />
         </div>
         {suche.trim().length > 1 ? (
           treffer.length ? (
@@ -846,7 +946,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 </button>
               ))}
             </div>
-          ) : <p className="iv-note">“{suche.trim()}” için kategori bulunamadı.</p>
+          ) : <p className="iv-note">{t('“{q}” için kategori bulunamadı.', { q: suche.trim() })}</p>
         ) : !offen ? (
           <div className="iv-kt">
             {kategoriler.map((c) => (
@@ -854,16 +954,16 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 <KatIcon icon={c.icon} />{c.label}<KatEtiket kat={c} />
               </button>
             ))}
-            {!kategoriler.length && <p className="iv-note" style={{ gridColumn: '1/-1' }}>Kategoriler yükleniyor…</p>}
+            {!kategoriler.length && <p className="iv-note" style={{ gridColumn: '1/-1' }}>{t('Kategoriler yükleniyor…')}</p>}
           </div>
         ) : (
           <>
-            <button type="button" className="iv-kback" onClick={() => setBlick('')}>‹ Tüm kategoriler</button>
+            <button type="button" className="iv-kback" onClick={() => setBlick('')}>{t('‹ Tüm kategoriler')}</button>
             <div className="iv-path" style={{ marginBottom: 10 }}><KatIcon icon={offen.icon} /><b>{offen.label}{(offen.yeni || offen.yakinda) && <> <KatEtiket kat={offen} /></>}</b></div>
             <div className="iv-kgl">
               {offen.gruppen.map((g, n) => (
                 <div key={g.id} className="iv-kgi" style={{ animationDelay: `${n * 30}ms` }}>
-                  <button type="button" onClick={() => waehle(offen, g.id, g.label)}>{g.label}<span>{g.sub.length ? 'Tümü →' : 'Seç →'}</span></button>
+                  <button type="button" onClick={() => waehle(offen, g.id, g.label)}>{g.label}<span>{g.sub.length ? t('Tümü →') : t('Seç →')}</span></button>
                   {g.sub.length > 0 && (
                     <div className="iv-subs">
                       {g.sub.map((s) => <button key={s.id} type="button" onClick={() => waehle(offen, s.id, s.label)}>{s.label}</button>)}
@@ -879,24 +979,27 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   }
 
   const sBilgiler = () => {
-    const raeder = bilgiFelder.filter((t) => (t.tip === 'secim' && !t.serbest && t.secenekler.length > 12) || (t.tip === 'sayi' && t.alan_adi === 'yil'))
+    const raeder = bilgiFelder.filter((td) => (td.tip === 'secim' && !td.serbest && td.secenekler.length > 12) || (td.tip === 'sayi' && td.alan_adi === 'yil'))
     const titel = maske === 'emlak' ? (hauptId === 'emlak' && /arsa/i.test(slug) ? 'Arsa bilgileri' : 'Emlak bilgileri')
       : maske === 'kira' ? 'Kiralama bilgileri' : maske === 'fab' ? 'Fabrika satışı bilgileri' : 'Ürün bilgileri'
     return (
       <>
+        {yzHinweisKutusu()}
         <div className="iv-box">
           {pfadBox}
-          <h2 style={{ marginTop: 16 }}>{titel}<KatEtiket kat={haupt} />
-            <small><span style={{ color: 'var(--red)' }}>*</span> zorunlu alan. Seçenekler dokunarak{raeder.length ? `, ${raeder.map((t) => kleinTr(t.etiket)).join(' ve ')} kaydırarak` : ''} seçilir.</small>
+          <h2 style={{ marginTop: 16 }}>{t(titel)}<KatEtiket kat={haupt} />
+            <small><span style={{ color: 'var(--red)' }}>*</span> {raeder.length
+              ? t('zorunlu alan. Seçenekler dokunarak, {alanlar} kaydırarak seçilir.', { alanlar: raeder.map((td) => kleinTr(td.etiket)).join(' ' + t('ve') + ' ') })
+              : t('zorunlu alan. Seçenekler dokunarak seçilir.')}</small>
           </h2>
           <div className="iv-fg">
             {durumNoetig && (
               <div className={cls('durum', true)} data-f="durum">
-                {lab('Durum', true)}
-                <div className="iv-chs" role="radiogroup" aria-label="Durum">
+                {lab(t('Durum'), true)}
+                <div className="iv-chs" role="radiogroup" aria-label={t('Durum')}>
                   {DURUM_SECENEKLERI.map((d) => (
-                    <button key={d.kod} type="button" role="radio" aria-checked={condition === d.kod} title={d.aciklama}
-                      className={`iv-ch${condition === d.kod ? ' on' : ''}`} onClick={() => { setCondition(d.kod); badWeg('durum') }}>{d.etiket}</button>
+                    <button key={d.kod} type="button" role="radio" aria-checked={condition === d.kod} title={t(d.aciklama)}
+                      className={`iv-ch${condition === d.kod ? ' on' : ''}`} onClick={() => { setCondition(d.kod); badWeg('durum') }}>{t(d.etiket)}</button>
                   ))}
                 </div>
               </div>
@@ -905,50 +1008,50 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         </div>
         <div className="iv-box">
-          <h2>İlan metni ve konum</h2>
+          <h2>{t('İlan metni ve konum')}</h2>
           <div className="iv-fg">
             <div className={cls('baslik', true)} data-f="baslik">
-              <label htmlFor="iv_baslik">{lab('İlan başlığı', true)}</label>
+              <label htmlFor="iv_baslik">{lab(t('İlan başlığı'), true)}</label>
               <div className="iv-inp"><input id="iv_baslik" maxLength={BASLIK_MAX} value={title} autoComplete="off"
-                placeholder={maske === 'emlak' ? 'ör. Satılık 3+1 daire, deniz manzaralı' : 'ör. Tertemiz iPhone 15 Pro, 256 GB'}
+                placeholder={maske === 'emlak' ? t('ör. Satılık 3+1 daire, deniz manzaralı') : t('ör. Tertemiz iPhone 15 Pro, 256 GB')}
                 onChange={(e) => { setTitle(e.target.value); badWeg('baslik') }} /></div>
               <div className="iv-cnt">{title.length} / {BASLIK_MAX}</div>
             </div>
             <div className={cls('aciklama', true)} data-f="aciklama">
               <div className="iv-lbrow">
-                <label htmlFor="iv_aciklama">{lab('Açıklama', true)}</label>
+                <label htmlFor="iv_aciklama">{lab(t('Açıklama'), true)}</label>
                 <button type="button" className="iv-mini" onClick={kiOner} disabled={kiLaeuft}>
-                  <i className="ti ti-sparkles" aria-hidden="true" />{kiLaeuft ? 'Hazırlanıyor…' : 'KI ile açıklama öner'}
+                  <i className="ti ti-sparkles" aria-hidden="true" />{kiLaeuft ? t('Hazırlanıyor…') : t('KI ile açıklama öner')}
                 </button>
               </div>
               {kiOneri && (
                 <div className="iv-ki">
                   {kiOneri}
                   <div>
-                    <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setDescription(kiOneri.slice(0, ACIKLAMA_MAX)); setKiOneri(null); badWeg('aciklama') }}>Kullan</button>
-                    <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setKiOneri(null)}>Kapat</button>
+                    <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setDescription(kiOneri.slice(0, ACIKLAMA_MAX)); setKiOneri(null); badWeg('aciklama') }}>{t('Kullan')}</button>
+                    <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setKiOneri(null)}>{t('Kapat')}</button>
                   </div>
-                  <small style={{ display: 'block', marginTop: 6, color: 'var(--mute)' }}>Öneriyi kontrol et; telefon, IBAN veya WhatsApp bilgisi ekleme.</small>
+                  <small style={{ display: 'block', marginTop: 6, color: 'var(--mute)' }}>{t('Öneriyi kontrol et; telefon, IBAN veya WhatsApp bilgisi ekleme.')}</small>
                 </div>
               )}
               <div className="iv-inp"><textarea id="iv_aciklama" maxLength={ACIKLAMA_MAX} value={description}
-                placeholder="Ürünü, durumunu ve önemli detayları anlat."
+                placeholder={t('Ürünü, durumunu ve önemli detayları anlat.')}
                 onChange={(e) => { setDescription(e.target.value); badWeg('aciklama') }} /></div>
-              <div className="iv-cnt">{description.length} / {ACIKLAMA_MAX}{description.trim().length > 0 && description.trim().length < 10 ? ' · en az 10 karakter' : ''}</div>
+              <div className="iv-cnt">{description.length} / {ACIKLAMA_MAX}{description.trim().length > 0 && description.trim().length < 10 ? ' · ' + t('en az 10 karakter') : ''}</div>
               {errors.description && <div className="iv-err">{errors.description}</div>}
             </div>
             <div className="iv-f">
               <div className="iv-lbrow">
-                <span className="iv-lb">Konum</span>
+                <span className="iv-lb">{t('Konum')}</span>
                 <button type="button" className="iv-mini" onClick={konumuKullan} disabled={konumLaeuft}>
-                  <i className="ti ti-current-location" aria-hidden="true" />{konumLaeuft ? 'Alınıyor…' : 'Konumu kullan'}
+                  <i className="ti ti-current-location" aria-hidden="true" />{konumLaeuft ? t('Alınıyor…') : t('Konumu kullan')}
                 </button>
               </div>
               {errors.konum && <div className="iv-hint">{errors.konum}</div>}
             </div>
             <div className={`iv-f${bad.has('il') ? ' bad' : ''}`} data-f="il" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12 }}>
               <IlIlceAlanlari il={city} ilce={district} onIl={(v) => { setCity(v); badWeg('il') }} onIlce={setDistrict}
-                inputCls="iv-cb" labelCls="iv-lb" ilLabel="İl *" ilceLabel="İlçe" />
+                inputCls="iv-cb" labelCls="iv-lb" ilLabel={t('İl') + ' *'} ilceLabel={t('İlçe')} />
             </div>
           </div>
         </div>
@@ -958,93 +1061,95 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   const sFotos = () => (
     <div className="iv-box">
-      <h2>Fotoğraflar<span style={{ color: 'var(--red)' }}>*</span>
-        <small>En az 1, en fazla {FOTO_MAX} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.</small></h2>
+      <h2>{t('Fotoğraflar')}<span style={{ color: 'var(--red)' }}>*</span>
+        <small>{t('En az 1, en fazla {n} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.', { n: FOTO_MAX })}</small></h2>
       <input ref={fileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={handleFiles} />
       <div className="iv-ph" data-f="foto">
         {bilder.map((b, i) => (
           <div key={b.art === 'bestand' ? b.url : b.vorschau}>
-            <img src={quelle(b)} alt={`Fotoğraf ${i + 1}`} />
-            {i === 0 ? <span className="cv">Kapak</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>Kapak yap</button>}
-            <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label="Fotoğrafı kaldır"><i className="ti ti-x" /></button>
+            <img src={quelle(b)} alt={t('Fotoğraf {n}', { n: i + 1 })} />
+            {i === 0 ? <span className="cv">{t('Kapak')}</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>{t('Kapak yap')}</button>}
+            <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label={t('Fotoğrafı kaldır')}><i className="ti ti-x" /></button>
           </div>
         ))}
         {bilder.length < FOTO_MAX && (
           <button type="button" className="add" onClick={() => fileRef.current?.click()}>
-            <i className="ti ti-camera-plus" aria-hidden="true" />Fotoğraf ekle
+            <i className="ti ti-camera-plus" aria-hidden="true" />{t('Fotoğraf ekle')}
             <small style={{ fontWeight: 600, color: 'var(--mute)' }}>{bilder.length} / {FOTO_MAX}</small>
           </button>
         )}
       </div>
-      {bad.has('foto') && <div className="iv-err">En az bir fotoğraf ekle.</div>}
+      {bad.has('foto') && <div className="iv-err">{t('En az bir fotoğraf ekle.')}</div>}
       {errors.foto && <div className="iv-err">{errors.foto}</div>}
       {asistanVar && bilder.length > 0 && fotoOneriKutusu()}
-      {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {(medienBytes() / 1048576).toFixed(1)}MB). Videoyu kısaltın veya fotoğraf çıkarın.</div>}
+      {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">{t('Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {mb}MB). Videoyu kısaltın veya fotoğraf çıkarın.', { mb: (medienBytes() / 1048576).toFixed(1) })}</div>}
 
       <div className="iv-vid">
-        <div className="iv-lbrow"><span className="iv-lb">Video<span className="iv-opt">isteğe bağlı</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
+        <div className="iv-lbrow"><span className="iv-lb">{t('Video')}<span className="iv-opt">{t('isteğe bağlı')}</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
         <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={handleVideo} />
         {videoVorschau ? (
           <div style={{ position: 'relative' }}>
             <video src={videoVorschau} controls playsInline />
-            <button type="button" onClick={removeVideo} aria-label="Videoyu kaldır"
+            <button type="button" onClick={removeVideo} aria-label={t('Videoyu kaldır')}
               className="kb-x kb-x-sm" style={{ position: 'absolute', right: 8, top: 8 }}><i className="ti ti-x" /></button>
           </div>
         ) : (
-          <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />Video ekle</button>
+          <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />{t('Video ekle')}</button>
         )}
-        <div className="iv-hint">1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).</div>
+        <div className="iv-hint">{t('1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra otomatik işlenir (720p).')}</div>
         {errors.video && <div className="iv-err">{errors.video}</div>}
       </div>
-      <p className="iv-note">İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.{maske === 'emlak' ? ' Emlakta her odadan bir fotoğraf iyi olur.' : ''}</p>
+      <p className="iv-note">{t('İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.')}{maske === 'emlak' ? ' ' + t('Emlakta her odadan bir fotoğraf iyi olur.') : ''}</p>
     </div>
   )
 
   const sFiyat = () => (
     <div className="iv-box">
       {pfadBox}
-      <h2 style={{ marginTop: 16 }}>Fiyat</h2>
+      <h2 style={{ marginTop: 16 }}>{t('Fiyat')}</h2>
       <div className="iv-fg">
         {/* Kiralama: Einheit zuerst, damit das Preisfeld die richtige Beschriftung trägt */}
-        {preisFelder.filter((t) => t.alan_adi === 'fiyat_birimi').map(feld)}
+        {preisFelder.filter((td) => td.alan_adi === 'fiyat_birimi').map(feld)}
         <div className={`iv-f iv-big${bad.has('fiyat') ? ' bad' : ''}`} data-f="fiyat">
-          <label htmlFor="iv_fiyat">{lab(preisInfo.label, true)}</label>
+          <label htmlFor="iv_fiyat">{lab(t(preisInfo.label), true)}</label>
           <div className="iv-inp">
             <input id="iv_fiyat" inputMode="numeric" autoComplete="off" placeholder="0" maxLength={14}
               value={fmtZahl(price)} onChange={(e) => { setPrice(nurZiffern(e.target.value).slice(0, 11)); badWeg('fiyat') }} />
             <u>{preisInfo.u}</u>
           </div>
-          {kiraArt && <div className="iv-hint">Tek bir sabit fiyat{kiraArt ? ' ve birim (günlük, haftalık, aylık)' : ''} girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.</div>}
+          {kiraArt && <div className="iv-hint">{kiraArt
+            ? t('Tek bir sabit fiyat ve birim (günlük, haftalık, aylık) girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.')
+            : t('Tek bir sabit fiyat girilir. Fiyatı istediğin zaman ilanını düzenleyerek güncelleyebilirsin.')}</div>}
         </div>
-        {preisFelder.filter((t) => t.alan_adi !== 'fiyat_birimi').map(feld)}
+        {preisFelder.filter((td) => td.alan_adi !== 'fiyat_birimi').map(feld)}
       </div>
       {!kiraArt && (
         <div className="iv-f" style={{ marginTop: 18 }}>
-          {lab('Fiyat türü', true)}
-          <div className={`iv-seg${pazarlik ? ' r' : ''}`} role="radiogroup" aria-label="Fiyat türü">
-            <button type="button" role="radio" aria-checked={!pazarlik} onClick={() => setPazarlik(false)}>Sabit fiyat</button>
-            <button type="button" role="radio" aria-checked={pazarlik} onClick={() => setPazarlik(true)}>Pazarlık payı var</button>
+          {lab(t('Fiyat türü'), true)}
+          <div className={`iv-seg${pazarlik ? ' r' : ''}`} role="radiogroup" aria-label={t('Fiyat türü')}>
+            <button type="button" role="radio" aria-checked={!pazarlik} onClick={() => setPazarlik(false)}>{t('Sabit fiyat')}</button>
+            <button type="button" role="radio" aria-checked={pazarlik} onClick={() => setPazarlik(true)}>{t('Pazarlık payı var')}</button>
           </div>
           <div className="iv-pnote">{pazarlik
-            ? 'Alıcılar teklif verebilir, fiyatta kendi aranızda anlaşırsınız.'
-            : 'İlanda “Sabit fiyat” yazar, teklif verilemez. Alıcılar sorularını Mesajlar üzerinden iletir.'}</div>
+            ? t('Alıcılar teklif verebilir, fiyatta kendi aranızda anlaşırsınız.')
+            : t('İlanda “Sabit fiyat” yazar, teklif verilemez. Alıcılar sorularını Mesajlar üzerinden iletir.')}</div>
         </div>
       )}
       {teslimSichtbar && (
         <div className={`iv-f${bad.has('teslim') ? ' bad' : ''}`} style={{ marginTop: 18 }} data-f="teslim">
-          {lab('Teslim şekli', true)}
-          <div className="iv-chs" role="group" aria-label="Teslim şekli">
+          {lab(t('Teslim şekli'), true)}
+          <div className="iv-chs" role="group" aria-label={t('Teslim şekli')}>
             <button type="button" role="checkbox" aria-checked={eldenTeslim} className={`iv-ch${eldenTeslim ? ' on' : ''}`}
-              onClick={() => { setEldenTeslim(!eldenTeslim); badWeg('teslim') }}>Elden teslim</button>
+              onClick={() => { setEldenTeslim(!eldenTeslim); badWeg('teslim') }}>{t('Elden teslim')}</button>
             <button type="button" role="checkbox" aria-checked={kargoVar} className={`iv-ch${kargoVar ? ' on' : ''}`}
-              onClick={() => { setKargoVar(!kargoVar); badWeg('teslim') }}>Kargo ile gönderim</button>
+              onClick={() => { setKargoVar(!kargoVar); badWeg('teslim') }}>{t('Kargo ile gönderim')}</button>
           </div>
-          {bad.has('teslim') && <div className="iv-err">En az bir teslim şekli seç.</div>}
+          {bad.has('teslim') && <div className="iv-err">{t('En az bir teslim şekli seç.')}</div>}
         </div>
       )}
       <p className="iv-note">{kiraArt
-        ? 'Kap Beni kiralamaya taraf değildir: tarih, süre, teslim ve ödemeyi kiracıyla Mesajlar üzerinden kendi aranızda konuşursunuz.'
-        : 'Kap Beni satışa taraf değildir: ödemeyi ve teslimatı alıcıyla kendi aranızda belirlersiniz.'}</p>
+        ? t('Kap Beni kiralamaya taraf değildir: tarih, süre, teslim ve ödemeyi kiracıyla Mesajlar üzerinden kendi aranızda konuşursunuz.')
+        : t('Kap Beni satışa taraf değildir: ödemeyi ve teslimatı alıcıyla kendi aranızda belirlersiniz.')}</p>
     </div>
   )
 
@@ -1052,57 +1157,59 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const sYayinla = () => (
     <>
       <div className="iv-box">
-        <h2>Kimlik ve yayın</h2>
+        <h2>{t('Kimlik ve yayın')}</h2>
         <div className="iv-tcb">
           <i className="ti ti-id" aria-hidden="true" />
           <div>
-            <b>T.C. kimlik numarası</b>
-            <p>Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır{(user as any)?.hesap_tipi === 'kurumsal' ? ' (kurumsal hesaplarda yetkili kişinin)' : ''}. Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.</p>
+            <b>{t('T.C. kimlik numarası')}</b>
+            <p>{(user as any)?.hesap_tipi === 'kurumsal'
+              ? t("Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır (kurumsal hesaplarda yetkili kişinin). Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.")
+              : t("Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır. Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.")}</p>
           </div>
         </div>
         {tcKayitli ? (
-          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />T.C. kimlik no hesabında kayıtlı{tcMaske ? `: ${tcMaske}` : ''}{(user as any)?.tc_dogrulama_durumu === 'dogrulandi' ? ' · doğrulandı' : ' · doğrulama bekliyor'}</div>
+          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />{t('T.C. kimlik no hesabında kayıtlı')}{tcMaske ? `: ${tcMaske}` : ''}{(user as any)?.tc_dogrulama_durumu === 'dogrulandi' ? ' · ' + t('doğrulandı') : ' · ' + t('doğrulama bekliyor')}</div>
         ) : bearbeiten ? null : (
           <div className="iv-fg">
             <div className={cls('tc')} data-f="tc">
-              <label htmlFor="iv_tc">{lab('T.C. kimlik no', true)}</label>
-              <div className="iv-inp"><input id="iv_tc" inputMode="numeric" maxLength={11} autoComplete="off" placeholder="11 haneli numara"
+              <label htmlFor="iv_tc">{lab(t('T.C. kimlik no'), true)}</label>
+              <div className="iv-inp"><input id="iv_tc" inputMode="numeric" maxLength={11} autoComplete="off" placeholder={t('11 haneli numara')}
                 value={tc} onChange={(e) => { setTc(nurZiffern(e.target.value).slice(0, 11)); badWeg('tc') }} /></div>
-              {tc.length === 11 && !tcOk(tc) && <div className="iv-err">Numara geçerli değil.</div>}
+              {tc.length === 11 && !tcOk(tc) && <div className="iv-err">{t('Numara geçerli değil.')}</div>}
             </div>
             <div className={cls('dogum')} data-f="dogum">
-              <label htmlFor="iv_dy">{lab('Doğum yılı', true)}</label>
+              <label htmlFor="iv_dy">{lab(t('Doğum yılı'), true)}</label>
               <div className="iv-inp">
                 <select id="iv_dy" value={dogumYili} onChange={(e) => { setDogumYili(e.target.value); badWeg('dogum') }}>
-                  <option value="">Seçin</option>
+                  <option value="">{t('Seçin')}</option>
                   {Array.from({ length: buYil - 18 - 1920 + 1 }, (_, i) => String(buYil - 18 - i)).map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
             </div>
-            <div className="iv-f"><div className="iv-hint">Bir kez kaydedilir; sonraki ilanlarda bu adım atlanır.</div></div>
+            <div className="iv-f"><div className="iv-hint">{t('Bir kez kaydedilir; sonraki ilanlarda bu adım atlanır.')}</div></div>
           </div>
         )}
         {!bearbeiten && (
           <label className={`iv-chk${bad.has('kural') ? ' bad' : ''}`} data-f="kural">
             <input type="checkbox" checked={kural} onChange={(e) => { setKural(e.target.checked); badWeg('kural') }} />
             <span>
-              <a href="/#/ilan-verme-kurallari" target="_blank" rel="noopener noreferrer">İlan verme kurallarını</a>,{' '}
-              <a href="/#/yasakli-urunler" target="_blank" rel="noopener noreferrer">yasaklı ürünler listesini</a> ve{' '}
-              <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">kullanım koşullarını</a> okudum, kabul ediyorum.
+              <a href="/#/ilan-verme-kurallari" target="_blank" rel="noopener noreferrer">{t('İlan verme kurallarını')}</a>,{' '}
+              <a href="/#/yasakli-urunler" target="_blank" rel="noopener noreferrer">{t('yasaklı ürünler listesini')}</a> {t('ve')}{' '}
+              <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">{t('kullanım koşullarını')}</a> {t('okudum, kabul ediyorum.')}
               <span className="iv-req">*</span>
             </span>
           </label>
         )}
         <p className="iv-note">{kiraArt
-          ? 'Kap Beni yalnızca ilan sahibi ile kiracıyı buluşturan bir platformdur. Detayları Mesajlar üzerinden kendi aranızda konuşursunuz.'
-          : 'Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.'}</p>
+          ? t('Kap Beni yalnızca ilan sahibi ile kiracıyı buluşturan bir platformdur. Detayları Mesajlar üzerinden kendi aranızda konuşursunuz.')
+          : t('Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.')}</p>
         {errors.speichern && <div className="iv-alert" role="alert">{errors.speichern}</div>}
         {bearbeiten && onDelete && (
-          <button type="button" className="iv-del" onClick={() => setLoeschFrage(true)}><i className="ti ti-trash" aria-hidden="true" />İlanı sil</button>
+          <button type="button" className="iv-del" onClick={() => setLoeschFrage(true)}><i className="ti ti-trash" aria-hidden="true" />{t('İlanı sil')}</button>
         )}
       </div>
       <div className="iv-box">
-        <h3 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 10px' }}>Önizleme</h3>
+        <h3 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 10px' }}>{t('Önizleme')}</h3>
         <div style={{ maxWidth: 360 }}>{vorschauKarte()}</div>
       </div>
     </>
@@ -1111,37 +1218,43 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const sFertig = () => (
     <div className="iv-box iv-done">
       <div className="ok"><i className="ti ti-check" aria-hidden="true" /></div>
-      <h2>{fertig?.aktif ? 'İlanın yayında!' : 'İlanın kaydedildi'}</h2>
+      <h2>{fertig?.aktif ? t('İlanın yayında!') : t('İlanın kaydedildi')}</h2>
       <p>{fertig?.aktif
-        ? `${pazarlikAktiv ? 'İlgilenenler sana mesaj yazabilir veya teklif verebilir.' : 'İlgilenenler sana Mesajlar üzerinden yazabilir.'} İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.`
-        : 'İlanın kısa süre içinde yayına girecek. Durumunu “Hesabım › İlanlarım” bölümünden görebilirsin.'}</p>
+        ? `${pazarlikAktiv ? t('İlgilenenler sana mesaj yazabilir veya teklif verebilir.') : t('İlgilenenler sana Mesajlar üzerinden yazabilir.')} ${t('İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.')}`
+        : t('İlanın kısa süre içinde yayına girecek. Durumunu “Hesabım › İlanlarım” bölümünden görebilirsin.')}</p>
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       <div className="row">
-        {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>İlanı gör</button>}
-        <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>+ Yeni ilan ver</button>
-        <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>Kapat</button>
+        {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
+        <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>{t('+ Yeni ilan ver')}</button>
+        <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>{t('Kapat')}</button>
       </div>
     </div>
   )
 
   const seitenPanel = () => {
     if (fertig) return null
+    if (schritt === -1) return (
+      <div className="iv-box" style={{ margin: 0 }}>
+        <h2 style={{ fontSize: 16 }}>{t('Nasıl çalışır?')}</h2>
+        <p className="iv-note">{t('Yapay zekâ desteğiyle: 1. Fotoğraf · 2. Öneriyi kontrol et · 3. Fiyatı belirle · 4. T.C. kimlik no ile yayınla.')}</p>
+      </div>
+    )
     if (schritt === 0) return (
       <div className="iv-box" style={{ margin: 0 }}>
-        <h2 style={{ fontSize: 16 }}>Nasıl çalışır?</h2>
-        <p className="iv-note">1. Kategoriyi seç · 2. Bilgileri doldur · 3. Fotoğraf ekle · 4. Fiyatı belirle · 5. T.C. kimlik no ile yayınla.</p>
+        <h2 style={{ fontSize: 16 }}>{t('Nasıl çalışır?')}</h2>
+        <p className="iv-note">{t('1. Kategoriyi seç · 2. Bilgileri doldur · 3. Fotoğraf ekle · 4. Fiyatı belirle · 5. T.C. kimlik no ile yayınla.')}</p>
       </div>
     )
     if (schritt === 4) return null
-    return <><h3>Önizleme</h3>{vorschauKarte()}<p className="iv-note">Alıcılar ilanını böyle görür.</p></>
+    return <><h3>{t('Önizleme')}</h3>{vorschauKarte()}<p className="iv-note">{t('Alıcılar ilanını böyle görür.')}</p></>
   }
 
   return (
     <>
       <div className="iv-top">
         <div className="kb-wrap">
-          <b>{bearbeiten ? 'İlanı düzenle' : 'İlan ver'}</b>
-          <button type="button" className="kb-x" onClick={schliessen} aria-label="Kapat"><i className="ti ti-x" aria-hidden="true" /></button>
+          <b>{bearbeiten ? t('İlanı düzenle') : t('İlan ver')}</b>
+          <button type="button" className="kb-x" onClick={schliessen} aria-label={t('Kapat')}><i className="ti ti-x" aria-hidden="true" /></button>
         </div>
       </div>
       <div className="kb-wrap">
@@ -1150,48 +1263,49 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             {fertig ? sFertig() : (
               <>
                 <div className="iv-h">
-                  <span className="kb-eyebrow">{bearbeiten ? 'İlanı düzenle' : 'İlan ver'}</span>
-                  <h1>{bearbeiten ? 'İlanını güncelle' : 'Birkaç adımda ilanını yayınla'}</h1>
-                  <p>Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.</p>
+                  <span className="kb-eyebrow">{bearbeiten ? t('İlanı düzenle') : t('İlan ver')}</span>
+                  <h1>{bearbeiten ? t('İlanını güncelle') : t('Birkaç adımda ilanını yayınla')}</h1>
+                  <p>{t('Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.')}</p>
                 </div>
-                <nav className="iv-stp" aria-label="Adımlar">
-                  {SCHRITTE.map((t, i) => {
+                {schritt >= 0 && <nav className="iv-stp" aria-label={t('Adımlar')}>
+                  {SCHRITTE.map((td, i) => {
                     const frei = bearbeiten ? !!slug : i < schritt
                     return (
-                      <button key={t} type="button" className={i === schritt ? 'on' : i < schritt ? 'done' : ''}
+                      <button key={td} type="button" className={i === schritt ? 'on' : i < schritt ? 'done' : ''}
                         disabled={!frei || i === schritt} aria-current={i === schritt ? 'step' : undefined}
                         onClick={() => geheZu(i)}>
-                        <i /><span>{i + 1}. {t}</span>
+                        <i /><span>{i + 1}. {t(td)}</span>
                       </button>
                     )
                   })}
-                </nav>
+                </nav>}
+                {schritt === -1 && sBasla()}
                 {schritt === 0 && sKategori()}
                 {schritt === 1 && sBilgiler()}
                 {schritt === 2 && sFotos()}
                 {schritt === 3 && sFiyat()}
                 {schritt === 4 && sYayinla()}
                 <KbMehrHinweis ziel={ivmRef} unten={84} abh={[schritt]} />
-                <div className="iv-act">
-                  <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt ? 'visible' : 'hidden' }} onClick={() => geheZu(Math.max(0, schritt - 1))}>‹ Geri</button>
-                  <small>{schritt ? `Adım ${schritt + 1} / 5 · ${SCHRITTE[schritt]}` : ''}</small>
+                {schritt >= 0 && <div className="iv-act">
+                  <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt || startMitWahl ? 'visible' : 'hidden' }} onClick={() => geheZu(schritt === 0 ? -1 : Math.max(0, schritt - 1))}>{t('‹ Geri')}</button>
+                  <small>{schritt ? t('Adım {n} / 5 · {ad}', { n: schritt + 1, ad: t(SCHRITTE[schritt]) }) : ''}</small>
                   {schritt > 0 && (
                     <button type="button" className="kb-btn kb-btn-red" onClick={weiter} disabled={speichert}>
-                      {schritt < 4 ? 'Devam →' : speichert ? 'Kaydediliyor…' : bearbeiten ? 'Değişiklikleri kaydet' : 'Yayınla'}
+                      {schritt < 4 ? t('Devam →') : speichert ? t('Kaydediliyor…') : bearbeiten ? t('Değişiklikleri kaydet') : t('Yayınla')}
                     </button>
                   )}
-                </div>
+                </div>}
               </>
             )}
           </div>
-          <aside className="iv-pvw side" aria-label="Önizleme">{seitenPanel()}</aside>
+          <aside className="iv-pvw side" aria-label={t('Önizleme')}>{seitenPanel()}</aside>
         </div>
       </div>
       <OnayModal
         offen={loeschFrage}
-        titel="İlanı sil"
-        text="Bu ilan kalıcı olarak silinecek. Fotoğrafları ve videosu da kaldırılacak. Emin misiniz?"
-        bestaetigen="Evet, sil"
+        titel={t('İlanı sil')}
+        text={t('Bu ilan kalıcı olarak silinecek. Fotoğrafları ve videosu da kaldırılacak. Emin misiniz?')}
+        bestaetigen={t('Evet, sil')}
         gefaehrlich
         icon="trash"
         laeuft={loescht}

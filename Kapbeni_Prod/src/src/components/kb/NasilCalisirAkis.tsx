@@ -3,6 +3,7 @@
 // Partei des Verkaufs; die einzige Prüfung ist die T.C. kimlik no des Verkäufers.
 // Die Schritte leuchten nacheinander auf, sobald der Block sichtbar wird.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lib/dil'
 
 const SCHRITTE: [string, string, string][] = [
   ['ti-user-plus', 'Ücretsiz üye olur', 'E-posta, Google veya Apple ile birkaç saniyede hesap açar.'],
@@ -18,16 +19,16 @@ export default function NasilCalisirAkis() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    let t: number | undefined
+    let iv: number | undefined
     const io = new IntersectionObserver((en) => {
       if (en[0].isIntersecting) {
         setI(0)
-        t = window.setInterval(() => setI((x) => (x + 1) % SCHRITTE.length), 1800)
+        iv = window.setInterval(() => setI((x) => (x + 1) % SCHRITTE.length), 1800)
         io.disconnect()
       }
     }, { threshold: 0.3 })
     io.observe(el)
-    return () => { io.disconnect(); if (t) window.clearInterval(t) }
+    return () => { io.disconnect(); if (iv) window.clearInterval(iv) }
   }, [])
 
   return (
@@ -36,8 +37,8 @@ export default function NasilCalisirAkis() {
         {SCHRITTE.map(([ic, h, p], k) => (
           <div key={h} className={k === i ? 'act' : ''}>
             <div className="ico"><i className={`ti ${ic}`} /></div>
-            <h4>{h}</h4>
-            <p>{p}</p>
+            <h4>{t(h)}</h4>
+            <p>{t(p)}</p>
           </div>
         ))}
       </div>

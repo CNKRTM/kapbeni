@@ -12,6 +12,8 @@ import { AnimatePresence } from 'framer-motion'
 import type { User as UserType, Listing } from '../api'
 import ProfileDrawer from './ProfileDrawer'
 import BildirimZili from './BildirimZili'
+import DilSecici from './kb/DilSecici'
+import { t } from '../lib/dil'
 import CanliArama from './kb/CanliArama'
 
 interface Props {
@@ -98,7 +100,7 @@ export default function Navbar({
       <header className="kb-top">
         <div className="kb-wrap">
           <div className="inner">
-            <button type="button" className="kb-logo" onClick={logoKlick} aria-label="Kap Beni ana sayfa">
+            <button type="button" className="kb-logo" onClick={logoKlick} aria-label={t('Kap Beni ana sayfa')}>
               <img src="/logo-navbar.webp" alt="Kap Beni" />
             </button>
 
@@ -113,33 +115,35 @@ export default function Navbar({
             />
 
             {/* Desktop */}
-            <nav className="kb-nav-d" aria-label="Ana menü">
+            <nav className="kb-nav-d" aria-label={t('Ana menü')}>
               <button type="button" className={`lnk${activeTab === 'discover' ? ' on' : ''}`} onClick={() => navigate('discover')}>
-                <i className="ti ti-compass" />Keşfet
+                <i className="ti ti-compass" />{t('Keşfet')}
               </button>
               <button type="button" className={`lnk${activeTab === 'favorites' ? ' on' : ''}`} onClick={() => navigate('favorites')}>
-                <i className="ti ti-heart" />Favoriler
+                <i className="ti ti-heart" />{t('Favoriler')}
               </button>
               <button type="button" className={`lnk${activeTab === 'messages' ? ' on' : ''}`} onClick={() => navigate('messages')}>
-                <i className="ti ti-message-circle" />Mesajlar
+                <i className="ti ti-message-circle" />{t('Mesajlar')}
                 {unreadCount > 0 && <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
               {user && (
                 <BildirimZili gorunum="masaustu" sayi={bildirimSayisi} onDegisti={onBildirimDegisti} onGit={onBildirimGit} />
               )}
               {user ? (
-                <button type="button" className="lnk" onClick={hesap} title="Hesabım">
-                  {avatar}<span>Hesabım</span>
+                <button type="button" className="lnk" onClick={hesap} title={t('Hesabım')}>
+                  {avatar}<span>{t('Hesabım')}</span>
                   {/* v1.60: Kurumsal-Konto erkennbar, auch nach normalem Login */}
-                  {(user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk" title={(user as any).firma_adi || undefined}>Kurumsal</span>}
+                  {(user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk" title={(user as any).firma_adi || undefined}>{t('Kurumsal')}</span>}
                 </button>
               ) : (
                 <button type="button" className="lnk" onClick={hesap}>
-                  <i className="ti ti-user" />Giriş
+                  <i className="ti ti-user" />{t('Giriş')}
                 </button>
               )}
+              {/* Sammelliste 3, Punkt 4: Sprachwähler (Flagge + Kürzel) */}
+              <DilSecici varyant="kompakt" />
               <button type="button" className="kb-btn kb-btn-red" style={{ minHeight: 40, marginLeft: 4 }} onClick={onOpenSellModal}>
-                + İlan ver
+                + {t('İlan ver')}
               </button>
             </nav>
 
@@ -153,7 +157,7 @@ export default function Navbar({
                 type="button"
                 className={`kb-rund${mobileMenuOpen ? ' kb-rund-x' : ''}`}
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                aria-label="Menü"
+                aria-label={t('Menü')}
                 aria-expanded={mobileMenuOpen}
               >
                 <i className={`ti ${mobileMenuOpen ? 'ti-x' : 'ti-menu-2'}`} />
@@ -163,25 +167,26 @@ export default function Navbar({
           </div>
 
           {!IST_APP && mobileMenuOpen && (
-            <nav className="kb-mmenu" aria-label="Menü">
+            <nav className="kb-mmenu" aria-label={t('Menü')}>
               <button type="button" onClick={hesap}>
                 {user ? avatar : <i className="ti ti-user" />}
-                {user ? 'Hesabım' : 'Giriş yap / Üye ol'}
-                {user && (user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk">Kurumsal</span>}
+                {user ? t('Hesabım') : t('Giriş yap / Üye ol')}
+                {user && (user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk">{t('Kurumsal')}</span>}
               </button>
               {user && (
                 <BildirimZili gorunum="menu" sayi={bildirimSayisi} onDegisti={onBildirimDegisti} onGit={(l) => { setMobileMenuOpen(false); onBildirimGit(l) }} />
               )}
               <button type="button" className={activeTab === 'discover' ? 'on' : ''} onClick={() => navigate('discover')}>
-                <i className="ti ti-compass" />Keşfet
+                <i className="ti ti-compass" />{t('Keşfet')}
               </button>
               <button type="button" className={activeTab === 'favorites' ? 'on' : ''} onClick={() => navigate('favorites')}>
-                <i className="ti ti-heart" />Favoriler
+                <i className="ti ti-heart" />{t('Favoriler')}
               </button>
               <button type="button" className={activeTab === 'messages' ? 'on' : ''} onClick={() => navigate('messages')}>
-                <i className="ti ti-message-circle" />Mesajlar
+                <i className="ti ti-message-circle" />{t('Mesajlar')}
                 {unreadCount > 0 && <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
+              <div className="kb-mmenu-dil"><DilSecici /></div>
             </nav>
           )}
         </div>

@@ -13,12 +13,13 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { ve, odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   onClose: () => void
 }
 
-const tl = (n: number) => `${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+const tl = (n: number) => `${Number(n).toLocaleString(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
 const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
 
 export default function PackagesModal({ onClose }: Props) {
@@ -63,10 +64,10 @@ export default function PackagesModal({ onClose }: Props) {
       setCoupon(
         res?.gecerli
           ? res
-          : { gecerli: false, mesaj: res?.mesaj || 'Geçersiz veya süresi dolmuş kupon.' }
+          : { gecerli: false, mesaj: res?.mesaj || t('Geçersiz veya süresi dolmuş kupon.') }
       )
     } catch {
-      setCoupon({ gecerli: false, mesaj: 'Bir hata oluştu.' })
+      setCoupon({ gecerli: false, mesaj: t('Bir hata oluştu.') })
     } finally {
       setCheckingCoupon(false)
     }
@@ -89,12 +90,12 @@ export default function PackagesModal({ onClose }: Props) {
       const kupon = coupon?.gecerli ? couponCode.trim() : ''
       const o = await odemeApi.onizleme(selected.id, kupon)
       setOzet(o); setAdim('odeme')
-    } catch (e: any) { setHata(e?.message || 'Özet alınamadı.') }
+    } catch (e: any) { setHata(e?.message || t('Özet alınamadı.')) }
   }
 
   const odemeyeGec = async () => {
     setHata(null); setHataAlan([])
-    if (!onayMs || !onayOb) { setHata('Devam etmek için iki metni de onaylamalısın.'); return }
+    if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
     setGonderiliyor(true)
     try {
       const r: any = await odemeApi.baslat({
@@ -104,16 +105,16 @@ export default function PackagesModal({ onClose }: Props) {
         onaylar: { mesafeli_satis: true, on_bilgilendirme: true },
       })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
-      setHata('Ödeme sayfası açılamadı.')
+      setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
-      setHata(e?.message || 'Ödeme başlatılamadı.')
+      setHata(e?.message || t('Ödeme başlatılamadı.'))
       if (Array.isArray(e?.daten?.alanlar)) setHataAlan(e.daten.alanlar)
     } finally { setGonderiliyor(false) }
   }
 
   const feld = (k: string, label: string, opt = false, ph = '') => (
     <div className={`kb-f${hataAlan.includes(k) ? ' bad' : ''}`}>
-      <label htmlFor={`ft-${k}`}>{label}{opt ? <span className="opt">isteğe bağlı</span> : <span className="req">*</span>}</label>
+      <label htmlFor={`ft-${k}`}>{label}{opt ? <span className="opt">{t('isteğe bağlı')}</span> : <span className="req">*</span>}</label>
       <input id={`ft-${k}`} className="kb-inp" style={hataAlan.includes(k) ? { borderColor: 'var(--red)' } : undefined}
         value={fatura[k] || ''} placeholder={ph} onChange={(e) => setFatura({ ...fatura, [k]: e.target.value })} />
     </div>
@@ -141,7 +142,7 @@ export default function PackagesModal({ onClose }: Props) {
           )}
         </p>
         <p className="text-xs text-[var(--ink2)] mt-1 mb-0">
-          {pkg.ilan_hakki} ilan hakkı · {pkg.sure_gun} gün
+          {t('{n} ilan hakkı', { n: pkg.ilan_hakki })} · {t('{n} gün', { n: pkg.sure_gun })}
         </p>
       </button>
     )
@@ -150,7 +151,7 @@ export default function PackagesModal({ onClose }: Props) {
   const kauflBereich = () => {
     if (IST_APP) return (
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
-        <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> Paket satın alma web sitesinden yapılır: kapbeni.com</p>
+        <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> {t('Paket satın alma web sitesinden yapılır: kapbeni.com')}</p>
       </div>
     )
     const uygun = satinAlinabilir(selected)
@@ -158,12 +159,12 @@ export default function PackagesModal({ onClose }: Props) {
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
         <button type="button" onClick={devam} disabled={!uygun || odemeAktif === false}
           className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
-          {selected ? `${calcPrice(selected)}₺ · Devam et` : 'Paket seç'}
+          {selected ? `${calcPrice(selected)}₺ · ${t('Devam et')}` : t('Paket seç')}
         </button>
-        {odemeAktif === false && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Ödeme şu an kullanılamıyor.</p>}
+        {odemeAktif === false && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme şu an kullanılamıyor.')}</p>}
         {selected && !uygun && Number(selected.fiyat) > 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>
-          {selected.hesap_tipi === 'kurumsal' ? 'Kurumsal paketler yalnız kurumsal hesaplar içindir.' : 'Bu paket bireysel hesaplar içindir.'}</p>}
-        {selected && Number(selected.fiyat) === 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Bu paket ücretsizdir.</p>}
+          {selected.hesap_tipi === 'kurumsal' ? t('Kurumsal paketler yalnız kurumsal hesaplar içindir.') : t('Bu paket bireysel hesaplar içindir.')}</p>}
+        {selected && Number(selected.fiyat) === 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Bu paket ücretsizdir.')}</p>}
         {hata && <p className="kb-f-err text-center" role="alert">{hata}</p>}
       </div>
     )
@@ -174,45 +175,45 @@ export default function PackagesModal({ onClose }: Props) {
     return (
       <>
         <button type="button" className="kb-lnk mt-3" style={{ fontSize: 13 }} onClick={() => { setAdim('liste'); setHata(null) }}>
-          <i className="ti ti-arrow-left" /> Paketlere dön
+          <i className="ti ti-arrow-left" /> {t('Paketlere dön')}
         </button>
         <div className="mt-3 p-4 rounded-[var(--r)]" style={{ background: 'var(--bg)' }}>
           <p className="font-extrabold text-[var(--ink)] m-0">{ozet?.urun_adi}</p>
-          <p className="text-xs text-[var(--ink2)] mt-1 mb-2">{selected?.ilan_hakki} ilan hakkı · {selected?.sure_gun} gün · tek seferlik ödeme</p>
+          <p className="text-xs text-[var(--ink2)] mt-1 mb-2">{t('{n} ilan hakkı', { n: selected?.ilan_hakki })} · {t('{n} gün', { n: selected?.sure_gun })} · {t('tek seferlik ödeme')}</p>
           <table className="w-full text-sm"><tbody>
-            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">Liste fiyatı</td><td className="text-right">{tl(ozet.liste_fiyati)}</td></tr>}
-            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">İndirim ({ozet.kupon_kodu})</td><td className="text-right">−{tl(ozet.indirim)}</td></tr>}
-            <tr><td className="text-[var(--ink2)]">Ara toplam (KDV hariç)</td><td className="text-right">{tl(ozet?.ara_toplam)}</td></tr>
-            <tr><td className="text-[var(--ink2)]">KDV (%{ozet?.kdv_orani})</td><td className="text-right">{tl(ozet?.kdv_tutari)}</td></tr>
-            <tr><td className="font-extrabold text-[var(--ink)] pt-1">Toplam</td><td className="text-right font-extrabold text-[var(--ink)] pt-1">{tl(ozet?.toplam)}</td></tr>
+            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">{t('Liste fiyatı')}</td><td className="text-right">{tl(ozet.liste_fiyati)}</td></tr>}
+            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">{t('İndirim ({kod})', { kod: ozet.kupon_kodu })}</td><td className="text-right">−{tl(ozet.indirim)}</td></tr>}
+            <tr><td className="text-[var(--ink2)]">{t('Ara toplam (KDV hariç)')}</td><td className="text-right">{tl(ozet?.ara_toplam)}</td></tr>
+            <tr><td className="text-[var(--ink2)]">{t('KDV (%{oran})', { oran: ozet?.kdv_orani })}</td><td className="text-right">{tl(ozet?.kdv_tutari)}</td></tr>
+            <tr><td className="font-extrabold text-[var(--ink)] pt-1">{t('Toplam')}</td><td className="text-right font-extrabold text-[var(--ink)] pt-1">{tl(ozet?.toplam)}</td></tr>
           </tbody></table>
         </div>
 
-        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">Fatura bilgileri · {kur ? 'Kurumsal' : 'Bireysel'}</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">{t('Fatura bilgileri')} · {kur ? t('Kurumsal') : t('Bireysel')}</p>
         {kur ? (<>
-          {feld('unvan', 'Unvan')}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">{feld('vkn', 'Vergi no (VKN)')}{feld('vergi_dairesi', 'Vergi dairesi')}</div>
-        </>) : feld('ad_soyad', 'Ad soyad')}
-        {feld('adres', 'Adres')}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', 'İl')}{feld('ilce', 'İlçe', true)}{feld('posta_kodu', 'Posta kodu', true)}</div>
-        <p className="kb-f-hint">Fatura {fatura.eposta ? <b>{fatura.eposta}</b> : 'e-posta adresine'} gönderilir.</p>
+          {feld('unvan', t('Unvan'))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">{feld('vkn', t('Vergi no (VKN)'))}{feld('vergi_dairesi', t('Vergi dairesi'))}</div>
+        </>) : feld('ad_soyad', t('Ad soyad'))}
+        {feld('adres', t('Adres'))}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', t('İl'))}{feld('ilce', t('İlçe'), true)}{feld('posta_kodu', t('Posta kodu'), true)}</div>
+        <p className="kb-f-hint">{fatura.eposta ? <>{t('Fatura şu adrese gönderilir:')} <b>{fatura.eposta}</b></> : t('Fatura e-posta adresine gönderilir.')}</p>
 
         <label className="kb-chk">
           <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />
-          <span><a href="#/mesafeli-satis" target="_blank" rel="noopener">Mesafeli Satış Sözleşmesi</a>’ni okudum ve kabul ediyorum.<span className="req">*</span></span>
+          <span><a href="#/mesafeli-satis" target="_blank" rel="noopener">{t('Mesafeli Satış Sözleşmesi')}</a>{t('’ni okudum ve kabul ediyorum.')}<span className="req">*</span></span>
         </label>
         <label className="kb-chk">
           <input type="checkbox" checked={onayOb} onChange={(e) => setOnayOb(e.target.checked)} />
-          <span><a href="#/on-bilgilendirme" target="_blank" rel="noopener">Ön Bilgilendirme Formu</a>’nu okudum.<span className="req">*</span></span>
+          <span><a href="#/on-bilgilendirme" target="_blank" rel="noopener">{t('Ön Bilgilendirme Formu')}</a>{t('’nu okudum.')}<span className="req">*</span></span>
         </label>
 
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
           <button type="button" onClick={odemeyeGec} disabled={gonderiliyor || !onayMs || !onayOb}
             className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
-            {gonderiliyor ? 'Yönlendiriliyor…' : `${tl(ozet?.toplam)} · Ödemeye geç`}
+            {gonderiliyor ? t('Yönlendiriliyor…') : `${tl(ozet?.toplam)} · ${t('Ödemeye geç')}`}
           </button>
-          <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Kart bilgilerini iyzico’nun ödeme sayfasında girersin; Kap Beni kart bilgisi görmez ve saklamaz.</p>
-          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length ? `: ${hataAlan.map((a) => ALAN_AD[a] || a).join(', ')}` : ''}</p>}
+          <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Kart bilgilerini iyzico’nun ödeme sayfasında girersin; Kap Beni kart bilgisi görmez ve saklamaz.')}</p>
+          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length ? `: ${hataAlan.map((a) => (ALAN_AD[a] ? t(ALAN_AD[a]) : a)).join(', ')}` : ''}</p>}
         </div>
       </>
     )
@@ -225,32 +226,32 @@ export default function PackagesModal({ onClose }: Props) {
         style={{ maxWidth: 640 }}
         role="dialog"
         aria-modal="true"
-        aria-label="Paketler"
+        aria-label={t('Paketler')}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="grab" />
-        <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><i className="ti ti-x" /></button>
-        <h3 className="pr-11">{adim === 'odeme' ? 'Sipariş özeti' : 'Paketler'}</h3>
-        {adim === 'liste' && <p className="text-sm text-[var(--ink2)] mt-1 mb-0">İlan hakkı ve süresi pakete göre değişir.</p>}
+        <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={onClose}><i className="ti ti-x" /></button>
+        <h3 className="pr-11">{adim === 'odeme' ? t('Sipariş özeti') : t('Paketler')}</h3>
+        {adim === 'liste' && <p className="text-sm text-[var(--ink2)] mt-1 mb-0">{t('İlan hakkı ve süresi pakete göre değişir.')}</p>}
 
         {!isLoggedIn ? (
           <div className="kb-bos mt-4" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
             <span className="kb-bos-ic"><i className="ti ti-login-2" /></span>
-            <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">Giriş yapın</p>
-            <p className="m-0">Paketleri görmek için lütfen önce giriş yapın.</p>
+            <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">{t('Giriş yapın')}</p>
+            <p className="m-0">{t('Paketleri görmek için lütfen önce giriş yapın.')}</p>
           </div>
         ) : adim === 'odeme' ? odemeAdimi() : (
           <>
-            {yukleniyor && <p className="text-sm text-[var(--mute)] mt-4">Paketler yükleniyor…</p>}
+            {yukleniyor && <p className="text-sm text-[var(--mute)] mt-4">{t('Paketler yükleniyor…')}</p>}
             {!yukleniyor && packages.length === 0 && (
               <div className="kb-bos mt-4" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
-                Şu anda gösterilecek paket yok.
+                {t('Şu anda gösterilecek paket yok.')}
               </div>
             )}
 
             {bireysel.length > 0 && (
               <div className="mt-4">
-                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">Bireysel</p>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">{t('Bireysel')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {bireysel.map(PackageCard)}
                 </div>
@@ -259,7 +260,7 @@ export default function PackagesModal({ onClose }: Props) {
 
             {kurumsal.length > 0 && (
               <div className="mt-4">
-                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">Kurumsal</p>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mb-2">{t('Kurumsal')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {kurumsal.map(PackageCard)}
                 </div>
@@ -268,7 +269,7 @@ export default function PackagesModal({ onClose }: Props) {
 
             {packages.length > 0 && !IST_APP && (
               <div className="kb-f">
-                <label htmlFor="paket-kupon">Kupon kodu <span className="opt">isteğe bağlı</span></label>
+                <label htmlFor="paket-kupon">{t('Kupon kodu')} <span className="opt">{t('isteğe bağlı')}</span></label>
                 <div className="flex gap-2">
                   <input
                     id="paket-kupon"
@@ -276,7 +277,7 @@ export default function PackagesModal({ onClose }: Props) {
                     style={{ minHeight: 44 }}
                     value={couponCode}
                     onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCoupon(null) }}
-                    placeholder="Kupon kodu"
+                    placeholder={t('Kupon kodu')}
                   />
                   <button
                     type="button"
@@ -284,13 +285,13 @@ export default function PackagesModal({ onClose }: Props) {
                     disabled={checkingCoupon || !couponCode.trim()}
                     className="kb-btn kb-btn-ghost disabled:opacity-50"
                   >
-                    {checkingCoupon ? '…' : 'Uygula'}
+                    {checkingCoupon ? '…' : t('Uygula')}
                   </button>
                 </div>
                 {coupon && (
                   <p className="text-xs font-semibold mt-1.5 mb-0" style={{ color: coupon.gecerli ? 'var(--green)' : 'var(--red2)' }}>
                     {coupon.gecerli
-                      ? `${coupon.indirim_tipi === 'yuzde' ? `%${coupon.indirim_degeri}` : `${coupon.indirim_degeri}₺`} indirim uygulanır`
+                      ? t('{deger} indirim uygulanır', { deger: coupon.indirim_tipi === 'yuzde' ? `%${coupon.indirim_degeri}` : `${coupon.indirim_degeri}₺` })
                       : coupon.mesaj}
                   </p>
                 )}

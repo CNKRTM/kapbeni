@@ -11,17 +11,19 @@ import App from './App'
 import CerezBanner from './components/CerezBanner'
 // Android-App (Capacitor): Adressen auf kapbeni.com, Header, html.kb-app, Tastatur – vor dem ersten Render
 import { appBaslat } from './lib/app'
+// Mehrsprachigkeit: Sprache wählen und Sprachdateien laden, bevor gerendert wird (lib/dil.ts)
+import { dilYukle } from './lib/dil'
 
 appBaslat()
 
 // Scrollposition stellt App.tsx je History-Station selbst wieder her.
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
 
-startNachOverlayBereinigung(() => createRoot(document.getElementById('root')!).render(
+dilYukle().catch(() => {}).finally(() => startNachOverlayBereinigung(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <App />
       <CerezBanner />
     </AuthProvider>
   </StrictMode>,
-))
+)))

@@ -1,3 +1,5 @@
+import { t, yerel } from '../lib/dil'
+
 const BASE = '/api'
 
 type RequestOptions = {
@@ -40,7 +42,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     // deshalb kam beim Nutzer IMMER der nichtssagende Text "Hata oluştu" an,
     // auch wenn der Server genau geschrieben hatte, was fehlt.
     const e = err as { hata?: string; message?: string; error?: string }
-    throw new Error(e.hata || e.message || e.error || 'Hata oluştu')
+    throw new Error(e.hata || e.message || e.error || t('Hata oluştu'))
   }
   if (res.status === 204) return undefined as T
   return res.json()
@@ -93,7 +95,15 @@ export const mesajlarApi = {
   // "/mesaj" — jede Nachricht von der Website lief in 404, E2E-Test v1.33.1)
   sendMessage: (id: string, text: string) =>
     ve.post(`/mesajlar/konusma/${id}/mesaj`, { metin: text }),
+  // Sammelliste 3, Punkt 2: Kargo-Nummer teilen (nur Verkäufer) und Firmenliste (lib/kargo.js der API)
+  kargoFirmalari: () => ve.get<KargoFirma[]>('/mesajlar/kargo-firmalari'),
+  kargoPaylas: (id: string, firma: string, takip_no: string) =>
+    ve.post(`/mesajlar/konusma/${id}/kargo`, { firma, takip_no }),
 }
+/** Kargo-Firma: `takip` = offizielle Takip-Seite; `derin` = Muster mit {no}, falls die Seite die Nummer in der Adresse annimmt. */
+export interface KargoFirma { kod: string; ad: string; takip: string; derin?: string | null }
+export const kargoLink = (f: KargoFirma | undefined, no: string) =>
+  !f ? '' : f.derin ? f.derin.split('{no}').join(encodeURIComponent(no)) : f.takip
 
 // ---- Engelle + Şikayet aus dem Chat (Stufe G3) ----
 export const engelApi = {
@@ -230,7 +240,7 @@ export const odemeApi = {
       body: JSON.stringify(data),
     })
     const d = await r.json().catch(() => ({}))
-    if (!r.ok) { const e: any = new Error(d.hata || 'Ödeme başlatılamadı.'); e.daten = d; throw e }
+    if (!r.ok) { const e: any = new Error(d.hata || t('Ödeme başlatılamadı.')); e.daten = d; throw e }
     return d
   },
   siparis: (no: string) => ve.get<any>(`/odeme/siparis/${encodeURIComponent(no)}`),
@@ -305,7 +315,7 @@ export interface Listing {
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
 export function fiyatTuru(pazarlik?: boolean): string {
-  return pazarlik === undefined ? '' : pazarlik ? 'Pazarlık payı var' : 'Sabit fiyat'
+  return pazarlik === undefined ? '' : pazarlik ? t('Pazarlık payı var') : t('Sabit fiyat')
 }
 
 /** Anlagezeit aus der API (ISO-Text oder Millisekunden aus Meilisearch) → ISO-Text. */
@@ -321,11 +331,11 @@ export function zamanOnce(iso?: string): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   const gun = Math.floor((Date.now() - d.getTime()) / 86400000)
-  if (gun <= 0) return 'Bugün'
-  if (gun === 1) return 'Dün'
-  if (gun < 7) return `${gun} gün önce`
-  if (gun < 30) return `${Math.floor(gun / 7)} hafta önce`
-  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (gun <= 0) return t('Bugün')
+  if (gun === 1) return t('Dün')
+  if (gun < 7) return t('{gun} gün önce', { gun })
+  if (gun < 30) return t('{n} hafta önce', { n: Math.floor(gun / 7) })
+  return d.toLocaleDateString(yerel(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /**
@@ -363,12 +373,12 @@ export function fiyatBirimiEk(oz?: Record<string, string> | null): string {
   if (!oz) return ''
   const b = String(oz.fiyat_birimi || '').trim()
   const M: Record<string, string> = { 'Günlük': '/gün', 'Haftalık': '/hafta', 'Aylık': '/ay' }
-  if (b) return M[b] || '/ ' + b.toLocaleLowerCase('tr-TR')
+  if (b) return (M[b] ? t(M[b]) : '') || '/ ' + b.toLocaleLowerCase('tr-TR')
   const s = String(oz.satis_birimi || '').trim()
   if (s) return '/ ' + s.toLocaleLowerCase('tr-TR')
   // Emlak (Stufe A): Kiralık = Monatsmiete, Günlük Kiralık = Tagespreis — wie die Beschriftung in İlan ver
-  const t = String(oz.ilan_tipi || '').trim()
-  return t === 'Kiralık' ? '/ay' : t === 'Günlük Kiralık' ? '/gün' : ''
+  const tip = String(oz.ilan_tipi || '').trim()
+  return tip === 'Kiralık' ? t('/ay') : tip === 'Günlük Kiralık' ? t('/gün') : ''
 }
 
 export const ilanZuListing = (d: any): Listing => {
@@ -383,7 +393,7 @@ export const ilanZuListing = (d: any): Listing => {
   date: zamanOnce(createdAt),
   image: d.ana_foto || d.foto_url || (d.fotograflar && d.fotograflar[0]?.url) || '',
   description: d.aciklama || '',
-  sellerName: [d.ad, d.soyad].filter(Boolean).join(' ') || 'Satıcı',
+  sellerName: [d.ad, d.soyad].filter(Boolean).join(' ') || t('Satıcı'),
   sellerPhone: d.satici_telefon || '', // Sammelliste 2: nur wenn der Verkäufer es freigibt
   isFavorite: false,
   condition: DURUM_ETIKET[d.durum] || '',

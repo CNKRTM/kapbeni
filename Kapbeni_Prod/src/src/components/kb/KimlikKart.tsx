@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext'
 import { tcknGecerli, TCKN_HATA } from '../../lib/dogrula'
 import { tcDurumu, tcKayitliMi, TC_METIN, TC_BEKLIYOR_ACIKLAMA } from '../../lib/tcDurum'
 import KimlikMobil from './KimlikMobil'
+import { t } from '../../lib/dil'
 
 interface Props {
   /** optional: GSM-Bestätigung anbieten (nie Pflicht) */
@@ -43,52 +44,52 @@ export default function KimlikKart({ onGsm, kompakt = false }: Props) {
   const kaydet = async () => {
     setHata(null)
     const temiz = tc.replace(/\D/g, '')
-    if (!tcknGecerli(temiz)) { setHata(TCKN_HATA); return }
-    if (!yil) { setHata('Doğum yılınızı seçin.'); return }
+    if (!tcknGecerli(temiz)) { setHata(t(TCKN_HATA)); return }
+    if (!yil) { setHata(t('Doğum yılınızı seçin.')); return }
     setLaeuft(true)
     try {
       await ve.put('/auth/tc', { tc_no: temiz, dogum_yili: yil })
       setTc(''); setAcik(false); setOk(true)
       await refreshUser().catch(() => {})
     } catch (e: any) {
-      setHata(e?.message || 'Kaydedilemedi. Lütfen tekrar deneyin.')
+      setHata(e?.message || t('Kaydedilemedi. Lütfen tekrar deneyin.'))
     } finally { setLaeuft(false) }
   }
 
   return (
     <div className="kb-hs-kart" data-testid="kimlik-kart">
-      {!kompakt && <h2><i className="ti ti-id" style={{ color: 'var(--red)' }} /> Kimlik (T.C.)</h2>}
+      {!kompakt && <h2><i className="ti ti-id" style={{ color: 'var(--red)' }} /> {t('Kimlik (T.C.)')}</h2>}
       <div className="kb-hs-row">
         <span className="ic"><i className="ti ti-id-badge-2" /></span>
         <div className="tx">
-          <b>{kurumsal ? 'Yetkili T.C. kimlik no' : 'T.C. kimlik no'}</b>
-          <small>{kayitli ? `${maske || '***********'} · ${durum === 'dogrulandi' ? 'doğrulandı' : 'doğrulama bekliyor'}` : TC_METIN[durum]}</small>
+          <b>{kurumsal ? t('Yetkili T.C. kimlik no') : t('T.C. kimlik no')}</b>
+          <small>{kayitli ? `${maske || '***********'} · ${durum === 'dogrulandi' ? t('doğrulandı') : t('doğrulama bekliyor')}` : t(TC_METIN[durum])}</small>
         </div>
         {kayitli
           ? (durum === 'dogrulandi'
-            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Doğrulandı</span>
-            : <span className="kb-hs-tag" title={TC_BEKLIYOR_ACIKLAMA}><i className="ti ti-clock" /> Doğrulama bekliyor</span>)
-          : !acik && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setAcik(true); setOk(false) }}>Ekle</button>}
+            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> {t('Doğrulandı')}</span>
+            : <span className="kb-hs-tag" title={t(TC_BEKLIYOR_ACIKLAMA)}><i className="ti ti-clock" /> {t('Doğrulama bekliyor')}</span>)
+          : !acik && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => { setAcik(true); setOk(false) }}>{t('Ekle')}</button>}
       </div>
 
-      {ok && kayitli && <p className="kb-hs-not" style={{ marginTop: 8 }}>T.C. kimlik numaranız kaydedildi. Durum: doğrulama bekliyor.</p>}
-      {durum === 'bekliyor' && <p className="kb-hs-not" style={{ marginTop: 8 }}>{TC_BEKLIYOR_ACIKLAMA} İlan vermeye devam edebilirsiniz.</p>}
+      {ok && kayitli && <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('T.C. kimlik numaranız kaydedildi. Durum: doğrulama bekliyor.')}</p>}
+      {durum === 'bekliyor' && <p className="kb-hs-not" style={{ marginTop: 8 }}>{t(TC_BEKLIYOR_ACIKLAMA)} {t('İlan vermeye devam edebilirsiniz.')}</p>}
 
       {!kayitli && acik && (
         <div style={{ marginTop: 4 }}>
           <div className="kb-row2">
             <div className="kb-f">
-              <label htmlFor="kk_tc">T.C. kimlik no</label>
+              <label htmlFor="kk_tc">{t('T.C. kimlik no')}</label>
               <div className="kb-in">
                 <input id="kk_tc" inputMode="numeric" autoComplete="off" maxLength={11} value={tc}
-                  onChange={(e) => setTc(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 haneli" />
+                  onChange={(e) => setTc(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder={t('11 haneli')} />
               </div>
             </div>
             <div className="kb-f">
-              <label htmlFor="kk_yil">Doğum yılı</label>
+              <label htmlFor="kk_yil">{t('Doğum yılı')}</label>
               <div className="kb-in">
                 <select id="kk_yil" value={yil} onChange={(e) => setYil(e.target.value)}>
-                  <option value="">Seçin</option>
+                  <option value="">{t('Seçin')}</option>
                   {YILLAR.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
@@ -96,15 +97,14 @@ export default function KimlikKart({ onGsm, kompakt = false }: Props) {
           </div>
           {hata && <div className="kb-hs-hata" role="alert">{hata}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { setAcik(false); setHata(null) }} disabled={laeuft}>Vazgeç</button>
-            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={kaydet} disabled={laeuft}>{laeuft ? 'Kaydediliyor…' : 'Kaydet'}</button>
+            <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { setAcik(false); setHata(null) }} disabled={laeuft}>{t('Vazgeç')}</button>
+            <button className="kb-btn kb-btn-red kb-btn-sm" onClick={kaydet} disabled={laeuft}>{laeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>
           </div>
         </div>
       )}
 
       <p className="kb-hs-not" style={{ marginTop: 10 }}>
-        Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan veren kişinin T.C. kimlik
-        numarasıdır{kurumsal ? ' (kurumsal hesaplarda yetkili kişinin)' : ''}. Numara açık olarak saklanmaz ve kimseye gösterilmez.
+        {t('Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan veren kişinin T.C. kimlik numarasıdır{ek}. Numara açık olarak saklanmaz ve kimseye gösterilmez.', { ek: kurumsal ? ' ' + t('(kurumsal hesaplarda yetkili kişinin)') : '' })}
       </p>
 
       {/* Sitzung 17: Kimlik-Kontrolle mit der Android-App (Code-Kopplung, Ergebnis) */}
@@ -114,12 +114,12 @@ export default function KimlikKart({ onGsm, kompakt = false }: Props) {
         <div className="kb-hs-row" style={{ marginTop: 6 }}>
           <span className="ic"><i className="ti ti-device-mobile" /></span>
           <div className="tx">
-            <b>Telefon onayı <span style={{ color: 'var(--mute)', fontWeight: 600, fontSize: 12 }}>(isteğe bağlı)</span></b>
-            <small>{gsmOnay ? 'Telefon numaranız onaylı' : 'SMS ile onaylayabilirsiniz, zorunlu değildir'}</small>
+            <b>{t('Telefon onayı')} <span style={{ color: 'var(--mute)', fontWeight: 600, fontSize: 12 }}>{t('(isteğe bağlı)')}</span></b>
+            <small>{gsmOnay ? t('Telefon numaranız onaylı') : t('SMS ile onaylayabilirsiniz, zorunlu değildir')}</small>
           </div>
           {gsmOnay
-            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> Onaylı</span>
-            : <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onGsm}>Onayla</button>}
+            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> {t('Onaylı')}</span>
+            : <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onGsm}>{t('Onayla')}</button>}
         </div>
       )}
     </div>

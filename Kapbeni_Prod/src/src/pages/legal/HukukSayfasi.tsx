@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { HUKUK_METINLERI, metniYukle } from './hukukMetinleri'
+import { t, aktifDil } from '../../lib/dil'
 
 const abschnittAusHash = (): string | null => {
   const q = window.location.hash.split('?')[1]
@@ -63,21 +64,25 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
     <div className="kb-wrap kb-legal" style={{ maxWidth: 920 }}>
       {onBack && (
         <nav className="kb-crumb" style={{ marginBottom: 12 }}>
-          <button onClick={onBack}><ArrowLeft className="h-4 w-4" /> Geri dön</button>
+          <button onClick={onBack}><ArrowLeft className="h-4 w-4" /> {t('Geri dön')}</button>
         </nav>
       )}
       {/* D2: Die neuen Texte tragen den Hinweis selbst (kb-hukuk-not); für die übrigen hier, bis Burak freigibt */}
       {html && !html.includes('kb-hukuk-not') && (
-        <div className="kb-hukuk-not" role="note"><strong>Taslak – avukat kontrolünden geçmelidir.</strong> Bu metin henüz bir avukat tarafından incelenmemiştir.</div>
+        <div className="kb-hukuk-not" role="note"><strong>{t('Taslak – avukat kontrolünden geçmelidir.')}</strong> {t('Bu metin henüz bir avukat tarafından incelenmemiştir.')}</div>
+      )}
+      {/* Rechtstexte bleiben Türkisch: Hinweis für alle anderen Sprachen */}
+      {aktifDil() !== 'tr' && (
+        <div className="kb-hukuk-not" role="note">{t('Bu metin yalnızca Türkçe olarak yayımlanmaktadır.')}</div>
       )}
       <div className="kb-legal-kart">
         {hata && (
           <div className="text-sm text-gray-600">
-            Metin yüklenemedi. Lütfen sayfayı yenileyin.
+            {t('Metin yüklenemedi. Lütfen sayfayı yenileyin.')}
           </div>
         )}
         {!hata && !html && (
-          <div className="space-y-3 animate-pulse" aria-label="Yükleniyor">
+          <div className="space-y-3 animate-pulse" aria-label={t('Yükleniyor')}>
             <div className="h-7 w-2/3 bg-gray-100 rounded-xl" />
             <div className="h-4 w-1/3 bg-gray-100 rounded-xl" />
             <div className="h-4 w-full bg-gray-100 rounded-xl" />

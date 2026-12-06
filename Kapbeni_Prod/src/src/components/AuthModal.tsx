@@ -14,6 +14,7 @@ import { telefonNormalize, vergiNoGecerli, vknGecerli, tcknGecerli, TELEFON_HATA
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t } from '../lib/dil'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
 // nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
@@ -119,17 +120,17 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
   if (!isOpen) return null
 
-  const switchTab = (t: Tab) => { setTab(t); setError(''); setNotice(''); setTsToken(null); setBad([]); setFh({}) }
+  const switchTab = (x: Tab) => { setTab(x); setError(''); setNotice(''); setTsToken(null); setBad([]); setFh({}) }
 
   const handleSifreUnuttum = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(''); setNotice('')
-    if (!pruefe([['s_mail', EPOSTA_OK(sifreMail), 'Geçerli bir e-posta adresi gir.']])) return
+    if (!pruefe([['s_mail', EPOSTA_OK(sifreMail), t('Geçerli bir e-posta adresi gir.')]])) return
     setLoading(true)
     try {
       const d = await ve.post<{ mesaj: string }>('/auth/sifre-unuttum', { email: sifreMail.trim(), turnstile: tsToken })
-      setNotice(d?.mesaj || 'Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi.')
-    } catch (err: any) { setError(err.message || 'İstek gönderilemedi.'); tsYenile() }
+      setNotice(d?.mesaj || t('Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi.'))
+    } catch (err: any) { setError(err.message || t('İstek gönderilemedi.')); tsYenile() }
     finally { setLoading(false) }
   }
 
@@ -137,15 +138,15 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     e.preventDefault()
     setError('')
     if (!pruefe([
-      ['y_sifre', yeniSifre.length >= 8, 'Şifre en az 8 karakter olmalı.'],
-      ['y_sifre2', yeniSifre === yeniSifre2, 'Şifreler aynı değil.'],
+      ['y_sifre', yeniSifre.length >= 8, t('Şifre en az 8 karakter olmalı.')],
+      ['y_sifre2', yeniSifre === yeniSifre2, t('Şifreler aynı değil.')],
     ])) return
     setLoading(true)
     try {
       const d = await ve.post<{ mesaj: string }>('/auth/sifre-yenile', { t: sifirlamaToken, password: yeniSifre })
-      setYeniBitti(true); setNotice(d?.mesaj || 'Şifren yenilendi.')
+      setYeniBitti(true); setNotice(d?.mesaj || t('Şifren yenilendi.'))
       setYeniSifre(''); setYeniSifre2('')
-    } catch (err: any) { setError(err.message || 'Şifre yenilenemedi.') }
+    } catch (err: any) { setError(err.message || t('Şifre yenilenemedi.')) }
     finally { setLoading(false) }
   }
 
@@ -162,8 +163,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     e.preventDefault()
     setError('')
     if (!pruefe([
-      ['l_mail', EPOSTA_OK(loginEmail), 'Geçerli bir e-posta adresi gir.'],
-      ['l_sifre', !!loginPassword, 'Şifreni gir.'],
+      ['l_mail', EPOSTA_OK(loginEmail), t('Geçerli bir e-posta adresi gir.')],
+      ['l_sifre', !!loginPassword, t('Şifreni gir.')],
     ])) return
     setLoading(true)
     try {
@@ -172,19 +173,19 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       if (bilgi) { setNotice(bilgi); setTimeout(onClose, 4000); return }
       onClose()
     } catch (err: any) {
-      setError(err.message || 'Giriş yapılamadı. Bilgilerini kontrol et.')
+      setError(err.message || t('Giriş yapılamadı. Bilgilerini kontrol et.'))
       tsYenile()
     } finally { setLoading(false) }
   }
 
   // Gemeinsame Prüfungen für beide Kayıt-Arten
   const ortakKontrol = (): [string, boolean, string][] => [
-    ['tc', tcknGecerli(tc), TCKN_HATA],
-    ['yil', !!yil, 'Doğum yılını seç.'],
-    ['mail', EPOSTA_OK(email), 'Geçerli bir e-posta adresi gir.'],
-    ['tel', !phone.trim() || !!telefonNormalize(phone), TELEFON_HATA],
-    ['sifre', password.length >= 8, 'Şifre en az 8 karakter olmalı.'],
-    ['sozlesme', sozlesme, 'Devam etmek için sözleşmeleri onayla.'],
+    ['tc', tcknGecerli(tc), t(TCKN_HATA)],
+    ['yil', !!yil, t('Doğum yılını seç.')],
+    ['mail', EPOSTA_OK(email), t('Geçerli bir e-posta adresi gir.')],
+    ['tel', !phone.trim() || !!telefonNormalize(phone), t(TELEFON_HATA)],
+    ['sifre', password.length >= 8, t('Şifre en az 8 karakter olmalı.')],
+    ['sozlesme', sozlesme, t('Devam etmek için sözleşmeleri onayla.')],
   ]
 
   const nachKayit = (d: { token: string; user: any } | null) => {
@@ -197,8 +198,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     e.preventDefault()
     setError('')
     if (!pruefe([
-      ['ad', !!ad.trim(), 'Adını gir.'],
-      ['soyad', !!soyad.trim(), 'Soyadını gir.'],
+      ['ad', !!ad.trim(), t('Adını gir.')],
+      ['soyad', !!soyad.trim(), t('Soyadını gir.')],
       ...ortakKontrol(),
     ])) return
     setLoading(true)
@@ -209,7 +210,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       })
       nachKayit(d)
     } catch (err: any) {
-      setError(err.message || 'Kayıt olunamadı. Lütfen tekrar dene.')
+      setError(err.message || t('Kayıt olunamadı. Lütfen tekrar dene.'))
       tsYenile()
     } finally { setLoading(false) }
   }
@@ -218,11 +219,11 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const vknHata = (v: string): string | null => {
     const d = v.replace(/\D/g, '')
     if (isletmeTuru === 'sirket') {
-      if (d.length !== 10) return `Vergi kimlik no 10 haneli olmalıdır (${d.length}/10).`
-      return vknGecerli(d) ? null : 'Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.'
+      if (d.length !== 10) return t('Vergi kimlik no 10 haneli olmalıdır ({n}/10).', { n: d.length })
+      return vknGecerli(d) ? null : t('Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.')
     }
-    if (d.length !== 10 && d.length !== 11) return VKN_HATA
-    return vergiNoGecerli(d) ? null : (d.length === 10 ? 'Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.' : TCKN_HATA)
+    if (d.length !== 10 && d.length !== 11) return t(VKN_HATA)
+    return vergiNoGecerli(d) ? null : (d.length === 10 ? t('Vergi kimlik no geçersiz: kontrol hanesi tutmuyor.') : t(TCKN_HATA))
   }
   /** Beim Verlassen eines Feldes prüfen (nur wenn schon etwas eingetragen ist). */
   const blurPruefe = (k: string, wert: string, hata: string | null) => {
@@ -239,10 +240,10 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       ['vkn', !vknHata(vkn), vknHata(vkn) || ''],
       ['vd', !vergiDairesiHata(vergiDairesi), vergiDairesiHata(vergiDairesi) || ''],
       ['adres', !adresHata(adres), adresHata(adres) || ''],
-      ['istel', !!isletmeTelefonNormalize(isTel), ISLETME_TEL_HATA],
-      ['mersis', !mersis || mersis.length === 16, 'MERSİS No 16 haneli olmalıdır.'],
-      ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), 'KEP adresi „.kep.tr“ ile bitmelidir.'],
-      ['yetkili', yetkili.trim().split(/\s+/).length >= 2, 'Yetkili kişinin adını ve soyadını gir.'],
+      ['istel', !!isletmeTelefonNormalize(isTel), t(ISLETME_TEL_HATA)],
+      ['mersis', !mersis || mersis.length === 16, t('MERSİS No 16 haneli olmalıdır.')],
+      ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), t('KEP adresi „.kep.tr“ ile bitmelidir.')],
+      ['yetkili', yetkili.trim().split(/\s+/).length >= 2, t('Yetkili kişinin adını ve soyadını gir.')],
       ...ortakKontrol(),
     ])) return
     setLoading(true)
@@ -256,7 +257,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       })
       nachKayit(d)
     } catch (err: any) {
-      setError(err.message || 'Kurumsal kayıt olunamadı. Lütfen tekrar dene.')
+      setError(err.message || t('Kurumsal kayıt olunamadı. Lütfen tekrar dene.'))
       tsYenile()
     } finally { setLoading(false) }
   }
@@ -273,7 +274,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       if (d.bilgi) { setNotice(d.bilgi); setTimeout(onClose, 4000); return }
       onClose()
     } catch (err: any) {
-      if (!iptalMi(err)) setError(`${saglayici === 'google' ? 'Google' : 'Apple'} ile giriş yapılamadı. Lütfen tekrar dene.`)
+      if (!iptalMi(err)) setError(t('{saglayici} ile giriş yapılamadı. Lütfen tekrar dene.', { saglayici: saglayici === 'google' ? 'Google' : 'Apple' }))
     } finally { setLoading(false) }
   }
   const handleGoogle = () => {
@@ -290,7 +291,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   // ── Bausteine (als Funktionen, nicht als Komponenten — sonst verlöre jedes Feld beim Tippen den Fokus) ──
   const feld = (k: string, label: string, pflicht: boolean, inhalt: React.ReactNode, hinweis?: string) => (
     <div className={`kb-f${bad.includes(k) ? ' bad' : ''}`}>
-      <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <span className="opt">isteğe bağlı</span>}</label>
+      <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <span className="opt">{t('isteğe bağlı')}</span>}</label>
       {inhalt}
       {bad.includes(k) && fh[k] ? <div className="kb-f-err" role="alert">{fh[k]}</div> : hinweis && <div className="kb-f-hint">{hinweis}</div>}
     </div>
@@ -309,7 +310,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       <span className="kb-in-pre" aria-hidden="true">+90</span>
       <input id="au_istel" type="tel" inputMode="numeric" autoComplete="tel-national" value={isTel} placeholder="212 123 45 67" maxLength={13}
         aria-invalid={bad.includes('istel') || undefined}
-        onBlur={(e) => blurPruefe('istel', e.target.value, isletmeTelefonNormalize(e.target.value) ? null : ISLETME_TEL_HATA)}
+        onBlur={(e) => blurPruefe('istel', e.target.value, isletmeTelefonNormalize(e.target.value) ? null : t(ISLETME_TEL_HATA))}
         onChange={(e) => { setIsTel(isletmeTelefonMaske(e.target.value)); if (bad.includes('istel')) setBad(bad.filter((x) => x !== 'istel')) }} />
     </div>
   )
@@ -318,14 +319,14 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       <div className="kb-in">
         <input id={`au_${k}`} type={showPass ? 'text' : 'password'} value={wert} autoComplete={ac}
           onChange={(e) => { setze(e.target.value); if (bad.includes(k)) setBad(bad.filter((x) => x !== k)) }} />
-        <button type="button" className="eye" onClick={() => setShowPass(!showPass)} aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'}>
-          {showPass ? 'Gizle' : 'Göster'}
+        <button type="button" className="eye" onClick={() => setShowPass(!showPass)} aria-label={showPass ? t('Şifreyi gizle') : t('Şifreyi göster')}>
+          {showPass ? t('Gizle') : t('Göster')}
         </button>
       </div>
       {staerke && (
         <>
           <div className="kb-pw" aria-hidden="true">{[0, 1, 2, 3].map((n) => <i key={n} className={n < sifreGuc(wert) ? `on g${sifreGuc(wert)}` : ''} />)}</div>
-          <div className="kb-f-hint">En az 8 karakter; bir rakam ve bir büyük harf önerilir.</div>
+          <div className="kb-f-hint">{t('En az 8 karakter; bir rakam ve bir büyük harf önerilir.')}</div>
         </>
       )}
     </>
@@ -340,11 +341,11 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     <>
       {/* Erklärkasten zur T.C. am 04.12.2026 entfernt (Burak: wirkt unseriös); Feld bleibt */}
       <div className="kb-row2">
-        {feld('tc', 'T.C. kimlik no', true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: '11 haneli numara', nurZiffern: true }))}
-        {feld('yil', 'Doğum yılı', true, (
+        {feld('tc', t('T.C. kimlik no'), true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: t('11 haneli numara'), nurZiffern: true }))}
+        {feld('yil', t('Doğum yılı'), true, (
           <div className="kb-in">
             <select id="au_yil" value={yil} onChange={(e) => { setYil(e.target.value); setBad(bad.filter((x) => x !== 'yil')) }}>
-              <option value="">Seç</option>
+              <option value="">{t('Seç')}</option>
               {YILLAR.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
@@ -358,14 +359,14 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
         <input type="checkbox" checked={sozlesme} onChange={(e) => { setSozlesme(e.target.checked); setBad(bad.filter((x) => x !== 'sozlesme')) }} />
         {/* Rechtstexte im neuen Tab: das Fenster bleibt samt Eingaben stehen (Backlog K) */}
         <span>
-          {kurumsal && <><a href="/#/kurumsal-uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Kurumsal Üyelik Sözleşmesi</a>, </>}
-          <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
-          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı okudum, kabul ediyorum.
-          Kişisel verilerim <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.<span className="req">*</span>
+          {kurumsal && <><a href="/#/kurumsal-uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">{t('Kurumsal Üyelik Sözleşmesi')}</a>, </>}
+          <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">{t('Üyelik Sözleşmesi')}</a> {t('ve')}{' '}
+          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">{t('Kullanım Koşulları')}</a>{t('’nı okudum, kabul ediyorum.')}
+          {' '}{t('Kişisel verilerim')} <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">{t('KVKK Aydınlatma Metni')}</a> {t('kapsamında işlenir.')}<span className="req">*</span>
         </span>
       </label>
       {/* Açık rıza ist freiwillig und deshalb nur verlinkt, nicht „mit angenommen“ */}
-      <p className="kb-au-not">İsteğe bağlı izinler: <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer">Açık Rıza Metni</a>.</p>
+      <p className="kb-au-not">{t('İsteğe bağlı izinler:')} <a href="/#/acik-riza" target="_blank" rel="noopener noreferrer">{t('Açık Rıza Metni')}</a>.</p>
     </>
   )
   // Google-Knopf nach den Branding-Richtlinien (weiß, grauer Rand, Logo links, Text „Google ile …“).
@@ -373,31 +374,31 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   // oben=true (App, Burak 04.12.2026): Google/Apple zuerst, darunter „veya e-posta ile“
   const googleKnopf = (text: string, hinweis = false, oben = false) => (
     <>
-      {!oben && <div className="kb-or">veya</div>}
-      <button type="button" className="kb-soc kb-soc-g" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : 'Yakında'}>
-        <GoogleIcon /> <span>Google ile {text}</span>
-        {!googleAktif && <span className="kb-yakinda">Yakında</span>}
+      {!oben && <div className="kb-or">{t('veya')}</div>}
+      <button type="button" className="kb-soc kb-soc-g" onClick={handleGoogle} disabled={!googleAktif} title={googleAktif ? undefined : t('Yakında')}>
+        <GoogleIcon /> <span>{t('Google ile {text}', { text: t(text) })}</span>
+        {!googleAktif && <span className="kb-yakinda">{t('Yakında')}</span>}
       </button>
       {/* Apple nach HIG: schwarz, weißes Logo, gleiche Höhe/Breite/Form wie der Google-Knopf */}
-      <button type="button" className="kb-soc kb-soc-a" onClick={handleApple} disabled={!appleAktif} title={appleAktif ? undefined : 'Yakında'}>
-        <AppleIcon /> <span>Apple ile {text}</span>
-        {!appleAktif && <span className="kb-yakinda">Yakında</span>}
+      <button type="button" className="kb-soc kb-soc-a" onClick={handleApple} disabled={!appleAktif} title={appleAktif ? undefined : t('Yakında')}>
+        <AppleIcon /> <span>{t('Apple ile {text}', { text: t(text) })}</span>
+        {!appleAktif && <span className="kb-yakinda">{t('Yakında')}</span>}
       </button>
       {hinweis && (googleAktif || appleAktif) && (
         <p className="kb-au-not">
-          {googleAktif && appleAktif ? 'Google veya Apple' : googleAktif ? 'Google' : 'Apple'} ile devam ederek <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">Üyelik Sözleşmesi</a> ve{' '}
-          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>’nı kabul etmiş olursun; kişisel verilerin{' '}
-          <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a> kapsamında işlenir.
+          {t('{saglayici} ile devam ederek', { saglayici: googleAktif && appleAktif ? t('Google veya Apple') : googleAktif ? 'Google' : 'Apple' })} <a href="/#/uyelik-sozlesmesi" target="_blank" rel="noopener noreferrer">{t('Üyelik Sözleşmesi')}</a> {t('ve')}{' '}
+          <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">{t('Kullanım Koşulları')}</a>{t('’nı kabul etmiş olursun; kişisel verilerin')}{' '}
+          <a href="/#/kvkk" target="_blank" rel="noopener noreferrer">{t('KVKK Aydınlatma Metni')}</a> {t('kapsamında işlenir.')}
         </p>
       )}
-      {oben && <div className="kb-or">veya e-posta ile</div>}
+      {oben && <div className="kb-or">{t('veya e-posta ile')}</div>}
     </>
   )
 
   const istGiris = tab === 'giris'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={istGiris ? 'Giriş yap' : 'Kayıt ol'}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={istGiris ? t('Giriş yap') : t('Kayıt ol')}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div data-testid={istGiris ? 'giris-karte' : 'kayit-karte'}
         className={`kb-au kb-au-split relative z-10 bg-white shadow-2xl w-full ${istGiris ? 'sm:max-w-md' : 'sm:max-w-lg'} sm:rounded-[20px] rounded-t-[20px] overflow-hidden max-h-[92vh] flex flex-col`}>
@@ -407,29 +408,29 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
           <img src="/giris/giris.webp" alt="" loading="lazy" />
           <div>
             <span className="kb-eyebrow" style={{ color: '#fff' }}>Kap Beni</span>
-            <p className="kb-au-foto-t">Beğen, kap,<br />senin olsun.</p>
+            <p className="kb-au-foto-t">{t('Beğen, kap,')}<br />{t('senin olsun.')}</p>
             <ul>
-              <li><i className="ti ti-check" />Satıcıyla doğrudan mesajlaş</li>
-              <li><i className="ti ti-check" />Teklif ver, fiyatta anlaşın</li>
+              <li><i className="ti ti-check" />{t('Satıcıyla doğrudan mesajlaş')}</li>
+              <li><i className="ti ti-check" />{t('Teklif ver, fiyatta anlaşın')}</li>
             </ul>
           </div>
         </aside>
         <div className="kb-au-sag flex flex-col min-h-0 flex-1">
           <div className="kb-au-kopf">
-            <div className="kb-au-tb" role="tablist" aria-label="Giriş veya kayıt">
-              <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}><span>Giriş</span><small>Üye girişi</small></button>
-              <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}><span>Bireysel</span><small>Kayıt</small></button>
-              <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}><span>Kurumsal</span><small>Kayıt</small></button>
+            <div className="kb-au-tb" role="tablist" aria-label={t('Giriş veya kayıt')}>
+              <button type="button" role="tab" aria-selected={tab === 'giris' || tab === 'sifre' || tab === 'yeni'} className={tab === 'giris' || tab === 'sifre' || tab === 'yeni' ? 'on' : ''} onClick={() => switchTab('giris')}><span>{t('Giriş')}</span><small>{t('Üye girişi')}</small></button>
+              <button type="button" role="tab" aria-selected={tab === 'kayit'} className={tab === 'kayit' ? 'on' : ''} onClick={() => switchTab('kayit')}><span>{t('Bireysel')}</span><small>{t('Kayıt')}</small></button>
+              <button type="button" role="tab" aria-selected={tab === 'kurumsal'} className={tab === 'kurumsal' ? 'on' : ''} onClick={() => switchTab('kurumsal')}><span>{t('Kurumsal')}</span><small>{t('Kayıt')}</small></button>
             </div>
-            <button type="button" className="kb-x" onClick={onClose} aria-label="Kapat"><i className="ti ti-x" /></button>
+            <button type="button" className="kb-x" onClick={onClose} aria-label={t('Kapat')}><i className="ti ti-x" /></button>
           </div>
 
           <div ref={bodyRef} className="kb-au-body">
-            {istGiris && <><h2 className="kb-au-t">Tekrar hoş geldin</h2><p className="kb-au-sub">{IST_APP ? 'Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.' : 'E-posta adresin ve şifrenle giriş yap.'}</p></>}
-            {tab === 'kayit' && <><h2 className="kb-au-t">Bireysel hesap</h2><p className="kb-au-sub">Evdeki fazlalığı sat, ikinci el al. Ücretsiz.</p></>}
-            {tab === 'sifre' && <><h2 className="kb-au-t">Şifremi unuttum</h2><p className="kb-au-sub">Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.</p></>}
-            {tab === 'yeni' && <><h2 className="kb-au-t">Yeni şifre belirle</h2><p className="kb-au-sub">Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.</p></>}
-            {tab === 'kurumsal' && <><h2 className="kb-au-t">Kurumsal hesap</h2><p className="kb-au-sub">Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.</p></>}
+            {istGiris && <><h2 className="kb-au-t">{t('Tekrar hoş geldin')}</h2><p className="kb-au-sub">{IST_APP ? t('Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.') : t('E-posta adresin ve şifrenle giriş yap.')}</p></>}
+            {tab === 'kayit' && <><h2 className="kb-au-t">{t('Bireysel hesap')}</h2><p className="kb-au-sub">{t('Evdeki fazlalığı sat, ikinci el al. Ücretsiz.')}</p></>}
+            {tab === 'sifre' && <><h2 className="kb-au-t">{t('Şifremi unuttum')}</h2><p className="kb-au-sub">{t('Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.')}</p></>}
+            {tab === 'yeni' && <><h2 className="kb-au-t">{t('Yeni şifre belirle')}</h2><p className="kb-au-sub">{t('Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.')}</p></>}
+            {tab === 'kurumsal' && <><h2 className="kb-au-t">{t('Kurumsal hesap')}</h2><p className="kb-au-sub">{t('Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.')}</p></>}
 
             {error && <div className="kb-au-hata" role="alert">{error}</div>}
             {notice && <div className="kb-au-bilgi" role="status">{notice}</div>}
@@ -437,40 +438,40 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
             {istGiris && (
               <form onSubmit={handleLogin} noValidate>
                 {IST_APP && googleKnopf('devam et', true, true)}
-                {feld('l_mail', 'E-posta', true, eingabe('l_mail', loginEmail, setLoginEmail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
-                {feld('l_sifre', 'Şifre', true, sifreFeld('l_sifre', loginPassword, setLoginPassword, 'current-password', false))}
+                {feld('l_mail', t('E-posta'), true, eingabe('l_mail', loginEmail, setLoginEmail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
+                {feld('l_sifre', t('Şifre'), true, sifreFeld('l_sifre', loginPassword, setLoginPassword, 'current-password', false))}
                 <div className="kb-au-zeile">
                   {/* E2E 1: Kunden-Reset über /auth/sifre-unuttum (Mail über Entegrasyonlar, sonst nur Protokoll) */}
-                  <button type="button" className="kb-lnk" onClick={() => { setSifreMail(loginEmail); switchTab('sifre') }}>Şifremi unuttum</button>
+                  <button type="button" className="kb-lnk" onClick={() => { setSifreMail(loginEmail); switchTab('sifre') }}>{t('Şifremi unuttum')}</button>
                 </div>
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Giriş yapılıyor…') : t('Giriş yap')}</button>
                 {!IST_APP && googleKnopf('devam et', true)}
-                <p className="kb-au-not">Hesabın yok mu? <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>Bireysel</button> veya <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>Kurumsal</button> kayıt ol.</p>
+                <p className="kb-au-not">{t('Hesabın yok mu?')} <button type="button" className="kb-lnk" onClick={() => switchTab('kayit')}>{t('Bireysel')}</button> {t('veya')} <button type="button" className="kb-lnk" onClick={() => switchTab('kurumsal')}>{t('Kurumsal')}</button> {t('kayıt ol.')}</p>
               </form>
             )}
 
             {tab === 'sifre' && (
               <form onSubmit={handleSifreUnuttum} noValidate>
-                {feld('s_mail', 'E-posta', true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
+                {feld('s_mail', t('E-posta'), true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Gönderiliyor…' : 'Bağlantı gönder'}</button>
-                <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>‹ Girişe dön</button></p>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Gönderiliyor…') : t('Bağlantı gönder')}</button>
+                <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>‹ {t('Girişe dön')}</button></p>
               </form>
             )}
 
             {tab === 'yeni' && (
               yeniBitti || !sifirlamaToken ? (
                 <div>
-                  {!sifirlamaToken && !yeniBitti && <div className="kb-au-hata" role="alert">Bağlantı eksik. Lütfen yeni bağlantı iste.</div>}
-                  <button type="button" className="kb-btn kb-btn-red kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? 'Giriş yap' : 'Yeni bağlantı iste'}</button>
+                  {!sifirlamaToken && !yeniBitti && <div className="kb-au-hata" role="alert">{t('Bağlantı eksik. Lütfen yeni bağlantı iste.')}</div>}
+                  <button type="button" className="kb-btn kb-btn-red kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? t('Giriş yap') : t('Yeni bağlantı iste')}</button>
                 </div>
               ) : (
                 <form onSubmit={handleYeniSifre} noValidate>
-                  {feld('y_sifre', 'Yeni şifre', true, sifreFeld('y_sifre', yeniSifre, setYeniSifre, 'new-password', true))}
-                  {feld('y_sifre2', 'Yeni şifre (tekrar)', true, sifreFeld('y_sifre2', yeniSifre2, setYeniSifre2, 'new-password', false))}
-                  <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Kaydediliyor…' : 'Şifreyi kaydet'}</button>
-                  <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('sifre')}>Bağlantı çalışmıyor mu? Yeni bağlantı iste</button></p>
+                  {feld('y_sifre', t('Yeni şifre'), true, sifreFeld('y_sifre', yeniSifre, setYeniSifre, 'new-password', true))}
+                  {feld('y_sifre2', t('Yeni şifre (tekrar)'), true, sifreFeld('y_sifre2', yeniSifre2, setYeniSifre2, 'new-password', false))}
+                  <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Kaydediliyor…') : t('Şifreyi kaydet')}</button>
+                  <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('sifre')}>{t('Bağlantı çalışmıyor mu? Yeni bağlantı iste')}</button></p>
                 </form>
               )
             )}
@@ -479,60 +480,60 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
               <form onSubmit={handleBireysel} noValidate>
                 {IST_APP && googleKnopf('kayıt ol', true, true)}
                 <div className="kb-row2">
-                  {feld('ad', 'Ad', true, eingabe('ad', ad, setAd, { ac: 'given-name' }))}
-                  {feld('soyad', 'Soyad', true, eingabe('soyad', soyad, setSoyad, { ac: 'family-name' }))}
+                  {feld('ad', t('Ad'), true, eingabe('ad', ad, setAd, { ac: 'given-name' }))}
+                  {feld('soyad', t('Soyad'), true, eingabe('soyad', soyad, setSoyad, { ac: 'family-name' }))}
                 </div>
-                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'ornek@mail.com' }))}
-                {feld('tel', 'Cep telefonu', false, telefonFeld)}
-                {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
+                {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'ornek@mail.com' }))}
+                {feld('tel', t('Cep telefonu'), false, telefonFeld)}
+                {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {tcBlock('satıcının')}
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Hesap oluştur')}</button>
                 {!IST_APP && googleKnopf('kayıt ol', true)}
-                <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
+                <p className="kb-au-not">{t('Zaten hesabın var mı?')} <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>{t('Giriş yap')}</button></p>
               </form>
             )}
 
             {tab === 'kurumsal' && (
               <form onSubmit={handleKurumsal} noValidate>
-                {feld('tur', 'İşletme türü', true, (
+                {feld('tur', t('İşletme türü'), true, (
                   <div className="kb-in">
                     <select id="au_tur" value={isletmeTuru} onChange={(e) => setIsletmeTuru(e.target.value as any)}>
-                      <option value="sirket">Şirket (Ltd., A.Ş. vb.)</option>
-                      <option value="sahis">Şahıs şirketi</option>
-                      <option value="esnaf">Esnaf / sanatkâr</option>
+                      <option value="sirket">{t('Şirket (Ltd., A.Ş. vb.)')}</option>
+                      <option value="sahis">{t('Şahıs şirketi')}</option>
+                      <option value="esnaf">{t('Esnaf / sanatkâr')}</option>
                     </select>
                   </div>
                 ))}
-                {feld('firma', isletmeTuru === 'sirket' ? 'Ticaret unvanı' : 'Ad soyad / unvan', true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', max: 255, ph: isletmeTuru === 'sirket' ? 'ör. Örnek Ticaret Ltd. Şti.' : 'ör. Ahmet Yılmaz – Yılmaz Elektrik', blur: (v) => unvanHata(v, isletmeTuru) }), isletmeTuru === 'sirket' ? 'Vergi levhasındaki unvan; şirket türü (Ltd. Şti., A.Ş. …) dahil.' : undefined)}
+                {feld('firma', isletmeTuru === 'sirket' ? t('Ticaret unvanı') : t('Ad soyad / unvan'), true, eingabe('firma', firmaAdi, setFirmaAdi, { ac: 'organization', max: 255, ph: isletmeTuru === 'sirket' ? t('ör. Örnek Ticaret Ltd. Şti.') : t('ör. Ahmet Yılmaz – Yılmaz Elektrik'), blur: (v) => unvanHata(v, isletmeTuru) }), isletmeTuru === 'sirket' ? t('Vergi levhasındaki unvan; şirket türü (Ltd. Şti., A.Ş. …) dahil.') : undefined)}
                 <div className="kb-row2">
-                  {feld('vkn', isletmeTuru === 'sirket' ? 'Vergi kimlik no' : 'VKN veya T.C. no', true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: isletmeTuru === 'sirket' ? 10 : 11, ph: isletmeTuru === 'sirket' ? '10 hane' : '10 veya 11 hane', nurZiffern: true, blur: vknHata }),
-                    vkn ? (vknHata(vkn) ? `${vkn.length}/${isletmeTuru === 'sirket' ? 10 : '10–11'} hane` : '✓ Kontrol hanesi doğru') : undefined)}
-                  {feld('vd', 'Vergi dairesi', true, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: 'ör. Kadıköy', max: 120, blur: vergiDairesiHata }))}
+                  {feld('vkn', isletmeTuru === 'sirket' ? t('Vergi kimlik no') : t('VKN veya T.C. no'), true, eingabe('vkn', vkn, setVkn, { im: 'numeric', max: isletmeTuru === 'sirket' ? 10 : 11, ph: isletmeTuru === 'sirket' ? t('10 hane') : t('10 veya 11 hane'), nurZiffern: true, blur: vknHata }),
+                    vkn ? (vknHata(vkn) ? t('{n}/{max} hane', { n: vkn.length, max: isletmeTuru === 'sirket' ? 10 : '10–11' }) : t('✓ Kontrol hanesi doğru')) : undefined)}
+                  {feld('vd', t('Vergi dairesi'), true, eingabe('vd', vergiDairesi, setVergiDairesi, { ph: t('ör. Kadıköy'), max: 120, blur: vergiDairesiHata }))}
                 </div>
-                {feld('adres', 'Açık adres', true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: 'Mahalle, cadde/sokak, no, ilçe/il', max: 600, blur: adresHata }), 'Kapı numarası, ilçe ve il dahil.')}
-                {feld('istel', 'İşletme telefonu', true, isTelFeld, 'Sabit hat veya cep: alan koduyla 10 hane (başında 0 olmadan), ya da 444 XX XX.')}
-                {feld('yetkili', 'Yetkili kişi (ad soyad)', true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : 'Yetkili kişinin adını ve soyadını girin.') }))}
+                {feld('adres', t('Açık adres'), true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: t('Mahalle, cadde/sokak, no, ilçe/il'), max: 600, blur: adresHata }), t('Kapı numarası, ilçe ve il dahil.'))}
+                {feld('istel', t('İşletme telefonu'), true, isTelFeld, t('Sabit hat veya cep: alan koduyla 10 hane (başında 0 olmadan), ya da 444 XX XX.'))}
+                {feld('yetkili', t('Yetkili kişi (ad soyad)'), true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : t('Yetkili kişinin adını ve soyadını girin.')) }))}
                 {tcBlock('yetkili kişinin')}
-                {feld('mail', 'E-posta', true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), 'Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).')}
+                {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), t('Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).'))}
                 <details className="kb-au-ek">
-                  <summary>Sicil, oda, MERSİS, KEP <span className="opt">şimdi veya sonra</span></summary>
+                  <summary>{t('Sicil, oda, MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span></summary>
                   <div className="kb-row2">
-                    {feld('sicil', isletmeTuru === 'esnaf' ? 'Esnaf sicil no' : 'Ticaret sicil no', false, eingabe('sicil', sicil, setSicil, { max: 40 }))}
-                    {feld('oda', 'Kayıtlı olduğu oda', false, eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? 'ör. Elektrikçiler Odası' : 'ör. İstanbul Ticaret Odası', max: 160 }))}
+                    {feld('sicil', isletmeTuru === 'esnaf' ? t('Esnaf sicil no') : t('Ticaret sicil no'), false, eingabe('sicil', sicil, setSicil, { max: 40 }))}
+                    {feld('oda', t('Kayıtlı olduğu oda'), false, eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? t('ör. Elektrikçiler Odası') : t('ör. İstanbul Ticaret Odası'), max: 160 }))}
                   </div>
                   <div className="kb-row2">
-                    {feld('mersis', 'MERSİS no', false, eingabe('mersis', mersis, setMersis, { im: 'numeric', max: 16, ph: '16 hane (varsa)', nurZiffern: true }))}
-                    {feld('kep', 'KEP adresi', false, eingabe('kep', kep, setKep, { type: 'email', im: 'email', ph: 'firma@hs01.kep.tr (varsa)', max: 160 }))}
+                    {feld('mersis', t('MERSİS no'), false, eingabe('mersis', mersis, setMersis, { im: 'numeric', max: 16, ph: t('16 hane (varsa)'), nurZiffern: true }))}
+                    {feld('kep', t('KEP adresi'), false, eingabe('kep', kep, setKep, { type: 'email', im: 'email', ph: t('firma@hs01.kep.tr (varsa)'), max: 160 }))}
                   </div>
                 </details>
-                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> Zorunlu ticari bilgilerin tamamı girildiğinde profilinde „Kayıtlı satıcı“ rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.</p>
-                {feld('sifre', 'Şifre', true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
+                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> {t('Zorunlu ticari bilgilerin tamamı girildiğinde profilinde „Kayıtlı satıcı“ rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.')}</p>
+                {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? 'Hesap oluşturuluyor…' : 'Kurumsal hesap oluştur'}</button>
-                <p className="kb-au-not">Zaten hesabın var mı? <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>Giriş yap</button></p>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Kurumsal hesap oluştur')}</button>
+                <p className="kb-au-not">{t('Zaten hesabın var mı?')} <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>{t('Giriş yap')}</button></p>
               </form>
             )}
             <KbMehrHinweis ziel={bodyRef} abh={[tab]} />

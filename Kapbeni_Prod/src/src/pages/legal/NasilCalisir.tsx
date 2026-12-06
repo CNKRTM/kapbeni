@@ -6,6 +6,7 @@
 //  24 saat içinde inceler“, Güvenli-Alışveriş-Hinweis.
 // ════════════════════════════════════════════════════════════════════════════
 import NasilCalisirAkis from '../../components/kb/NasilCalisirAkis'
+import { t } from '../../lib/dil'
 
 interface Props {
   onBack?: () => void
@@ -24,13 +25,13 @@ export default function NasilCalisir({ onBack }: Props) {
   return (
     <div className="kb-wrap kb-legal">
       <nav className="kb-crumb" style={{ marginBottom: 12 }}>
-        <button onClick={goBack}><i className="ti ti-arrow-left" /> Geri dön</button>
+        <button onClick={goBack}><i className="ti ti-arrow-left" /> {t('Geri dön')}</button>
       </nav>
       <div className="kb-hs-h">
         <div>
-          <span className="kb-eyebrow">Nasıl çalışır?</span>
-          <h1>4 adımda Kap Beni</h1>
-          <p>Kap Beni alıcı ve satıcıyı buluşturan bir ilan platformudur.</p>
+          <span className="kb-eyebrow">{t('Nasıl çalışır?')}</span>
+          <h1>{t('4 adımda Kap Beni')}</h1>
+          <p>{t('Kap Beni alıcı ve satıcıyı buluşturan bir ilan platformudur.')}</p>
         </div>
       </div>
 
@@ -42,18 +43,17 @@ export default function NasilCalisir({ onBack }: Props) {
         {ADIMLAR.map(([no, h, p]) => (
           <div key={no}>
             <span className="no">{no}</span>
-            <h3>{h}</h3>
-            <p>{p}</p>
+            <h3>{t(h)}</h3>
+            <p>{t(p)}</p>
           </div>
         ))}
       </div>
 
       <div className="kb-hs-kart" style={{ marginTop: 16 }}>
-        <h2><i className="ti ti-bulb" style={{ color: 'var(--red)' }} /> Alışverişte dikkat</h2>
+        <h2><i className="ti ti-bulb" style={{ color: 'var(--red)' }} /> {t('Alışverişte dikkat')}</h2>
         <p style={{ fontSize: 14, color: 'var(--ink2)', margin: 0, lineHeight: 1.55 }}>
-          Ürünü görmeden kapora veya ön ödeme göndermeyin, mesajlaşmayı mümkünse Kap Beni üzerinde tutun ve şüpheli bir
-          ilanı ya da kullanıcıyı ilan sayfasındaki „Şikayet et“ ile bildirin.{' '}
-          <a href="/#/alisveris-ipuclari" style={{ color: 'var(--red)', fontWeight: 700 }}>Alışveriş ipuçları →</a>
+          {t('Ürünü görmeden kapora veya ön ödeme göndermeyin, mesajlaşmayı mümkünse Kap Beni üzerinde tutun ve şüpheli bir ilanı ya da kullanıcıyı ilan sayfasındaki „Şikayet et“ ile bildirin.')}{' '}
+          <a href="/#/alisveris-ipuclari" style={{ color: 'var(--red)', fontWeight: 700 }}>{t('Alışveriş ipuçları →')}</a>
         </p>
       </div>
     </div>

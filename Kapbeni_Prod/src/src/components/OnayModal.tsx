@@ -11,6 +11,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef } from 'react'
 import { useGeriKapat } from '../lib/geriTusu'
+import { t } from '../lib/dil'
 
 interface Props {
   offen: boolean
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export default function OnayModal({
-  offen, titel, text, bestaetigen, abbrechen = 'Vazgeç',
+  offen, titel, text, bestaetigen, abbrechen = t('Vazgeç'),
   gefaehrlich = false, icon, laeuft = false, onBestaetigen, onAbbrechen, children,
 }: Props) {
   const bestaetigenRef = useRef<HTMLButtonElement>(null)
@@ -85,7 +86,7 @@ export default function OnayModal({
             className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
             style={gefaehrlich ? { background: 'var(--red2)' } : undefined}
           >
-            {laeuft ? (gefaehrlich ? 'Siliniyor…' : 'İşleniyor…') : bestaetigen}
+            {laeuft ? (gefaehrlich ? t('Siliniyor…') : t('İşleniyor…')) : bestaetigen}
           </button>
         </div>
       </div>

@@ -10,6 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { t } from '../../lib/dil'
 
 export function useScrollHint(ref: RefObject<HTMLElement>, abh: unknown[] = []) {
   const [z, setZ] = useState({ up: false, dn: false })
@@ -65,7 +66,7 @@ export default function KbScrollHint({ children, className = '', style, huelle =
       {knopf && dn && !gesehen && (
         <button type="button" className="kb-sh-more" tabIndex={-1} aria-hidden="true"
           onClick={() => { const el = ref.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
-          <span className="t">Daha fazla</span> <i className="ti ti-chevron-down" />
+          <span className="t">{t('Daha fazla')}</span> <i className="ti ti-chevron-down" />
         </button>
       )}
     </div>
@@ -84,7 +85,7 @@ export function KbMehrHinweis({ ziel, unten = 10, abh = [] }: { ziel: RefObject<
     <div className="kb-sh-sticky" style={{ bottom: unten }} aria-hidden="true">
       <button type="button" className="kb-sh-more" tabIndex={-1}
         onClick={() => { const el = ziel.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
-        <span className="t">Daha fazla</span> <i className="ti ti-chevron-down" />
+        <span className="t">{t('Daha fazla')}</span> <i className="ti ti-chevron-down" />
       </button>
     </div>
   )

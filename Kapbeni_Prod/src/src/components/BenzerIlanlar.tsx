@@ -16,6 +16,7 @@ import { ve, ilanZuListing, saticiApi } from '../api'
 import type { Listing } from '../api'
 import ProductCard from './ProductCard'
 import { useKategoriAgac, mitAnzahl } from '../data/kategoriAgac'
+import { t } from '../lib/dil'
 
 interface Props {
   ilanId: string
@@ -86,7 +87,7 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
     <div className="kb-det-card kb-benzer">
       <div className="kb-benzer-h">
         {/* E-Fix #6: ohne Treffer in derselben Kategorie heißt die Reihe ehrlich „Diğer ilanlar“ */}
-        <h2>{!laedt && !gleiche.length && andere.length ? 'Diğer ilanlar' : 'Benzer ilanlar'}</h2>
+        <h2>{!laedt && !gleiche.length && andere.length ? t('Diğer ilanlar') : t('Benzer ilanlar')}</h2>
         {daten?.kategori && gleiche.length > 0 && (
           <span className="kb-benzer-k">{daten.kategori.ad}</span>
         )}
@@ -114,7 +115,7 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
                   stuende die Zwischenueberschrift direkt unter der Hauptzeile. */}
               {gleiche.length > 0 && (
                 <div className="px-5 pt-1 pb-0 flex items-center gap-2">
-                  <span className="text-xs font-bold text-gray-500">Diğer ilanlar</span>
+                  <span className="text-xs font-bold text-gray-500">{t('Diğer ilanlar')}</span>
                   <span className="h-px flex-1 bg-gray-100" />
                 </div>
               )}
@@ -123,14 +124,14 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
           )}
 
           {!gleiche.length && !andere.length && (
-            <p className="px-5 py-6 text-sm text-gray-500 text-center">Şu anda gösterilecek başka ilan yok.</p>
+            <p className="px-5 py-6 text-sm text-gray-500 text-center">{t('Şu anda gösterilecek başka ilan yok.')}</p>
           )}
         </>
       )}
 
       {chips.length > 0 && (
         <div className="px-5 py-4 border-t border-gray-100">
-          <p className="text-xs font-bold text-gray-500 mb-2.5">Daha Fazla Kategori</p>
+          <p className="text-xs font-bold text-gray-500 mb-2.5">{t('Daha Fazla Kategori')}</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((k) => (
               <button
@@ -170,8 +171,8 @@ export function SaticiDigerIlanlar({ saticiId, ausser, onSelect, onToggleFavorit
   return (
     <div className="kb-det-card kb-benzer">
       <div className="kb-benzer-h">
-        <h2>Satıcının diğer ilanları</h2>
-        {onAlle && <button type="button" className="kb-link kb-benzer-k" style={{ color: 'var(--red)', fontWeight: 700 }} onClick={onAlle}>Tümünü gör →</button>}
+        <h2>{t('Satıcının diğer ilanları')}</h2>
+        {onAlle && <button type="button" className="kb-link kb-benzer-k" style={{ color: 'var(--red)', fontWeight: 700 }} onClick={onAlle}>{t('Tümünü gör')} →</button>}
       </div>
       <Streifen items={items} onSelect={onSelect} onToggleFavorite={onToggleFavorite} />
     </div>

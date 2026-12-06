@@ -13,6 +13,7 @@ import GuvenRozeti from '../components/kb/GuvenRozeti'
 import { PuanRoller, Yildizlar, puanText } from '../components/kb/Puan'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { useAuth } from '../context/AuthContext'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   sellerId: string
@@ -23,7 +24,7 @@ interface Props {
   favIds?: Set<string>
 }
 
-const tarih = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) : '')
+const tarih = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(yerel(), { day: '2-digit', month: 'short', year: 'numeric' }) : '')
 
 export default function SellerProfile({ sellerId, onBack, onSelectProduct, onToggleFavorite, favIds }: Props) {
   const [profil, setProfil] = useState<any>(null)
@@ -44,16 +45,16 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
       .finally(() => setLoading(false))
   }, [sellerId])
 
-  if (loading) return <div className="kb-bos" style={{ marginBlock: 24 }}>Yükleniyor…</div>
+  if (loading) return <div className="kb-bos" style={{ marginBlock: 24 }}>{t('Yükleniyor…')}</div>
   if (!profil) return (
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
-      <p>Kullanıcı bulunamadı.</p>
-      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}>Geri dön</button>
+      <p>{t('Kullanıcı bulunamadı.')}</p>
+      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}>{t('Geri dön')}</button>
     </div>
   )
 
   const kurumsal = profil.hesap_tipi === 'kurumsal'
-  const ad: string = kurumsal && profil.firma_adi ? profil.firma_adi : profil.ad || 'Üye'
+  const ad: string = kurumsal && profil.firma_adi ? profil.firma_adi : profil.ad || t('Üye')
   const yorumlar: any[] = Array.isArray(profil.son_degerlendirmeler) ? profil.son_degerlendirmeler : []
   const ort = Number(profil.degerlendirme_ortalama) || 0
 
@@ -61,7 +62,7 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
     <div style={{ paddingBlock: '14px 32px' }}>
       {/* E-Fix #22: „Geri“ als Chip wie auf der Detailseite */}
       <div style={{ marginBottom: 10 }}>
-        <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}><i className="ti ti-chevron-left" /> Geri</button>
+        <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onBack}><i className="ti ti-chevron-left" /> {t('Geri')}</button>
       </div>
 
       <div className="kb-hs-kart">
@@ -71,7 +72,7 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
             <h1>{ad}</h1>
             {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}>{profil.ad}</div>}
             <div className="tags">
-              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> Kurumsal</span>}
+              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> {t('Kurumsal')}</span>}
               <GuvenRozeti kayitliSatici={profil.kayitli_satici === true} kayitTarihi={profil.kayit_tarihi}
                 tcDurumu={profil.tc_dogrulandi === true ? 'dogrulandi' : profil.tc_durumu} />
               {profil.kayit_tarihi && <UyelikChip tarih={profil.kayit_tarihi} />}
@@ -79,8 +80,8 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
           </div>
         </div>
         <div className="kb-sp-zahlen">
-          <span><b>{profil.ilan_sayisi ?? ilanlar.length}</b> ilan</span>
-          {profil.degerlendirme_sayisi > 0 && <span><i className="ti ti-star-filled" style={{ color: 'var(--gold)' }} /> <b>{puanText(ort)}</b> / 5 · {profil.degerlendirme_sayisi} değerlendirme (satıcı)</span>}
+          <span><b>{profil.ilan_sayisi ?? ilanlar.length}</b> {t('ilan')}</span>
+          {profil.degerlendirme_sayisi > 0 && <span><i className="ti ti-star-filled" style={{ color: 'var(--gold)' }} /> <b>{puanText(ort)}</b> / 5 · {t('{n} değerlendirme (satıcı)', { n: profil.degerlendirme_sayisi })}</span>}
           {profil.sehir && <span><i className="ti ti-map-pin" /> {profil.sehir}</span>}
         </div>
         {/* G1: getrennt nach Rolle */}
@@ -91,7 +92,7 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
       {/* G2: Künye „Satıcı bilgileri“ (nur Kurumsal, Angaben des Satıcı; Kap Beni prüft nur das Format) */}
       {kurumsal && profil.kunye?.satirlar?.length > 0 && (
         <div className="kb-hs-kart" style={{ marginTop: 12 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 10px' }}><i className="ti ti-building-store" /> Satıcı bilgileri</h2>
+          <h2 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 10px' }}><i className="ti ti-building-store" /> {t('Satıcı bilgileri')}</h2>
           <dl className="kb-kunye">
             {profil.kunye.satirlar.map((r: { etiket: string; deger: string }) => (
               <div key={r.etiket} style={{ display: 'contents' }}><dt>{r.etiket}</dt><dd>{r.deger}</dd></div>
@@ -99,19 +100,19 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
           </dl>
           <p className="kb-hs-not" style={{ marginTop: 10 }}>
             {profil.kunye.kayitli_satici
-              ? 'Bu bilgiler satıcı tarafından girilmiştir ve biçim olarak kontrol edilmiştir. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.'
-              : 'Satıcı zorunlu ticari bilgilerinin bir kısmını henüz girmedi. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.'}
+              ? t('Bu bilgiler satıcı tarafından girilmiştir ve biçim olarak kontrol edilmiştir. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.')
+              : t('Satıcı zorunlu ticari bilgilerinin bir kısmını henüz girmedi. Kap Beni yalnızca ilan platformudur, satışa taraf değildir.')}
           </p>
         </div>
       )}
 
       <div className="kb-hscroll" style={{ marginBlock: '14px 6px' }}>
-        <button className={`kb-chip kb-chip-sm${reiter === 'ilanlar' ? ' on' : ''}`} onClick={() => setReiter('ilanlar')}>İlanlar ({ilanlar.length})</button>
-        <button className={`kb-chip kb-chip-sm${reiter === 'degerlendirmeler' ? ' on' : ''}`} onClick={() => setReiter('degerlendirmeler')}>Değerlendirmeler ({(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0)})</button>
+        <button className={`kb-chip kb-chip-sm${reiter === 'ilanlar' ? ' on' : ''}`} onClick={() => setReiter('ilanlar')}>{t('İlanlar ({n})', { n: ilanlar.length })}</button>
+        <button className={`kb-chip kb-chip-sm${reiter === 'degerlendirmeler' ? ' on' : ''}`} onClick={() => setReiter('degerlendirmeler')}>{t('Değerlendirmeler ({n})', { n: (profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0) })}</button>
       </div>
 
       {reiter === 'ilanlar' ? (
-        ilanlar.length === 0 ? <div className="kb-bos">Bu satıcının yayında ilanı yok.</div> : (
+        ilanlar.length === 0 ? <div className="kb-bos">{t('Bu satıcının yayında ilanı yok.')}</div> : (
           <div className="kb-grid">
             {ilanlar.map((l) => (
               <ProductCard key={l.id} listing={{ ...l, isFavorite: !!favIds?.has(l.id) }} isGridView
@@ -120,21 +121,21 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
           </div>
         )
       ) : (
-        yorumlar.length === 0 ? <div className="kb-bos">Henüz değerlendirme yok.</div> : (
+        yorumlar.length === 0 ? <div className="kb-bos">{t('Henüz değerlendirme yok.')}</div> : (
           <div className="kb-hs-kart">
             {yorumlar.map((d, i) => (
               <div key={i} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
                 <span className="ic"><i className="ti ti-user" /></span>
                 <div className="tx">
-                  <b>{d.yorum_sahibi_ad || 'Üye'} <span className="kb-hs-tag" style={{ marginLeft: 4 }}>{d.rol === 'alici' ? 'alıcı olarak' : 'satıcı olarak'}</span></b>
+                  <b>{d.yorum_sahibi_ad || t('Üye')} <span className="kb-hs-tag" style={{ marginLeft: 4 }}>{d.rol === 'alici' ? t('alıcı olarak') : t('satıcı olarak')}</span></b>
                   <small><Yildizlar puan={Number(d.puan) || 0} /> {tarih(d.created_at)}</small>
                   {d.yorum && <p>{d.yorum}</p>}
                   {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                 </div>
-                {user && <button className="kb-lnk" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setDgModus({ art: 'sikayet', id: d.id })}>Şikayet et</button>}
+                {user && <button className="kb-lnk" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setDgModus({ art: 'sikayet', id: d.id })}>{t('Şikayet et')}</button>}
               </div>
             ))}
-            {(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0) > yorumlar.length && <p className="kb-hs-not" style={{ marginTop: 8 }}>Son {yorumlar.length} değerlendirme gösteriliyor.</p>}
+            {(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0) > yorumlar.length && <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Son {n} değerlendirme gösteriliyor.', { n: yorumlar.length })}</p>}
           </div>
         )
       )}

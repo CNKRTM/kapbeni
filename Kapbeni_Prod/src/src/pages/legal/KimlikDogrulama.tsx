@@ -8,6 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef } from 'react'
 import { IST_APP } from '../../lib/app'
+import { t } from '../../lib/dil'
 import '../../styles/kimlik-sayfa.css'
 
 interface Props { onBack?: () => void }
@@ -27,14 +28,14 @@ export const IKON = {
   spk: S('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>'),
 }
 const I = IKON
-const KDB = (sm: boolean, txt = 'Kimliği Doğrulanmış Satıcı') => `<span class="kdb${sm ? ' sm' : ''}">${I.idok}<span>${txt}</span></span>`
+const KDB = (sm: boolean, txt = t('Kimliği Doğrulanmış Satıcı')) => `<span class="kdb${sm ? ' sm' : ''}">${I.idok}<span>${txt}</span></span>`
 // Gezeichnete Person, keine echte Person
 const PERSON = `<svg viewBox="0 0 120 150" aria-hidden="true"><path d="M8 152c4-34 26-46 52-46s48 12 52 46z" fill="#3D4A5C"/><rect x="52" y="86" width="16" height="24" rx="6" fill="#E3AE8A"/>
  <g class="hh"><ellipse cx="60" cy="62" rx="27" ry="32" fill="#F1C29E"/><path d="M32 60c-2-24 12-35 28-35s31 10 28 35c-4-12-15-19-28-18-13-1-24 6-28 18z" fill="#2B2F38"/></g>
  <g class="hf" fill="none" stroke="#2B2F38" stroke-width="2.4" stroke-linecap="round"><path d="M45 56h9M66 56h9"/><circle cx="50" cy="64" r="2.4" fill="#2B2F38" stroke="none"/><circle cx="70" cy="64" r="2.4" fill="#2B2F38" stroke="none"/><path d="M60 66v8h-3" stroke-width="2"/><path d="M52 81q8 5 16 0" stroke="#B5615A"/></g></svg>`
 
 const ST = `<div class="st"><span>9:41</span><i>●●●</i></div>`
-const HD = (t: string) => `<div class="hd">${ST}<div class="tt">${I.back}${t}</div></div>`
+const HD = (tt: string) => `<div class="hd">${ST}<div class="tt">${I.back}${tt}</div></div>`
 const PG = (n: number, stil = '') => {
   let h = ''
   for (let k = 1; k <= 4; k++) {
@@ -44,31 +45,31 @@ const PG = (n: number, stil = '') => {
   return `<div class="pg"${stil}>${h}</div>`
 }
 const MRZ = ['I&lt;TUR*********&lt;***********&lt;&lt;&lt;&lt;', '******&lt;*******&lt;TUR&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;*', 'SOYAD&lt;&lt;AD&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;']
-const EKRANLAR = `
-<div class="sc s0">${HD('Kimlik doğrulama')}${PG(0)}<div class="bd">
- <div class="big">${I.doc}</div><h5>Başlamadan önce</h5><p>Kimliğini doğrulamak için iki metni oku ve kutuları işaretle.</p>
- <div class="cb cb1"><i>${I.check}</i><span><u>Aydınlatma Metni</u>’ni okudum.</span></div>
- <div class="cb cb2"><i>${I.check}</i><span><u>Açık Rıza Metni</u> ile kimlik ve yüz verilerimin bu telefonda işlenmesine rıza veriyorum.</span></div>
- <div class="pbtn">Başla<span class="tap"></span></div></div></div>
-<div class="sc s1 cam">${HD('Kartın arka yüzü')}${PG(1, ' style="background:#0E1116"')}<div class="bd">
- <h5>Kartının arka yüzünü çerçeveye yerleştir</h5><p>Alttaki üç satır (MRZ) otomatik okunur.</p>
+const EKRANLAR = () => `
+<div class="sc s0">${HD(t('Kimlik doğrulama'))}${PG(0)}<div class="bd">
+ <div class="big">${I.doc}</div><h5>${t('Başlamadan önce')}</h5><p>${t('Kimliğini doğrulamak için iki metni oku ve kutuları işaretle.')}</p>
+ <div class="cb cb1"><i>${I.check}</i><span>${t('{metin}’ni okudum.', { metin: `<u>${t('Aydınlatma Metni')}</u>` })}</span></div>
+ <div class="cb cb2"><i>${I.check}</i><span>${t('{metin} ile kimlik ve yüz verilerimin bu telefonda işlenmesine rıza veriyorum.', { metin: `<u>${t('Açık Rıza Metni')}</u>` })}</span></div>
+ <div class="pbtn">${t('Başla')}<span class="tap"></span></div></div></div>
+<div class="sc s1 cam">${HD(t('Kartın arka yüzü'))}${PG(1, ' style="background:#0E1116"')}<div class="bd">
+ <h5>${t('Kartının arka yüzünü çerçeveye yerleştir')}</h5><p>${t('Alttaki üç satır (MRZ) otomatik okunur.')}</p>
  <div class="vf"><u></u><u></u><u></u><u></u><div class="cdb"><span class="ln" style="top:14px;width:42%"></span><span class="ln" style="top:26px;width:30%"></span><span class="ln" style="top:38px;width:36%"></span><span class="holo"></span><div class="mrz">${MRZ.join('<br>')}</div></div><span class="sl"></span></div>
- <span class="okp">${I.check}MRZ okundu</span></div></div>
-<div class="sc s2">${HD('Çip okuma')}${PG(2)}<div class="bd">
- <h5>Kartı telefonun arkasına tut</h5><p>Okuma bitene kadar kartı ve telefonu hareket ettirme.</p>
+ <span class="okp">${I.check}${t('MRZ okundu')}</span></div></div>
+<div class="sc s2">${HD(t('Çip okuma'))}${PG(2)}<div class="bd">
+ <h5>${t('Kartı telefonun arkasına tut')}</h5><p>${t('Okuma bitene kadar kartı ve telefonu hareket ettirme.')}</p>
  <div class="nfc"><div class="cdf"><div class="bn">TÜRKİYE CUMHURİYETİ · KİMLİK KARTI</div><div class="fp">${PERSON}</div>
   <div class="tx"><small>T.C. KİMLİK NO</small>***********<small>SOYADI / ADI</small>SOYAD / AD</div><div class="chp"></div></div>
   <div class="po"></div><div class="wv"><i></i><i></i><i></i></div></div>
- <div class="nbar"><i data-nb></i></div><div class="nst" data-nst><span class="rd">Çip okunuyor…</span><span class="ok">${I.check}Çip okundu</span><span data-np>%0</span></div></div></div>
-<div class="sc s3">${HD('Yüz doğrulama')}${PG(3)}<div class="bd">
- <div class="fx c" data-fx>${I.arrow}<span>Düz bak</span></div>
+ <div class="nbar"><i data-nb></i></div><div class="nst" data-nst><span class="rd">${t('Çip okunuyor…')}</span><span class="ok">${I.check}${t('Çip okundu')}</span><span data-np>%0</span></div></div></div>
+<div class="sc s3">${HD(t('Yüz doğrulama'))}${PG(3)}<div class="bd">
+ <div class="fx c" data-fx>${I.arrow}<span>${t('Düz bak')}</span></div>
  <div class="fv"><div class="fov">${PERSON}</div><svg viewBox="0 0 172 212"><ellipse cx="86" cy="106" rx="82" ry="102" fill="none" stroke="#EEF0F3" stroke-width="5"/><ellipse class="ring" cx="86" cy="106" rx="82" ry="102" pathLength="100" transform="rotate(-90 86 106)"/></svg>
   <span class="vo" data-vo>${I.spk}“Tamamdır”<i><b></b><b></b><b></b></i></span></div>
- <p>Yüzün, çipteki fotoğrafla bu telefonda karşılaştırılır.</p></div></div>
-<div class="sc s4">${HD('Kimlik doğrulama')}${PG(4)}<div class="bd">
- <div class="bdg">${I.idok}</div><h5>Kimliğin doğrulandı</h5><p>Rozetin profilinde ve ilanlarında görünür.</p>
- <div class="pcard"><div class="av">${PERSON}</div><div style="min-width:0"><b>AD SOYAD</b>${KDB(true)}<small>T.C. ***********</small></div></div>
- <div class="pbtn">Tamam</div></div></div>`
+ <p>${t('Yüzün, çipteki fotoğrafla bu telefonda karşılaştırılır.')}</p></div></div>
+<div class="sc s4">${HD(t('Kimlik doğrulama'))}${PG(4)}<div class="bd">
+ <div class="bdg">${I.idok}</div><h5>${t('Kimliğin doğrulandı')}</h5><p>${t('Rozetin profilinde ve ilanlarında görünür.')}</p>
+ <div class="pcard"><div class="av">${PERSON}</div><div style="min-width:0"><b>${t('AD SOYAD')}</b>${KDB(true)}<small>T.C. ***********</small></div></div>
+ <div class="pbtn">${t('Tamam')}</div></div></div>`
 
 const CAP: [string, string, string, string][] = [
   ['Başlamadan önce', 'Metinleri oku, kutuları işaretle', 'Aydınlatma Metni’ni okur, Açık Rıza Metni’ni işaretlersin. İki metin de her zaman Hesabım’da açılabilir.', 'Rıza'],
@@ -109,10 +110,10 @@ export default function KimlikDogrulama({ onBack }: Props) {
     const $ = <T extends Element = HTMLElement>(s: string, el: ParentNode = root) => el.querySelector(s) as T
     const $$ = (s: string) => Array.from(root.querySelectorAll<HTMLElement>(s))
     const kyc = $('[data-kyc]')
-    kyc.innerHTML = EKRANLAR
+    kyc.innerHTML = EKRANLAR()
     const scs = Array.from(kyc.querySelectorAll<HTMLElement>('.sc'))
     const stp = $('[data-steps]'), cap = $('[data-cap]'), pause = $<HTMLButtonElement>('[data-pause]')
-    stp.innerHTML = CAP.map((c, k) => `<button type="button" data-k="${k}" aria-label="${c[1]}"><i><b></b></i><span>${c[3]}</span></button>`).join('')
+    stp.innerHTML = CAP.map((c, k) => `<button type="button" data-k="${k}" aria-label="${t(c[1])}"><i><b></b></i><span>${t(c[3])}</span></button>`).join('')
     const tabs = $$('[data-steps] button')
     let cur = 0, tm = 0, jobs: number[] = [], raf = 0
     let auto = !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -132,34 +133,34 @@ export default function KimlikDogrulama({ onBack }: Props) {
         raf = requestAnimationFrame(run)
       },
       3() {
-        const fx = $('[data-fx]'), vo = $('[data-vo]'), t = $('span', fx)
+        const fx = $('[data-fx]'), vo = $('[data-vo]'), sp = $('span', fx)
         vo.classList.remove('on')
-        const set = (c: string, s: string) => { fx.className = 'fx ' + c; t.textContent = s }
-        set('c', 'Yüzünü çerçeveye yerleştir')
-        at(1100, () => set('l', 'Başını sola çevir')); at(2100, () => set('r', 'Başını sağa çevir'))
-        at(3500, () => set('u', 'Yukarı bak')); at(4500, () => set('c', 'Düz bak'))
+        const set = (c: string, s: string) => { fx.className = 'fx ' + c; sp.textContent = s }
+        set('c', t('Yüzünü çerçeveye yerleştir'))
+        at(1100, () => set('l', t('Başını sola çevir'))); at(2100, () => set('r', t('Başını sağa çevir')))
+        at(3500, () => set('u', t('Yukarı bak'))); at(4500, () => set('c', t('Düz bak')))
         at(5400, () => { set('c', ''); vo.classList.add('on') })
       },
     }
     const go = (i: number) => {
       clearTimeout(tm); jobs.forEach(clearTimeout); jobs = []; cancelAnimationFrame(raf); cur = i
       scs.forEach((s) => s.classList.remove('on')); void kyc.offsetWidth; scs[i].classList.add('on')
-      tabs.forEach((t, k) => {
-        t.classList.toggle('act', k === i); t.classList.toggle('done', k < i)
-        const b = $('b', t); b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0'
+      tabs.forEach((tb, k) => {
+        tb.classList.toggle('act', k === i); tb.classList.toggle('done', k < i)
+        const b = $('b', tb); b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0'
       })
       const b = $('b', tabs[i]); void b.offsetWidth
       if (auto) { b.style.transition = `width ${DUR[i]}ms linear`; b.style.width = '100%' } else b.style.width = '100%'
       const c = CAP[i]
-      cap.innerHTML = `<span class="kb-eyebrow">${c[0]}</span><h3>${c[1]}</h3><p>${c[2]}</p>`
+      cap.innerHTML = `<span class="kb-eyebrow">${t(c[0])}</span><h3>${t(c[1])}</h3><p>${t(c[2])}</p>`
       cap.classList.remove('sw'); void cap.offsetWidth; cap.classList.add('sw')
       SEQ[i]?.()
       if (auto) tm = window.setTimeout(() => go((i + 1) % 5), DUR[i])
     }
-    tabs.forEach((t) => { t.onclick = () => go(+(t.dataset.k || 0)) })
-    pause.onclick = () => { auto = !auto; pause.textContent = auto ? 'Duraklat' : 'Oynat'; go(cur) }
+    tabs.forEach((tb) => { tb.onclick = () => go(+(tb.dataset.k || 0)) })
+    pause.onclick = () => { auto = !auto; pause.textContent = auto ? t('Duraklat') : t('Oynat'); go(cur) }
     go(0)
-    if (!auto) pause.textContent = 'Oynat'
+    if (!auto) pause.textContent = t('Oynat')
     return () => { clearTimeout(tm); jobs.forEach(clearTimeout); cancelAnimationFrame(raf) }
   }, [])
 
@@ -168,29 +169,29 @@ export default function KimlikDogrulama({ onBack }: Props) {
   return (
     <div className="kb-wrap kb-legal kb-kd" ref={kok}>
       <nav className="kb-crumb" style={{ marginBottom: 4 }}>
-        <button onClick={goBack}><i className="ti ti-arrow-left" /> Geri dön</button>
+        <button onClick={goBack}><i className="ti ti-arrow-left" /> {t('Geri dön')}</button>
       </nav>
       <section className="hero" id="nasil">
         <div>
-          <span className="kb-eyebrow">Kimlik doğrulama nasıl çalışır?</span>
-          <h1>Kimin sattığını bil,<br /><em>öyle kap.</em></h1>
-          <p className="lead">Kap Beni’de satıcının kimliği çipten okunur ve yüzüyle eşleştirilir. Profilinde ve ilanlarında “Kimliği Doğrulanmış Satıcı” rozeti görünür.</p>
+          <span className="kb-eyebrow">{t('Kimlik doğrulama nasıl çalışır?')}</span>
+          <h1>{t('Kimin sattığını bil,')}<br /><em>{t('öyle kap.')}</em></h1>
+          <p className="lead">{t('Kap Beni’de satıcının kimliği çipten okunur ve yüzüyle eşleştirilir. Profilinde ve ilanlarında “Kimliği Doğrulanmış Satıcı” rozeti görünür.')}</p>
           <ul className="hints">
             {IPUCLARI.map(([ic, b, s]) => (
-              <li key={b}><i dangerouslySetInnerHTML={{ __html: ic }} /><div><b>{b}</b><small>{s}</small></div></li>
+              <li key={b}><i dangerouslySetInnerHTML={{ __html: ic }} /><div><b>{t(b)}</b><small>{t(s)}</small></div></li>
             ))}
           </ul>
           <div className="cta">
-            <button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat}>Kimliğini doğrula</button>
-            <a className="kb-btn kb-btn-ghost" href="#/kimlik-dogrulama" onClick={(e) => { e.preventDefault(); document.getElementById('sss')?.scrollIntoView({ behavior: 'smooth' }) }}>Sık sorulanlar</a>
+            <button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat}>{t('Kimliğini doğrula')}</button>
+            <a className="kb-btn kb-btn-ghost" href="#/kimlik-dogrulama" onClick={(e) => { e.preventDefault(); document.getElementById('sss')?.scrollIntoView({ behavior: 'smooth' }) }}>{t('Sık sorulanlar')}</a>
           </div>
           {!IST_APP && (
             <div className="soonrow">
-              <span><img src="/badge/google-play-tr.png" alt="Google Play’den alın" /><b className="yeni">Yakında</b></span>
-              <span><img src="/badge/app-store-tr.svg" alt="App Store’dan indirin" /><b className="yeni">Yakında</b></span>
+              <span><img src="/badge/google-play-tr.png" alt={t('Google Play’den alın')} /><b className="yeni">{t('Yakında')}</b></span>
+              <span><img src="/badge/app-store-tr.svg" alt={t('App Store’dan indirin')} /><b className="yeni">{t('Yakında')}</b></span>
             </div>
           )}
-          <p className="fine">Doğrulama Kap Beni uygulamasında yapılır, telefonda NFC gerekir. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.</p>
+          <p className="fine">{t('Doğrulama Kap Beni uygulamasında yapılır, telefonda NFC gerekir. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')}</p>
         </div>
         <div className="stage">
           <div className="ph"><div className="isl" /><div className="scr" data-kyc /></div>
@@ -198,23 +199,23 @@ export default function KimlikDogrulama({ onBack }: Props) {
       </section>
       <div className="steps" data-steps />
       <div className="cap" data-cap />
-      <div className="ctl"><button type="button" data-pause>Duraklat</button></div>
+      <div className="ctl"><button type="button" data-pause>{t('Duraklat')}</button></div>
 
       <section style={{ marginTop: 34 }}>
-        <h2 className="sec-t">Rozet nerede görünür?</h2>
+        <h2 className="sec-t">{t('Rozet nerede görünür?')}</h2>
         <ul className="hints" style={{ maxWidth: 820 }}>
-          <li><i dangerouslySetInnerHTML={{ __html: I.idok }} /><div><b>İlan sayfasında</b><small>Satıcı kutusunda, adının altında. “Nasıl doğrulanır?” bağlantısı bu sayfaya getirir.</small></div></li>
-          <li><i dangerouslySetInnerHTML={{ __html: I.face }} /><div><b>Satıcı profilinde</b><small>Profil başlığında rozet ve doğrulama tarihi.</small></div></li>
-          <li><i dangerouslySetInnerHTML={{ __html: I.doc }} /><div><b>Hesabım’da</b><small>Kimlik doğrulama durumun, rozetin ve “Onayımı geri al”.</small></div></li>
+          <li><i dangerouslySetInnerHTML={{ __html: I.idok }} /><div><b>{t('İlan sayfasında')}</b><small>{t('Satıcı kutusunda, adının altında. “Nasıl doğrulanır?” bağlantısı bu sayfaya getirir.')}</small></div></li>
+          <li><i dangerouslySetInnerHTML={{ __html: I.face }} /><div><b>{t('Satıcı profilinde')}</b><small>{t('Profil başlığında rozet ve doğrulama tarihi.')}</small></div></li>
+          <li><i dangerouslySetInnerHTML={{ __html: I.doc }} /><div><b>{t('Hesabım’da')}</b><small>{t('Kimlik doğrulama durumun, rozetin ve “Onayımı geri al”.')}</small></div></li>
         </ul>
       </section>
 
       <section id="sss" style={{ marginTop: 34 }}>
-        <h2 className="sec-t">Sık sorulanlar</h2>
+        <h2 className="sec-t">{t('Sık sorulanlar')}</h2>
         <div className="faq">
-          {SSS.map(([q, a], k) => <details key={q} open={k === 0}><summary>{q}</summary><p>{a}</p></details>)}
+          {SSS.map(([q, a], k) => <details key={q} open={k === 0}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}
         </div>
-        <p className="fine">Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.</p>
+        <p className="fine">{t('Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')}</p>
       </section>
     </div>
   )

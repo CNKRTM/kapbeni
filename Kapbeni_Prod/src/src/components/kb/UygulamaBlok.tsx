@@ -6,14 +6,17 @@
 //  als Beispiel gekennzeichnet („Örnek akış · uygulama yakında“).
 //  Store-Badges: Original-Dateien von Google/Apple (public/badge/), ohne Link,
 //  mit „Yakında“-Etikett, solange es die App nicht gibt (Markenregeln).
+//  Sammelliste 3, Punkt 3: Schritt 2 nennt den YZ-Vorschlag (Punkt 1, İlan ver in der App).
+//  Texte über t() (lib/dil.ts) erst beim Rendern – Konstanten bleiben türkisch (= Schlüssel).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
 import { useKategoriAgac } from '../../data/kategoriAgac'
 import KatIcon from './KatIcon'
+import { t, yerel } from '../../lib/dil'
 
 const SCHRITTE: [string, string, string][] = [
   ['ti-camera', 'Fotoğrafı direkt çek', 'Uygulama kamerayı açar, galeriden seçmek de mümkün'],
-  ['ti-layout-grid', 'Kategoriyi seç', 'kapbeni.com’daki kategoriler, alt kategoriye kadar'],
+  ['ti-sparkles', 'Kategoriyi seç ya da telefonun önersin', 'Yapay zekâ desteğiyle kategori, başlık ve açıklama önerisi; son söz senin.'],
   ['ti-tag', 'Fiyatı yaz', 'Sabit fiyat veya pazarlık payı var'],
   ['ti-rocket', 'Yayınla', 'İlanın hemen yayında, mesajlar ve teklifler gelir'],
 ]
@@ -67,42 +70,42 @@ export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
   return (
     <div className="kb-sellb" ref={ref}>
       <div>
-        <span className="kb-eyebrow">Kap Beni uygulaması · Yakında</span>
-        <h2>Cebinden ilan ver, birkaç dokunuşta yayında.</h2>
+        <span className="kb-eyebrow">{t('Kap Beni uygulaması · Yakında')}</span>
+        <h2>{t('Cebinden ilan ver, birkaç dokunuşta yayında.')}</h2>
         <p style={{ color: 'var(--ink2)', fontSize: 16, margin: '12px 0 0' }}>
-          Kap Beni uygulaması Google Play ve App Store için hazırlanıyor ve çok yakında indirilebilecek. Uygulamada ilan vermek şöyle olacak:
+          {t('Kap Beni uygulaması Google Play ve App Store için hazırlanıyor ve çok yakında indirilebilecek. Uygulamada ilan vermek şöyle olacak:')}
         </p>
         <ol>
           {SCHRITTE.map(([ic, h, s], k) => (
             <li key={h} className={k === schritt ? 'on' : ''} onClick={() => setSchritt(k)}>
               <i><i className={`ti ${ic}`} /></i>
-              <span>{h}<small>{s}</small></span>
+              <span>{t(h)}<small>{t(s)}</small></span>
             </li>
           ))}
         </ol>
-        <div className="kb-soonrow" aria-label="Uygulama mağazaları (yakında)">
+        <div className="kb-soonrow" aria-label={t('Uygulama mağazaları (yakında)')}>
           <span className="kb-soon">
-            <img className="gp" src="/badge/google-play-tr.png" alt="Google Play'den alın" width={150} height={58} />
-            <span className="kb-yeni">Yakında</span>
+            <img className="gp" src="/badge/google-play-tr.png" alt={t("Google Play'den alın")} width={150} height={58} />
+            <span className="kb-yeni">{t('Yakında')}</span>
           </span>
           <span className="kb-soon">
-            <img src="/badge/app-store-tr.svg" alt="App Store'dan İndirin" width={120} height={40} />
-            <span className="kb-yeni">Yakında</span>
+            <img src="/badge/app-store-tr.svg" alt={t("App Store'dan İndirin")} width={120} height={40} />
+            <span className="kb-yeni">{t('Yakında')}</span>
           </span>
         </div>
         <p className="kb-soonnote">
-          Uygulama henüz mağazalarda yok; rozetler bu yüzden bağlantısızdır. Google Play ve Google Play logosu Google LLC'nin ticari markalarıdır. Apple, Apple logosu ve App Store, Apple Inc.'in ticari markalarıdır.
+          {t("Uygulama henüz mağazalarda yok; rozetler bu yüzden bağlantısızdır. Google Play ve Google Play logosu Google LLC'nin ticari markalarıdır. Apple, Apple logosu ve App Store, Apple Inc.'in ticari markalarıdır.")}
         </p>
-        <p className="kb-webcta">Beklemek istemiyor musun? <button type="button" onClick={onIlanVer}>Şimdi web'den ilan ver</button></p>
+        <p className="kb-webcta">{t('Beklemek istemiyor musun?')} <button type="button" onClick={onIlanVer}>{t("Şimdi web'den ilan ver")}</button></p>
       </div>
 
-      <div className="kb-phone" aria-label="Uygulamada ilan verme adımları (örnek)">
+      <div className="kb-phone" aria-label={t('Uygulamada ilan verme adımları (örnek)')}>
         <div className="notch" />
         <div className="scr">
           <div className={`kb-ps${schritt === 0 ? ' on' : ''}`}>
             <div className="cam">
               <img src={FOTO} alt="" loading="lazy" />
-              <div className="hint">Ürünü çerçeveye al</div>
+              <div className="hint">{t('Ürünü çerçeveye al')}</div>
               <div className="fr"><i /><i /><i /><i /></div>
               <div className="flash" />
               <div className="thumb"><img src={FOTO} alt="" loading="lazy" /></div>
@@ -110,8 +113,8 @@ export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
             </div>
           </div>
           <div className={`kb-ps${schritt === 1 ? ' on' : ''}`}>
-            <div className="lbl">Adım 2 / 4</div>
-            <h6>Kategori seç</h6>
+            <div className="lbl">{t('Adım {n} / {m}', { n: 2, m: 4 })}</div>
+            <h6>{t('Kategori seç')}</h6>
             <div>
               {kats.map((k, n) => (
                 <div key={k.id} className={`krow${n === treffer ? ' hit' : ''}`}><KatIcon icon={k.icon} />{k.label}</div>
@@ -122,27 +125,27 @@ export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
             </div>
           </div>
           <div className={`kb-ps${schritt === 2 ? ' on' : ''}`}>
-            <div className="lbl">Adım 3 / 4</div>
-            <h6>Fiyat</h6>
-            <div className="pin"><span>{Number(preis).toLocaleString('tr-TR')}</span> ₺<span className="cur" /></div>
-            <div className={`seg${pazarlik ? ' r' : ''}`}><b>Sabit fiyat</b><b>Pazarlık payı var</b></div>
-            <div className="pnote">{pazarlik ? 'Alıcılar teklif verebilir, fiyatta anlaşırsınız.' : 'Alıcılar ilan fiyatını görür.'}</div>
+            <div className="lbl">{t('Adım {n} / {m}', { n: 3, m: 4 })}</div>
+            <h6>{t('Fiyat')}</h6>
+            <div className="pin"><span>{Number(preis).toLocaleString(yerel())}</span> ₺<span className="cur" /></div>
+            <div className={`seg${pazarlik ? ' r' : ''}`}><b>{t('Sabit fiyat')}</b><b>{t('Pazarlık payı var')}</b></div>
+            <div className="pnote">{pazarlik ? t('Alıcılar teklif verebilir, fiyatta anlaşırsınız.') : t('Alıcılar ilan fiyatını görür.')}</div>
           </div>
           <div className={`kb-ps${schritt === 3 ? ' on' : ''}`}>
-            <div className="lbl">Adım 4 / 4</div>
-            <h6>Önizleme</h6>
+            <div className="lbl">{t('Adım {n} / {m}', { n: 4, m: 4 })}</div>
+            <h6>{t('Önizleme')}</h6>
             <div className="prev">
               <img src={FOTO} alt="" loading="lazy" />
               <span>
-                <b>Süet sneaker, 42 numara</b>
-                <small>{gewaehlt ? `${gewaehlt.label}${unter[1] ? ' › ' + unter[1].label : ''}` : 'Kategori'}<br />1.650 ₺ · Pazarlık payı var</small>
+                <b>{t('Süet sneaker, 42 numara')}</b>
+                <small>{gewaehlt ? `${gewaehlt.label}${unter[1] ? ' › ' + unter[1].label : ''}` : t('Kategori')}<br />1.650 ₺ · {t('Pazarlık payı var')}</small>
               </span>
             </div>
-            <div className="pub">Yayınla</div>
+            <div className="pub">{t('Yayınla')}</div>
             <div className="done">
               <div className="ok"><i className="ti ti-check" /></div>
-              <b style={{ fontSize: 14 }}>İlanın yayında!</b>
-              <p style={{ fontSize: 11, color: 'var(--ink2)', margin: '4px 0 0' }}>Örnek akış · uygulama yakında</p>
+              <b style={{ fontSize: 14 }}>{t('İlanın yayında!')}</b>
+              <p style={{ fontSize: 11, color: 'var(--ink2)', margin: '4px 0 0' }}>{t('Örnek akış · uygulama yakında')}</p>
             </div>
           </div>
         </div>

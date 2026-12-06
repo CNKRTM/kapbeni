@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { tuerkischFalten } from '../data/iller'
+import { t } from '../lib/dil'
 
 interface Props {
   value: string
@@ -111,7 +112,7 @@ export default function Combobox({
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Listeyi aç"
+        aria-label={t('Listeyi aç')}
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => { setOffen((o) => !o); setFiltern(false) }}

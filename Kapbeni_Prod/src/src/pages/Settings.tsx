@@ -13,6 +13,7 @@ import TelefonInput from '../components/TelefonInput'
 import { useGeriKapat } from '../lib/geriTusu'
 import { IST_APP } from '../lib/app'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   onBack?: () => void
@@ -83,15 +84,15 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const sifreDegistir = async (e: React.FormEvent) => {
     e.preventDefault()
     setSfMeldung(null)
-    if (sfYeni.length < 8) { setSfMeldung({ ok: false, text: 'Yeni şifre en az 8 karakter olmalı.' }); return }
-    if (sfYeni !== sfYeni2) { setSfMeldung({ ok: false, text: 'Yeni şifreler aynı değil.' }); return }
+    if (sfYeni.length < 8) { setSfMeldung({ ok: false, text: t('Yeni şifre en az 8 karakter olmalı.') }); return }
+    if (sfYeni !== sfYeni2) { setSfMeldung({ ok: false, text: t('Yeni şifreler aynı değil.') }); return }
     setSfLaeuft(true)
     try {
       const d = await ve.put<{ token: string; mesaj: string }>('/auth/sifre', { eski: sfEski, yeni: sfYeni })
       if (d?.token && user) loginWithToken(d.token, user as any)
-      setSfMeldung({ ok: true, text: d?.mesaj || 'Şifren değiştirildi.' })
+      setSfMeldung({ ok: true, text: d?.mesaj || t('Şifren değiştirildi.') })
       setSfEski(''); setSfYeni(''); setSfYeni2('')
-    } catch (err: any) { setSfMeldung({ ok: false, text: err?.message || 'Şifre değiştirilemedi.' }) }
+    } catch (err: any) { setSfMeldung({ ok: false, text: err?.message || t('Şifre değiştirilemedi.') }) }
     finally { setSfLaeuft(false) }
   }
   const [section, setSection] = useState<string | null>(initialSection ?? null)
@@ -195,13 +196,13 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     setSaveError('')
     if (profile.phone && !validatePhone(profile.phone)) return
     if (profile.hesap_tipi === 'kurumsal' && profile.isletme_turu === 'sirket' && profile.vkn.trim() && profile.vkn.replace(/\D/g, '').length !== 10) {
-      setSaveError('Şirketler için 10 haneli Vergi Kimlik No girin.'); return
+      setSaveError(t('Şirketler için 10 haneli Vergi Kimlik No girin.')); return
     }
     if (profile.hesap_tipi === 'kurumsal' && profile.vkn.trim() && !vergiNoGecerli(profile.vkn)) {
-      setSaveError(VKN_HATA); return
+      setSaveError(t(VKN_HATA)); return
     }
     if (profile.hesap_tipi === 'kurumsal' && profile.mersis_no.trim() && profile.mersis_no.replace(/\D/g, '').length !== 16) {
-      setSaveError('MERSİS No 16 haneli olmalıdır.'); return
+      setSaveError(t('MERSİS No 16 haneli olmalıdır.')); return
     }
     setSaving(true)
     try {
@@ -241,7 +242,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       setTimeout(() => setSaved(false), 2000)
     } catch (err: any) {
       // Grund sichtbar machen statt verschlucken (Auftragssammlung H/F).
-      setSaveError(err?.message === 'Unauthorized' ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.' : (err?.message || 'Kaydedilemedi.'))
+      setSaveError(err?.message === 'Unauthorized' ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.') : (err?.message || t('Kaydedilemedi.')))
     } finally {
       setSaving(false)
     }
@@ -294,9 +295,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     setSilmeHata(''); setSilmeLaeuft(true)
     try {
       const d = await ve.del<{ mesaj?: string }>('/hesap/sil', silmeHemen ? { hemen: true, onay: silmeOnay } : undefined)
-      setSilmeSonuc(d?.mesaj || 'Hesap silme talebiniz alındı.')
+      setSilmeSonuc(d?.mesaj || t('Hesap silme talebiniz alındı.'))
     } catch (err: any) {
-      setSilmeHata(err?.message === 'Unauthorized' ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.' : (err?.message || 'Hesap silme talebi gönderilemedi.'))
+      setSilmeHata(err?.message === 'Unauthorized' ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.') : (err?.message || t('Hesap silme talebi gönderilemedi.')))
     } finally { setSilmeLaeuft(false) }
   }
 
@@ -310,19 +311,19 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     setProfile((p) => ({ ...p, ...patch }))
 
   const NAV_ITEMS = [
-    { key: 'profil', icon: User, label: 'Profil Ayarları', desc: 'Ad, soyad, GSM, bio' },
-    { key: 'adresler', icon: MapPin, label: 'Teslimat & Fatura Adreslerim', desc: 'Kayıtlı adresleriniz' },
-    { key: 'kimlik', icon: ShieldCheck, label: 'Kimlik (T.C.)', desc: 'T.C. kimlik no, telefon onayı (isteğe bağlı)' },
-    { key: 'gizlilik', icon: Lock, label: 'Gizlilik', desc: 'Şifre, profil görünürlüğü' },
-    { key: 'bildirimler', icon: Bell, label: 'Bildirimler', desc: 'Mesaj, teklif, ilan bildirimleri' },
-    { key: 'iletisim', icon: Mail, label: 'İletişim Tercihleri', desc: 'E-posta, SMS tercihleri' },
-    { key: 'ipuclari', icon: Info, label: 'Alışveriş İpuçları', desc: 'Buluşma ve ödeme önerileri' },
-    { key: 'hesap', icon: AlertTriangle, label: 'Hesap İşlemleri', desc: 'Çıkış, hesap silme' },
+    { key: 'profil', icon: User, label: t('Profil Ayarları'), desc: t('Ad, soyad, GSM, bio') },
+    { key: 'adresler', icon: MapPin, label: t('Teslimat & Fatura Adreslerim'), desc: t('Kayıtlı adresleriniz') },
+    { key: 'kimlik', icon: ShieldCheck, label: t('Kimlik (T.C.)'), desc: t('T.C. kimlik no, telefon onayı (isteğe bağlı)') },
+    { key: 'gizlilik', icon: Lock, label: t('Gizlilik'), desc: t('Şifre, profil görünürlüğü') },
+    { key: 'bildirimler', icon: Bell, label: t('Bildirimler'), desc: t('Mesaj, teklif, ilan bildirimleri') },
+    { key: 'iletisim', icon: Mail, label: t('İletişim Tercihleri'), desc: t('E-posta, SMS tercihleri') },
+    { key: 'ipuclari', icon: Info, label: t('Alışveriş İpuçları'), desc: t('Buluşma ve ödeme önerileri') },
+    { key: 'hesap', icon: AlertTriangle, label: t('Hesap İşlemleri'), desc: t('Çıkış, hesap silme') },
   ]
 
   const currentLabel = section
     ? NAV_ITEMS.find((n) => n.key === section)?.label
-    : 'Ayarlar'
+    : t('Ayarlar')
 
   const renderSection = () => {
     switch (section) {
@@ -331,16 +332,16 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
           <div className="space-y-5">
             {/* Hesap türü */}
             <div>
-              <label className={LABEL_CLS}>Hesap Türü</label>
+              <label className={LABEL_CLS}>{t('Hesap Türü')}</label>
               <div className="flex rounded-xl overflow-hidden border border-gray-200">
-                {(['bireysel', 'kurumsal'] as const).map((t) => (
+                {(['bireysel', 'kurumsal'] as const).map((ht) => (
                   <button
-                    key={t}
+                    key={ht}
                     type="button"
-                    onClick={() => patchProfile({ hesap_tipi: t })}
-                    className={`flex-1 py-2.5 text-sm font-bold transition-colors ${profile.hesap_tipi === t ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                    onClick={() => patchProfile({ hesap_tipi: ht })}
+                    className={`flex-1 py-2.5 text-sm font-bold transition-colors ${profile.hesap_tipi === ht ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                   >
-                    {t === 'bireysel' ? 'Bireysel' : 'Kurumsal'}
+                    {ht === 'bireysel' ? t('Bireysel') : t('Kurumsal')}
                   </button>
                 ))}
               </div>
@@ -349,12 +350,12 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             {/* Ad / Soyad */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={LABEL_CLS}>Ad</label>
-                <input value={profile.ad} onChange={(e) => patchProfile({ ad: e.target.value })} maxLength={100} className={INPUT_CLS} placeholder="Adınız" />
+                <label className={LABEL_CLS}>{t('Ad')}</label>
+                <input value={profile.ad} onChange={(e) => patchProfile({ ad: e.target.value })} maxLength={100} className={INPUT_CLS} placeholder={t('Adınız')} />
               </div>
               <div>
-                <label className={LABEL_CLS}>Soyad</label>
-                <input value={profile.soyad} onChange={(e) => patchProfile({ soyad: e.target.value })} maxLength={100} className={INPUT_CLS} placeholder="Soyadınız" />
+                <label className={LABEL_CLS}>{t('Soyad')}</label>
+                <input value={profile.soyad} onChange={(e) => patchProfile({ soyad: e.target.value })} maxLength={100} className={INPUT_CLS} placeholder={t('Soyadınız')} />
               </div>
             </div>
 
@@ -372,7 +373,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
 
             {/* GSM */}
             <div>
-              <label className={LABEL_CLS}>GSM Numarası</label>
+              <label className={LABEL_CLS}>{t('GSM Numarası')}</label>
               <TelefonInput
                 value={profile.phone}
                 onChange={(v) => { patchProfile({ phone: v }); if (phoneError) validatePhone(v) }}
@@ -381,8 +382,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 className={INPUT_CLS + (phoneError ? ' border-red-300 focus:border-red-400 focus:ring-red-200' : '')}
               />
               {phoneError
-                ? <p className="text-red-500 text-xs mt-1">{phoneError}</p>
-                : <p className="text-[11px] text-gray-400 mt-1">0532…, 532… veya +90 532… yazabilirsiniz; her durumda <strong>+90 5XX XXX XX XX</strong> olarak kaydedilir.</p>
+                ? <p className="text-red-500 text-xs mt-1">{t(phoneError)}</p>
+                : <p className="text-[11px] text-gray-400 mt-1">{t('0532…, 532… veya +90 532… yazabilirsiniz; her durumda {x} olarak kaydedilir.').split('{x}')[0]}<strong>+90 5XX XXX XX XX</strong>{t('0532…, 532… veya +90 532… yazabilirsiniz; her durumda {x} olarak kaydedilir.').split('{x}')[1]}</p>
               }
             </div>
 
@@ -391,29 +392,29 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               <input type="checkbox" className="mt-1 w-4 h-4 accent-[#E53935]" checked={!!profile.telefon_aranabilir}
                 onChange={(e) => patchProfile({ telefon_aranabilir: e.target.checked })} />
               <span className="text-sm">
-                <b>Telefonla aranmak istiyorum</b>
-                <span className="block text-[12px] text-gray-500 mt-0.5">İşaretlersen numaran ilanlarında görünür ve alıcılar seni tek dokunuşla arayabilir. İşaretlemezsen numaran kimseye gösterilmez.</span>
+                <b>{t('Telefonla aranmak istiyorum')}</b>
+                <span className="block text-[12px] text-gray-500 mt-0.5">{t('İşaretlersen numaran ilanlarında görünür ve alıcılar seni tek dokunuşla arayabilir. İşaretlemezsen numaran kimseye gösterilmez.')}</span>
               </span>
             </label>
 
             {/* Hakkında */}
             <div>
-              <label className={LABEL_CLS}>Hakkında <span className="text-gray-400 font-normal">(opsiyonel)</span></label>
+              <label className={LABEL_CLS}>{t('Hakkında')} <span className="text-gray-400 font-normal">{t('(opsiyonel)')}</span></label>
               <textarea
                 rows={3}
                 value={profile.hakkinda}
                 onChange={(e) => patchProfile({ hakkinda: e.target.value.slice(0, 200) })}
                 maxLength={200}
                 className={'kb-inp kb-ta'}
-                placeholder="Kendinizden kısaca bahsedin..."
+                placeholder={t('Kendinizden kısaca bahsedin...')}
               />
               <p className="text-[11px] text-gray-400 mt-1 text-right">{profile.hakkinda.length}/200</p>
             </div>
 
             {/* Takma ad */}
             <div>
-              <label className={LABEL_CLS}>Takma Ad (Nickname)</label>
-              <input value={profile.takma_ad} onChange={(e) => patchProfile({ takma_ad: e.target.value })} maxLength={60} className={INPUT_CLS} placeholder="Örn: burako_34" />
+              <label className={LABEL_CLS}>{t('Takma Ad (Nickname)')}</label>
+              <input value={profile.takma_ad} onChange={(e) => patchProfile({ takma_ad: e.target.value })} maxLength={60} className={INPUT_CLS} placeholder={t('Örn: burako_34')} />
               <label className="flex items-start gap-2 mt-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -422,8 +423,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   className="mt-0.5 accent-[var(--color-primary)] w-4 h-4"
                 />
                 <span className="text-xs text-gray-600">
-                  <span className="font-semibold text-gray-800">Takma adım herkese görünsün</span>
-                  {' '}— İlanlarınızda ve profilinizde gerçek ad-soyad yerine takma adınız gösterilir.
+                  <span className="font-semibold text-gray-800">{t('Takma adım herkese görünsün')}</span>
+                  {' '}— {t('İlanlarınızda ve profilinizde gerçek ad-soyad yerine takma adınız gösterilir.')}
                 </span>
               </label>
             </div>
@@ -432,22 +433,22 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             {profile.hesap_tipi === 'kurumsal' && (
               <div className="space-y-4 pt-4 border-t border-gray-100">
                 <p className="text-xs font-bold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-primary" /> Firma Bilgileri
+                  <Building2 className="w-4 h-4 text-primary" /> {t('Firma Bilgileri')}
                 </p>
                 {kurEksik && (kayitliSatici
-                  ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> Profilinde „Kayıtlı satıcı“ rozeti görünüyor.</div>
-                  : <div className="kb-kur-eksik"><b>„Kayıtlı satıcı“ rozeti için eksik:</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
-                      Bilgiler yalnızca biçim olarak kontrol edilir (kontrol haneleri, uzunluk). Kap Beni ilanlarını ön incelemeden geçirmez.</div>)}
+                  ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> {t('Profilinde „Kayıtlı satıcı“ rozeti görünüyor.')}</div>
+                  : <div className="kb-kur-eksik"><b>{t('„Kayıtlı satıcı“ rozeti için eksik:')}</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
+                      {t('Bilgiler yalnızca biçim olarak kontrol edilir (kontrol haneleri, uzunluk). Kap Beni ilanlarını ön incelemeden geçirmez.')}</div>)}
                 {/* v1.60: Adres aus der Liste, Belgen, Logo — eigenes Fenster (components/kb/IsletmeTamamla) */}
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => window.dispatchEvent(new Event('kapbeni:isletme-ac'))}>
-                  <i className="ti ti-building-store" /> Adres, belgeler ve logo
+                  <i className="ti ti-building-store" /> {t('Adres, belgeler ve logo')}
                 </button>
                 <div>
-                  <label className={LABEL_CLS}>İşletme türü</label>
+                  <label className={LABEL_CLS}>{t('İşletme türü')}</label>
                   <select value={profile.isletme_turu} onChange={(e) => patchProfile({ isletme_turu: e.target.value })} className={INPUT_CLS}>
-                    <option value="sirket">Şirket (Ltd., A.Ş. vb.)</option>
-                    <option value="sahis">Şahıs şirketi</option>
-                    <option value="esnaf">Esnaf / sanatkâr</option>
+                    <option value="sirket">{t('Şirket (Ltd., A.Ş. vb.)')}</option>
+                    <option value="sahis">{t('Şahıs şirketi')}</option>
+                    <option value="esnaf">{t('Esnaf / sanatkâr')}</option>
                   </select>
                 </div>
                 {[
@@ -469,29 +470,29 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   const vknFalsch = field.key === 'vkn' && wert.length >= 10 && !vergiNoGecerli(wert)
                   return (
                     <div key={field.key}>
-                      <label className={LABEL_CLS}>{field.label}</label>
+                      <label className={LABEL_CLS}>{t(field.label)}</label>
                       <input
                         value={wert}
                         inputMode={field.sayi ? 'numeric' : undefined}
                         maxLength={field.sayi || undefined}
                         onChange={(e) => patchProfile({ [field.key]: field.sayi ? e.target.value.replace(/\D/g, '').slice(0, field.sayi) : e.target.value })}
-                        placeholder={field.placeholder}
+                        placeholder={t(field.placeholder)}
                         className={INPUT_CLS + (vknFalsch ? ' border-red-300 focus:border-red-400 focus:ring-red-200' : '')}
                       />
-                      {vknFalsch && <p className="text-red-500 text-xs mt-1">{VKN_HATA}</p>}
+                      {vknFalsch && <p className="text-red-500 text-xs mt-1">{t(VKN_HATA)}</p>}
                     </div>
                   )
                 })}
-                <p className="text-xs text-gray-500">* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.</p>
+                <p className="text-xs text-gray-500">{t('* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.')}</p>
                 <div>
                   <button type="button" className="kb-lnk" style={{ fontSize: 13 }}
                     onClick={() => { if (gecmis) { setGecmis(null); return } ve.get<any>('/ayarlar/kurumsal-gecmis').then((d) => setGecmis(d?.gecmis || [])).catch(() => setGecmis([])) }}>
-                    <i className="ti ti-history" /> {gecmis ? 'Değişiklik geçmişini gizle' : 'Değişiklik geçmişi'}
+                    <i className="ti ti-history" /> {gecmis ? t('Değişiklik geçmişini gizle') : t('Değişiklik geçmişi')}
                   </button>
-                  {gecmis && (gecmis.length === 0 ? <p className="text-xs text-gray-500 mt-2">Kayıt yok.</p> : (
+                  {gecmis && (gecmis.length === 0 ? <p className="text-xs text-gray-500 mt-2">{t('Kayıt yok.')}</p> : (
                     <ul className="mt-2 space-y-1 text-xs text-gray-600" style={{ maxHeight: 220, overflow: 'auto' }}>
                       {gecmis.map((g, i) => (
-                        <li key={i}><b>{new Date(g.created_at).toLocaleString('tr-TR')}</b> · {g.etiket}: {g.alan === 'kayitli_satici' ? (g.yeni === 'true' ? 'rozet verildi' : 'rozet kaldırıldı') : `${g.eski || '—'} → ${g.yeni || '—'}`} <span className="text-gray-400">({g.degistiren})</span></li>
+                        <li key={i}><b>{new Date(g.created_at).toLocaleString(yerel())}</b> · {g.etiket}: {g.alan === 'kayitli_satici' ? (g.yeni === 'true' ? t('rozet verildi') : t('rozet kaldırıldı')) : `${g.eski || '—'} → ${g.yeni || '—'}`} <span className="text-gray-400">({g.degistiren})</span></li>
                       ))}
                     </ul>
                   ))}
@@ -508,8 +509,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               className="w-full bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-3 text-sm font-bold disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-1.5"
             >
               {saved ? (
-                <><Check className="w-4 h-4" /> Kaydedildi</>
-              ) : saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                <><Check className="w-4 h-4" /> {t('Kaydedildi')}</>
+              ) : saving ? t('Kaydediliyor...') : t('Değişiklikleri Kaydet')}
             </button>
           </div>
         )
@@ -518,7 +519,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         return (
           <div className="space-y-3">
             {addresses.length === 0 && !editAddress && (
-              <p className="text-sm text-gray-500 text-center py-6">Henüz kayıtlı adresiniz yok.</p>
+              <p className="text-sm text-gray-500 text-center py-6">{t('Henüz kayıtlı adresiniz yok.')}</p>
             )}
 
             {!editAddress && addresses.map((addr, idx) => (
@@ -526,10 +527,10 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 <MapPin className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-bold text-sm text-gray-900 truncate">{addr.baslik || 'Adres'}</p>
+                    <p className="font-bold text-sm text-gray-900 truncate">{addr.baslik || t('Adres')}</p>
                     {addr.tip && (
                       <span className="text-[10px] font-bold uppercase text-primary bg-primary/10 rounded-full px-2 py-0.5">
-                        {addr.tip === 'fatura' ? 'Fatura' : 'Teslimat'}
+                        {addr.tip === 'fatura' ? t('Fatura') : t('Teslimat')}
                       </span>
                     )}
                   </div>
@@ -543,11 +544,11 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   </p>
                 </div>
                 <div className="flex flex-col gap-1 flex-shrink-0">
-                  <button onClick={() => setEditAddress(addr)} className="text-gray-400 hover:text-primary p-1" aria-label="Düzenle">
+                  <button onClick={() => setEditAddress(addr)} className="text-gray-400 hover:text-primary p-1" aria-label={t('Düzenle')}>
                     <PenLine className="w-4 h-4" />
                   </button>
                   {addr.id != null && (
-                    <button onClick={() => handleDeleteAddress(addr.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label="Sil">
+                    <button onClick={() => handleDeleteAddress(addr.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t('Sil')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -558,18 +559,18 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             {editAddress && (
               <div className="space-y-3 border border-gray-100 rounded-2xl p-4 bg-white">
                 <p className="text-sm font-bold text-gray-800">
-                  {editAddress.id != null ? 'Adresi Düzenle' : 'Yeni Adres'}
+                  {editAddress.id != null ? t('Adresi Düzenle') : t('Yeni Adres')}
                 </p>
                 <div>
-                  <label className={LABEL_CLS}>Adres Başlığı</label>
-                  <input value={editAddress.baslik || ''} onChange={(e) => setEditAddress({ ...editAddress, baslik: e.target.value })} className={INPUT_CLS} placeholder="Örn: Ev, İş" />
+                  <label className={LABEL_CLS}>{t('Adres Başlığı')}</label>
+                  <input value={editAddress.baslik || ''} onChange={(e) => setEditAddress({ ...editAddress, baslik: e.target.value })} className={INPUT_CLS} placeholder={t('Örn: Ev, İş')} />
                 </div>
                 <div>
-                  <label className={LABEL_CLS}>Ad Soyad</label>
-                  <input value={editAddress.ad_soyad || ''} onChange={(e) => setEditAddress({ ...editAddress, ad_soyad: e.target.value })} className={INPUT_CLS} placeholder="Alıcı ad soyad" />
+                  <label className={LABEL_CLS}>{t('Ad Soyad')}</label>
+                  <input value={editAddress.ad_soyad || ''} onChange={(e) => setEditAddress({ ...editAddress, ad_soyad: e.target.value })} className={INPUT_CLS} placeholder={t('Alıcı ad soyad')} />
                 </div>
                 <div>
-                  <label className={LABEL_CLS}>Telefon</label>
+                  <label className={LABEL_CLS}>{t('Telefon')}</label>
                   <input
                     type="tel"
                     inputMode="numeric"
@@ -591,40 +592,40 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLS}>Açık Adres</label>
+                  <label className={LABEL_CLS}>{t('Açık Adres')}</label>
                   <textarea
                     rows={2}
                     value={editAddress.adres_satiri || ''}
                     onChange={(e) => setEditAddress({ ...editAddress, adres_satiri: e.target.value })}
                     className={'kb-inp kb-ta'}
-                    placeholder="Mahalle, sokak, no, daire"
+                    placeholder={t('Mahalle, sokak, no, daire')}
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLS}>Adres Türü</label>
+                  <label className={LABEL_CLS}>{t('Adres Türü')}</label>
                   <div className="flex rounded-xl overflow-hidden border border-gray-200">
-                    {(['teslimat', 'fatura'] as const).map((t) => (
+                    {(['teslimat', 'fatura'] as const).map((at) => (
                       <button
-                        key={t}
+                        key={at}
                         type="button"
-                        onClick={() => setEditAddress({ ...editAddress, tip: t })}
-                        className={`flex-1 py-2 text-sm font-bold transition-colors ${(editAddress.tip || 'teslimat') === t ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                        onClick={() => setEditAddress({ ...editAddress, tip: at })}
+                        className={`flex-1 py-2 text-sm font-bold transition-colors ${(editAddress.tip || 'teslimat') === at ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                       >
-                        {t === 'teslimat' ? 'Teslimat' : 'Fatura'}
+                        {at === 'teslimat' ? t('Teslimat') : t('Fatura')}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="flex gap-3 pt-1">
                   <button onClick={() => setEditAddress(null)} className="w-1/3 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold text-sm">
-                    Vazgeç
+                    {t('Vazgeç')}
                   </button>
                   <button
                     onClick={handleSaveAddress}
                     disabled={savingAddress}
                     className="flex-1 bg-primary hover:bg-primary/95 text-white py-2.5 rounded-full font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
                   >
-                    {savingAddress ? 'Kaydediliyor...' : 'Kaydet'}
+                    {savingAddress ? t('Kaydediliyor...') : t('Kaydet')}
                   </button>
                 </div>
               </div>
@@ -635,7 +636,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 onClick={() => setEditAddress({ tip: 'teslimat' })}
                 className="w-full border-2 border-dashed border-gray-200 rounded-2xl py-3 flex items-center justify-center gap-2 text-sm font-bold text-gray-500 hover:border-primary hover:text-primary transition-colors"
               >
-                <Plus className="w-4 h-4" /> Yeni Adres Ekle
+                <Plus className="w-4 h-4" /> {t('Yeni Adres Ekle')}
               </button>
             )}
           </div>
@@ -650,42 +651,42 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             {/* E2E 1: Şifre değiştir mit dem aktuellen Passwort */}
             {!sfOffen ? (
               <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => { setSfOffen(true); setSfMeldung(null) }}>
-                <Lock className="w-4 h-4" /> Şifre değiştir
+                <Lock className="w-4 h-4" /> {t('Şifre değiştir')}
               </button>
             ) : (
               <form className="kb-hs-kart space-y-3" onSubmit={sifreDegistir} noValidate data-testid="sifre-degistir">
-                <b className="block text-sm">Şifre değiştir</b>
+                <b className="block text-sm">{t('Şifre değiştir')}</b>
                 {([['sf_eski', 'Mevcut şifre', sfEski, setSfEski, 'current-password'], ['sf_yeni', 'Yeni şifre (en az 8 karakter)', sfYeni, setSfYeni, 'new-password'],
                   ['sf_yeni2', 'Yeni şifre (tekrar)', sfYeni2, setSfYeni2, 'new-password']] as const).map(([id, label, wert, setze, ac]) => (
                   <div key={id} className="kb-f">
-                    <label htmlFor={id}>{label}</label>
+                    <label htmlFor={id}>{t(label)}</label>
                     <div className="kb-in"><input id={id} type="password" autoComplete={ac} value={wert} onChange={(e) => (setze as (v: string) => void)(e.target.value)} /></div>
                   </div>
                 ))}
                 {sfMeldung && <div className={sfMeldung.ok ? 'kb-au-bilgi' : 'kb-au-hata'} role={sfMeldung.ok ? 'status' : 'alert'}>{sfMeldung.text}</div>}
                 <div className="flex gap-2">
-                  <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { setSfOffen(false); setSfEski(''); setSfYeni(''); setSfYeni2('') }}>Vazgeç</button>
-                  <button type="submit" className="kb-btn kb-btn-red flex-1" disabled={sfLaeuft}>{sfLaeuft ? 'Kaydediliyor…' : 'Kaydet'}</button>
+                  <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { setSfOffen(false); setSfEski(''); setSfYeni(''); setSfYeni2('') }}>{t('Vazgeç')}</button>
+                  <button type="submit" className="kb-btn kb-btn-red flex-1" disabled={sfLaeuft}>{sfLaeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>
                 </div>
-                <p className="text-[11px] text-gray-500">Şifreni unuttuysan çıkış yapıp giriş penceresindeki „Şifremi unuttum“ bağlantısını kullan.</p>
+                <p className="text-[11px] text-gray-500">{t('Şifreni unuttuysan çıkış yapıp giriş penceresindeki „Şifremi unuttum“ bağlantısını kullan.')}</p>
               </form>
             )}
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3">
               <Info className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
               <p className="text-[11px] text-blue-700 leading-relaxed">
-                Profil görünürlüğünüzü Takma Ad ayarından yönetebilirsiniz. Kişisel verileriniz KVKK kapsamında korunur.
+                {t('Profil görünürlüğünüzü Takma Ad ayarından yönetebilirsiniz. Kişisel verileriniz KVKK kapsamında korunur.')}
               </p>
             </div>
             {/* G3: engellenen kullanıcılar */}
             <div className="kb-hs-kart">
-              <b style={{ fontSize: 14 }}>Engellenen kullanıcılar</b>
-              <p className="kb-hs-not" style={{ margin: '4px 0 8px' }}>Engellediğin kişiler sana mesaj gönderemez ve ilanlarına teklif veremez. Engellemek için Mesajlar’da konuşmanın menüsünü kullan.</p>
-              {engeller == null ? <p className="text-xs text-gray-500">Yükleniyor…</p> : engeller.length === 0 ? <p className="text-xs text-gray-500">Engellediğin kullanıcı yok.</p> : (
+              <b style={{ fontSize: 14 }}>{t('Engellenen kullanıcılar')}</b>
+              <p className="kb-hs-not" style={{ margin: '4px 0 8px' }}>{t('Engellediğin kişiler sana mesaj gönderemez ve ilanlarına teklif veremez. Engellemek için Mesajlar’da konuşmanın menüsünü kullan.')}</p>
+              {engeller == null ? <p className="text-xs text-gray-500">{t('Yükleniyor…')}</p> : engeller.length === 0 ? <p className="text-xs text-gray-500">{t('Engellediğin kullanıcı yok.')}</p> : (
                 <ul className="space-y-2">
                   {engeller.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span>{e.ad} <span className="text-xs text-gray-400">· {new Date(e.created_at).toLocaleDateString('tr-TR')}</span></span>
-                      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => (l || []).filter((x) => x.id !== e.id))).catch(() => {})}>Engeli kaldır</button>
+                      <span>{e.ad} <span className="text-xs text-gray-400">· {new Date(e.created_at).toLocaleDateString(yerel())}</span></span>
+                      <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => (l || []).filter((x) => x.id !== e.id))).catch(() => {})}>{t('Engeli kaldır')}</button>
                     </li>
                   ))}
                 </ul>
@@ -705,7 +706,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               { key: 'bildirim_sms', label: 'SMS bildirimleri' },
             ].map((item) => (
               <div key={item.key} className="flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl">
-                <span className="text-sm font-semibold text-gray-700">{item.label}</span>
+                <span className="text-sm font-semibold text-gray-700">{t(item.label)}</span>
                 <Toggle
                   on={(notifs as any)[item.key]}
                   onToggle={() => handleToggleNotif({ ...notifs, [item.key]: !(notifs as any)[item.key] })}
@@ -724,8 +725,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             ].map((item) => (
               <div key={item.key} className="flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl">
                 <div>
-                  <p className="text-sm font-semibold text-gray-700">{item.label}</p>
-                  <p className="text-xs text-gray-400">{item.desc}</p>
+                  <p className="text-sm font-semibold text-gray-700">{t(item.label)}</p>
+                  <p className="text-xs text-gray-400">{t(item.desc)}</p>
                 </div>
                 <Toggle
                   on={(notifs as any)[item.key]}
@@ -759,9 +760,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             ].map((tip, idx) => (
               <div key={idx} className="bg-gray-50 border border-gray-100 rounded-2xl p-4">
                 <p className="font-bold text-gray-900 text-sm mb-1 flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-primary flex-shrink-0" /> {tip.title}
+                  <Info className="w-4 h-4 text-primary flex-shrink-0" /> {t(tip.title)}
                 </p>
-                <p className="text-xs text-gray-600 leading-relaxed">{tip.body}</p>
+                <p className="text-xs text-gray-600 leading-relaxed">{t(tip.body)}</p>
               </div>
             ))}
           </div>
@@ -776,14 +777,14 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
             >
               <LogOut className="w-5 h-5 text-gray-500 flex-shrink-0" />
               <div className="text-left flex-1">
-                <p className="font-bold">Tüm Cihazlardan Çıkış Yap</p>
-                <p className="text-xs text-gray-400">Tüm oturumlarınızı sonlandırır</p>
+                <p className="font-bold">{t('Tüm Cihazlardan Çıkış Yap')}</p>
+                <p className="text-xs text-gray-400">{t('Tüm oturumlarınızı sonlandırır')}</p>
               </div>
             </button>
 
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-xs font-bold text-red-600 uppercase tracking-wide flex items-center gap-1.5 mb-3">
-                <AlertTriangle className="w-4 h-4" /> Tehlikeli Bölge
+                <AlertTriangle className="w-4 h-4" /> {t('Tehlikeli Bölge')}
               </p>
               <button
                 onClick={() => setShowDeleteDialog(true)}
@@ -791,8 +792,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               >
                 <Trash2 className="w-5 h-5 flex-shrink-0" />
                 <div className="text-left flex-1">
-                  <p className="font-bold">Hesabımı Sil ve Beni Unut</p>
-                  <p className="text-xs text-red-400">Bu işlem 30 gün sonra geri alınamaz</p>
+                  <p className="font-bold">{t('Hesabımı Sil ve Beni Unut')}</p>
+                  <p className="text-xs text-red-400">{t('Bu işlem 30 gün sonra geri alınamaz')}</p>
                 </div>
               </button>
             </div>
@@ -807,7 +808,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   if (!user) return (
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
       <i className="ti ti-settings" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
-      <p>Ayarlarınızı görmek için giriş yapın.</p>
+      <p>{t('Ayarlarınızı görmek için giriş yapın.')}</p>
     </div>
   )
 
@@ -822,7 +823,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               else onBack?.()
             }}
             className="kb-iconbtn"
-            aria-label="Geri"
+            aria-label={t('Geri')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -867,7 +868,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               </div>
             ) : (
               <div className="kb-bos" style={{ padding: 40 }}>
-                <p className="text-sm">Soldaki menüden bir bölüm seçin</p>
+                <p className="text-sm">{t('Soldaki menüden bir bölüm seçin')}</p>
               </div>
             )}
           </div>
@@ -885,38 +886,38 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
                 <AlertTriangle className="w-5 h-5 text-red-600" />
               </div>
-              <h3 className="font-bold text-gray-900">Hesabımı Sil ve Beni Unut</h3>
+              <h3 className="font-bold text-gray-900">{t('Hesabımı Sil ve Beni Unut')}</h3>
             </div>
             {silmeSonuc ? (
               <>
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-gray-700 mb-5">{silmeSonuc}</div>
                 <button onClick={() => { setShowDeleteDialog(false); setSilmeSonuc(''); logout() }}
                   className="w-full bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-2.5 text-sm font-bold">
-                  Tamam
+                  {t('Tamam')}
                 </button>
               </>
             ) : (
               <>
                 {/* Text beschreibt den tatsaechlichen Ablauf (lib/hesapSilme.js). */}
                 <p className="text-sm text-gray-600 mb-2">
-                  Onayladığınızda aktif ilanlarınız hemen yayından kaldırılır ve oturumunuz kapanır. <strong>30 gün</strong> içinde tekrar giriş yaparsanız talep iptal edilir ve ilanlarınız geri gelir.
+                  {t('Onayladığınızda aktif ilanlarınız hemen yayından kaldırılır ve oturumunuz kapanır. {x} içinde tekrar giriş yaparsanız talep iptal edilir ve ilanlarınız geri gelir.').split('{x}')[0]}<strong>{t('30 gün')}</strong>{t('Onayladığınızda aktif ilanlarınız hemen yayından kaldırılır ve oturumunuz kapanır. {x} içinde tekrar giriş yaparsanız talep iptal edilir ve ilanlarınız geri gelir.').split('{x}')[1]}
                 </p>
                 <p className="text-sm text-gray-600 mb-4">
-                  30 gün sonunda adınız, e-posta adresiniz, telefonunuz ve kimlik bilgileriniz anonimleştirilir, ilanlarınız kalıcı olarak kapatılır. Yasal saklama süresi olan ödeme ve fatura kayıtları süre sonuna kadar saklanır.
+                  {t('30 gün sonunda adınız, e-posta adresiniz, telefonunuz ve kimlik bilgileriniz anonimleştirilir, ilanlarınız kalıcı olarak kapatılır. Yasal saklama süresi olan ödeme ve fatura kayıtları süre sonuna kadar saklanır.')}
                 </p>
-                <div className="space-y-2 mb-4" role="radiogroup" aria-label="Silme şekli">
+                <div className="space-y-2 mb-4" role="radiogroup" aria-label={t('Silme şekli')}>
                   <label className={`flex gap-3 items-start rounded-xl border p-3 cursor-pointer ${!silmeHemen ? 'border-primary bg-primary/5' : 'border-gray-200'}`}>
                     <input type="radio" name="silme-sekli" className="mt-1" checked={!silmeHemen} onChange={() => setSilmeHemen(false)} />
-                    <span className="text-sm"><b className="block text-gray-900">30 gün sonra sil</b><span className="text-gray-600">Fikrinizi değiştirirseniz giriş yaparak iptal edebilirsiniz.</span></span>
+                    <span className="text-sm"><b className="block text-gray-900">{t('30 gün sonra sil')}</b><span className="text-gray-600">{t('Fikrinizi değiştirirseniz giriş yaparak iptal edebilirsiniz.')}</span></span>
                   </label>
                   <label className={`flex gap-3 items-start rounded-xl border p-3 cursor-pointer ${silmeHemen ? 'border-red-500 bg-red-50' : 'border-gray-200'}`}>
                     <input type="radio" name="silme-sekli" className="mt-1" checked={silmeHemen} onChange={() => setSilmeHemen(true)} />
-                    <span className="text-sm"><b className="block text-gray-900">Hemen sil</b><span className="text-gray-600">Bilgileriniz şimdi anonimleştirilir, ilan görselleriniz ve profil fotoğrafınız hemen silinir. Geri alınamaz.</span></span>
+                    <span className="text-sm"><b className="block text-gray-900">{t('Hemen sil')}</b><span className="text-gray-600">{t('Bilgileriniz şimdi anonimleştirilir, ilan görselleriniz ve profil fotoğrafınız hemen silinir. Geri alınamaz.')}</span></span>
                   </label>
                 </div>
                 {silmeHemen && (
                   <label className="block text-sm text-gray-700 mb-4">
-                    Onaylamak için <b>SİL</b> yazın
+                    {t('Onaylamak için {x} yazın').split('{x}')[0]}<b>SİL</b>{t('Onaylamak için {x} yazın').split('{x}')[1]}
                     <input value={silmeOnay} onChange={(e) => setSilmeOnay(e.target.value)} autoComplete="off"
                       className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-red-500 focus:outline-none" />
                   </label>
@@ -926,10 +927,10 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 )}
                 <div className="flex gap-3">
                   <button onClick={() => setShowDeleteDialog(false)} disabled={silmeLaeuft} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full py-2.5 text-sm font-bold disabled:opacity-50">
-                    Vazgeç
+                    {t('Vazgeç')}
                   </button>
                   <button onClick={handleDeleteAccount} disabled={silmeLaeuft || (silmeHemen && silmeOnay.trim().toLocaleUpperCase('tr-TR') !== 'SİL')} className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-full py-2.5 text-sm font-bold active:scale-95 transition-all disabled:opacity-50">
-                    {silmeLaeuft ? 'İşleniyor…' : (silmeHemen ? 'Hemen Sil' : 'Hesabı Sil')}
+                    {silmeLaeuft ? t('İşleniyor…') : (silmeHemen ? t('Hemen Sil') : t('Hesabı Sil'))}
                   </button>
                 </div>
               </>
@@ -950,17 +951,17 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
               <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
                 <LogOut className="w-5 h-5 text-primary" />
               </div>
-              <h3 className="font-bold text-gray-900">Tüm Cihazlardan Çıkış</h3>
+              <h3 className="font-bold text-gray-900">{t('Tüm Cihazlardan Çıkış')}</h3>
             </div>
             <p className="text-sm text-gray-600 mb-5">
-              Telefon ve bilgisayar dahil tüm cihazlardaki oturumlarınız kapatılacaktır.
+              {t('Telefon ve bilgisayar dahil tüm cihazlardaki oturumlarınız kapatılacaktır.')}
             </p>
             <div className="flex gap-3">
               <button onClick={() => setShowLogoutDialog(false)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full py-2.5 text-sm font-bold">
-                İptal
+                {t('İptal')}
               </button>
               <button onClick={handleLogoutAll} className="flex-1 bg-primary hover:bg-primary/95 text-white rounded-full min-h-[44px] py-2.5 text-sm font-bold active:scale-95 transition-all">
-                Çıkış Yap
+                {t('Çıkış Yap')}
               </button>
             </div>
           </div>

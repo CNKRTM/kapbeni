@@ -30,6 +30,7 @@ import { useKategoriAgac, hauptKategorie, type Category } from '../../data/kateg
 import { kleinUrl } from '../../lib/medya'
 import { formatFiyat } from '../ProductCard'
 import { KatEtiket } from './KatIcon'
+import { t } from '../../lib/dil'
 
 interface ApiSlide {
   id: number
@@ -64,8 +65,8 @@ const KAT_FOLIE: Record<string, { baslik: string; alt: string; foto?: boolean }>
   'antika': { baslik: 'Geçmişten gelen değer', alt: 'Antika mobilya, koleksiyon, eski eşya: hikâyesi olan parçalar.', foto: true },
   'fabrika-satisi': { baslik: 'Üreticiden doğrudan', alt: 'Fabrika ve üreticilerden toptan veya parti ilanları.', foto: true },
 }
-const STANDARD_FOLIE = (ad: string) => ({ baslik: ad, alt: 'Bu kategorideki ilanlara göz at, satıcıyla doğrudan yazış.' })
-const STANDARD_YAKINDA = (ad: string) => ({ baslik: `${ad} çok yakında`, alt: 'Kategori hazırlanıyor. İlk ilanı sen ver.' })
+const STANDARD_FOLIE = (ad: string) => ({ baslik: ad, alt: t('Bu kategorideki ilanlara göz at, satıcıyla doğrudan yazış.') })
+const STANDARD_YAKINDA = (ad: string) => ({ baslik: t('{ad} çok yakında', { ad }), alt: t('Kategori hazırlanıyor. İlk ilanı sen ver.') })
 const katFoto = (slug: string) => (KAT_FOLIE[slug]?.foto ? `/hero/kat/${slug}.webp` : null)
 
 // Begriffe, die nicht auf die Startseite gehören (Burak 02.12.2026). Gleiche Liste wie
@@ -135,7 +136,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
         key: `s${s.id}`, baslik: s.baslik, alt: s.alt_baslik || '',
         foto: s.gorsel_url || (haupt && katFoto(haupt.id)) || null, klein: sliderKlein(s.gorsel_url),
         ornek: !!s.ornek, haupt, hedef, ilanVer, yakinda: false,
-        ctaText: !s.cta_text || /hemen al/i.test(s.cta_text) ? 'İlanları gör' : s.cta_text,
+        ctaText: !s.cta_text || /hemen al/i.test(s.cta_text) ? t('İlanları gör') : s.cta_text,
         renk: [s.bg_renk_1 || '#B61722', s.bg_renk_2 || '#E53935'],
       }
     }
@@ -145,18 +146,19 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
       const admin = adminJeKat.get(k.id)
       if (k.yakinda) {
         // „Yakında“: nie Admin-Texte wie „İlanları gör“ — die Kategorie hat noch kaum İlanlar
-        const t = KAT_FOLIE[k.id] && /yakında/i.test(KAT_FOLIE[k.id].baslik) ? KAT_FOLIE[k.id] : STANDARD_YAKINDA(k.label)
+        const td = KAT_FOLIE[k.id] && /yakında/i.test(KAT_FOLIE[k.id].baslik) ? { baslik: t(KAT_FOLIE[k.id].baslik), alt: t(KAT_FOLIE[k.id].alt) } : STANDARD_YAKINDA(k.label)
         return {
-          key: `k${k.id}`, baslik: t.baslik, alt: t.alt,
+          key: `k${k.id}`, baslik: td.baslik, alt: td.alt,
           foto: katFoto(k.id) || admin?.gorsel_url || null, klein: katFoto(k.id) ? null : sliderKlein(admin?.gorsel_url || null),
-          ornek: false, haupt: k, hedef: k.id, ilanVer: false, yakinda: true, ctaText: 'Kategoriye göz at', renk: ['#B61722', '#E53935'],
+          ornek: false, haupt: k, hedef: k.id, ilanVer: false, yakinda: true, ctaText: t('Kategoriye göz at'), renk: ['#B61722', '#E53935'],
         }
       }
       if (admin) return { ...ausAdmin(admin, k), key: `k${k.id}` }
-      const t = KAT_FOLIE[k.id] || STANDARD_FOLIE(k.label)
+      const kf = KAT_FOLIE[k.id]
+      const td = kf ? { baslik: t(kf.baslik), alt: t(kf.alt) } : STANDARD_FOLIE(k.label)
       return {
-        key: `k${k.id}`, baslik: t.baslik, alt: t.alt, foto: katFoto(k.id), klein: null, ornek: false,
-        haupt: k, hedef: k.id, ilanVer: false, yakinda: false, ctaText: 'İlanları gör', renk: ['#B61722', '#E53935'],
+        key: `k${k.id}`, baslik: td.baslik, alt: td.alt, foto: katFoto(k.id), klein: null, ornek: false,
+        haupt: k, hedef: k.id, ilanVer: false, yakinda: false, ctaText: t('İlanları gör'), renk: ['#B61722', '#E53935'],
       }
     })
     return [...jeKat, ...ohneKat.map((s) => ausAdmin(s, null))]
@@ -170,8 +172,8 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   useEffect(() => {
     if (n < 2 || pause) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const t = window.setTimeout(() => setCur((c) => (c + 1) % n), 6000)
-    return () => window.clearTimeout(t)
+    const tm = window.setTimeout(() => setCur((c) => (c + 1) % n), 6000)
+    return () => window.clearTimeout(tm)
   }, [cur, n, pause])
   useEffect(() => () => window.clearTimeout(touchT.current), [])
 
@@ -237,28 +239,28 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
             {pop && (
               <button type="button" className="kb-price-pop" tabIndex={aktiv ? 0 : -1} onClick={() => onIlan(pop)}>
                 <img src={kleinUrl(pop.image) || pop.image} alt="" />
-                <span><small>{pop.title}</small><b>{formatFiyat(pop.price)}</b>{pop.ornek && <span className="kb-yeni kb-yakinda kb-pop-orn">Örnek</span>}</span>
+                <span><small>{pop.title}</small><b>{formatFiyat(pop.price)}</b>{pop.ornek && <span className="kb-yeni kb-yakinda kb-pop-orn">{t('Örnek')}</span>}</span>
               </button>
             )}
             <div className="kb-cap">
               <span className="kb-eyebrow" style={{ color: '#fff' }}>
                 {f.haupt?.label || 'Kap Beni'}
                 {f.yakinda && <> <KatEtiket kat={f.haupt} /></>}
-                {f.ornek && <span className="kb-ornek">Örnek</span>}
+                {f.ornek && <span className="kb-ornek">{t('Örnek')}</span>}
               </span>
               <h1>{f.baslik}</h1>
               {f.alt ? <p>{f.alt}</p> : <p />}
               <div className="row">
                 {f.yakinda ? (
                   <>
-                    <button type="button" className="kb-btn kb-btn-red" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ İlan ver</button>
+                    <button type="button" className="kb-btn kb-btn-red" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ {t('İlan ver')}</button>
                     <button type="button" className="kb-btn kb-btn-white" tabIndex={aktiv ? 0 : -1} onClick={cta}>{f.ctaText}</button>
                   </>
                 ) : (
                   <>
                     <button type="button" className="kb-btn kb-btn-red" tabIndex={aktiv ? 0 : -1} onClick={cta}>{f.ctaText} →</button>
                     {!f.ilanVer && (
-                      <button type="button" className="kb-btn kb-btn-white" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ İlan ver</button>
+                      <button type="button" className="kb-btn kb-btn-white" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ {t('İlan ver')}</button>
                     )}
                   </>
                 )}
@@ -272,15 +274,15 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
           <div className={`kb-dots${viele ? ' viele' : ''}`}>
             {folien.map((f, k) => (
               <button key={`${f.key}-${k === cur ? `${cur}-${pause ? 'p' : 'l'}` : 'x'}`} type="button" className={k === cur ? 'on' : ''}
-                aria-label={`Slayt ${k + 1}${f.haupt ? `: ${f.haupt.label}` : ''}`} aria-current={k === cur ? 'true' : undefined} onClick={() => go(k)}>
+                aria-label={t('Slayt {n}', { n: k + 1 }) + (f.haupt ? `: ${f.haupt.label}` : '')} aria-current={k === cur ? 'true' : undefined} onClick={() => go(k)}>
                 <i />
               </button>
             ))}
           </div>
           {viele && <span className="kb-dots-zahl" aria-hidden="true">{String(cur + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>}
           <div className="kb-arrows">
-            <button type="button" aria-label="Önceki" onClick={() => go(cur - 1)}>‹</button>
-            <button type="button" aria-label="Sonraki" onClick={() => go(cur + 1)}>›</button>
+            <button type="button" aria-label={t('Önceki')} onClick={() => go(cur - 1)}>‹</button>
+            <button type="button" aria-label={t('Sonraki')} onClick={() => go(cur + 1)}>›</button>
           </div>
         </>
       )}

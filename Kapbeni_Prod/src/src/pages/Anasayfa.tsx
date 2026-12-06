@@ -23,6 +23,7 @@ import UygulamaBlok from '../components/kb/UygulamaBlok'
 import KimlikBand from '../components/kb/KimlikBand'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
+import { t, yerel } from '../lib/dil'
 
 interface Props {
   /** Die neuesten İlanlar aus App.tsx (Hero, Favoriten-Zustand) */
@@ -135,7 +136,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         />
         <div className="kb-marq" aria-hidden="true">
           <div className="tr">
-            {[...LAUFBAND, ...LAUFBAND].map(([ic, t], k) => <span key={k}><i className={`ti ${ic}`} />{t}</span>)}
+            {[...LAUFBAND, ...LAUFBAND].map(([ic, tx], k) => <span key={k}><i className={`ti ${ic}`} />{t(tx)}</span>)}
           </div>
         </div>
       </section>
@@ -143,10 +144,10 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       {trend.length > 0 && (
         <section className="kb-sec kb-wrap">
           <div className="kb-sec-h">
-            <h2>Trend Kategoriler</h2>
-            <button type="button" className="kb-link" onClick={() => onGezgin(null)}>Tümünü Gör →</button>
+            <h2>{t('Trend Kategoriler')}</h2>
+            <button type="button" className="kb-link" onClick={() => onGezgin(null)}>{t('Tümünü Gör →')}</button>
           </div>
-          <KbSlider min={[120, 150]} label="Trend kategoriler">
+          <KbSlider min={[120, 150]} label={t('Trend kategoriler')}>
             {trend.map((k) => (
               <button type="button" key={k.id} className="kb-tcat" onClick={() => onGezgin(k.id)}>
                 <div className="im">
@@ -163,11 +164,11 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
 
       <section className="kb-wrap" style={{ paddingBottom: 20 }}>
         <div className="kb-sec-h">
-          <div><span className="kb-eyebrow">★ Öne çıkan</span><h2>Süper İlanlar</h2></div>
-          {supers.length > 0 && <button type="button" className="kb-link" onClick={onKesfet}>Tümünü Gör →</button>}
+          <div><span className="kb-eyebrow">★ {t('Öne çıkan')}</span><h2>{t('Süper İlanlar')}</h2></div>
+          {supers.length > 0 && <button type="button" className="kb-link" onClick={onKesfet}>{t('Tümünü Gör →')}</button>}
         </div>
         {boosted === null ? null : supers.length ? (
-          <KbSlider min={[150, 230]} label="Süper ilanlar">
+          <KbSlider min={[150, 230]} label={t('Süper ilanlar')}>
             {supers.map((l) => (
               <ProductCard
                 key={l.id}
@@ -182,29 +183,29 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         ) : (
           <div className="kb-bos" style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span className="kb-ki lg" style={{ background: 'var(--redsoft)', color: 'var(--red2)', boxShadow: 'none' }}><i className="ti ti-star" /></span>
-            <span style={{ flex: '1 1 220px' }}>Şu anda öne çıkarılmış ilan yok. İlanını ana sayfa vitrininde göstermek için paketlere göz at.</span>
-            <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onPaketler}>Paketler</button>
+            <span style={{ flex: '1 1 220px' }}>{t('Şu anda öne çıkarılmış ilan yok. İlanını ana sayfa vitrininde göstermek için paketlere göz at.')}</span>
+            <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onPaketler}>{t('Paketler')}</button>
           </div>
         )}
       </section>
 
       <section className="kb-sec kb-wrap">
         <div className="kb-sec-h">
-          <h2>Taze ilanlar</h2>
-          <div className="kb-view-t" role="group" aria-label="Görünüm">
-            <button type="button" className={raster ? 'on' : ''} aria-label="Kılavuz görünümü" aria-pressed={raster} onClick={() => setRaster(true)}>
+          <h2>{t('Taze ilanlar')}</h2>
+          <div className="kb-view-t" role="group" aria-label={t('Görünüm')}>
+            <button type="button" className={raster ? 'on' : ''} aria-label={t('Kılavuz görünümü')} aria-pressed={raster} onClick={() => setRaster(true)}>
               <i className="ti ti-layout-grid" />
             </button>
-            <button type="button" className={raster ? '' : 'on'} aria-label="Liste görünümü" aria-pressed={!raster} onClick={() => setRaster(false)}>
+            <button type="button" className={raster ? '' : 'on'} aria-label={t('Liste görünümü')} aria-pressed={!raster} onClick={() => setRaster(false)}>
               <i className="ti ti-list" />
             </button>
           </div>
         </div>
         {(chipKats.length > 0 || hatSifir) && (
           <KbSlider chips gap={8} style={{ marginBottom: 10 }}>
-            <button type="button" className={`kb-chip${filtre === 'all' ? ' on' : ''}`} onClick={() => setzeFiltre('all')}>Tümü</button>
+            <button type="button" className={`kb-chip${filtre === 'all' ? ' on' : ''}`} onClick={() => setzeFiltre('all')}>{t('Tümü')}</button>
             {hatSifir && (
-              <button type="button" className={`kb-chip${filtre === 'sifir' ? ' on' : ''}`} onClick={() => setzeFiltre('sifir')}>✦ Sıfır <span className="kb-sub-n">{sifirZahl}</span></button>
+              <button type="button" className={`kb-chip${filtre === 'sifir' ? ' on' : ''}`} onClick={() => setzeFiltre('sifir')}>✦ {t('Sıfır')} <span className="kb-sub-n">{sifirZahl}</span></button>
             )}
             {chipKats.map((k) => (
               <button type="button" key={k.id} className={`kb-chip${filtre === k.id ? ' on' : ''}`} onClick={() => setzeFiltre(k.id)}>{k.label} <span className="kb-sub-n">{anaKatZahl[k.id]}</span></button>
@@ -225,18 +226,18 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             ))}
           </div>
         ) : (
-          <div className="kb-bos">{tazeLaedt ? 'İlanlar yükleniyor…' : 'Bu filtrede ilan yok.'}</div>
+          <div className="kb-bos">{tazeLaedt ? t('İlanlar yükleniyor…') : t('Bu filtrede ilan yok.')}</div>
         )}
         {taze.length > 0 && (
           <div className="kb-mehr">
-            <small>{taze.length.toLocaleString('tr-TR')} / {tazeToplam.toLocaleString('tr-TR')} ilan</small>
+            <small>{t('{n} / {m} ilan', { n: taze.length.toLocaleString(yerel()), m: tazeToplam.toLocaleString(yerel()) })}</small>
             {taze.length < tazeToplam && (
               <button type="button" className="kb-btn kb-btn-ghost" onClick={tazeMehrLaden} disabled={tazeMehr}>
-                {tazeMehr ? 'Yükleniyor…' : 'Daha fazla yükle'}
+                {tazeMehr ? t('Yükleniyor…') : t('Daha fazla yükle')}
               </button>
             )}
             <button type="button" className="kb-link" onClick={() => (filtre !== 'all' && filtre !== 'sifir' ? onKategori(filtre) : onKesfet())}>
-              Tüm ilanlar ve filtreler →
+              {t('Tüm ilanlar ve filtreler →')}
             </button>
           </div>
         )}
@@ -249,8 +250,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
 
       <section className="kb-sec kb-wrap">
         <div className="kb-sec-h">
-          <div><span className="kb-eyebrow">Nasıl çalışır?</span><h2>Kimliği doğrulanmış satıcılarla alışveriş</h2></div>
-          <a href="#/nasil-calisir">Daha fazla →</a>
+          <div><span className="kb-eyebrow">{t('Nasıl çalışır?')}</span><h2>{t('Kimliği doğrulanmış satıcılarla alışveriş')}</h2></div>
+          <a href="#/nasil-calisir">{t('Daha fazla →')}</a>
         </div>
         <NasilCalisirAkis />
       </section>
@@ -258,8 +259,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       {kategoriler.length > 0 && (
         <section className="kb-sec kb-wrap">
           <div className="kb-sec-h">
-            <div><span className="kb-eyebrow">Kategori gezgini</span><h2>Tüm kategoriler</h2></div>
-            <button type="button" className="kb-link" onClick={() => onGezgin(null)}>Gezgini aç →</button>
+            <div><span className="kb-eyebrow">{t('Kategori gezgini')}</span><h2>{t('Tüm kategoriler')}</h2></div>
+            <button type="button" className="kb-link" onClick={() => onGezgin(null)}>{t('Gezgini aç →')}</button>
           </div>
           <div className="kb-allk">
             {kategoriler.map((k) => {

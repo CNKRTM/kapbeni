@@ -2,6 +2,8 @@
 // Mesajlar mit Zähler, Favoriler, Hesabım und – nur in der App, solange das Konto nicht geprüft
 // ist – „Kimlik“ (Burak 04.12.2026). Die Leiste lässt sich seitlich wischen (5 Knöpfe sichtbar,
 // der Rest rechts angeschnitten). Ab 900 px ausgeblendet (dann trägt der Kopf die Navigation).
+import { t } from '../lib/dil'
+
 interface Props {
   activeTab: string
   setActiveTab: (tab: string) => void
@@ -24,13 +26,13 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
       onClick={() => setActiveTab(tab)}
     >
       <i className={`ti ${icon}`} />
-      {label}
+      {t(label)}
       {extra}
     </button>
   )
   const hesapAktiv = HESAP_TABS.includes(activeTab)
   return (
-    <nav className="kb-bnav kaydir" aria-label="Alt menü">
+    <nav className="kb-bnav kaydir" aria-label={t('Alt menü')}>
       <div className="ray">
         {knopf('home', 'ti-home', 'Ana Sayfa')}
         {/* Burak 06.12.2026: Solange die Kimlik offen ist, steht „Kimlik“ auf dem Platz von Keşfet;
@@ -38,18 +40,18 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
         {kimlikGoster && onKimlik ? (
           <button type="button" className="kimlik" onClick={onKimlik} data-testid="bnav-kimlik">
             <i className="ti ti-id" />
-            Kimlik
+            {t('Kimlik')}
             <span className="dot" aria-hidden="true" />
           </button>
         ) : knopf('discover', 'ti-compass', 'Keşfet')}
-        <button type="button" className="plus" onClick={onOpenSellModal} aria-label="İlan ver">
+        <button type="button" className="plus" onClick={onOpenSellModal} aria-label={t('İlan ver')}>
           <i className="ti ti-plus" />
         </button>
         {knopf('messages', 'ti-message-circle', 'Mesajlar', unreadCount > 0 ? <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span> : null)}
         {knopf('favorites', 'ti-heart', 'Favoriler')}
         <button type="button" className={hesapAktiv ? 'on' : ''} aria-current={hesapAktiv ? 'page' : undefined} onClick={onHesabim}>
           <i className="ti ti-user-circle" />
-          Hesabım
+          {t('Hesabım')}
         </button>
       </div>
     </nav>

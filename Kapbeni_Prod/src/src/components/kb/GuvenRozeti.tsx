@@ -9,14 +9,18 @@
 //  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
+import { t, aktifDil, yerel } from '../../lib/dil'
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
-export const uyelikTarihi = (t?: string | null) => {
-  if (!t) return null
-  const d = new Date(t)
-  return isNaN(d.getTime()) ? null : `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}`
+export const uyelikTarihi = (ts?: string | null) => {
+  if (!ts) return null
+  const d = new Date(ts)
+  if (isNaN(d.getTime())) return null
+  // Andere Sprachen: Datum im Format der Sprache
+  if (aktifDil() !== 'tr') return d.toLocaleDateString(yerel(), { day: 'numeric', month: 'long', year: 'numeric' })
+  return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}`
 }
-export const yeniUyeMi = (t?: string | null) => !!t && Date.now() - new Date(t).getTime() < 30 * 86400000
+export const yeniUyeMi = (ts?: string | null) => !!ts && Date.now() - new Date(ts).getTime() < 30 * 86400000
 
 type Props = { kayitliSatici?: boolean; tcDurumu?: string | null; kayitTarihi?: string | null }
 
@@ -62,14 +66,14 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
         <button ref={ref} type="button" className={`kb-rozet${stufe === 'girildi' ? ' neutral' : ''}${auf ? ' auf' : ''}`}
           aria-expanded={auf} onPointerEnter={ausrichten} onFocus={ausrichten}
           onClick={(e) => { e.stopPropagation(); ausrichten(); setAuf(!auf) }}>
-          <i className={`ti ${stufe === 'girildi' ? 'ti-id' : 'ti-circle-check-filled'}`} aria-hidden="true" />{text}
+          <i className={`ti ${stufe === 'girildi' ? 'ti-id' : 'ti-circle-check-filled'}`} aria-hidden="true" />{t(text)}
           <span className="tip" role="tooltip" style={{ left: tipX }}>
-            {tarih ? `Üyelik tarihi: ${tarih}` : 'Üyelik tarihi bilinmiyor'}
-            <small>{erklaerung}</small>
+            {tarih ? t('Üyelik tarihi: {tarih}', { tarih }) : t('Üyelik tarihi bilinmiyor')}
+            <small>{t(erklaerung)}</small>
           </span>
         </button>
       )}
-      {yeni && <span className="kb-yeniuye" title={tarih ? `Üyelik tarihi: ${tarih}` : undefined}><i className="ti ti-sparkles" aria-hidden="true" />Yeni üye</span>}
+      {yeni && <span className="kb-yeniuye" title={tarih ? t('Üyelik tarihi: {tarih}', { tarih }) : undefined}><i className="ti ti-sparkles" aria-hidden="true" />{t('Yeni üye')}</span>}
     </>
   )
 }

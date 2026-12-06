@@ -1,5 +1,7 @@
 // Açık kaynak lisansları der Kap-Beni-App (Sammelliste 2, Punkt 7: nicht mehr auf dem KYC-Startbildschirm).
 // Gleiche Einträge wie LicensesActivity.kt in der App (dort mit vollen Lizenztexten, Pflicht für LGPL).
+import { t } from '../../lib/dil'
+
 interface Props { onBack?: () => void }
 
 const LGPL_NOT = 'Bu kütüphane GNU LGPL lisanslıdır. Uygulamaya değiştirilmeden, ayrı bir Java kütüphanesi olarak eklenmiştir; küçültülmez ve kodu karartılmaz. Kendi derlediğin veya değiştirdiğin bir sürümle değiştirebilirsin. Kaynak kodu aşağıdaki bağlantılardan alınabilir; istersen Kap Beni’den de isteyebilirsin.'
@@ -30,23 +32,23 @@ export default function AcikKaynakLisanslari({ onBack }: Props) {
   return (
     <div className="kb-wrap kb-legal">
       <nav className="kb-crumb" style={{ marginBottom: 12 }}>
-        <button onClick={goBack}><i className="ti ti-arrow-left" /> Geri dön</button>
+        <button onClick={goBack}><i className="ti ti-arrow-left" /> {t('Geri dön')}</button>
       </nav>
       <div className="kb-hs-h">
         <div>
-          <span className="kb-eyebrow">Yasal</span>
-          <h1>Açık kaynak lisansları</h1>
-          <p>Kap Beni uygulamasında kimlik doğrulama için kullanılan kütüphaneler ve modeller. Tam lisans metinleri uygulamada da yer alır.</p>
+          <span className="kb-eyebrow">{t('Yasal')}</span>
+          <h1>{t('Açık kaynak lisansları')}</h1>
+          <p>{t('Kap Beni uygulamasında kimlik doğrulama için kullanılan kütüphaneler ve modeller. Tam lisans metinleri uygulamada da yer alır.')}</p>
         </div>
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
         {LISTE.map((e) => (
           <div key={e.ad} className="kb-hs-kart">
-            <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>{e.ad}</h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink2)' }}>{e.surum ? `Sürüm ${e.surum} · ` : ''}{e.lisans}</p>
-            {e.not && <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--ink2)', lineHeight: 1.5 }}>{e.not}</p>}
+            <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>{t(e.ad)}</h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink2)' }}>{e.surum ? t('Sürüm {v}', { v: e.surum }) + ' · ' : ''}{t(e.lisans)}</p>
+            {e.not && <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--ink2)', lineHeight: 1.5 }}>{t(e.not)}</p>}
             <p style={{ margin: '8px 0 0', fontSize: 13, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              {e.linkler.map(([t, u]) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--red)', fontWeight: 700 }}>{t} ↗</a>)}
+              {e.linkler.map(([ad, u]) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--red)', fontWeight: 700 }}>{t(ad)} ↗</a>)}
             </p>
           </div>
         ))}

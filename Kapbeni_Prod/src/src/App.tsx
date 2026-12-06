@@ -1,4 +1,5 @@
 import { useFabAusweichen } from './lib/fabAusweichen'
+import { t } from './lib/dil'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronUp, CheckCircle } from 'lucide-react'
@@ -168,9 +169,9 @@ export default function App() {
     setKimlikDavet(false); setKimlikLaeuft(true)
     try {
       const s = await kimlikAppBaslat()
-      if (s?.durum === 'dogrulandi') showToast('Kimlik kontrolü tamamlandı')
+      if (s?.durum === 'dogrulandi') showToast(t('Kimlik kontrolü tamamlandı'))
     } catch (e) {
-      if (!iptalMiK(e)) showToast((e as any)?.message || 'Kimlik kontrolü başlatılamadı')
+      if (!iptalMiK(e)) showToast((e as any)?.message || t('Kimlik kontrolü başlatılamadı'))
     } finally { setKimlikLaeuft(false) }
   }
   const kimlikKnopf = () => {
@@ -525,9 +526,9 @@ export default function App() {
   // Neues Konto über Google: Hinweis auf die T.C.-Pflicht beim İlan vermek (länger sichtbar als üblich)
   useEffect(() => {
     if (!GOOGLE_DONUS.yeni) return
-    setToast('Hesabın Google ile oluşturuldu.')
-    const t = setTimeout(() => setToast(null), 7000)
-    return () => clearTimeout(t)
+    setToast(t('Hesabın Google ile oluşturuldu.'))
+    const zt = setTimeout(() => setToast(null), 7000)
+    return () => clearTimeout(zt)
   }, [])
 
   const submitListing = async (listing: Listing, files?: File[], video?: File | null, ekstra?: IlanEkstra) => {
@@ -586,13 +587,13 @@ export default function App() {
   const zeigeNeuesIlan = async (uuid: string) => {
     setShowSellModal(false)
     try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
-    catch { showToast('İlan yüklenemedi.') }
+    catch { showToast(t('İlan yüklenemedi.')) }
   }
 
   /** İlan per uuid öffnen (Chat-Kopf in Mesajlar, Stufe 4) – Detail aus der API. */
   const zeigeIlan = async (uuid: string) => {
     try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
-    catch { showToast('İlan yüklenemedi.') }
+    catch { showToast(t('İlan yüklenemedi.')) }
   }
 
   /**
@@ -605,7 +606,7 @@ export default function App() {
     if (!isLoggedIn) { setShowAuthModal(true); return }
     try {
       const d = await ilanlarApiEdit.getOne(ilanId)
-      if (!d || !d.uuid) { showToast('İlan yüklenemedi.'); return }
+      if (!d || !d.uuid) { showToast(t('İlan yüklenemedi.')); return }
       setBearbeiteVorgabe({
         uuid: d.uuid,
         baslik: d.baslik || '',
@@ -623,7 +624,7 @@ export default function App() {
         kargoVar: d.kargo_var !== false,
       })
     } catch (err: any) {
-      showToast(err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : (err?.message || 'İlan yüklenemedi.'))
+      showToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan yüklenemedi.')))
     }
   }
 
@@ -649,7 +650,7 @@ export default function App() {
 
       await ilanlarApiEdit.update(a.uuid, form)
       setBearbeiteVorgabe(null)
-      showToast('İlan güncellendi!')
+      showToast(t('İlan güncellendi!'))
       fetchListings()
       setListenSignal((n) => n + 1)
       invalidateKategoriAgac()
@@ -662,8 +663,8 @@ export default function App() {
       // gibt den Knopf wieder frei. Sie bleibt dabei offen, die Eingaben
       // bleiben erhalten.
       throw new Error(err?.message === 'Unauthorized'
-        ? 'Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.'
-        : (err?.message || 'İlan güncellenemedi.'))
+        ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.')
+        : (err?.message || t('İlan güncellenemedi.')))
     }
   }
 
@@ -707,12 +708,12 @@ export default function App() {
       // das geloeschte Inserat sichtbar und das Loeschen saehe wirkungslos aus.
       setListings((prev) => prev.filter((l) => l.id !== uuid))
       nachDemLoeschen(uuid)
-      showToast('İlan silindi.')
+      showToast(t('İlan silindi.'))
       fetchListings()
       setListenSignal((n) => n + 1)
       invalidateKategoriAgac()
     } catch (err: any) {
-      showToast(err?.message === 'Unauthorized' ? 'Lütfen giriş yapın.' : (err?.message || 'İlan silinemedi.'))
+      showToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan silinemedi.')))
     }
   }
 
@@ -727,10 +728,10 @@ export default function App() {
     setze(newFav)
     try {
       newFav ? await favorilerApi.add(id) : await favorilerApi.remove(id)
-      showToast(newFav ? 'Favorilere eklendi!' : 'Favorilerden çıkarıldı')
+      showToast(newFav ? t('Favorilere eklendi!') : t('Favorilerden çıkarıldı'))
     } catch {
       setze(!newFav)
-      showToast('İşlem yapılamadı. Lütfen tekrar deneyin.')
+      showToast(t('İşlem yapılamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -748,7 +749,7 @@ export default function App() {
       }
     } catch (e: any) {
       // G3: Blockade/Stundenbremse liefern einen eigenen Text (403/429)
-      showToast(e?.message && /engellen|iletişim kurulam|saatte en fazla/.test(e.message) ? e.message : 'Sohbet açılamadı. Lütfen tekrar deneyin.')
+      showToast(e?.message && /engellen|iletişim kurulam|saatte en fazla/.test(e.message) ? e.message : t('Sohbet açılamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -1102,7 +1103,7 @@ export default function App() {
         />
       )}
       <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} />
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata} />
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (
         <EditProfileModal
@@ -1137,7 +1138,7 @@ export default function App() {
       {showBackToTop && !IST_APP_K && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Yukarı çık"
+          aria-label={t('Yukarı çık')}
           className="kb-fab fixed bottom-[156px] right-4 md:bottom-24 md:right-6 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 z-30 cursor-pointer"
         >
           <ChevronUp className="h-5 w-5" />

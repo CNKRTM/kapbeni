@@ -1,0 +1,14 @@
+[
+  { "kod": "yurtici", "ad": "Yurtiçi Kargo", "takip": "https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula", "derin": "https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code={no}" },
+  { "kod": "aras", "ad": "Aras Kargo", "takip": "https://www.araskargo.com.tr/", "derin": "https://kargotakip.araskargo.com.tr/mainpage.aspx?code={no}" },
+  { "kod": "dhlecom", "ad": "DHL eCommerce (MNG Kargo)", "takip": "https://www.dhlecommerce.com.tr/gonderitakip", "derin": null },
+  { "kod": "ptt", "ad": "PTT Kargo", "takip": "https://www.ptt.gov.tr/", "derin": null },
+  { "kod": "surat", "ad": "Sürat Kargo", "takip": "https://www.suratkargo.com.tr/KargoTakip/", "derin": null },
+  { "kod": "tex", "ad": "Trendyol Express", "takip": "https://kargotakip.trendyol.com/", "derin": "https://kargotakip.trendyol.com/?orderNumber={no}" },
+  { "kod": "hepsijet", "ad": "HepsiJET", "takip": "https://www.hepsijet.com/", "derin": "https://www.hepsijet.com/gonderi-takibi/{no}" },
+  { "kod": "kolaygelsin", "ad": "Kolay Gelsin", "takip": "https://www.kolaygelsin.com/tracking", "derin": "https://www.kolaygelsin.com/tracking?q={no}" },
+  { "kod": "horoz", "ad": "Horoz Lojistik", "takip": "https://online.horoz.com.tr/Horoz/GonderiTakipSecim", "derin": null },
+  { "kod": "ups", "ad": "UPS", "takip": "https://www.ups.com/track?loc=tr_TR", "derin": "https://www.ups.com/track?loc=tr_TR&tracknum={no}" },
+  { "kod": "dhl", "ad": "DHL Express", "takip": "https://www.dhl.com/tr-tr/home/tracking.html", "derin": "https://www.dhl.com/tr-tr/home/tracking.html?submit=1&tracking-id={no}" },
+  { "kod": "fedex", "ad": "FedEx", "takip": "https://www.fedex.com/fedextrack/", "derin": "https://www.fedex.com/fedextrack/?trknbr={no}&locale=tr_TR" }
+]

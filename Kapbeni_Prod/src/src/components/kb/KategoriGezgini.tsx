@@ -11,6 +11,7 @@ import { useKategoriAgac, KATEGORI_FOTO } from '../../data/kategoriAgac'
 import { useGeriKapat } from '../../lib/geriTusu'
 import KatIcon, { KatEtiket } from './KatIcon'
 import KbScrollHint from './KbScrollHint'
+import { t } from '../../lib/dil'
 
 interface Props {
   /** Slug der Hauptkategorie, die beim Öffnen gezeigt wird (null = erste) */
@@ -53,17 +54,17 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
       className="kb-kgz"
       role="dialog"
       aria-modal="true"
-      aria-label="Kategori gezgini"
+      aria-label={t('Kategori gezgini')}
       onClick={(e) => { if (e.target === e.currentTarget) kapat() }}
     >
       <div className="kb-kgz-p">
         <div className="kb-kgz-h">
-          <h3>Kategori gezgini<small>Ana kategori seç, alt kategoriye dokun</small></h3>
-          <button type="button" className="kb-x" onClick={kapat} aria-label="Kapat"><i className="ti ti-x" /></button>
+          <h3>{t('Kategori gezgini')}<small>{t('Ana kategori seç, alt kategoriye dokun')}</small></h3>
+          <button type="button" className="kb-x" onClick={kapat} aria-label={t('Kapat')}><i className="ti ti-x" /></button>
         </div>
         <div className="kb-kgz-b">
           {/* Stufe E: Scroll-Hinweis (Fade + „Daha fazla“), damit man sieht, dass die Liste weitergeht */}
-          <KbScrollHint innerRef={railRef} className="kb-kgz-rail" huelle="kb-kgz-railw" role="navigation" ariaLabel="Ana kategoriler">
+          <KbScrollHint innerRef={railRef} className="kb-kgz-rail" huelle="kb-kgz-railw" role="navigation" ariaLabel={t('Ana kategoriler')}>
             {kategoriler.map((k) => (
               <button
                 key={k.id}
@@ -80,7 +81,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
           </KbScrollHint>
           <KbScrollHint innerRef={mainRef} className="kb-kgz-main" huelle="kb-kgz-mainw">
             {!kat ? (
-              <p className="kb-kgz-note">{loading ? 'Kategoriler yükleniyor…' : 'Kategoriler şu anda yüklenemedi.'}</p>
+              <p className="kb-kgz-note">{loading ? t('Kategoriler yükleniyor…') : t('Kategoriler şu anda yüklenemedi.')}</p>
             ) : (
               <>
                 <div className="kb-kgz-top">
@@ -91,7 +92,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <h4>{kat.label}<KatEtiket kat={kat} /></h4>
-                    <button type="button" onClick={() => sec(kat.id)}>Tüm {kat.label} ilanları →</button>
+                    <button type="button" onClick={() => sec(kat.id)}>{t('Tüm {kat} ilanları →', { kat: kat.label })}</button>
                   </div>
                 </div>
                 <div className="kb-kgz-grid" key={kat.id}>
@@ -99,7 +100,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                     g.sub.length ? (
                       <div className="kb-kg" key={g.id} style={{ animationDelay: `${n * 35}ms` }}>
                         <button type="button" className="kb-kg-h" onClick={() => sec(g.id)}>
-                          {g.label}<span>Tümü →</span>
+                          {g.label}<span>{t('Tümü →')}</span>
                         </button>
                         <div className="subs">
                           {g.sub.map((s) => (
@@ -114,7 +115,7 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                     ),
                   )}
                 </div>
-                <p className="kb-kgz-note">Kategoriler kapbeni.com’daki güncel kategori ağacından alınır.</p>
+                <p className="kb-kgz-note">{t('Kategoriler kapbeni.com’daki güncel kategori ağacından alınır.')}</p>
               </>
             )}
           </KbScrollHint>

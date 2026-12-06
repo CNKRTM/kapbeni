@@ -119,4 +119,45 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
   } catch(e) { console.error('[mesajlar/mesaj]', e.message); res.status(500).json({ hata: 'Mesaj gönderilemedi.' }); }
 });
 
+// ── Sammelliste 3, Punkt 2: Kargo-Nummer teilen (nur Verkäufer der Konversation) ──
+// Kap Beni verfolgt keine Sendung. Gespeichert werden nur Firma + Nummer; der Link führt auf
+// die Takip-Seite der Kargo-Firma (lib/kargo.js). Kein Musterscan: die Nachricht ist strukturiert,
+// der Text stammt nicht vom Nutzer.
+const kargo = require('../lib/kargo');
+router.get('/kargo-firmalari', (req, res) => res.json(kargo.liste()));
+
+router.post('/konusma/:id/kargo', authMiddleware, async (req, res) => {
+  try {
+    if (!/^\d+$/.test(String(req.params.id))) return res.status(404).json({ hata: 'Konuşma bulunamadı' });
+    const firma = kargo.bul(req.body?.firma);
+    if (!firma) return res.status(400).json({ hata: 'Lütfen kargo firmasını seçin.', alan: 'firma' });
+    const no = kargo.noTemizle(req.body?.takip_no);
+    if (!no) return res.status(400).json({ hata: 'Takip numarası 6–40 karakter olmalı (harf, rakam, tire).', alan: 'takip_no' });
+    const { rows: k } = await query('SELECT * FROM konusmalar WHERE id=$1', [req.params.id]);
+    if (!k[0] || (k[0].alici_id !== req.user.id && k[0].satici_id !== req.user.id))
+      return res.status(403).json({ hata: 'Yetkisiz' });
+    if (k[0].satici_id !== req.user.id) return res.status(403).json({ hata: 'Kargo bilgisini yalnızca satıcı paylaşabilir.' });
+    if (await dl.engelliMi({ query }, req.user.id, k[0].alici_id)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });
+    const lim = await dl.limit({ query }, req.user.id, 'mesaj');
+    if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
+    const { rows: bilgi } = await query(
+      `SELECT COALESCE(CASE WHEN u.hesap_tipi='kurumsal' THEN NULLIF(u.firma_adi,'') END, u.ad) AS ad, i.baslik
+         FROM users u, ilanlar i WHERE u.id=$1 AND i.id=$2`, [req.user.id, k[0].ilan_id]);
+    const satici = (bilgi[0] && bilgi[0].ad) || 'Satıcı';
+    const metin = kargo.metin(satici, firma, no);
+    const ek = { firma: firma.kod, takip_no: no };
+    const { rows } = await query(
+      `INSERT INTO mesajlar(konusma_id,gonderen_id,metin,tip,ek) VALUES($1,$2,$3,'kargo',$4) RETURNING *`,
+      [req.params.id, req.user.id, metin, JSON.stringify(ek)]);
+    require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'kargo_paylas', hedefTip: 'mesaj', hedefId: rows[0].id,
+      detay: { konusma_id: Number(req.params.id), firma: firma.kod } });
+    const baslik = `${satici}, kargonuzu ${firma.ad} ile gönderdi`;
+    await bildirim.gonder({ userId: k[0].alici_id, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k[0].id,
+      baslik, icerik: `Takip numarası: ${no}. Gönderi takibini ${firma.ad} yapar; Kap Beni gönderi takibi yapmaz.`,
+      link: `/#/mesajlar/${k[0].id}` });
+    require('../lib/push').gonder(k[0].alici_id, { baslik, icerik: `Takip numarası: ${no}`, link: `/#/mesajlar/${k[0].id}` });
+    res.json({ mesaj: rows[0] });
+  } catch (e) { console.error('[mesajlar/kargo]', e.message); res.status(500).json({ hata: 'Kargo bilgisi gönderilemedi.' }); }
+});
+
 module.exports = router;

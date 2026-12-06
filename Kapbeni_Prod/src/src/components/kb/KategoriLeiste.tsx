@@ -4,6 +4,7 @@
 import { useKategoriAgac, hauptKategorie } from '../../data/kategoriAgac'
 import KatIcon, { KatEtiket } from './KatIcon'
 import KbSlider from './KbSlider'
+import { t } from '../../lib/dil'
 
 interface Props {
   aktiverSlug: string | null
@@ -18,7 +19,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
       <div className="kb-wrap">
         <KbSlider chips gap={8}>
           <button type="button" className="kb-kchip all" onClick={() => onGezgin(null)}>
-            <KatIcon icon="ti-layout-grid" />Tüm kategoriler
+            <KatIcon icon="ti-layout-grid" />{t('Tüm kategoriler')}
           </button>
           {kategoriler.map((k) => (
             <button

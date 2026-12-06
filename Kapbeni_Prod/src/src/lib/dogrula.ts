@@ -5,6 +5,7 @@
 //  prueft immer selbst nach; hier geht es darum, dass der Nutzer den Fehler
 //  schon beim Tippen sieht und nicht erst nach dem Absenden.
 // ════════════════════════════════════════════════════════════════════════════
+import { t, aktifDil, yerel } from './dil'
 
 export const TELEFON_HATA = 'Geçerli bir cep telefonu numarası girin (+90 5XX XXX XX XX).'
 export const TCKN_HATA = 'Geçersiz T.C. Kimlik No. 11 haneli numaranızı kontrol edin.'
@@ -94,30 +95,30 @@ const SIRKET_KURZ = ['ltd', 'aş', 'koll', 'kom', 'koop'], SIRKET_LANG = ['limit
 /** Enthält der Unvan eine Rechtsform? Kurzformen nur als ganzes Wort („aş“ ≠ „aşçı“), „A. Ş.“ zählt. */
 const sirketTuruVar = (v: string) => {
   const k = v.toLocaleLowerCase('tr').replace(/i̇/g, 'i').replace(/a\.\s*ş\./g, 'aş')
-  return k.split(/[\s,()]+/).some((w) => SIRKET_KURZ.includes(w.replace(/\./g, '')) || SIRKET_LANG.some((t) => w.startsWith(t)))
+  return k.split(/[\s,()]+/).some((w) => SIRKET_KURZ.includes(w.replace(/\./g, '')) || SIRKET_LANG.some((x) => w.startsWith(x)))
 }
 export function unvanHata(roh: string, tur: string): string | null {
   const v = String(roh || '').replace(/\s+/g, ' ').trim()
-  if (v.length < 3) return tur === 'sirket' ? 'Ticaret unvanını girin (en az 3 karakter).' : 'Ad soyad / unvan girin (en az 3 karakter).'
-  if (v.length > 255) return 'Unvan en fazla 255 karakter olabilir.'
-  if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return 'Unvan harf içermelidir.'
-  if (tur === 'sirket' && !sirketTuruVar(v)) return 'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).'
+  if (v.length < 3) return tur === 'sirket' ? t('Ticaret unvanını girin (en az 3 karakter).') : t('Ad soyad / unvan girin (en az 3 karakter).')
+  if (v.length > 255) return t('Unvan en fazla 255 karakter olabilir.')
+  if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return t('Unvan harf içermelidir.')
+  if (tur === 'sirket' && !sirketTuruVar(v)) return t('Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).')
   return null
 }
 
 /** Açık adres: mindestens 15 Zeichen, 3 Wörter und eine Hausnummer (Ziffer). */
 export function adresHata(roh: string): string | null {
   const v = String(roh || '').replace(/\s+/g, ' ').trim()
-  if (v.length > 600) return 'Adres en fazla 600 karakter olabilir.'
+  if (v.length > 600) return t('Adres en fazla 600 karakter olabilir.')
   if (v.length < 15 || v.split(' ').length < 3 || !/\d/.test(v))
-    return 'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).'
+    return t('Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).')
   return null
 }
 
 /** Vergi dairesi: nur Buchstaben, Leerzeichen, Punkt, Bindestrich; 3–120 Zeichen. */
 export function vergiDairesiHata(roh: string): string | null {
   const v = String(roh || '').replace(/\s+/g, ' ').trim()
-  if (v.length < 3 || v.length > 120 || !/^[a-zA-ZÇĞİÖŞÜçğıöşüÂâÎîÛû .\-]+$/.test(v)) return 'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).'
+  if (v.length < 3 || v.length > 120 || !/^[a-zA-ZÇĞİÖŞÜçğıöşüÂâÎîÛû .\-]+$/.test(v)) return t('Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).')
   return null
 }
 
@@ -131,10 +132,12 @@ const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
  */
 export function uyelikMetni(tarih: string | Date | null | undefined): string | null {
   if (!tarih) return null
-  const t = new Date(tarih)
-  if (isNaN(t.getTime())) return null
-  const yil = t.getFullYear()
-  return `${AYLAR[t.getMonth()]} ${yil}'${yilEki(yil)} beri üye`
+  const td = new Date(tarih)
+  if (isNaN(td.getTime())) return null
+  const yil = td.getFullYear()
+  // Andere Sprachen: Monat/Jahr im Format der Sprache (die türkische Endung gilt nur für TR)
+  if (aktifDil() !== 'tr') return t('{tarih} tarihinden beri üye', { tarih: td.toLocaleDateString(yerel(), { month: 'long', year: 'numeric' }) })
+  return `${AYLAR[td.getMonth()]} ${yil}'${yilEki(yil)} beri üye`
 }
 
 function yilEki(yil: number): string {

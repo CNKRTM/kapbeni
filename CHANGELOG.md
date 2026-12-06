@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.74.0 — 2026-12-06
+
+Sammelliste 3: Mehrsprachigkeit (TR/DE/EN/AR/RU/UK/AZ, Sprachwähler, RTL), İlan ver mit YZ-Wahl, App-Band YZ, Kargo-Nummer im Chat
+
 ## 1.73.2 — 2026-12-06
 
 Kimlik-Band: Musterprofil mit Foto

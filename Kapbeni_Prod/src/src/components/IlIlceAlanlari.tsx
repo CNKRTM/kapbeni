@@ -8,6 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import Combobox from './Combobox'
 import { useIller, useIlceler, tuerkischGleich } from '../data/iller'
+import { t } from '../lib/dil'
 
 interface Props {
   il: string
@@ -27,7 +28,7 @@ interface Props {
 
 export default function IlIlceAlanlari({
   il, ilce, onIl, onIlce, inputCls, labelCls = 'block text-xs font-bold text-gray-700 mb-1.5',
-  ilLabel = 'İl', ilceLabel = 'İlçe', ilHata, inputStyle, ohneLabel,
+  ilLabel = t('İl'), ilceLabel = t('İlçe'), ilHata, inputStyle, ohneLabel,
 }: Props) {
   const iller = useIller()
   const ilceler = useIlceler(il)
@@ -53,7 +54,7 @@ export default function IlIlceAlanlari({
           }}
           onSecim={ilSetzen}
           secenekler={iller.map((x) => x.ad)}
-          placeholder="İl seçin veya yazın"
+          placeholder={t('İl seçin veya yazın')}
           className={inputCls}
           style={inputStyle}
           ariaLabel={ilLabel}
@@ -69,7 +70,7 @@ export default function IlIlceAlanlari({
             onIlce(bekannt || v)
           }}
           secenekler={ilceler}
-          placeholder={il ? 'İlçe seçin veya yazın' : 'Önce il seçin'}
+          placeholder={il ? t('İlçe seçin veya yazın') : t('Önce il seçin')}
           className={inputCls}
           style={inputStyle}
           ariaLabel={ilceLabel}

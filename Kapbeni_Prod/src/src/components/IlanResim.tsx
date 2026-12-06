@@ -10,6 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useState } from 'react'
 import { kleinUrl } from '../lib/medya'
+import { t } from '../lib/dil'
 
 interface Props {
   url?: string | null
@@ -25,7 +26,7 @@ export function MedyaIsleniyor({ className = '', style, klein = false }: { class
   return (
     <div className={`w-full h-full flex flex-col items-center justify-center gap-1 bg-gray-100 text-gray-400 ${className}`} style={style}>
       <i className={`ti ti-photo-cog ${klein ? 'text-lg' : 'text-3xl'}`} />
-      {!klein && <span className="text-[11px] font-semibold">Medya işleniyor…</span>}
+      {!klein && <span className="text-[11px] font-semibold">{t('Medya işleniyor…')}</span>}
     </div>
   )
 }

@@ -11,6 +11,7 @@ import { KbMehrHinweis } from './KbScrollHint'
 import { type Listing } from '../../api'
 import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
+import { t, yerel } from '../../lib/dil'
 
 interface Props {
   suchbegriff: string
@@ -26,7 +27,7 @@ interface Props {
 
 // Platzhalter sind Suchbeispiele, keine Daten
 const BEISPIELE = ['iPhone ara…', 'Bisiklet ara…', 'Kiralık daire ara…', 'Notebook ara…', 'Bebek arabası ara…']
-const fiyat = (p: number) => (p ? new Intl.NumberFormat('tr-TR').format(p) + ' ₺' : 'Fiyat sorulur')
+const fiyat = (p: number) => (p ? new Intl.NumberFormat(yerel()).format(p) + ' ₺' : t('Fiyat sorulur'))
 
 type Eintrag =
   | { art: 'son'; q: string }
@@ -42,7 +43,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
   const [laedt, setLaedt] = useState(false)
   const [aktivIdx, setAktivIdx] = useState(-1)
   const [son, setSon] = useState<string[]>([])
-  const [platzhalter, setPlatzhalter] = useState('Ne arıyorsunuz?')
+  const [platzhalter, setPlatzhalter] = useState(() => t('Ne arıyorsunuz?'))
   // Handy: Liste über die volle Breite (position:fixed), Oberkante = Unterkante des Feldes
   const [obenPx, setObenPx] = useState(0)
   // .kb-top hat backdrop-filter und ist damit Bezugsrahmen für position:fixed → relativ dazu messen
@@ -63,16 +64,16 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     let k = 0, c = 0, del = false
-    const t = window.setInterval(() => {
+    const iv = window.setInterval(() => {
       const inp = inputRef.current
       if (!inp || document.activeElement === inp || inp.value) return
-      const w = BEISPIELE[k]
+      const w = t(BEISPIELE[k])
       c += del ? -1 : 1
-      setPlatzhalter(w.slice(0, c) || 'Ne arıyorsunuz?')
+      setPlatzhalter(w.slice(0, c) || t('Ne arıyorsunuz?'))
       if (c === w.length + 6) del = true
       if (del && c <= 0) { del = false; k = (k + 1) % BEISPIELE.length }
     }, 90)
-    return () => window.clearInterval(t)
+    return () => window.clearInterval(iv)
   }, [])
 
   // Vorschläge mit kurzer Verzögerung holen; späte Antworten verwerfen
@@ -81,13 +82,13 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
     if (q.length < 2) { setOneri(null); setLaedt(false); return }
     setLaedt(true)
     let gueltig = true
-    const t = window.setTimeout(() => {
+    const zt = window.setTimeout(() => {
       oneriGetir(q)
         .then((d) => { if (gueltig) setOneri(d) })
         .catch(() => { if (gueltig) setOneri({ begriffe: [], kategoriler: [], kategoriAdlari: [], ilanlar: [] }) })
         .finally(() => { if (gueltig) setLaedt(false) })
     }, 200)
-    return () => { gueltig = false; window.clearTimeout(t) }
+    return () => { gueltig = false; window.clearTimeout(zt) }
   }, [text])
 
   // Klick daneben schließt die Liste
@@ -112,11 +113,11 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
 
   const schliessen = () => { setOffen(false); inputRef.current?.blur() }
   const suche = (q: string) => {
-    const t = q.trim()
+    const qt = q.trim()
     schliessen()
-    if (t) sonAramaEkle(t)
-    setText(t)
-    onSuche(t)
+    if (qt) sonAramaEkle(qt)
+    setText(qt)
+    onSuche(qt)
   }
   const waehle = (e: Eintrag) => {
     if (e.art === 'son' || e.art === 'begriff') return suche(e.q)
@@ -140,7 +141,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
         ref={inputRef}
         type="search"
         enterKeyHint="search"
-        aria-label="Ara"
+        aria-label={t('Ara')}
         autoComplete="off"
         placeholder={platzhalter}
         value={text}
@@ -160,37 +161,37 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
           }
         }}
       />
-      <button type="button" className={`flt${filtreAktiv ? ' on' : ''}`} onClick={onFiltre} aria-label="Filtreler" title="Filtreler">
+      <button type="button" className={`flt${filtreAktiv ? ' on' : ''}`} onClick={onFiltre} aria-label={t('Filtreler')} title={t('Filtreler')}>
         <i className="ti ti-adjustments-horizontal" />
       </button>
       {zeigen && (
-        <div ref={suggRef} className="kb-sugg" role="listbox" aria-label="Arama önerileri" style={{ ['--sugg-top' as string]: obenPx + 'px' } as React.CSSProperties}>
+        <div ref={suggRef} className="kb-sugg" role="listbox" aria-label={t('Arama önerileri')} style={{ ['--sugg-top' as string]: obenPx + 'px' } as React.CSSProperties}>
           {leer && son.length > 0 && (
             <div className="kb-sugg-h">
-              <span>Son aramalar</span>
+              <span>{t('Son aramalar')}</span>
               <button type="button" className="kb-link-sm" onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { sonAramaSil(); setSon([]) }}>Temizle</button>
+                onClick={() => { sonAramaSil(); setSon([]) }}>{t('Temizle')}</button>
             </div>
           )}
           {eintraege.map((e, i) => {
             if (e.art === 'son') return (
               <div key={'s' + e.q} className="kb-sugg-son">
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-history" aria-hidden="true" /></span><b>{e.q}</b></>, 'sb' + e.q)}
-                <button type="button" className="kb-x kb-x-xs" aria-label={`${e.q} aramasını sil`} onMouseDown={(ev) => ev.preventDefault()}
+                <button type="button" className="kb-x kb-x-xs" aria-label={t('{q} aramasını sil', { q: e.q })} onMouseDown={(ev) => ev.preventDefault()}
                   onClick={() => { sonAramaSil(e.q); setSon(sonAramalar()) }}><i className="ti ti-x" /></button>
               </div>
             )
             if (e.art === 'begriff') return knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-search" aria-hidden="true" /></span><b>{e.q}</b></>, 'b' + e.q)
             if (e.art === 'inkat') return (
               <div key={'k' + e.slug}>
-                {i === abschnitt('inkat') && <div className="kb-sugg-h"><span>Kategorilerde ara</span></div>}
+                {i === abschnitt('inkat') && <div className="kb-sugg-h"><span>{t('Kategorilerde ara')}</span></div>}
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-category" aria-hidden="true" /></span>
-                  <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {e.ad}</span></b><small>{e.adet} ilan</small></span></>, 'kb' + e.slug)}
+                  <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {e.ad}</span></b><small>{t('{n} ilan', { n: e.adet })}</small></span></>, 'kb' + e.slug)}
               </div>
             )
             if (e.art === 'kat') return (
               <div key={'c' + e.slug}>
-                {i === abschnitt('kat') && <div className="kb-sugg-h"><span>Kategoriler</span></div>}
+                {i === abschnitt('kat') && <div className="kb-sugg-h"><span>{t('Kategoriler')}</span></div>}
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-folder" aria-hidden="true" /></span>
                   <span style={{ minWidth: 0 }}><b>{e.ad}</b>{e.yol && <small>{e.yol}</small>}</span></>, 'cb' + e.slug)}
               </div>
@@ -198,7 +199,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
             const l = e.l
             return (
               <div key={'i' + l.id}>
-                {i === abschnitt('ilan') && <div className="kb-sugg-h"><span>İlanlar</span></div>}
+                {i === abschnitt('ilan') && <div className="kb-sugg-h"><span>{t('İlanlar')}</span></div>}
                 {knopf(e, i, <>
                   <span className="im">
                     {l.image ? <img src={kleinUrl(l.image) || l.image} alt="" loading="lazy" /> : <i className="ti ti-photo" />}
@@ -211,13 +212,13 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
               </div>
             )
           })}
-          {!leer && laedt && !oneri && <div className="leer">Aranıyor…</div>}
+          {!leer && laedt && !oneri && <div className="leer">{t('Aranıyor…')}</div>}
           {!leer && oneri && eintraege.length === 0 && !laedt && (
-            <div className="leer">Öneri yok. Enter ile tüm ilanlarda arayabilirsiniz.</div>
+            <div className="leer">{t('Öneri yok. Enter ile tüm ilanlarda arayabilirsiniz.')}</div>
           )}
           {!leer && (
             <button type="button" className="alle" onMouseDown={(e) => e.preventDefault()} onClick={() => suche(text)}>
-              “{text.trim()}” için tüm sonuçlar →
+              {t('“{q}” için tüm sonuçlar', { q: text.trim() })} →
             </button>
           )}
           <KbMehrHinweis ziel={suggRef} />
