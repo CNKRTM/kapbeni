@@ -2358,6 +2358,36 @@ Auftrag Burak (über den Hauptagenten): Cankartim-Module 02-zahlung/07-pos-iyzic
 - v1.72.1: Ergebnisseite ohne Bestellnummer zeigt X statt Uhr. Burak bestätigt: IP und Callback-URL im iyzico-Panel eingetragen; es fehlen nur die Sandbox-Schlüssel.
 - v1.72.2: Ergebnis-Symbole auf ti-circle-check/ti-circle-x (die -filled-Varianten fehlen im Icon-Satz und bleiben unsichtbar; betrifft auch ältere Stellen, z. B. PackagesModal-Auswahl, Dashboard, ProductCard: offen).
 
+### 2026-12-06 — Etappe 2: Rechnung (KolayBi), İade, Muhasebe, PDF, lokale Sicherung (v1.73.0)
+Auftrag Hauptagent/Burak (Staging-GO). Vorlage Reverse Engineering `05-muhasebe-finans`, `01-sicherung`, `08-bauplan-pdf-engine` (nur gelesen).
+- **KolayBi** (`lib/kolaybi.js`, Provider `kolaybi` in Entegrasyonlar, Kategorie muhasebe): apiKey/channel (secret, env-Fallback
+  KOLAYBI_API_KEY/KOLAYBI_CHANNEL), Modi disabled/test/live, Basis ofis-api / ofis-sandbox-api, Verbindungstest = nur Token.
+  Ein Ausgangstor mit Protokoll `kolaybi_cikis_log`, `success` immer prüfen, kein Retry mit geändertem Body. Schlüssel: noch keine (Burak).
+- **Rechnungsweg** (`lib/fatura.js`): nach Verbuchung `kuyrugaAl` (setImmediate) + Cron `fatura_kuyruk` */10, Backoff 5/30/120/360/1440/1440 min,
+  max. 6 Versuche, Advisory-Lock je Bestellung. Cari aus dem Bestell-Schnappschuss (VKN: Unvan + 'Kurum' + Vergi dairesi; Bireysel Platzhalter-TC
+  11111111111), Szenario wie Cankartim (Bireysel → EARSIV; Kurumsal nach `users.efatura_mukellef`, NULL → blockiert, Admin wählt).
+  Entwurf → e-Belge → PDF `/var/lib/kapbeni/fatura/YYYY-MM/<no>.pdf` → Mail mit Anhang (mailer: `attachments`) → `gonderildi`.
+  Ohne Schlüssel: `bekliyor` + Hinweis „KolayBi bağlı değil“, Zahlung nie blockiert. Schutz: live schreibt nur bei ORTAM=prod UND
+  saglayici_mod=live; echte Zahlung bekommt nie einen Testbeleg.
+- **İade** (`lib/iade.js`, Tabelle `siparis_iadeleri`): iyzico `odemeIptal` (Zahltag, TR-Zeit) / `odemeIade` (refund) in `lib/iyzico.js`;
+  Abo `durum='iade'`, Kredit-Rückbuchung (max. Restguthaben), Bestellung `iade`; Beleg: kein ETTN → gerekmez, e-Arşiv → KolayBi-Storno,
+  e-Fatura → manuel. Fortsetzbar, Olaylar je Schritt. Admin nur finans+duzenle, Dialog mit Bestätigungswort „İADE“, admin_log.
+- **Admin** (`admin/muhasebe.js`, Recht finans): 📈 Finans Özeti, 📄 Faturalar (Zähler `belgesiz`, Oluştur/Yeniden dene, Mükellef-Auswahl, PDF),
+  ↩️ İadeler, 🧾 KolayBi (maskiert, Kuyruk, Fehler, Protokoll); Sistem: 🖨️ PDF Motoru (Recht ayarlar; Status, Vorlagen, Testdruck).
+  Sipariş-Detail: Fatura-Block, PDF-Knöpfe, „İade et“. Kunde: `/api/odeme/siparis/:no/pdf[?tur=makbuz]`, `/siparis/:no/fatura` (nur eigene).
+- **PDF-Vorlagen** (`lib/belgeHtml.js`): Sipariş özeti, Ödeme makbuzu, İade belgesi, aylık Finans raporu — alle mit „fatura değildir“.
+- **Lokale DB-Sicherung** (ohne NAS/Schlüssel/Mail): `ops/yedekleme/yerel-db-yedek.sh` täglich 04:00 TR (pg_dump -Fc + sha256 + Rechnungs-PDFs,
+  14 Tage, min. 3), `yerel-db-test.sh` So 05:00 (Restore in Wegwerf-DB, Zählvergleich, Drop). Timer `kapbeni-yerel-db(-test).timer` aktiv.
+  Erster Lauf ok (91 Tabellen), Restore-Test ok (users 13/13, ilanlar 52/52). Admin › Yedekleme zeigt Karte + „eksik: NAS, Schlüssel, SSH, Alarm-Mail“.
+  `gece-yedek.sh` sichert `/var/lib/kapbeni/fatura` mit.
+- **Icons:** `Kapbeni_Prod/src/public/vendor/tabler-icons/ti-filled-alias.css` (5 ti-*-filled → Outline-Codepoints).
+- **Migration** `20261208_01_muhasebe.sql` (Dump vorher `/root/db-sicherung/vor-etappe2-20261206-0045.dump`).
+- **Tests:** `zzzzzz_muhasebe.test.js` 5/5 (ohne Schlüssel → bekliyor; Mock-KolayBi → gonderildi, idempotent; Kurumsal ohne Mükellef → hata;
+  İade mit Mock-iyzico; Rechte muhasebe/destek). `y_admin_rollen` angepasst (muhasebe-Log darf finans enthalten). Gesamtsuite: Ausfälle nur
+  vorbestehend (Turnstile live → Admin-/Kayıt-Login 400, `/site-ayarlari` ohne Modulzuordnung). Bug beim Test gefunden und behoben
+  (SQL-Parametertyp in iadeGuncelle).
+- **Offen (Burak):** KolayBi-Schlüssel, iyzico-Sandbox-Schlüssel, NAS-Ziel, Sicherungsschlüssel, Alarm-Mail → `docs/morgen-eintragen.md` (lokal).
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
