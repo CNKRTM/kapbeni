@@ -35,6 +35,9 @@ const SPEICHER = 'kb_dil'
 
 let aktif: Dil = 'tr'
 let sozluk: Record<string, string> = {}
+// Katalog (Kategorien, Merkmale, Auswahlwerte aus der DB) getrennt: gleiche türkische Wörter haben dort
+// oft eine andere Bedeutung (z. B. „Giriş“ = Erdgeschoss statt Anmelden). Zugriff nur über tk().
+let katalog: Record<string, string> = {}
 
 // Alle Sprachdateien, je Sprache erst bei Bedarf geladen
 const DOSYALAR = import.meta.glob<{ default: Record<string, string> }>('../i18n/*/*.ts')
@@ -65,10 +68,14 @@ export async function dilYukle(): Promise<void> {
   aktif = dilBul()
   if (aktif !== 'tr') {
     const yol = `../i18n/${aktif}/`
-    const parcalar = await Promise.all(
-      Object.entries(DOSYALAR).filter(([p]) => p.startsWith(yol)).map(([, lade]) => lade().then((m) => m.default).catch(() => ({})))
-    )
-    sozluk = Object.assign({}, ...parcalar)
+    const dateien = Object.entries(DOSYALAR).filter(([p]) => p.startsWith(yol))
+    const laden = (liste: typeof dateien) => Promise.all(liste.map(([, lade]) => lade().then((m) => m.default).catch(() => ({}))))
+    const [ui, kat] = await Promise.all([
+      laden(dateien.filter(([p]) => !p.endsWith('/katalog.ts'))),
+      laden(dateien.filter(([p]) => p.endsWith('/katalog.ts'))),
+    ])
+    sozluk = Object.assign({}, ...ui)
+    katalog = Object.assign({}, ...kat)
   }
   const el = document.documentElement
   el.lang = aktif
@@ -81,6 +88,11 @@ export function t(tr: string, p?: Record<string, string | number>): string {
   let s = (aktif !== 'tr' && sozluk[tr]) || tr
   if (p) for (const k in p) s = s.split('{' + k + '}').join(String(p[k]))
   return s
+}
+
+/** Übersetzt einen Katalogtext aus der DB (Kategorie, Merkmal, Auswahlwert); Rückfall = Türkisch. */
+export function tk(tr: string): string {
+  return (aktif !== 'tr' && tr && katalog[tr]) || tr
 }
 
 export const aktifDil = (): Dil => aktif

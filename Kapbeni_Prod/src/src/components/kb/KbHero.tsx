@@ -133,10 +133,10 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
       const ilanVer = /\/ilan-ver/.test(s.cta_link || '')
       const hedef = slugAus(s.cta_link)
       return {
-        key: `s${s.id}`, baslik: s.baslik, alt: s.alt_baslik || '',
+        key: `s${s.id}`, baslik: t(s.baslik), alt: s.alt_baslik ? t(s.alt_baslik) : '', // Admin-Texte: übersetzt, wenn bekannt
         foto: s.gorsel_url || (haupt && katFoto(haupt.id)) || null, klein: sliderKlein(s.gorsel_url),
         ornek: !!s.ornek, haupt, hedef, ilanVer, yakinda: false,
-        ctaText: !s.cta_text || /hemen al/i.test(s.cta_text) ? t('İlanları gör') : s.cta_text,
+        ctaText: !s.cta_text || /hemen al/i.test(s.cta_text) ? t('İlanları gör') : t(s.cta_text),
         renk: [s.bg_renk_1 || '#B61722', s.bg_renk_2 || '#E53935'],
       }
     }

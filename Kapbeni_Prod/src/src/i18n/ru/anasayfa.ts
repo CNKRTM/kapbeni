@@ -392,5 +392,17 @@ const s: Record<string, string> = {
   'Bu metin yalnızca Türkçe olarak yayımlanmaktadır.': 'Этот текст публикуется только на турецком языке.',
   'Metin yüklenemedi. Lütfen sayfayı yenileyin.': 'Не удалось загрузить текст. Обновите страницу.',
   'Yükleniyor': 'Загрузка',
+  // Vitrin-Folien aus dem Admin (hero_slider, Stand 06.12.2026)
+  'Güçlü cihaz, uygun fiyat': 'Мощное устройство по выгодной цене',
+  'Ürünleri Keşfet': 'Смотреть товары',
+  'Sıfır ve ikinci el klimalar: ilanları karşılaştır, satıcıya mesaj gönder.': 'Новые и б/у кондиционеры: сравнивайте объявления, пишите продавцу.',
+  'Satılık ve kiralık daire, villa, arsa, işyeri: sahibinden ve kurumsal emlakçıdan.': 'Квартиры, виллы, участки, коммерческая недвижимость на продажу и в аренду: от владельцев и агентств.',
+  'Bu yaz suyun keyfini çıkar!': 'Насладитесь водой этим летом!',
+  'Spor & Outdoor: kamp, su sporları, bisiklet ve daha fazlası.': 'Спорт и отдых: кемпинг, водный спорт, велосипеды и многое другое.',
+  'Yeni evin burada': 'Ваш новый дом здесь',
+  'İkinci el elektronik': 'Б/у электроника',
+  'Klima ve beyaz eşya': 'Кондиционеры и бытовая техника',
+  'Telefon, tablet, bilgisayar: ilanlara göz at, satıcıyla doğrudan yazış.': 'Телефоны, планшеты, компьютеры: смотрите объявления, пишите продавцу напрямую.',
+  'Keşfe Çık': 'Начать обзор',
 }
 export default s

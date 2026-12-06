@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.75.1 — 2026-12-06
+
+Katalog getrennt (tk), Giris-Kollision behoben, Vitrin-Texte uebersetzt
+
 ## 1.75.0 — 2026-12-06
 
 Katalog (Kategorien/Merkmale) in allen Sprachen, YZ-Start mit Kamera/Galerie und Zuschneiden, Sprachwahl im Bildschirm, Hizli-Ilan ohne Pruefhinweis

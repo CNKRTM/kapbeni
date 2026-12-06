@@ -27,7 +27,7 @@ import { bilderVerkleinern } from '../lib/bildVerkleinern'
 import { mutlakUrl } from '../lib/app'
 import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri } from '../lib/ilanAsistan'
 import { IST_APP } from '../lib/app'
-import { t } from '../lib/dil'
+import { t, tk } from '../lib/dil'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -210,7 +210,7 @@ function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: s
           <div key={v} role="option" aria-selected={n === mitte}
             className={n === mitte ? 'on' : ''}
             onClick={() => { beruehrt.current = true; if (liste.current) liste.current.scrollTop = n * 44; setMitte(n); onChange(v) }}>
-            {t(v)}
+            {tk(v)}
           </div>
         ))}
       </div>
@@ -843,7 +843,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Bausteine ──
   const lab = (text: string, pflicht: boolean) => (
-    <span className="iv-lb">{t(text)}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
+    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
   )
   const cls = (k: string, breit = false) => `iv-f${breit ? '' : ' w'}${bad.has(k) ? ' bad' : ''}`
 
@@ -852,24 +852,24 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const k = 'oz' + td.id
     if (td.serbest) return (
       <div key={td.id} className={cls(k)} data-f={k}>
-        {lab(td.etiket, td.zorunlu)}
+        {lab(tk(td.etiket), td.zorunlu)}
         <Combobox value={wert} onChange={(v) => ozellikSetzen(td.id, v)} secenekler={td.secenekler}
-          placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={t(td.etiket)} />
+          placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={tk(td.etiket)} />
       </div>
     )
     if (td.tip === 'secim' && td.secenekler.length > 12) return (
       <div key={td.id} className={cls(k)} data-f={k}>
-        {lab(td.etiket, td.zorunlu)}
-        <Rad werte={td.secenekler} wert={wert} start={Math.min(5, td.secenekler.length - 1)} label={t(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
+        {lab(tk(td.etiket), td.zorunlu)}
+        <Rad werte={td.secenekler} wert={wert} start={Math.min(5, td.secenekler.length - 1)} label={tk(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
       </div>
     )
     if (td.tip === 'secim') return (
       <div key={td.id} className={cls(k, td.secenekler.length > 3 || td.secenekler.some((o) => o.length > 12))} data-f={k}>
-        {lab(td.etiket, td.zorunlu)}
-        <div className="iv-chs" role="radiogroup" aria-label={t(td.etiket)}>
+        {lab(tk(td.etiket), td.zorunlu)}
+        <div className="iv-chs" role="radiogroup" aria-label={tk(td.etiket)}>
           {td.secenekler.map((o) => (
             <button key={o} type="button" role="radio" aria-checked={wert === o} className={`iv-ch${wert === o ? ' on' : ''}`}
-              onClick={() => ozellikSetzen(td.id, wert === o && !td.zorunlu ? '' : o)}>{t(o)}</button>
+              onClick={() => ozellikSetzen(td.id, wert === o && !td.zorunlu ? '' : o)}>{tk(o)}</button>
           ))}
         </div>
       </div>
@@ -879,8 +879,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const jahre = Array.from({ length: buYil + 1 - 1960 }, (_, i) => String(buYil + 1 - i))
       return (
         <div key={td.id} className={cls(k)} data-f={k}>
-          {lab(td.etiket, td.zorunlu)}
-          <Rad werte={jahre} wert={wert} start={7} label={t(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
+          {lab(tk(td.etiket), td.zorunlu)}
+          <Rad werte={jahre} wert={wert} start={7} label={tk(td.etiket)} onChange={(v) => ozellikSetzen(td.id, v)} />
         </div>
       )
     }
@@ -888,7 +888,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const u = einheit(td.alan_adi, satisBirimi)
       return (
         <div key={td.id} className={cls(k)} data-f={k}>
-          <label htmlFor={`iv_${td.id}`}>{lab(u ? t(td.etiket).replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : td.etiket, td.zorunlu)}</label>
+          <label htmlFor={`iv_${td.id}`}>{lab(u ? tk(td.etiket).replace(/\s*\((₺|m²|km|%)[^)]*\)/, '') : tk(td.etiket), td.zorunlu)}</label>
           <div className="iv-inp">
             <input id={`iv_${td.id}`} inputMode="numeric" autoComplete="off" placeholder="0" maxLength={11}
               value={fmtZahl(wert)} onChange={(e) => ozellikSetzen(td.id, nurZiffern(e.target.value).slice(0, 9))} />
@@ -899,7 +899,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     }
     return (
       <div key={td.id} className={cls(k)} data-f={k}>
-        <label htmlFor={`iv_${td.id}`}>{lab(td.etiket, td.zorunlu)}</label>
+        <label htmlFor={`iv_${td.id}`}>{lab(tk(td.etiket), td.zorunlu)}</label>
         <div className="iv-inp">
           <input id={`iv_${td.id}`} autoComplete="off" maxLength={120} value={wert}
             placeholder={td.alan_adi === 'uretim_yeri' ? t('İl / ilçe, ör. Denizli') : td.alan_adi === 'model' ? t('ör. Clio 1.0 TCe') : ''}
@@ -924,7 +924,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       .map((td) => {
         const v = ozellikDeger[String(td.id)]
         const u = td.tip === 'sayi' && td.alan_adi !== 'yil' ? einheit(td.alan_adi, satisBirimi) : ''
-        return td.tip === 'sayi' && td.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : t(v)
+        return td.tip === 'sayi' && td.alan_adi !== 'yil' ? `${fmtZahl(v)}${u ? ' ' + u : ''}` : tk(v)
       })
     if (durumNoetig && condition) tags.unshift(DURUM_ETIKET[condition] ? t(DURUM_ETIKET[condition]) : '')
     const rozet = ilanTipi ? t(ilanTipi) : (maske === 'kira' ? t('Kiralık') : '')

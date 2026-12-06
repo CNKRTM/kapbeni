@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
-import { t } from '../lib/dil'
+import { tk } from '../lib/dil'
 
 export interface SubCategory {
   id: string        // DB-Slug — identisch mit dem, was der Filter vergleicht
@@ -96,17 +96,17 @@ export function adapt(api: ApiAna[]): Category[] {
   return (api || []).map(a => ({
     id: a.slug,
     dbId: a.id,
-    label: t(a.ad),
+    label: tk(a.ad),
     // Liefert die DB schon eine Tabler-Klasse (neue Kategorien), gilt sie; sonst die Zuordnung oben
     icon: (a.icon && a.icon.startsWith('ti-') ? a.icon : TABLER_ICON[a.slug]) || a.icon || 'ti-package',
     adet: a.adet ?? 0,
     sub: (a.altKategoriler || []).flatMap(al => [
-      { id: al.slug, dbId: al.id, label: t(al.ad), group: al.ad, adet: al.adet ?? 0 },
-      ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: t(d.ad), group: al.ad, adet: d.adet ?? 0 })),
+      { id: al.slug, dbId: al.id, label: tk(al.ad), group: al.ad, adet: al.adet ?? 0 },
+      ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: tk(d.ad), group: al.ad, adet: d.adet ?? 0 })),
     ]),
     gruppen: (a.altKategoriler || []).map(al => ({
-      id: al.slug, dbId: al.id, label: t(al.ad), adet: al.adet ?? 0,
-      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: t(d.ad), group: al.ad, adet: d.adet ?? 0 })),
+      id: al.slug, dbId: al.id, label: tk(al.ad), adet: al.adet ?? 0,
+      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: tk(d.ad), group: al.ad, adet: d.adet ?? 0 })),
     })),
     yeni: istYeni(a.yeni),
     yakinda: istYeni(a.yakinda),

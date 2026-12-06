@@ -19,7 +19,7 @@ function telefonGoster(e164: string): string {
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
-import { t, yerel } from '../lib/dil'
+import { t, tk, yerel } from '../lib/dil'
 
 interface Props {
   listing: Listing
@@ -226,7 +226,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           tcKayitli: data.satici_tc_kayitli === true,
           aktifIlan: Number(data.satici_aktif_ilan) || 0,
           anaSlug: String(data.ana_kategori_slug || ''),
-          kategoriYolu: String(data.kategori_yolu || '').split(' › ').filter(Boolean).map((x) => t(x)).join(' › '),
+          kategoriYolu: String(data.kategori_yolu || '').split(' › ').filter(Boolean).map((x) => tk(x)).join(' › '),
           kiralikArac: data.kiralik_arac === true,
           telefon: data.satici_telefon || null,
           durumKod: String(data.durum || ''),
@@ -361,7 +361,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const ozMap = Object.fromEntries(ozellikler.map((o) => [o.alan_adi, o.deger]))
   const birim = listing.price ? t(fiyatBirimiEk(ozMap)) : ''
   const sayiGoster = (o: { tip?: string; deger: string }) => {
-    if (o.tip !== 'sayi') return t(o.deger) // Auswahlwerte übersetzt, Freitext/Marken bleiben wie eingegeben
+    if (o.tip !== 'sayi') return tk(o.deger) // Auswahlwerte übersetzt, Freitext/Marken bleiben wie eingegeben
     const n = Number(String(o.deger).replace(/[.\s]/g, ''))
     return Number.isFinite(n) ? n.toLocaleString(yerel()) : o.deger
   }
@@ -465,7 +465,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <h2>{t('Özellikler')}</h2>
             <div className="kb-kv">
               {(durumEtiket || listing.condition) && <div>{t('Durum')}<b>{t(durumEtiket || listing.condition)}</b></div>}
-              {ozellikler.map((o) => <div key={o.tanim_id}>{t(o.etiket)}<b>{sayiGoster(o)}</b></div>)}
+              {ozellikler.map((o) => <div key={o.tanim_id}>{tk(o.etiket)}<b>{sayiGoster(o)}</b></div>)}
               {turEtiket && <div>{t('Fiyat türü')}<b>{turEtiket}</b></div>}
               {teslimText && <div>{t('Teslim şekli')}<b>{teslimText}</b></div>}
               {(ek?.kategoriYolu || listing.category) && <div>{t('Kategori')}<b>{ek?.kategoriYolu || listing.category}</b></div>}

@@ -1,4 +1,4 @@
-import { t, yerel } from '../lib/dil'
+import { t, tk, yerel } from '../lib/dil'
 
 const BASE = '/api'
 
@@ -387,7 +387,7 @@ export const ilanZuListing = (d: any): Listing => {
   id: String(d.uuid || d.id),
   title: d.baslik || '',
   price: Number(d.fiyat) || 0,
-  category: d.kategori_ad ? t(d.kategori_ad) : '', // Anzeigename übersetzt (katalog.ts)
+  category: d.kategori_ad ? tk(d.kategori_ad) : '', // Anzeigename übersetzt (katalog.ts)
   categorySlug: d.kategori_slug || '',
   location: [d.ilce, d.sehir].filter(Boolean).join(', '),
   date: zamanOnce(createdAt),
