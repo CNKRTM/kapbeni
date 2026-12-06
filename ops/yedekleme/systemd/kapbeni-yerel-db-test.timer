@@ -1,0 +1,9 @@
+[Unit]
+Description=Kap Beni: yerel yedek geri yukleme testi (sonntags 05:00 Istanbul)
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00 Europe/Istanbul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -34,6 +34,8 @@ pg_restore -l "$IS/kapbeni/db/$DB.dump" >/dev/null || hata "Dump nicht lesbar"
 # 2) Dateien (uploads, belgeler) ohne kyc_temp/tmp
 tar -C "$UPLOAD_KOK" --exclude='uploads/kyc_temp' --exclude='uploads/tmp' -cf "$IS/kapbeni/dosyalar.tar" uploads belgeler 2>/dev/null \
   || [ -d "$UPLOAD_KOK/uploads" ] || hata "uploads fehlen"
+# 2b) Rechnungs-PDFs aus KolayBi (Etappe 2, lib/fatura.js), falls vorhanden
+[ -d /var/lib/kapbeni/fatura ] && tar -C /var/lib/kapbeni -cf "$IS/kapbeni/fatura.tar" fatura 2>/dev/null
 # 3) Systemdateien (enthalten Geheimnisse → nur verschlüsselt verlassen sie den Ordner)
 for f in /etc/kapbeni.env /etc/nginx/sites-available/kapbeni.com /etc/cloudflared /etc/meilisearch.toml /etc/systemd/system/meilisearch.service /usr/local/sbin/kapbeni-freeze.sh; do
   [ -e "$f" ] && cp -a --parents "$f" "$IS/kapbeni/etc/" 2>/dev/null

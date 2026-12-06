@@ -87,6 +87,44 @@ module.exports = function yedeklemeRouten(app, { db, adminAuth, auditAdmin, Y, h
     } catch (e) { hataYanit(res, e, 'yedekleme/durum'); }
   });
 
+  // ── Lokale tägliche DB-Sicherung (08.12.2026): ohne NAS, ohne Schlüssel, ohne Mail ──
+  // ops/yedekleme/yerel-db-yedek.sh + yerel-db-test.sh, Timer kapbeni-yerel-db(.test).timer.
+  // Unabhängig von yedek_ayarlari.aktif (das bleibt der Schalter der vollen Nachtsicherung).
+  const YEREL_KOK = '/var/backups/kapbeni/yerel-db';
+  const jsonOku = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+  app.get('/admin/api/yedekleme/yerel-db', adminAuth, async (req, res) => {
+    try {
+      let dosyalar = [];
+      try { dosyalar = fs.readdirSync(YEREL_KOK).filter((f) => /\.dump$/.test(f)).map((f) => { const st = fs.statSync(path.join(YEREL_KOK, f)); return { ad: f, boyut: st.size, zaman: st.mtime }; }).sort((a, b) => b.zaman - a.zaman); } catch { /* Ordner fehlt */ }
+      const tm = await calistir('systemctl', ['list-timers', 'kapbeni-yerel-db*', '--no-legend', '--no-pager']);
+      const en = await calistir('systemctl', ['is-enabled', 'kapbeni-yerel-db.timer']);
+      const ak = await calistir('systemctl', ['is-active', 'kapbeni-yerel-db.service']);
+      const akt = await calistir('systemctl', ['is-active', 'kapbeni-yerel-db-test.service']);
+      const a = Object.fromEntries((await q('SELECT anahtar, deger FROM yedek_ayarlari')).rows.map((r) => [r.anahtar, r.deger]));
+      const nasA = await entegrasyon.ayar('nas_yedek').catch(() => null);
+      const eksik = [];
+      if (!(nasA && nasA.mod === 'live' && nasA.degerler.host && nasA.degerler.kullanici)) eksik.push({ kod: 'nas', metin: 'NAS hedefi — Entegrasyonlar › NAS Yedek (host, kullanıcı, hedef yol), Burak NAS’ta yalnız Kap Beni klasörü açar' });
+      if (!fs.existsSync((a.sifreleme || {}).anahtar_dosya || '/etc/kapbeni-yedek/yedek.anahtar')) eksik.push({ kod: 'anahtar', metin: 'şifreleme anahtarı — Burak’ın GO’su ile ops/yedekleme/aktiflestir.sh --anahtar; anahtarı Burak kâğıt/parola yöneticisinde saklar' });
+      if (!fs.existsSync('/root/.ssh/kapbeni_yedek')) eksik.push({ kod: 'ssh', metin: 'NAS SSH anahtarı (/root/.ssh/kapbeni_yedek, aktiflestir.sh --anahtar) — açık anahtar NAS’a rrsync ile eklenir' });
+      if (!((a.bildirim || {}).eposta)) eksik.push({ kod: 'eposta', metin: 'alarm e-postası — Yedekleme › Yapılandırma › Bildirim' });
+      if (a.aktif !== true) eksik.push({ kod: 'aktif', metin: 'tam gece yedeği kapalı — yukarıdakiler tamamlanınca aktiflestir.sh --temel ve „Yedekleme aktif“' });
+      res.json({ timer_aktif: en.out === 'enabled', calisiyor: ak.out === 'activating' || akt.out === 'activating',
+        plan: tm.out ? tm.out.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean) : [],
+        son: jsonOku(path.join(YEREL_KOK, 'durum.json')), test: jsonOku(path.join(YEREL_KOK, 'test.json')),
+        dosyalar: dosyalar.slice(0, 20), adet: dosyalar.length, toplam_boyut: dosyalar.reduce((x, f) => x + f.boyut, 0), eksik,
+        duzenleyebilir: req.admin.rolKod === 'super_admin' });
+    } catch (e) { hataYanit(res, e, 'yedekleme/yerel-db'); }
+  });
+  app.post('/admin/api/yedekleme/yerel-db/:ne(simdi|test)', adminAuth, nurSuper, async (req, res) => {
+    try {
+      const unit = req.params.ne === 'test' ? 'kapbeni-yerel-db-test.service' : 'kapbeni-yerel-db.service';
+      const r = await calistir('systemctl', ['start', '--no-block', unit]);
+      if (r.rc !== 0) return res.status(500).json({ hata: 'Başlatılamadı: ' + (r.err || r.out).slice(0, 200) });
+      await Y.adminLog(req, { olay: 'yedekleme.yerel_' + req.params.ne, hedefTip: 'unit', hedefId: unit });
+      res.json({ ok: true, unit });
+    } catch (e) { hataYanit(res, e, 'yedekleme/yerel-db/baslat'); }
+  });
+
   app.get('/admin/api/yedekleme/ozet', adminAuth, async (req, res) => {
     try {
       const aktif = (await ayar('aktif', false)) === true;

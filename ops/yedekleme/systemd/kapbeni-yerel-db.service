@@ -1,0 +1,11 @@
+# Lokale tägliche DB-Sicherung (ohne NAS/Schlüssel), siehe ops/yedekleme/yerel-db-yedek.sh
+[Unit]
+Description=Kap Beni: yerel gunluk veritabani yedegi
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kapbeni/ops/yedekleme/yerel-db-yedek.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800

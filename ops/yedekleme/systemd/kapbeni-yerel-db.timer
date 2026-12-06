@@ -1,0 +1,10 @@
+[Unit]
+Description=Kap Beni: yerel veritabani yedegi (taeglich 04:00 Istanbul)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Istanbul
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

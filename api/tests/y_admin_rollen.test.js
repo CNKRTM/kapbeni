@@ -72,7 +72,8 @@ test('Muhasebe: Paketler ja, Kunde sperren nein, Log nur Modul paketler', async 
   assert.strictEqual(z.body.destek, null); assert.strictEqual(z.body.ilansikayet, null);
   const l = await adminApi('GET', '/log', { token: MUH.token });
   assert.strictEqual(l.status, 200);
-  for (const x of l.body.kayitlar) assert.strictEqual(x.modul, 'paketler');
+  // seit Etappe 1/2 hat muhasebe auch finans (Sipariş, Fatura, İade)
+  for (const x of l.body.kayitlar) assert.ok(['paketler', 'finans'].includes(x.modul), x.modul);
 });
 
 test('Rechteänderung wirkt ohne Neuanmeldung; Matrix wird wiederhergestellt', async () => {

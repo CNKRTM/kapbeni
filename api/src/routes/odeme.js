@@ -144,6 +144,29 @@ router.get('/siparis/:no', authMiddleware, async (req, res) => {
   res.json(PS.kundeGorunum(s));
 });
 
+// Etappe 2: eigene Belege des Kunden. ?tur=makbuz → Ödeme makbuzu (nur bezahlt), sonst Sipariş özeti. Keine Rechnung.
+router.get('/siparis/:no/pdf', authMiddleware, async (req, res) => {
+  try {
+    const no = String(req.params.no || '');
+    const s = /^KB-\d{6,}$/.test(no) ? (await query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1 AND user_id=$2', [no, req.user.id])).rows[0] : null;
+    if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+    const makbuz = req.query.tur === 'makbuz';
+    if (makbuz && !['odendi', 'iade'].includes(s.durum)) return res.status(409).json({ hata: 'Makbuz yalnız ödenmiş siparişler için' });
+    const belge = require('../lib/belgeHtml');
+    const buf = await require('../lib/pdfMotoru').htmlPdf(makbuz ? belge.odemeMakbuzuHtml(s) : belge.siparisOzetiHtml(s));
+    res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="${makbuz ? 'makbuz' : 'siparis'}-${s.siparis_no}.pdf"`);
+    res.setHeader('Cache-Control', 'no-store'); res.end(buf);
+  } catch (e) { console.error('[odeme] pdf', e.message); res.status(e.status === 503 ? 503 : 500).json({ hata: 'PDF oluşturulamadı' }); }
+});
+// Rechnungs-PDF (amtliches PDF aus KolayBi, lokal gespeichert)
+router.get('/siparis/:no/fatura', authMiddleware, async (req, res) => {
+  const no = String(req.params.no || '');
+  const s = /^KB-\d{6,}$/.test(no) ? (await query('SELECT siparis_no, fatura_pdf_yol FROM paket_siparisleri WHERE siparis_no=$1 AND user_id=$2', [no, req.user.id])).rows[0] : null;
+  if (!s?.fatura_pdf_yol || !require('fs').existsSync(s.fatura_pdf_yol)) return res.status(404).json({ hata: 'Fatura henüz hazır değil' });
+  res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="fatura-${s.siparis_no}.pdf"`);
+  res.setHeader('Cache-Control', 'no-store'); res.sendFile(s.fatura_pdf_yol);
+});
+
 router.get('/siparislerim', authMiddleware, async (req, res) => {
   await PS.suresiDolanlar().catch(() => {});
   const { rows } = await query('SELECT * FROM paket_siparisleri WHERE user_id=$1 ORDER BY id DESC LIMIT 20', [req.user.id]);

@@ -1,0 +1,159 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  İade einer Paket-/Kredi-Bestellung (Etappe 2, 08.12.2026).
+//  Vorlage: Cankartim lib/refund/workflow.ts + edocument.ts, verkleinert (kein Lager, keine NFC,
+//  nur volle Erstattung, Modus „Admin löst aus, Teilaktionen laufen automatisch, Wiederholung per Knopf“).
+//
+//  Teilaktionen (Gesamtstatus wird berechnet, nie von Hand gesetzt):
+//   1. Zahlung (iyzico): am Zahltag (İstanbul) cancel(paymentId), sonst refund(paymentTransactionId, Betrag).
+//      Erst wenn iyzico „success“ meldet, geht es weiter. Ohne iyzico-Einstellung: Fehler, nichts geändert.
+//   2. Hak: Abo sofort beenden (durum 'iade', bitis=now, ilan_hakki_kalan=0) bzw. Kredi zurücknehmen
+//      (höchstens das vorhandene Guthaben; Rest im Protokoll), Bestellung durum='iade'.
+//   3. Beleg (KolayBi): e-Arşiv → e-document/cancel; e-Fatura → nur manuell (KolayBi-API kann das nicht,
+//      wie Cankartim „MANUAL_REQUIRED“); noch keine Rechnung → entfällt (fatura_durum='iptal').
+//   4. Bildirim: Mail an den Kunden (ohne erfundene Fristen).
+//  Gründe nur als Enum wie bei iyzico: double_payment | buyer_request | fraud | other.
+//  Keine Treuhand, kein Kargo: es geht nur um Kap-Beni-eigene Leistungen (Paket/Kredi).
+// ════════════════════════════════════════════════════════════════════════════
+const { pool } = require('../db/pool');
+
+const SEBEPLER = ['double_payment', 'buyer_request', 'fraud', 'other'];
+const SEBEP_AD = { double_payment: 'Mükerrer ödeme', buyer_request: 'Müşteri talebi', fraud: 'Dolandırıcılık şüphesi', other: 'Diğer' };
+
+// Austauschbar für Tests (iyzico-/KolayBi-Attrappen)
+const B = { iyzico: require('./iyzico'), kolaybi: require('./kolaybi'), mail: (...a) => require('../utils/mailer').sendMail(...a) };
+
+class IadeHata extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
+
+const istanbulGun = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(d));
+async function olay(siparisId, ad, detay = {}) {
+  try { await pool.query('INSERT INTO siparis_olaylari (siparis_id, olay, detay) VALUES ($1,$2,$3)', [siparisId, ad, detay]); } catch { /* */ }
+}
+
+function genelDurum(i) {
+  if (i.odeme_durum === 'hata' || i.hak_durum === 'hata' || i.belge_durum === 'hata') return 'hata';
+  if (i.odeme_durum !== 'basarili' || i.hak_durum !== 'basarili' || i.belge_durum === 'bekliyor') return 'isleniyor';
+  if (i.belge_durum === 'manuel') return 'manuel';
+  return 'tamamlandi';
+}
+async function iadeGuncelle(id, alanlar) {
+  const k = Object.keys(alanlar);
+  const { rows: [i] } = await pool.query(`UPDATE siparis_iadeleri SET ${k.map((x, n) => `${x}=$${n + 2}`).join(', ')}, updated_at=now() WHERE id=$1 RETURNING *`, [id, ...k.map((x) => alanlar[x])]);
+  const d = genelDurum(i);
+  if (d !== i.durum) {
+    const { rows: [j] } = await pool.query(`UPDATE siparis_iadeleri SET durum=$2::varchar, tamamlandi_at=CASE WHEN $2::varchar IN ('tamamlandi','manuel') THEN now() ELSE tamamlandi_at END WHERE id=$1 RETURNING *`, [id, d]);
+    return j;
+  }
+  return i;
+}
+
+/** İade-Vorgang anlegen oder (bei Fehler/Teilschritten) fortsetzen. Rückgabe: Zeile aus siparis_iadeleri. */
+async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
+  const { rows: [s] } = await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
+  if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
+  let { rows: [i] } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]);
+  if (!i) {
+    if (s.durum !== 'odendi') throw new IadeHata('Yalnız ödenmiş siparişler iade edilebilir (durum: ' + s.durum + ')', 409);
+    if (!SEBEPLER.includes(sebep)) throw new IadeHata('Geçersiz iade sebebi');
+    if (!s.iyzico_payment_id) throw new IadeHata('Siparişte iyzico ödeme numarası yok', 409);
+    const ayniGun = s.odendi_at && istanbulGun(s.odendi_at) === istanbulGun(new Date());
+    try {
+      i = (await pool.query(`INSERT INTO siparis_iadeleri (siparis_id, tutar, sebep, aciklama, odeme_aksiyon, admin_id, durum)
+        VALUES ($1,$2,$3,$4,$5,$6,'isleniyor') RETURNING *`,
+      [s.id, Number(s.odenen_tutar || s.toplam), sebep, aciklama ? String(aciklama).slice(0, 1000) : null, ayniGun ? 'cancel' : 'refund', adminId || null])).rows[0];
+    } catch (e) { if (e.code === '23505') throw new IadeHata('Bu sipariş için iade zaten başlatılmış', 409); throw e; }
+    await olay(s.id, 'iade_baslatildi', { sebep, aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), admin_id: adminId || null });
+  } else if (i.durum === 'tamamlandi') return i;
+  await pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [i.id]);
+
+  // ── 1. Zahlung ──────────────────────────────────────────────────────────
+  if (i.odeme_durum !== 'basarili') {
+    const cfg = await B.iyzico.ayar();
+    if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'iyzico bağlı değil veya anahtar eksik (Admin › Entegrasyonlar › iyzico)' }); return i; }
+    let d;
+    try {
+      d = i.odeme_aksiyon === 'cancel'
+        ? await B.iyzico.odemeIptal(cfg, { paymentId: s.iyzico_payment_id, conversationId: s.siparis_no, reason: i.sebep, description: i.aciklama })
+        : await B.iyzico.odemeIade(cfg, { paymentTransactionId: s.iyzico_payment_tx_id, price: Number(i.tutar), conversationId: s.siparis_no, reason: i.sebep, description: i.aciklama });
+    } catch (e) { d = { status: 'failure', errorMessage: e.message }; }
+    if (d.status !== 'success') {
+      i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: `${d.errorCode || ''} ${d.errorMessage || 'iyzico yanıtı başarısız'}`.trim().slice(0, 500) });
+      await olay(s.id, 'iade_odeme_hata', { aksiyon: i.odeme_aksiyon, kod: d.errorCode || null, mesaj: d.errorMessage || null });
+      return i;
+    }
+    i = await iadeGuncelle(i.id, { odeme_durum: 'basarili', odeme_hata: null, odeme_ref: String(d.paymentId || d.paymentTransactionId || s.iyzico_payment_id).slice(0, 64) });
+    await olay(s.id, 'iade_odeme_basarili', { aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), ref: i.odeme_ref, sandbox: !!cfg.sandbox });
+  }
+
+  // ── 2. Hak (Abo / Kredi) + Bestellstatus ───────────────────────────────
+  if (i.hak_durum !== 'basarili') {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const detay = {};
+      if (s.abonelik_id) {
+        await c.query(`UPDATE abonelikler SET durum='iade', bitis=LEAST(COALESCE(bitis, now()::timestamp), now()::timestamp), ilan_hakki_kalan=0 WHERE id=$1`, [s.abonelik_id]);
+        detay.abonelik_id = s.abonelik_id;
+      }
+      if (s.kalem_tipi === 'kredi' && s.kredi_hareket_id) {
+        const kt = Number(s.urun_snapshot?.kredi_tutari || 0);
+        const { rows: [u] } = await c.query('SELECT COALESCE(kredi_bakiye,0)::numeric AS b FROM users WHERE id=$1 FOR UPDATE', [s.user_id]);
+        const dus = Math.min(kt, Math.max(0, Number(u?.b || 0)));
+        await c.query('UPDATE users SET kredi_bakiye=COALESCE(kredi_bakiye,0)-$1 WHERE id=$2', [dus, s.user_id]);
+        await c.query(`INSERT INTO kredi_hareketler (user_id, tutar, tip, aciklama) VALUES ($1,$2,'iade',$3)`, [s.user_id, -dus, `İade ${s.siparis_no}: ${dus} TL kredi geri alındı${dus < kt ? ` (${kt - dus} TL önceden kullanılmış)` : ''}`]);
+        Object.assign(detay, { kredi_tutari: kt, geri_alinan: dus, kullanilmis: kt - dus });
+      }
+      await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2, updated_at=now() WHERE id=$1`, [s.id, 'iade: ' + i.sebep]);
+      await c.query('COMMIT');
+      i = await iadeGuncelle(i.id, { hak_durum: 'basarili', hak_detay: detay });
+      await olay(s.id, 'iade_hak_geri_alindi', detay);
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => {});
+      i = await iadeGuncelle(i.id, { hak_durum: 'hata' });
+      await olay(s.id, 'iade_hak_hata', { mesaj: e.message });
+      return i;
+    } finally { c.release(); }
+  }
+
+  // ── 3. Beleg ───────────────────────────────────────────────────────────
+  if (['bekliyor', 'hata'].includes(i.belge_durum)) {
+    const sn = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
+    if (!sn.fatura_uuid) {
+      // Noch kein e-Beleg: Rechnung entfällt; ein bereits angelegter KolayBi-Entwurf ist kein GİB-Beleg
+      await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL WHERE id=$1`, [s.id]);
+      i = await iadeGuncelle(i.id, { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez', belge_hata: sn.kolaybi_belge_id ? `KolayBi taslağı ${sn.kolaybi_belge_id} GİB’e gönderilmemişti; KolayBi’de elle silinebilir` : null });
+    } else if (sn.fatura_senaryo && sn.fatura_senaryo !== 'EARSIVFATURA') {
+      i = await iadeGuncelle(i.id, { belge_aksiyon: 'manuel', belge_durum: 'manuel',
+        belge_hata: `e-Fatura ${sn.fatura_no || sn.fatura_uuid}: iptal API ile yapılamaz. Alıcı iade faturası düzenlemeli veya KolayBi/GİB üzerinden elle işlem yapılmalı.` });
+      await olay(s.id, 'iade_belge_manuel', { fatura_no: sn.fatura_no });
+    } else {
+      const a = await B.kolaybi.ayar();
+      if (a.durum !== 'hazir') {
+        i = await iadeGuncelle(i.id, { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'hata', belge_hata: 'KolayBi bağlı değil — e-Arşiv iptali bekliyor' });
+      } else {
+        try {
+          await B.kolaybi.eArsivIptal(a.cfg, sn.kolaybi_belge_id, sn.fatura_senaryo, { siparisId: s.id });
+          await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', updated_at=now() WHERE id=$1`, [s.id]);
+          i = await iadeGuncelle(i.id, { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'basarili', belge_hata: null });
+          await olay(s.id, 'iade_earsiv_iptal', { fatura_no: sn.fatura_no });
+        } catch (e) {
+          i = await iadeGuncelle(i.id, { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'hata', belge_hata: e.message.slice(0, 500) });
+          await olay(s.id, 'iade_belge_hata', { mesaj: e.message });
+        }
+      }
+    }
+  }
+
+  // ── 4. Bildirim (nicht entscheidend für den Gesamtstatus) ─────────────
+  if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') {
+    if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
+    else {
+      const tl = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
+      const r = await B.mail({ to: s.fatura_eposta, subject: `İade işleminiz — ${s.siparis_no} · Kap Beni`,
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>Merhaba,</p><p><b>${s.siparis_no}</b> numaralı siparişiniz (${String(s.urun_adi).replace(/[<>&]/g, '')}) için <b>${tl} TL</b> iade işlemi ödeme kuruluşuna iletildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.</p><p>İlgili paket/kredi hesabınızdan kaldırılmıştır.</p><p style="font-size:12px;color:#666">Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti. · Kap Beni</p></div>` }).catch((e) => ({ gonderildi: false, hata: e.message }));
+      i = await iadeGuncelle(i.id, { bildirim_durum: r && r.gonderildi ? 'basarili' : 'hata' });
+    }
+  }
+  return i;
+}
+
+module.exports = { uygula, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B };

@@ -1,0 +1,7 @@
+/* 08.12.2026: tabler-icons 3.0.0 (webfont) kennt die *-filled-Klassen nicht → Alias auf das Outline-Zeichen.
+   Gefüllte Optik kommt ggf. über die Farbe der Komponente; ohne Alias blieben die Symbole unsichtbar. */
+.ti-bookmark-filled:before{content:"\ea3a"}
+.ti-circle-check-filled:before{content:"\ea67"}
+.ti-heart-filled:before{content:"\eabe"}
+.ti-player-play-filled:before{content:"\ed46"}
+.ti-star-filled:before{content:"\eb2e"}

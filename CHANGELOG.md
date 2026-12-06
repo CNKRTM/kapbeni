@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.73.0 — 2026-12-06
+
+Etappe 2: KolayBi-Rechnung, İade, Muhasebe-Seiten, PDF-Vorlagen, lokale DB-Sicherung, ti-filled-Aliase
+
+- Chronik: v1.72.2 Ergebnis-Symbole
+
 ## 1.72.2 — 2026-12-06
 
 Zahlung: Ergebnis-Symbole aus dem vorhandenen Icon-Satz

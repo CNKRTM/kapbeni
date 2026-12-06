@@ -8,7 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 const entegrasyon = require('../lib/entegrasyon');
 
-async function sendMail({ to, subject, html, text, logIcerik }) {
+async function sendMail({ to, subject, html, text, logIcerik, attachments }) {
   let k;
   try { k = await entegrasyon.mailKanal(); } catch { k = { kanal: 'log', ayar: null }; }
   try {
@@ -17,7 +17,9 @@ async function sendMail({ to, subject, html, text, logIcerik }) {
         method: 'POST', signal: AbortSignal.timeout(15000),
         headers: { Authorization: `Bearer ${k.ayar.apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: k.ayar.from, to: [to], subject, html: html || `<p>${text || ''}</p>`, text,
-          ...(k.ayar.replyTo ? { reply_to: k.ayar.replyTo } : {}) }),
+          ...(k.ayar.replyTo ? { reply_to: k.ayar.replyTo } : {}),
+          // Etappe 2: Anhänge [{ filename, content (base64) }], z. B. das KolayBi-Rechnungs-PDF
+          ...(Array.isArray(attachments) && attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })) } : {}) }),
       });
       if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 160));
       console.log('[MAIL] Resend an:', to);

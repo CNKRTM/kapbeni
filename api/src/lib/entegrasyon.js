@@ -47,6 +47,17 @@ const SAGLAYICILAR = [
       { key: 'baseUrl', label: 'Base URL (Live)', varsayilan: 'https://api.iyzipay.com' },
       { key: 'sandboxUrl', label: 'Sandbox URL (Test)', varsayilan: 'https://sandbox-api.iyzipay.com' },
     ] },
+  // Etappe 2 (08.12.2026): Rechnung über KolayBi (Compendus, gleicher Zugang wie Cankartim). lib/kolaybi.js, lib/fatura.js.
+  // Schlüssel trägt nur Burak ein. live schreibt Belege nur auf Prod und nur für echte iyzico-Zahlungen (lib/fatura.js).
+  { key: 'kolaybi', ad: 'KolayBi e-Fatura / e-Arşiv', aciklama: 'Paket/kredi ödemesinden sonra otomatik fatura (Compendus KolayBi hesabı). Test = KolayBi sandbox. Staging’de canlı modda yalnız bağlantı testi; yasal belge yalnız Prod + gerçek ödeme', kategori: 'muhasebe', ikon: '🧾',
+    modlar: ['disabled', 'test', 'live'], varsayilanMod: 'disabled',
+    alanlar: [
+      { key: 'apiKey', label: 'API Key', secret: true, zorunlu: true, env: 'KOLAYBI_API_KEY' },
+      { key: 'channel', label: 'Channel', secret: true, zorunlu: true, env: 'KOLAYBI_CHANNEL' },
+      { key: 'baseUrl', label: 'Base URL (Live)', varsayilan: 'https://ofis-api.kolaybi.com' },
+      { key: 'sandboxUrl', label: 'Sandbox URL (Test)', varsayilan: 'https://ofis-sandbox-api.kolaybi.com' },
+      { key: 'otomatik', label: 'Ödeme sonrası otomatik fatura', tip: 'select', secenekler: ['evet', 'hayir'], varsayilan: 'evet' },
+    ] },
   // Sammelliste 2, Punkt 19: Push an die App. Service-Account-JSON trägt Burak selbst ein (Firebase-Konsole).
   { key: 'fcm', ad: 'Firebase Push (FCM)', aciklama: 'Uygulamaya anlık bildirim: yeni mesaj', kategori: 'bildirim', ikon: '🔔',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
@@ -317,6 +328,8 @@ const TESTLER = {
   async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
   async fcm(a) { return require('./push').test(a); },
   async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },
+  // Nur Token holen – es wird nichts angelegt (kein Cari, kein Beleg)
+  async kolaybi(a) { return require('./kolaybi').baglantiTesti(a.degerler, a.mod); },
 };
 async function googleTest(a) {
   // Unbrauchbarer Code: invalid_grant = Client-ID/Secret stimmen, invalid_client = falsch.

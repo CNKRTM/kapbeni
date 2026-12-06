@@ -16,7 +16,7 @@ const als = new AsyncLocalStorage();
 const MODULLER = [
   ['dashboard', 'Dashboard'], ['raporlar', 'Raporlar'], ['ilanlar', 'İlanlar'], ['musteriler', 'Müşteriler'],
   ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayetler'], ['degerlendirmeler', 'Değerlendirmeler'], ['mesajlar', 'Riskli mesajlar'],
-  ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'], ['finans', 'Finans (Sipariş, Ödeme, iyzico)'],
+  ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'], ['finans', 'Finans (Sipariş, Ödeme, Fatura, İade)'],
   ['icerik', 'İçerik'], ['ayarlar', 'Sistem ayarları'], ['yedekleme', 'Yedekleme'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
 ];
 const MODUL_SET = new Set(MODULLER.map((m) => m[0]));
@@ -50,6 +50,8 @@ const ROUTEN = [
   [/^\/(kategoriler|ozellik|secenek)(\/|$)/, 'kategoriler'],
   [/^\/(vitrin|slider)(\/|$)/, 'vitrin'],
   [/^\/(siparisler|odemeler|iyzico-durum)(\/|$)/, 'finans'],   // Etappe 1 Zahlung (07.12.2026)
+  [/^\/(finans|faturalar|iadeler|kolaybi-durum)(\/|$)/, 'finans'],   // Etappe 2 (08.12.2026): Rechnung, İade, KolayBi
+  [/^\/pdf-motoru(\/|$)/, 'ayarlar'],   // Etappe 2: PDF-Engine (Sistem)
   [/^\/(paketler|paket-kuponlari|abonelikler|vitaminler)(\/|$)/, 'paketler'],
   [/^\/(entegrasyonlar|whatsapp-ayar|medya)(\/|$)/, 'ayarlar'],
   [/^\/(personel|roller)(\/|$)/, 'personel'],

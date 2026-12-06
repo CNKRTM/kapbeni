@@ -179,6 +179,13 @@ plan('siparis_sure', '*/5 * * * *', async () => {
   catch (err) { console.error('[CRON] Sipariş süresi hatası:', err.message); }
 });
 
+// Etappe 2: Rechnungs-Warteschlange (KolayBi) alle 10 min, mit Backoff in lib/fatura.js.
+// Ohne KolayBi-Schlüssel passiert nichts (kein Netz, keine Änderung).
+plan('fatura_kuyruk', '*/10 * * * *', async () => {
+  try { const r = await require('./fatura').kuyruk(); if (r.islenen) console.log(`[CRON] Fatura kuyruğu: ${r.islenen} sipariş işlendi`); }
+  catch (err) { console.error('[CRON] Fatura kuyruğu hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

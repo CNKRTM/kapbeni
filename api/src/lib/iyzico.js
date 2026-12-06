@@ -92,4 +92,19 @@ async function checkoutFormSorgula(cfg, token, conversationId) {
   return istek(cfg, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: conversationId || undefined, token });
 }
 
-module.exports = { ayar, checkoutFormBaslat, checkoutFormSorgula, CALLBACK_URL, CIKIS_IP };
+// ── İade (Etappe 2, 08.12.2026) ─────────────────────────────────────────────
+// Wie Cankartim: am Zahltag cancel (ganze Zahlung, paymentId), danach refund (paymentTransactionId, Betrag).
+// Grund nur als Enum (double_payment | buyer_request | fraud | other). IP = Ausgangs-IP der VM.
+const SEBEP = ['double_payment', 'buyer_request', 'fraud', 'other'];
+async function odemeIptal(cfg, { paymentId, conversationId, reason, description }) {
+  return istek(cfg, '/payment/cancel', { locale: 'tr', conversationId: conversationId || undefined, paymentId: String(paymentId), ip: CIKIS_IP,
+    ...(SEBEP.includes(reason) ? { reason } : {}), ...(description ? { description: String(description).slice(0, 200) } : {}) });
+}
+async function odemeIade(cfg, { paymentTransactionId, price, conversationId, reason, description }) {
+  if (!paymentTransactionId) return { status: 'failure', errorMessage: 'paymentTransactionId yok (iade için gerekli)' };
+  return istek(cfg, '/payment/refund', { locale: 'tr', conversationId: conversationId || undefined, paymentTransactionId: String(paymentTransactionId),
+    price: tutarStr(price), currency: 'TRY', ip: CIKIS_IP,
+    ...(SEBEP.includes(reason) ? { reason } : {}), ...(description ? { description: String(description).slice(0, 200) } : {}) });
+}
+
+module.exports = { ayar, checkoutFormBaslat, checkoutFormSorgula, odemeIptal, odemeIade, CALLBACK_URL, CIKIS_IP };

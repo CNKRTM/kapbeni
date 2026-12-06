@@ -1,0 +1,11 @@
+# Wiederherstellungstest der lokalen DB-Sicherung, siehe ops/yedekleme/yerel-db-test.sh
+[Unit]
+Description=Kap Beni: yerel yedek geri yukleme testi
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kapbeni/ops/yedekleme/yerel-db-test.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800

@@ -193,6 +193,8 @@ async function odendiIsaretle(siparisId, odeme) {
        odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId]);
     await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId });
     await c.query('COMMIT');
+    // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
+    try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }
     return { art: 'verbucht', siparis: yeni };
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
 }
@@ -211,7 +213,7 @@ const kundeGorunum = (s) => ({
   liste_fiyati: Number(s.liste_fiyati), indirim: Number(s.indirim), ara_toplam: Number(s.ara_toplam), kdv_orani: Number(s.kdv_orani),
   kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
   created_at: s.created_at, odendi_at: s.odendi_at, odeme_son_tarih: s.odeme_son_tarih,
-  fatura_durum: s.fatura_durum, fatura_no: s.fatura_no, sandbox: s.saglayici_mod !== 'live',
+  fatura_durum: s.fatura_durum, fatura_no: s.fatura_no, fatura_pdf: !!s.fatura_pdf_yol, sandbox: s.saglayici_mod !== 'live',
   sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
 });
 

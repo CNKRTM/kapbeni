@@ -482,6 +482,8 @@ app.get('/admin/api/sidebar-sayac', adminAuth, async (req, res) => {
   res.json({ ilanonay: d('ilanlar') ? ilanonay : null, riskliilan: d('ilanlar') ? await z(`SELECT count(*)::int c FROM ilanlar i WHERE ${require('./kontrol').RISKLI_SQL}`) : null,
     riskmesaj: d('mesajlar') ? riskmesaj : null, kyc: d('kimlik') ? kyc : null, kurumsalonay: d('musteriler') ? kurumsalonay : null,
     destek: d('destek') ? destek : null, ilansikayet: d('sikayetler') ? ilansikayet : null,
+    // Etappe 2: bezahlt, aber noch ohne Rechnung
+    belgesiz: d('finans') ? await z("SELECT count(*)::int c FROM paket_siparisleri WHERE durum='odendi' AND fatura_durum IN ('bekliyor','hata')") : null,
     // Stufe G1: Bewertungen mit offener Şikayet
     degerlendirme: d('degerlendirmeler') ? await z("SELECT count(DISTINCT s.degerlendirme_id)::int c FROM degerlendirme_sikayetleri s JOIN degerlendirmeler d ON d.id=s.degerlendirme_id WHERE s.durum='beklemede' AND d.durum='yayinda'") : null });
 });
@@ -836,6 +838,7 @@ require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
 require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
 require('./guven')(app, { db, adminAuth, Y, hataYanit });
 require('./finans')(app, { db, adminAuth, Y, hataYanit });   // Etappe 1 Zahlung: Paket Siparişleri, Ödemeler, iyzico   // Stufe G: Değerlendirmeler, Kurumsal, Risk
+require('./muhasebe')(app, { db, adminAuth, Y, hataYanit });   // Etappe 2: Finans Özeti, Faturalar, İadeler, KolayBi, PDF Motoru
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
