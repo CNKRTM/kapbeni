@@ -35,7 +35,7 @@ function dogrulandiMi(u) {
 /** Bildirim + Push (Push nur, wenn FCM live ist; wartet nicht). */
 async function haberVer(userId, { tip = 'kimlik', baslik, icerik, link = KIMLIK_LINK }) {
   await require('./bildirim').gonder({ userId, tip, baslik, icerik, link, kaynakTip: 'kimlik' });
-  require('./push').gonder(userId, { baslik, icerik, link }).catch?.(() => {});
+  require('./push').gonder(userId, { baslik, icerik, link, tur: 'hesap' }).catch?.(() => {});
 }
 
 /** Neues wartendes İlan: Eintrag anlegen, falls noch keiner läuft. */

@@ -780,6 +780,14 @@ const SIDEBAR=[
     {id:'testsunucu',icon:'🧪',label:'Test Sunucu',hazirlaniyor:true,modul:'ayarlar',
       aciklama:'Prod ve Staging yan yana: sürüm, commit, sağlık durumu ve geçiş adımları.'},
   ]},
+  // Paket D1 (Sammelliste 4 P20): App-Verwaltung nach Cankartım-Muster
+  {id:'uygulama',label:'Uygulama',items:[
+    {id:'surumyonetimi',icon:'📲',label:'Versiyon Yönetimi',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulama son/minimum sürüm, test APK, „Yeni neler var“ (7 dil).'},
+    {id:'uygulamahatalari',icon:'🐞',label:'Uygulama hataları',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulamadan gelen çökme ve hata raporları, gruplu.'},
+    {id:'uygulamaistatistik',icon:'📈',label:'İstatistikler',modul:'uygulama',yeni:'2026-12-07',aciklama:'Kurulum, aktif cihaz, sürüm dağılımı, APK indirmeleri.'},
+    {id:'aktifcihazlar',icon:'📱',label:'Aktif Cihazlar',modul:'uygulama',yeni:'2026-12-07'},
+    {id:'pushtanilama',icon:'🔔',label:'Push tanılama',modul:'uygulama',yeni:'2026-12-07',aciklama:'FCM durumu, kayıtlı cihazlar, son push denemeleri ve hatalar.'},
+  ]},
   {id:'yonetim',label:'Yönetim',items:[
     {id:'personel',icon:'👤',label:'Personel & Roller',modul:'personel',yeni:'2026-12-02'},
     {id:'log',icon:'📜',label:'İşlem Günlüğü',modul:'log',yeni:'2026-12-02'},
@@ -914,7 +922,8 @@ const PAGE_TITLES={
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',siparisler:'Paket Siparişleri',odemeler:'Ödemeler',iyzico:'iyzico Ödeme',finansozet:'Finans Özeti',faturalar:'Faturalar',iadeler:'İadeler',kolaybi:'KolayBi',pdfmotoru:'PDF Motoru',
   vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
   waayar:'WhatsApp Ayarları',sosyal:'Sosyal Medya & Ödeme',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
-  personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme'
+  personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme',
+  surumyonetimi:'Versiyon Yönetimi',uygulamahatalari:'Uygulama hataları',uygulamaistatistik:'Uygulama İstatistikleri',aktifcihazlar:'Aktif Cihazlar',pushtanilama:'Push tanılama'
 };
 // Seiten ohne eigenen Sidebar-Eintrag → Modul für die Rechteprüfung
 const SEITE_MODUL={roller:'personel',musteri:'musteriler'};
@@ -980,7 +989,8 @@ function routeAnwenden(){
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,siparisler:vSiparisler,odemeler:vOdemeler,iyzico:vIyzico,finansozet:vFinansOzet,faturalar:vFaturalar,iadeler:vIadeler,kolaybi:vKolaybi,pdfmotoru:vPdfMotoru,
     vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
     waayar:vWaAyar,sosyal:vSosyal,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
-    personel:vPersonel,roller:vRoller,log:vLog
+    personel:vPersonel,roller:vRoller,log:vLog,
+    surumyonetimi:vSurumYonetimi,uygulamahatalari:vUygulamaHatalari,uygulamaistatistik:vUygulamaIstatistik,aktifcihazlar:vAktifCihazlar,pushtanilama:vPushTanilama
   };
   (views[r]||vDashboard)();
 }
@@ -2009,6 +2019,188 @@ async function vKimlik(){
 }
 // Paket A (P15): Verkäufer mit wartenden İlanlar (Kimlik nicht geprüft) + Test-Schalter (nur test_verisi)
 const KB_ISLEM={kayit:'Kayıt',hatirlatma1:'1. hatırlatma',hatirlatma3:'2. hatırlatma (silme uyarısı)',silindi:'İlanlar silindi (süre doldu)',admin_sil:'İlanlar silindi (admin)',yayinlandi:'Yayınlandı',uzatildi:'Süre uzatıldı',test_dogrulandi:'Test: doğrulandı',test_geri_alindi:'Test: geri alındı',temizlendi:'Temizlendi',gunluk:'Günlük iş'};
+// ═══════════════════════════════════════════════
+// UYGULAMA (Paket D1, Sammelliste 4 P16/P20/P23): Versiyon Yönetimi, Uygulama hataları,
+// İstatistikler, Aktif Cihazlar, Push tanılama. Server: admin/uygulama.js, Modul 'uygulama'.
+// ═══════════════════════════════════════════════
+const UY_DILLER=[['tr','Türkçe'],['de','Deutsch'],['en','English'],['ar','العربية'],['ru','Русский'],['uk','Українська'],['az','Azərbaycanca']];
+const UY_HATA_DURUM={yeni:['Yeni','red'],inceleniyor:['İnceleniyor','amber'],duzeltildi:['Düzeltildi','green'],yoksay:['Yok say','']};
+const UY_PUSH_DURUM={gonderildi:['Gönderildi','green'],hata:['Hata','red'],gecersiz:['Geçersiz cihaz','amber'],yapilandirilmamis:['Yapılandırılmamış',''],cihaz_yok:['Cihaz yok',''],gonderiliyor:['Gönderiliyor','amber'],kapali:['Kapalı','']};
+const uyBadge=(m,k)=>{const x=m[k]||[k,''];return `<span class="badge ${x[1]}">${escH(x[0])}</span>`;};
+const uyMb=b=>b==null?'—':(b/1048576).toFixed(1)+' MB';
+async function vSurumYonetimi(){
+  Vloading();
+  const d=await api('/uygulama/surum').catch(()=>null); if(!d) return;
+  const satir=(pl,kn)=>d.surumler.find(s=>s.platform===pl&&s.kanal===kn)||{platform:pl,kanal:kn,yenilikler:{}};
+  const kart=s=>{const id=s.platform+'-'+s.kanal; const y=s.yenilikler||{};
+    return `<div class="card"><div class="card-body">
+      <p class="section-title" style="margin-bottom:4px">${s.platform==='android'?'Android':'iOS'} · ${s.kanal==='test'?'Test kanalı (APK)':'Store'}</p>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:12px">Son güncelleme: ${s.guncelleme?fmtDateTime(s.guncelleme):'—'}</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+        <label style="font-size:12.5px">Son sürüm<input id="uy-${id}-son" value="${escH(s.son_surum||'')}" placeholder="0.4.5"></label>
+        <label style="font-size:12.5px">Son sürüm kodu<input id="uy-${id}-sonkod" value="${escH(s.son_kod??'')}" placeholder="22" inputmode="numeric"></label>
+        <label style="font-size:12.5px">Minimum sürüm (zorunlu güncelleme)<input id="uy-${id}-min" value="${escH(s.min_surum||'')}" placeholder="boş = yok"></label>
+        <label style="font-size:12.5px">Minimum sürüm kodu<input id="uy-${id}-minkod" value="${escH(s.min_kod??'')}" inputmode="numeric"></label>
+      </div>
+      ${s.kanal==='test'?`<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px">
+        <label style="font-size:12.5px">APK adresi<select id="uy-${id}-apk"><option value="">—</option>${d.dosyalar.filter(f=>!f.baglanti).map(f=>`<option value="${escH(f.url)}"${f.url===s.apk_url?' selected':''}>${escH(f.ad)} · ${uyMb(f.boyut)}</option>`).join('')}${s.apk_url&&!d.dosyalar.some(f=>f.url===s.apk_url)?`<option value="${escH(s.apk_url)}" selected>${escH(s.apk_url)}</option>`:''}</select></label>
+        <label style="font-size:12.5px">SHA-256 <a href="#" onclick="uyShaHesapla('${id}');return false" style="font-size:11.5px">hesapla</a><input id="uy-${id}-sha" value="${escH(s.sha256||'')}" style="font-family:monospace;font-size:11px"></label>
+      </div>`:''}
+      <p style="font-size:12.5px;font-weight:700;margin:14px 0 6px">„Yeni neler var“ (7 dil, uygulamada güncelleme penceresinde gösterilir)</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">
+        ${UY_DILLER.map(([k,ad])=>`<label style="font-size:12px">${ad}<textarea id="uy-${id}-y-${k}" rows="2"${k==='ar'?' dir="rtl"':''}>${escH(y[k]||'')}</textarea></label>`).join('')}
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" onclick="uySurumKaydet('${s.platform}','${s.kanal}')"${darf('uygulama','duzenle')?'':' disabled'}>Kaydet</button>
+        <span style="font-size:12px;color:#64748b">Uygulama açılışta ve öne gelince <code>/api/mobile/surum</code> sorar. Kod &lt; minimum → zorunlu güncelleme; kod &lt; son → „Yeni sürüm var“.</span></div>
+    </div></div>`;};
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    ${kart(satir('android','test'))}${kart(satir('android','store'))}${kart(satir('ios','store'))}
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">İndirme klasörü (/opt/kapbeni-indir)</p>
+      <table><thead><tr><th>Dosya</th><th>Boyut</th><th>Tarih</th><th>Not</th></tr></thead><tbody>
+      ${d.dosyalar.map(f=>`<tr><td><a href="${escH(f.url)}" target="_blank" rel="noopener">${escH(f.ad)}</a></td><td>${uyMb(f.boyut)}</td><td>${fmtDateTime(f.tarih)}</td><td style="font-size:12px;color:#64748b">${f.baglanti?'bağlantı → '+escH(f.baglanti):''}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px">Dosya yok</td></tr>'}
+      </tbody></table>
+      <p style="font-size:12px;color:#94a3b8;padding:8px 14px 12px">Yeni APK sunucuya kopyalanır (Cloudflare 100 MB sınırı nedeniyle tarayıcıdan yükleme yok), sonra burada seçilir. Store indirme sayıları bağlı değil.</p></div></div>
+    <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Kullanılan sürümler (son 30 gün)</p>
+      ${d.dagilim.length?d.dagilim.map(x=>`<span class="badge" style="margin:0 6px 6px 0">${escH(x.platform)} ${escH(x.app_surum||'?')} · ${fmt(x.n)}</span>`).join(''):'<span style="color:#94a3b8;font-size:13px">Henüz veri yok (uygulama ping göndermeye yeni sürümle başlar).</span>'}
+    </div></div>
+  </div>`);
+}
+async function uyShaHesapla(id){
+  const url=el('uy-'+id+'-apk')?.value||''; const ad=url.split('/').pop(); if(!ad){ showToast('Önce APK seçin','err'); return; }
+  showToast('Hesaplanıyor…');
+  const r=await apiOk('/uygulama/surum/sha256?dosya='+encodeURIComponent(decodeURIComponent(ad))).catch(()=>null); if(!r) return;
+  el('uy-'+id+'-sha').value=r.sha256; showToast('SHA-256 hazır ✓');
+}
+async function uySurumKaydet(pl,kn){
+  const id=pl+'-'+kn, v=s=>(el('uy-'+id+'-'+s)?.value||'').trim();
+  const yen={}; UY_DILLER.forEach(([k])=>{ yen[k]=v('y-'+k); });
+  const body={platform:pl,kanal:kn,son_surum:v('son'),son_kod:v('sonkod'),min_surum:v('min'),min_kod:v('minkod'),apk_url:kn==='test'?v('apk'):'',sha256:kn==='test'?v('sha'):'',yenilikler:yen};
+  const r=await apiOk('/uygulama/surum',{method:'POST',body:JSON.stringify(body)}).catch(()=>null); if(!r) return;
+  showToast('Sürüm bilgisi kaydedildi ✓'); vSurumYonetimi();
+}
+async function vUygulamaHatalari(){
+  Vloading();
+  const {q}=aktuelleRoute(); const durum=q.get('durum')||'', platform=q.get('platform')||'';
+  const qs=new URLSearchParams(); if(durum) qs.set('durum',durum); if(platform) qs.set('platform',platform);
+  const d=await api('/uygulama/hatalar?'+qs).catch(()=>null); if(!d) return;
+  const o=d.ozet;
+  const filtre=(k,v,lbl)=>`<button class="btn btn-sm ${(k==='durum'?durum:platform)===v?'btn-primary':'btn-secondary'}" onclick="uyFiltre('${k}','${v}')">${lbl}</button>`;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="kpi-grid" style="margin:0">
+      ${statCard('Yeni grup',fmt(o.yeni),'',o.yeni?'#b91c1c':'#1a2e4a','🐞')}${statCard('İnceleniyor',fmt(o.inceleniyor),'','#b45309')}
+      ${statCard('Yeniden açılan',fmt(o.tekrar),'düzeltildi sonrası tekrar geldi','#b91c1c')}${statCard('Son 24 saat',fmt(o.son24),'rapor')}${statCard('Son 7 gün',fmt(o.son7),'rapor')}
+    </div>
+    <div class="card"><div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      ${filtre('durum','','Açık')}${filtre('durum','yeni','Yeni')}${filtre('durum','inceleniyor','İnceleniyor')}${filtre('durum','duzeltildi','Düzeltildi')}${filtre('durum','yoksay','Yok sayılan')}${filtre('durum','hepsi','Hepsi')}
+      <span style="width:12px"></span>${filtre('platform','','Tüm platformlar')}${filtre('platform','android','Android')}${filtre('platform','ios','iOS')}
+      <span style="flex:1"></span><span style="font-size:12px;color:#64748b">Saklama: ${d.saklama_gun} gün</span>
+      <button class="btn btn-secondary btn-sm" onclick="uySaklama(${d.saklama_gun})"${darf('uygulama','duzenle')?'':' disabled'}>Değiştir</button>
+    </div></div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Durum</th><th>Hata</th><th>Tür</th><th>Adet</th><th>Cihaz</th><th>Sürüm</th><th>İlk / son</th></tr></thead><tbody>
+      ${d.gruplar.map(g=>`<tr style="cursor:pointer" onclick="uyHataDetay('${g.sig}')"><td>${uyBadge(UY_HATA_DURUM,g.durum)}${g.tekrar_at&&g.durum==='yeni'?' <span class="badge red">tekrar</span>':''}</td>
+        <td style="max-width:420px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(g.mesaj)}</div><div style="font-size:11.5px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(g.ekran||'')} ${escH(g.ilk_satir||'')}</div></td>
+        <td><span class="badge">${escH(g.kind)}</span></td><td>${fmt(g.n)}</td><td>${fmt(g.cihaz)}</td><td>${escH(g.son_surum||'—')}${g.fix_surum?`<div style="font-size:11px;color:#16a34a">fix ${escH(g.fix_surum)}</div>`:''}</td>
+        <td style="white-space:nowrap;font-size:12px">${fmtDateTime(g.ilk_gorulme)}<br>${fmtDateTime(g.son_gorulme)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok 🎉</td></tr>'}
+    </tbody></table></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">En çok hata veren cihazlar (30 gün)</p>${d.cihazlar.map(x=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(x.ad)}</span><b>${fmt(x.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">—</span>'}</div></div>
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Sürümlere göre (30 gün)</p>${d.surumler.map(x=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(x.ad)}</span><b>${fmt(x.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">—</span>'}</div></div>
+    </div>
+    <p style="font-size:12px;color:#94a3b8">Raporlar teşhis içindir, kişiyle ilişkilendirilmez: kullanıcı, IP, ad ve telefon gönderilmez; e-posta ve uzun numaralar maskelenir.</p>
+  </div>`);
+}
+function uyFiltre(k,v){ const {q}=aktuelleRoute(); if(v) q.set(k,v); else q.delete(k); const s=q.toString(); history.replaceState(null,'','#/uygulamahatalari'+(s?'?'+s:'')); vUygulamaHatalari(); }
+async function uySaklama(alt){
+  const g=prompt('Hata raporları kaç gün saklansın? (1–365)',String(alt)); if(g==null) return;
+  const r=await apiOk('/uygulama/saklama',{method:'POST',body:JSON.stringify({gun:parseInt(g,10)})}).catch(()=>null); if(!r) return;
+  showToast('Saklama süresi '+r.gun+' gün ✓'); vUygulamaHatalari();
+}
+async function uyHataDetay(sig){
+  const d=await api('/uygulama/hatalar/'+sig).catch(()=>null); if(!d) return;
+  const g=d.grup;
+  const m=document.createElement('div'); m.className='modal-backdrop';
+  m.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:860px;width:100%;max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><p class="section-title" style="margin:0">${escH(g.mesaj)}</p>
+      <p style="font-size:12px;color:#64748b;margin-top:4px">${escH(g.kind)} · ${escH(g.ekran||'—')} · ${fmt(g.n)} adet · sig ${escH(g.sig.slice(0,12))}</p></div>
+      <button class="kp-x" aria-label="Kapat" onclick="this.closest('.modal-backdrop').remove()">×</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:8px;margin:12px 0;align-items:end">
+      <label style="font-size:12px">Durum<select id="uyh-durum">${Object.entries(UY_HATA_DURUM).map(([k,v])=>`<option value="${k}"${g.durum===k?' selected':''}>${v[0]}</option>`).join('')}</select></label>
+      <label style="font-size:12px">Düzeltildiği sürüm<input id="uyh-fix" value="${escH(g.fix_surum||'')}" placeholder="0.4.6"></label>
+      <label style="font-size:12px">Not<input id="uyh-not" value="${escH(g.notiz||'')}"></label>
+      <button class="btn btn-primary btn-sm" onclick="uyHataKaydet('${g.sig}')"${darf('uygulama','duzenle')?'':' disabled'}>Kaydet</button>
+    </div>
+    ${d.raporlar.map(r=>`<details style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:6px"><summary style="cursor:pointer;font-size:12.5px">${fmtDateTime(r.ts)} · ${escH(r.platform||'')} ${escH(r.app_surum||'')}${r.surum_kodu?' ('+r.surum_kodu+')':''} · ${escH([r.marka,r.model].filter(Boolean).join(' ')||'?')} · Android/iOS ${escH(r.os_surum||'?')} · ${escH(r.dil||'')} · ${escH(r.build||'')}${r.fatal?' · <b style="color:#b91c1c">fatal</b>':''}${r.adet>1?' · ×'+r.adet:''}</summary>
+      <pre style="white-space:pre-wrap;font-size:11px;background:#f8fafc;padding:8px;border-radius:8px;margin-top:6px;max-height:260px;overflow:auto">${escH(r.stack||r.mesaj||'')}${r.component_stack?'\n--- component ---\n'+escH(r.component_stack):''}</pre></details>`).join('')}
+  </div>`;
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  document.body.appendChild(m);
+}
+async function uyHataKaydet(sig){
+  const body={durum:el('uyh-durum').value,fix_surum:el('uyh-fix').value.trim(),notiz:el('uyh-not').value.trim()};
+  const r=await apiOk('/uygulama/hatalar/'+sig,{method:'POST',body:JSON.stringify(body)}).catch(()=>null); if(!r) return;
+  document.querySelector('body > .modal-backdrop')?.remove(); showToast('Kaydedildi ✓'); vUygulamaHatalari();
+}
+async function vUygulamaIstatistik(){
+  Vloading();
+  const d=await api('/uygulama/istatistik').catch(()=>null); if(!d) return;
+  const pl=k=>d.platformlar.find(p=>p.platform===k)||{kurulum:0,aktif1:0,aktif7:0,aktif30:0,girisli:0,yeni30:0,acilis:0};
+  const blok=(k,ad)=>{const p=pl(k);return `<div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">${ad}</p><div class="kpi-grid" style="margin:0">
+    ${statCard('Kurulum',fmt(p.kurulum),'ilk açılış (installId)')}${statCard('Aktif 1 gün',fmt(p.aktif1))}${statCard('Aktif 7 gün',fmt(p.aktif7))}${statCard('Aktif 30 gün',fmt(p.aktif30))}
+    ${statCard('Girişli',fmt(p.girisli),'hesapla eşleşen')}${statCard('Yeni (30 gün)',fmt(p.yeni30))}${statCard('Açılış',fmt(p.acilis),'toplam')}</div>
+    <p style="font-size:12.5px;font-weight:700;margin:12px 0 4px">Sürümler</p>${d.surumler.filter(x=>x.platform===k).map(x=>`<span class="badge" style="margin:0 6px 6px 0">${escH(x.surum)} · ${fmt(x.n)}</span>`).join('')||'<span style="color:#94a3b8;font-size:12.5px">—</span>'}
+    <p style="font-size:12.5px;font-weight:700;margin:8px 0 4px">Açılış kaynağı (30 gün)</p>${d.kaynaklar.filter(x=>x.platform===k).map(x=>`<span class="badge" style="margin:0 6px 6px 0">${escH(x.kaynak)} · ${fmt(x.n)}</span>`).join('')||'<span style="color:#94a3b8;font-size:12.5px">—</span>'}
+  </div></div>`;};
+  const gunler=[...new Set(d.egri.map(x=>x.gun))];
+  const maks=Math.max(1,...gunler.map(g=>d.egri.filter(x=>x.gun===g).reduce((t,x)=>t+x.n,0)));
+  const ind=d.indirme;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">${escH(d.store_not)}</div></div>
+    ${blok('android','Android')}${blok('ios','iOS')}
+    <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:10px">Günlük açılış (30 gün)</p>
+      ${gunler.length?`<div style="display:flex;align-items:flex-end;gap:3px;height:120px">${gunler.map(g=>{const n=d.egri.filter(x=>x.gun===g).reduce((t,x)=>t+x.n,0);return `<div title="${g}: ${n}" style="flex:1;background:#1a2e4a;border-radius:3px 3px 0 0;height:${Math.max(2,Math.round(n/maks*100))}%"></div>`;}).join('')}</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px"><span>${gunler[0]}</span><span>${gunler[gunler.length-1]}</span></div>`:'<span style="color:#94a3b8;font-size:13px">Henüz veri yok.</span>'}
+    </div></div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Test-APK indirmeleri (kapbeni.com/indir) · toplam ${fmt(ind.toplam)}</p>
+      <table><thead><tr><th>Gün</th><th>İndirme</th><th>Tekil ziyaretçi</th><th>Dosyalar</th></tr></thead><tbody>
+      ${ind.gunler.map(g=>`<tr><td>${g.gun}</td><td>${fmt(g.indirme)}</td><td>${fmt(g.tekil)}</td><td style="font-size:12px;color:#64748b">${Object.entries(g.dosyalar).map(([a,n])=>escH(a)+' ×'+n).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px">İndirme yok</td></tr>'}
+      </tbody></table><p style="font-size:12px;color:#94a3b8;padding:8px 14px 12px">${escH(ind.not)} Okunan günlük dosyası: ${ind.okunan_dosya}${ind.hata?' · hata: '+escH(ind.hata):''}. IP adresleri kaydedilmez, yalnızca sayılır.</p></div></div>
+  </div>`);
+}
+async function vAktifCihazlar(){
+  Vloading();
+  const {q}=aktuelleRoute(); const gun=q.get('gun')||'30';
+  const d=await api('/uygulama/cihazlar?gun='+gun).catch(()=>null); if(!d) return;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${[1,7,30,365].map(g=>`<button class="btn btn-sm ${String(g)===gun?'btn-primary':'btn-secondary'}" onclick="history.replaceState(null,'','#/aktifcihazlar?gun=${g}');vAktifCihazlar()">Son ${g} gün</button>`).join('')}
+      <span style="flex:1"></span><span style="font-size:12.5px;color:#64748b">${fmt(d.cihazlar.length)} cihaz</span></div></div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Kurulum</th><th>Platform</th><th>Sürüm</th><th>Cihaz</th><th>Dil</th><th>Hesap</th><th>Push</th><th>Açılış</th><th>İlk / son</th></tr></thead><tbody>
+    ${d.cihazlar.map(c=>`<tr><td style="font-family:monospace;font-size:12px">${escH(c.install_kisa)}…</td><td>${escH(c.platform)} ${escH(c.os_surum||'')}</td><td>${escH(c.app_surum||'?')}${c.surum_kodu?' ('+c.surum_kodu+')':''}</td>
+      <td>${escH([c.marka,c.model].filter(Boolean).join(' ')||'—')}</td><td>${escH(c.dil||'—')}</td><td>${c.musteri_no?noRozet(c.musteri_no):'—'}${c.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
+      <td>${c.push?'<span class="badge green">kayıtlı</span>':'<span class="badge">yok</span>'}</td><td>${fmt(c.acilis)} <span style="font-size:11px;color:#94a3b8">${escH(c.son_kaynak||'')}</span></td>
+      <td style="white-space:nowrap;font-size:12px">${fmtDate(c.ilk_gorulme)}<br>${fmtDateTime(c.son_gorulme)}</td></tr>`).join('')||'<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px">Bu sürede cihaz yok (ping yeni uygulama sürümüyle başlar).</td></tr>'}
+    </tbody></table></div></div>
+  </div>`);
+}
+async function vPushTanilama(){
+  Vloading();
+  const d=await api('/uygulama/push').catch(()=>null); if(!d) return;
+  const fcm=d.fcm.durum==='hazir'?'<span class="badge green">Hazır (live)</span>':d.fcm.durum==='kapali'?'<span class="badge amber">Anahtar var, mod live değil</span>':'<span class="badge red">Yapılandırılmamış</span>';
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:6px">Firebase (FCM) ${fcm}</p>
+      <p style="font-size:12.5px;color:#64748b;line-height:1.6">Hizmet hesabı anahtarı yalnızca Entegrasyonlar › Firebase Push sayfasında girilir. Anahtar yokken bildirimler hesapta ve uygulama içinde görünür, telefona push gitmez.
+      Android kanalları: ${Object.entries(d.kanallar).map(([k,v])=>`<code>${escH(v)}</code>`).join(' ')} (Kap Beni sesi), <code>${escH(d.kanal_telefon)}</code> (telefon sesi), <code>${escH(d.kanal_sessiz)}</code> (sessiz). iOS sesi: <code>${escH(d.ios_ses)}</code>.</p></div></div>
+    <div class="kpi-grid" style="margin:0">${statCard('Kayıtlı cihaz',fmt(d.toplam.n),fmt(d.toplam.kullanici)+' hesap','#1a2e4a','📱')}${d.durumlar.map(x=>statCard((UY_PUSH_DURUM[x.durum]||[x.durum])[0],fmt(x.n),'son 7 gün')).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Cihazlar (platform · dil)</p>${d.cihazlar.map(c=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(c.platform)} · ${escH(c.dil)}</span><b>${fmt(c.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Kayıtlı cihaz yok</span>'}</div></div>
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Hatalar (7 gün)</p>${d.hatalar.map(h=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(h.hata||'?')}</span><b>${fmt(h.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Hata yok</span>'}</div></div>
+    </div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Son push denemeleri (150)</p><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>Tür</th><th>Kanal</th><th>Dil</th><th>Durum</th><th>Deneme</th><th>Süre</th><th>Olay</th></tr></thead><tbody>
+      ${d.log.map(l=>`<tr><td style="white-space:nowrap;font-size:12px">${fmtDateTime(l.created_at)}</td><td>${l.musteri_no?noRozet(l.musteri_no):'—'}${l.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
+        <td>${escH(l.tur||'')}</td><td style="font-size:11.5px"><code>${escH(l.kanal||'')}</code></td><td>${escH(l.dil||'')}</td><td>${uyBadge(UY_PUSH_DURUM,l.durum)}${l.hata?`<div style="font-size:11px;color:#b91c1c">${escH(l.hata)}</div>`:''}</td>
+        <td>${l.deneme||1}</td><td>${l.sure_ms!=null?l.sure_ms+' ms':'—'}</td><td style="font-size:11.5px;color:#64748b">${escH(l.olay||'')}</td></tr>`).join('')||'<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
+    </tbody></table></div></div>
+  </div>`);
+}
 async function vKimlikBekleyen(){
   Vloading();
   const d=await api('/kimlik/bekleyenler').catch(()=>null); if(!d) return;

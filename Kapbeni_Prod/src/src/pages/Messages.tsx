@@ -363,7 +363,15 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
     if (!user) return
     const f = () => { loadChats(); if (aktivIdRef.current != null) loadMessages(aktivIdRef.current) }
     window.addEventListener(SAYAC_DEGISTI, f)
-    return () => window.removeEventListener(SAYAC_DEGISTI, f)
+    // Paket D1 (P26): Sofort-Ereignis einer neuen Nachricht (ohne 150-ms-Zählerpause) → offene Unterhaltung sofort laden
+    const o = (e: Event) => {
+      const d = (e as CustomEvent<{ tip?: string; konusma_id?: number }>).detail
+      if (d?.tip !== 'mesaj') return
+      if (aktivIdRef.current != null && String(aktivIdRef.current) === String(d.konusma_id)) loadMessages(aktivIdRef.current)
+      else loadChats()
+    }
+    window.addEventListener('kapbeni:olay', o)
+    return () => { window.removeEventListener(SAYAC_DEGISTI, f); window.removeEventListener('kapbeni:olay', o) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
   useEffect(() => { if (messages.some((m) => m.tip === 'kargo') && !kargoFirmalar.length) kargoFirmalariYukle().then(setKargoFirmalar) }, [messages, kargoFirmalar.length])
@@ -374,7 +382,9 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
     loadMessages(activeChat.id)
     setChats((cs) => cs.map((c) => (c.id === activeChat.id ? { ...c, okunmamis: 0 } : c)))
     pollRef.current = setInterval(() => { if (document.visibilityState === 'visible') loadMessages(activeChat.id) }, 5000)
-    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    // Paket D1: offene Unterhaltung für den In-App-Hinweis merken (kein Hinweis für genau diese)
+    window.__kbAktifKonusma = Number(activeChat.id) || null
+    return () => { if (pollRef.current) clearInterval(pollRef.current); window.__kbAktifKonusma = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChat?.id])
 

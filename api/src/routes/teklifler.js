@@ -81,7 +81,9 @@ router.post('/', authMiddleware, async (req, res) => {
     await bildirim.gonder({ userId: il[0].user_id, tip: 'teklif_yeni', kaynakTip: 'teklif', kaynakId: rows[0].id,
       baslik: `Yeni teklif: ${bildirim.fiyatTL(tf)}`,
       icerik: `${(ben[0] && ben[0].ad) || 'Bir kullanıcı'}, "${bildirim.kisalt(il[0].baslik, 60)}" ilanınıza teklif verdi.`,
-      link: '/#/panel/gelen-teklifler' });
+      link: '/#/panel/gelen-teklifler',
+      // Paket D1: Push in der Gerätesprache (lib/pushMetin.js), sonst Türkisch
+      push: { metin: { anahtar: 'teklif_yeni', p: { fiyat: bildirim.fiyatTL(tf), ad: (ben[0] && ben[0].ad) || 'Bir kullanıcı', ilan: bildirim.kisalt(il[0].baslik, 50) } } } });
     res.status(201).json(rows[0]);
   } catch (e) { console.error('[teklifler] POST', e.message); res.status(500).json({ hata: 'Teklif gönderilemedi.' }); }
 });

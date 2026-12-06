@@ -68,6 +68,10 @@ app.use('/api/auth/ben', rateLimit({ windowMs: 1*60*1000, max: 60, keyGenerator:
 app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: ipSchluessel }));
 
 // Routes — hepsi /api/* altında
+// Paket D1 (P20/P23): App-Endpunkte, öffentlich, eng begrenzt (Absturzmeldungen 60/h, Ping 30/min je IP)
+app.use('/api/mobile/crash', rateLimit({ windowMs: 60*60*1000, max: 60, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } }));
+app.use('/api/mobile/ping', rateLimit({ windowMs: 60*1000, max: 30, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } }));
+app.use('/api/mobile',     require('./routes/mobile'));
 app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/ilanlar',    require('./routes/ilanlar-ekstra')); // overnight5: /boosted,/:id/takip,/:id/fiyat,/:id/view (VOR ilanlar.js)
 app.use('/api/ilanlar',    require('./routes/ilanlar'));

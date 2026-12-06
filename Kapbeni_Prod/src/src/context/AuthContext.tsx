@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { pushCikis } from '../lib/push'
 import { authApi, User } from '../api'
 
 interface AuthContextType {
@@ -91,6 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
+    // Paket D1: Gerät für Push abmelden – VOR dem Entfernen des Tokens (ve liest ihn sofort)
+    pushCikis()
     localStorage.removeItem('sg_token')
     setToken(null)
     setUser(null)

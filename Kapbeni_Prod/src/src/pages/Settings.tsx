@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import KimlikKart from '../components/kb/KimlikKart'
+import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { ve, engelApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
@@ -715,6 +716,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 />
               </div>
             ))}
+            {/* Paket D1: Anlık (Push) bildirimler, Ton, Deneme, Telefon kurulumu */}
+            <div className="pt-2"><BildirimAyarlari /></div>
           </div>
         )
 

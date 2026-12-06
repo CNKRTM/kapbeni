@@ -28,6 +28,9 @@ import { engelApi, teklifApi } from '../api'
 import { TutarSheet, KabulSheet } from '../components/TeklifAksiyon'
 import BankaBilgileri from '../components/kb/BankaBilgileri'
 import GeriBildirimSheet from '../components/GeriBildirimSheet'
+// Paket D1: Hesabım › Bildirimler und App-Version (P16/P21)
+import BildirimAyarlari from '../components/kb/BildirimAyarlari'
+import { appSurum, type AppSurum } from '../lib/cihaz'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -44,8 +47,8 @@ function aramaOzet(a: any): string {
   return teile.join(' · ') || t('Tüm ilanlar')
 }
 
-type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'banka' | 'engellenenler' | 'sikayetlerim'
-const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'banka', 'engellenenler', 'sikayetlerim']
+type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'banka' | 'engellenenler' | 'sikayetlerim' | 'bildirimler'
+const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'banka', 'engellenenler', 'sikayetlerim', 'bildirimler']
 
 interface Props {
   onSelectProduct: (l: Listing) => void
@@ -119,6 +122,10 @@ export default function Dashboard({
     return (TABS as string[]).includes(x || '') ? (x as Tab) : 'genel'
   }
   const [tab, setTab] = useState<Tab>(tabAus(initialTab))
+  // P21: App-Version (nativ aus App.getInfo, sonst Build-Variable; im Web die Web-Version)
+  const [surum, setSurum] = useState<AppSurum | null>(null)
+  const [surumKopiert, setSurumKopiert] = useState(false)
+  useEffect(() => { appSurum().then(setSurum).catch(() => {}) }, [])
   const [teklifRol, setTeklifRol] = useState<'alici' | 'satici'>(initialTab === 'gelen-teklifler' ? 'satici' : 'alici')
   useEffect(() => {
     setTab(tabAus(initialTab))
@@ -281,6 +288,7 @@ export default function Dashboard({
     ] },
     { grup: t('Hesap'), items: [
       { key: 'kimlik', label: t('Kimlik'), icon: 'ti-id' },
+      { key: 'bildirimler', label: t('Bildirimler'), icon: 'ti-bell' },
       { key: 'banka', label: t('Banka bilgilerim'), icon: 'ti-building-bank' },
       { key: 'engellenenler', label: t('Engellenenler'), icon: 'ti-ban' },
       { key: 'sikayetlerim', label: t('Şikayetlerim'), icon: 'ti-flag' },
@@ -617,6 +625,7 @@ export default function Dashboard({
         </>
       )
       case 'kimlik': return <KimlikKart onGsm={onOpenGsm} />
+      case 'bildirimler': return <BildirimAyarlari />
       case 'sikayetlerim': return sikayetler.length === 0 ? bos('ti-flag', 'Henüz şikayet bildirmediniz.') : (
         <div className="kb-hs-kart">
           {sikayetler.map((s: any, i: number) => (
@@ -714,6 +723,14 @@ export default function Dashboard({
         )}
       </section>
 
+      {surum && (
+        <div className="kb-hs-surum" style={{ gridColumn: '1 / -1' }} title={t('Kopyala')}
+          onClick={() => { const v = surum.kaynak === 'web' ? `Web v${surum.surum}` : `${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''}`
+            navigator.clipboard?.writeText(v).then(() => { setSurumKopiert(true); setTimeout(() => setSurumKopiert(false), 1500) }).catch(() => {}) }}>
+          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : t('Uygulama sürümü {v}', { v: `${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''}` })}
+          {surumKopiert && <> · {t('Kopyalandı')}</>}
+        </div>
+      )}
       <GeriBildirimSheet vorgabe={gbOffen ? {} : null} onKapat={() => setGbOffen(false)} />
       {/* Paket B (P6): Gegenangebot (Verkäufer) / neues Angebot nach Ablehnung (Käufer) */}
       <TutarSheet offen={tutarFenster != null}

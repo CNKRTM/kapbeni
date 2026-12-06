@@ -17,7 +17,7 @@ const MODULLER = [
   ['dashboard', 'Dashboard'], ['raporlar', 'Raporlar'], ['ilanlar', 'İlanlar'], ['musteriler', 'Müşteriler'],
   ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayetler'], ['degerlendirmeler', 'Değerlendirmeler'], ['mesajlar', 'Riskli mesajlar'],
   ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'], ['finans', 'Finans (Sipariş, Ödeme, Fatura, İade)'],
-  ['icerik', 'İçerik'], ['ayarlar', 'Sistem ayarları'], ['yedekleme', 'Yedekleme'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
+  ['icerik', 'İçerik'], ['uygulama', 'Uygulama (sürüm, hatalar, istatistik, push)'], ['ayarlar', 'Sistem ayarları'], ['yedekleme', 'Yedekleme'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
 ];
 const MODUL_SET = new Set(MODULLER.map((m) => m[0]));
 const AKSIYONLAR = ['oku', 'duzenle', 'sil'];
@@ -58,6 +58,7 @@ const ROUTEN = [
   [/^\/yedekleme(\/|$)/, 'yedekleme'],
   [/^\/(log|audit)(\/|$)/, 'log'],
   [/^\/icerik(\/|$)/, 'icerik'],
+  [/^\/uygulama(\/|$)/, 'uygulama'],   // Paket D1: Admin-Gruppe UYGULAMA
   [/^\/islemler/, 'dashboard', 'oku'],   // nur noch 410 Gone, für jeden Admin gleich
 ];
 function routeYetki(method, yol) {

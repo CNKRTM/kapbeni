@@ -12,7 +12,7 @@
 import { registerPlugin } from '@capacitor/core'
 
 declare global {
-  interface Window { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }
+  interface Window { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (n: string) => boolean } }
 }
 
 export const APP_BAU: boolean = import.meta.env.MODE === 'app'

@@ -65,6 +65,8 @@ export function useBildirimOzet(angemeldet: boolean) {
       const s = io(API_KOK || undefined, { path: '/socket.io', transports: ['websocket', 'polling'], auth: { token },
         reconnectionDelay: 2000, reconnectionDelayMax: 30000 })
       s.on('sayac', (d: BildirimOzet) => uebernehmen(d))
+      // Paket D1 (P26): Sofort-Ereignis (neue Nachricht) → Hinweis/Ton und Nachladen der offenen Unterhaltung
+      s.on('olay', (d: unknown) => { try { window.dispatchEvent(new CustomEvent('kapbeni:olay', { detail: d })) } catch { /* alt */ } })
       sock = s
     }).catch(() => { /* ohne Socket bleibt das Nachladen */ })
     return () => {

@@ -116,14 +116,14 @@ export default function Navbar({
 
             {/* Desktop */}
             <nav className="kb-nav-d" aria-label={t('Ana menü')}>
-              <button type="button" className={`lnk${activeTab === 'discover' ? ' on' : ''}`} onClick={() => navigate('discover')}>
-                <i className="ti ti-compass" />{t('Keşfet')}
+              <button type="button" className={`lnk${activeTab === 'discover' ? ' on' : ''}`} onClick={() => navigate('discover')} title={t('Keşfet')}>
+                <i className="ti ti-compass" /><span className="lbl">{t('Keşfet')}</span>
               </button>
-              <button type="button" className={`lnk${activeTab === 'favorites' ? ' on' : ''}`} onClick={() => navigate('favorites')}>
-                <i className="ti ti-heart" />{t('Favoriler')}
+              <button type="button" className={`lnk${activeTab === 'favorites' ? ' on' : ''}`} onClick={() => navigate('favorites')} title={t('Favoriler')}>
+                <i className="ti ti-heart" /><span className="lbl">{t('Favoriler')}</span>
               </button>
-              <button type="button" className={`lnk${activeTab === 'messages' ? ' on' : ''}`} onClick={() => navigate('messages')}>
-                <i className="ti ti-message-circle" />{t('Mesajlar')}
+              <button type="button" className={`lnk${activeTab === 'messages' ? ' on' : ''}`} onClick={() => navigate('messages')} title={t('Mesajlar')}>
+                <i className="ti ti-message-circle" /><span className="lbl">{t('Mesajlar')}</span>
                 {unreadCount > 0 && <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
               {user && (
@@ -131,13 +131,13 @@ export default function Navbar({
               )}
               {user ? (
                 <button type="button" className="lnk" onClick={hesap} title={t('Hesabım')}>
-                  {avatar}<span>{t('Hesabım')}</span>
+                  {avatar}<span className="lbl">{t('Hesabım')}</span>
                   {/* v1.60: Kurumsal-Konto erkennbar, auch nach normalem Login */}
                   {(user as any).hesap_tipi === 'kurumsal' && <span className="kb-kurumsal-etk" title={(user as any).firma_adi || undefined}>{t('Kurumsal')}</span>}
                 </button>
               ) : (
-                <button type="button" className="lnk" onClick={hesap}>
-                  <i className="ti ti-user" />{t('Giriş')}
+                <button type="button" className="lnk" onClick={hesap} title={t('Giriş')} aria-label={t('Giriş')}>
+                  <i className="ti ti-user" /><span className="lbl">{t('Giriş')}</span>
                 </button>
               )}
               {/* Sammelliste 3, Punkt 4: Sprachwähler (Flagge + Kürzel) */}

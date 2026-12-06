@@ -30,7 +30,8 @@ router.put('/tumu-oku', authMiddleware, async (req, res) => {
   canli.bildir(req.user.id);
   res.json({ ok: true });
 });
-const idGecerli = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : res.status(400).json({ hata: 'Geçersiz id' }));
+// Paket D1: keine Zahl → nächste Route (DELETE /push-cihaz kam vorher nie an, sonst weiter 400)
+const idGecerli = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : req.params.id === 'push-cihaz' ? next('route') : res.status(400).json({ hata: 'Geçersiz id' }));
 router.put('/:id/oku', authMiddleware, idGecerli, async (req, res) => {
   await query('UPDATE bildirimler SET okundu=true WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
   canli.bildir(req.user.id);
@@ -41,18 +42,77 @@ router.delete('/:id', authMiddleware, idGecerli, async (req, res) => {
   canli.bildir(req.user.id);
   res.json({ ok: true });
 });
-// Sammelliste 2, Punkt 19: FCM-Token der App (ein Token gehört immer genau einem Konto)
+// Sammelliste 2, Punkt 19: FCM-Token der App (ein Token gehört immer genau einem Konto).
+// Paket D1: Registrierung bei Login, Konto- und Sprachwechsel; mit Gerätesprache (Push-Texte), Installations-ID,
+// App-Version, Marke/Modell und Erlaubnis-Zustand (Diagnose im Admin). Keine IP, keine Inhalte.
+const kurz = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));
 router.post('/push-cihaz', authMiddleware, async (req, res) => {
-  const token = String(req.body?.token || '').trim();
-  const platform = ['android', 'ios'].includes(req.body?.platform) ? req.body.platform : 'android';
+  const b = req.body || {};
+  const token = String(b.token || '').trim();
+  const platform = ['android', 'ios'].includes(b.platform) ? b.platform : 'android';
   if (token.length < 20 || token.length > 4096) return res.status(400).json({ hata: 'Geçersiz cihaz anahtarı.' });
-  await query(`INSERT INTO push_cihazlari(user_id, token, platform) VALUES($1,$2,$3)
-    ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, son_gorulme=now()`, [req.user.id, token, platform]);
+  const dil = require('../lib/pushMetin').dilNorm(b.dil);
+  const kod = Number.isInteger(Number(b.surum_kodu)) && Number(b.surum_kodu) > 0 ? Number(b.surum_kodu) : null;
+  const izin = ['granted', 'denied', 'prompt'].includes(b.bildirim_izni) ? b.bildirim_izni : null;
+  await query(`INSERT INTO push_cihazlari(user_id, token, platform, dil, install_id, app_surum, surum_kodu, marka, model, os_surum, bildirim_izni)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+    ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, dil=EXCLUDED.dil,
+      install_id=COALESCE(EXCLUDED.install_id, push_cihazlari.install_id), app_surum=COALESCE(EXCLUDED.app_surum, push_cihazlari.app_surum),
+      surum_kodu=COALESCE(EXCLUDED.surum_kodu, push_cihazlari.surum_kodu), marka=COALESCE(EXCLUDED.marka, push_cihazlari.marka),
+      model=COALESCE(EXCLUDED.model, push_cihazlari.model), os_surum=COALESCE(EXCLUDED.os_surum, push_cihazlari.os_surum),
+      bildirim_izni=COALESCE(EXCLUDED.bildirim_izni, push_cihazlari.bildirim_izni), son_gorulme=now()`,
+    [req.user.id, token, platform, dil, kurz(b.install_id, 64), kurz(b.app_surum, 20), kod, kurz(b.marka, 40), kurz(b.model, 60), kurz(b.os_surum, 20), izin]);
+  // Gleiche Installation mit altem Token (Token erneuert) → alten Eintrag entfernen, sonst doppelte Push
+  if (b.install_id) await query('DELETE FROM push_cihazlari WHERE install_id=$1 AND token<>$2', [kurz(b.install_id, 64), token]).catch(() => {});
   res.json({ ok: true });
 });
+// Abmelden meldet das Gerät ab (SPA ruft das VOR dem Löschen des Tokens auf)
 router.delete('/push-cihaz', authMiddleware, async (req, res) => {
   const token = String(req.body?.token || '').trim();
   if (token) await query('DELETE FROM push_cihazlari WHERE token=$1 AND user_id=$2', [token, req.user.id]);
   res.json({ ok: true });
+});
+
+// ── Paket D1: Hesabım › Bildirimler – Schalter je Art + Ton ──────────────────────────────
+const push = require('../lib/push');
+const TERCIH_ALANLARI = { mesajlar: 'push_mesaj', teklifler: 'push_teklif', fiyat: 'push_fiyat', hesap: 'push_hesap', degerlendirme: 'push_degerlendirme' };
+async function tercihOku(userId) {
+  const { rows } = await query(`SELECT push_mesaj, push_teklif, push_fiyat, push_hesap, push_degerlendirme, push_ses,
+      (SELECT count(*)::int FROM push_cihazlari WHERE user_id=$1) AS cihaz FROM users WHERE id=$1`, [userId]);
+  const u = rows[0] || {};
+  const turler = {};
+  for (const [k, kol] of Object.entries(TERCIH_ALANLARI)) turler[k] = u[kol] !== false;
+  const d = await push.durum();
+  return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum };
+}
+router.get('/push-tercih', authMiddleware, async (req, res) => {
+  try { res.json(await tercihOku(req.user.id)); }
+  catch (e) { console.error('[bildirimler/push-tercih]', e.message); res.status(500).json({ hata: 'Bildirim ayarları yüklenemedi.' }); }
+});
+router.put('/push-tercih', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const set = [], val = [];
+    for (const [k, kol] of Object.entries(TERCIH_ALANLARI)) {
+      if (b.turler && typeof b.turler[k] === 'boolean') { val.push(b.turler[k]); set.push(`${kol}=$${val.length}`); }
+    }
+    if (b.ses !== undefined) {
+      if (!push.SESLER.has(b.ses)) return res.status(400).json({ hata: 'Geçersiz bildirim sesi.' });
+      val.push(b.ses); set.push(`push_ses=$${val.length}`);
+    }
+    if (set.length) { val.push(req.user.id); await query(`UPDATE users SET ${set.join(', ')} WHERE id=$${val.length}`, val); }
+    res.json(await tercihOku(req.user.id));
+  } catch (e) { console.error('[bildirimler/push-tercih PUT]', e.message); res.status(500).json({ hata: 'Bildirim ayarları kaydedilemedi.' }); }
+});
+
+// Testknopf „Deneme bildirimi gönder“ – an alle Geräte des Kontos, Schalter egal, höchstens 1× je 15 s
+const sonDeneme = new Map();
+router.post('/push-deneme', authMiddleware, async (req, res) => {
+  const simdi = Date.now();
+  if (simdi - (sonDeneme.get(req.user.id) || 0) < 15000) return res.status(429).json({ hata: 'Lütfen birkaç saniye bekleyip tekrar deneyin.' });
+  sonDeneme.set(req.user.id, simdi);
+  const s = await push.gonderDetay(req.user.id, { tur: 'mesajlar', zorla: true, olay: `deneme:${req.user.id}:${simdi}`,
+    metin: { anahtar: 'deneme', p: {} }, baslik: 'Kap Beni deneme bildirimi', icerik: 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.', link: '/#/panel/bildirimler' });
+  res.json({ durum: s.durum, gonderildi: s.gonderildi, hata: s.hata, cihaz: s.cihaz, hatalar: s.hatalar.slice(0, 5) });
 });
 module.exports = router;

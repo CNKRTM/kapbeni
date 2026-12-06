@@ -1,19 +1,49 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Push-Nachrichten an die App über Firebase Cloud Messaging (HTTP v1).
-//  Sammelliste 2, Punkt 19 (05.12.2026). Ohne Abhängigkeiten: JWT (RS256) mit
-//  node:crypto, Zugriffstoken von oauth2.googleapis.com, Versand je Gerät.
-//  Aktiv nur, wenn der Anbieter 'fcm' in entegrasyon_ayarlari auf 'live' steht
-//  und ein Service-Account-JSON hinterlegt ist (trägt Burak im Admin ein).
-//  Wirft nie: Fehler werden geloggt, die Nachricht im Konto bleibt bestehen.
+//  Sammelliste 2, Punkt 19 (05.12.2026); ausgebaut in Paket D1 (Sammelliste 4, P16/P25/P26, 07.12.2026).
+//
+//  - Ohne Abhängigkeiten: JWT (RS256) mit node:crypto, Zugriffstoken von oauth2.googleapis.com.
+//  - Aktiv nur, wenn der Anbieter 'fcm' in entegrasyon_ayarlari auf 'live' steht und ein
+//    Service-Account-JSON hinterlegt ist (trägt NUR Burak im Admin ein). Sonst: „nicht konfiguriert“.
+//  - Art (tur) je Push: mesajlar | teklifler | fiyat | hesap | degerlendirme. Der Nutzer schaltet je Art
+//    unter Hesabım › Bildirimler ab (users.push_*), Standard alles an.
+//  - Ton (users.push_ses): kapbeni = Kanal je Art mit eigenem Ton kb_msg; telefon = Kanal kb_telefon_v1
+//    (Systemton); sessiz = Kanal kb_sessiz_v1 (ohne Ton). Android merkt sich den Ton beim Anlegen des
+//    Kanals → IDs sind versioniert (_v1). Bei einem Tonwechsel neue ID (_v2) und hier eintragen.
+//    iOS: apns.payload.aps.sound = "kb_msg.wav" (Datei im Xcode-Bundle) | "default" | ohne.
+//  - priority high, Zeitlimit 8 s je Anfrage, bis zu 2 Wiederholungen bei Netzfehler/5xx/429.
+//  - Dedupe: je Ereignis (olay) und Gerät höchstens ein Versand (push_log, eindeutiger Index).
+//  - Jeder Versuch steht in push_log (Admin › Uygulama › Push tanılama).
+//  - Wirft nie: eine Push darf keine Nachricht und kein Angebot kosten.
 // ════════════════════════════════════════════════════════════════════════════
 const crypto = require('crypto');
 const { query } = require('../db/pool');
 const entegrasyon = require('./entegrasyon');
+const pushMetin = require('./pushMetin');
 
 let _token = null; // { wert, bis, email }
-const KANALLAR = new Set(['mesajlar', 'teklifler']); // Android-Kanäle (Paket B)
+
+/** Art → Schalterspalte in users und Android-Kanal mit Kap-Beni-Ton. */
+const TURLER = {
+  mesajlar:      { kolon: 'push_mesaj',         kanal: 'kb_mesajlar_v1' },
+  teklifler:     { kolon: 'push_teklif',        kanal: 'kb_teklifler_v1' },
+  fiyat:         { kolon: 'push_fiyat',         kanal: 'kb_fiyat_v1' },
+  hesap:         { kolon: 'push_hesap',         kanal: 'kb_hesap_v1' },
+  degerlendirme: { kolon: 'push_degerlendirme', kanal: 'kb_degerlendirme_v1' },
+};
+const KANAL_TELEFON = 'kb_telefon_v1';
+const KANAL_SESSIZ = 'kb_sessiz_v1';
+const IOS_SES = 'kb_msg.wav';
+const SESLER = new Set(['kapbeni', 'telefon', 'sessiz']);
+// Alte Aufrufe übergaben kanal 'mesajlar' | 'teklifler'
+const turBul = (o) => (TURLER[o.tur] ? o.tur : TURLER[o.kanal] ? o.kanal : 'mesajlar');
+const kanalBul = (tur, ses) => (ses === 'telefon' ? KANAL_TELEFON : ses === 'sessiz' ? KANAL_SESSIZ : TURLER[tur].kanal);
+
+const ZEITLIMIT_MS = 8000;
+const WARTEN_MS = [1000, 3000];
 
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function hesapOku(a) {
   let sa;
@@ -30,7 +60,7 @@ async function erisimTokeni(a) {
   const govde = b64u(JSON.stringify({ iss: sa.email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token', iat: simdi, exp: simdi + 3600 }));
   const imza = b64u(crypto.sign('RSA-SHA256', Buffer.from(`${kopf}.${govde}`), sa.key));
-  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', signal: AbortSignal.timeout(ZEITLIMIT_MS),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${kopf}.${govde}.${imza}` }) });
   const d = await r.json().catch(() => ({}));
@@ -44,34 +74,132 @@ async function aktifMi() {
   catch { return null; }
 }
 
-/** Push an alle Geräte eines Benutzers. link = SPA-Pfad (z.B. /#/mesajlar/12).
- *  kanal = Android-Benachrichtigungskanal: 'mesajlar' (Standard) | 'teklifler' (Paket B; Kanäle mit Ton legt die App an, Paket D). */
-async function gonder(userId, { baslik, icerik, link, kanal }) {
+/** Zustand für Admin und Hesabım: yapilandirilmamis | kapali | hazir */
+async function durum() {
   try {
-    const a = await aktifMi(); if (!a) return 0;
-    const { rows } = await query('SELECT id, token FROM push_cihazlari WHERE user_id=$1', [userId]);
-    if (!rows.length) return 0;
-    const { token, projectId } = await erisimTokeni(a);
-    let n = 0;
-    for (const c of rows) {
-      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: { token: c.token,
-          notification: { title: String(baslik).slice(0, 120), body: String(icerik || '').slice(0, 240) },
-          data: { link: String(link || '/'), kanal: KANALLAR.has(kanal) ? kanal : 'mesajlar' },
-          android: { priority: 'high', notification: { channel_id: KANALLAR.has(kanal) ? kanal : 'mesajlar' } } } }) });
-      if (r.ok) { n++; continue; }
-      const d = await r.json().catch(() => ({}));
-      const kod = d?.error?.details?.find?.((x) => x.errorCode)?.errorCode || d?.error?.status;
-      // Abgemeldete oder ungültige Geräte entfernen
-      if (kod === 'UNREGISTERED' || kod === 'INVALID_ARGUMENT' || r.status === 404) await query('DELETE FROM push_cihazlari WHERE id=$1', [c.id]);
-      else console.warn('[push] FCM', r.status, kod || '');
-    }
-    return n;
-  } catch (e) { console.warn('[push] nicht gesendet:', e.message); return 0; }
+    const a = await entegrasyon.ayar('fcm');
+    if (!a.degerler.serviceAccount) return { durum: 'yapilandirilmamis', mod: a.mod };
+    return { durum: a.mod === 'live' ? 'hazir' : 'kapali', mod: a.mod };
+  } catch { return { durum: 'yapilandirilmamis', mod: null }; }
 }
+
+async function logYaz(z) {
+  try {
+    await query(`INSERT INTO push_log(user_id, cihaz_id, platform, olay, tur, kanal, dil, durum, hata, deneme, sure_ms)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [z.userId || null, z.cihazId || null, z.platform || null, z.olay ? String(z.olay).slice(0, 80) : null, z.tur || null,
+        z.kanal || null, z.dil || null, z.durum, z.hata ? String(z.hata).slice(0, 200) : null, z.deneme || 1, z.sure ?? null]);
+  } catch (e) { console.warn('[push] log:', e.message); }
+}
+
+/** Eine Nachricht an ein Gerät, mit Zeitlimit und Wiederholung. Rückgabe { ok, kod, status, deneme } */
+async function cihazaGonder(projectId, token, mesaj) {
+  let son = { ok: false, kod: 'AG_HATASI', status: 0, deneme: 0 };
+  for (let i = 0; i <= WARTEN_MS.length; i++) {
+    son.deneme = i + 1;
+    try {
+      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+        method: 'POST', signal: AbortSignal.timeout(ZEITLIMIT_MS),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: mesaj }) });
+      if (r.ok) return { ok: true, status: r.status, deneme: i + 1 };
+      const d = await r.json().catch(() => ({}));
+      const kod = d?.error?.details?.find?.((x) => x.errorCode)?.errorCode || d?.error?.status || String(r.status);
+      son = { ok: false, kod, status: r.status, deneme: i + 1 };
+      // Nur vorübergehende Fehler wiederholen
+      if (!(r.status >= 500 || r.status === 429 || kod === 'UNAVAILABLE' || kod === 'INTERNAL')) return son;
+    } catch (e) {
+      son = { ok: false, kod: e.name === 'TimeoutError' ? 'ZAMAN_ASIMI' : 'AG_HATASI', status: 0, deneme: i + 1 };
+    }
+    if (i < WARTEN_MS.length) await bekle(WARTEN_MS[i]);
+  }
+  return son;
+}
+
+/** Push an alle Geräte eines Benutzers.
+ *  o = { baslik, icerik, link, tur, olay, metin:{anahtar,p}, zorla }
+ *   - tur: Art (s. TURLER); alt: kanal 'mesajlar'|'teklifler'
+ *   - olay: Dedupe-Schlüssel (z. B. 'mesaj:123'); ohne olay kein Dedupe
+ *   - metin: feste Vorlage aus pushMetin → Text in der Gerätesprache, sonst baslik/icerik (TR)
+ *   - zorla: Schalter der Art ignorieren (Testknopf)
+ *  Rückgabe: { durum, gonderildi, hata, cihaz } – wartet, aber wirft nie. */
+async function gonderDetay(userId, o = {}) {
+  const sonuc = { durum: 'yapilandirilmamis', gonderildi: 0, hata: 0, cihaz: 0, hatalar: [] };
+  try {
+    const tur = turBul(o);
+    const { rows: u } = await query(`SELECT ${TURLER[tur].kolon} AS an, push_ses FROM users WHERE id=$1 AND silindi_at IS NULL`, [userId]);
+    if (!u[0]) { sonuc.durum = 'kullanici_yok'; return sonuc; }
+    if (u[0].an === false && !o.zorla) { sonuc.durum = 'kapali'; return sonuc; }
+    const ses = SESLER.has(u[0].push_ses) ? u[0].push_ses : 'kapbeni';
+    const kanal = kanalBul(tur, ses);
+    const { rows } = await query('SELECT id, token, platform, dil FROM push_cihazlari WHERE user_id=$1', [userId]);
+    sonuc.cihaz = rows.length;
+    const a = await aktifMi();
+    if (!a) {
+      // Ohne FCM-Schlüssel: nur der Testknopf protokolliert (sonst flutet jede Nachricht das Protokoll)
+      sonuc.durum = 'yapilandirilmamis';
+      if (o.zorla) await logYaz({ userId, olay: o.olay, tur, kanal, durum: 'yapilandirilmamis', hata: 'FCM anahtarı girilmemiş' });
+      return sonuc;
+    }
+    if (!rows.length) {
+      sonuc.durum = 'cihaz_yok';
+      await logYaz({ userId, olay: o.olay, tur, kanal, durum: 'cihaz_yok' });
+      return sonuc;
+    }
+    const { token, projectId } = await erisimTokeni(a);
+    await Promise.all(rows.map(async (c) => {
+      // Dedupe: Platz für dieses Ereignis/Gerät reservieren
+      let logId = null;
+      if (o.olay) {
+        const r = await query(`INSERT INTO push_log(user_id, cihaz_id, platform, olay, tur, kanal, dil, durum)
+          VALUES($1,$2,$3,$4,$5,$6,$7,'gonderiliyor') ON CONFLICT DO NOTHING RETURNING id`,
+          [userId, c.id, c.platform, String(o.olay).slice(0, 80), tur, kanal, c.dil]);
+        if (!r.rows[0]) return;   // schon gesendet
+        logId = r.rows[0].id;
+      }
+      const vorlage = o.metin && pushMetin.metin(o.metin.anahtar, o.metin.p, c.dil);
+      const baslik = String((vorlage && vorlage.baslik) || o.baslik || 'Kap Beni').slice(0, 120);
+      const icerik = String((vorlage && vorlage.icerik) ?? o.icerik ?? '').slice(0, 240);
+      const aps = { 'mutable-content': 1 };
+      if (ses === 'kapbeni') aps.sound = IOS_SES; else if (ses === 'telefon') aps.sound = 'default';
+      const mesaj = {
+        token: c.token,
+        notification: { title: baslik, body: icerik },
+        data: { link: String(o.link || '/'), tur, kanal, olay: String(o.olay || '') },
+        android: { priority: 'high', notification: { channel_id: kanal, notification_priority: 'PRIORITY_HIGH',
+          visibility: 'PUBLIC', default_vibrate_timings: true, ...(ses === 'kapbeni' ? { sound: 'kb_msg' } : {}) } },
+        apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert' }, payload: { aps } },
+      };
+      const t0 = Date.now();
+      const r = await cihazaGonder(projectId, token, mesaj);
+      const z = { userId, cihazId: c.id, platform: c.platform, olay: o.olay, tur, kanal, dil: c.dil, deneme: r.deneme, sure: Date.now() - t0 };
+      if (r.ok) { sonuc.gonderildi++; z.durum = 'gonderildi'; }
+      else {
+        sonuc.hata++; sonuc.hatalar.push(r.kod);
+        // Abgemeldete oder ungültige Geräte entfernen
+        if (r.kod === 'UNREGISTERED' || r.kod === 'INVALID_ARGUMENT' || r.status === 404) {
+          z.durum = 'gecersiz'; await query('DELETE FROM push_cihazlari WHERE id=$1', [c.id]).catch(() => {});
+        } else { z.durum = 'hata'; console.warn('[push] FCM', r.status, r.kod); }
+        z.hata = r.kod;
+      }
+      if (logId) {
+        await query('UPDATE push_log SET durum=$1, hata=$2, deneme=$3, sure_ms=$4 WHERE id=$5',
+          [z.durum, z.hata || null, z.deneme, z.sure, logId]).catch(() => {});
+      } else await logYaz(z);
+    }));
+    sonuc.durum = sonuc.gonderildi ? 'gonderildi' : 'hata';
+    return sonuc;
+  } catch (e) {
+    console.warn('[push] nicht gesendet:', e.message);
+    sonuc.durum = 'hata'; sonuc.hatalar.push(String(e.message).slice(0, 120));
+    await logYaz({ userId, olay: o.olay, tur: turBul(o), durum: 'hata', hata: e.message });
+    return sonuc;
+  }
+}
+
+/** Wie gonderDetay, Rückgabe = Zahl der erreichten Geräte (alte Schnittstelle). */
+async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); return s.gonderildi; }
 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, aktifMi, test };
+module.exports = { gonder, gonderDetay, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

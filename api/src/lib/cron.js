@@ -204,6 +204,20 @@ plan('degerlendirme_saatlik', '20 * * * *', async () => {
   } catch (err) { console.error('[CRON] Değerlendirme hatası:', err.message); }
 });
 
+// Paket D1 (P20): Absturzmeldungen nach der im Admin eingestellten Frist (Standard 90 Tage, 1–365),
+// leere alte Gruppen und Push-Protokoll älter als 30 Tage löschen.
+plan('uygulama_temizlik', '20 4 * * *', async () => {
+  try {
+    const { rows } = await pool.query("SELECT deger FROM site_ayarlari WHERE anahtar='app_hata_saklama_gun'");
+    const gun = Math.min(Math.max(parseInt(rows[0]?.deger, 10) || 90, 1), 365);
+    const h = await pool.query('DELETE FROM app_hata WHERE alindi < now() - make_interval(days => $1)', [gun]);
+    const g = await pool.query(`DELETE FROM app_hata_grup gr WHERE son_gorulme < now() - make_interval(days => $1)
+      AND NOT EXISTS (SELECT 1 FROM app_hata a WHERE a.sig=gr.sig)`, [gun]);
+    const p = await pool.query("DELETE FROM push_log WHERE created_at < now() - interval '30 days'");
+    if (h.rowCount || g.rowCount || p.rowCount) console.log('[CRON] Uygulama temizlik:', JSON.stringify({ hata: h.rowCount, grup: g.rowCount, push_log: p.rowCount }));
+  } catch (err) { console.error('[CRON] Uygulama temizlik hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

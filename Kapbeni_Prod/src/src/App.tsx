@@ -99,6 +99,11 @@ import { useBildirimOzet } from './lib/bildirimOzet'
 import { nachZurueck, popVonOverlay } from './lib/geriTusu'
 import { geriTusuBagla, appKucult } from './lib/app'
 import type { Listing } from './api'
+// Paket D1: In-App-Hinweis, Push-Erklärschirm, Update-Hinweis, App-Leiste im Handy-Browser
+import UygulamaIciBildirim from './components/kb/UygulamaIciBildirim'
+import PushIzinEkrani from './components/kb/PushIzinEkrani'
+import GuncellemeUyari from './components/kb/GuncellemeUyari'
+import UygulamaIndirBandi from './components/kb/UygulamaIndirBandi'
 
 // Einzelnes Inserat aus der API in die Listing-Form bringen — wird gebraucht,
 // wenn eine Detail-URL direkt aufgerufen oder mitten in der Navigation neu
@@ -187,10 +192,12 @@ export default function App() {
     window.addEventListener('kb-kimlik-baslat', f)
     return () => window.removeEventListener('kb-kimlik-baslat', f)
   }, [])
-  // Sammelliste 2, Punkt 19: Push-Anmeldung nach dem Login (nur App, nur wenn FCM live)
+  // Sammelliste 2, Punkt 19 / Paket D1: Push-Registrierung nach Login und bei Kontowechsel (nur App mit Plugin).
+  // Der Token geht auch ohne FCM-Schlüssel an den Server – die Geräte sind dann bekannt.
   useEffect(() => {
-    if (IST_APP_K && isLoggedIn) pushBaslat((l) => { window.location.hash = l.replace(/^\/?#?/, '') })
-  }, [isLoggedIn])
+    if (IST_APP_K && isLoggedIn && user?.id) pushBaslat((l) => bildirimGitRef.current(l))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, user?.id])
   // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini
   // tamamla“ anbieten; aus Hesabım jederzeit über das Ereignis „kapbeni:isletme-ac“.
   const [showIsletme, setShowIsletme] = useState(false)
@@ -867,6 +874,7 @@ export default function App() {
   return (
     <div className={`min-h-screen bg-kb-bg flex flex-col${IST_APP_K ? ' pb-[100px] min-[900px]:pb-0' : ''}`}>
       <StagingBanner />
+      <UygulamaIndirBandi />
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -1082,6 +1090,10 @@ export default function App() {
         kimlikGoster={IST_APP_K && kontrolEdildi !== true}
         onKimlik={kimlikKnopf}
       />}
+
+      <UygulamaIciBildirim onLink={(l) => bildirimGitRef.current(l)} />
+      <PushIzinEkrani angemeldet={!!isLoggedIn} onKurulum={() => { try { sessionStorage.setItem('kb_kurulum_ac', '1') } catch { /* privat */ } panelAc('bildirimler') }} />
+      <GuncellemeUyari />
 
       {kimlikDavet && <KimlikDavet laeuft={kimlikLaeuft} onBaslat={kimlikBaslat} onSonra={() => setKimlikDavet(false)} />}
       {demoAcik && <KimlikDemo onKapat={() => setDemoAcik(false)} />}

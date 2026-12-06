@@ -1398,3 +1398,59 @@ html.kb-app .kb-sl-pf,html.kb-app .kb-arrows{display:none!important}
 .kb-spin{display:inline-block;animation:kb-spin .8s linear infinite}
 @keyframes kb-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.kb-spin{animation:none}}
+/* ── Paket D1 (07.12.2026): Hesabım › Bildirimler, In-App-Hinweis, Erklärschirm, Update, App-Leiste ── */
+.kb-sw{position:relative;width:46px;height:28px;border-radius:999px;background:var(--line);flex:none;transition:background .15s}
+.kb-sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:var(--kb-shadow-sm);transition:transform .15s}
+.kb-sw.on{background:var(--red)}
+.kb-sw.on span{transform:translateX(18px)}
+[dir=rtl] .kb-sw.on span{transform:translateX(-18px)}
+.kb-sw:disabled{opacity:.5}
+.kb-ba{display:grid;gap:10px}
+.kb-ba-not{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:13px}
+.kb-ba-blok{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--kb-shadow-sm)}
+.kb-ba-blok>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 16px;font-weight:700;min-height:48px}
+.kb-ba-blok>summary::-webkit-details-marker{display:none}
+.kb-ba-blok>summary>.ti:first-child{color:var(--red);font-size:20px}
+.kb-ba-ok{margin-inline-start:auto;transition:transform .15s}
+.kb-ba-blok[open] .kb-ba-ok{transform:rotate(180deg)}
+.kb-ba-ic{padding:0 16px 16px;display:grid;gap:10px;justify-items:start}
+.kb-ba-satir{display:flex;align-items:center;gap:12px;width:100%;padding:8px 0;border-top:1px solid var(--line)}
+.kb-ba-satir:first-child{border-top:0}
+.kb-ba-satir>.ti{font-size:20px;color:var(--ink);flex:none}
+.kb-ba-satir>div{flex:1;min-width:0;display:grid}
+.kb-ba-satir small,.kb-ba-kucuk{font-size:12.5px;color:var(--mute);margin:0}
+.kb-ba-durum{display:flex;gap:8px;align-items:flex-start;margin:0;font-weight:600;font-size:14px}
+.kb-ba-btns,.kb-ba-ses{display:flex;flex-wrap:wrap;gap:8px}
+.kb-ba-adim{margin:0;padding-inline-start:20px;display:grid;gap:6px;font-size:14px}
+.kb-uib{position:fixed;z-index:120;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:grid;gap:8px;pointer-events:none}
+.kb-uib-k{pointer-events:auto;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--kb-shadow-md);padding:8px 8px 8px 12px;animation:kb-uib-in .2s ease-out}
+.kb-uib-ic{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:start}
+.kb-uib-ic>.ti{font-size:22px;color:var(--red);flex:none}
+.kb-uib-ic span{display:grid;min-width:0}
+.kb-uib-ic small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+@keyframes kb-uib-in{from{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.kb-uib-k{animation:none}}
+.kb-pie,.kb-gu{z-index:130}
+.kb-pie-k{display:grid;gap:12px;text-align:center;justify-items:center;max-width:440px;margin-inline:auto}
+.kb-pie-k h2{font-size:20px;font-weight:800;margin:0}
+.kb-pie-k p{margin:0;font-size:14.5px}
+.kb-pie-k ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;text-align:start}
+.kb-pie-k ul .ti{color:var(--red)}
+.kb-pie-k .kb-btn{width:100%;justify-content:center}
+.kb-pie-ikon{width:64px;height:64px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:32px;color:var(--red)}
+.kb-gu-not{width:100%;text-align:start;background:var(--bg);border-radius:12px;padding:10px 12px;white-space:pre-line;font-size:14px}
+.kb-gu-not p{margin:4px 0 0}
+.kb-indir{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);font-size:13px}
+.kb-indir>div{flex:1;min-width:0;display:grid;line-height:1.25}
+.kb-indir small{color:var(--mute)}
+.kb-indir img{border-radius:9px;flex:none}
+.kb-indir-x{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--ink);font-size:18px;margin:-8px -6px -8px 0}
+.kb-hs-surum{margin-top:18px;font-size:12px;color:var(--mute);text-align:center;cursor:pointer;user-select:all}
+/* Paket D1: Navbar bei großer Schrift (110 %) – Sprachwähler und Giriş überlappten. Die Navigation schrumpft
+   nicht mehr unter ihren Inhalt; im engen Bereich (em-basiert, wächst mit der Schriftgröße) nur Symbole. */
+.kb-nav-d{flex:none}
+.kb-nav-d .lbl{white-space:nowrap}
+@media (min-width:900px) and (max-width:75em){
+  .kb-nav-d>button.lnk .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .kb-nav-d>button.lnk{padding:8px 9px}
+}

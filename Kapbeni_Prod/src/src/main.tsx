@@ -11,10 +11,13 @@ import App from './App'
 import CerezBanner from './components/CerezBanner'
 // Android-App (Capacitor): Adressen auf kapbeni.com, Header, html.kb-app, Tastatur – vor dem ersten Render
 import { appBaslat } from './lib/app'
+// Paket D1 (P20): App-Nutzung und Absturzmeldungen (nur in der App)
+import { izlemeBaslat } from './lib/uygulamaIzleme'
 // Mehrsprachigkeit: Sprache wählen und Sprachdateien laden, bevor gerendert wird (lib/dil.ts)
 import { dilYukle, DIL_DEGISTI } from './lib/dil'
 
 appBaslat()
+izlemeBaslat()
 
 // Scrollposition stellt App.tsx je History-Station selbst wieder her.
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'

@@ -16,6 +16,9 @@ const jwt = require('jsonwebtoken');
 const { query, pool } = require('../db/pool');
 
 const KANAL = 'kb_sayac';
+// Paket D1 (P26): einzelne Ereignisse (neue Nachricht) sofort an den Raum des Empfängers – ohne Debounce,
+// damit die offene Konversation sofort nachlädt und die App einen Hinweis/Ton zeigen kann.
+const KANAL_OLAY = 'kb_olay';
 let io = null;
 const warte = new Map();   // userId → Timer (mehrere Ereignisse kurz hintereinander = ein Versand)
 
@@ -32,6 +35,24 @@ function bildir(userId) {
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) return;
   query('SELECT pg_notify($1, $2)', [KANAL, String(id)]).catch(() => { /* Zähler holt sich die SPA beim nächsten Abgleich */ });
+}
+
+/** Einzelnes Ereignis an ein Konto ({tip, konusma_id, …}, klein halten: pg_notify ≤ 8000 Byte). Wirft nie. */
+function olay(userId, veri) {
+  const id = Number(userId);
+  if (!Number.isInteger(id) || id <= 0) return;
+  let json;
+  try { json = JSON.stringify({ u: id, d: veri || {} }); } catch { return; }
+  if (json.length > 7000) return;
+  query('SELECT pg_notify($1, $2)', [KANAL_OLAY, json]).catch(() => { /* Zähler-Weg holt nach */ });
+}
+
+function olaySenden(payload) {
+  if (!io) return;
+  try {
+    const { u, d } = JSON.parse(payload);
+    io.to('u_' + u).emit('olay', d);
+  } catch (e) { console.warn('[canli] olay:', e.message); }
 }
 
 function senden(id) {
@@ -51,13 +72,14 @@ function senden(id) {
 async function dinle() {
   try {
     const c = await pool.connect();
-    c.on('notification', (n) => { if (n.channel === KANAL) senden(Number(n.payload)); });
+    c.on('notification', (n) => { if (n.channel === KANAL) senden(Number(n.payload)); else if (n.channel === KANAL_OLAY) olaySenden(n.payload); });
     c.on('error', (e) => {
       console.warn('[canli] LISTEN-Verbindung verloren:', e.message);
       try { c.release(true); } catch { /* schon weg */ }
       setTimeout(dinle, 5000);
     });
     await c.query('LISTEN ' + KANAL);
+    await c.query('LISTEN ' + KANAL_OLAY);
   } catch (e) {
     console.warn('[canli] LISTEN nicht möglich:', e.message);
     setTimeout(dinle, 10000);
@@ -90,4 +112,4 @@ function kur(ioSunucu) {
   dinle();
 }
 
-module.exports = { kur, bildir, sayilar };
+module.exports = { kur, bildir, sayilar, olay };

@@ -14,6 +14,7 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { t } from '../lib/dil'
+import { hataBildir } from '../lib/uygulamaIzleme'
 
 interface Props {
   children: ReactNode
@@ -63,6 +64,8 @@ export default class FehlerGrenze extends Component<Props, State> {
     // Sichtbar machen, statt still zu schlucken — sonst sucht man den Fehler
     // später vergeblich.
     console.error('[FehlerGrenze]', fehler.message, info.componentStack)
+    // Paket D1 (P20): in der App an Admin › Uygulama hataları melden (Web: nichts)
+    hataBildir('render', fehler, info.componentStack || undefined)
   }
 
   private erneut = () => this.setState({ fehler: null })

@@ -858,6 +858,7 @@ require('./muhasebe')(app, { db, adminAuth, Y, hataYanit });   // Etappe 2: Fina
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
+require('./uygulama')(app, { db, adminAuth, Y, hataYanit });   // Paket D1: UYGULAMA (Versiyon, Hatalar, İstatistik, Cihazlar, Push)
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
 
