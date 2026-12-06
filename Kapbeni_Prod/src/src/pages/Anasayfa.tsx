@@ -191,7 +191,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             <h2>{t('Trend Kategoriler')}</h2>
             <button type="button" className="kb-link" onClick={() => onGezgin(null)}>{t('Tümünü Gör →')}</button>
           </div>
-          <KbSlider min={[120, 150]} label={t('Trend kategoriler')}>
+          <KbSlider min={[100, 150]} label={t('Trend kategoriler')}>
             {trend.map((k) => (
               <button type="button" key={k.id} className="kb-tcat" onClick={() => onGezgin(k.id)}>
                 <div className="im">

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.76.1 — 2026-12-06
+
+Startseite Handy: 3 Trend-Karten je Reihe, engere Abschnitte
+
 ## 1.76.0 — 2026-12-06
 
 Startseite: Endlos-Liste, İlinizdeki ilanlar mit Konum, niedrigerer Banner, Lade-Platzhalter für Bilder

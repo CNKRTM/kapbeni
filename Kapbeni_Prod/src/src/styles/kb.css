@@ -979,6 +979,8 @@ html:has([aria-modal="true"]){overflow:hidden}
    Slide-Wechsel nicht unter dem Zeiger weg. Preis-Popup nur ab 700 px (am Handy kein Platz mehr). */
 .kb-slider{aspect-ratio:auto;height:clamp(250px,72vw,300px)}
 /* Handy noch niedriger (Burak 06.12.2026: Kategorien darunter wirkten abgeschnitten) */
+/* Handy: 3 Trend-Karten je Reihe, Abschnitte enger, damit sie über der Leiste ganz zu sehen sind */
+@media(max-width:699px){.kb-sec{padding-block:24px}.kb-marq{margin-top:12px}.kb-tcat b{font-size:13px;margin-top:6px}.kb-tcat .im{border-radius:18px}}
 @media(max-width:699px){.kb-slider{height:clamp(220px,60vw,250px)}.kb-cap{bottom:34px}.kb-cap p{margin:4px 0 10px}.kb-cap .row .kb-btn{min-height:42px}.kb-dots{bottom:12px}}
 @media(min-width:700px){.kb-slider{aspect-ratio:auto;height:clamp(250px,26vw,330px)}}
 .kb-cap{bottom:40px}
