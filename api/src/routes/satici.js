@@ -19,7 +19,7 @@ router.get('/:id/profil', async (req, res) => {
     // G1: Bewertungen nur 'yayinda', Schnitt je Rolle aus users.*_puan_* (lib/degerlendirme.js)
     const dgLib = require('../lib/degerlendirme')
     const sonDeg = await pool.query(
-      `SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at,
+      `SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at, d.ad_gosterim, d.teslim_sekli,
               uy.ad, uy.soyad, uy.takma_ad, uy.takma_ad_aktif, uy.hesap_tipi, uy.firma_adi, uy.ad_goster, uy.silindi_at
        FROM degerlendirmeler d JOIN users uy ON uy.id = d.degerlendiren
        WHERE d.degerlendirilen = $1 AND d.durum='yayinda' ORDER BY d.created_at DESC LIMIT 20`, [u.id]
@@ -56,7 +56,7 @@ router.get('/:id/profil', async (req, res) => {
       degerlendirme_sayisi: puanOzet.satici.say,
       puan: puanOzet,
       son_degerlendirmeler: sonDeg.rows.map((d) => ({ id: d.id, puan: d.puan, yorum: d.yorum, rol: d.rol, created_at: d.created_at,
-        cevap: d.cevap, cevap_at: d.cevap_at, yorum_sahibi_ad: dgLib.kisaAd(d) })),
+        cevap: d.cevap, cevap_at: d.cevap_at, teslim_sekli: d.teslim_sekli, yorum_sahibi_ad: dgLib.degerlendirenAd(d, d.ad_gosterim) })), // Paket B: Namenswahl
     })
   } catch (err) {
     console.error('[satici/profil]', err.message)

@@ -19,11 +19,15 @@ import IlanResim from '../components/IlanResim'
 import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
 import KbSlider from '../components/kb/KbSlider'
-import { useGeriKapat } from '../lib/geriTusu'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { PuanRoller } from '../components/kb/Puan'
 import { t, yerel } from '../lib/dil'
 import { kimlikTamamMi } from '../lib/tcDurum'
+// Paket B (Sammelliste 4, Punkte 4/5/6/13)
+import { engelApi, teklifApi } from '../api'
+import { TutarSheet, KabulSheet } from '../components/TeklifAksiyon'
+import BankaBilgileri from '../components/kb/BankaBilgileri'
+import GeriBildirimSheet from '../components/GeriBildirimSheet'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -40,8 +44,8 @@ function aramaOzet(a: any): string {
   return teile.join(' · ') || t('Tüm ilanlar')
 }
 
-type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'sikayetlerim'
-const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'sikayetlerim']
+type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'banka' | 'engellenenler' | 'sikayetlerim'
+const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'banka', 'engellenenler', 'sikayetlerim']
 
 interface Props {
   onSelectProduct: (l: Listing) => void
@@ -82,7 +86,7 @@ const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil', { titel: stri
   sil: { titel: 'İlanı sil', text: 'İlan kalıcı olarak silinir ve Arşiv sekmesinde kaydı kalır. Bu işlem geri alınamaz.', ok: 'Evet, sil', icon: 'trash' },
 }
 const TEKLIF_DURUM: Record<string, [string, string]> = {
-  bekliyor: ['Cevap bekliyor', 'gold'], kabul: ['Kabul edildi', 'ok'], reddedildi: ['Reddedildi', 'red'], suresi_doldu: ['Süresi doldu', ''], 'suresi-doldu': ['Süresi doldu', ''],
+  bekliyor: ['Cevap bekliyor', 'gold'], karsi: ['Karşı teklif', 'gold'], kabul: ['Kabul edildi', 'ok'], reddedildi: ['Reddedildi', 'red'], suresi_doldu: ['Süresi doldu', ''], 'suresi-doldu': ['Süresi doldu', ''],
 }
 const ARSIV_GRUND: Record<string, string> = {
   silindi: 'Sildiniz', reddedildi: 'Yayınlanmadı', admin_kaldirdi: 'Kaldırıldı', hesap_kapatildi: 'Hesap kapatıldı',
@@ -155,17 +159,20 @@ export default function Dashboard({
   const [aktionLaeuft, setAktionLaeuft] = useState(false)
   const [aktionHata, setAktionHata] = useState<string | null>(null)
   const oeffneAktion = (art: IlanAktion, id: string) => {
-    setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim('')
+    setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim(''); setSatisTeslim('elden')
     if (art === 'satildi') ve.get<any>(`/ilanlar/${id}/alici-adaylari`).then((d) => setAliciAdaylar(Array.isArray(d?.adaylar) ? d.adaylar : [])).catch(() => {})
   }
 
-  // Geri bildirim (Fenster mit eigenem History-Eintrag)
+  // Geri bildirim (Paket B: eigenes Fenster components/GeriBildirimSheet mit Konu-Vorschlägen)
   const [gbOffen, setGbOffen] = useState(false)
-  const gbKapat = useGeriKapat(gbOffen, () => setGbOffen(false), { escape: true })
-  const [gbKategori, setGbKategori] = useState('oneri')
-  const [gbKonu, setGbKonu] = useState('')
-  const [gbMetin, setGbMetin] = useState('')
-  const [gbDurum, setGbDurum] = useState<'' | 'gonderiliyor' | 'ok' | 'hata'>('')
+  // Paket B (P6): Teklif-Aktionen
+  const [tutarFenster, setTutarFenster] = useState<{ art: 'karsi' | 'yeni'; tk: any } | null>(null)
+  const [kabulTk, setKabulTk] = useState<any | null>(null)
+  const [engelTk, setEngelTk] = useState<any | null>(null)
+  const [engelLaeuft, setEngelLaeuft] = useState(false)
+  const [engeller, setEngeller] = useState<{ id: string; ad: string; created_at: string }[]>([])
+  // P4: Übergabeart beim „Satıldı“ mit Käufer
+  const [satisTeslim, setSatisTeslim] = useState<'elden' | 'kargo'>('elden')
 
   const displayName = u?.takma_ad_aktif && u?.takma_ad ? u.takma_ad : [u?.ad, u?.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
   // Paket A (P14/P15): nur die geprüfte Kimlik zählt (Chip-Prüfung in der App)
@@ -213,6 +220,8 @@ export default function Dashboard({
           .then((d: any) => { setDegerlendirmeler(Array.isArray(d?.degerlendirmeler) ? d.degerlendirmeler : []); setDgOzet(d?.ozet || null) })
           .catch(fehler),
       ])
+    } else if (tab === 'engellenenler') {
+      p = engelApi.liste().then((d) => setEngeller(d?.engellenenler || [])).catch(fehler)
     } else if (tab === 'aramalar') {
       p = ve.get<any[]>('/kayitli-aramalar').then((d) => setAramalar(Array.isArray(d) ? d : [])).catch(fehler)
     } else if (tab === 'sikayetlerim') {
@@ -241,13 +250,19 @@ export default function Dashboard({
     try { await ve.del(`/kayitli-aramalar/${id}`); setAramalar((prev) => prev.filter((a: any) => a.id !== id)) }
     catch (e: any) { setHata(e?.message || t('Silinemedi.')) }
   }
-  const gonderGeriBildirim = async () => {
-    if (!gbMetin.trim()) return
-    setGbDurum('gonderiliyor')
+  // Paket B (P6): Gegenangebot / neues Angebot / Gegenangebot beantworten / sperren
+  const teklifNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('tekliflerim')).forEach((k) => n.delete(k)); return n })
+  const karsiCevap = async (id: number | string, status: 'karsi_kabul' | 'karsi_red') => {
+    try { await teklifApi.durum(id, status); teklifNeu() } catch (e: any) { setHata(e?.message || t('Teklif güncellenemedi.')) }
+  }
+  const engelUmschalten = async () => {
+    if (!engelTk?.karsi_uuid) return
+    setEngelLaeuft(true)
     try {
-      await ve.post('/geri-bildirim', { kategori: gbKategori, konu: gbKonu, metin: gbMetin, email: u?.email })
-      setGbDurum('ok'); setGbKonu(''); setGbMetin('')
-    } catch { setGbDurum('hata') }
+      if (engelTk.engelledim) await engelApi.kaldir(engelTk.karsi_uuid); else await engelApi.engelle(engelTk.karsi_uuid)
+      setTeklifler((prev) => prev.map((x: any) => (x.karsi_uuid === engelTk.karsi_uuid ? { ...x, engelledim: !engelTk.engelledim } : x)))
+      setEngelTk(null)
+    } catch (e: any) { setHata(e?.message || t('İşlem yapılamadı.')); setEngelTk(null) } finally { setEngelLaeuft(false) }
   }
 
   const yayinda = ilanlar.filter((l) => l.ilanDurum === 'aktif')
@@ -266,6 +281,8 @@ export default function Dashboard({
     ] },
     { grup: t('Hesap'), items: [
       { key: 'kimlik', label: t('Kimlik'), icon: 'ti-id' },
+      { key: 'banka', label: t('Banka bilgilerim'), icon: 'ti-building-bank' },
+      { key: 'engellenenler', label: t('Engellenenler'), icon: 'ti-ban' },
       { key: 'sikayetlerim', label: t('Şikayetlerim'), icon: 'ti-flag' },
     ] },
   ]
@@ -332,7 +349,7 @@ export default function Dashboard({
             <button onClick={onNavigateMessages}><i className="ti ti-message-circle" /><span>{t('Mesajlar')}</span>{!!mesajOkunmamis && <b className="rot">{mesajOkunmamis}</b>}</button>
             <button onClick={() => onNavigateFavorites?.()}><i className="ti ti-heart" /><span>{t('Favoriler')}</span></button>
             <button onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /><span>{t('Ayarlar')}</span></button>
-            <button onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /><span>{t('Geri bildirim')}</span></button>
+            <button onClick={() => setGbOffen(true)}><i className="ti ti-message-report" /><span>{t('Geri bildirim')}</span></button>
             <button className="cik" onClick={() => logout()}><i className="ti ti-logout" /><span>{t('Çıkış')}</span></button>
           </nav>
           <div className="kb-hs-stats">
@@ -412,7 +429,12 @@ export default function Dashboard({
           </>
         )
       }
-      case 'tekliflerim': return (
+      case 'tekliflerim': {
+        // Paket B (P6): je İlan nur die neueste abgelehnte Zeile bekommt „Yeni teklif ver“
+        const ersteJeIlan = new Set<string>()
+        const neuesteId = new Set<any>()
+        teklifler.forEach((x: any) => { if (!ersteJeIlan.has(x.ilan_uuid)) { ersteJeIlan.add(x.ilan_uuid); neuesteId.add(x.id) } })
+        return (
         <>
           <div className="kb-hscroll" style={{ marginBottom: 6 }}>
             <button className={`kb-chip kb-chip-sm${teklifRol === 'alici' ? ' on' : ''}`} onClick={() => setTeklifRol('alici')}>{t('Verdiğim teklifler')}</button>
@@ -421,20 +443,41 @@ export default function Dashboard({
           {teklifler.length === 0 ? bos('ti-tag', 'Henüz teklif yok.') : (
             <div className="kb-hs-kart">
               {teklifler.map((tk: any) => (
-                <div key={tk.id} className="kb-hs-row">
+                <div key={tk.id} className="kb-hs-row kb-tk-row">
                   <span className="th">{tk.foto ? <IlanResim url={tk.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                   <div className="tx">
                     <b>{tk.baslik}</b>
-                    <small><strong style={{ color: 'var(--ink)' }}>{formatFiyat(Number(tk.teklif_fiyat) || 0)}</strong> · {zamanOnce(tk.created_at)}</small>
+                    <small><strong style={{ color: 'var(--ink)' }}>{formatFiyat(Number(tk.teklif_fiyat) || 0)}</strong> · {zamanOnce(tk.created_at)}{tk.karsi_ad ? ` · ${tk.karsi_ad}` : ''}</small>
+                    {tk.karsi_fiyat != null && (
+                      <small className="kb-tk-karsi"><i className="ti ti-arrows-exchange" /> {teklifRol === 'satici' ? t('Karşı teklifin: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) }) : t('Satıcının karşı teklifi: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) })}</small>
+                    )}
                     {tk.mesaj && <p>{tk.mesaj}</p>}
                   </div>
                   <div className="ac">
-                    <span className={`kb-hs-tag ${TEKLIF_DURUM[tk.status]?.[1] || ''}`}>{TEKLIF_DURUM[tk.status] ? t(TEKLIF_DURUM[tk.status][0]) : tk.status}</span>
+                    {/* „Kabul edildi“ ist anklickbar → nächste Schritte */}
+                    {tk.status === 'kabul'
+                      ? <button type="button" className="kb-hs-tag ok kb-tk-kabul" onClick={() => setKabulTk(tk)}>{t('Kabul edildi')} <i className="ti ti-chevron-right" /></button>
+                      : <span className={`kb-hs-tag ${TEKLIF_DURUM[tk.status]?.[1] || ''}`}>{TEKLIF_DURUM[tk.status] ? t(TEKLIF_DURUM[tk.status][0]) : tk.status}</span>}
                     {teklifRol === 'satici' && tk.status === 'bekliyor' && (
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div className="kb-tk-btn">
                         <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => teklifStatus(tk.id, 'reddedildi')}>{t('Reddet')}</button>
+                        <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setTutarFenster({ art: 'karsi', tk })}>{t('Karşı teklif')}</button>
                         <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => teklifStatus(tk.id, 'kabul')}>{t('Kabul')}</button>
                       </div>
+                    )}
+                    {teklifRol === 'alici' && tk.status === 'karsi' && (
+                      <div className="kb-tk-btn">
+                        <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => karsiCevap(tk.id, 'karsi_red')}>{t('Reddet')}</button>
+                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => karsiCevap(tk.id, 'karsi_kabul')}>{t('Kabul et')}</button>
+                      </div>
+                    )}
+                    {teklifRol === 'alici' && tk.status === 'reddedildi' && tk.ilan_durum === 'aktif' && neuesteId.has(tk.id) && (
+                      <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setTutarFenster({ art: 'yeni', tk })}><i className="ti ti-tag" /> {t('Yeni teklif ver')}</button>
+                    )}
+                    {teklifRol === 'satici' && tk.karsi_uuid && (
+                      <button type="button" className="kb-lnk" style={{ fontSize: 12 }} onClick={() => setEngelTk(tk)}>
+                        <i className="ti ti-ban" /> {tk.engelledim ? t('Engeli kaldır') : t('Kullanıcıyı engelle')}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -443,6 +486,20 @@ export default function Dashboard({
           )}
           <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Teklif kabul edildiğinde ödeme ve teslimatı kendi aranızda, mesajlaşarak kararlaştırırsınız. Kap Beni satışa taraf değildir.')}</p>
         </>
+        )
+      }
+      case 'banka': return <BankaBilgileri onKimlik={() => gehe('kimlik')} />
+      case 'engellenenler': return engeller.length === 0 ? bos('ti-ban', 'Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.') : (
+        <div className="kb-hs-kart">
+          {engeller.map((e) => (
+            <div key={e.id} className="kb-hs-row">
+              <span className="ic"><i className="ti ti-ban" /></span>
+              <div className="tx"><b>{e.ad}</b><small>{tarih(e.created_at)}</small></div>
+              <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => l.filter((x) => x.id !== e.id))).catch((er) => setHata(er?.message || t('Engel kaldırılamadı.')))}>{t('Engeli kaldır')}</button>
+            </div>
+          ))}
+          <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Engellediğin kişi sana mesaj gönderemez ve ilanlarına teklif veremez. Karşı tarafa bildirim gitmez.')}</p>
+        </div>
       )
       case 'degerlendirmeler': {
         const dgNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('degerlendirmeler')).forEach((k) => n.delete(k)); return n })
@@ -462,10 +519,10 @@ export default function Dashboard({
                       <span className="th">{b.foto ? <IlanResim url={b.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                       <div className="tx">
                         <b>{b.baslik}</b>
-                        <small>{b.karsi_rol === 'satici' ? t('Satıcı') : t('Alıcı')}: {b.karsi_ad} · {b.kaynak === 'secildi' ? t('satış işaretlendi') : b.kaynak === 'teklif' ? t('teklif kabul edildi') : t('mesajlaştınız')}</small>
+                        <small>{b.karsi_rol === 'satici' ? t('Satıcı') : t('Alıcı')}: {b.karsi_ad} · {b.kaynak === 'satis' || b.kaynak === 'secildi' ? t('satış işaretlendi') : b.kaynak === 'teklif' ? t('teklif kabul edildi') : t('mesajlaştınız')}{b.teslim_sekli ? ' · ' + (b.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}</small>
                       </div>
                       <div className="ac">
-                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setDgModus({ art: 'yaz', ilan_uuid: b.ilan_uuid, baslik: b.baslik, karsi_id: b.karsi_id, karsi_ad: b.karsi_ad, karsi_rol: b.karsi_rol })}>
+                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setDgModus({ art: 'yaz', ilan_uuid: b.ilan_uuid, baslik: b.baslik, karsi_id: b.karsi_id, karsi_ad: b.karsi_ad, karsi_rol: b.karsi_rol, teslim_sekli: b.teslim_sekli })}>
                           <i className="ti ti-star" /> {t('Değerlendir')}
                         </button>
                       </div>
@@ -482,6 +539,7 @@ export default function Dashboard({
                       <b>{dgReiter === 'aldiklarim' ? d.degerlendiren_ad : d.degerlendirilen_ad}
                         <span className="kb-hs-tag" style={{ marginLeft: 6 }}>{d.rol === 'satici' ? (dgReiter === 'aldiklarim' ? t('satıcı olarak') : t('satıcıyı')) : (dgReiter === 'aldiklarim' ? t('alıcı olarak') : t('alıcıyı'))}</span>
                         {d.durum === 'gizli' && <span className="kb-hs-tag red" style={{ marginLeft: 6 }}>{t('Yayından kaldırıldı')}</span>}
+                        {d.durum === 'bekliyor' && <span className="kb-hs-tag gold" style={{ marginLeft: 6 }} title={t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür.')}>{t('Henüz görünmüyor')}</span>}
                       </b>
                       <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}{d.ilan_baslik ? ` · ${d.ilan_baslik}` : ''}</small>
                       {d.yorum && <p>{d.yorum}</p>}
@@ -497,7 +555,7 @@ export default function Dashboard({
                 ))}
               </div>
             )}
-            <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Yalnızca bir ilan için gerçekten iletişimde olduğun kişiyi değerlendirebilirsin (iki taraflı mesajlaşma, kabul edilen teklif veya satıldı olarak işaretlenip alıcı seçilmesi). Her ilan ve kişi için bir değerlendirme.')}</p>
+            <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Yalnızca bir ilan için gerçekten iletişimde olduğun kişiyi değerlendirebilirsin (iki taraflı mesajlaşma, kabul edilen teklif veya satıldı olarak işaretlenip alıcı seçilmesi). Her ilan ve kişi için bir değerlendirme.')} {t('Alışverişten sonra 30 gün içinde değerlendirebilirsin; değerlendirmeler iki taraf da değerlendirince veya 14 gün sonra görünür.')} {t('Değerlendirmeler kullanıcıların kendi görüşüdür.')}</p>
             <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={dgNeu} />
           </>
         )
@@ -610,7 +668,7 @@ export default function Dashboard({
         <button className="kb-hs-nav" onClick={onNavigateMessages}><i className="ti ti-message-circle" /><span>{t('Mesajlar')}</span></button>
         <button className="kb-hs-nav" onClick={() => onNavigateFavorites?.()}><i className="ti ti-heart" /><span>{t('Favoriler')}</span></button>
         <button className="kb-hs-nav" onClick={() => onNavigateSettings?.()}><i className="ti ti-settings" /><span>{t('Ayarlar')}</span></button>
-        <button className="kb-hs-nav" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /><span>{t('Geri bildirim')}</span></button>
+        <button className="kb-hs-nav" onClick={() => setGbOffen(true)}><i className="ti ti-message-report" /><span>{t('Geri bildirim')}</span></button>
         <button className="kb-hs-nav cik" onClick={() => logout()}><i className="ti ti-logout" /><span>{t('Çıkış')}</span></button>
         </div>
       </aside>
@@ -650,44 +708,34 @@ export default function Dashboard({
             die Tailwind-Klasse min-[900px]:hidden überstimmte) */}
         {tab !== 'genel' && (
           <div className="kb-hs-mobil" style={{ marginTop: 18 }}>
-            <button className="kb-chip kb-chip-sm" onClick={() => { setGbDurum(''); setGbOffen(true) }}><i className="ti ti-message-report" /> {t('Geri bildirim')}</button>
+            <button className="kb-chip kb-chip-sm" onClick={() => setGbOffen(true)}><i className="ti ti-message-report" /> {t('Geri bildirim')}</button>
             <button className="kb-chip kb-chip-sm" onClick={() => logout()} style={{ color: 'var(--red2)' }}><i className="ti ti-logout" /> {t('Çıkış')}</button>
           </div>
         )}
       </section>
 
-      {gbOffen && (
-        <div className="kb-ov" onClick={(e) => { if (e.target === e.currentTarget) gbKapat() }}>
-          <div className="kb-sheet" role="dialog" aria-modal="true" aria-label={t('Geri bildirim ver')}>
-            <div className="grab" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{t('Geri bildirim ver')}</h3>
-              <button className="kb-x" aria-label={t('Kapat')} onClick={gbKapat}><i className="ti ti-x" /></button>
-            </div>
-            {gbDurum === 'ok' ? (
-              <div className="kb-bos" style={{ boxShadow: 'none', padding: '28px 0' }}>
-                <i className="ti ti-circle-check" style={{ fontSize: 40, color: 'var(--green)', display: 'block' }} />
-                <p>{t('Geri bildiriminiz iletildi. Teşekkürler!')}</p>
-                <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={gbKapat}>{t('Kapat')}</button>
-              </div>
-            ) : (
-              <>
-                <div className="kb-f"><label htmlFor="gb_k">{t('Kategori')}</label>
-                  <div className="kb-in"><select id="gb_k" value={gbKategori} onChange={(e) => setGbKategori(e.target.value)}>
-                    <option value="oneri">{t('Öneri')}</option><option value="hata">{t('Hata bildirimi')}</option><option value="tesekkur">{t('Teşekkür')}</option><option value="sikayet">{t('Şikayet')}</option>
-                  </select></div></div>
-                <div className="kb-f"><label htmlFor="gb_s">{t('Konu')}</label><input id="gb_s" className="kb-inp" value={gbKonu} onChange={(e) => setGbKonu(e.target.value)} placeholder={t('Kısa başlık')} maxLength={120} /></div>
-                <div className="kb-f"><label htmlFor="gb_m">{t('Mesajınız')}</label><textarea id="gb_m" className="kb-inp kb-ta" rows={4} value={gbMetin} onChange={(e) => setGbMetin(e.target.value)} placeholder={t('Görüşünüzü yazın…')} maxLength={2000} /></div>
-                {gbDurum === 'hata' && <div className="kb-hs-hata" role="alert">{t('Geri bildirim gönderilemedi. Lütfen tekrar deneyin.')}</div>}
-                <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                  <button className="kb-btn kb-btn-ghost" style={{ flex: 1 }} onClick={gbKapat}>{t('Vazgeç')}</button>
-                  <button className="kb-btn kb-btn-red" style={{ flex: 1 }} disabled={!gbMetin.trim() || gbDurum === 'gonderiliyor'} onClick={gonderGeriBildirim}>{gbDurum === 'gonderiliyor' ? t('Gönderiliyor…') : t('Gönder')}</button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <GeriBildirimSheet vorgabe={gbOffen ? {} : null} onKapat={() => setGbOffen(false)} />
+      {/* Paket B (P6): Gegenangebot (Verkäufer) / neues Angebot nach Ablehnung (Käufer) */}
+      <TutarSheet offen={tutarFenster != null}
+        titel={tutarFenster?.art === 'karsi' ? t('Karşı teklif ver') : t('Yeni teklif ver')}
+        text={tutarFenster?.art === 'karsi'
+          ? t('Alıcının teklifi {fiyat}. Daha yüksek bir fiyat önerebilirsin; alıcı kabul edebilir veya reddedebilir.', { fiyat: formatFiyat(Number(tutarFenster?.tk?.teklif_fiyat) || 0) })
+          : t('Önceki teklifin reddedildi. Yeni teklifin daha yüksek olmalı; bir ilana günde en fazla 3 teklif verebilirsin.')}
+        min={Number(tutarFenster?.tk?.teklif_fiyat) || 0}
+        onGonder={async (n) => {
+          if (!tutarFenster) return
+          if (tutarFenster.art === 'karsi') await teklifApi.durum(tutarFenster.tk.id, 'karsi', n)
+          else await teklifApi.ver(tutarFenster.tk.ilan_uuid, n)
+          teklifNeu()
+        }}
+        onKapat={() => setTutarFenster(null)} />
+      <KabulSheet teklif={kabulTk} rol={teklifRol} onKapat={() => setKabulTk(null)}
+        onSatildi={(tk) => { oeffneAktion('satildi', tk.ilan_uuid); window.setTimeout(() => setAliciSecim(tk.karsi_uuid || ''), 0) }} />
+      <OnayModal offen={engelTk != null} titel={engelTk?.engelledim ? t('Engeli kaldır') : t('Kullanıcıyı engelle')} icon="ban"
+        bestaetigen={engelTk?.engelledim ? t('Engeli kaldır') : t('Engelle')} laeuft={engelLaeuft}
+        text={engelTk?.engelledim ? t('{ad} yeniden sana mesaj gönderebilir ve teklif verebilir.', { ad: engelTk?.karsi_ad || '' })
+          : t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: engelTk?.karsi_ad || '' })}
+        onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelTk(null)} />
       {onOpenSell && <HizliIlanModal offen={hizliOffen} onKapat={() => setHizliOffen(false)} onIlanVer={onOpenSell} />}
       <OnayModal
         offen={aktion != null}
@@ -706,6 +754,12 @@ export default function Dashboard({
               {aliciAdaylar.map((a) => <option key={a.id} value={a.id}>{a.ad} ({a.kaynak === 'teklif' ? t('teklif') : t('mesaj')})</option>)}
             </select>
             <small>{t('Seçersen ikiniz de birbirinizi değerlendirebilirsiniz. Kap Beni satışı doğrulamaz.')}</small>
+            {aliciSecim && (
+              <span className="kb-hscroll" style={{ marginTop: 8 }} role="radiogroup" aria-label={t('Teslim şekli')}>
+                <button type="button" role="radio" aria-checked={satisTeslim === 'elden'} className={`kb-chip kb-chip-sm${satisTeslim === 'elden' ? ' on' : ''}`} onClick={() => setSatisTeslim('elden')}><i className="ti ti-hand-finger" /> {t('Elden teslim')}</button>
+                <button type="button" role="radio" aria-checked={satisTeslim === 'kargo'} className={`kb-chip kb-chip-sm${satisTeslim === 'kargo' ? ' on' : ''}`} onClick={() => setSatisTeslim('kargo')}><i className="ti ti-truck-delivery" /> {t('Kargo ile')}</button>
+              </span>
+            )}
           </label>
         ) : undefined}
         onBestaetigen={async () => {
@@ -719,7 +773,8 @@ export default function Dashboard({
               // Archiv neu laden (gelöschte İlanlar erscheinen dort)
               ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => {})
             } else {
-              await ve.put(`/ilanlar/${id}/${art}`, art === 'satildi' && aliciSecim ? { alici_id: aliciSecim } : {})
+              await ve.put(`/ilanlar/${id}/${art}`, art === 'satildi' && aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {})
+              if (art === 'satildi') teklifNeu()
               const neu = art === 'yeniden' ? 'aktif' : art
               setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu } : x)))
             }

@@ -106,6 +106,7 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
     const { rows: ilan } = await c.query(
       `UPDATE ilanlar SET ilan_durum='pasif', silme_oncesi_durum=NULL, yayin_durum='kaldirildi' WHERE user_id=$1 RETURNING uuid`, [userId]);
     await c.query('DELETE FROM adresler WHERE kullanici_id=$1', [userId]);
+    await c.query('DELETE FROM banka_bilgileri WHERE user_id=$1', [userId]); // Paket B (P5): Bankdaten weg
     // Kimlik-Kontrolle (App): Codes und Ergebnisliste gehören zum Konto
     await c.query('DELETE FROM kimlik_app_kodlari WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM kimlik_app_sonuclari WHERE user_id=$1', [userId]);

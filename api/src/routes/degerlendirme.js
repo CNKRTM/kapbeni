@@ -2,6 +2,8 @@
 //  /api/degerlendirme — Bewertungen Käufer <-> Verkäufer (Stufe G1, 09, 02.12.2026)
 //  Regeln und Berechtigung: lib/degerlendirme.js. Admin-Seite: admin/guven.js.
 //  Öffentlich nur 'yayinda', Namen nur gekürzt („Elif K.“).
+//  Paket B (07.12.2026): Teilnoten, Übergabeart, Namenswahl, blind ('bekliyor' bis beide
+//  bewertet haben oder 14 Tage vorbei sind), Detail mit Verteilung/Teilnoten in /kullanici/:id.
 // ════════════════════════════════════════════════════════════════════════════
 const express = require('express');
 const router = express.Router();
@@ -31,6 +33,7 @@ async function ilanBul(kennung) {
 // Zeile -> öffentliche Form (ohne interne ids des Bewertenden)
 const LISTE_SQL = `
   SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at, d.durum,
+         d.urun_puan, d.iletisim_puan, d.guvenilirlik_puan, d.teslimat_puan, d.teslim_sekli, d.ad_gosterim, d.gorunur_at,
          i.uuid AS ilan_uuid, i.baslik AS ilan_baslik,
          v.uuid AS veren_uuid, v.ad AS v_ad, v.soyad AS v_soyad, v.takma_ad AS v_takma, v.takma_ad_aktif AS v_takma_aktif,
          v.hesap_tipi AS v_tip, v.firma_adi AS v_firma, v.ad_goster AS v_goster, v.silindi_at AS v_sil,
@@ -43,8 +46,11 @@ const LISTE_SQL = `
 const zeile = (r) => ({
   id: r.id, puan: r.puan, yorum: r.yorum, rol: r.rol, created_at: r.created_at, durum: r.durum,
   cevap: r.cevap, cevap_at: r.cevap_at, ilan_uuid: r.ilan_uuid, ilan_baslik: r.ilan_baslik,
-  degerlendiren_id: r.veren_uuid,
-  degerlendiren_ad: dg.kisaAd({ ad: r.v_ad, soyad: r.v_soyad, takma_ad: r.v_takma, takma_ad_aktif: r.v_takma_aktif, hesap_tipi: r.v_tip, firma_adi: r.v_firma, ad_goster: r.v_goster, silindi_at: r.v_sil }),
+  teslim_sekli: r.teslim_sekli, ad_gosterim: r.ad_gosterim, gorunur_at: r.gorunur_at,
+  kriter: { urun: r.urun_puan, iletisim: r.iletisim_puan, guvenilirlik: r.guvenilirlik_puan, teslimat: r.teslimat_puan },
+  // Paket B: anonyme Bewertungen tragen keine Kennung des Bewertenden nach außen
+  degerlendiren_id: r.ad_gosterim === 'anonim' ? null : r.veren_uuid,
+  degerlendiren_ad: dg.degerlendirenAd({ ad: r.v_ad, soyad: r.v_soyad, takma_ad: r.v_takma, takma_ad_aktif: r.v_takma_aktif, hesap_tipi: r.v_tip, firma_adi: r.v_firma, ad_goster: r.v_goster, silindi_at: r.v_sil }, r.ad_gosterim),
   degerlendirilen_id: r.alan_uuid,
   degerlendirilen_ad: dg.kisaAd({ ad: r.a_ad, soyad: r.a_soyad, takma_ad: r.a_takma, takma_ad_aktif: r.a_takma_aktif, hesap_tipi: r.a_tip, firma_adi: r.a_firma, ad_goster: r.a_goster, silindi_at: r.a_sil }),
 });
@@ -69,7 +75,7 @@ router.get('/kullanici/:id', async (req, res) => {
     const p = [u.id]; let w = `d.degerlendirilen=$1 AND d.durum='yayinda'`;
     if (rol) { p.push(rol); w += ` AND d.rol=$2`; }
     const { rows } = await query(`${LISTE_SQL} WHERE ${w} ORDER BY d.created_at DESC LIMIT ${limit}`, p);
-    res.json({ ozet: dg.ozet(u), degerlendirmeler: rows.map(zeile) });
+    res.json({ ozet: dg.ozet(u), detay: await dg.detay(u.id, rol), degerlendirmeler: rows.map(zeile) });
   } catch (e) { console.error('[degerlendirme/kullanici]', e.message); res.status(500).json({ hata: 'Yüklenemedi' }); }
 });
 
@@ -91,7 +97,10 @@ router.get('/bekleyen', authMiddleware, async (req, res) => {
   catch (e) { console.error('[degerlendirme/bekleyen]', e.message); res.status(500).json({ hata: 'Yüklenemedi' }); }
 });
 
-// Bewertung abgeben: { ilan_id|ilan_uuid, degerlendirilen_id (uuid|id), puan 1–5, yorum? }
+// Bewertung abgeben: { ilan_id|ilan_uuid, degerlendirilen_id (uuid|id), puan 1–5, yorum?,
+//   urun_puan?, iletisim_puan?, guvenilirlik_puan?, teslimat_puan? (je 1–5), teslim_sekli? elden|kargo,
+//   ad_gosterim? adimla|kisaltilmis|anonim } (Paket B)
+const teil = (v) => (v == null || v === '' ? null : Number(v));
 router.post('/', authMiddleware, async (req, res) => {
   try {
     const b = req.body || {};
@@ -99,6 +108,11 @@ router.post('/', authMiddleware, async (req, res) => {
     if (!Number.isInteger(puan) || puan < 1 || puan > 5) return res.status(400).json({ hata: 'Lütfen 1 ile 5 arasında puan verin.', alan: 'puan' });
     const yorum = String(b.yorum || '').replace(/\s+/g, ' ').trim();
     if (yorum.length > 500) return res.status(400).json({ hata: 'Yorum en fazla 500 karakter olabilir.', alan: 'yorum' });
+    const tn = { urun: teil(b.urun_puan), iletisim: teil(b.iletisim_puan), guven: teil(b.guvenilirlik_puan), teslimat: teil(b.teslimat_puan) };
+    for (const [k, v] of Object.entries(tn)) {
+      if (v !== null && (!Number.isInteger(v) || v < 1 || v > 5)) return res.status(400).json({ hata: 'Ara puanlar 1 ile 5 arasında olmalı.', alan: k });
+    }
+    const adGosterim = ['adimla', 'kisaltilmis', 'anonim'].includes(b.ad_gosterim) ? b.ad_gosterim : 'kisaltilmis';
     const ilan = await ilanBul(b.ilan_uuid || b.ilan_id);
     if (!ilan) return res.status(404).json({ hata: 'İlan bulunamadı' });
     const hedef = await nutzerBul(b.degerlendirilen_id);
@@ -109,25 +123,36 @@ router.post('/', authMiddleware, async (req, res) => {
     if (sayi[0].c >= 20) return res.status(429).json({ hata: 'Bugün çok fazla değerlendirme yaptınız. Lütfen yarın tekrar deneyin.' });
     const uygun = await dg.uygunMu(req.user.id, ilan.id, hedef.id);
     if (!uygun) return res.status(403).json({ hata: 'Bu kişiyi yalnızca bu ilan için mesajlaştıktan, teklifiniz kabul edildikten veya satış işaretlendikten sonra değerlendirebilirsiniz.', uygun_degil: true });
+    // Übergabeart: aus dem Satış kaydı, sonst Angabe des Bewertenden
+    const { rows: sk } = await query(`SELECT teslim_sekli FROM satis_kayitlari WHERE ilan_id=$1 AND durum='onaylandi'
+      AND ((satici_id=$2 AND alici_id=$3) OR (satici_id=$3 AND alici_id=$2)) LIMIT 1`, [ilan.id, req.user.id, hedef.id]);
+    const teslim = (sk[0] && sk[0].teslim_sekli) || (['elden', 'kargo'].includes(b.teslim_sekli) ? b.teslim_sekli : null);
     let row;
     try {
       ({ rows: [row] } = await query(
-        `INSERT INTO degerlendirmeler (ilan_id, ilan_uuid, degerlendiren, degerlendirilen, rol, puan, yorum, durum, test_verisi)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'yayinda',
-           (SELECT test_verisi FROM users WHERE id=$3) AND (SELECT test_verisi FROM users WHERE id=$4)) RETURNING id`,
-        [ilan.id, ilan.uuid, req.user.id, hedef.id, uygun.karsi_rol, puan, yorum || null]));
+        `INSERT INTO degerlendirmeler (ilan_id, ilan_uuid, degerlendiren, degerlendirilen, rol, puan, yorum, durum, test_verisi,
+           urun_puan, iletisim_puan, guvenilirlik_puan, teslimat_puan, teslim_sekli, ad_gosterim, gorunur_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'bekliyor',
+           (SELECT test_verisi FROM users WHERE id=$3) AND (SELECT test_verisi FROM users WHERE id=$4),
+           $8,$9,$10,$11,$12,$13, NOW() + INTERVAL '${dg.BLIND_GUN} days') RETURNING id`,
+        [ilan.id, ilan.uuid, req.user.id, hedef.id, uygun.karsi_rol, puan, yorum || null,
+          uygun.karsi_rol === 'satici' ? tn.urun : null, tn.iletisim, tn.guven, tn.teslimat, teslim, adGosterim]));
     } catch (e) {
       if (e.code === '23505') return res.status(409).json({ hata: 'Bu ilan için bu kişiyi zaten değerlendirdiniz.' });
       throw e;
     }
-    await dg.puanGuncelle(hedef.id);
+    // Paket B: gegenseitig + blind – sichtbar erst, wenn beide bewertet haben (oder nach 14 Tagen)
+    const sichtbar = await dg.karsilikliKontrol(ilan.id, req.user.id, hedef.id);
     await auditLog('degerlendirme.olustur', 'api', { userId: req.user.id, hedefTip: 'degerlendirme', hedefId: row.id, detay: { puan, rol: uygun.karsi_rol, ilan: ilan.id } });
     olay.kaydet(req, { userId: req.user.id, olay: 'degerlendirme', hedefTip: 'degerlendirme', hedefId: row.id, detay: { puan, rol: uygun.karsi_rol, ilan: ilan.uuid } });
+    // Blind: Sterne erst zeigen, wenn die Bewertung sichtbar ist (sonst wüsste die Gegenseite das Ergebnis vorab)
     await bildirim.gonder({ userId: hedef.id, tip: 'degerlendirme', kaynakTip: 'degerlendirme', kaynakId: row.id,
-      baslik: `Yeni değerlendirme: ${'★'.repeat(puan)}${'☆'.repeat(5 - puan)}`,
-      icerik: `"${bildirim.kisalt(ilan.baslik, 60)}" için ${uygun.karsi_rol === 'satici' ? 'satıcı' : 'alıcı'} olarak değerlendirildiniz.`,
+      baslik: sichtbar ? 'Değerlendirmeler yayında' : 'Alışveriş ortağın seni değerlendirdi',
+      icerik: sichtbar
+        ? `"${bildirim.kisalt(ilan.baslik, 60)}" için iki taraf da değerlendirdi; değerlendirmeler artık görünür.`
+        : `"${bildirim.kisalt(ilan.baslik, 60)}" için değerlendirildin. Sen de değerlendirdiğinde veya 14 gün sonra görünür.`,
       link: '/#/panel/degerlendirmeler' });
-    res.status(201).json({ ok: true, id: row.id });
+    res.status(201).json({ ok: true, id: row.id, gorunur: sichtbar });
   } catch (e) { console.error('[degerlendirme/post]', e.message); res.status(500).json({ hata: 'Değerlendirme kaydedilemedi.' }); }
 });
 

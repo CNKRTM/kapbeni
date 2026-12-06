@@ -99,6 +99,33 @@ export const mesajlarApi = {
   kargoFirmalari: () => ve.get<KargoFirma[]>('/mesajlar/kargo-firmalari'),
   kargoPaylas: (id: string, firma: string, takip_no: string) =>
     ve.post(`/mesajlar/konusma/${id}/kargo`, { firma, takip_no }),
+  // Paket B: Bankdaten-Karte (Verkäufer), „Bu ürünü aldım“ (Käufer) + Bestätigung (Verkäufer), neue Konversation zu einem İlan
+  bankaGonder: (id: string | number) => ve.post<any>(`/mesajlar/konusma/${id}/banka`),
+  aldim: (id: string | number, teslim_sekli: 'elden' | 'kargo') => ve.post<any>(`/mesajlar/konusma/${id}/aldim`, { teslim_sekli }),
+  aldimOnay: (id: string | number, onay: boolean, teslim_sekli?: 'elden' | 'kargo') => ve.post<any>(`/mesajlar/konusma/${id}/aldim/onay`, { onay, teslim_sekli }),
+  konusmaBaslat: (ilan_uuid: string) => ve.post<any>('/mesajlar/konusma', { ilan_uuid }),
+}
+
+// ---- Banka bilgilerim (Paket B, P5) ----
+export interface BankaBilgi { uygun: boolean; kayitli: boolean; iban: string; aciklama: string; hesap_sahibi: string; kurumsal: boolean; guncelleme?: string | null }
+export const bankaApi = {
+  oku: () => ve.get<BankaBilgi>('/banka'),
+  kaydet: (iban: string, aciklama: string) => ve.put<any>('/banka', { iban, aciklama }),
+  sil: () => ve.del<any>('/banka'),
+}
+
+// ---- Teklifler (Paket B, P6) ----
+export const teklifApi = {
+  durum: (id: number | string, status: 'kabul' | 'reddedildi' | 'karsi' | 'karsi_kabul' | 'karsi_red', karsi_fiyat?: number) =>
+    ve.put<any>(`/teklifler/${id}`, { status, karsi_fiyat }),
+  ver: (ilan_uuid: string, teklif_fiyat: number, mesaj?: string) => ve.post<any>('/teklifler', { ilan_uuid, teklif_fiyat, mesaj }),
+  konusma: (id: number | string) => ve.post<{ konusma_id: number }>(`/teklifler/${id}/konusma`),
+}
+
+// ---- Geri bildirim (Paket B, P13) ----
+export const geriBildirimApi = {
+  gonder: (d: { kategori: string; konu?: string; metin: string; email?: string; ilan_uuid?: string; konusma_id?: number | string }) => ve.post<any>('/geri-bildirim', d),
+  oneriler: () => ve.get<{ oneriler: { ilan_uuid: string; konusma_id: number; konu: string }[] }>('/geri-bildirim/oneriler'),
 }
 /** Kargo-Firma: `takip` = offizielle Takip-Seite; `derin` = Muster mit {no}, falls die Seite die Nummer in der Adresse annimmt. */
 export interface KargoFirma { kod: string; ad: string; takip: string; derin?: string | null }
@@ -205,7 +232,8 @@ export const degerlendirmeApi = {
   kullanici: (id: string, rol?: 'satici' | 'alici') => ve.get<any>(`/degerlendirme/kullanici/${encodeURIComponent(id)}${rol ? `?rol=${rol}` : ''}`),
   benim: (tur: 'aldiklarim' | 'verdiklerim') => ve.get<any>(`/degerlendirme/benim?tur=${tur}`),
   bekleyen: () => ve.get<any>('/degerlendirme/bekleyen'),
-  yaz: (d: { ilan_uuid: string; degerlendirilen_id: string; puan: number; yorum?: string }) => ve.post<any>('/degerlendirme', d),
+  yaz: (d: { ilan_uuid: string; degerlendirilen_id: string; puan: number; yorum?: string; urun_puan?: number; iletisim_puan?: number;
+    guvenilirlik_puan?: number; teslimat_puan?: number; teslim_sekli?: 'elden' | 'kargo'; ad_gosterim?: 'adimla' | 'kisaltilmis' | 'anonim' }) => ve.post<any>('/degerlendirme', d),
   cevap: (id: number, cevap: string) => ve.post<any>(`/degerlendirme/${id}/cevap`, { cevap }),
   sikayet: (id: number, neden: string, aciklama?: string) => ve.post<any>(`/degerlendirme/${id}/sikayet`, { neden, aciklama }),
 }

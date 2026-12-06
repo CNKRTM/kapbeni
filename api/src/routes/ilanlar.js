@@ -874,7 +874,11 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
     await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id, detay: alici ? { alici_id: alici.id } : undefined });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satildi', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik, fiyat: rows[0].fiyat, alici: !!alici } });
     if (alici) {
-      await require('../lib/bildirim').gonder({ userId: alici.id, tip: 'degerlendirme', kaynakTip: 'ilan', kaynakId: rows[0].id,
+      // Paket B (P4): Satış kaydı mit Übergabeart → Bewertungsfenster 30 Tage + Erinnerungen (Elden 2 Std., Kargo 3 Tage)
+      const teslim = (req.body && req.body.teslim_sekli) === 'kargo' ? 'kargo' : 'elden';
+      await require('../lib/degerlendirme').satisKaydet({ ilanId: rows[0].id, saticiId: req.user.id, aliciId: alici.id, teslim, kaynak: 'satildi', durum: 'onaylandi' })
+        .catch((e) => console.warn('[satildi] satis_kaydi:', e.message));
+      await require('../lib/bildirim').gonder({ userId: alici.id, tip: 'satis', kaynakTip: 'ilan', kaynakId: rows[0].id,
         baslik: 'Satıcıyı değerlendirebilirsin',
         icerik: `"${require('../lib/bildirim').kisalt(rows[0].baslik, 60)}" satıldı olarak işaretlendi ve alıcı olarak seçildin.`,
         link: '/#/panel/degerlendirmeler' });

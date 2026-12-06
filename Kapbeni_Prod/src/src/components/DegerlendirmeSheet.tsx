@@ -2,14 +2,37 @@
 //  Fenster für Bewertungen (Stufe G1, 09, 02.12.2026): schreiben, beantworten, melden.
 //  Optik wie Teklif/Şikayet in Details (kb-ov + kb-sheet), eigener History-Eintrag.
 //  Kap Beni ist nur Plattform: der Text erinnert daran, sachlich und ohne persönliche Daten zu schreiben.
+//  Paket B (Sammelliste 4, Punkt 4): Teilnoten (Ürün, İletişim, Güvenilirlik, Gönderim/Buluşma),
+//  Übergabeart, Namenswahl Adımla / Kısaltılmış / Anonim, Hinweis auf die blinde Veröffentlichung.
 // ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect } from 'react'
 import { degerlendirmeApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
+import { useAuth } from '../context/AuthContext'
+
+/** Gleiche Maske wie api/src/lib/gorunenAd.js: „Ali Burak“ → „A*** B***“ */
+const maske = (s?: string) => String(s || '').trim().split(/\s+/).filter(Boolean).map((w) => w[0].toLocaleUpperCase('tr-TR') + '***').join(' ')
+type AdMod = 'adimla' | 'kisaltilmis' | 'anonim'
+type Teslim = 'elden' | 'kargo'
+
+/** Kleine Sternreihe für eine Teilnote. */
+function MiniSterne({ wert, onWert, etiket }: { wert: number; onWert: (n: number) => void; etiket: string }) {
+  return (
+    <div className="kb-dg-kriter">
+      <span>{etiket}</span>
+      <div role="radiogroup" aria-label={etiket}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={wert === n} aria-label={t('{n} yıldız', { n })}
+            className={n <= wert ? 'on' : ''} onClick={() => onWert(wert === n ? 0 : n)}><i className="ti ti-star-filled" /></button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export type DgModus =
-  | { art: 'yaz'; ilan_uuid: string; baslik: string; karsi_id: string; karsi_ad: string; karsi_rol: 'satici' | 'alici' }
+  | { art: 'yaz'; ilan_uuid: string; baslik: string; karsi_id: string; karsi_ad: string; karsi_rol: 'satici' | 'alici'; teslim_sekli?: Teslim | null }
   | { art: 'cevap'; id: number; yorum: string; ad: string }
   | { art: 'sikayet'; id: number }
 
@@ -28,13 +51,40 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   const [laeuft, setLaeuft] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [ok, setOk] = useState(false)
-  useEffect(() => { if (offen) { setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false) } }, [offen])
+  const [gorunur, setGorunur] = useState(false)
+  const { user } = useAuth()
+  const u = user as any
+  // Teilnoten + Übergabe + Namenswahl
+  const [urun, setUrun] = useState(0)
+  const [iletisim, setIletisim] = useState(0)
+  const [guven, setGuven] = useState(0)
+  const [teslimat, setTeslimat] = useState(0)
+  const [teslim, setTeslim] = useState<Teslim>('elden')
+  const [adMod, setAdMod] = useState<AdMod>('kisaltilmis')
+  useEffect(() => {
+    if (offen) {
+      setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false); setGorunur(false)
+      setUrun(0); setIletisim(0); setGuven(0); setTeslimat(0); setAdMod('kisaltilmis')
+      setTeslim(modus && modus.art === 'yaz' && modus.teslim_sekli === 'kargo' ? 'kargo' : 'elden')
+    }
+  }, [offen])
   if (!modus) return null
+  const firma = u?.hesap_tipi === 'kurumsal' && u?.firma_adi
+  const adOnizleme: Record<AdMod, string> = {
+    adimla: firma || [u?.ad, u?.soyad].filter(Boolean).join(' ') || t('Adın'),
+    kisaltilmis: firma || [maske(u?.ad), maske(u?.soyad)].filter(Boolean).join(' ') || 'A*** B***',
+    anonim: t('Kap Beni kullanıcısı'),
+  }
 
   const gonder = async () => {
     setHata(null); setLaeuft(true)
     try {
-      if (modus.art === 'yaz') await degerlendirmeApi.yaz({ ilan_uuid: modus.ilan_uuid, degerlendirilen_id: modus.karsi_id, puan, yorum: metin.trim() || undefined })
+      if (modus.art === 'yaz') {
+        const r = await degerlendirmeApi.yaz({ ilan_uuid: modus.ilan_uuid, degerlendirilen_id: modus.karsi_id, puan, yorum: metin.trim() || undefined,
+          urun_puan: modus.karsi_rol === 'satici' && urun ? urun : undefined, iletisim_puan: iletisim || undefined,
+          guvenilirlik_puan: guven || undefined, teslimat_puan: teslimat || undefined, teslim_sekli: teslim, ad_gosterim: adMod })
+        setGorunur(!!r?.gorunur)
+      }
       else if (modus.art === 'cevap') await degerlendirmeApi.cevap(modus.id, metin.trim())
       else await degerlendirmeApi.sikayet(modus.id, neden, metin.trim() || undefined)
       setOk(true); onTamam()
@@ -52,8 +102,9 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
         {ok ? (
           <div className="kb-det-ok">
             <span><i className="ti ti-check" /></span>
-            <h3>{modus.art === 'yaz' ? t('Değerlendirmen yayında') : modus.art === 'cevap' ? t('Yanıtın yayında') : t('Şikayetin alındı')}</h3>
-            <p>{modus.art === 'sikayet' ? t('Ekibimiz değerlendirmeye bakacak.') : t('Teşekkürler.')}</p>
+            <h3>{modus.art === 'yaz' ? (gorunur ? t('Değerlendirmen yayında') : t('Değerlendirmen kaydedildi')) : modus.art === 'cevap' ? t('Yanıtın yayında') : t('Şikayetin alındı')}</h3>
+            <p>{modus.art === 'sikayet' ? t('Ekibimiz değerlendirmeye bakacak.')
+              : modus.art === 'yaz' && !gorunur ? t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür. Sonradan değiştirilemez.') : t('Teşekkürler.')}</p>
             <button type="button" className="kb-btn kb-btn-red" onClick={kapat}>{t('Kapat')}</button>
           </div>
         ) : (
@@ -68,6 +119,26 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                       className={n <= puan ? 'on' : ''} onClick={() => setPuan(n)}><i className="ti ti-star-filled" /></button>
                   ))}
                   <span>{PUAN_ETIKET[puan] ? t(PUAN_ETIKET[puan]) : t('Puan seç')}</span>
+                </div>
+                {/* Paket B: Übergabeart (aus dem Satış kaydı vorbelegt) und Teilnoten, alle optional */}
+                <div className="kb-hscroll" style={{ margin: '4px 0 6px' }} role="radiogroup" aria-label={t('Teslim şekli')}>
+                  <button type="button" role="radio" aria-checked={teslim === 'elden'} className={`kb-chip kb-chip-sm${teslim === 'elden' ? ' on' : ''}`} onClick={() => setTeslim('elden')}><i className="ti ti-hand-finger" /> {t('Elden teslim')}</button>
+                  <button type="button" role="radio" aria-checked={teslim === 'kargo'} className={`kb-chip kb-chip-sm${teslim === 'kargo' ? ' on' : ''}`} onClick={() => setTeslim('kargo')}><i className="ti ti-truck-delivery" /> {t('Kargo ile')}</button>
+                </div>
+                <div className="kb-dg-kriterler">
+                  {modus.karsi_rol === 'satici' && <MiniSterne etiket={t('Ürün ilandaki gibiydi')} wert={urun} onWert={setUrun} />}
+                  <MiniSterne etiket={t('İletişim')} wert={iletisim} onWert={setIletisim} />
+                  <MiniSterne etiket={t('Güvenilirlik (ciddiyet)')} wert={guven} onWert={setGuven} />
+                  <MiniSterne etiket={teslim === 'kargo' ? (modus.karsi_rol === 'satici' ? t('Gönderim hızı ve paketleme') : t('Ödeme ve teslim alma')) : t('Buluşmaya zamanında geldi')} wert={teslimat} onWert={setTeslimat} />
+                </div>
+                <div className="kb-det-radio kb-dg-adsec" role="radiogroup" aria-label={t('Adın nasıl görünsün?')}>
+                  <b style={{ fontSize: 13 }}>{t('Adın nasıl görünsün?')}</b>
+                  {(['adimla', 'kisaltilmis', 'anonim'] as AdMod[]).map((m) => (
+                    <label key={m} className={adMod === m ? 'on' : ''}>
+                      <input type="radio" name="dg-ad" value={m} checked={adMod === m} onChange={() => setAdMod(m)} />
+                      <span>{m === 'adimla' ? t('Adımla') : m === 'kisaltilmis' ? t('Kısaltılmış') : t('Anonim')} <small>· {adOnizleme[m]}</small></span>
+                    </label>
+                  ))}
                 </div>
               </>
             )}
@@ -85,6 +156,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
               placeholder={modus.art === 'yaz' ? t('Kısa yorum (isteğe bağlı) – iletişim, ürünün anlatılana uygunluğu, teslim…') : modus.art === 'cevap' ? t('Yanıtın (bir kez yazılabilir)…') : t('Ek açıklama (isteğe bağlı)…')} />
             <p className="kb-hs-not" style={{ margin: '6px 0 0' }}>
               {modus.art === 'sikayet' ? t('Şikayetler ekibimiz tarafından incelenir.') : t('Herkese açık görünür. Telefon, adres, IBAN gibi kişisel bilgiler yazmayın. Kap Beni yalnızca ilan platformudur, alışverişe taraf değildir.')}
+              {modus.art === 'yaz' && <> {t('İki taraf da değerlendirdiğinde veya 14 gün sonra görünür; sonradan değiştirilemez. Hakaret ve kişisel veri içeren yorumlar şikayet üzerine kaldırılabilir.')}</>}
             </p>
             {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
             <div className="kb-det-mbtn">

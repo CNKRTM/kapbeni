@@ -11,6 +11,7 @@ const { query } = require('../db/pool');
 const entegrasyon = require('./entegrasyon');
 
 let _token = null; // { wert, bis, email }
+const KANALLAR = new Set(['mesajlar', 'teklifler']); // Android-Kanäle (Paket B)
 
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
@@ -43,8 +44,9 @@ async function aktifMi() {
   catch { return null; }
 }
 
-/** Push an alle Geräte eines Benutzers. link = SPA-Pfad (z.B. /#/mesajlar/12). */
-async function gonder(userId, { baslik, icerik, link }) {
+/** Push an alle Geräte eines Benutzers. link = SPA-Pfad (z.B. /#/mesajlar/12).
+ *  kanal = Android-Benachrichtigungskanal: 'mesajlar' (Standard) | 'teklifler' (Paket B; Kanäle mit Ton legt die App an, Paket D). */
+async function gonder(userId, { baslik, icerik, link, kanal }) {
   try {
     const a = await aktifMi(); if (!a) return 0;
     const { rows } = await query('SELECT id, token FROM push_cihazlari WHERE user_id=$1', [userId]);
@@ -56,8 +58,8 @@ async function gonder(userId, { baslik, icerik, link }) {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: { token: c.token,
           notification: { title: String(baslik).slice(0, 120), body: String(icerik || '').slice(0, 240) },
-          data: { link: String(link || '/') },
-          android: { priority: 'high', notification: { channel_id: 'mesajlar' } } } }) });
+          data: { link: String(link || '/'), kanal: KANALLAR.has(kanal) ? kanal : 'mesajlar' },
+          android: { priority: 'high', notification: { channel_id: KANALLAR.has(kanal) ? kanal : 'mesajlar' } } } }) });
       if (r.ok) { n++; continue; }
       const d = await r.json().catch(() => ({}));
       const kod = d?.error?.details?.find?.((x) => x.errorCode)?.errorCode || d?.error?.status;

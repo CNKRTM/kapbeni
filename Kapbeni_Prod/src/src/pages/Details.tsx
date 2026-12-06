@@ -9,6 +9,7 @@ import PaylasMenu from '../components/PaylasMenu'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
 import { PuanRoller } from '../components/kb/Puan'
+import PuanAcilir from '../components/kb/PuanAcilir'
 import GuvenRozeti from '../components/kb/GuvenRozeti'
 
 // +905312345671 → 0531 234 56 71
@@ -19,6 +20,7 @@ function telefonGoster(e164: string): string {
 import { UyelikChip, MusteriNo } from '../components/UyeRozeti'
 import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
+import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
 import { t, tk, yerel } from '../lib/dil'
 
 interface Props {
@@ -41,11 +43,11 @@ interface Props {
 // damit ein Gebot ueberall identisch aussieht.
 const TEKLIF_DURUM_RENK: Record<string, [string, string]> = {
   bekliyor: ['#92400e', '#fef3c7'], kabul: ['#15803d', '#f0fdf4'],
-  reddedildi: ['#dc2626', '#fef2f2'], suresi_doldu: ['#6b7280', '#f3f4f6'],
+  reddedildi: ['#dc2626', '#fef2f2'], suresi_doldu: ['#6b7280', '#f3f4f6'], karsi: ['#B61722', '#FDECEC'],
 }
 const TEKLIF_DURUM_ETIKET: Record<string, string> = {
   bekliyor: 'Cevap Bekliyor', kabul: 'Kabul Edildi',
-  reddedildi: 'Reddedildi', suresi_doldu: 'Süresi Doldu',
+  reddedildi: 'Reddedildi', suresi_doldu: 'Süresi Doldu', karsi: 'Karşı teklif',
 }
 
 const REPORT_TYPES = [
@@ -66,6 +68,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // „T.C. kimlik doğrulandı“ nur bei echter Prüfung (API: satici_tc_dogrulandi), sonst nichts anzeigen
   const [tcDogrulandi, setTcDogrulandi] = useState(false)
   const [ilanNo, setIlanNo] = useState<string | null>(null)
+  // Paket B (P13): Geri bildirim zu diesem İlan (Konu fest: Titel + İlan-Nr., İlan angehängt)
+  const [gbVorgabe, setGbVorgabe] = useState<GbVorgabe | null>(null)
   const [kurumsal, setKurumsal] = useState<any>(null)
   // Kundennummer + Registrierung des Verkaeufers (Auftragssammlung L)
   const [ozellikler, setOzellikler] = useState<{ tanim_id: number; alan_adi: string; etiket: string; deger: string; tip?: string }[]>([])
@@ -548,7 +552,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </div>
               </div>
             </div>
-            {saticiPuan && <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={saticiPuan} /></div>}
+            {/* Paket B (P4): aufklappbar mit Verteilung, Teilnoten und Kommentaren */}
+            {saticiPuan && sellerUuid && (saticiPuan.satici?.say || 0) > 0
+              ? <div style={{ marginTop: 10 }}><PuanAcilir kullaniciId={sellerUuid} rol="satici" ort={saticiPuan.satici.ort} say={saticiPuan.satici.say} /></div>
+              : saticiPuan && <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={saticiPuan} /></div>}
             <div className="kb-det-uye">
               <UyelikChip tarih={saticiBilgi.kayit} />
               <MusteriNo no={saticiBilgi.no} />
@@ -586,6 +593,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <i className="ti ti-flag" /> {t('İlanı şikayet et')}
             </button>
           )}
+          <button type="button" className="kb-det-sikayet" onClick={() => { if (!user) { onStartChat(listing); return } setGbVorgabe({ konu: ilanKonu(listing.title, ilanNo), ilan_uuid: String(listing.id) }) }}>
+            <i className="ti ti-message-report" /> {t('Geri bildirim gönder')}
+          </button>
+          <GeriBildirimSheet vorgabe={gbVorgabe} onKapat={() => setGbVorgabe(null)} />
         </aside>
       </div>
 
@@ -684,7 +695,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                       const [renk, arka] = TEKLIF_DURUM_RENK[tk.status] || TEKLIF_DURUM_RENK.bekliyor
                       return (
                         <div key={tk.id}>
-                          <span>{formatFiyat(Number(tk.teklif_fiyat))}</span>
+                          <span>{formatFiyat(Number(tk.teklif_fiyat))}{tk.karsi_fiyat != null ? ` → ${formatFiyat(Number(tk.karsi_fiyat))}` : ''}</span>
                           <span className="st" style={{ background: arka, color: renk }}>{t(TEKLIF_DURUM_ETIKET[tk.status] || 'Cevap Bekliyor')}</span>
                         </div>
                       )

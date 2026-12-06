@@ -777,6 +777,14 @@ export default function App() {
     navAnwenden(ziel)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+  // Paket B: Sprung aus Unterseiten (z. B. „Kabul edildi“ → Chat) über das Ereignis „kapbeni:git“ mit Link
+  const bildirimGitRef = useRef(bildirimGit)
+  bildirimGitRef.current = bildirimGit
+  useEffect(() => {
+    const git = (e: Event) => { const l = (e as CustomEvent<string>).detail; if (typeof l === 'string' && l) bildirimGitRef.current(l) }
+    window.addEventListener('kapbeni:git', git)
+    return () => window.removeEventListener('kapbeni:git', git)
+  }, [])
 
   // Rechtsseiten: Slug aus dem Hash (Abschnitt ?b=… gehoert zur selben Seite)
   let legalInhalt: React.ReactNode = null

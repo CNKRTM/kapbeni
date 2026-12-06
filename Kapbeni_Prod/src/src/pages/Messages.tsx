@@ -8,9 +8,17 @@
 //  Engelle und Şikayet (Dolandırıcılık şüphesi) im Chat-Kopf, „Yeni üye“ beim Gegenüber.
 //  Sammelliste 3, Punkt 2 (06.12.2026): Verkäufer teilt Kargo-Firma + Takip-Nummer (Barcode per
 //  Handy-Kamera oder Eingabe). Kap Beni verfolgt nichts; der Link führt zur Takip-Seite der Firma.
+//  Paket B (07.12.2026, Sammelliste 4 Punkte 4/5/6/13): Liste nach Person gruppiert, Auswahl der
+//  İlanlar dieser Person im Chat-Kopf, „Başka bir ilanı sor“, Bankdaten-Karte (nur Verkäufer, erst
+//  nach Anlaşma), Systemhinweise, „Bu ürünü aldım“ + Bestätigung, „Değerlendir“, Emoji-Auswahl,
+//  roter Hinweis für den Absender bei Zahlungsdaten, Geri bildirim mit vorbelegtem Konu.
 // ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef } from 'react'
-import { mesajlarApi, zamanOnce, engelApi, KargoFirma, kargoLink } from '../api'
+import { mesajlarApi, zamanOnce, engelApi, saticiApi, KargoFirma, kargoLink } from '../api'
+import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
+import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
+import { BANKA_HINWEIS } from '../components/kb/BankaBilgileri'
+import { git } from '../components/TeklifAksiyon'
 import { t, yerel } from '../lib/dil'
 import { IlanAsistan, ilanAsistanVar, base64Oku } from '../lib/ilanAsistan'
 import OnayModal from '../components/OnayModal'
@@ -200,6 +208,83 @@ function KargoPaylas({ konusmaId, onKapat, onGonderildi }: { konusmaId: string |
   )
 }
 
+/** Zahlungsdaten im eigenen Entwurf? (IBAN-Muster oder das Wort IBAN) – nur Hinweis, sperrt nicht. */
+const ODEME_RE = /\bTR\s?\d{2}(?:\s?\d{4}){5}\s?\d{2}\b|\biban\b|\bkapora\b|\bhavale\b|\beft\b/i
+const EMOJIS = ['😀', '😊', '🙂', '😉', '😍', '🤝', '👍', '👌', '🙏', '👋', '😅', '😂', '🤔', '😮', '😢', '🎉', '✅', '❌', '📦', '🚚', '📍', '⏰', '💬', '❤️']
+
+/** Bankdaten-Karte im Chat (tip 'banka'): drei kopierbare Zeilen, roter Hinweis. Löst keine IBAN-Warnung aus. */
+function BankaKarte({ msg, benim }: { msg: any; benim: boolean }) {
+  const ek = msg.ek || {}
+  const [kopiert, setKopiert] = useState<string | null>(null)
+  const kopyala = async (k: string, wert: string) => {
+    try { await navigator.clipboard.writeText(wert); setKopiert(k); window.setTimeout(() => setKopiert(null), 1800) } catch { /* http */ }
+  }
+  const zeilen: [string, string, string, string][] = [
+    ['iban', 'IBAN', String(ek.iban || '').replace(/(.{4})/g, '$1 ').trim(), String(ek.iban || '').replace(/\s+/g, '')],
+    ['sahip', ek.kurumsal ? t('Hesap sahibi (ticari unvan)') : t('Hesap sahibi'), ek.hesap_sahibi || '', ek.hesap_sahibi || ''],
+    ['acik', t('Açıklama'), ek.aciklama || '', ek.aciklama || ''],
+  ]
+  return (
+    <div className="kb-msg-banka">
+      <div className="hd"><i className="ti ti-building-bank" aria-hidden="true" />
+        <b>{benim ? t('Banka bilgilerini paylaştın') : t('Satıcı banka bilgilerini paylaştı')}</b></div>
+      <dl>
+        {zeilen.filter((z) => z[2]).map(([k, l, g, w]) => (
+          <div key={k}><dt>{l}</dt><dd><code>{g}</code>
+            <button type="button" className="kb-lnk" onClick={() => kopyala(k, w)}>{kopiert === k ? t('Kopyalandı') : t('Kopyala')}</button></dd></div>
+        ))}
+      </dl>
+      <p className="uy" role="note"><i className="ti ti-alert-triangle" aria-hidden="true" />
+        {benim ? t(BANKA_HINWEIS) : t('Ödemeyi yalnızca ürünü gördüğünde veya teslim aldığında yap. Hesap sahibi adını bankanın gösterdiği adla karşılaştır. Kap Beni bu ödemeye aracılık etmez ve satışa taraf değildir.')}</p>
+    </div>
+  )
+}
+
+/** „Başka bir ilanı sor“ (Käufer): weitere İlanlar desselben Verkäufers, Klick startet eine neue Konversation. */
+function BaskaIlanSheet({ saticiUuid, haric, onSec, onKapat }: {
+  saticiUuid: string | null; haric: Set<string>; onSec: (uuid: string) => Promise<void>; onKapat: () => void
+}) {
+  const offen = saticiUuid != null
+  const kapat = useGeriKapat(offen, onKapat, { escape: true })
+  const [liste, setListe] = useState<any[] | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState<string | null>(null)
+  useEffect(() => {
+    if (!offen) return
+    setListe(null); setHata(null)
+    saticiApi.getIlanlar(saticiUuid!).then((d) => setListe((d?.ilanlar || []).filter((x: any) => x.durum === 'aktif' || !x.durum)))
+      .catch(() => setHata(t('İlanlar yüklenemedi.')))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offen, saticiUuid])
+  if (!offen) return null
+  const sec = async (uuid: string) => {
+    setLaeuft(uuid); setHata(null)
+    try { await onSec(uuid); kapat() } catch (e: any) { setHata(e?.message || t('Konuşma açılamadı.')) } finally { setLaeuft(null) }
+  }
+  return (
+    <div className="kb-ov" onClick={kapat}>
+      <div className="kb-sheet" role="dialog" aria-modal="true" aria-label={t('Başka bir ilanı sor')} onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={kapat}><i className="ti ti-x" /></button>
+        <h3>{t('Başka bir ilanı sor')}</h3>
+        <p className="kb-hs-not" style={{ margin: '0 0 10px' }}>{t('Satıcının diğer ilanlarından birini seç; bu ilan için ayrı bir konuşma açılır.')}</p>
+        {hata && <p role="alert" className="kb-hs-hata">{hata}</p>}
+        {!liste ? <p className="kb-hs-not">{t('Yükleniyor…')}</p> : liste.length === 0 ? <p className="kb-hs-not">{t('Satıcının başka aktif ilanı yok.')}</p> : (
+          <div className="kb-msg-baska">
+            {liste.map((x) => (
+              <button key={x.uuid} type="button" disabled={!!laeuft} onClick={() => sec(x.uuid)}>
+                <span className="th">{x.ana_foto ? <IlanResim url={x.ana_foto} sizes="48px" /> : <i className="ti ti-photo" />}</span>
+                <span className="tx"><b>{x.baslik}</b><small>{formatFiyat(Number(x.fiyat) || 0)}{haric.has(x.uuid) ? ' · ' + t('konuşma var') : ''}</small></span>
+                <i className={`ti ${laeuft === x.uuid ? 'ti-loader-2' : 'ti-chevron-right'}`} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function Messages({ initialChatId, onChatChange, onCloseChat, onIlanAc, onKesfet, onGiris }: MessagesProps = {}) {
   const { user } = useAuth()
   const [chats, setChats] = useState<any[]>([])
@@ -218,6 +303,17 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   const [menu, setMenu] = useState(false)
   const [kargoId, setKargoId] = useState<string | number | null>(null)
   const [kargoFirmalar, setKargoFirmalar] = useState<KargoFirma[]>([])
+  // Paket B
+  const [emoji, setEmoji] = useState(false)
+  const [bankaOnay, setBankaOnay] = useState(false)
+  const [bankaLaeuft, setBankaLaeuft] = useState(false)
+  const [aldimSec, setAldimSec] = useState(false)
+  const [dealLaeuft, setDealLaeuft] = useState(false)
+  const [dgModus, setDgModus] = useState<DgModus | null>(null)
+  const [gbVorgabe, setGbVorgabe] = useState<GbVorgabe | null>(null)
+  const [baskaUuid, setBaskaUuid] = useState<string | null>(null)
+  const msgLenRef = useRef(0)
+  const textRef = useRef<HTMLTextAreaElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
 
   // Aus der URL vorgegebene Konversation oeffnen bzw. schliessen (Zurück im Browser)
@@ -236,7 +332,10 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   const loadChats = async () => {
     try {
       const data = await mesajlarApi.getChats()
-      setChats(Array.isArray(data) ? data : [])
+      const liste = Array.isArray(data) ? data : []
+      setChats(liste)
+      // offene Konversation mit frischen Feldern (Anlaşma, Satış, Bewertung) versorgen
+      setActiveChat((a: any) => (a ? (liste.find((c: any) => String(c.id) === String(a.id)) || a) : a))
       setLadeFehler(false)
     } catch { setLadeFehler(true) } finally { setLoading(false) }
   }
@@ -250,6 +349,9 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
         if (neu.length !== alt.length || alt.length === 0) bildirimYenile()
         return neu
       })
+      // neue Nachricht (auch Systemhinweis der Gegenseite) → Kopf-/Deal-Zustand nachladen
+      if (msgLenRef.current && neu.length !== msgLenRef.current) loadChats()
+      msgLenRef.current = neu.length
     } catch { /* naechster Abruf versucht es erneut */ }
   }
 
@@ -258,12 +360,13 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
 
   useEffect(() => {
     if (!activeChat) return
-    setMessages([])
+    setMessages([]); msgLenRef.current = 0; setEmoji(false); setAldimSec(false)
     loadMessages(activeChat.id)
     setChats((cs) => cs.map((c) => (c.id === activeChat.id ? { ...c, okunmamis: 0 } : c)))
     pollRef.current = setInterval(() => { if (document.visibilityState === 'visible') loadMessages(activeChat.id) }, 5000)
     return () => { if (pollRef.current) clearInterval(pollRef.current) }
-  }, [activeChat])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChat?.id])
 
   useEffect(() => {
     const el = bodyRef.current
@@ -299,6 +402,67 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   }
   const engelli = !!(activeChat?.engelledim || activeChat?.engellendim)
 
+  // ── Paket B: Bankdaten, „Bu ürünü aldım“, Bewertung, weitere İlanlar ──
+  const nachAktion = async () => { if (activeChat) { await loadMessages(activeChat.id); loadChats() } }
+  const bankaKlick = () => {
+    if (!activeChat) return
+    if (!activeChat.banka_var) { git('/#/panel/banka'); return }
+    if (!activeChat.anlasma) { setSendeFehler(t('Banka bilgileri yalnızca anlaşma sağlandıktan sonra (kabul edilen teklif veya satıldı) gönderilebilir.')); return }
+    setBankaOnay(true)
+  }
+  const bankaGonder = async () => {
+    setBankaLaeuft(true); setSendeFehler(null)
+    try { await mesajlarApi.bankaGonder(activeChat.id); setBankaOnay(false); await nachAktion() }
+    catch (e: any) { setBankaOnay(false); setSendeFehler(e?.message || t('Banka bilgileri gönderilemedi.')) } finally { setBankaLaeuft(false) }
+  }
+  const aldim = async (teslim: 'elden' | 'kargo') => {
+    setDealLaeuft(true); setSendeFehler(null)
+    try { await mesajlarApi.aldim(activeChat.id, teslim); setAldimSec(false); await nachAktion() }
+    catch (e: any) { setSendeFehler(e?.message || t('İşlem yapılamadı.')) } finally { setDealLaeuft(false) }
+  }
+  const aldimOnay = async (onay: boolean) => {
+    setDealLaeuft(true); setSendeFehler(null)
+    try { await mesajlarApi.aldimOnay(activeChat.id, onay, activeChat.satis?.teslim_sekli || undefined); await nachAktion() }
+    catch (e: any) { setSendeFehler(e?.message || t('İşlem yapılamadı.')) } finally { setDealLaeuft(false) }
+  }
+  const degerlendir = () => {
+    if (!activeChat?.karsi_uuid) return
+    const alici = benAlici(activeChat)
+    setDgModus({ art: 'yaz', ilan_uuid: activeChat.ilan_uuid, baslik: activeChat.baslik, karsi_id: activeChat.karsi_uuid,
+      karsi_ad: getName(activeChat), karsi_rol: alici ? 'satici' : 'alici', teslim_sekli: activeChat.satis?.teslim_sekli || null })
+  }
+  const baskaIlanSec = async (uuid: string) => {
+    const r = await mesajlarApi.konusmaBaslat(uuid)
+    const id = r?.konusma_id ?? r?.id
+    const data = await mesajlarApi.getChats()
+    const liste = Array.isArray(data) ? data : []
+    setChats(liste)
+    const ziel = liste.find((c: any) => String(c.id) === String(id))
+    if (ziel) oeffne(ziel)
+  }
+  const emojiEin = (e: string) => {
+    const el = textRef.current
+    if (el && typeof el.selectionStart === 'number') {
+      const a = el.selectionStart, b = el.selectionEnd ?? a
+      const neu = input.slice(0, a) + e + input.slice(b)
+      setInput(neu.slice(0, 2000))
+      window.setTimeout(() => { el.focus(); el.setSelectionRange(a + e.length, a + e.length) }, 0)
+    } else setInput((x) => (x + e).slice(0, 2000))
+  }
+  // Liste: eine Zeile je Person (neueste Konversation), „+N ilan“
+  const gruppen: { chat: any; anzahl: number; ungelesen: number }[] = []
+  {
+    const idx = new Map<string, number>()
+    for (const c of chats) {
+      const key = String(c.karsi_uuid || 'k' + c.id)
+      const i = idx.get(key)
+      if (i == null) { idx.set(key, gruppen.length); gruppen.push({ chat: c, anzahl: 1, ungelesen: Number(c.okunmamis) || 0 }) }
+      else { gruppen[i].anzahl++; gruppen[i].ungelesen += Number(c.okunmamis) || 0 }
+    }
+  }
+  const kisiChats = activeChat ? chats.filter((c) => c.karsi_uuid && c.karsi_uuid === activeChat.karsi_uuid) : []
+  const odemeEntwurf = ODEME_RE.test(input)
+
   const oeffne = (chat: any) => { setActiveChat(chat); onChatChange?.(String(chat.id)) }
   const schliesse = () => { if (onCloseChat) onCloseChat(); else { setActiveChat(null); onChatChange?.(null) } }
 
@@ -330,18 +494,18 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
           </div></div>
         ) : (
           <div className="kb-msg-ls">
-            {chats.map((chat) => (
+            {gruppen.map(({ chat, anzahl, ungelesen }) => (
               <button key={chat.id} onClick={() => oeffne(chat)}
-                className={`kb-msg-li${activeChat?.id === chat.id ? ' on' : ''}${chat.okunmamis > 0 ? ' yeni' : ''}`}>
+                className={`kb-msg-li${activeChat && activeChat.karsi_uuid && activeChat.karsi_uuid === chat.karsi_uuid ? ' on' : activeChat?.id === chat.id ? ' on' : ''}${ungelesen > 0 ? ' yeni' : ''}`}>
                 <span className="th">{chat.ilan_foto ? <IlanResim url={chat.ilan_foto} sizes="52px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">
                   <b>{getName(chat)}</b>
-                  <small>{chat.baslik}</small>
-                  <em>{chat.son_mesaj || '–'}</em>
+                  <small>{chat.baslik}{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
+                  <em>{chat.son_mesaj ? t(chat.son_mesaj) : '–'}</em>
                 </span>
                 <span className="zm">
                   {chat.son_mesaj_zaman ? zamanOnce(chat.son_mesaj_zaman) : ''}
-                  {chat.okunmamis > 0 && <span className="kb-cnt" style={{ margin: 0 }}>{chat.okunmamis}</span>}
+                  {ungelesen > 0 && <span className="kb-cnt" style={{ margin: 0 }}>{ungelesen}</span>}
                 </span>
               </button>
             ))}
@@ -368,6 +532,11 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 <button className="kb-iconbtn" aria-label={t('Diğer işlemler')} aria-expanded={menu} onClick={() => setMenu(!menu)}><i className="ti ti-dots-vertical" /></button>
                 {menu && (
                   <div className="kb-msg-menl" role="menu" onClick={() => setMenu(false)}>
+                    {benAlici(activeChat) && activeChat.karsi_uuid && !engelli && (
+                      <button role="menuitem" onClick={() => setBaskaUuid(activeChat.karsi_uuid)}><i className="ti ti-message-plus" /> {t('Başka bir ilanı sor')}</button>
+                    )}
+                    <button role="menuitem" onClick={() => setGbVorgabe({ konu: ilanKonu(activeChat.baslik, activeChat.ilan_numarasi), ilan_uuid: activeChat.ilan_uuid, konusma_id: activeChat.id })}>
+                      <i className="ti ti-message-report" /> {t('Geri bildirim gönder')}</button>
                     <button role="menuitem" onClick={() => setSikayetId(activeChat.id)}><i className="ti ti-flag" /> {t('Şikayet et')}</button>
                     <button role="menuitem" onClick={() => (activeChat.engelledim ? engelUmschalten() : setEngelOnay(true))} disabled={!activeChat.karsi_uuid}>
                       <i className="ti ti-ban" /> {activeChat.engelledim ? t('Engeli kaldır') : t('Kullanıcıyı engelle')}
@@ -379,15 +548,71 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
             {/* G3: fester Sicherheitshinweis – Kap Beni nimmt kein Geld und ist nicht Partei */}
             <div className="kb-msg-guv"><i className="ti ti-shield-exclamation" aria-hidden="true" />
               <span><b>{t('Kapora göndermeyin, ürünü görmeden ödeme yapmayın.')}</b> {t('Kap Beni ödeme almaz ve satışa taraf değildir; kod (SMS, kargo) paylaşmayın.')}</span></div>
+            {kisiChats.length > 1 && (
+              <div className="kb-msg-kisi">
+                <label htmlFor="msg-kisi"><i className="ti ti-list" aria-hidden="true" /> {t('{ad} ile {n} ilan', { ad: getName(activeChat), n: kisiChats.length })}</label>
+                <select id="msg-kisi" className="kb-inp" value={String(activeChat.id)}
+                  onChange={(e) => { const z = kisiChats.find((c) => String(c.id) === e.target.value); if (z) oeffne(z) }}>
+                  {kisiChats.map((c) => <option key={c.id} value={String(c.id)}>{c.baslik}{c.okunmamis > 0 ? ` (${c.okunmamis})` : ''}</option>)}
+                </select>
+              </div>
+            )}
+            {!engelli && (() => {
+              const s = activeChat.satis
+              const alici = benAlici(activeChat)
+              const dgAcik = (activeChat.anlasma || s?.durum === 'onaylandi') && !activeChat.dg_yapildi
+              const zeigeAldim = alici && (!s || s.durum === 'reddedildi')
+              const onayBekliyor = s?.durum === 'bekliyor' && s?.kaynak === 'aldim'
+              if (!dgAcik && !zeigeAldim && !onayBekliyor) return null
+              return (
+                <div className="kb-msg-deal">
+                  {onayBekliyor && !alici && (
+                    <div className="sat">
+                      <span><i className="ti ti-package" aria-hidden="true" /> {s.teslim_sekli === 'kargo' ? t('Alıcı ürünü kargoyla aldığını bildirdi.') : t('Alıcı ürünü elden aldığını bildirdi.')}</span>
+                      <span className="bt">
+                        <button className="kb-btn kb-btn-ghost kb-btn-sm" disabled={dealLaeuft} onClick={() => aldimOnay(false)}>{t('Onaylamıyorum')}</button>
+                        <button className="kb-btn kb-btn-red kb-btn-sm" disabled={dealLaeuft} onClick={() => aldimOnay(true)}>{t('Onayla')}</button>
+                      </span>
+                    </div>
+                  )}
+                  {onayBekliyor && alici && <div className="sat"><span><i className="ti ti-clock" aria-hidden="true" /> {t('Satıcının onayı bekleniyor.')}</span></div>}
+                  {zeigeAldim && (
+                    aldimSec ? (
+                      <div className="sat">
+                        <span>{t('Ürünü nasıl teslim aldın?')}</span>
+                        <span className="bt">
+                          <button className="kb-btn kb-btn-ghost kb-btn-sm" disabled={dealLaeuft} onClick={() => aldim('elden')}><i className="ti ti-hand-finger" /> {t('Elden')}</button>
+                          <button className="kb-btn kb-btn-ghost kb-btn-sm" disabled={dealLaeuft} onClick={() => aldim('kargo')}><i className="ti ti-truck-delivery" /> {t('Kargo')}</button>
+                          <button className="kb-lnk" onClick={() => setAldimSec(false)}>{t('Vazgeç')}</button>
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="sat">
+                        <span>{t('Ürünü aldıysan satıcıya bildir; onaylayınca birbirinizi değerlendirebilirsiniz.')}</span>
+                        <span className="bt"><button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setAldimSec(true)}><i className="ti ti-circle-check" /> {t('Bu ürünü aldım')}</button></span>
+                      </div>
+                    )
+                  )}
+                  {dgAcik && (
+                    <div className="sat">
+                      <span><i className="ti ti-star" aria-hidden="true" /> {alici ? t('Satıcıyı değerlendirebilirsin.') : t('Alıcıyı değerlendirebilirsin.')}</span>
+                      <span className="bt"><button className="kb-btn kb-btn-red kb-btn-sm" onClick={degerlendir}>{t('Değerlendir')}</button></span>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
             <div className="kb-msg-b" ref={bodyRef}>
               {messages.length === 0 && <div className="kb-msg-bos" style={{ padding: 12 }}>{t('İlk mesajı yazın. Ödeme ve teslimatı kendi aranızda kararlaştırırsınız.')}</div>}
               {messages.map((msg) => {
                 const isMine = String(msg.gonderen_id) === String(user?.id)
+                if (msg.tip === 'sistem') return <div key={msg.id} className="kb-msg-sys" role="note"><span>{t(msg.metin)}</span><time>{saat(msg.created_at)}</time></div>
                 return (
-                  <div key={msg.id} className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' ? ' kg' : ''}`}>
-                    {msg.tip === 'kargo' ? <KargoKarte msg={msg} firmalar={kargoFirmalar} benim={isMine} /> : msg.metin}
+                  <div key={msg.id} className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' || msg.tip === 'banka' ? ' kg' : ''}`}>
+                    {msg.tip === 'kargo' ? <KargoKarte msg={msg} firmalar={kargoFirmalar} benim={isMine} />
+                      : msg.tip === 'banka' ? <BankaKarte msg={msg} benim={isMine} /> : msg.metin}
                     {/* KI-Pruefung hat die Nachricht als Betrugsmuster markiert — Warnung nur beim Empfaenger */}
-                    {!isMine && msg.tehlikeli && (
+                    {!isMine && msg.tehlikeli && msg.tip !== 'banka' && (
                       <span className="kb-msg-warn"><i className="ti ti-alert-triangle" />
                         <span>{t('Dikkat:')} {UYARI[msg.tehlike_turu] ? t(UYARI[msg.tehlike_turu]) : t('Bu mesaj dolandırıcılık belirtisi taşıyor olabilir. Kapora veya IBAN ile ön ödeme yapmayın.')}</span></span>
                     )}
@@ -402,25 +627,52 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               <div className="kb-msg-engel">
                 {activeChat.engelledim
                   ? <>{t('Bu kullanıcıyı engelledin. Mesaj gönderemez, teklif veremez.')} <button className="kb-lnk" onClick={engelUmschalten} disabled={engelLaeuft}>{t('Engeli kaldır')}</button></>
-                  : t('Bu kullanıcıyla iletişim kurulamıyor.')}
+                  : t('Bu kullanıcıya mesaj gönderemezsin.')}
               </div>
             ) : (
+              <>
+              {odemeEntwurf && (
+                <p className="kb-msg-odeme" role="note"><i className="ti ti-alert-triangle" aria-hidden="true" />
+                  {t('Mesajın ödeme bilgisi içeriyor. Kap Beni ödeme almaz ve satışa taraf değildir; ödemeyi karşı tarafla kendiniz kararlaştırırsınız.')}</p>
+              )}
+              {emoji && (
+                <div className="kb-msg-emol" role="listbox" aria-label={t('Emoji seç')}>
+                  {EMOJIS.map((e) => <button key={e} type="button" role="option" aria-selected="false" onClick={() => emojiEin(e)}>{e}</button>)}
+                </div>
+              )}
               <div className="kb-msg-f">
                 {!benAlici(activeChat) && (
                   <button type="button" className="kg" onClick={() => setKargoId(activeChat.id)} aria-label={t('Kargo bilgisi paylaş')} title={t('Kargo bilgisi paylaş')}>
                     <i className="ti ti-truck-delivery" />
                   </button>
                 )}
-                <textarea rows={1} placeholder={t('Mesaj yazın…')} value={input} aria-label={t('Mesaj')} maxLength={2000}
+                {!benAlici(activeChat) && (
+                  <button type="button" className={`kg${activeChat.banka_var && activeChat.anlasma ? '' : ' pasif'}`} onClick={bankaKlick}
+                    aria-label={t('Banka bilgilerini gönder')}
+                    title={!activeChat.banka_var ? t('Önce Hesabım › Banka bilgilerim bölümünde IBAN bilgini kaydet.') : !activeChat.anlasma ? t('Anlaşma sağlandıktan sonra gönderilebilir.') : t('Banka bilgilerini gönder')}>
+                    <i className="ti ti-building-bank" />
+                  </button>
+                )}
+                <button type="button" className={`kg emo${emoji ? ' on' : ''}`} onClick={() => setEmoji(!emoji)} aria-label={t('Emoji')} aria-expanded={emoji}>
+                  <i className="ti ti-mood-smile" />
+                </button>
+                <textarea ref={textRef} rows={1} placeholder={t('Mesaj yazın…')} value={input} aria-label={t('Mesaj')} maxLength={2000}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }} />
-                <button onClick={sendMessage} disabled={!input.trim() || sendet} aria-label={t('Gönder')}><i className="ti ti-send" /></button>
+                <button onClick={() => { setEmoji(false); sendMessage() }} disabled={!input.trim() || sendet} aria-label={t('Gönder')}><i className="ti ti-send" /></button>
               </div>
+              </>
             )}
             <OnayModal offen={engelOnay} titel={t('Kullanıcıyı engelle')} icon="ban" bestaetigen={t('Engelle')} laeuft={engelLaeuft}
               text={t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: getName(activeChat) })}
               onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelOnay(false)} />
             <SohbetSikayet konusmaId={sikayetId} onKapat={() => setSikayetId(null)} />
+            <OnayModal offen={bankaOnay} titel={t('Banka bilgilerini gönder')} icon="building-bank" bestaetigen={t('Gönder')} laeuft={bankaLaeuft}
+              text={t('Hesabım’da kayıtlı IBAN, hesap sahibi ve açıklama bu sohbete kart olarak gönderilir. Kap Beni bu ödemeye aracılık etmez.')}
+              onBestaetigen={bankaGonder} onAbbrechen={() => setBankaOnay(false)} />
+            <BaskaIlanSheet saticiUuid={baskaUuid} haric={new Set(kisiChats.map((c) => c.ilan_uuid))} onSec={baskaIlanSec} onKapat={() => setBaskaUuid(null)} />
+            <GeriBildirimSheet vorgabe={gbVorgabe} onKapat={() => setGbVorgabe(null)} />
+            <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={() => loadChats()} />
             <KargoPaylas konusmaId={kargoId} onKapat={() => setKargoId(null)}
               onGonderildi={() => { if (activeChat) { loadMessages(activeChat.id); loadChats() } }} />
           </>

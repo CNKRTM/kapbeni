@@ -193,6 +193,17 @@ plan('kimlik_bekleme', '0 10 * * *', async () => {
   catch (err) { console.error('[CRON] Kimlik bekleme hatası:', err.message); }
 });
 
+// Paket B (P4): stündlich blinde Bewertungen nach 14 Tagen veröffentlichen und Bewertungs-Erinnerungen
+// verschicken (Elden 2 Std., Kargo 3 Tage nach Kargo-Nummer bzw. Abschluss, zweite nach 7 Tagen; lib/degerlendirme.js).
+plan('degerlendirme_saatlik', '20 * * * *', async () => {
+  try {
+    const dg = require('./degerlendirme');
+    const g = await dg.gorunurlukIsle();
+    const h = await dg.hatirlatmaIsle();
+    if (g.yayinlanan || h.gonderilen) console.log('[CRON] Değerlendirme:', JSON.stringify({ ...g, ...h }));
+  } catch (err) { console.error('[CRON] Değerlendirme hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

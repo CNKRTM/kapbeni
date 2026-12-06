@@ -78,7 +78,7 @@ async function engelliMi(db, a, b) {
   const { rows } = await db.query('SELECT 1 FROM kullanici_engeller WHERE (engelleyen=$1 AND engellenen=$2) OR (engelleyen=$2 AND engellenen=$1) LIMIT 1', [a, b]);
   return !!rows[0];
 }
-const ENGEL_HATA = 'Bu kullanıcıyla iletişim kurulamıyor (engellenmiş).';
+const ENGEL_HATA = 'Bu kullanıcıya mesaj gönderemez veya teklif veremezsin.'; // Paket B (P6): ohne Grund
 
 // ── Doppelte Fotos ──────────────────────────────────────────────────────────
 /** SHA-256 des Originals und 64-Bit-dHash (9×8 Graustufen) → { sha256, dhash } */

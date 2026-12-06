@@ -112,6 +112,7 @@ app.use('/api/favoriler',   require('./routes/favoriler'));
 app.use('/api/users',       require('./routes/users'));
 app.use('/api/sikayet',       require('./routes/sikayet'));
 app.use('/api/engel',         require('./routes/engel'));
+app.use('/api/banka',         require('./routes/banka'));   // Paket B (P5): Banka bilgilerim
 app.use('/api/ayarlar',       require('./routes/ayarlar'));
 app.use('/api/isletme',       require('./routes/isletme'));   // v1.60 Kurumsal: Adres, Belgen
 app.use('/api/adresler',      require('./routes/adresler'));

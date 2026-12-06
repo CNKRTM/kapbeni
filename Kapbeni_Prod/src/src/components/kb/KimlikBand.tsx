@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IKON } from '../../pages/legal/KimlikDogrulama'
 import '../../styles/kimlik-sayfa.css'
 import { t } from '../../lib/dil'
+import { puanText } from './Puan'
 
 // Früheres gezeichnetes Profilbild (Rückfall); seit 06.12.2026 Foto von Burak geliefert: public/kimlik/ornek-satici.webp
 const AVATAR = '<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" fill="#DCE6F2"/><path d="M6 62c2-14 12-20 24-20s22 6 24 20z" fill="#C0392B"/><rect x="25" y="34" width="10" height="10" rx="4" fill="#D9A27E"/><ellipse cx="30" cy="27" rx="12" ry="14" fill="#E8B48F"/><path d="M17 27c-1-11 5-16 13-16s14 5 13 16c-2-6-7-9-13-9s-11 3-13 9z" fill="#3B2A22"/><circle cx="25.5" cy="28" r="1.4" fill="#2B2F38"/><circle cx="34.5" cy="28" r="1.4" fill="#2B2F38"/><path d="M26.5 34q3.5 2.4 7 0" fill="none" stroke="#A4504A" stroke-width="1.5" stroke-linecap="round"/></svg>'
@@ -42,7 +43,8 @@ export default function KimlikBand() {
             <span className="ornek">{t('Örnek')}</span>
             <span className="av"><img src="/kimlik/ornek-satici.webp" alt={t('Örnek satıcı profil fotoğrafı')} width={52} height={52} loading="lazy" /></span>
             <div className="tx">
-              <b>Deniz K.</b>
+              {/* Paket B (P4): Sterne neben dem Namen – Musterwerte, die Karte trägt das Etikett „Örnek“ */}
+              <b>Deniz K. <span className="kb-puan" title={t('Örnek değerlendirme')}><i className="ti ti-star-filled" />{puanText(4.9)}<small>(27)</small></span></b>
               <div className="meta"><span><i className="ti ti-map-pin" />Eskişehir</span><span><i className="ti ti-calendar" />{t('Üye: Mart 2025')}</span></div>
               <span className="rz"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M8 12.3l2.7 2.7L16.2 9.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>{t('Kimliği Doğrulanmış Satıcı')}</span>
             </div>

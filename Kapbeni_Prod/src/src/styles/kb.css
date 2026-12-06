@@ -1252,3 +1252,87 @@ html[dir=rtl] .kb-ft li>a,html[dir=rtl] .kb-ft li>button{text-align:right}
 img.kb-img-lade{background:#e6e8ec;color:transparent;animation:kb-puls 1.4s ease-in-out infinite}
 .kb-slider[aria-busy="true"]{background:#e6e8ec;box-shadow:none;animation:kb-puls 1.4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){img.kb-img-lade,.kb-slider[aria-busy="true"]{animation:none}}
+
+/* ── Paket B (07.12.2026): Bewertung, Bankdaten, Teklifler, Chat ── */
+/* Bewertung schreiben: Teilnoten + Namenswahl */
+.kb-dg-kriterler{display:grid;gap:6px;margin:12px 0 4px}
+.kb-dg-kriter{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--ink2)}
+.kb-dg-kriter div{display:flex;gap:2px;flex:none}
+.kb-dg-kriter button{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;color:var(--line);font-size:20px}
+.kb-dg-kriter button.on{color:var(--gold)}
+.kb-dg-kriter button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.kb-dg-adsec small{color:var(--mute);font-weight:600}
+/* Aufklappbare Bewertung */
+.kb-puanac{display:block;min-width:0}
+.kb-puanac-kopf{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 10px;border-radius:12px;background:var(--bg);font-size:13.5px;color:var(--ink);text-align:left}
+.kb-puanac-kopf .ti-star-filled{color:var(--gold)}.kb-puanac-kopf small{color:var(--mute)}
+.kb-puanac-kopf span{color:var(--ink2);font-size:12.5px}
+.kb-puanac-ic{padding:10px 4px 2px;display:grid;gap:10px}
+.kb-puanac-dag{display:grid;gap:4px}
+.kb-puanac-dag .sat{display:grid;grid-template-columns:38px 1fr 28px;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.kb-puanac-dag .sat .ti{color:var(--gold);font-size:12px}
+.kb-puanac-dag .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.kb-puanac-dag .bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.kb-puanac-dag small{text-align:right;color:var(--mute)}
+.kb-puanac-kr{display:grid;gap:4px;padding:8px 10px;border-radius:12px;background:var(--bg)}
+.kb-puanac-kr div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.kb-puanac-kr div span:first-child{flex:1;min-width:0}
+.kb-puanac-yorum{padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.kb-puanac-yorum .ust{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.kb-puanac-yorum .ust small{color:var(--mute);font-size:11.5px;width:100%}
+.kb-puanac-yorum p{margin:4px 0 0;color:var(--ink2);line-height:1.45;white-space:pre-line}
+/* Geri bildirim: fester Konu */
+.kb-gb-fest{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;background:var(--bg);font-size:14px;font-weight:600;color:var(--ink);word-break:break-word}
+/* Teklifler */
+.kb-tk-row{align-items:flex-start}
+.kb-tk-row .ac{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.kb-tk-karsi{display:flex;align-items:center;gap:4px;color:var(--red2)!important;font-weight:700}
+.kb-tk-btn{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.kb-tk-kabul{display:inline-flex;align-items:center;gap:4px;cursor:pointer;min-height:32px}
+.kb-tk-kabul:hover{filter:brightness(.95)}
+.kb-tk-adim{margin:12px 0;padding:0 0 0 20px;display:grid;gap:10px;font-size:14px}
+.kb-tk-adim li b{display:block;color:var(--ink)}.kb-tk-adim li span{display:block;color:var(--ink2);font-size:13px;line-height:1.45}
+@media (max-width:560px){.kb-tk-row{flex-wrap:wrap}.kb-tk-row .ac{width:100%;align-items:flex-start}.kb-tk-btn{justify-content:flex-start}}
+/* Hesabım › Banka bilgilerim */
+.kb-banka .kb-f{margin-top:12px}
+.kb-banka-uyari{display:flex;gap:8px;align-items:flex-start;margin:0 0 4px;padding:10px 12px;border-radius:12px;background:var(--redsoft);color:var(--red2);font-size:13px;font-weight:700;line-height:1.45}
+.kb-banka-uyari .ti{font-size:17px;margin-top:1px}
+/* Chat: Bankdaten-Karte */
+.kb-msg-banka{display:grid;gap:8px}
+.kb-msg-banka .hd{display:flex;align-items:center;gap:8px}.kb-msg-banka .hd .ti{font-size:20px;color:var(--red)}
+.kb-msg-banka dl{display:grid;gap:6px;margin:0;font-size:13px}
+.kb-msg-banka dt{color:var(--mute);font-size:12px}
+.kb-msg-banka dd{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kb-msg-banka code{font-weight:800;letter-spacing:.03em;word-break:break-all;font-family:inherit}
+.kb-msg-banka .uy{display:flex;gap:6px;margin:0;padding:8px 10px;border-radius:10px;background:var(--redsoft);color:var(--red2);font-size:12px;font-weight:700;line-height:1.4}
+/* Chat: Systemhinweis */
+.kb-msg-sys{align-self:center;max-width:90%;display:flex;flex-direction:column;align-items:center;gap:2px;margin:4px auto;padding:7px 12px;border-radius:12px;background:var(--bg);color:var(--ink2);font-size:12.5px;text-align:center;line-height:1.4}
+.kb-msg-sys time{font-size:10.5px;color:var(--mute)}
+/* Chat: Auswahl der İlanlar derselben Person, „+N ilan“ */
+.kb-msg-plus{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--bg);color:var(--ink2);font-size:11px;font-weight:700;font-style:normal}
+.kb-msg-kisi{display:flex;align-items:center;gap:8px;margin:8px 12px 0;font-size:12.5px;color:var(--ink2)}
+.kb-msg-kisi label{flex:none;display:flex;align-items:center;gap:4px;font-weight:700}
+.kb-msg-kisi select{flex:1;min-width:0;min-height:38px;padding:6px 10px;font-size:13.5px}
+@media (max-width:480px){.kb-msg-kisi{flex-direction:column;align-items:stretch;gap:4px}}
+/* Chat: Deal-Leiste (Bu ürünü aldım / Onay / Değerlendir) */
+.kb-msg-deal{display:grid;gap:6px;margin:8px 12px 0}
+.kb-msg-deal .sat{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:#fff;box-shadow:var(--kb-shadow-sm),inset 0 0 0 1.5px var(--line);font-size:13px;color:var(--ink2)}
+.kb-msg-deal .sat > span:first-child{flex:1 1 200px;display:flex;align-items:center;gap:6px}
+.kb-msg-deal .bt{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+/* Chat: weitere İlanlar des Verkäufers */
+.kb-msg-baska{display:grid;gap:6px;max-height:55vh;overflow:auto}
+.kb-msg-baska button{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 8px;border-radius:12px;text-align:left;box-shadow:inset 0 0 0 1.5px var(--line)}
+.kb-msg-baska button:hover{background:var(--bg)}.kb-msg-baska button:disabled{opacity:.6}
+.kb-msg-baska .th{width:48px;height:48px;flex:none;border-radius:10px;overflow:hidden;background:var(--bg);display:grid;place-items:center;color:var(--mute)}
+.kb-msg-baska .th img{width:100%;height:100%;object-fit:cover}
+.kb-msg-baska .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.kb-msg-baska .tx b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-msg-baska .tx small{font-size:12.5px;color:var(--ink2)}
+/* Chat: Zahlungshinweis für den Absender, Emoji, Bank-Knopf */
+.kb-msg-odeme{display:flex;gap:6px;align-items:flex-start;margin:8px 12px 0;padding:8px 10px;border-radius:12px;background:var(--redsoft);color:var(--red2);font-size:12.5px;font-weight:700;line-height:1.4}
+.kb-msg-emol{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:2px;margin:8px 12px 0;padding:6px;border-radius:12px;background:#fff;box-shadow:var(--kb-shadow-md)}
+.kb-msg-emol button{height:40px;border-radius:8px;font-size:22px;line-height:1}
+.kb-msg-emol button:hover{background:var(--bg)}
+.kb-msg-f button.kg.pasif{opacity:.45}
+.kb-msg-f button.kg.emo.on{box-shadow:var(--kb-shadow-sm),inset 0 0 0 1.5px var(--ink)}
+@media (max-width:420px){.kb-msg-f{gap:6px}.kb-msg-f button{width:42px;height:42px}}

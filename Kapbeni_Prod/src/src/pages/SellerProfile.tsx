@@ -11,6 +11,7 @@ import ProductCard from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
 import GuvenRozeti from '../components/kb/GuvenRozeti'
 import { PuanRoller, Yildizlar, puanText } from '../components/kb/Puan'
+import PuanAcilir from '../components/kb/PuanAcilir'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { useAuth } from '../context/AuthContext'
 import { t, yerel } from '../lib/dil'
@@ -85,7 +86,13 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
           {profil.sehir && <span><i className="ti ti-map-pin" /> {profil.sehir}</span>}
         </div>
         {/* G1: getrennt nach Rolle */}
-        <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={profil.puan} /></div>
+        {/* Paket B (P4): je Rolle aufklappbar (Verteilung, Teilnoten, Kommentare) */}
+        {(profil.puan?.satici?.say || 0) + (profil.puan?.alici?.say || 0) > 0 ? (
+          <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+            {(profil.puan?.satici?.say || 0) > 0 && <PuanAcilir kullaniciId={sellerId} rol="satici" ort={profil.puan.satici.ort} say={profil.puan.satici.say} onSikayet={user ? (id) => setDgModus({ art: 'sikayet', id }) : undefined} />}
+            {(profil.puan?.alici?.say || 0) > 0 && <PuanAcilir kullaniciId={sellerId} rol="alici" ort={profil.puan.alici.ort} say={profil.puan.alici.say} onSikayet={user ? (id) => setDgModus({ art: 'sikayet', id }) : undefined} />}
+          </div>
+        ) : <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={profil.puan} /></div>}
         {profil.hakkinda && <p style={{ fontSize: 14, color: 'var(--ink2)', margin: '12px 0 0', overflowWrap: 'anywhere' }}>{profil.hakkinda}</p>}
       </div>
 

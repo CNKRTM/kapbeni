@@ -14,13 +14,20 @@ const { query } = require('../db/pool');
 
 const TERCIH = {
   mesaj: 'bildirim_mesaj',
-  teklif_yeni: 'bildirim_teklif', teklif_kabul: 'bildirim_teklif', teklif_red: 'bildirim_teklif',
+  teklif_yeni: 'bildirim_teklif', teklif_kabul: 'bildirim_teklif', teklif_red: 'bildirim_teklif', teklif_karsi: 'bildirim_teklif',
   ilan_onay: 'bildirim_ilan', ilan_red: 'bildirim_ilan', medya: 'bildirim_ilan',
 };
 
+// Paket B (P6): diese Ereignisse gehen zusätzlich sofort als Push an die App (FCM, wenn live).
+// Kanal: Angebote 'teklifler', alles andere 'mesajlar' (Android-Kanäle, Ton folgt in Paket D).
+// 'mesaj' und 'kimlik' schicken ihre Push weiter selbst (eigener Text) → hier nicht automatisch.
+const PUSH_OTOMATIK = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme',
+  'degerlendirme_hatirlatma', 'satis']);
+const pushKanal = (tip) => (String(tip).startsWith('teklif') ? 'teklifler' : 'mesajlar');
+
 const kisalt = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
-async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakTip = null, kaynakId = null }) {
+async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakTip = null, kaynakId = null, push }) {
   try {
     if (!userId || !tip) return null;
     const kol = TERCIH[tip];
@@ -33,16 +40,29 @@ async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakT
         `UPDATE bildirimler SET baslik=$1, icerik=$2, link=$3, olusturma_tarihi=now()
           WHERE user_id=$4 AND tip='mesaj' AND kaynak_tip=$5 AND kaynak_id=$6 AND okundu=false RETURNING id`,
         [b, ic, link, userId, kaynakTip, kaynakId]);
-      if (rows[0]) return rows[0].id;
+      if (rows[0]) { pushAt(userId, tip, b, ic, link, push); return rows[0].id; }
     }
     const { rows } = await query(
       `INSERT INTO bildirimler(user_id, tip, baslik, icerik, link, kaynak_tip, kaynak_id)
        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [userId, tip, b, ic, link, kaynakTip, kaynakId]);
+    pushAt(userId, tip, b, ic, link, push);
     return rows[0].id;
   } catch (e) {
     console.warn('[bildirim] nicht gespeichert:', e.message);
     return null;
   }
+}
+
+/** Push nach gespeicherter Meldung (nur wenn der Nutzer die Meldungsart nicht abgeschaltet hat).
+ *  push: undefined = automatisch nach PUSH_OTOMATIK, false = nie, true/Objekt = immer (Objekt überschreibt Texte).
+ *  Wartet nicht – die Antwort an den Absender verzögert sich dadurch nicht. */
+function pushAt(userId, tip, baslik, icerik, link, push) {
+  try {
+    if (push === false || (push === undefined && !PUSH_OTOMATIK.has(tip))) return;
+    const o = push && typeof push === 'object' ? push : {};
+    require('./push').gonder(userId, { baslik: o.baslik || baslik, icerik: o.icerik ?? icerik, link: o.link || link, kanal: o.kanal || pushKanal(tip) })
+      .catch(() => {});
+  } catch (e) { console.warn('[bildirim] push:', e.message); }
 }
 
 /** Meldungen zu einer Quelle als gelesen markieren (z.B. Konversation geoeffnet). Wirft nie. */

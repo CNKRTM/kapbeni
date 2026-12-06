@@ -5,6 +5,12 @@ const ai = require('../services/ai.service');
 const bildirim = require('../lib/bildirim');
 const dl = require('../lib/dolandiricilik');
 
+// Paket B (P5/P4): „abgeschlossener Deal“ zwischen Verkäufer und Käufer der Konversation k zu İlan i:
+// angenommener Teklif, Satıldı mit diesem Käufer oder bestätigter Satış kaydı.
+const ANLASMA_SQL = `(EXISTS (SELECT 1 FROM teklifler t WHERE t.ilan_id=k.ilan_id AND t.alici_id=k.alici_id AND t.status='kabul')
+   OR i.alici_id=k.alici_id
+   OR EXISTS (SELECT 1 FROM satis_kayitlari s WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id AND s.durum='onaylandi'))`;
+
 // Konuşma başlat / getir
 router.post('/konusma', authMiddleware, async (req, res) => {
   try {
@@ -35,7 +41,15 @@ router.post('/konusma', authMiddleware, async (req, res) => {
 router.get('/konusmalar', authMiddleware, async (req, res) => {
   try {
     const { rows } = await query(
-      `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum,
+      `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum, i.ilan_numarasi,
+              i.elden_teslim, i.kargo_var,
+              -- Paket B: Deal, Bankdaten, „Bu ürünü aldım“, eigene Bewertung
+              ${ANLASMA_SQL} AS anlasma,
+              (k.satici_id=$1 AND EXISTS (SELECT 1 FROM banka_bilgileri b WHERE b.user_id=$1)) AS banka_var,
+              (SELECT row_to_json(x) FROM (SELECT s.durum, s.kaynak, s.teslim_sekli FROM satis_kayitlari s
+                 WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id LIMIT 1) x) AS satis,
+              EXISTS (SELECT 1 FROM degerlendirmeler d WHERE d.ilan_id=k.ilan_id AND d.degerlendiren=$1
+                 AND d.degerlendirilen=(CASE WHEN k.alici_id=$1 THEN k.satici_id ELSE k.alici_id END)) AS dg_yapildi,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ilan_foto,
               -- E2E 1: bei Kurumsal-Konten den Firmennamen zeigen (vorher stand der Yetkili-Vorname im Chat)
               -- Paket A (P3): zentrale Namensregel (Firma › Takma ad › voller Name nur mit Zustimmung › maskiert)
@@ -157,8 +171,105 @@ router.post('/konusma/:id/kargo', authMiddleware, async (req, res) => {
       baslik, icerik: `Takip numarası: ${no}. Gönderi takibini ${firma.ad} yapar; Kap Beni gönderi takibi yapmaz.`,
       link: `/#/mesajlar/${k[0].id}` });
     require('../lib/push').gonder(k[0].alici_id, { baslik, icerik: `Takip numarası: ${no}`, link: `/#/mesajlar/${k[0].id}` });
+    // Paket B (P4): Kargo-Zeit für die Bewertungs-Erinnerung (3 Tage nach der Kargo-Nummer)
+    await query(`UPDATE satis_kayitlari SET kargo_at=COALESCE(kargo_at, NOW()), teslim_sekli='kargo'
+      WHERE ilan_id=$1 AND alici_id=$2`, [k[0].ilan_id, k[0].alici_id]).catch((e) => console.warn('[mesajlar/kargo] satis:', e.message));
     res.json({ mesaj: rows[0] });
   } catch (e) { console.error('[mesajlar/kargo]', e.message); res.status(500).json({ hata: 'Kargo bilgisi gönderilemedi.' }); }
+});
+
+// ── Paket B (P5): Bankdaten-Karte (nur Verkäufer, nur nach abgeschlossenem Deal) ──
+// Inhalt kommt aus Hesabım › Banka bilgilerim (lib/banka.js); Hesap sahibi = Name aus der Kimlik bzw. Firma.
+// Die Karte trägt ihren eigenen roten Hinweis und löst die IBAN-Warnung nicht aus (kein Musterscan).
+const banka = require('../lib/banka');
+async function konusmaYukle(req, res) {
+  if (!/^\d+$/.test(String(req.params.id))) { res.status(404).json({ hata: 'Konuşma bulunamadı' }); return null; }
+  const { rows } = await query(`SELECT k.*, i.baslik, i.ilan_durum, i.user_id AS ilan_sahibi, ${ANLASMA_SQL} AS anlasma
+    FROM konusmalar k JOIN ilanlar i ON i.id=k.ilan_id WHERE k.id=$1`, [req.params.id]);
+  const k = rows[0];
+  if (!k || (k.alici_id !== req.user.id && k.satici_id !== req.user.id)) { res.status(403).json({ hata: 'Yetkisiz' }); return null; }
+  const karsi = k.alici_id === req.user.id ? k.satici_id : k.alici_id;
+  if (await dl.engelliMi({ query }, req.user.id, karsi)) { res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true }); return null; }
+  return k;
+}
+async function sistemMesaji(k, gonderenId, metin, ek) {
+  const { rows } = await query(`INSERT INTO mesajlar(konusma_id,gonderen_id,metin,tip,ek) VALUES($1,$2,$3,'sistem',$4) RETURNING *`,
+    [k.id, gonderenId, metin, ek ? JSON.stringify(ek) : null]);
+  return rows[0];
+}
+
+router.post('/konusma/:id/banka', authMiddleware, async (req, res) => {
+  try {
+    const k = await konusmaYukle(req, res); if (!k) return;
+    if (k.satici_id !== req.user.id) return res.status(403).json({ hata: 'Banka bilgilerini yalnızca satıcı gönderebilir.' });
+    if (!k.anlasma) return res.status(409).json({ hata: 'Banka bilgileri yalnızca anlaşma sağlandıktan sonra (kabul edilen teklif veya satıldı) gönderilebilir.', anlasma_yok: true });
+    const { rows: [u] } = await query('SELECT id, ad, soyad, hesap_tipi, firma_adi, tc_dogrulama_durumu FROM users WHERE id=$1', [req.user.id]);
+    if (!banka.uygunMu(u)) return res.status(403).json({ hata: 'Banka bilgileri yalnızca kimliği doğrulanmış satıcılar için kullanılabilir.', kimlik_gerekli: true });
+    const b = await banka.oku(req.user.id);
+    if (!b || !b.iban) return res.status(404).json({ hata: 'Önce Hesabım › Banka bilgilerim bölümünde IBAN bilgini kaydet.', banka_yok: true });
+    const lim = await dl.limit({ query }, req.user.id, 'mesaj');
+    if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
+    const ek = { iban: b.iban, hesap_sahibi: banka.hesapSahibi(u), aciklama: banka.aciklamaDoldur(b.aciklama, k.baslik), kurumsal: u.hesap_tipi === 'kurumsal' };
+    const { rows } = await query(`INSERT INTO mesajlar(konusma_id,gonderen_id,metin,tip,ek) VALUES($1,$2,$3,'banka',$4) RETURNING *`,
+      [k.id, req.user.id, 'Banka bilgileri paylaşıldı', JSON.stringify(ek)]);
+    require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'banka_paylas', hedefTip: 'mesaj', hedefId: rows[0].id, detay: { konusma_id: k.id } });
+    const { rows: bilgi } = await query('SELECT kb_gorunen_ad(u) AS ad FROM users u WHERE u.id=$1', [req.user.id]);
+    const baslik = `${(bilgi[0] && bilgi[0].ad) || 'Satıcı'} banka bilgilerini paylaştı`;
+    await bildirim.gonder({ userId: k.alici_id, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k.id, baslik,
+      icerik: `"${bildirim.kisalt(k.baslik, 60)}": Ödemeyi kendi bankandan yaparsın. Kap Beni bu ödemeye aracılık etmez.`, link: `/#/mesajlar/${k.id}` });
+    require('../lib/push').gonder(k.alici_id, { baslik, icerik: `„${bildirim.kisalt(k.baslik, 50)}“`, link: `/#/mesajlar/${k.id}` });
+    res.json({ mesaj: rows[0] });
+  } catch (e) { console.error('[mesajlar/banka]', e.message); res.status(500).json({ hata: 'Banka bilgileri gönderilemedi.' }); }
+});
+
+// ── Paket B (P4): Käufer meldet „Bu ürünü aldım“, Verkäufer bestätigt ──
+router.post('/konusma/:id/aldim', authMiddleware, async (req, res) => {
+  try {
+    const k = await konusmaYukle(req, res); if (!k) return;
+    if (k.alici_id !== req.user.id) return res.status(403).json({ hata: 'Bunu yalnızca alıcı bildirebilir.' });
+    const teslim = req.body && req.body.teslim_sekli === 'kargo' ? 'kargo' : 'elden';
+    const { rows: vor } = await query('SELECT durum FROM satis_kayitlari WHERE ilan_id=$1 AND alici_id=$2', [k.ilan_id, k.alici_id]);
+    if (vor[0] && vor[0].durum === 'onaylandi') return res.status(409).json({ hata: 'Bu satış zaten onaylandı.' });
+    const dg = require('../lib/degerlendirme');
+    await dg.satisKaydet({ ilanId: k.ilan_id, saticiId: k.satici_id, aliciId: k.alici_id, teslim, kaynak: 'aldim', durum: 'bekliyor', konusmaId: k.id });
+    const metin = teslim === 'kargo' ? 'Alıcı ürünü kargoyla aldığını bildirdi. Satıcının onayı bekleniyor.' : 'Alıcı ürünü elden aldığını bildirdi. Satıcının onayı bekleniyor.';
+    const m = await sistemMesaji(k, req.user.id, metin, { olay: 'aldim', teslim_sekli: teslim });
+    await bildirim.gonder({ userId: k.satici_id, tip: 'satis', kaynakTip: 'konusma', kaynakId: k.id,
+      baslik: 'Alıcı ürünü aldığını bildirdi', icerik: `"${bildirim.kisalt(k.baslik, 60)}": Onaylarsan iki taraf da birbirini değerlendirebilir.`,
+      link: `/#/mesajlar/${k.id}` });
+    res.json({ ok: true, mesaj: m });
+  } catch (e) { console.error('[mesajlar/aldim]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı.' }); }
+});
+
+router.post('/konusma/:id/aldim/onay', authMiddleware, async (req, res) => {
+  try {
+    const k = await konusmaYukle(req, res); if (!k) return;
+    if (k.satici_id !== req.user.id) return res.status(403).json({ hata: 'Bunu yalnızca satıcı onaylayabilir.' });
+    const { rows: vor } = await query(`SELECT * FROM satis_kayitlari WHERE ilan_id=$1 AND alici_id=$2 AND durum='bekliyor'`, [k.ilan_id, k.alici_id]);
+    if (!vor[0]) return res.status(404).json({ hata: 'Onay bekleyen bir bildirim yok.' });
+    const onay = !!(req.body && req.body.onay);
+    const dg = require('../lib/degerlendirme');
+    if (!onay) {
+      await query(`UPDATE satis_kayitlari SET durum='reddedildi' WHERE id=$1`, [vor[0].id]);
+      const m = await sistemMesaji(k, req.user.id, 'Satıcı bu satışı onaylamadı.', { olay: 'aldim_red' });
+      await bildirim.gonder({ userId: k.alici_id, tip: 'satis', kaynakTip: 'konusma', kaynakId: k.id,
+        baslik: 'Satıcı satışı onaylamadı', icerik: `"${bildirim.kisalt(k.baslik, 60)}"`, link: `/#/mesajlar/${k.id}` });
+      return res.json({ ok: true, mesaj: m });
+    }
+    const teslim = ['elden', 'kargo'].includes(req.body.teslim_sekli) ? req.body.teslim_sekli : vor[0].teslim_sekli;
+    await dg.satisKaydet({ ilanId: k.ilan_id, saticiId: k.satici_id, aliciId: k.alici_id, teslim, kaynak: 'aldim', durum: 'onaylandi', konusmaId: k.id });
+    // Falls der Verkäufer „Satıldı“ vergessen hat: İlan mit diesem Käufer als verkauft markieren
+    if (k.ilan_durum === 'aktif') {
+      const { rows: up } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$2
+        WHERE id=$1 AND ilan_durum='aktif' RETURNING uuid`, [k.ilan_id, k.alici_id]);
+      if (up[0]) { try { await require('../lib/meiliSync').deleteListing(String(up[0].uuid)); } catch (e) { console.warn('[aldim] meili:', e.message); } }
+      await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: k.ilan_id, detay: { alici_id: k.alici_id, kaynak: 'aldim' } });
+    }
+    const m = await sistemMesaji(k, req.user.id, 'Satıcı satışı onayladı. Artık birbirinizi değerlendirebilirsiniz.', { olay: 'aldim_onay', teslim_sekli: teslim });
+    await bildirim.gonder({ userId: k.alici_id, tip: 'satis', kaynakTip: 'konusma', kaynakId: k.id,
+      baslik: 'Satış onaylandı', icerik: `"${bildirim.kisalt(k.baslik, 60)}": Satıcıyı değerlendirebilirsin.`, link: `/#/mesajlar/${k.id}` });
+    res.json({ ok: true, mesaj: m });
+  } catch (e) { console.error('[mesajlar/aldim/onay]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı.' }); }
 });
 
 module.exports = router;
