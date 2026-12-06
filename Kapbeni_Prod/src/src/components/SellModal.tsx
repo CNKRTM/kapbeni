@@ -4,7 +4,11 @@
 //  Ersetzt die lange Maske. Gleiche Endpunkte und Felder wie vorher (POST/PUT
 //  /api/ilanlar ueber App.tsx), Felder je Kategorie dynamisch aus
 //  GET /api/ilanlar/ozellikler/:id. Gesetzte `vorgabe` = Bearbeiten-Modus.
-//  Einzige Pruefung vor dem Veroeffentlichen: hinterlegte T.C. kimlik no.
+//  Einzige Pruefung vor dem Veroeffentlichen: geprüfte Kimlik (Paket A, P15 – 06.12.2026): Schritt 5 zeigt
+//  den Kimlik-Status + Knopf. Ohne Prüfung speichert der Server das İlan als 'kimlik_bekliyor' (nicht
+//  öffentlich) und veröffentlicht es automatisch nach der Prüfung; nach 7 Tagen ohne Prüfung wird es
+//  gelöscht (Konto bleibt). App: Knopf startet den Kimlik-Ablauf und kehrt in den Schritt zurück.
+//  Web: Hinweis + Download-Link der App. Keine T.C.-Eingabe mehr.
 //  Sammelliste 3, Punkt 1 (06.12.2026): In der App zuerst die Wahl „Yapay zekâ desteğiyle“
 //  (Foto zuerst → Handy-KI belegt Kategorie, Başlık, Açıklama, Marka/Model vor → prüfen) oder
 //  „Kendim seçerim“ (5 Schritte wie bisher). Auf der Website gibt es keine Handy-KI: keine Frage,
@@ -26,7 +30,9 @@ import KatIcon, { KatEtiket } from './kb/KatIcon'
 import { bilderVerkleinern } from '../lib/bildVerkleinern'
 import { mutlakUrl } from '../lib/app'
 import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri } from '../lib/ilanAsistan'
-import { IST_APP } from '../lib/app'
+import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
+import { kimlikAppBaslat } from '../lib/kimlikAkis'
+import { kimlikTamamMi } from '../lib/tcDurum'
 import { t, tk } from '../lib/dil'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
@@ -152,13 +158,6 @@ const fmtZahl = (v: string) => { const d = String(v || '').replace(/\D/g, ''); r
 const nurZiffern = (v: string) => String(v || '').replace(/\D/g, '')
 const kleinTr = (s: string) => s.toLocaleLowerCase('tr-TR')
 
-/** T.C.-Nummer: nur Pruefziffern (die gleiche Regel prueft der Server). */
-function tcOk(v: string) {
-  if (!/^[1-9]\d{10}$/.test(v)) return false
-  const d = [...v].map(Number)
-  const o = d[0] + d[2] + d[4] + d[6] + d[8], e = d[1] + d[3] + d[5] + d[7]
-  return ((o * 7 - e) % 10 + 10) % 10 === d[9] && d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10]
-}
 
 /** Einheit hinter Zahlenfeldern je alan_adi. */
 function einheit(alan: string, satisBirimi: string): string {
@@ -285,9 +284,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [bad, setBad] = useState<Set<string>>(new Set())
   const [speichert, setSpeichert] = useState(false)
   const [kural, setKural] = useState(bearbeiten)
-  const [tc, setTc] = useState('')
-  const [dogumYili, setDogumYili] = useState('')
-  const [fertig, setFertig] = useState<{ uuid: string; aktif: boolean } | null>(null)
+  const [fertig, setFertig] = useState<{ uuid: string; aktif: boolean; silme?: string | null } | null>(null)
+  const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
+  const [kimlikHata, setKimlikHata] = useState<string | null>(null)
   const [vorbelegen, setVorbelegen] = useState<string | null>(null)   // Label der gewaehlten Ebene fuer die Vorbelegung
   const [loeschFrage, setLoeschFrage] = useState(false)
   const [loescht, setLoescht] = useState(false)
@@ -301,8 +300,21 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
 
-  const tcKayitli = !!((user as any)?.tc_kayitli || (user as any)?.tc_maske)
-  const tcMaske: string = (user as any)?.tc_maske || ''
+  // P15: nur eine geprüfte Kimlik zählt (Status vom Server, die T.C. selbst kommt nie an)
+  const kimlikOk = kimlikTamamMi(user)
+  /** App: nativen Kimlik-Ablauf starten, danach Nutzer neu laden und im Schritt bleiben. */
+  const kimlikBaslat = async () => {
+    setKimlikHata(null); setKimlikLaeuft(true)
+    try {
+      const r = await kimlikAppBaslat()
+      if (r?.durum === 'hatali') setKimlikHata(t('Kimlik doğrulanamadı. Lütfen tekrar dene.'))
+    } catch (e: any) {
+      if (!iptalMi(e)) setKimlikHata(e?.message || t('Kimlik doğrulaması başlatılamadı.'))
+    } finally {
+      await refreshUser().catch(() => {})
+      setKimlikLaeuft(false)
+    }
+  }
 
   // Vorwahl (Bearbeiten: Slug des Inserats; Neu: Kategorieseite oder ?k=) erst, wenn der Baum geladen ist.
   const vorwahl = vorgabe?.kategoriSlug || kategoriVorwahl
@@ -745,10 +757,6 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (teslimSichtbar && !eldenTeslim && !kargoVar) b.push('teslim')
     }
     if (n === 4 && !bearbeiten) {
-      if (!tcKayitli) {
-        if (!tcOk(tc)) b.push('tc')
-        if (!dogumYili) b.push('dogum')
-      }
       if (!kural) b.push('kural')
     }
     return b
@@ -803,11 +811,6 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         }))
         return
       }
-      // T.C. nachtragen, falls noch nicht im Konto (PUT /api/auth/tc, nur Hash + Maske)
-      if (!tcKayitli) {
-        await ve.put('/auth/tc', { tc_no: tc, dogum_yili: dogumYili })
-        await refreshUser().catch(() => {})
-      }
       const dateien = bilder.filter((b): b is Extract<Bild, { art: 'neu' }> => b.art === 'neu').map((b) => b.datei)
       const listing: Listing = {
         id: `listing_${Date.now()}`,
@@ -825,7 +828,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         condition: DURUM_ETIKET[condition] || '',
       }
       const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
-      if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif' })
+      if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
       nachOben()
     } catch (err: any) {
       const m = err?.message || t('İlan kaydedilemedi.')
@@ -1177,7 +1180,6 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     </div>
   )
 
-  const buYil = new Date().getFullYear()
   const sYayinla = () => (
     <>
       <div className="iv-box">
@@ -1185,32 +1187,36 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <div className="iv-tcb">
           <i className="ti ti-id" aria-hidden="true" />
           <div>
-            <b>{t('T.C. kimlik numarası')}</b>
-            <p>{(user as any)?.hesap_tipi === 'kurumsal'
-              ? t("Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır (kurumsal hesaplarda yetkili kişinin). Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.")
-              : t("Kap Beni'de tek kontrol satıcının T.C. kimlik numarasıdır. Numaran hesabında açık olarak saklanmaz, yalnızca maskeli gösterilir.")}</p>
+            <b>{t('Kimlik doğrulama')}</b>
+            <p>{t('Kap Beni’de tek kontrol satıcının kimliğidir. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.')}
+              {(user as any)?.hesap_tipi === 'kurumsal' ? ' ' + t('(kurumsal hesaplarda yetkili kişinin)') : ''}</p>
           </div>
         </div>
-        {tcKayitli ? (
-          <div className="iv-tcok"><i className="ti ti-circle-check" aria-hidden="true" />{t('T.C. kimlik no hesabında kayıtlı')}{tcMaske ? `: ${tcMaske}` : ''}{(user as any)?.tc_dogrulama_durumu === 'dogrulandi' ? ' · ' + t('doğrulandı') : ' · ' + t('doğrulama bekliyor')}</div>
+        {kimlikOk ? (
+          <div className="iv-tcok" data-testid="iv-kimlik-ok"><i className="ti ti-circle-check" aria-hidden="true" />{t('Kimliğin doğrulandı ✓')}</div>
         ) : bearbeiten ? null : (
-          <div className="iv-fg">
-            <div className={cls('tc')} data-f="tc">
-              <label htmlFor="iv_tc">{lab(t('T.C. kimlik no'), true)}</label>
-              <div className="iv-inp"><input id="iv_tc" inputMode="numeric" maxLength={11} autoComplete="off" placeholder={t('11 haneli numara')}
-                value={tc} onChange={(e) => { setTc(nurZiffern(e.target.value).slice(0, 11)); badWeg('tc') }} /></div>
-              {tc.length === 11 && !tcOk(tc) && <div className="iv-err">{t('Numara geçerli değil.')}</div>}
+          <div className="iv-kimlik-bekliyor" data-testid="iv-kimlik-bekliyor"
+            style={{ border: '1px solid #f59e0b', background: '#fffbeb', borderRadius: 12, padding: '12px 14px', margin: '10px 0' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 800, color: '#b45309' }}>
+              <i className="ti ti-clock" aria-hidden="true" />{t('Kimlik doğrulama bekliyor')}
             </div>
-            <div className={cls('dogum')} data-f="dogum">
-              <label htmlFor="iv_dy">{lab(t('Doğum yılı'), true)}</label>
-              <div className="iv-inp">
-                <select id="iv_dy" value={dogumYili} onChange={(e) => { setDogumYili(e.target.value); badWeg('dogum') }}>
-                  <option value="">{t('Seçin')}</option>
-                  {Array.from({ length: buYil - 18 - 1920 + 1 }, (_, i) => String(buYil - 18 - i)).map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="iv-f"><div className="iv-hint">{t('Bir kez kaydedilir; sonraki ilanlarda bu adım atlanır.')}</div></div>
+            <p style={{ margin: '6px 0 10px', fontSize: 13, lineHeight: 1.5 }}>
+              {t('İlanın kaydedilir ve kimliğin doğrulanınca otomatik olarak yayına girer. 7 gün içinde doğrulanmazsa bekleyen ilan silinir; hesabın kalır.')}
+            </p>
+            {IST_APP ? (
+              <button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
+                <i className="ti ti-id" aria-hidden="true" /> {kimlikLaeuft ? t('Kimlik doğrulanıyor…') : t('Kimliğimi şimdi doğrula')}
+              </button>
+            ) : (
+              <>
+                <p style={{ margin: '0 0 8px', fontSize: 13 }}>{t('Kimlik doğrulama Kap Beni uygulamasında yapılır.')}</p>
+                <a className="kb-btn kb-btn-red" href={APP_INDIR_URL} target="_blank" rel="noopener">
+                  <i className="ti ti-download" aria-hidden="true" /> {t('Uygulamayı indir')}
+                </a>
+                <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--mute)' }}>{t('Uygulama yüklüyse: Hesabım › Kimlik bölümünde kod oluşturup uygulamada girebilirsin.')}</p>
+              </>
+            )}
+            {kimlikHata && <div className="iv-err" role="alert">{kimlikHata}</div>}
           </div>
         )}
         {!bearbeiten && (
@@ -1242,10 +1248,19 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const sFertig = () => (
     <div className="iv-box iv-done">
       <div className="ok"><i className="ti ti-check" aria-hidden="true" /></div>
-      <h2>{fertig?.aktif ? t('İlanın yayında!') : t('İlanın kaydedildi')}</h2>
+      <h2>{fertig?.aktif ? t('İlanın yayında!') : t('İlanın kaydedildi – kimliğin doğrulanınca yayına girer')}</h2>
       <p>{fertig?.aktif
         ? `${pazarlikAktiv ? t('İlgilenenler sana mesaj yazabilir veya teklif verebilir.') : t('İlgilenenler sana Mesajlar üzerinden yazabilir.')} ${t('İlanını “Hesabım › İlanlarım” bölümünden düzenleyebilirsin.')}`
-        : t('İlanın kısa süre içinde yayına girecek. Durumunu “Hesabım › İlanlarım” bölümünden görebilirsin.')}</p>
+        : t('Kimliğini Kap Beni uygulamasında doğrula. 7 gün içinde doğrulanmazsa bu ilan silinir; hesabın kalır.')}</p>
+      {!fertig?.aktif && !kimlikOk && (
+        IST_APP
+          ? <div className="row" style={{ marginBottom: 12 }}><button type="button" className="kb-btn kb-btn-red" onClick={kimlikBaslat} disabled={kimlikLaeuft}>
+              <i className="ti ti-id" aria-hidden="true" /> {kimlikLaeuft ? t('Kimlik doğrulanıyor…') : t('Kimliğimi şimdi doğrula')}</button></div>
+          : <div className="row" style={{ marginBottom: 12 }}><a className="kb-btn kb-btn-red" href={APP_INDIR_URL} target="_blank" rel="noopener">
+              <i className="ti ti-download" aria-hidden="true" /> {t('Uygulamayı indir')}</a></div>
+      )}
+      {!fertig?.aktif && kimlikOk && <p className="iv-note">{t('Kimliğin doğrulandı ✓')} {t('İlanın yayına alınıyor.')}</p>}
+      {kimlikHata && <div className="iv-err" role="alert">{kimlikHata}</div>}
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       <div className="row">
         {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
@@ -1260,13 +1275,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (schritt === -1) return (
       <div className="iv-box" style={{ margin: 0 }}>
         <h2 style={{ fontSize: 16 }}>{t('Nasıl çalışır?')}</h2>
-        <p className="iv-note">{t('Yapay zekâ desteğiyle: 1. Fotoğraf · 2. Öneriyi kontrol et · 3. Fiyatı belirle · 4. T.C. kimlik no ile yayınla.')}</p>
+        <p className="iv-note">{t('Yapay zekâ desteğiyle: 1. Fotoğraf · 2. Öneriyi kontrol et · 3. Fiyatı belirle · 4. Kimliğini doğrula ve yayınla.')}</p>
       </div>
     )
     if (schritt === 0) return (
       <div className="iv-box" style={{ margin: 0 }}>
         <h2 style={{ fontSize: 16 }}>{t('Nasıl çalışır?')}</h2>
-        <p className="iv-note">{t('1. Kategoriyi seç · 2. Bilgileri doldur · 3. Fotoğraf ekle · 4. Fiyatı belirle · 5. T.C. kimlik no ile yayınla.')}</p>
+        <p className="iv-note">{t('1. Kategoriyi seç · 2. Bilgileri doldur · 3. Fotoğraf ekle · 4. Fiyatı belirle · 5. Kimliğini doğrula ve yayınla.')}</p>
       </div>
     )
     if (schritt === 4) return null

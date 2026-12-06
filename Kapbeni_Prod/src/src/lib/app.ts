@@ -22,6 +22,9 @@ export const APP_SURUM: string = __APP_SURUM__
 /** Basis für API und Medien: im App-Bau absolut, im Web relativ (leer). */
 export const API_KOK: string = APP_BAU ? 'https://kapbeni.com' : ''
 export const API_BASE: string = `${API_KOK}/api`
+/** Download der Android-App (Paket A, P15): Kimlik-Prüfung gibt es nur in der App. Bis zum Store-Eintrag
+ *  die Test-APK auf kapbeni.com/indir (Symlink auf die aktuelle Version, /opt/kapbeni-indir). */
+export const APP_INDIR_URL: string = 'https://kapbeni.com/indir/KapBeni-test.apk'
 /** Wert des Headers X-Kapbeni-Istemci (Server: Turnstile-Ausnahme mit engeren Limits). */
 export const ISTEMCI: string = `${(IST_APP && window.Capacitor?.getPlatform?.()) || 'android'}/${APP_SURUM}`
 

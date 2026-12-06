@@ -410,10 +410,10 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
                 <p className="kb-f-hint text-right">{hakkinda.length}/200</p>
               </div>
 
-              {/* T.C. kimlik no: einzige Prüfung, wird im Panel gepflegt (kein Link nötig) */}
+              {/* Kimlik: einzige Prüfung, per Chip in der App (Paket A P14), Anzeige im Panel „Kimlik“ */}
               <div className="kb-det-not">
                 <i className="ti ti-id" />
-                <p>{t('T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.')}</p>
+                <p>{t('Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.')}</p>
               </div>
 
               {saveErr && <div className="kb-au-hata" role="alert">{saveErr}</div>}

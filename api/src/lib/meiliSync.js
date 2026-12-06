@@ -19,7 +19,7 @@ const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
          i.pazarlik, i.has_video, i.vitamin_tier, i.boost_type, i.one_cikarildi, i.test_verisi,
          ${oeffentlichSql('i')} AS sichtbar,
-         u.ad AS u_ad, u.soyad AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
+         kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
          k2.ad AS k2_ad, k2.slug AS k2_slug, k3.ad AS k3_ad, k3.slug AS k3_slug,
          (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,

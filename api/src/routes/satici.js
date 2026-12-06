@@ -20,13 +20,14 @@ router.get('/:id/profil', async (req, res) => {
     const dgLib = require('../lib/degerlendirme')
     const sonDeg = await pool.query(
       `SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at,
-              uy.ad, uy.soyad, uy.takma_ad, uy.takma_ad_aktif, uy.hesap_tipi, uy.firma_adi
+              uy.ad, uy.soyad, uy.takma_ad, uy.takma_ad_aktif, uy.hesap_tipi, uy.firma_adi, uy.ad_goster, uy.silindi_at
        FROM degerlendirmeler d JOIN users uy ON uy.id = d.degerlendiren
        WHERE d.degerlendirilen = $1 AND d.durum='yayinda' ORDER BY d.created_at DESC LIMIT 20`, [u.id]
     ).catch(() => ({ rows: [] }))
     const puanOzet = dgLib.ozet(u)
 
-    const ad = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || (u.email ? u.email.split('@')[0] : 'Kullanıcı')
+    // Paket A (P3): zentrale Namensregel (Firma › Takma ad › voller Name nur mit Zustimmung › maskiert)
+    const ad = require('../lib/gorunenAd').gorunenAd(u)
 
     res.json({
       id: u.uuid || u.id,
@@ -42,7 +43,7 @@ router.get('/:id/profil', async (req, res) => {
       kyc_onaylandi: u.kyc_durumu === 'onaylandi',
       // D1: dieselbe Regel wie satici_tc_dogrulandi in ilanlar.js — nur Status 'dogrulandi'.
       tc_dogrulandi: u.tc_dogrulama_durumu === 'dogrulandi',
-      tc_durumu: ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) ? u.tc_dogrulama_durumu : 'yok',
+      tc_durumu: u.tc_dogrulama_durumu === 'dogrulandi' ? 'dogrulandi' : 'yok',   // Paket A (P14)
       gsm_onaylandi: !!u.phone_verified,
       // G2: Abzeichen „Kayıtlı satıcı“ (vollständige Pflichtangaben) + öffentliche Künye (nur Kurumsal)
       kayitli_satici: u.hesap_tipi === 'kurumsal' && !!u.kayitli_satici,

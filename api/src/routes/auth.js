@@ -11,20 +11,12 @@ const crypto = require('crypto');
 // (Schalter TC_DOGRULAMA_MODU). Gespeichert wird NIE der Klartext (tc_hmac + tc_maske), die T.C.
 // wird weder geloggt noch in audit_log/olay geschrieben.
 const tcModul = require('../services/tcDogrulama');
-/** Liefert { spalten, dogum_yili } oder { hata, alan, status }. Im Modus 'kapali' darf sie fehlen. */
-async function tcVerisi(b, { haricId = null, kurumsal = false } = {}) {
-  const roh = String(b?.tc_no || '').replace(/\D/g, '');
+// Paket A (Sammelliste 4, P14 – 06.12.2026): Die Kayıt fragt KEINE T.C. mehr ab. Die T.C. kommt nur noch
+// aus dem Chip der Kimlik (App-Ablauf routes/kimlikApp.js). Die manuelle Eingabe (tcVerisi) ist entfernt.
+/** Doğum yılı freiwillig (alte App-Bundles schicken es noch): gültig → Zahl, sonst null. */
+function yilFrei(b) {
   const yil = parseInt(String(b?.dogum_yili || ''), 10);
-  const buYil = new Date().getFullYear();
-  const yilOk = yil >= 1900 && yil <= buYil - 18;
-  if (!roh && !tcModul.zorunlu()) return { spalten: {}, dogum_yili: yilOk ? yil : null };
-  const sonuc = await tcModul.dogrula(roh);
-  if (!sonuc.ok) return { hata: sonuc.hata, alan: sonuc.alan, status: sonuc.status };
-  if (!yilOk) return { hata: 'Doğum yılını seçin (18 yaş ve üzeri).', alan: 'dogum_yili', status: 400 };
-  // Eine T.C. = ein Bireysel-Konto (Kurumsal-Konten des Yetkili zählen nicht mit)
-  if (!kurumsal && await tcModul.dubletteVar(query, sonuc, { haricId }))
-    return { hata: haricId ? 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı.' : 'Bu T.C. kimlik numarasıyla kayıtlı bir hesap var.', alan: 'tc_no', status: 409 };
-  return { spalten: tcModul.spalten(sonuc), dogum_yili: yil };
+  return yil >= 1900 && yil <= new Date().getFullYear() - 18 ? yil : null;
 }
 const hesapSilme = require('../lib/hesapSilme');
 const entegrasyon = require('../lib/entegrasyon');
@@ -112,9 +104,8 @@ router.post('/kayit', async (req, res) => {
     if (!await turnstileKontrol(req, res)) return;
     if (!String(req.body?.ad || '').trim() || !String(req.body?.soyad || '').trim())
       return res.status(400).json({ hata: 'Ad ve soyad zorunludur.', alan: 'ad' });
-    const tc = await tcVerisi(req.body);
-    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
-    await kayitOlustur(req, res, { ...tc.spalten, dogum_yili: tc.dogum_yili });
+    // P14: keine T.C. bei der Kayıt; mitgeschickte tc_no (alte Bundles) wird ignoriert.
+    await kayitOlustur(req, res, { dogum_yili: yilFrei(req.body) });
   }
   catch(e) { console.error('[auth/kayit]', e.message); res.status(500).json({ hata: 'Kayıt olunamadı. Lütfen tekrar deneyin.' }); }
 });
@@ -137,14 +128,13 @@ router.post('/kurumsal-kayit', async (req, res) => {
     if (r.hata) return res.status(400).json({ hata: r.hata, alan: r.alan });
     const eksik = KAYIT_PFLICHT.find((k) => !r.werte[k]);
     if (eksik) return res.status(400).json({ hata: `${kurumsalLib.ETIKET[eksik]} zorunludur.`, alan: eksik });
-    // Auch bei Kurumsal ist die einzige Pruefung die T.C. des Yetkili.
-    const tc = await tcVerisi(b, { kurumsal: true });
-    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
+    // Auch bei Kurumsal ist die einzige Pruefung die Kimlik des Yetkili – seit P14 per Chip in der App,
+    // nicht mehr als Eingabe bei der Kayıt.
     // Name des Ansprechpartners als ad/soyad uebernehmen, damit Listen nicht leer sind.
     const teile = r.werte.yetkili_kisi.split(/\s+/).filter(Boolean);
     req.body.ad = req.body.ad || teile.slice(0, -1).join(' ') || teile[0] || null;
     req.body.soyad = req.body.soyad || (teile.length > 1 ? teile[teile.length - 1] : null);
-    const ekstra = { hesap_tipi: 'kurumsal', ...r.werte, ...tc.spalten, dogum_yili: tc.dogum_yili };
+    const ekstra = { hesap_tipi: 'kurumsal', ...r.werte, dogum_yili: yilFrei(b) };
     const kayitli = kurumsalLib.kayitliMi(ekstra);
     ekstra.kayitli_satici = kayitli;
     if (kayitli) ekstra.kayitli_satici_at = new Date();
@@ -201,44 +191,27 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   );
   const u = rows[0];
   delete u.password_hash;
-  // Geheimnisse/Hashes nicht an den Browser (T.C. nur als tc_maske)
+  // Geheimnisse/Hashes nicht an den Browser. P14: die T.C. geht nirgends raus, auch nicht maskiert.
   // D1: Status aus dem T.C.-Modul; kayıtlı = bekliyor oder dogrulandi. Nie Hash/HMAC/Referenz.
   u.tc_dogrulama_durumu = tcModul.durumu(u);
   u.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu);
   u.tc_dogrulandi = u.tc_dogrulama_durumu === 'dogrulandi';
   u.tc_zorunlu = tcModul.zorunlu();
-  for (const k of ['tc_no_hash', 'tc_hmac', 'tc_dogrulama_referans', 'telefon_otp', 'email_dogrulama_token', 'reset_token', 'reset_token_exp']) delete u[k];
+  for (const k of ['tc_no_hash', 'tc_hmac', 'tc_maske', 'tc_dogrulama_referans', 'telefon_otp', 'email_dogrulama_token', 'reset_token', 'reset_token_exp']) delete u[k];
   res.json(u);
 });
 
-// T.C. kimlik no nachtragen (İlan-ver-Maske, Schritt 5) fuer Konten, die vor Stufe 2 ohne T.C.
-// angelegt wurden. Gleiche Regeln wie bei der Kayıt (tcVerisi), nur Hash + Maske, nie Klartext.
-// Eine bereits hinterlegte T.C. wird nicht ueberschrieben.
-router.put('/tc', require('../middleware/auth').authMiddleware, async (req, res) => {
-  try {
-    const { rows } = await query('SELECT tc_no_hash, tc_hmac, tc_dogrulama_durumu, hesap_tipi FROM users WHERE id=$1', [req.user.id]);
-    if (!rows[0]) return res.status(404).json({ hata: 'Kullanıcı bulunamadı' });
-    // Eine hinterlegte T.C. wird nicht überschrieben (nur 'hatali' darf neu eingegeben werden).
-    if (['bekliyor', 'dogrulandi'].includes(tcModul.durumu(rows[0]))) return res.status(409).json({ hata: 'T.C. kimlik numaranız zaten kayıtlı.' });
-    if (!String(req.body?.tc_no || '').replace(/\D/g, '')) return res.status(400).json({ hata: 'Geçerli bir T.C. kimlik numarası girin.', alan: 'tc_no' });
-    const tc = await tcVerisi(req.body, { haricId: req.user.id, kurumsal: (rows[0].hesap_tipi || 'bireysel') === 'kurumsal' });
-    if (tc.hata) return res.status(tc.status || 400).json({ hata: tc.hata, alan: tc.alan });
-    const sp = tc.spalten, keys = Object.keys(sp);
-    await query(`UPDATE users SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(', ')}, dogum_yili=COALESCE(dogum_yili,$${keys.length + 2})
-      WHERE id=$1 AND tc_dogrulama_durumu NOT IN ('bekliyor','dogrulandi')`, [req.user.id, ...keys.map((k) => sp[k]), tc.dogum_yili]);
-    await auditLog('hesap.tc_eklendi', 'api', { userId: req.user.id, detay: { yontem: sp.tc_dogrulama_yontemi } });
-    res.json({ ok: true, tc_maske: sp.tc_maske, tc_dogrulama_durumu: sp.tc_dogrulama_durumu });
-  } catch (e) {
-    console.error('[auth/tc]', e.message);
-    res.status(500).json({ hata: 'T.C. kimlik numarası kaydedilemedi.' });
-  }
+// T.C. kimlik no von Hand nachtragen: seit Paket A (P14, 06.12.2026) abgeschaltet. Die T.C. kommt nur noch
+// aus dem Chip (App „Kimliğimi doğrula“). Alte App-Bundles bekommen eine klare Meldung.
+router.put('/tc', require('../middleware/auth').authMiddleware, (req, res) => {
+  res.status(410).json({ hata: 'T.C. kimlik numarası artık elle girilmiyor. Kimliğini Kap Beni uygulamasında doğrula.', kod: 'kimlik_app' });
 });
 
 // ── Google ile giriş (Gerüst v1.21, fertig v1.59) ────────────────────────
 // Freigegeben nur, wenn Admin → Entegrasyonlar → „Google ile Giriş (Müşteri)“ live
 // und vollständig ist (Client-ID/Secret/Redirect trägt Burak ein). Bis dahin 404.
 // Google ersetzt nur Anmeldung/Registrierung: die T.C. kimlik no wird wie bisher erst
-// beim İlan vermek verlangt (/auth/tc, Prüfung in routes/ilanlar.js). Telefon bleibt leer
+// beim İlan vermek per Kimlik-Prüfung in der App verlangt (P14). Telefon bleibt leer
 // (users.phone ist nullable, freiwillig wie bei der normalen Kayıt).
 // Login-CSRF: Der state ist ein signiertes JWT mit Nonce; dieselbe Nonce liegt in einem
 // kurzlebigen HttpOnly-Cookie (nur Pfad /api/auth/google, KEIN Auth-Cookie — die API

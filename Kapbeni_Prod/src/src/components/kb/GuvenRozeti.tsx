@@ -3,7 +3,7 @@
 //  Ehrliche Stufen – „doğrulandı“ nur bei echter Prüfung (tc_dogrulama_durumu='dogrulandi'):
 //   1. Kayıtlı satıcı   – Kurumsal mit vollständigen Pflichtangaben (Format geprüft, keine Behördenabfrage)
 //   2. Kimliği Doğrulanmış Satıcı – Chip + Lebendprüfung + Gesicht in der App bestanden, T.C. passt (Sammelliste 2)
-//   3. T.C. kimlik girildi    – nur Prüfziffer, neutral grau statt grün
+//   (3. „T.C. kimlik girildi“ seit Paket A entfallen)
 //  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
 //  Dazu „Yeni üye“ in den ersten 30 Tagen.
 //  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
@@ -51,22 +51,23 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
     return () => document.removeEventListener('pointerdown', zu)
   }, [auf])
 
-  const stufe = kayitliSatici ? 'kayitli' : tcDurumu === 'dogrulandi' ? 'tc' : tcDurumu === 'bekliyor' ? 'girildi' : null
+  // Paket A (P14, 06.12.2026): Stufe „T.C. kimlik girildi“ entfällt – die T.C. wird nicht mehr eingegeben,
+  // nur die Chip-Prüfung in der App zählt.
+  const stufe: 'kayitli' | 'tc' | null = kayitliSatici ? 'kayitli' : tcDurumu === 'dogrulandi' ? 'tc' : null
   const tarih = uyelikTarihi(kayitTarihi)
   const yeni = yeniUyeMi(kayitTarihi)
   if (!stufe && !yeni) return null
-  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : stufe === 'tc' ? 'Kimliği Doğrulanmış Satıcı' : 'T.C. kimlik girildi'
+  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : 'Kimliği Doğrulanmış Satıcı'
   const erklaerung = stufe === 'kayitli'
     ? 'Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.'
-    : stufe === 'tc' ? 'Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.'
-    : 'T.C. kimlik numarasını girdi; kontrol haneleri geçerli. Resmî kayıtla eşleştirme henüz yapılmadı.'
+    : 'Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.'
   return (
     <>
       {stufe && (
-        <button ref={ref} type="button" className={`kb-rozet${stufe === 'girildi' ? ' neutral' : ''}${auf ? ' auf' : ''}`}
+        <button ref={ref} type="button" className={`kb-rozet${auf ? ' auf' : ''}`}
           aria-expanded={auf} onPointerEnter={ausrichten} onFocus={ausrichten}
           onClick={(e) => { e.stopPropagation(); ausrichten(); setAuf(!auf) }}>
-          <i className={`ti ${stufe === 'girildi' ? 'ti-id' : 'ti-circle-check-filled'}`} aria-hidden="true" />{t(text)}
+          <i className="ti ti-circle-check-filled" aria-hidden="true" />{t(text)}
           <span className="tip" role="tooltip" style={{ left: tipX }}>
             {tarih ? t('Üyelik tarihi: {tarih}', { tarih }) : t('Üyelik tarihi bilinmiyor')}
             <small>{t(erklaerung)}</small>

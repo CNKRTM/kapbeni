@@ -14,7 +14,7 @@ const ETIKET = {
   vkn: 'Vergi kimlik no (VKN/TCKN)', mersis_no: 'MERSİS no', ticaret_sicil_no: 'Ticaret / esnaf sicil no',
   oda_adi: 'Kayıtlı olduğu oda', ticari_adres: 'Açık adres', isletme_telefon: 'İşletme telefonu',
   isletme_eposta: 'İşletme e-postası', kep_adresi: 'KEP adresi', yetkili_kisi: 'Yetkili kişi', sektor: 'Sektör',
-  hesap_tipi: 'Hesap türü', tc: 'Yetkili T.C. kimlik no',
+  hesap_tipi: 'Hesap türü', tc: 'Yetkili kişinin kimlik doğrulaması',
 };
 const ALANLAR = ['isletme_turu', 'firma_adi', 'vergi_dairesi', 'vkn', 'mersis_no', 'ticaret_sicil_no', 'oda_adi',
   'ticari_adres', 'isletme_telefon', 'isletme_eposta', 'kep_adresi', 'yetkili_kisi', 'sektor'];
@@ -165,10 +165,11 @@ async function kaydet(db, userId, werte, { degistiren = 'kullanici', ip = null, 
   return { kayitli_satici: await durumGuncelle(db, userId), degisen };
 }
 
-/** Steuernummer öffentlich: VKN offen (gewerblich), TCKN eines Şahıs/Esnaf maskiert. */
+/** Steuernummer öffentlich: VKN (10 Stellen) offen. P14 (Paket A): eine TCKN (Şahıs/Esnaf, 11 Stellen)
+ *  wird nirgends angezeigt, auch nicht maskiert → null (Zeile entfällt in der Künye). */
 function vergiNoGoster(v) {
   if (!v) return null;
-  return v.length === 11 && tcknGecerli(v) ? '*********' + v.slice(-2) : v;
+  return String(v).replace(/\D/g, '').length === 11 ? null : v;
 }
 
 /** Öffentliche Künye „Satıcı bilgileri“ (nur Kurumsal). Yetkili nur mit Namen, nie T.C. */
@@ -181,7 +182,7 @@ function kunye(u) {
       satir(u.isletme_turu === 'sirket' ? 'Ticaret unvanı' : 'Ad soyad / unvan', u.firma_adi),
       satir('İşletme türü', TUR_ETIKET[u.isletme_turu]),
       satir('Vergi dairesi', u.vergi_dairesi),
-      satir(u.vkn && u.vkn.length === 11 ? 'T.C. / vergi no' : 'Vergi kimlik no', vergiNoGoster(u.vkn)),
+      satir('Vergi kimlik no', vergiNoGoster(u.vkn)),
       satir('MERSİS no', u.mersis_no),
       satir(u.isletme_turu === 'esnaf' ? 'Esnaf sicil no' : 'Ticaret sicil no', u.ticaret_sicil_no),
       satir('Kayıtlı olduğu oda', u.oda_adi),

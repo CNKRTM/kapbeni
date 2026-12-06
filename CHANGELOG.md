@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.77.0 — 2026-12-06
+
+Paket A: Namensanzeige maskiert (kb_gorunen_ad, ad_goster), T.C. nirgends angezeigt und ohne Eingabe bei Kayıt, İlanlar warten auf Kimlik (kimlik_bekliyor, Erinnerung 1/3 Tage, Löschung nach 7 Tagen, Admin Kimliğini doğrulamamış satıcılar, Test-Schalter)
+
 ## 1.76.1 — 2026-12-06
 
 Startseite Handy: 3 Trend-Karten je Reihe, engere Abschnitte

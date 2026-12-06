@@ -25,7 +25,8 @@ router.post('/avatar', authMiddleware, upload.single('avatar'), async (req,res)=
 });
 router.get('/me', authMiddleware, async (req,res)=>{
   const {rows}=await query('SELECT * FROM users WHERE id=$1',[req.user.id]);
-  if(rows[0]) delete rows[0].password_hash;
+  // P14 (Paket A): keine Hashes und keine T.C. (auch nicht maskiert) an den Browser
+  if(rows[0]) for (const k of ['password_hash','tc_no_hash','tc_hmac','tc_maske','tc_dogrulama_referans','token_version','telefon_otp','email_dogrulama_token','reset_token','reset_token_exp']) delete rows[0][k];
   res.json(rows[0]||{});
 });
 // Telefon einheitlich als E.164 (+905XXXXXXXXX) — gemeinsame Regel aus lib/dogrula.js

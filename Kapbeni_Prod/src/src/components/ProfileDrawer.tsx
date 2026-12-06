@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Profil-Menü (Schublade rechts) – UI A Stufe 4, Entwurf A „Pazar“.
 //  Entfernt: Aldıklarım & Sattıklarım, Satıcı Doğrulama (Selfie-KYC/GSM-Pflicht),
-//  „Onaylı Satıcı“. Neu: „Kimlik (T.C.)“ (nur Anzeige, ob hinterlegt).
+//  „Onaylı Satıcı“. Neu: „Kimlik“ (nur Anzeige, ob geprüft).
 //  Die Einträge melden einen Aktionsnamen an Navbar → App.handleProfileClick.
 // ════════════════════════════════════════════════════════════════════════════
 import { useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import DilSecici from './kb/DilSecici'
 import { t } from '../lib/dil'
+import { kimlikTamamMi } from '../lib/tcDurum'
 import { useAuth } from '../context/AuthContext'
 import { profileApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -42,7 +43,8 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
 
   if (!user) return null
   const u = user as any
-  const tcKayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) || !!(u.tc_kayitli || u.tc_maske)
+  // Paket A (P14): nur die geprüfte Kimlik zählt
+  const tcKayitli = kimlikTamamMi(u)
   const istAdmin = u.rol === 'admin' || u.is_admin
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -86,7 +88,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
         {!tcKayitli && (
           <button className="kb-drw-it" style={{ background: 'var(--redsoft)' }} onClick={() => git('kimlik')}>
             <span className="kb-ki"><i className="ti ti-id" /></span>
-            <span style={{ minWidth: 0 }}>{t('Kimlik bilgini ekle')}<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>{t('İlan vermek için gerekli')}</small></span>
+            <span style={{ minWidth: 0 }}>{t('Kimliğini doğrula')}<small style={{ display: 'block', fontSize: 12, color: 'var(--ink2)', fontWeight: 500 }}>{t('İlan vermek için gerekli')}</small></span>
             <i className="ti ti-chevron-right ch" />
           </button>
         )}
@@ -97,7 +99,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
               <span className="kb-ki"><i className={`ti ${m.icon}`} /></span>
               <span>{t(m.label)}</span>
               {m.tab === 'kimlik' && tcKayitli
-                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> {u.tc_dogrulama_durumu === 'dogrulandi' ? t('Doğrulandı') : t('Girildi')}</span>
+                ? <span className="kb-hs-tag ok" style={{ marginLeft: 'auto' }}><i className="ti ti-check" /> {t('Doğrulandı')}</span>
                 : <i className="ti ti-chevron-right ch" />}
             </button>
           ))}

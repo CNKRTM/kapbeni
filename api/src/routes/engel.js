@@ -12,7 +12,7 @@ const kisaAd = (u) => require('../lib/degerlendirme').kisaAd(u);
 
 router.get('/', authMiddleware, async (req, res) => {
   try {
-    const { rows } = await query(`SELECT u.uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, e.created_at
+    const { rows } = await query(`SELECT u.uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, u.ad_goster, u.silindi_at, e.created_at
       FROM kullanici_engeller e JOIN users u ON u.id=e.engellenen WHERE e.engelleyen=$1 ORDER BY e.created_at DESC`, [req.user.id]);
     res.json({ engellenenler: rows.map((r) => ({ id: r.uuid, ad: kisaAd(r), created_at: r.created_at })) });
   } catch (e) { console.error('[engel] GET', e.message); res.status(500).json({ hata: 'Liste yüklenemedi.' }); }

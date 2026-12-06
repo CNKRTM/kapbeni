@@ -33,9 +33,9 @@ const LISTE_SQL = `
   SELECT d.id, d.puan, d.yorum, d.rol, d.created_at, d.cevap, d.cevap_at, d.durum,
          i.uuid AS ilan_uuid, i.baslik AS ilan_baslik,
          v.uuid AS veren_uuid, v.ad AS v_ad, v.soyad AS v_soyad, v.takma_ad AS v_takma, v.takma_ad_aktif AS v_takma_aktif,
-         v.hesap_tipi AS v_tip, v.firma_adi AS v_firma,
+         v.hesap_tipi AS v_tip, v.firma_adi AS v_firma, v.ad_goster AS v_goster, v.silindi_at AS v_sil,
          a.uuid AS alan_uuid, a.ad AS a_ad, a.soyad AS a_soyad, a.takma_ad AS a_takma, a.takma_ad_aktif AS a_takma_aktif,
-         a.hesap_tipi AS a_tip, a.firma_adi AS a_firma
+         a.hesap_tipi AS a_tip, a.firma_adi AS a_firma, a.ad_goster AS a_goster, a.silindi_at AS a_sil
     FROM degerlendirmeler d
     LEFT JOIN ilanlar i ON i.id=d.ilan_id
     JOIN users v ON v.id=d.degerlendiren
@@ -44,9 +44,9 @@ const zeile = (r) => ({
   id: r.id, puan: r.puan, yorum: r.yorum, rol: r.rol, created_at: r.created_at, durum: r.durum,
   cevap: r.cevap, cevap_at: r.cevap_at, ilan_uuid: r.ilan_uuid, ilan_baslik: r.ilan_baslik,
   degerlendiren_id: r.veren_uuid,
-  degerlendiren_ad: dg.kisaAd({ ad: r.v_ad, soyad: r.v_soyad, takma_ad: r.v_takma, takma_ad_aktif: r.v_takma_aktif, hesap_tipi: r.v_tip, firma_adi: r.v_firma }),
+  degerlendiren_ad: dg.kisaAd({ ad: r.v_ad, soyad: r.v_soyad, takma_ad: r.v_takma, takma_ad_aktif: r.v_takma_aktif, hesap_tipi: r.v_tip, firma_adi: r.v_firma, ad_goster: r.v_goster, silindi_at: r.v_sil }),
   degerlendirilen_id: r.alan_uuid,
-  degerlendirilen_ad: dg.kisaAd({ ad: r.a_ad, soyad: r.a_soyad, takma_ad: r.a_takma, takma_ad_aktif: r.a_takma_aktif, hesap_tipi: r.a_tip, firma_adi: r.a_firma }),
+  degerlendirilen_ad: dg.kisaAd({ ad: r.a_ad, soyad: r.a_soyad, takma_ad: r.a_takma, takma_ad_aktif: r.a_takma_aktif, hesap_tipi: r.a_tip, firma_adi: r.a_firma, ad_goster: r.a_goster, silindi_at: r.a_sil }),
 });
 
 // Plattformweite Kennzahl (Altbestand, öffentlich)

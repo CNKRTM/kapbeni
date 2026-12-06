@@ -11,9 +11,12 @@ const olay = require('../lib/olay');
 // G2: Kurumsal-Felder und hesap_tipi laufen über lib/kurumsal.js (Prüfung + Änderungsverlauf),
 // nicht mehr als freie Spalten.
 const ALLOWED = ['telefon_aranabilir','ad','soyad','phone','hakkinda','sehir','ilce','takma_ad','takma_ad_aktif',
-  'bildirim_mesaj','bildirim_teklif','bildirim_ilan','bildirim_email','bildirim_sms'];
-// Nie an den Browser: Hashes, Token-Version, interne Prüfreferenzen
-const GEHEIM = ['password_hash','tc_no_hash','tc_hmac','tc_dogrulama_referans','token_version','google_id','iban'];
+  'bildirim_mesaj','bildirim_teklif','bildirim_ilan','bildirim_email','bildirim_sms',
+  'ad_goster'];   // P3: voller Name für andere sichtbar (Standard aus = maskiert)
+// Felder, die den öffentlichen Namen (kb_gorunen_ad) ändern → Suchindex nachziehen
+const NAME_FELDER = ['ad', 'soyad', 'takma_ad', 'takma_ad_aktif', 'ad_goster'];
+// Nie an den Browser: Hashes, Token-Version, interne Prüfreferenzen, T.C. (P14: auch nicht maskiert)
+const GEHEIM = ['password_hash','tc_no_hash','tc_hmac','tc_maske','tc_dogrulama_referans','token_version','google_id','iban'];
 
 router.get('/', authenticateToken, async (req, res) => {
   try {
@@ -49,6 +52,7 @@ router.patch('/', authenticateToken, async (req, res) => {
       body.phone = np;
     }
   }
+  if (body.ad_goster !== undefined) body.ad_goster = body.ad_goster === true || body.ad_goster === 'true';
   if (body.hesap_tipi !== undefined && !['bireysel', 'kurumsal'].includes(body.hesap_tipi))
     return res.status(400).json({ hata: 'Geçersiz hesap türü.', alan: 'hesap_tipi' });
   const kEingabe = {};
@@ -77,11 +81,12 @@ router.patch('/', authenticateToken, async (req, res) => {
   const vals = fields.map(f => body[f]);
   try {
     if (fields.length) await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id=$${fields.length + 1}`, [...vals, req.user.id]);
-    let kErg = null;
+    let kErg = null, neuIndex = fields.some((f) => NAME_FELDER.includes(f));
     if (kWerte) {
       kErg = await kurumsal.kaydet(pool, req.user.id, kWerte.werte, { ip: olay.istemciIp(req), hesapTipi: kWerte.hesapTipi });
-      if (kErg.degisen.length) meiliSync.syncNutzer(req.user.id).catch(() => {});
+      if (kErg.degisen.length) neuIndex = true;
     }
+    if (neuIndex) meiliSync.syncNutzer(req.user.id).catch(() => {});
     res.json({ ok: true, phone: body.phone, phone_verified_reset: telefonNeu, kayitli_satici: kErg?.kayitli_satici });
   } catch (err) {
     if (String(err.message).includes('users_phone_key'))

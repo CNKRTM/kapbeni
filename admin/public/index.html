@@ -738,6 +738,7 @@ const SIDEBAR=[
       {id:'kurumsalonay',icon:'✅',label:'Kayıtlı Satıcılar',modul:'musteriler',yeni:'2026-12-02'},
       {id:'riskli',icon:'🚩',label:'Riskli Hesaplar',modul:'mesajlar',yeni:'2026-12-02'},
       {id:'kimlik',icon:'🆔',label:'Kimlik (T.C.)',modul:'kimlik'},
+      {id:'kimlikbekleyen',icon:'⏳',label:'Kimliğini doğrulamamış satıcılar',modul:'kimlik',yeni:'2026-12-10',aciklama:'İlanları kimlik doğrulaması bekleyen satıcılar: süre uzat, ilanları sil, test hesabı işareti.'},
       {id:'kyc',icon:'🪪',label:'Eski KYC (kapalı)',sayac:'kyc',modul:'kimlik'},
     ]},
   ]},
@@ -908,7 +909,7 @@ let _sbTimer=null;
 
 const PAGE_TITLES={
   dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kayıtlı Satıcılar (Kurumsal kontrol)',riskli:'Riskli Hesaplar',
-  riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
+  riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',kimlikbekleyen:'Kimliğini doğrulamamış satıcılar',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',siparisler:'Paket Siparişleri',odemeler:'Ödemeler',iyzico:'iyzico Ödeme',finansozet:'Finans Özeti',faturalar:'Faturalar',iadeler:'İadeler',kolaybi:'KolayBi',pdfmotoru:'PDF Motoru',
   vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
@@ -974,7 +975,7 @@ function routeAnwenden(){
   el('view').dataset.liste='';
   const views={
     dashboard:vDashboard,kyc:vKyc,kurumsalonay:vKurumsalOnay,riskli:vRiskliHesaplar,
-    riskliilan:vRiskliIlan,kimlik:vKimlik,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
+    riskliilan:vRiskliIlan,kimlik:vKimlik,kimlikbekleyen:vKimlikBekleyen,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,siparisler:vSiparisler,odemeler:vOdemeler,iyzico:vIyzico,finansozet:vFinansOzet,faturalar:vFaturalar,iadeler:vIadeler,kolaybi:vKolaybi,pdfmotoru:vPdfMotoru,
     vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
@@ -1321,7 +1322,7 @@ const TL_TUR={ilan:['#fee2e2','#991b1b','#fecaca','İlanlar','#dc2626'],giris:['
   teklif:['#fef3c7','#92400e','#fde68a','Teklifler','#d97706'],sikayet:['#fce7f3','#9d174d','#fbcfe8','Şikayetler','#db2777'],belge:['#fef9c3','#713f12','#fde047','Belgeler','#ca8a04'],
   hesap:['#f1f5f9','#334155','#cbd5e1','Hesap','#475569'],guven:['#dcfce7','#166534','#bbf7d0','Değerlendirme / engel','#16a34a']};
 const tlPill=t=>{ const c=TL_TUR[t]||TL_TUR.hesap; return `background:${c[0]};color:${c[1]};border-color:${c[2]}`; };
-const ILAN_DURUM={aktif:['Yayında','green'],moderasyonda:['Onay bekliyor','amber'],pasif:['Pasif','gray'],satildi:['Satıldı','blue'],reddedildi:['Reddedildi','red'],
+const ILAN_DURUM={aktif:['Yayında','green'],kimlik_bekliyor:['Kimlik bekleniyor','amber'],moderasyonda:['Onay bekliyor','amber'],pasif:['Pasif','gray'],satildi:['Satıldı','blue'],reddedildi:['Reddedildi','red'],
   silindi:['Silindi (arşiv)','gray'],admin_kaldirdi:['Admin kaldırdı (arşiv)','red'],hesap_kapatildi:['Hesap kapandı (arşiv)','gray']};
 const ilanDurumBadge=x=>{ const v=ILAN_DURUM[x]||[x||'—','gray']; return `<span class="badge ${v[1]}">${escH(v[0])}</span>`; };
 const ZUSTAND={sifir:'Sıfır',yeni_gibi:'Yeni gibi',az_kullanilmis:'Az kullanılmış',kullanilmis:'Kullanılmış'};
@@ -1969,7 +1970,7 @@ async function vKimlik(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="kpi-grid" style="margin:0">
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. kayıtlı</p><div class="val">${fmt(o.kayitli)}</div></div>
-      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. yok</p><div class="val" style="color:#b45309">${fmt(o.yok)}</div><p style="font-size:11.5px;color:#94a3b8;margin-top:4px">İlan vermeden önce girmeleri gerekir</p></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">T.C. yok</p><div class="val" style="color:#b45309">${fmt(o.yok)}</div><p style="font-size:11.5px;color:#94a3b8;margin-top:4px">İlanları yayına girmeden önce kimliklerini uygulamada doğrulamaları gerekir</p></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulama bekliyor</p><div class="val" style="color:#1d4ed8">${fmt(o.bekliyor)}</div></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
     </div>
@@ -1983,6 +1984,58 @@ async function vKimlik(){
         <td>${escH(x.durum)}</td><td style="white-space:nowrap">${fmtDate(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
     </tbody></table></div></div>
   </div>`);
+}
+// Paket A (P15): Verkäufer mit wartenden İlanlar (Kimlik nicht geprüft) + Test-Schalter (nur test_verisi)
+const KB_ISLEM={kayit:'Kayıt',hatirlatma1:'1. hatırlatma',hatirlatma3:'2. hatırlatma (silme uyarısı)',silindi:'İlanlar silindi (süre doldu)',admin_sil:'İlanlar silindi (admin)',yayinlandi:'Yayınlandı',uzatildi:'Süre uzatıldı',test_dogrulandi:'Test: doğrulandı',test_geri_alindi:'Test: geri alındı',temizlendi:'Temizlendi',gunluk:'Günlük iş'};
+async function vKimlikBekleyen(){
+  Vloading();
+  const d=await api('/kimlik/bekleyenler').catch(()=>null); if(!d) return;
+  const o=d.ozet;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="kpi-grid" style="margin:0">
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Bekleyen satıcı</p><div class="val">${fmt(o.satici)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Bekleyen ilan</p><div class="val" style="color:#b45309">${fmt(o.ilan)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">24 saat içinde silinecek</p><div class="val" style="color:#b91c1c">${fmt(o.bugun_silinecek)}</div></div>
+      <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Test hesabı</p><div class="val">${fmt(o.test)}</div></div>
+    </div>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b;line-height:1.6">Kimliğini doğrulamamış satıcıların ilanları yayına girmez (durum „kimlik bekleniyor“). 1. ve 3. günde hatırlatma gider; ${d.silme_gun}. günde yalnızca bekleyen ilanlar silinir, hesap kalır. Kimlik uygulamada doğrulanınca ilanlar otomatik yayına girer. Günlük iş her gün 10:00’da çalışır.</div></div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>İlan</th><th>Başlangıç</th><th>Hatırlatma</th><th>Silme tarihi</th><th></th></tr></thead><tbody>
+      ${d.saticilar.map(x=>`<tr><td>${noRozet(x.musteri_no,null,x.hesap_tipi)}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
+        <td>${escH(x.hesap_tipi==='kurumsal'&&x.firma_adi?x.firma_adi:[x.ad,x.soyad].filter(Boolean).join(' '))}<div style="font-size:11.5px;color:#94a3b8;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(x.basliklar||'')}</div></td>
+        <td><span class="badge">${fmt(x.adet)}</span></td>
+        <td style="white-space:nowrap">${fmtDate(x.baslangic)}</td>
+        <td style="white-space:nowrap;font-size:12px;color:#64748b">${x.hatirlatma1_at?'1. ✓':'—'} ${x.hatirlatma3_at?' · 2. ✓':''}</td>
+        <td style="white-space:nowrap">${fmtDate(x.silme_tarihi)}${x.uzatma_sayisi?` <span style="font-size:11px;color:#64748b">(${x.uzatma_sayisi}× uzatıldı)</span>`:''}</td>
+        <td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="kbUzat(${x.user_id})">Süreyi uzat</button> <button class="btn btn-danger btn-sm" onclick="kbSil(${x.user_id},${x.adet})">İlanları sil</button></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px">Bekleyen satıcı yok</td></tr>'}
+    </tbody></table></div></div>
+    <div class="card"><div class="card-body">
+      <p class="section-title" style="margin-bottom:6px">Test hesabı: kimlik doğrulandı işareti</p>
+      <p style="font-size:12.5px;color:#64748b;margin-bottom:10px">Yalnızca test verisi olarak işaretli hesaplar (ör. @test.kapbeni.com) için. Gerçek hesaplar işaretlenemez. İşaretlenince bekleyen ilanlar yayına girer.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="kb-test-mail" type="email" placeholder="test hesabının e-postası" style="max-width:320px">
+        <button class="btn btn-success btn-sm" onclick="kbTest(false)">Kimlik doğrulandı yap</button>
+        <button class="btn btn-secondary btn-sm" onclick="kbTest(true)">Geri al</button></div>
+    </div></div>
+    <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Günlük (son 100)</p><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>
+      ${d.log.map(l=>`<tr><td style="white-space:nowrap">${fmtDate(l.created_at)}</td><td>${l.musteri_no?noRozet(l.musteri_no):'—'}</td><td>${escH(KB_ISLEM[l.islem]||l.islem)}${l.admin_id?' <span style="font-size:11px;color:#64748b">(admin)</span>':''}</td>
+        <td style="font-size:11.5px;color:#64748b;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(l.detay?JSON.stringify(l.detay):'')}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
+    </tbody></table></div></div>
+  </div>`);
+}
+async function kbUzat(uid){
+  const g=prompt('Kaç gün uzatılsın? (1–60)','7'); if(g==null) return;
+  const n=parseInt(g,10); if(!(n>=1&&n<=60)){ showToast('1 ile 60 arasında bir sayı girin','err'); return; }
+  const r=await apiOk('/kimlik/bekleyenler/'+uid+'/uzat',{method:'POST',body:JSON.stringify({gun:n})}); if(!r) return;
+  showToast('Süre uzatıldı ✓'); vKimlikBekleyen();
+}
+async function kbSil(uid,adet){
+  if(!confirm(`Bu satıcının yayınlanmamış ${adet} ilanı silinsin mi? Hesap silinmez. Bu işlem geri alınamaz.`)) return;
+  const r=await apiOk('/kimlik/bekleyenler/'+uid+'/sil',{method:'POST',body:'{}'}); if(!r) return;
+  showToast(`${r.silinen||0} ilan silindi ✓`); vKimlikBekleyen();
+}
+async function kbTest(geri){
+  const email=(el('kb-test-mail')?.value||'').trim(); if(!email){ showToast('E-posta girin','err'); return; }
+  const r=await apiOk('/kimlik/test-dogrula',{method:'POST',body:JSON.stringify({email,geri})}); if(!r) return;
+  showToast(geri?'Geri alındı ✓':`Kimlik doğrulandı ✓ · ${r.yayinlanan||0} ilan yayına girdi`); vKimlikBekleyen();
 }
 async function vKyc(){
   Vloading();

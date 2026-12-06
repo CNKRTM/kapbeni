@@ -1,7 +1,7 @@
 <article>
 <div class="kb-hukuk-not" role="note"><strong>Taslak – avukat kontrolünden geçmelidir.</strong> Bu metin henüz bir avukat tarafından incelenmemiştir.</div>
 <h1>KVKK Aydınlatma Metni</h1>
-<p><strong>Sürüm 2.0 (taslak) · Son güncelleme: 02.12.2026 · Yürürlük: {{yururluk}}</strong></p>
+<p><strong>Sürüm 2.1 (taslak) · Son güncelleme: 06.12.2026 · Yürürlük: {{yururluk}}</strong></p>
 <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m.10 ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, Kap Beni ilan platformunu (“Platform”) kullanan ziyaretçi, üye ve ilgili kişileri kişisel verilerinin işlenmesi hakkında bilgilendirmek için hazırlanmıştır. Açık rızaya dayanan isteğe bağlı işlemler ayrıca <a href="/#/acik-riza">Açık Rıza Metni</a>’nde yer alır; bu metin bir rıza beyanı değildir.</p>
 
 <p><strong>İçindekiler</strong></p>
@@ -9,7 +9,7 @@
 <li><a href="#veri-sorumlusu">1. Veri Sorumlusu</a></li>
 <li><a href="#platform">2. Kap Beni’nin Rolü ve Bu Metnin Kapsamı</a></li>
 <li><a href="#kategoriler">3. İşlenen Kişisel Veri Kategorileri</a></li>
-<li><a href="#tc">4. T.C. Kimlik Numarası Doğrulaması</a></li>
+<li><a href="#tc">4. Kimlik Doğrulaması</a></li>
 <li><a href="#amaclar">5. İşleme Amaçları</a></li>
 <li><a href="#hukuki-sebepler">6. Hukuki Sebepler</a></li>
 <li><a href="#toplama">7. Toplama Yöntemi</a></li>
@@ -40,8 +40,8 @@
 
 <h2 id="kategoriler">3. İşlenen Kişisel Veri Kategorileri</h2>
 <ul>
-<li><strong>Kimlik:</strong> ad, soyad; kurumsal üyelerde yetkilinin adı ve soyadı.</li>
-<li><strong>T.C. kimlik doğrulama verisi:</strong> T.C. kimlik numarasının gizli anahtarlı geri döndürülemez özeti (HMAC), maskelenmiş hâli (son iki hane), doğrulama durumu, yöntemi ve zamanı ile doğum yılı (ayrıntı Bölüm 4).</li>
+<li><strong>Kimlik:</strong> ad, soyad; kurumsal üyelerde yetkilinin adı ve soyadı. Diğer kullanıcılara adınız varsayılan olarak kısaltılmış gösterilir (ör. “B*** Ö***”); tam gösterimi Hesabım › Kimlik bölümünden siz açabilirsiniz. Takma ad kullanıyorsanız takma adınız, kurumsal üyelerde unvan gösterilir.</li>
+<li><strong>Kimlik doğrulama verisi:</strong> kimlik kartının çipinden alınan T.C. kimlik numarasının gizli anahtarlı geri döndürülemez özeti (HMAC), maskelenmiş hâli (son iki hane), doğrulama durumu, yöntemi ve zamanı; daha önce verildiyse doğum yılı (ayrıntı Bölüm 4).</li>
 <li><strong>İletişim:</strong> e-posta adresi, cep telefonu numarası (verildiyse).</li>
 <li><strong>Üyelik ve hesap:</strong> kullanıcı adı, şifrenin geri döndürülemez özeti, üyelik türü (bireysel/kurumsal), üyelik tarihi, profil fotoğrafı (yüklendiyse), tercihler, Google ile giriş kullanıldığında Google hesabının kimlik numarası ve e-posta adresi.</li>
 <li><strong>Kurumsal üye bilgileri:</strong> işletme türü, ticaret unvanı veya ad soyad, vergi dairesi ve vergi kimlik numarası (şahıs işletmelerinde T.C. kimlik numarası), MERSİS numarası, ticaret veya esnaf sicil numarası ve kayıtlı olunan oda, açık adres, işletme telefonu ve e-postası, KEP adresi, yetkili kişinin adı soyadı ile bu bilgilerde yapılan değişikliklerin geçmişi (tarih, eski/yeni değer, IP adresi). Tüzel kişiye ait bilgiler kişisel veri değildir; şahıs işletmelerinde kişisel veri sayılabilir.</li>
@@ -53,14 +53,16 @@
 <li><strong>Müşteri işlem (yalnızca ücretli hizmetlerde):</strong> satın alınan paket, tutar, ödeme durumu, fatura bilgileri. Kart bilgileri Kap Beni tarafından görülmez ve saklanmaz; doğrudan ödeme kuruluşu tarafından işlenir.</li>
 <li><strong>Pazarlama (yalnızca onay/rıza varsa):</strong> ticari ileti onayı ve tercihleri.</li>
 </ul>
-<p>Kap Beni; kimlik belgesi fotoğrafı, özçekim (selfie), biyometrik veri veya KVKK m.6 kapsamındaki özel nitelikli kişisel veri talep etmez. Üyelerin ilan veya mesajlarında bu tür verilere yer vermemeleri rica olunur.</p>
+<p>Kap Beni sunucularında kimlik belgesi fotoğrafı, özçekim (selfie), biyometrik veri veya KVKK m.6 kapsamındaki özel nitelikli kişisel veri saklanmaz; mobil uygulamadaki yüz karşılaştırması yalnızca cihaz üzerinde yapılır (Bölüm 4). Üyelerin ilan veya mesajlarında bu tür verilere yer vermemeleri rica olunur.</p>
 
-<h2 id="tc">4. T.C. Kimlik Numarası Doğrulaması</h2>
-<p>İlan verebilmek için üyenin (kurumsal üyelerde yetkilinin) T.C. kimlik numarası ve doğum yılı alınır. Numara şu anda yalnızca kontrol haneleri (algoritma) üzerinden denetlenir; Nüfus ve Vatandaşlık İşleri Genel Müdürlüğü (NVİ) kayıtlarıyla eşleştirme henüz yapılmamaktadır. Bu nedenle hesapta ve ilanlarda durum “T.C. kimlik bilgisi girildi · doğrulama bekliyor” olarak görünür. İleride resmî bir doğrulama yöntemi (NVİ Kimlik Paylaşım Sistemi veya bir kimlik doğrulama hizmet sağlayıcısı) devreye alınırsa bu metin güncellenir ve üyeler önceden bilgilendirilir.</p>
+<h2 id="tc">4. Kimlik Doğrulaması</h2>
+<p>Üyelik, alışveriş ve mesajlaşma için kimlik doğrulaması gerekmez; üyelik sırasında T.C. kimlik numarası veya doğum yılı istenmez. İlanların yayına girebilmesi için ilan verenin (kurumsal üyelerde yetkilinin) kimliği Kap Beni mobil uygulamasında doğrulanır: kimlik kartının çipi (NFC) okunur ve kişinin yüzü çipteki fotoğrafla cihaz üzerinde karşılaştırılır. T.C. kimlik numarası bu çipten alınır, elle girilmez.</p>
 <ul>
-<li>T.C. kimlik numarası açık hâliyle saklanmaz; yalnızca gizli bir sunucu anahtarıyla oluşturulan geri döndürülemez özeti (HMAC), maskelenmiş hâli (son iki hane), doğrulama durumu, yöntemi ve zamanı saklanır. Özet, aynı numarayla birden fazla bireysel hesap açılmasını önlemek için kullanılır.</li>
-<li>Doğum yılı, 18 yaş sınırının kontrolü ve ileride yapılabilecek resmî doğrulama için hesapta saklanır; ilanlarda gösterilmez.</li>
-<li>Bu doğrulama Kap Beni’nin üyeler hakkında yaptığı tek doğrulamadır. Özçekim, kimlik fotoğrafı veya yüz karşılaştırması yapılmaz.</li>
+<li>Yüz görüntüsü ve yüz karşılaştırması yalnızca kullanıcının cihazında işlenir; biyometrik veri Kap Beni sunucularına gönderilmez ve saklanmaz. Sunucuya yalnızca doğrulamanın sonucu, yöntemi ve zamanı iletilir.</li>
+<li>T.C. kimlik numarası açık hâliyle saklanmaz; yalnızca gizli bir sunucu anahtarıyla oluşturulan geri döndürülemez özeti (HMAC), maskelenmiş hâli (son iki hane), doğrulama durumu, yöntemi ve zamanı saklanır. Özet, aynı kimlikle birden fazla bireysel hesap açılmasını önlemek için kullanılır.</li>
+<li>T.C. kimlik numarası Platformda hiçbir yerde, maskeli hâli dâhil, üyelere veya diğer kullanıcılara gösterilmez. Maskeli hâli yalnızca yetkili Kap Beni personeli tarafından destek ve hukuki talepler için görülebilir.</li>
+<li>Kimliği doğrulanmamış üyenin ilanları yayına girmez ve “kimlik bekleniyor” olarak saklanır. Üyeye 1. ve 3. günde hatırlatma gönderilir; 7 gün içinde kimlik doğrulanmazsa yalnızca bu yayınlanmamış ilanlar (fotoğraf ve videolarıyla birlikte) silinir, hesap kapanmaz. Bu işlemler kayıt altına alınır.</li>
+<li>Bu doğrulama Kap Beni’nin üyeler hakkında yaptığı tek doğrulamadır.</li>
 <li>Amaç: sahte ve mükerrer hesapların önlenmesi, ilan verenin gerçek bir kişi olduğunun teyidi ve resmî makamların talebi hâlinde ilan verenin belirlenebilmesi.</li>
 <li>Kötüye kullanımı önlemek için kayıt ve deneme sayısı IP adresi bazında sınırlandırılır.</li>
 </ul>
@@ -68,7 +70,7 @@
 <h2 id="amaclar">5. İşleme Amaçları</h2>
 <ul>
 <li>Üyelik kaydının oluşturulması, hesabın yönetimi ve oturum açma;</li>
-<li>T.C. kimlik numarası doğrulamasının yapılması;</li>
+<li>İlan verenin kimlik doğrulamasının yapılması ve doğrulanmamış ilanların süresinde silinmesi;</li>
 <li>ilanların yayımlanması, aranabilir kılınması ve görüntülenmesi;</li>
 <li>üyeler arasında mesajlaşma, teklif ve favori özelliklerinin sunulması;</li>
 <li>şikâyetlerin, hak ihlali bildirimlerinin ve destek taleplerinin değerlendirilmesi;</li>
@@ -115,8 +117,8 @@
 
 <h2 id="ilanlar-mesajlar">10. İlanlar, Mesajlar ve Diğer Üyelerle Paylaşılan Bilgiler</h2>
 <ul>
-<li>İlanlar herkese açıktır. İlanla birlikte kullanıcı adınız (veya kurumsal unvan), il/ilçe, üyelik tarihi ve T.C. kimlik durumu (“bilgi girildi · doğrulama bekliyor” veya “doğrulandı”) gösterilir. T.C. kimlik numaranız, e-posta adresiniz ve telefon numaranız siz paylaşmadıkça gösterilmez.</li>
-<li>Kurumsal üyelerin ticari bilgileri (unvan, işletme türü, vergi dairesi, vergi numarası, MERSİS ve sicil numarası, oda, açık adres, işletme telefonu ve e-postası, KEP adresi, yetkili adı) satıcı profilinde “Satıcı bilgileri” başlığı altında herkese açık gösterilir; şahıs işletmelerinde vergi numarası olarak kullanılan T.C. kimlik numarası maskelenir. Bu bilgiler yalnızca biçim olarak kontrol edilir; resmî kayıtlarla eşleştirilmez.</li>
+<li>İlanlar herkese açıktır. İlanla birlikte adınız (varsayılan olarak kısaltılmış, ör. “B*** Ö***”; takma ad veya kurumsal unvan seçilmişse o), il/ilçe, üyelik tarihi ve kimliği doğrulanmışsa “Kimliği Doğrulanmış Satıcı” rozeti gösterilir. T.C. kimlik numaranız hiçbir yerde gösterilmez; e-posta adresiniz ve telefon numaranız siz paylaşmadıkça gösterilmez.</li>
+<li>Kurumsal üyelerin ticari bilgileri (unvan, işletme türü, vergi dairesi, vergi numarası, MERSİS ve sicil numarası, oda, açık adres, işletme telefonu ve e-postası, KEP adresi, yetkili adı) satıcı profilinde “Satıcı bilgileri” başlığı altında herkese açık gösterilir; şahıs işletmelerinde vergi numarası olarak kullanılan T.C. kimlik numarası gösterilmez. Bu bilgiler yalnızca biçim olarak kontrol edilir; resmî kayıtlarla eşleştirilmez.</li>
 <li>Değerlendirmeler (puan, yorum, yanıt) herkese açıktır ve değerlendirenin kısaltılmış adıyla gösterilir.</li>
 <li>Mesajlar yalnızca yazışmanın taraflarınca görülür. Şirket personeli mesajları yalnızca şikâyet, hak ihlali bildirimi, dolandırıcılık şüphesi veya yasal yükümlülük hâlinde ve yetkilendirilmiş kişilerle sınırlı olarak görüntüleyebilir.</li>
 <li>İlanlar, Platform içi arama motorunda dizinlenir; herkese açık ilan sayfaları internet arama motorlarınca da dizinlenebilir.</li>
@@ -126,7 +128,7 @@
 <p>Kişisel veriler, işleme amacının gerektirdiği süre ve ilgili mevzuatta öngörülen süreler boyunca saklanır; bu süreler sonunda Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik uyarınca silinir, yok edilir veya anonim hâle getirilir. Başlıca süreler:</p>
 <ul>
 <li>Hesap ve ilan verileri: üyelik süresince; hesap kapatıldıktan sonra olası uyuşmazlıklar için genel zamanaşımı süreleriyle sınırlı olarak.</li>
-<li>T.C. doğrulama kaydı (HMAC özeti, maske, durum): üyelik süresince ve sonrasında {{saklamaTc}}.</li>
+<li>Kimlik doğrulama kaydı (HMAC özeti, maske, durum): üyelik süresince ve sonrasında {{saklamaTc}}.</li>
 <li>Kurumsal üye bilgileri: üyelik süresince. Hesap kapatıldığında iletişim bilgileri (adres, işletme telefonu ve e-postası, KEP, yetkili adı) silinir; bu bilgilerde yapılan değişikliklerin geçmişi, olası uyuşmazlıklar ve yasal yükümlülükler için hesap kapanışından itibaren en fazla 10 yıl saklanır ve sonra silinir.</li>
 <li>Değerlendirmeler ve değerlendirme şikâyetleri: üyelik süresince; hesap kapatıldığında değerlendirme, kişiyle ilişkilendirilmeden (anonim) kalabilir.</li>
 <li>Trafik ve erişim kayıtları: 5651 sayılı Kanun ve ilgili yönetmelikte öngörülen süre.</li>

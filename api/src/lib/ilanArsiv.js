@@ -121,7 +121,7 @@ function dateienUebertragen(dateien, { kopieren = false } = {}) {
  *       adminId, ip, audit: { kaynak, userId, adminId }.
  * Liefert { status, hata } bei Ablehnung oder { ok, ilan_id, arsiv_id, dateien }.
  */
-async function ilanSilVeArsivle({ uuid, sahipId = null, grund = 'silindi', grundDetay = null, kaynak = 'kullanici', adminId = null, ip = null, audit = {} }) {
+async function ilanSilVeArsivle({ uuid, sahipId = null, grund = 'silindi', grundDetay = null, kaynak = 'kullanici', adminId = null, ip = null, audit = {}, dateienLoeschen = false }) {
   const k = String(uuid || '');
   if (!UUID_RE.test(k)) return { status: 404, hata: 'İlan bulunamadı' };
   // Existenz ueber den Pool, nicht ueber die eigene Verbindung (Doppel-release-Absturz, s. CLAUDE.md 12.09.)
@@ -156,7 +156,13 @@ async function ilanSilVeArsivle({ uuid, sahipId = null, grund = 'silindi', grund
     c.release();
   }
   // Dateien erst nach dem COMMIT — ein Rollback soll keine Bilder kosten.
-  const n = dateienUebertragen(ergebnis.arsiv.dateien, { kopieren: false });
+  // Paket A (P15): nie veröffentlichte İlanlar (Kimlik nicht geprüft) – Dateien endgültig löschen statt
+  // archivieren (spart Speicher); im Snapshot bleibt nur der Text.
+  let n;
+  if (dateienLoeschen) {
+    n = await require('./medyaDepo').sil(ergebnis.arsiv.dateien.map(([q]) => `ilanlar/${path.basename(q)}`)).catch(() => 0);
+    await query(`UPDATE ilan_arsiv SET bilder='[]'::jsonb, video=NULL WHERE id=$1`, [ergebnis.arsiv.id]).catch(() => {});
+  } else n = dateienUebertragen(ergebnis.arsiv.dateien, { kopieren: false });
   try { await require('./meiliSync').deleteListing(k); } catch { /* Index folgt spaeter */ }
   await auditLog('ilan.sil', audit.kaynak || (kaynak === 'kullanici' ? 'api' : 'admin'), {
     userId: audit.userId || null, adminId: audit.adminId || null, hedefTip: 'ilan', hedefId: ilanId, ip,

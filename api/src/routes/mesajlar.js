@@ -38,8 +38,9 @@ router.get('/konusmalar', authMiddleware, async (req, res) => {
       `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum,
               (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ilan_foto,
               -- E2E 1: bei Kurumsal-Konten den Firmennamen zeigen (vorher stand der Yetkili-Vorname im Chat)
-              COALESCE(CASE WHEN ua.hesap_tipi='kurumsal' THEN NULLIF(ua.firma_adi,'') END, ua.ad) as alici_ad,
-              COALESCE(CASE WHEN us.hesap_tipi='kurumsal' THEN NULLIF(us.firma_adi,'') END, us.ad) as satici_ad,
+              -- Paket A (P3): zentrale Namensregel (Firma › Takma ad › voller Name nur mit Zustimmung › maskiert)
+              kb_gorunen_ad(ua) as alici_ad,
+              kb_gorunen_ad(us) as satici_ad,
               (CASE WHEN k.alici_id=$1 THEN us.uuid ELSE ua.uuid END) as karsi_uuid,
               (CASE WHEN k.alici_id=$1 THEN us.created_at ELSE ua.created_at END) as karsi_kayit,
               EXISTS (SELECT 1 FROM kullanici_engeller e WHERE e.engelleyen=$1 AND e.engellenen=(CASE WHEN k.alici_id=$1 THEN k.satici_id ELSE k.alici_id END)) as engelledim,
@@ -102,7 +103,7 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
     // Empfaenger benachrichtigen (je Konversation eine ungelesene Meldung, lib/bildirim.js)
     const alan = k[0].alici_id === req.user.id ? k[0].satici_id : k[0].alici_id;
     const { rows: bilgi } = await query(
-      'SELECT u.ad, i.baslik FROM users u, ilanlar i WHERE u.id=$1 AND i.id=$2', [req.user.id, k[0].ilan_id]);
+      'SELECT kb_gorunen_ad(u) AS ad, i.baslik FROM users u, ilanlar i WHERE u.id=$1 AND i.id=$2', [req.user.id, k[0].ilan_id]);
     const kimden = (bilgi[0] && bilgi[0].ad) || 'Bir kullanıcı';
     await bildirim.gonder({ userId: alan, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k[0].id,
       baslik: `${kimden} size mesaj gönderdi`,
@@ -141,7 +142,7 @@ router.post('/konusma/:id/kargo', authMiddleware, async (req, res) => {
     const lim = await dl.limit({ query }, req.user.id, 'mesaj');
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
     const { rows: bilgi } = await query(
-      `SELECT COALESCE(CASE WHEN u.hesap_tipi='kurumsal' THEN NULLIF(u.firma_adi,'') END, u.ad) AS ad, i.baslik
+      `SELECT kb_gorunen_ad(u) AS ad, i.baslik
          FROM users u, ilanlar i WHERE u.id=$1 AND i.id=$2`, [req.user.id, k[0].ilan_id]);
     const satici = (bilgi[0] && bilgi[0].ad) || 'Satıcı';
     const metin = kargo.metin(satici, firma, no);

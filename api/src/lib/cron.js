@@ -186,6 +186,13 @@ plan('fatura_kuyruk', '*/10 * * * *', async () => {
   catch (err) { console.error('[CRON] Fatura kuyruğu hatası:', err.message); }
 });
 
+// Paket A (P15): İlanlar ohne Kimlik-Prüfung – Erinnerungen nach 1/3 Tagen, nach 7 Tagen nur die
+// wartenden İlanlar löschen (nicht das Konto). Protokoll in kimlik_bekleme_log (Admin).
+plan('kimlik_bekleme', '0 10 * * *', async () => {
+  try { const o = await require('./kimlikBekleme').gunluk(); console.log('[CRON] Kimlik bekleme:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Kimlik bekleme hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

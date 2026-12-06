@@ -328,6 +328,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     }
     await istemci.query('COMMIT');
     await auditLog('kimlik.app_dogrula', 'api', { userId: ot.user_id, detay: { durum: dogrulandi ? 'dogrulandi' : 'hatali', yontem, aa: c.aaTuru, uygulama } }).catch(() => {});
+    // P15 (Paket A): wartende İlanlar sofort veröffentlichen (Bildirim + Push „İlanın yayında“)
+    if (dogrulandi) await require('../lib/kimlikBekleme').yayinla(ot.user_id, { kaynak: 'kimlik_app' }).catch(() => 0);
 
     const out = { durum: dogrulandi ? 'dogrulandi' : 'hatali', rozet: dogrulandi ? ROZET[yontem] : null, kontroller };
     if (!dogrulandi) {

@@ -40,15 +40,10 @@ const ADAY_SQL = `
     FROM roh r WHERE r.ilan_id IS NOT NULL AND r.karsi_id IS NOT NULL AND r.karsi_id<>$1
    ORDER BY r.ilan_id, r.karsi_id, r.prio`;
 
-/** Kurzname für öffentliche Anzeige: Takma ad oder „Elif K.“ (nie der volle Nachname). */
+/** Name für öffentliche Anzeige – seit Paket A (P3) die zentrale Regel aus lib/gorunenAd.js
+ *  (Firma › Takma ad › voller Name nur mit ad_goster › sonst „B*** Ö***“). */
 function kisaAd(u) {
-  if (!u) return 'Üye';
-  if (u.takma_ad_aktif && u.takma_ad) return u.takma_ad;
-  if (u.hesap_tipi === 'kurumsal' && u.firma_adi) return u.firma_adi;
-  const ad = String(u.ad || '').trim();
-  const soy = String(u.soyad || '').trim();
-  if (!ad) return 'Üye';
-  return soy ? `${ad} ${soy.charAt(0).toLocaleUpperCase('tr-TR')}.` : ad;
+  return require('./gorunenAd').gorunenAd(u);
 }
 
 /** Noch offene Bewertungen des Nutzers (letzte 180 Tage, İlan existiert noch). */
@@ -56,7 +51,7 @@ async function bekleyenler(userId) {
   const { rows } = await query(`
     SELECT a.ilan_id, a.karsi_id, a.karsi_rol, a.kaynak, i.uuid AS ilan_uuid, i.baslik, i.fiyat, i.ilan_durum,
            (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS foto,
-           u.uuid AS karsi_uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi
+           u.uuid AS karsi_uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, u.ad_goster
       FROM (${ADAY_SQL}) a
       JOIN ilanlar i ON i.id=a.ilan_id
       JOIN users u ON u.id=a.karsi_id AND u.silindi_at IS NULL

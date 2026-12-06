@@ -1,15 +1,15 @@
 // AuthModal.tsx — Giriş / Kayıt im Stil „Entwurf A Pazar“ (UI A Stufe 2, Vorlage docs/ui_entwurf/entwurf-a-giris.html)
 // Reiter: Giriş | Bireysel | Kurumsal. Gegen /api/auth/* (giris, kayit, kurumsal-kayit), Turnstile bleibt.
-// Regel Burak: einzige Prüfung ist die T.C. kimlik no (bei Kurumsal die des Yetkili). Telefon freiwillig,
-// keine SMS-/Selfie-/Firmenprüfung, kein „ayrıca incelenir“. Die T.C. geht nur an die API und wird dort
-// gehasht + maskiert gespeichert (nie Klartext).
+// Regel Burak: einzige Prüfung ist die Kimlik des Verkäufers (bei Kurumsal die des Yetkili). Telefon freiwillig,
+// keine SMS-/Firmenprüfung, kein „ayrıca incelenir“. Paket A (P14, 06.12.2026): Die Kayıt hat KEIN T.C.-Feld
+// mehr (auch kein Doğum yılı). Die Kimlik wird erst zum Verkaufen in der App per Chip geprüft.
 // Login-Effekte nach Santral (v1.36) bleiben: Glaskarte, Lichtstreifen, Schütteln, Einklappen beim Login.
 import { useRef, useState } from 'react'
 import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
 import TelefonInput from './TelefonInput'
-import { telefonNormalize, vergiNoGecerli, vknGecerli, tcknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA,
+import { telefonNormalize, vergiNoGecerli, vknGecerli, TELEFON_HATA, VKN_HATA, TCKN_HATA,
   isletmeTelefonNormalize, isletmeTelefonMaske, ISLETME_TEL_HATA, unvanHata, adresHata, vergiDairesiHata } from '../lib/dogrula'
 import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
@@ -49,8 +49,6 @@ interface Props {
   startHata?: string | null
 }
 
-const BU_YIL = new Date().getFullYear()
-const YILLAR = Array.from({ length: BU_YIL - 18 - 1925 + 1 }, (_, i) => String(BU_YIL - 18 - i))
 const EPOSTA_OK = (v: string) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v.trim())
 
 /** Grobe Stärke für die Anzeige (0–4), keine Pflicht außer min. 8 Zeichen. */
@@ -87,14 +85,12 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
 
-  // Gemeinsame Kayıt-Felder (Bireysel und Kurumsal teilen E-posta, Telefon, Şifre, T.C., Doğum yılı)
+  // Gemeinsame Kayıt-Felder (Bireysel und Kurumsal teilen E-posta, Telefon, Şifre)
   const [ad, setAd] = useState('')
   const [soyad, setSoyad] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
-  const [tc, setTc] = useState('')
-  const [yil, setYil] = useState('')
   const [sozlesme, setSozlesme] = useState(false)
   // Kurumsal
   const [firmaAdi, setFirmaAdi] = useState('')
@@ -180,8 +176,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
   // Gemeinsame Prüfungen für beide Kayıt-Arten
   const ortakKontrol = (): [string, boolean, string][] => [
-    ['tc', tcknGecerli(tc), t(TCKN_HATA)],
-    ['yil', !!yil, t('Doğum yılını seç.')],
     ['mail', EPOSTA_OK(email), t('Geçerli bir e-posta adresi gir.')],
     ['tel', !phone.trim() || !!telefonNormalize(phone), t(TELEFON_HATA)],
     ['sifre', password.length >= 8, t('Şifre en az 8 karakter olmalı.')],
@@ -206,7 +200,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     try {
       const d = await ve.post<{ token: string; user: any }>('/auth/kayit', {
         ad: ad.trim(), soyad: soyad.trim(), email: email.trim(), phone: telefonNormalize(phone) || '',
-        password, tc_no: tc, dogum_yili: yil, turnstile: tsToken,
+        password, turnstile: tsToken,
       })
       nachKayit(d)
     } catch (err: any) {
@@ -253,7 +247,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
         isletme_turu: isletmeTuru, ticari_adres: adres.trim(), isletme_telefon: isletmeTelefonNormalize(isTel) || '', ticaret_sicil_no: sicil.trim(),
         oda_adi: oda.trim(), mersis_no: mersis, kep_adresi: kep.trim(),
         email: email.trim(), phone: telefonNormalize(isletmeTelefonNormalize(isTel)) || '', password,
-        tc_no: tc, dogum_yili: yil, hesap_tipi: 'kurumsal', turnstile: tsToken,
+        hesap_tipi: 'kurumsal', turnstile: tsToken,
       })
       nachKayit(d)
     } catch (err: any) {
@@ -336,22 +330,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       <TelefonInput id="au_tel" value={phone} onChange={(v) => { setPhone(v); if (bad.includes('tel')) setBad(bad.filter((x) => x !== 'tel')) }}
         hataGoster={false} placeholder="+90 5XX XXX XX XX" className="kb-in-tel" />
     </div>
-  )
-  const tcBlock = (_kim: string) => (
-    <>
-      {/* Erklärkasten zur T.C. am 04.12.2026 entfernt (Burak: wirkt unseriös); Feld bleibt */}
-      <div className="kb-row2">
-        {feld('tc', t('T.C. kimlik no'), true, eingabe('tc', tc, setTc, { im: 'numeric', max: 11, ph: t('11 haneli numara'), nurZiffern: true }))}
-        {feld('yil', t('Doğum yılı'), true, (
-          <div className="kb-in">
-            <select id="au_yil" value={yil} onChange={(e) => { setYil(e.target.value); setBad(bad.filter((x) => x !== 'yil')) }}>
-              <option value="">{t('Seç')}</option>
-              {YILLAR.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-        ))}
-      </div>
-    </>
   )
   const sozlesmeBlock = (kurumsal: boolean) => (
     <>
@@ -486,7 +464,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'ornek@mail.com' }))}
                 {feld('tel', t('Cep telefonu'), false, telefonFeld)}
                 {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
-                {tcBlock('satıcının')}
                 {sozlesmeBlock(false)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
                 <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-au-go">{loading ? t('Hesap oluşturuluyor…') : t('Hesap oluştur')}</button>
@@ -515,7 +492,6 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('adres', t('Açık adres'), true, eingabe('adres', adres, setAdres, { ac: 'street-address', ph: t('Mahalle, cadde/sokak, no, ilçe/il'), max: 600, blur: adresHata }), t('Kapı numarası, ilçe ve il dahil.'))}
                 {feld('istel', t('İşletme telefonu'), true, isTelFeld, t('Sabit hat veya cep: alan koduyla 10 hane (başında 0 olmadan), ya da 444 XX XX.'))}
                 {feld('yetkili', t('Yetkili kişi (ad soyad)'), true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : t('Yetkili kişinin adını ve soyadını girin.')) }))}
-                {tcBlock('yetkili kişinin')}
                 {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), t('Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).'))}
                 <details className="kb-au-ek">
                   <summary>{t('Sicil, oda, MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span></summary>

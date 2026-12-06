@@ -81,7 +81,7 @@ router.get('/benim', authMiddleware, async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT i.*, il.baslik, il.uuid as ilan_uuid,
-              ua.ad as alici_ad, us.ad as satici_ad
+              kb_gorunen_ad(ua) as alici_ad, kb_gorunen_ad(us) as satici_ad
        FROM islemler i
        JOIN ilanlar il ON il.id=i.ilan_id
        JOIN users ua ON ua.id=i.alici_id

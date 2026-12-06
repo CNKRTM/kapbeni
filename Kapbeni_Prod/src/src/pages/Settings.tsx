@@ -313,7 +313,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
   const NAV_ITEMS = [
     { key: 'profil', icon: User, label: t('Profil Ayarları'), desc: t('Ad, soyad, GSM, bio') },
     { key: 'adresler', icon: MapPin, label: t('Teslimat & Fatura Adreslerim'), desc: t('Kayıtlı adresleriniz') },
-    { key: 'kimlik', icon: ShieldCheck, label: t('Kimlik (T.C.)'), desc: t('T.C. kimlik no, telefon onayı (isteğe bağlı)') },
+    { key: 'kimlik', icon: ShieldCheck, label: t('Kimlik'), desc: t('Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)') },
     { key: 'gizlilik', icon: Lock, label: t('Gizlilik'), desc: t('Şifre, profil görünürlüğü') },
     { key: 'bildirimler', icon: Bell, label: t('Bildirimler'), desc: t('Mesaj, teklif, ilan bildirimleri') },
     { key: 'iletisim', icon: Mail, label: t('İletişim Tercihleri'), desc: t('E-posta, SMS tercihleri') },
@@ -483,7 +483,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                     </div>
                   )
                 })}
-                <p className="text-xs text-gray-500">{t('* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.')}</p>
+                <p className="text-xs text-gray-500">{t('* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.')}</p>
                 <div>
                   <button type="button" className="kb-lnk" style={{ fontSize: 13 }}
                     onClick={() => { if (gecmis) { setGecmis(null); return } ve.get<any>('/ayarlar/kurumsal-gecmis').then((d) => setGecmis(d?.gecmis || [])).catch(() => setGecmis([])) }}>
@@ -648,6 +648,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       case 'gizlilik':
         return (
           <div className="space-y-4">
+            {/* Paket A (P3): Hinweis auf die Namensanzeige unter Kimlik */}
+            <p className="kb-hs-not">{t('Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.')}</p>
             {/* E2E 1: Şifre değiştir mit dem aktuellen Passwort */}
             {!sfOffen ? (
               <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => { setSfOffen(true); setSfMeldung(null) }}>

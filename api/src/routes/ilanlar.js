@@ -235,7 +235,7 @@ router.get('/', async (req, res) => {
       'en-cok-goruntulenen':'i.goruntulenme DESC',
     }[siralama] || "CASE i.vitamin_tier WHEN 'zirve' THEN 2 WHEN 'plus' THEN 1 ELSE 0 END DESC, i.one_cikarildi DESC, i.created_at DESC";
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
-    const sel = `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug, u.ad, u.soyad, u.puan as satici_puan, u.toplam_satis,
+    const sel = `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan, u.toplam_satis,
       u.musteri_no as satici_musteri_no, u.created_at as satici_kayit_tarihi,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
@@ -314,12 +314,14 @@ router.get('/:uuid', async (req, res) => {
     }
     const { rows } = await query(
       `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug,
-              u.id as satici_id, u.ad, u.soyad, u.puan as satici_puan,
+              -- Paket A (P3): Name nur über kb_gorunen_ad (maskiert, Takma ad, Firma)
+              u.id as satici_id, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan,
               u.toplam_satis, u.avatar_url, u.hesap_tipi, u.firma_adi,
               -- D1: T.C. gilt nur als geprueft bei Status 'dogrulandi' (Amtsabgleich/KYC-Anbieter);
               -- Pruefziffer allein = 'bekliyor'. VKN wird nicht ausgeliefert (Şahıs şirketi = T.C.).
               (u.tc_dogrulama_durumu='dogrulandi') as satici_tc_dogrulandi,
-              u.tc_dogrulama_durumu as satici_tc_durumu,
+              -- Paket A (P14): nach außen nur „doğrulandı“ oder nichts (kein „T.C. girildi“)
+              CASE WHEN u.tc_dogrulama_durumu='dogrulandi' THEN 'dogrulandi' ELSE 'yok' END as satici_tc_durumu,
               u.uuid as satici_uuid, u.musteri_no as satici_musteri_no, u.musteri_no,
               u.created_at as satici_kayit_tarihi,
               -- Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat
@@ -329,7 +331,7 @@ router.get('/:uuid', async (req, res) => {
               u.satici_puan_ort, u.satici_puan_say, u.alici_puan_ort, u.alici_puan_say,
               kc.durum as satici_kyc,
               -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
-              (u.tc_dogrulama_durumu IN ('bekliyor','dogrulandi')) as satici_tc_kayitli,
+              (u.tc_dogrulama_durumu='dogrulandi') as satici_tc_kayitli,
               (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND ${oeffentlichSql('x')}) as satici_aktif_ilan,
               COALESCE(k3.slug, k2.slug, k.slug) as ana_kategori_slug,
               (SELECT string_agg(z.ad, ' › ' ORDER BY z.tiefe DESC) FROM (VALUES (k3.ad,3),(k2.ad,2),(k.ad,1)) z(ad,tiefe) WHERE z.ad IS NOT NULL) as kategori_yolu,
@@ -355,7 +357,7 @@ router.get('/:uuid', async (req, res) => {
     // aus Chat, Link und Favoriten weiter ansehen koennen. 'moderasyonda'
     // betrifft frisch angelegte Inserate. Eine Sperre auf !== 'aktif' nahm
     // genau diesen Leuten die Seite weg.
-    const VERBORGEN = ['pasif', 'gizli'];   // gizli = vom Admin ausgeblendet (Stufe C2)
+    const VERBORGEN = ['pasif', 'gizli', 'kimlik_bekliyor'];   // gizli = vom Admin ausgeblendet (Stufe C2); kimlik_bekliyor = Paket A (P15)
     const betrachter = optionalerNutzer(req);
     const istEigentuemer = betrachter != null && betrachter === rows[0].user_id;
     if (VERBORGEN.includes(rows[0].ilan_durum) && !istEigentuemer)
@@ -449,7 +451,9 @@ router.get('/:uuid/benzer', async (req, res) => {
 // Yeni ilan — AI moderasyon entegre
 // UI A Stufe 3: einzige Pruefung vor dem Veroeffentlichen ist die hinterlegte T.C. kimlik no
 // (vorher kycGerekli = Selfie-KYC, sobald KYC_ENABLED gesetzt war).
-router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
+// Paket A (P15): keine T.C.-Sperre mehr beim Speichern (die Nummer kommt nur noch aus dem Chip).
+// Ohne geprüfte Kimlik wird das İlan als 'kimlik_bekliyor' gespeichert und erst nach der Prüfung veröffentlicht.
+router.post('/', authMiddleware, ilanUpload, async (req, res) => {
   try {
     const { baslik, aciklama, fiyat, durum, kategori_id, sehir, ilce, kargo_var, elden_teslim, kargo_ucreti, foto_url } = req.body;
     // Pazarlık payı (Spalte ilanlar.pazarlik, Stufe 3): '1'/'true' = ja
@@ -499,7 +503,8 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     // jeder Freitext als Bildpfad durch (Backlog: ilan_fotograflar ids 11/13).
     const fotoUrlGueltig = typeof foto_url === 'string' && /^(https:\/\/|\/uploads\/ilanlar\/)[^\s"'<>]{1,480}$/.test(foto_url);
     const ai_sonuc = await ai.moderasyonYap(baslik, aciklama||'', fiyat);
-    const ilan_durum = 'aktif';
+    const kimlikBekleme = require('../lib/kimlikBekleme');
+    const ilan_durum = kimlikBekleme.dogrulandiMi(req.user) ? 'aktif' : 'kimlik_bekliyor';
     // Inserat, Merkmale und Fotozeilen in EINER Transaktion; Dateien erst nach dem COMMIT.
     const db = await pool.connect();
     let rows; const dateien = []; let videoJob = null;
@@ -550,8 +555,12 @@ router.post('/', authMiddleware, tcGerekli, ilanUpload, async (req, res) => {
     if (ilan_durum === 'aktif') await meiliSync.syncListing(ilan.uuid);
     // G3: gleiche Fotos bei İlanlar anderer Konten → Risiko-Markierung (nur Admin)
     if (bilder.length) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
+    // Paket A (P15): wartendes İlan → Eintrag für Erinnerungen/Löschfrist
+    let bekleme = null;
+    if (ilan_durum === 'kimlik_bekliyor') bekleme = await kimlikBekleme.kaydet(req.user.id, ilan).catch(() => null);
     // ai_sonuc geht nicht mehr an den Kunden (interne Markierung)
-    res.status(201).json({ ilan, mesaj: 'İlanınız yayında!' });
+    res.status(201).json({ ilan, kimlik_bekliyor: ilan_durum === 'kimlik_bekliyor', silme_tarihi: bekleme?.silme_tarihi || null,
+      mesaj: ilan_durum === 'aktif' ? 'İlanınız yayında!' : 'İlanınız kaydedildi. Kimliğiniz doğrulanınca otomatik olarak yayına girer.' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
 });
 
@@ -824,7 +833,7 @@ router.post('/ai/fiyat-oner', authMiddleware, async (req, res) => {
 // G1: optional `alici_id` (uuid) = Käufer aus den Gesprächs-/Teklif-Partnern dieses İlan;
 // beide dürfen sich danach gegenseitig bewerten (lib/degerlendirme.js). Kap Beni prüft den Verkauf nicht.
 const ALICI_ADAY_SQL = `
-  SELECT DISTINCT ON (u.id) u.id, u.uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, x.kaynak
+  SELECT DISTINCT ON (u.id) u.id, u.uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, u.ad_goster, x.kaynak
     FROM (SELECT k.alici_id AS uid, 'mesaj' AS kaynak, 2 AS prio FROM konusmalar k
            WHERE k.ilan_id=$1 AND EXISTS (SELECT 1 FROM mesajlar m WHERE m.konusma_id=k.id AND m.gonderen_id=k.alici_id)
           UNION ALL
@@ -881,10 +890,18 @@ router.put('/:id/yeniden', authMiddleware, async (req, res) => {
   const istUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k);
   if (!istUuid && !/^\d{1,10}$/.test(k)) return res.status(404).json({ hata:'İlan bulunamadı' });
   try {
-    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='aktif', bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id]);
+    // Paket A (P15): ohne geprüfte Kimlik geht auch ein zurückgeholtes İlan nicht live, sondern wartet.
+    const kimlikBekleme = require('../lib/kimlikBekleme');
+    const ziel = kimlikBekleme.dogrulandiMi(req.user) ? 'aktif' : 'kimlik_bekliyor';
+    const { rows } = await query(`UPDATE ilanlar SET ilan_durum=$3, bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id, ziel]);
     // Stufe C2: nur pasif/satildi dürfen zurück — vorher konnte der Eigentümer ein vom Admin
     // ausgeblendetes (gizli), abgelehntes oder wartendes İlan selbst wieder freischalten.
     if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' });
+    if (ziel === 'kimlik_bekliyor') {
+      const kb = await kimlikBekleme.kaydet(req.user.id, rows[0]);
+      return res.json({ ok: true, kimlik_bekliyor: true, silme_tarihi: kb?.silme_tarihi || null,
+        mesaj: 'İlanın kimliğin doğrulanınca yayına girer.' });
+    }
     await meiliSync.syncListing(String(rows[0].uuid));
     await auditLog('ilan.yeniden_yayin', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_yeniden', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik } });
@@ -927,7 +944,7 @@ router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
     const r = await query('SELECT * FROM ilanlar WHERE uuid=$1 AND user_id=$2', [req.params.uuid, req.user.id]);
     if (!r.rows.length) return res.status(404).json({ error: 'İlan bulunamadı.' });
     const ilan = r.rows[0];
-    if (['gizli', 'reddedildi', 'moderasyonda'].includes(ilan.ilan_durum)) return res.status(409).json({ error: 'Bu ilan uzatılamaz.' });
+    if (['gizli', 'reddedildi', 'moderasyonda', 'kimlik_bekliyor'].includes(ilan.ilan_durum)) return res.status(409).json({ error: 'Bu ilan uzatılamaz.' });
     if ((ilan.uzatma_sayisi || 0) >= (ilan.max_uzatma || 10))
       return res.status(400).json({ error: 'Maksimum uzatma sınırına ulaşıldı.' });
     // Stufe C2: Basis ist das spätere von heute und dem alten Ablauf (vorher: alter, längst

@@ -221,7 +221,7 @@ async function pgSuche(s, alanlar) {
   const n = params.length
   const { rows } = await query(`SELECT i.uuid, i.baslik, left(i.aciklama, 200) AS aciklama, i.fiyat, k.ad AS kategori_ad, k.slug AS kategori_slug,
       i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik, i.test_verisi,
-      (SELECT concat_ws(' ', u.ad, u.soyad) FROM users u WHERE u.id=i.user_id) AS ad,
+      (SELECT kb_gorunen_ad(u) FROM users u WHERE u.id=i.user_id) AS ad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id

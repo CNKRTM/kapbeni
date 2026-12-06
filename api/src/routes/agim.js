@@ -2,12 +2,12 @@ const router = require('express').Router();
 const { query } = require('../db/pool');
 const { authMiddleware } = require('../middleware/auth');
 router.get('/takip', authMiddleware, async (req,res)=>{
-  const {rows}=await query(`SELECT u.id,u.ad,u.soyad,u.avatar_url,u.puan,u.toplam_satis
+  const {rows}=await query(`SELECT u.id,kb_gorunen_ad(u) AS ad,NULL::text AS soyad,u.avatar_url,u.puan,u.toplam_satis
     FROM takipler t JOIN users u ON u.id=t.takip_edilen WHERE t.takip_eden=$1`,[req.user.id]);
   res.json(rows);
 });
 router.get('/takipci', authMiddleware, async (req,res)=>{
-  const {rows}=await query(`SELECT u.id,u.ad,u.soyad,u.avatar_url,u.puan,u.toplam_satis
+  const {rows}=await query(`SELECT u.id,kb_gorunen_ad(u) AS ad,NULL::text AS soyad,u.avatar_url,u.puan,u.toplam_satis
     FROM takipler t JOIN users u ON u.id=t.takip_eden WHERE t.takip_edilen=$1`,[req.user.id]);
   res.json(rows);
 });

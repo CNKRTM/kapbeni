@@ -40,7 +40,7 @@ router.post('/', authMiddleware, async (req,res)=>{
     VALUES($1,$2,$3,$4,$5) RETURNING *`,[il[0].id,req.user.id,il[0].user_id,tf,mesaj||null]);
   await auditLog('teklif.olustur','api',{userId:req.user.id,detay:{ilan:ilan_uuid,fiyat:teklif_fiyat}});
   require('../lib/olay').kaydet(req,{userId:req.user.id,olay:'teklif',hedefTip:'teklif',hedefId:rows[0].id,detay:{ilan:ilan_uuid,fiyat:teklif_fiyat}});
-  const {rows:ben}=await query('SELECT ad FROM users WHERE id=$1',[req.user.id]);
+  const {rows:ben}=await query('SELECT kb_gorunen_ad(u) AS ad FROM users u WHERE u.id=$1',[req.user.id]);
   await bildirim.gonder({ userId: il[0].user_id, tip: 'teklif_yeni', kaynakTip: 'teklif', kaynakId: rows[0].id,
     baslik: `Yeni teklif: ${bildirim.fiyatTL(teklif_fiyat)}`,
     icerik: `${(ben[0]&&ben[0].ad)||'Bir kullanıcı'}, "${bildirim.kisalt(il[0].baslik,60)}" ilanınıza teklif verdi.`,

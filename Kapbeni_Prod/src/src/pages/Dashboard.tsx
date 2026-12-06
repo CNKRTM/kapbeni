@@ -4,7 +4,7 @@
 //  tekliflerim, degerlendirmeler, aramalar, paketler, kimlik, sikayetlerim.
 //  Entfernt (Burak 02.12.2026): Aldıklarım & Sattıklarım, Kapbeni Kazancım,
 //  Kayıtlı Kartlar, Güven Puanım, Satıcı Doğrulama/Selfie-KYC. Statt KYC gibt es
-//  „Kimlik (T.C.)“ (components/kb/KimlikKart.tsx). Alles mit echten Daten.
+//  „Kimlik“ (components/kb/KimlikKart.tsx). Alles mit echten Daten.
 //  Handy: Reiter als Chip-Leiste oben; ab 900 px Seitenleiste links.
 // ════════════════════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef } from 'react'
@@ -23,6 +23,7 @@ import { useGeriKapat } from '../lib/geriTusu'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { PuanRoller } from '../components/kb/Puan'
 import { t, yerel } from '../lib/dil'
+import { kimlikTamamMi } from '../lib/tcDurum'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -67,6 +68,7 @@ interface Props {
 // Status-Abzeichen in „İlanlarım“ (v1.34.0) – aktive Inserate tragen keins.
 const DURUM_ROZET: Record<string, [string, string]> = {
   moderasyonda: ['Yayına hazırlanıyor', 'gold'],
+  kimlik_bekliyor: ['Kimlik bekleniyor', 'gold'],   // Paket A P15: wartet auf die Kimlik-Prüfung
   satildi: ['Satıldı', 'ok'],
   reddedildi: ['Yayınlanmadı', 'red'],
   pasif: ['Yayında değil', ''],
@@ -84,6 +86,7 @@ const TEKLIF_DURUM: Record<string, [string, string]> = {
 }
 const ARSIV_GRUND: Record<string, string> = {
   silindi: 'Sildiniz', reddedildi: 'Yayınlanmadı', admin_kaldirdi: 'Kaldırıldı', hesap_kapatildi: 'Hesap kapatıldı',
+  kimlik_dogrulanmadi: 'Kimlik doğrulanmadı',
 }
 
 const tarih = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(yerel(), { day: '2-digit', month: 'short', year: 'numeric' }) : '')
@@ -122,7 +125,7 @@ export default function Dashboard({
 
   const [ilanlar, setIlanlar] = useState<(Listing & { ilanDurum: string })[]>([])
   const [arsiv, setArsiv] = useState<any[]>([])
-  const [ilanFiltre, setIlanFiltre] = useState<'yayinda' | 'pasif' | 'arsiv'>('yayinda')
+  const [ilanFiltre, setIlanFiltre] = useState<'yayinda' | 'bekliyor' | 'pasif' | 'arsiv'>('yayinda')
   const [teklifler, setTeklifler] = useState<any[]>([])
   const [gelenBekleyen, setGelenBekleyen] = useState<number | null>(null)
   const [degerlendirmeler, setDegerlendirmeler] = useState<any[]>([])
@@ -165,7 +168,8 @@ export default function Dashboard({
   const [gbDurum, setGbDurum] = useState<'' | 'gonderiliyor' | 'ok' | 'hata'>('')
 
   const displayName = u?.takma_ad_aktif && u?.takma_ad ? u.takma_ad : [u?.ad, u?.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
-  const tcKayitli = ['bekliyor', 'dogrulandi'].includes(u?.tc_dogrulama_durumu) || !!(u?.tc_kayitli || u?.tc_maske)
+  // Paket A (P14/P15): nur die geprüfte Kimlik zählt (Chip-Prüfung in der App)
+  const tcKayitli = kimlikTamamMi(u)
 
   // Nach Bearbeiten/Loeschen/Anlegen ausserhalb: Merker leeren → Ladeeffekt greift erneut
   const ersterLauf = useRef(true)
@@ -247,7 +251,8 @@ export default function Dashboard({
   }
 
   const yayinda = ilanlar.filter((l) => l.ilanDurum === 'aktif')
-  const pasif = ilanlar.filter((l) => l.ilanDurum !== 'aktif')
+  const bekleyen = ilanlar.filter((l) => l.ilanDurum === 'kimlik_bekliyor')
+  const pasif = ilanlar.filter((l) => l.ilanDurum !== 'aktif' && l.ilanDurum !== 'kimlik_bekliyor')
 
   const NAV: { grup: string; items: { key: Tab; label: string; icon: string }[] }[] = [
     { grup: t('Hesabım'), items: [
@@ -260,7 +265,7 @@ export default function Dashboard({
       { key: 'paketler', label: t('Kampanyalar & Paketler'), icon: 'ti-gift' },
     ] },
     { grup: t('Hesap'), items: [
-      { key: 'kimlik', label: t('Kimlik (T.C.)'), icon: 'ti-id' },
+      { key: 'kimlik', label: t('Kimlik'), icon: 'ti-id' },
       { key: 'sikayetlerim', label: t('Şikayetlerim'), icon: 'ti-flag' },
     ] },
   ]
@@ -340,8 +345,10 @@ export default function Dashboard({
             <div className="kb-hs-kart" style={{ marginBottom: 12 }}>
               <div className="kb-hs-row">
                 <span className="ic"><i className="ti ti-id" /></span>
-                <div className="tx"><b>{t('T.C. kimlik numaranızı ekleyin')}</b><small>{t('İlan vermek için tek gereken kontrol budur.')}</small></div>
-                <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => gehe('kimlik')}>{t('Ekle')}</button>
+                <div className="tx"><b>{t('Kimliğini doğrula')}</b><small>{bekleyen.length
+                  ? t('{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.', { n: bekleyen.length })
+                  : t('İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.')}</small></div>
+                <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => gehe('kimlik')}>{t('Doğrula')}</button>
               </div>
             </div>
           )}
@@ -371,11 +378,12 @@ export default function Dashboard({
         </>
       )
       case 'ilanlarim': {
-        const liste = ilanFiltre === 'yayinda' ? yayinda : pasif
+        const liste = ilanFiltre === 'yayinda' ? yayinda : ilanFiltre === 'bekliyor' ? bekleyen : pasif
         return (
           <>
             <div className="kb-hscroll" style={{ marginBottom: 6 }}>
               <button className={`kb-chip kb-chip-sm${ilanFiltre === 'yayinda' ? ' on' : ''}`} onClick={() => setIlanFiltre('yayinda')}>{t('Yayında ({n})', { n: yayinda.length })}</button>
+              {bekleyen.length > 0 && <button className={`kb-chip kb-chip-sm${ilanFiltre === 'bekliyor' ? ' on' : ''}`} onClick={() => setIlanFiltre('bekliyor')}>{t('Kimlik bekleniyor ({n})', { n: bekleyen.length })}</button>}
               <button className={`kb-chip kb-chip-sm${ilanFiltre === 'pasif' ? ' on' : ''}`} onClick={() => setIlanFiltre('pasif')}>{t('Yayında değil ({n})', { n: pasif.length })}</button>
               <button className={`kb-chip kb-chip-sm${ilanFiltre === 'arsiv' ? ' on' : ''}`} onClick={() => setIlanFiltre('arsiv')}>{t('Arşiv ({n})', { n: arsiv.length })}</button>
             </div>

@@ -837,6 +837,7 @@ require('./medya')(app, { db, adminAuth, auditAdmin });
 require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
 require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
 require('./guven')(app, { db, adminAuth, Y, hataYanit });
+require('./kimlikBekleme')(app, { db, adminAuth, Y, hataYanit });   // Paket A P15: Kimliğini doğrulamamış satıcılar
 require('./finans')(app, { db, adminAuth, Y, hataYanit });   // Etappe 1 Zahlung: Paket Siparişleri, Ödemeler, iyzico   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./muhasebe')(app, { db, adminAuth, Y, hataYanit });   // Etappe 2: Finans Özeti, Faturalar, İadeler, KolayBi, PDF Motoru
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
