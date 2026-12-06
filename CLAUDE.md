@@ -2413,6 +2413,67 @@ Auftrag Hauptagent/Burak.
   İlan ver verlangt Anmeldung, das Handy war nicht angemeldet (keine Anmeldung mit Buraks Daten), WebView-Debugging ist aus.
   → Burak: angemeldet İlan ver › Fotoğraflar › Foto wählen › „Fotoğraftan doldur“ prüfen.
 
+### 2026-12-06 — v1.74.0 Sammelliste 3: Mehrsprachigkeit, İlan ver mit YZ-Wahl, Kargo-Nummer (GO Burak)
+- Liste: `17-sammelliste-3.md`, Punkte 1–4.
+- App 0.4.0 (versionCode 17) ist auf Buraks Xiaomi installiert.
+- Deploy auf Staging ist erledigt. GitHub origin/main = 494abe3.
+
+**Mehrsprachigkeit (Punkt 4)**
+- Grundlage `src/lib/dil.ts`. Der türkische Text ist der Schlüssel, Rückfall ist Türkisch.
+- Sprachdateien liegen in `src/i18n/<dil>/<bereich>.ts`:
+  - Sprachen: de, en, ar, ru, uk, az
+  - Bereiche: kabuk, ilanver, ilan, hesap, iletisim, anasayfa
+  - Es wird nur die aktive Sprache geladen.
+- Reihenfolge der Sprachwahl:
+  1. `?dil=` in der Adresse
+  2. `localStorage kb_dil`
+  3. `navigator.languages`
+  4. tr
+- Arabisch läuft mit `dir=rtl` und der Klasse `.kb-rtl`.
+- **`t()` nie auf Modulebene aufrufen.**
+- Sprachwähler `DilSecici`: Flagge (flag-icons, MIT) und Sprachname. Er sitzt in der Navbar, im Handy-Menü, im ProfileDrawer und im Footer.
+- Nicht übersetzt:
+  - Rechtstexte (mit Hinweis), Admin, Nutzerinhalte
+  - Kategorien und Merkmale aus der DB (offen)
+  - Servertexte, Bildirim und Push (offen)
+
+**İlan ver (Punkt 1)**
+- In der App neuer Schritt −1 mit der Wahl zwischen „Yapay zekâ desteğiyle“ und „Kendim seçerim“.
+- YZ-Weg: zuerst das Foto, dann die Analyse. Die YZ schlägt Kategorie, Başlık, Açıklama und Marka/Model vor, dann folgt der Hinweis „son söz senin“.
+- Die Website stellt keine Frage, sie zeigt nur einen Hinweis auf die App.
+
+**App-Band (Punkt 3)**
+- UygulamaBlok Schritt 2 heißt jetzt „Kategoriyi seç ya da telefonun önersin“.
+
+**Kargo-Nummer (Punkt 2)**
+- Migration `20261209_01_mesaj_kargo.sql`: neue Spalten `mesajlar.tip` und `ek`. DB-Sicherung vorher: `/root/db-sicherung/vor-v174-20261206-1240.dump`.
+- `kargo.js` und `kargoFirmalari.json` mit 12 Firmen. Deep-Link nur, wo er belegt ist.
+- Neue Endpunkte: `GET /api/mesajlar/kargo-firmalari` und `POST /api/mesajlar/konusma/:id/kargo`.
+  - Nur der Verkäufer darf senden.
+  - Der Käufer bekommt Bildirim und Push.
+- In Messages:
+  - Knopf 🚚, nur für den Verkäufer.
+  - „Fişten oku“, nur in der App.
+  - Karte mit Nummer, Kopieren-Knopf und Link zur Firma.
+  - Hinweis „Kap Beni gönderi takibi yapmaz…“.
+- Feste Regel (Burak): Kap Beni verfolgt keine Sendungen. Erlaubt ist nur der Austausch der Nummer mit einem Link zur Kargo-Firma.
+
+**Stand Sammelliste 3:** Punkte 1–4 sind in v1.74.0 gebaut und auf Staging. Das Durchklicken am Handy steht noch aus.
+
+### 2026-12-06 — v1.75.0 / v1.75.1 (Burak nach Handytest), App 0.4.2 (versionCode 19)
+- **Katalog übersetzt:** Kategorien, Merkmal-Namen und Auswahlwerte aus der DB (~600 Schlüssel je Sprache) in `i18n/<dil>/katalog.ts`.
+  Eigenes Wörterbuch mit Funktion **`tk()`** in `lib/dil.ts`, getrennt von `t()`, weil gleiche türkische Wörter kollidieren
+  („Giriş“ = Erdgeschoss vs. Anmelden, in v1.75.0 sichtbar, in v1.75.1 behoben). Angewendet in `kategoriAgac.adapt` (Labels),
+  `ilanZuListing` (category), Details (Kategoriepfad, Merkmale), Discover-Filter, SellModal-Felder. Gespeicherte Werte bleiben türkisch.
+- Vitrin-Folien (hero_slider) über `t()`; die 11 aktuellen Texte sind übersetzt. Neue Admin-Texte erscheinen türkisch, bis sie in anasayfa.ts stehen.
+- Hızlı İlan Schritt 3: Hinweise „yapay zekâ ile kontrol edilir“ / „ekibimiz inceler“ entfernt (keine Prüfung, Burak).
+- Sprachwähler: Liste wird beim Öffnen am Bildschirm ausgerichtet (links/rechts, Höhe begrenzt), Handy-Footer schnitt ab.
+- YZ-Start: Wahl „Kamerayla çek“ (capture=environment) / „Galeriden seç“, danach `components/kb/FotoKirp.tsx`
+  (Rahmen 4:3, Daumen verschieben, zwei Finger/Regler/± zoomen, Canvas → JPEG, alles im Gerät), dann YZ-Analyse.
+- Offen: „Erkek/Kadın/Çocuk“ sind in der DB Kategorie und Geschlechtswert zugleich, ein Schlüssel → eine Übersetzung (DE „Herren/Damen“).
+- App 0.4.1 (aus v1.75.0, mit dem „Giriş“-Fehler) ist überholt; App 0.4.2 aus v1.75.1 ist auf Buraks Xiaomi installiert. GitHub origin/main = f8454e9.
+- Entschieden (Burak): DE „Herren/Damen“ auch beim Geschlecht reicht. Neue Admin-Folientexte bleiben türkisch, bis übersetzt.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
