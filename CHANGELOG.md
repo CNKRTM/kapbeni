@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.72.1 — 2026-12-06
+
+Zahlung: Ergebnis-Symbol ohne Bestellnr.; Kimlik-Band Musterkarte Örnek (Hauptagent)
+
 ## 1.72.0 — 2026-12-06
 
 Zahlung Etappe 1: Paket-Bestellungen mit iyzico Checkout Form (Sandbox), Altlasten Treuhand/Gratis-Abo/Param abgeschaltet, Admin Muhasebe: Paket Siparişleri, Ödemeler, iyzico

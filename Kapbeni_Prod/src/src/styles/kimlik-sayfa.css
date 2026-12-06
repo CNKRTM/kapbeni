@@ -195,3 +195,21 @@
 .kb-kd .btn-ghost-w{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
 .kb-kd .sec-t{font-size:clamp(22px,3vw,30px);letter-spacing:-.02em;margin:0 0 14px}
 .kb-kd .yeni{font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px}
+
+/* Startseiten-Band: Musterprofilkarte unter „Rıza“ (Mockup 11-Cankartim UI, 06.12.2026) */
+.kb-kd .mid{display:grid;gap:16px;min-width:0}
+.kb-kd .pk{position:relative;justify-self:start;display:flex;gap:12px;align-items:center;background:#fff;color:var(--ink);border-radius:18px;padding:12px 14px 12px 12px;box-shadow:0 14px 34px rgba(0,0,0,.28);max-width:100%;min-width:0}
+.kb-kd .pk .av{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none;background:#E9EEF5;box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--line)}
+.kb-kd .pk .av svg{width:100%;height:100%;display:block}
+.kb-kd .pk .tx{min-width:0;display:grid;gap:3px}
+.kb-kd .pk b{font-size:15px;line-height:1.2}
+.kb-kd .pk .meta{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 10px}
+.kb-kd .pk .meta span{display:inline-flex;align-items:center;gap:3px}
+.kb-kd .pk .meta i{font-size:13px}
+.kb-kd .pk .ornek{position:absolute;top:-9px;right:12px;background:#FFF4D6;color:#7A5600;font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:2px 8px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.kb-kd .pk .rz{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#E7F6EE;color:var(--green);white-space:nowrap;justify-self:start;transform-origin:left center;opacity:0;transform:scale(.6);transition:opacity .35s,transform .45s cubic-bezier(.3,1.6,.5,1)}
+.kb-kd .pk .rz i{font-size:14px}
+.kb-kd .pk.ok .rz{opacity:1;transform:none}
+.kb-kd .pk.ok .av{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--green);transition:box-shadow .35s}
+@media(max-width:420px){.kb-kd .pk .rz{font-size:11px;padding:3px 7px}}
+@media(prefers-reduced-motion:reduce){.kb-kd .pk .rz{opacity:1;transform:none;transition:none}}

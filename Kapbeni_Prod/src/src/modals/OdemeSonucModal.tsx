@@ -29,7 +29,8 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
   }, [siparisNo, isLoggedIn])
 
   const ok = s?.durum === 'odendi'
-  const bekliyor = !s && !hata ? true : s?.durum === 'beklemede'
+  // Uhr nur, solange wirklich nachgefragt wird; ohne Bestellnummer gilt der Abbruch (X)
+  const bekliyor = (!!siparisNo && isLoggedIn && !s && !hata) || s?.durum === 'beklemede'
   const ikon = ok ? 'ti-circle-check-filled' : bekliyor ? 'ti-clock' : 'ti-circle-x-filled'
   const renk = ok ? 'var(--green)' : bekliyor ? 'var(--ink2)' : 'var(--red)'
   const baslik = !siparisNo ? 'Ödeme tamamlanamadı'
