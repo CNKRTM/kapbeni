@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IKON } from '../../pages/legal/KimlikDogrulama'
 import '../../styles/kimlik-sayfa.css'
 
-// Gezeichnetes Profilbild der Musterkarte (keine echte Person, Mockup 11-Cankartim UI 06.12.2026)
+// Früheres gezeichnetes Profilbild (Rückfall); seit 06.12.2026 Foto von Burak geliefert: public/kimlik/ornek-satici.webp
 const AVATAR = '<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" fill="#DCE6F2"/><path d="M6 62c2-14 12-20 24-20s22 6 24 20z" fill="#C0392B"/><rect x="25" y="34" width="10" height="10" rx="4" fill="#D9A27E"/><ellipse cx="30" cy="27" rx="12" ry="14" fill="#E8B48F"/><path d="M17 27c-1-11 5-16 13-16s14 5 13 16c-2-6-7-9-13-9s-11 3-13 9z" fill="#3B2A22"/><circle cx="25.5" cy="28" r="1.4" fill="#2B2F38"/><circle cx="34.5" cy="28" r="1.4" fill="#2B2F38"/><path d="M26.5 34q3.5 2.4 7 0" fill="none" stroke="#A4504A" stroke-width="1.5" stroke-linecap="round"/></svg>'
 
 const ADIMLAR: [string, string][] = [[IKON.doc, 'Rıza'], [IKON.scan, 'Kartın arka yüzü'], [IKON.nfc, 'Çip, NFC'], [IKON.face, 'Yüz']]
@@ -39,7 +39,7 @@ export default function KimlikBand() {
           {/* Musterverkäufer (statisch, als „Örnek“ gekennzeichnet): Rozet erscheint, wenn „Yüz“ aufleuchtet */}
           <div className={'pk' + (aktif === 3 || ruhig ? ' ok' : '')} aria-label="Örnek satıcı kartı" data-testid="kimlik-band-ornek">
             <span className="ornek">Örnek</span>
-            <span className="av" dangerouslySetInnerHTML={{ __html: AVATAR }} />
+            <span className="av"><img src="/kimlik/ornek-satici.webp" alt="Örnek satıcı profil fotoğrafı" width={52} height={52} loading="lazy" /></span>
             <div className="tx">
               <b>Deniz K.</b>
               <div className="meta"><span><i className="ti ti-map-pin" />Eskişehir</span><span><i className="ti ti-calendar" />Üye: Mart 2025</span></div>

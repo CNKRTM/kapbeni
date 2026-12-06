@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.73.2 — 2026-12-06
+
+Kimlik-Band: Musterprofil mit Foto
+
+- Chronik: App 0.3.5 IlanAsistan, App 0.3.6 Fotoğraftan doldur (v1.73.1)
+
 ## 1.73.1 — 2026-12-06
 
 Fotoğraftan doldur (App, IlanAsistan) + site-ayarlari → Modul ayarlar

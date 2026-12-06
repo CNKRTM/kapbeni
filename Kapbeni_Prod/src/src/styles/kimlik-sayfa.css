@@ -213,3 +213,4 @@
 .kb-kd .pk.ok .av{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--green);transition:box-shadow .35s}
 @media(max-width:420px){.kb-kd .pk .rz{font-size:11px;padding:3px 7px}}
 @media(prefers-reduced-motion:reduce){.kb-kd .pk .rz{opacity:1;transform:none;transition:none}}
+.kb-kd .pk .av img{width:100%;height:100%;object-fit:cover;display:block}
