@@ -1156,3 +1156,11 @@ html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(
 .kb-ft-pay p{margin:0;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .kb-ft-pay .banks{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center;justify-content:center;max-width:820px}
 .kb-ft-pay .banks img{height:26px;width:auto;object-fit:contain}
+
+/* App: Blöcke kräftiger schattiert und mit grauer Haarlinie, damit sie auch bei Sonnenlicht erkennbar sind
+   (Burak 06.12.2026). Alle Blöcke nutzen --sh/--sh2 bzw. --line, daher genügt das Umsetzen der Variablen. */
+html.kb-app{
+  --line:#D3D8E0;
+  --sh:0 0 0 1px rgba(20,22,30,.14),0 2px 4px rgba(20,22,30,.08),0 8px 24px rgba(20,22,30,.12);
+  --sh2:0 0 0 1px rgba(20,22,30,.14),0 14px 40px rgba(20,22,30,.22);
+}

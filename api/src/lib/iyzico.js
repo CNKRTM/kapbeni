@@ -1,0 +1,95 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  iyzico-Client (Etappe 1 Zahlung, 07.12.2026) — Checkout Form initialisieren und abfragen.
+//
+//  Bewusst ohne npm „iyzipay“: kapbeni braucht nur zwei Aufrufe (später Cancel/Refund),
+//  und die IYZWSv2-Signatur ist in lib/entegrasyon.js (Verbindungstest) schon erprobt.
+//  Keine neue Abhängigkeit, kein Callback-Stil, volle Kontrolle über Zeitgrenzen.
+//
+//  Schlüssel und Modus kommen aus der Integration „iyzico“ (Admin › Entegrasyonlar,
+//  Rückfall IYZICO_API_KEY/IYZICO_SECRET_KEY aus /etc/kapbeni.env). Solange
+//  KAPBENI_ORTAM nicht „prod“ ist, geht jeder Aufruf an die Sandbox — auch wenn jemand
+//  den Modus „live“ einträgt.
+// ════════════════════════════════════════════════════════════════════════════
+const entegrasyon = require('./entegrasyon');
+
+const CALLBACK_URL = 'https://kapbeni.com/api/odeme/iyzico-callback';
+const CIKIS_IP = '178.224.228.41';   // ausgehende IPv4 der VM (im iyzico-Panel eingetragen)
+
+/** Nutzbare Einstellung oder null (disabled, Schlüssel fehlen). Nie Schlüssel nach außen geben. */
+async function ayar() {
+  const a = await entegrasyon.ayar('iyzico').catch(() => null);
+  if (!a || a.mod === 'disabled') return null;
+  const { apiKey, secretKey, baseUrl, sandboxUrl } = a.degerler;
+  if (!apiKey || !secretKey) return null;
+  const canli = a.mod === 'live' && entegrasyon.ORTAM === 'prod';
+  const basis = String(canli ? baseUrl : sandboxUrl || 'https://sandbox-api.iyzipay.com').replace(/\/$/, '');
+  return { mod: canli ? 'live' : 'test', sandbox: !canli, basis, apiKey, secretKey };
+}
+
+async function istek(cfg, uri, govde) {
+  const body = JSON.stringify(govde);
+  const r = await fetch(cfg.basis + uri, {
+    method: 'POST', body, signal: AbortSignal.timeout(15000),
+    headers: { ...entegrasyon.iyzicoAuth(cfg.apiKey, cfg.secretKey, uri, body), Accept: 'application/json' },
+  });
+  const d = await r.json().catch(() => ({}));
+  return d;
+}
+
+const tutarStr = (n) => Number(n).toFixed(2);
+
+/**
+ * Checkout Form initialisieren.
+ * @param s Bestellung (Zeile aus paket_siparisleri), @param kunde { id, ad, soyad, email, telefon, ip }
+ * @returns { ok, token, paymentPageUrl, tokenExpireTime, hata, kod }
+ */
+async function checkoutFormBaslat(cfg, s, kunde) {
+  const ip = kunde.ip && /^\d{1,3}(\.\d{1,3}){3}$/.test(kunde.ip) ? kunde.ip : CIKIS_IP;
+  const kurumsal = s.tur === 'kurumsal';
+  const vknOk = kurumsal && /^\d{10,11}$/.test(String(s.fatura_vkn || ''));
+  const ad = (kunde.ad || '').trim() || (kurumsal ? 'Kurumsal' : 'Müşteri');
+  const soyad = (kunde.soyad || '').trim() || (kurumsal ? 'Müşteri' : 'Kap Beni');
+  const il = s.fatura_il || 'İstanbul';
+  const adres = [s.fatura_adres, s.fatura_ilce, s.fatura_il].filter(Boolean).join(', ').slice(0, 250) || il;
+  const kisi = (kurumsal ? s.fatura_unvan : s.fatura_ad_soyad) || `${ad} ${soyad}`;
+  const fiyat = tutarStr(s.toplam);
+  const govde = {
+    locale: 'tr',
+    conversationId: s.siparis_no,
+    price: fiyat,
+    paidPrice: fiyat,
+    currency: 'TRY',
+    basketId: s.siparis_no,
+    paymentGroup: 'LISTING',
+    callbackUrl: CALLBACK_URL,
+    enabledInstallments: [1],
+    buyer: {
+      id: String(kunde.id),
+      name: ad.slice(0, 50),
+      surname: soyad.slice(0, 50),
+      email: kunde.email,
+      // kapbeni speichert die T.C. nur als HMAC → nie Klartext. Kurumsal: VKN, sonst iyzico-Platzhalter.
+      identityNumber: vknOk ? String(s.fatura_vkn) : '11111111111',
+      registrationAddress: adres,
+      city: il,
+      country: 'Turkey',
+      ip,
+      ...(kunde.telefon && /^\+90\d{10}$/.test(kunde.telefon) ? { gsmNumber: kunde.telefon } : {}),
+      ...(s.fatura_posta_kodu ? { zipCode: s.fatura_posta_kodu } : {}),
+    },
+    billingAddress: { contactName: String(kisi).slice(0, 100), city: il, country: 'Turkey', address: adres,
+      ...(s.fatura_posta_kodu ? { zipCode: s.fatura_posta_kodu } : {}) },
+    basketItems: [{ id: s.kalem_tipi === 'kredi' ? `KREDI-${s.kredi_paket_id}` : `PAKET-${s.paket_id}`,
+      name: String(s.urun_adi).slice(0, 100), category1: s.kalem_tipi === 'kredi' ? 'Kredi' : 'Paket', itemType: 'VIRTUAL', price: fiyat }],
+  };
+  const d = await istek(cfg, '/payment/iyzipos/checkoutform/initialize/auth/ecom', govde);
+  if (d.status !== 'success' || !d.token) return { ok: false, kod: d.errorCode || null, hata: d.errorMessage || 'iyzico yanıtı başarısız' };
+  return { ok: true, token: d.token, paymentPageUrl: d.paymentPageUrl || null, tokenExpireTime: d.tokenExpireTime || null };
+}
+
+/** Ergebnis zu einem Token abfragen (Server zu Server, maßgeblich für den Callback). */
+async function checkoutFormSorgula(cfg, token, conversationId) {
+  return istek(cfg, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: conversationId || undefined, token });
+}
+
+module.exports = { ayar, checkoutFormBaslat, checkoutFormSorgula, CALLBACK_URL, CIKIS_IP };

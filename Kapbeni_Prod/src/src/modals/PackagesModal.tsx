@@ -1,24 +1,25 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  Paketler (UI A Stufe 4, Optik „Entwurf A Pazar“).
+//  Paketler (UI A Stufe 4, Optik „Entwurf A Pazar“) — seit Etappe 1 Zahlung (07.12.2026) mit Kauf.
 //
-//  Pakete kommen weiter aus GET /abonelik/paketler, Kupon-Prüfung über
-//  GET /abonelik/kupon-kontrol (nur lesend).
-//
-//  Kaufen ist bewusst abgeschaltet: POST /abonelik/satin-al legte bisher ohne
-//  jede Zahlung sofort ein aktives Abonnement an (mit odeme_tutari, zählte den
-//  Kupon hoch) und die Maske meldete „Satın Alma Başarılı!“. Eine Zahlungs-
-//  anbindung (iyzico) ist nicht eingerichtet. Bis dahin: Knopf „Yakında“,
-//  deaktiviert, mit neutralem Hinweis. Keine Wirkungs- oder Garantieversprechen,
-//  angezeigt wird nur, was die API je Paket liefert (Name, Preis, İlan hakkı, Süre).
+//  Ablauf: Paket wählen → „Devam et“ → Zusammenfassung (Beträge rechnet der Server aus der DB:
+//  GET /odeme/paket/onizleme), Rechnungsangaben (vorbelegt aus GET /odeme/fatura-bilgisi),
+//  Haken Mesafeli Satış + Ön Bilgilendirme → POST /odeme/paket/baslat → Weiterleitung auf die
+//  iyzico-Zahlungsseite. Das Ergebnis zeigt #/odeme/sonuc (OdemeSonuc).
+//  Kap Beni verkauft hier nur eigene Leistungen (İlan-Pakete). Keine Wirkungs- oder Garantieversprechen.
+//  In der nativen App wird nicht verkauft (App-Store-Regeln für digitale Güter): nur Hinweis.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { ve } from '../api'
+import { ve, odemeApi } from '../api'
+import { IST_APP } from '../lib/app'
 
 interface Props {
   onClose: () => void
 }
+
+const tl = (n: number) => `${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
 
 export default function PackagesModal({ onClose }: Props) {
   const { isLoggedIn } = useAuth()
@@ -28,6 +29,17 @@ export default function PackagesModal({ onClose }: Props) {
   const [coupon, setCoupon] = useState<any>(null)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [selected, setSelected] = useState<any>(null)
+  // Kauf
+  const [adim, setAdim] = useState<'liste' | 'odeme'>('liste')
+  const [odemeAktif, setOdemeAktif] = useState<boolean | null>(null)
+  const [hesapTipi, setHesapTipi] = useState<'bireysel' | 'kurumsal' | null>(null)
+  const [ozet, setOzet] = useState<any>(null)
+  const [fatura, setFatura] = useState<any>({})
+  const [onayMs, setOnayMs] = useState(false)
+  const [onayOb, setOnayOb] = useState(false)
+  const [hata, setHata] = useState<string | null>(null)
+  const [hataAlan, setHataAlan] = useState<string[]>([])
+  const [gonderiliyor, setGonderiliyor] = useState(false)
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -36,6 +48,10 @@ export default function PackagesModal({ onClose }: Props) {
         .then((d: any) => setPackages(Array.isArray(d) ? d : []))
         .catch(() => {})
         .finally(() => setYukleniyor(false))
+      if (!IST_APP) {
+        odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
+        odemeApi.faturaBilgisi().then((f: any) => { setFatura(f || {}); setHesapTipi(f?.hesap_tipi || null) }).catch(() => {})
+      }
     }
   }, [isLoggedIn])
 
@@ -58,12 +74,50 @@ export default function PackagesModal({ onClose }: Props) {
 
   const calcPrice = (pkg: any) => {
     if (!coupon?.gecerli || coupon.indirim_degeri == null) return pkg.fiyat
-    if (coupon.indirim_tipi === 'yuzde') return Math.round(pkg.fiyat * (1 - coupon.indirim_degeri / 100))
+    if (coupon.indirim_tipi === 'yuzde') return Math.round(pkg.fiyat * (1 - coupon.indirim_degeri / 100) * 100) / 100
     return Math.max(0, pkg.fiyat - coupon.indirim_degeri)
   }
 
   const bireysel = packages.filter((p) => p.hesap_tipi === 'bireysel')
   const kurumsal = packages.filter((p) => p.hesap_tipi === 'kurumsal')
+  const satinAlinabilir = (p: any) => !!p && Number(p.fiyat) > 0 && (!hesapTipi || p.hesap_tipi === hesapTipi)
+
+  const devam = async () => {
+    if (!selected) return
+    setHata(null); setHataAlan([])
+    try {
+      const kupon = coupon?.gecerli ? couponCode.trim() : ''
+      const o = await odemeApi.onizleme(selected.id, kupon)
+      setOzet(o); setAdim('odeme')
+    } catch (e: any) { setHata(e?.message || 'Özet alınamadı.') }
+  }
+
+  const odemeyeGec = async () => {
+    setHata(null); setHataAlan([])
+    if (!onayMs || !onayOb) { setHata('Devam etmek için iki metni de onaylamalısın.'); return }
+    setGonderiliyor(true)
+    try {
+      const r: any = await odemeApi.baslat({
+        paket_id: selected.id,
+        kupon_kodu: coupon?.gecerli ? couponCode.trim() : undefined,
+        fatura,
+        onaylar: { mesafeli_satis: true, on_bilgilendirme: true },
+      })
+      if (r?.odeme_url) { window.location.href = r.odeme_url; return }
+      setHata('Ödeme sayfası açılamadı.')
+    } catch (e: any) {
+      setHata(e?.message || 'Ödeme başlatılamadı.')
+      if (Array.isArray(e?.daten?.alanlar)) setHataAlan(e.daten.alanlar)
+    } finally { setGonderiliyor(false) }
+  }
+
+  const feld = (k: string, label: string, opt = false, ph = '') => (
+    <div className={`kb-f${hataAlan.includes(k) ? ' bad' : ''}`}>
+      <label htmlFor={`ft-${k}`}>{label}{opt ? <span className="opt">isteğe bağlı</span> : <span className="req">*</span>}</label>
+      <input id={`ft-${k}`} className="kb-inp" style={hataAlan.includes(k) ? { borderColor: 'var(--red)' } : undefined}
+        value={fatura[k] || ''} placeholder={ph} onChange={(e) => setFatura({ ...fatura, [k]: e.target.value })} />
+    </div>
+  )
 
   const PackageCard = (pkg: any) => {
     const isSelected = selected?.id === pkg.id
@@ -93,6 +147,77 @@ export default function PackagesModal({ onClose }: Props) {
     )
   }
 
+  const kauflBereich = () => {
+    if (IST_APP) return (
+      <div className="mt-5 pt-4 border-t border-[var(--line)]">
+        <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> Paket satın alma web sitesinden yapılır: kapbeni.com</p>
+      </div>
+    )
+    const uygun = satinAlinabilir(selected)
+    return (
+      <div className="mt-5 pt-4 border-t border-[var(--line)]">
+        <button type="button" onClick={devam} disabled={!uygun || odemeAktif === false}
+          className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
+          {selected ? `${calcPrice(selected)}₺ · Devam et` : 'Paket seç'}
+        </button>
+        {odemeAktif === false && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Ödeme şu an kullanılamıyor.</p>}
+        {selected && !uygun && Number(selected.fiyat) > 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>
+          {selected.hesap_tipi === 'kurumsal' ? 'Kurumsal paketler yalnız kurumsal hesaplar içindir.' : 'Bu paket bireysel hesaplar içindir.'}</p>}
+        {selected && Number(selected.fiyat) === 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Bu paket ücretsizdir.</p>}
+        {hata && <p className="kb-f-err text-center" role="alert">{hata}</p>}
+      </div>
+    )
+  }
+
+  const odemeAdimi = () => {
+    const kur = hesapTipi === 'kurumsal'
+    return (
+      <>
+        <button type="button" className="kb-lnk mt-3" style={{ fontSize: 13 }} onClick={() => { setAdim('liste'); setHata(null) }}>
+          <i className="ti ti-arrow-left" /> Paketlere dön
+        </button>
+        <div className="mt-3 p-4 rounded-[var(--r)]" style={{ background: 'var(--bg)' }}>
+          <p className="font-extrabold text-[var(--ink)] m-0">{ozet?.urun_adi}</p>
+          <p className="text-xs text-[var(--ink2)] mt-1 mb-2">{selected?.ilan_hakki} ilan hakkı · {selected?.sure_gun} gün · tek seferlik ödeme</p>
+          <table className="w-full text-sm"><tbody>
+            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">Liste fiyatı</td><td className="text-right">{tl(ozet.liste_fiyati)}</td></tr>}
+            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">İndirim ({ozet.kupon_kodu})</td><td className="text-right">−{tl(ozet.indirim)}</td></tr>}
+            <tr><td className="text-[var(--ink2)]">Ara toplam (KDV hariç)</td><td className="text-right">{tl(ozet?.ara_toplam)}</td></tr>
+            <tr><td className="text-[var(--ink2)]">KDV (%{ozet?.kdv_orani})</td><td className="text-right">{tl(ozet?.kdv_tutari)}</td></tr>
+            <tr><td className="font-extrabold text-[var(--ink)] pt-1">Toplam</td><td className="text-right font-extrabold text-[var(--ink)] pt-1">{tl(ozet?.toplam)}</td></tr>
+          </tbody></table>
+        </div>
+
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">Fatura bilgileri · {kur ? 'Kurumsal' : 'Bireysel'}</p>
+        {kur ? (<>
+          {feld('unvan', 'Unvan')}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">{feld('vkn', 'Vergi no (VKN)')}{feld('vergi_dairesi', 'Vergi dairesi')}</div>
+        </>) : feld('ad_soyad', 'Ad soyad')}
+        {feld('adres', 'Adres')}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', 'İl')}{feld('ilce', 'İlçe', true)}{feld('posta_kodu', 'Posta kodu', true)}</div>
+        <p className="kb-f-hint">Fatura {fatura.eposta ? <b>{fatura.eposta}</b> : 'e-posta adresine'} gönderilir.</p>
+
+        <label className="kb-chk">
+          <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />
+          <span><a href="#/mesafeli-satis" target="_blank" rel="noopener">Mesafeli Satış Sözleşmesi</a>’ni okudum ve kabul ediyorum.<span className="req">*</span></span>
+        </label>
+        <label className="kb-chk">
+          <input type="checkbox" checked={onayOb} onChange={(e) => setOnayOb(e.target.checked)} />
+          <span><a href="#/on-bilgilendirme" target="_blank" rel="noopener">Ön Bilgilendirme Formu</a>’nu okudum.<span className="req">*</span></span>
+        </label>
+
+        <div className="mt-5 pt-4 border-t border-[var(--line)]">
+          <button type="button" onClick={odemeyeGec} disabled={gonderiliyor || !onayMs || !onayOb}
+            className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
+            {gonderiliyor ? 'Yönlendiriliyor…' : `${tl(ozet?.toplam)} · Ödemeye geç`}
+          </button>
+          <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Kart bilgilerini iyzico’nun ödeme sayfasında girersin; Kap Beni kart bilgisi görmez ve saklamaz.</p>
+          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length ? `: ${hataAlan.map((a) => ALAN_AD[a] || a).join(', ')}` : ''}</p>}
+        </div>
+      </>
+    )
+  }
+
   return createPortal(
     <div className="kb-ov" onClick={onClose}>
       <div
@@ -105,8 +230,8 @@ export default function PackagesModal({ onClose }: Props) {
       >
         <div className="grab" />
         <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><i className="ti ti-x" /></button>
-        <h3 className="pr-11">Paketler</h3>
-        <p className="text-sm text-[var(--ink2)] mt-1 mb-0">İlan hakkı ve süresi pakete göre değişir.</p>
+        <h3 className="pr-11">{adim === 'odeme' ? 'Sipariş özeti' : 'Paketler'}</h3>
+        {adim === 'liste' && <p className="text-sm text-[var(--ink2)] mt-1 mb-0">İlan hakkı ve süresi pakete göre değişir.</p>}
 
         {!isLoggedIn ? (
           <div className="kb-bos mt-4" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
@@ -114,7 +239,7 @@ export default function PackagesModal({ onClose }: Props) {
             <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">Giriş yapın</p>
             <p className="m-0">Paketleri görmek için lütfen önce giriş yapın.</p>
           </div>
-        ) : (
+        ) : adim === 'odeme' ? odemeAdimi() : (
           <>
             {yukleniyor && <p className="text-sm text-[var(--mute)] mt-4">Paketler yükleniyor…</p>}
             {!yukleniyor && packages.length === 0 && (
@@ -141,7 +266,7 @@ export default function PackagesModal({ onClose }: Props) {
               </div>
             )}
 
-            {packages.length > 0 && (
+            {packages.length > 0 && !IST_APP && (
               <div className="kb-f">
                 <label htmlFor="paket-kupon">Kupon kodu <span className="opt">isteğe bağlı</span></label>
                 <div className="flex gap-2">
@@ -172,13 +297,7 @@ export default function PackagesModal({ onClose }: Props) {
               </div>
             )}
 
-            {/* Kaufen: Zahlungsanbindung fehlt → deaktiviert (siehe Kopfkommentar) */}
-            <div className="mt-5 pt-4 border-t border-[var(--line)]">
-              <button type="button" disabled className="kb-btn kb-btn-red w-full opacity-60 cursor-not-allowed">
-                {selected ? `${calcPrice(selected)}₺ · Yakında` : 'Yakında'}
-              </button>
-              <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>Ödeme altyapısı henüz aktif değil.</p>
-            </div>
+            {packages.length > 0 && kauflBereich()}
           </>
         )}
       </div>

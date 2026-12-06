@@ -527,10 +527,7 @@ app.get('/admin/api/dashboard/loglar', adminAuth, (req,res)=>{
 // T.C.-Status sieht der Admin nur als Abzeichen/Maske in der Kundenakte.
 
 // Tote Tabellen ilan_sikayetler / destek_talepleri: Endpunkte entfernt (C1)
-// Ödemeler
-app.get('/admin/api/odemeler', adminAuth, async (req,res)=>{
-  res.json((await db.query(`SELECT o.*, u.ad,u.soyad FROM odemeler o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100`)).rows);
-});
+// Ödemeler: seit Etappe 1 Zahlung (07.12.2026) in admin/finans.js aus paket_siparisleri
 // Kategoriler/Slider/Vitaminler (Verwaltung, read)
 // /admin/api/slider → admin/vitrin.js (/admin/api/vitrin, Stufe C3)
 app.get('/admin/api/vitaminler', adminAuth, async (req,res)=>{ res.json((await db.query('SELECT * FROM vitamin_paketler ORDER BY id')).rows); });
@@ -837,7 +834,8 @@ require('./medya')(app, { db, adminAuth, auditAdmin });
 // ── PERSONEL & ROLLER, İŞLEM GÜNLÜĞÜ (Stufe C1, admin/personel.js) ──
 require('./kontrol')(app, { db, adminAuth, Y, hataYanit });
 require('./vitrin')(app, { db, adminAuth, Y, hataYanit });   // Stufe C3: Vitrin / Slider   // Stufe C2: KPI, Riskli İlanlar, Gizle, Şikayet, Kimlik
-require('./guven')(app, { db, adminAuth, Y, hataYanit });   // Stufe G: Değerlendirmeler, Kurumsal, Risk
+require('./guven')(app, { db, adminAuth, Y, hataYanit });
+require('./finans')(app, { db, adminAuth, Y, hataYanit });   // Etappe 1 Zahlung: Paket Siparişleri, Ödemeler, iyzico   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });

@@ -1,0 +1,218 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Paket-/Kredi-Bestellungen (Etappe 1 Zahlung, 07.12.2026).
+//
+//  Kap Beni ist nur Plattform: Geld fließt hier ausschließlich für eigene Leistungen
+//  (İlan-Pakete, Kredi) an Compendus. Kein Kauf zwischen Nutzern, keine Treuhand.
+//
+//  Ablauf: hesapla() rechnet Beträge NUR aus der DB (paketler / kredi_paketleri /
+//  paket_kuponlari) → olustur() legt Bestellung + Einwilligungen in einer Transaktion an →
+//  routes/odeme.js startet iyzico → Callback → odendiIsaretle() verbucht genau einmal
+//  (Abo bzw. Kredi-Gutschrift wie die frühere Gutschrift-Logik, Kupon zählt erst jetzt),
+//  setzt fatura_durum='bekliyor' (Etappe 2 KolayBi holt dort ab).
+// ════════════════════════════════════════════════════════════════════════════
+const fs = require('fs');
+const crypto = require('crypto');
+const { pool } = require('../db/pool');
+
+const SURE_DK = 30;   // offene Bestellung verfällt nach 30 min (iyzico-Token gilt ebenso lange)
+const r2 = (n) => Math.round(Number(n) * 100) / 100;
+
+// Rechtstexte, denen beim Kauf zugestimmt wird: Hash + Sürüm aus der ausgelieferten Datei
+const METIN_DIR = '/opt/kapbeni/Kapbeni_Prod/src/src/pages/legal/metinler';
+const BELGELER = { mesafeli_satis: 'mesafeli-satis.html', on_bilgilendirme: 'on-bilgilendirme.html' };
+function belgeBilgi(belge) {
+  try {
+    const t = fs.readFileSync(`${METIN_DIR}/${BELGELER[belge]}`, 'utf8');
+    const m = t.match(/Sürüm\s+([^·<]{1,40})/);
+    return { surum: m ? m[1].trim() : null, hash: crypto.createHash('sha256').update(t).digest('hex') };
+  } catch { return { surum: null, hash: null }; }
+}
+
+async function olay(db, siparisId, ad, detay = {}) {
+  try { await db.query('INSERT INTO siparis_olaylari (siparis_id, olay, detay) VALUES ($1,$2,$3)', [siparisId, ad, detay]); }
+  catch (e) { console.error('[siparis] olay', ad, e.message); }
+}
+
+/** Offene Bestellungen nach Fristablauf auf „basarisiz“ (Cron alle 5 min und beim Abruf). */
+async function suresiDolanlar(db = pool) {
+  const { rows } = await db.query(`UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi='sure_doldu', basarisiz_at=now(), updated_at=now()
+     WHERE durum='beklemede' AND odeme_son_tarih < now() RETURNING id`);
+  for (const r of rows) await olay(db, r.id, 'sure_doldu', { dk: SURE_DK });
+  return rows.length;
+}
+
+class SiparisHata extends Error { constructor(msg, status = 400, ek = {}) { super(msg); this.status = status; this.ek = ek; } }
+
+function tutarlar(listeBrutto, indirim, kdvOrani) {
+  const toplam = r2(listeBrutto - indirim);
+  const ara = r2(toplam / (1 + Number(kdvOrani) / 100));
+  return { liste_fiyati: r2(listeBrutto), indirim: r2(indirim), toplam, ara_toplam: ara, kdv_orani: Number(kdvOrani), kdv_tutari: r2(toplam - ara) };
+}
+
+/**
+ * Preis aus der DB. { kalem_tipi, paket|kredi, kupon, tutarlar, urun_adi, tur }
+ * user = Zeile aus users. Wirft SiparisHata.
+ */
+async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }) {
+  const tur = user.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel';
+  if (kredi_paket_id) {
+    const k = (await db.query('SELECT * FROM kredi_paketleri WHERE id=$1 AND aktif', [Number(kredi_paket_id) || 0])).rows[0];
+    if (!k) throw new SiparisHata('Kredi paketi bulunamadı.', 404);
+    if (kupon_kodu) throw new SiparisHata('Kupon yalnız ilan paketlerinde geçerlidir.');
+    return { tur, kalem_tipi: 'kredi', kredi: k, kupon: null, urun_adi: `${Number(k.kredi_tutari).toLocaleString('tr-TR')} TL Kap Beni Kredi`,
+      snapshot: { kredi_tutari: Number(k.kredi_tutari), fiyat: Number(k.fiyat) }, ...tutarlar(k.fiyat, 0, k.kdv_orani) };
+  }
+  const p = (await db.query('SELECT * FROM paketler WHERE id=$1 AND aktif=true', [Number(paket_id) || 0])).rows[0];
+  if (!p) throw new SiparisHata('Paket bulunamadı.', 404);
+  if (!(Number(p.fiyat) > 0)) throw new SiparisHata('Bu paket ücretsizdir, ödeme gerekmez.');
+  if ((p.hesap_tipi || 'bireysel') !== tur)
+    throw new SiparisHata(p.hesap_tipi === 'kurumsal' ? 'Kurumsal paketler yalnız kurumsal hesaplar içindir.' : 'Bu paket bireysel hesaplar içindir.', 403);
+  // Netto-Preise (fiyat_kdv_dahil=false) werden auf Brutto hochgerechnet
+  const listeBrutto = p.fiyat_kdv_dahil === false ? r2(Number(p.fiyat) * (1 + Number(p.kdv_orani) / 100)) : Number(p.fiyat);
+  let kupon = null; let indirim = 0;
+  const kod = String(kupon_kodu || '').trim().toUpperCase().slice(0, 50);
+  if (kod) {
+    kupon = (await db.query(`SELECT * FROM paket_kuponlari WHERE upper(kod)=$1 AND aktif=true AND (gecerlilik_bitis IS NULL OR gecerlilik_bitis > NOW())`, [kod])).rows[0];
+    if (!kupon) throw new SiparisHata('Geçersiz veya süresi dolmuş kupon.');
+    if (kupon.kullanim_limiti && kupon.kullanim_sayisi >= kupon.kullanim_limiti) throw new SiparisHata('Kupon kullanım limiti dolmuş.');
+    indirim = kupon.indirim_tipi === 'yuzde' ? r2(listeBrutto * Number(kupon.indirim_degeri) / 100) : Math.min(Number(kupon.indirim_degeri), listeBrutto);
+  }
+  const t = tutarlar(listeBrutto, indirim, p.kdv_orani);
+  if (!(t.toplam > 0)) throw new SiparisHata('Kupon sonrası tutar 0 olamaz.');
+  return { tur, kalem_tipi: 'paket', paket: p, kupon, urun_adi: `Kap Beni ${p.isim}`,
+    snapshot: { isim: p.isim, fiyat: Number(p.fiyat), fiyat_kdv_dahil: p.fiyat_kdv_dahil !== false, ilan_hakki: p.ilan_hakki, sure_gun: p.sure_gun, hesap_tipi: p.hesap_tipi }, ...t };
+}
+
+/** Rechnungsangaben prüfen und normalisieren (Schnappschuss). */
+function faturaKontrol(user, f = {}) {
+  const s = (v, n) => String(v ?? '').trim().slice(0, n);
+  const k = user.hesap_tipi === 'kurumsal';
+  // Leere Felder aus dem Konto ergänzen (Kurumsal: Firmenangaben)
+  f = { ...f, unvan: f.unvan || (k ? user.firma_adi : ''), vkn: f.vkn || (k ? user.vkn : ''), vergi_dairesi: f.vergi_dairesi || (k ? user.vergi_dairesi : ''),
+    adres: f.adres || (k ? user.ticari_adres : ''), il: f.il || user.sehir, ilce: f.ilce || user.ilce };
+  const out = {
+    fatura_ad_soyad: s(f.ad_soyad, 200) || s(`${user.ad || ''} ${user.soyad || ''}`, 200),
+    fatura_unvan: s(f.unvan, 250) || null,
+    fatura_vkn: s(f.vkn, 11).replace(/\D/g, '') || null,
+    fatura_vergi_dairesi: s(f.vergi_dairesi, 120) || null,
+    fatura_adres: s(f.adres, 500),
+    fatura_il: s(f.il, 80),
+    fatura_ilce: s(f.ilce, 80) || null,
+    fatura_posta_kodu: s(f.posta_kodu, 10).replace(/\D/g, '') || null,
+    fatura_eposta: s(user.email, 200),
+    fatura_telefon: s(f.telefon || user.phone, 20) || null,
+  };
+  const eksik = [];
+  if (user.hesap_tipi === 'kurumsal') {
+    if (!out.fatura_unvan) eksik.push('unvan');
+    const { vergiNoGecerli } = require('./dogrula');
+    if (!out.fatura_vkn || !vergiNoGecerli(out.fatura_vkn)) eksik.push('vkn');
+    if (!out.fatura_vergi_dairesi) eksik.push('vergi_dairesi');
+  } else if (!out.fatura_ad_soyad) eksik.push('ad_soyad');
+  if (out.fatura_adres.length < 5) eksik.push('adres');
+  if (!out.fatura_il) eksik.push('il');
+  if (eksik.length) throw new SiparisHata('Fatura bilgileri eksik veya hatalı.', 400, { alanlar: eksik });
+  return out;
+}
+
+/** Bestellung + Einwilligungen in einer Transaktion. */
+async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows: [s] } = await c.query(`INSERT INTO paket_siparisleri
+      (user_id, musteri_no, tur, kalem_tipi, paket_id, kredi_paket_id, urun_adi, urun_snapshot, kupon_id, kupon_kodu,
+       liste_fiyati, indirim, ara_toplam, kdv_orani, kdv_tutari, toplam, saglayici_mod, odeme_son_tarih,
+       fatura_ad_soyad, fatura_unvan, fatura_vkn, fatura_vergi_dairesi, fatura_adres, fatura_il, fatura_ilce, fatura_posta_kodu,
+       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now() + ($18 || ' minutes')::interval,
+              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32) RETURNING *`,
+      [user.id, user.musteri_no || null, h.tur, h.kalem_tipi, h.paket?.id || null, h.kredi?.id || null, h.urun_adi, h.snapshot,
+       h.kupon?.id || null, h.kupon?.kod || null, h.liste_fiyati, h.indirim, h.ara_toplam, h.kdv_orani, h.kdv_tutari, h.toplam, mod, String(SURE_DK),
+       fatura.fatura_ad_soyad, fatura.fatura_unvan, fatura.fatura_vkn, fatura.fatura_vergi_dairesi, fatura.fatura_adres, fatura.fatura_il,
+       fatura.fatura_ilce, fatura.fatura_posta_kodu, fatura.fatura_eposta, fatura.fatura_telefon, kaynak, ip || null,
+       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi]);
+    for (const belge of Object.keys(BELGELER)) {
+      const b = belgeBilgi(belge);
+      await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [s.id, user.id, belge, b.surum, b.hash, ip || null, String(userAgent || '').slice(0, 500) || null]);
+    }
+    await olay(c, s.id, 'olusturuldu', { toplam: Number(s.toplam), kupon: s.kupon_kodu || null, kaynak, mod });
+    await c.query('COMMIT');
+    return s;
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+/**
+ * Erfolgreiche Zahlung genau einmal verbuchen. odeme = { paymentId, paymentTxId, paidPrice, taksit, paymentStatus }
+ * Ergebnis: { art: 'verbucht'|'wiederholt'|'doppelt'|'eslesmedi', siparis }
+ */
+async function odendiIsaretle(siparisId, odeme) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows: [s] } = await c.query('SELECT * FROM paket_siparisleri WHERE id=$1 FOR UPDATE', [siparisId]);
+    if (!s) { await c.query('ROLLBACK'); return { art: 'eslesmedi' }; }
+    if (s.durum === 'odendi') {
+      await c.query('COMMIT');
+      const ayni = s.iyzico_payment_id && s.iyzico_payment_id === String(odeme.paymentId);
+      if (!ayni) await olay(pool, s.id, 'ikinci_odeme', { paymentId: odeme.paymentId, onceki: s.iyzico_payment_id, not: 'Manuel kontrol: ikinci belastung' });
+      return { art: ayni ? 'wiederholt' : 'doppelt', siparis: s };
+    }
+    // Verfallene Bestellung, deren Zahlung doch noch ankommt: Geld ist geflossen → trotzdem verbuchen
+    const gec = s.durum === 'basarisiz' && s.durum_sebebi === 'sure_doldu';
+    if (s.durum !== 'beklemede' && !gec) {
+      await c.query('COMMIT');
+      await olay(pool, s.id, 'eslesmeyen_odeme', { durum: s.durum, paymentId: odeme.paymentId, not: 'Ödeme alındı ama sipariş açık değil — manuel kontrol' });
+      return { art: 'eslesmedi', siparis: s };
+    }
+    let abonelikId = null; let krediHareketId = null;
+    if (s.kalem_tipi === 'paket') {
+      // wie früher /abonelik/satin-al: Abo ab jetzt, Laufzeit sure_gun, İlan hakkı des Pakets
+      const p = (await c.query('SELECT * FROM paketler WHERE id=$1', [s.paket_id])).rows[0];
+      const snap = s.urun_snapshot || {};
+      const sure = Number(p?.sure_gun ?? snap.sure_gun ?? 30); const hak = Number(p?.ilan_hakki ?? snap.ilan_hakki ?? 0);
+      const { rows: [a] } = await c.query(`INSERT INTO abonelikler (kullanici_id, paket_id, bitis, ilan_hakki, ilan_hakki_kalan, kupon_kodu, odeme_tutari, siparis_id)
+         VALUES ($1,$2, now() + ($3 || ' days')::interval, $4, $4, $5, $6, $7) RETURNING id`,
+        [s.user_id, s.paket_id, String(sure), hak, s.kupon_kodu, Math.round(Number(s.toplam)), s.id]);
+      abonelikId = a.id;
+      if (s.kupon_id) await c.query('UPDATE paket_kuponlari SET kullanim_sayisi=kullanim_sayisi+1 WHERE id=$1', [s.kupon_id]);
+    } else {
+      // wie früher /krediler/satin-al: Guthaben + Bewegung
+      const kt = Number(s.urun_snapshot?.kredi_tutari || 0);
+      await c.query('UPDATE users SET kredi_bakiye=COALESCE(kredi_bakiye,0)+$1 WHERE id=$2', [kt, s.user_id]);
+      const { rows: [kh] } = await c.query(`INSERT INTO kredi_hareketler (user_id, tutar, tip, aciklama) VALUES ($1,$2,'satin-alma',$3) RETURNING id`,
+        [s.user_id, kt, `${kt} TL kredi (${Number(s.toplam)} TL ödeme, ${s.siparis_no})`]);
+      krediHareketId = kh.id;
+    }
+    const { rows: [yeni] } = await c.query(`UPDATE paket_siparisleri SET durum='odendi', durum_sebebi=$2, odendi_at=now(), updated_at=now(),
+        iyzico_payment_id=$3, iyzico_payment_tx_id=$4, iyzico_odeme_durumu=$5, odenen_tutar=$6, taksit=$7,
+        abonelik_id=$8, kredi_hareket_id=$9, fatura_durum='bekliyor'
+      WHERE id=$1 RETURNING *`,
+      [s.id, gec ? 'gec_odeme' : null, String(odeme.paymentId || ''), odeme.paymentTxId || null, odeme.paymentStatus || 'SUCCESS',
+       odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId]);
+    await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId });
+    await c.query('COMMIT');
+    return { art: 'verbucht', siparis: yeni };
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+/** Fehlgeschlagene Zahlung vermerken (nur offene Bestellungen). */
+async function basarisizIsaretle(siparisId, sebep, detay = {}) {
+  const { rows } = await pool.query(`UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi=$2, basarisiz_at=now(), updated_at=now(),
+      iyzico_odeme_durumu=COALESCE($3, iyzico_odeme_durumu) WHERE id=$1 AND durum='beklemede' RETURNING id`,
+    [siparisId, String(sebep || 'odeme_basarisiz').slice(0, 300), detay.paymentStatus || null]);
+  await olay(pool, siparisId, 'basarisiz', { sebep: String(sebep || '').slice(0, 300), ...detay, guncellendi: rows.length });
+}
+
+/** Kundenansicht (ohne interne Kennungen). */
+const kundeGorunum = (s) => ({
+  siparis_no: s.siparis_no, durum: s.durum, kalem_tipi: s.kalem_tipi, urun_adi: s.urun_adi, tur: s.tur,
+  liste_fiyati: Number(s.liste_fiyati), indirim: Number(s.indirim), ara_toplam: Number(s.ara_toplam), kdv_orani: Number(s.kdv_orani),
+  kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
+  created_at: s.created_at, odendi_at: s.odendi_at, odeme_son_tarih: s.odeme_son_tarih,
+  fatura_durum: s.fatura_durum, fatura_no: s.fatura_no, sandbox: s.saglayici_mod !== 'live',
+  sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
+});
+
+module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, belgeBilgi, tutarlar };

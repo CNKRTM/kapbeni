@@ -38,7 +38,7 @@ const SAGLAYICILAR = [
       { key: 'apiKey', label: 'API Key (ANTHROPIC_API_KEY, .env)', secret: true, zorunlu: true, env: 'ANTHROPIC_API_KEY', envSadece: true },
       { key: 'model', label: 'Model', tip: 'select', dinamik: 'claude-modeller', zorunlu: true, env: 'KAPBENI_MOD_MODEL', varsayilan: 'claude-haiku-5-5' },
     ] },
-  { key: 'iyzico', ad: 'iyzico Ödeme', aciklama: 'Paket ve doping ödemeleri (henüz ödeme akışı yok)', kategori: 'odeme', ikon: '💳',
+  { key: 'iyzico', ad: 'iyzico Ödeme', aciklama: 'Paket ve kredi ödemeleri (Checkout Form, geri dönüş: https://kapbeni.com/api/odeme/iyzico-callback)', kategori: 'odeme', ikon: '💳',
     modlar: ['disabled', 'test', 'live'], varsayilanMod: 'test',
     alanlar: [
       { key: 'apiKey', label: 'API Key', secret: true, zorunlu: true, env: 'IYZICO_API_KEY' },
@@ -514,5 +514,5 @@ async function googleCodeTausch(cfg, code, redirectUri = cfg.redirectUris[0]) {
 const kapat = async () => { if (_pool) { const p = _pool; _pool = null; await p.end(); } };
 
 module.exports = { googleAuthUrl, googleCodeTausch, kapat, claudeModeller, SAGLAYICILAR, tanim, ayar, listeMaskeli, kaydet, test, hazirlik, cacheLeeren,
-  turnstileGenel, turnstileDogrula, googleAyar, mailKanal, maskele, sifrele, coz, TURNSTILE_TEST, ORTAM,
+  turnstileGenel, turnstileDogrula, googleAyar, mailKanal, maskele, sifrele, coz, TURNSTILE_TEST, ORTAM, iyzicoAuth,
   appleAyar, appleAuthUrl, appleCodeTausch, appleIdTokenPruefen, appleClientSecret, applePem };

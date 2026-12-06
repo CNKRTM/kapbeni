@@ -1,54 +1,153 @@
-const router = require('express').Router();
-const { query } = require('../db/pool');
+// ════════════════════════════════════════════════════════════════════════════
+//  /api/odeme — Paket-/Kredi-Kauf über iyzico Checkout Form (Etappe 1, 07.12.2026).
+//  Ersetzt den alten Param-Code (vitamin-baslat, param-webhook, Rücksprung auf die
+//  fremde Domain sattimgitti.transas24.com).
+//
+//  GET  /config               aktiv? Modus (ohne Schlüssel)
+//  GET  /fatura-bilgisi       (auth) Vorbelegung des Rechnungsformulars
+//  GET  /paket/onizleme       (auth) Beträge aus der DB (netto/KDV/brutto, Kupon)
+//  POST /paket/baslat         (auth) Bestellung anlegen, Checkout Form öffnen → odeme_url
+//  POST /iyzico-callback      (öffentlich, urlencoded) Token bei iyzico prüfen, verbuchen, 303
+//  GET  /siparis/:no          (auth, eigene Bestellung)
+//  GET  /siparislerim         (auth) letzte Bestellungen
+// ════════════════════════════════════════════════════════════════════════════
+const express = require('express');
+const router = express.Router();
+const { query, pool } = require('../db/pool');
 const { authMiddleware } = require('../middleware/auth');
-const param = require('../services/paramService');
-require('dotenv').config({ path: '/etc/kapbeni.env' });
+const iyzico = require('../lib/iyzico');
+const PS = require('../lib/paketSiparis');
+const { istemciIp } = require('../lib/olay');
 
-// Vitamin-Zahlung starten
-router.post('/vitamin-baslat', authMiddleware, async (req,res)=>{
-  try{
-    const { ilan_uuid, paket_id, gun_sayisi=3 } = req.body;
-    const { rows:il } = await query('SELECT id,user_id FROM ilanlar WHERE uuid=$1',[ilan_uuid]);
-    if(!il[0]||il[0].user_id!==req.user.id) return res.status(403).json({hata:'İlan size ait değil'});
-    const { rows:pk } = await query('SELECT * FROM vitamin_paketler WHERE id=$1',[paket_id]);
-    if(!pk[0]) return res.status(404).json({hata:'Paket yok'});
-    // Bireysel kullanıcı → ücretsiz
-    const { rows:u } = await query('SELECT hesap_tipi FROM users WHERE id=$1',[req.user.id]);
-    const tutar = (u[0]?.hesap_tipi==='bireysel') ? 0 : Number(pk[0][`fiyat_${gun_sayisi}gun`]||pk[0].fiyat||0);
-    const siparis_id = 'SG'+Date.now().toString(36).toUpperCase()+req.user.id;
-    const { rows:od } = await query(`INSERT INTO odemeler(user_id,ilan_id,tip,tutar,param_siparis_id,durum)
-       VALUES($1,$2,'vitamin',$3,$4,$5) RETURNING id`,[req.user.id,il[0].id,tutar,siparis_id, tutar===0?'tamamlandi':'beklemede']);
-    if(tutar===0){
-      // Ücretsiz → direkt aktive
-      await vitaminAktifle(il[0].id, paket_id, gun_sayisi, od.rows?.[0]?.id);
-      return res.json({ ucretsiz:true, durum:'tamamlandi', mesaj:'Vitamin ücretsiz uygulandı (bireysel hesap)' });
-    }
-    const base = process.env.APP_DOMAIN ? `https://sattimgitti.transas24.com` : 'http://localhost:3000';
-    const sess = await param.odemeBaslat({ tutar, siparis_id, basarili_url:`${base}/odeme-sonuc`, basarisiz_url:`${base}/odeme-sonuc` });
-    res.json({ test_mode: param.TEST && !param.HAS_CREDS, redirect_url: sess.redirect_url||sess.UCD_URL, siparis_id, tutar });
-  }catch(e){ res.status(500).json({hata:e.message}); }
+const SONUC_URL = (no) => `https://kapbeni.com/#/odeme/sonuc${no ? `?siparis=${encodeURIComponent(no)}` : ''}`;
+const KULLANILAMIYOR = 'Ödeme şu an kullanılamıyor.';
+const appIstemci = (req) => require('./auth').appIstemci(req);
+
+// Altpfade des Param-Codes: dauerhaft weg
+router.post(['/vitamin-baslat', '/param-webhook'], (req, res) =>
+  res.status(410).json({ hata: 'Bu ödeme yolu kaldırıldı. Paket satın alma: kapbeni.com → Paketler.' }));
+
+router.get('/config', async (req, res) => {
+  const cfg = await iyzico.ayar().catch(() => null);
+  res.json({ aktif: !!cfg, saglayici: 'iyzico', mod: cfg ? cfg.mod : 'disabled', sandbox: cfg ? cfg.sandbox : null });
 });
 
-async function vitaminAktifle(ilanId, paketId, gun, odemeId){
-  await query(`INSERT INTO ilan_vitaminler(ilan_id,paket_id,gun_sayisi,bitis,odeme_id) VALUES($1,$2,$3,NOW()+($3||' days')::interval,$4)`,[ilanId,paketId,gun,odemeId||null]);
-  const { rows:pk }=await query('SELECT tip FROM vitamin_paketler WHERE id=$1',[paketId]);
-  const tier = (pk[0]?.tip==='zirve')?'zirve':'plus';
-  const { rows: [v] } = await query('UPDATE ilanlar SET vitamin_tier=$1, one_cikarildi=true, is_one_cikar=true WHERE id=$2 RETURNING uuid',[tier,ilanId]);
-  if (v) await require('../lib/meiliSync').syncListing(String(v.uuid));   // Rang „Önerilen“
-}
+router.get('/fatura-bilgisi', authMiddleware, async (req, res) => {
+  const u = req.user;
+  const son = (await query(`SELECT fatura_ad_soyad, fatura_unvan, fatura_vkn, fatura_vergi_dairesi, fatura_adres, fatura_il, fatura_ilce, fatura_posta_kodu, fatura_telefon
+     FROM paket_siparisleri WHERE user_id=$1 ORDER BY id DESC LIMIT 1`, [u.id])).rows[0] || {};
+  const kurumsal = u.hesap_tipi === 'kurumsal';
+  res.json({
+    hesap_tipi: kurumsal ? 'kurumsal' : 'bireysel',
+    ad_soyad: son.fatura_ad_soyad || `${u.ad || ''} ${u.soyad || ''}`.trim(),
+    unvan: son.fatura_unvan || (kurumsal ? u.firma_adi || '' : ''),
+    vkn: son.fatura_vkn || (kurumsal ? u.vkn || '' : ''),
+    vergi_dairesi: son.fatura_vergi_dairesi || (kurumsal ? u.vergi_dairesi || '' : ''),
+    adres: son.fatura_adres || (kurumsal ? u.ticari_adres || '' : ''),
+    il: son.fatura_il || u.sehir || '', ilce: son.fatura_ilce || u.ilce || '',
+    posta_kodu: son.fatura_posta_kodu || '', telefon: son.fatura_telefon || u.phone || '', eposta: u.email || '',
+  });
+});
 
-// Param Webhook
-router.post('/param-webhook', async (req,res)=>{
-  const r = param.webhookDogrula(req);
-  if(r.basarili && r.siparis_id){
-    const { rows:od }=await query("UPDATE odemeler SET durum='tamamlandi', param_dekont_id=$1, tamamlanma_tarihi=NOW() WHERE param_siparis_id=$2 RETURNING *",[r.dekont_id||null,r.siparis_id]);
-    if(od[0]){ await vitaminAktifle(od[0].ilan_id, null, 7, od[0].id).catch(()=>{}); }
+router.get('/paket/onizleme', authMiddleware, async (req, res) => {
+  try {
+    const h = await PS.hesapla(pool, req.user, { paket_id: req.query.paket_id, kredi_paket_id: req.query.kredi_paket_id, kupon_kodu: req.query.kupon_kodu });
+    res.json({ urun_adi: h.urun_adi, kalem_tipi: h.kalem_tipi, liste_fiyati: h.liste_fiyati, indirim: h.indirim, ara_toplam: h.ara_toplam,
+      kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam, kupon_kodu: h.kupon?.kod || null });
+  } catch (e) {
+    if (e instanceof PS.SiparisHata) return res.status(e.status).json({ hata: e.message, ...e.ek });
+    console.error('[odeme] onizleme', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' });
   }
-  res.json({ ok:true });
 });
 
-router.get('/siparis/:siparis_id', authMiddleware, async (req,res)=>{
-  const { rows }=await query('SELECT durum,tutar,tip FROM odemeler WHERE param_siparis_id=$1 AND user_id=$2',[req.params.siparis_id,req.user.id]);
-  res.json(rows[0]||{durum:'bulunamadi'});
+router.post('/paket/baslat', authMiddleware, async (req, res) => {
+  // App-Store-Regeln für digitale Güter: Kauf nur auf der Website
+  if (appIstemci(req)) return res.status(403).json({ hata: 'Paket satın alma web sitesinden yapılır.', web: true });
+  try {
+    const b = req.body || {};
+    if (b.onaylar?.mesafeli_satis !== true || b.onaylar?.on_bilgilendirme !== true)
+      return res.status(400).json({ hata: 'Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.', alan: 'onaylar' });
+    // Erst prüfen, ob überhaupt bezahlt werden kann — sonst wird nichts angelegt
+    const cfg = await iyzico.ayar().catch(() => null);
+    if (!cfg) return res.status(503).json({ hata: KULLANILAMIYOR });
+    await PS.suresiDolanlar().catch(() => {});
+    const acik = (await query(`SELECT count(*)::int n FROM paket_siparisleri WHERE user_id=$1 AND created_at > now() - interval '30 minutes'`, [req.user.id])).rows[0].n;
+    if (acik >= 5) return res.status(429).json({ hata: 'Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.' });
+    const h = await PS.hesapla(pool, req.user, b);
+    const fatura = PS.faturaKontrol(req.user, b.fatura || {});
+    const ip = istemciIp(req);
+    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: 'web', mod: cfg.mod });
+    let r;
+    try {
+      r = await iyzico.checkoutFormBaslat(cfg, s, { id: req.user.musteri_no || `U${req.user.id}`, ad: req.user.ad, soyad: req.user.soyad,
+        email: req.user.email, telefon: req.user.phone, ip });
+    } catch (e) { r = { ok: false, hata: e.name === 'TimeoutError' ? 'zaman aşımı' : e.message }; }
+    if (!r.ok) {
+      await PS.basarisizIsaretle(s.id, 'iyzico_baslatilamadi', { kod: r.kod, mesaj: String(r.hata || '').slice(0, 200) });
+      return res.status(502).json({ hata: 'Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.', siparis_no: s.siparis_no });
+    }
+    await query(`UPDATE paket_siparisleri SET iyzico_token=$2, iyzico_conversation_id=$3, updated_at=now() WHERE id=$1`, [s.id, r.token, s.siparis_no]);
+    await PS.olay(pool, s.id, 'iyzico_baslatildi', { mod: cfg.mod, tokenExpireTime: r.tokenExpireTime || null });
+    res.status(201).json({ siparis_no: s.siparis_no, odeme_url: r.paymentPageUrl, toplam: Number(s.toplam), sandbox: cfg.sandbox });
+  } catch (e) {
+    if (e instanceof PS.SiparisHata) return res.status(e.status).json({ hata: e.message, ...e.ek });
+    console.error('[odeme] baslat', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' });
+  }
 });
-module.exports=router;
+
+// iyzico schickt den Käufer per POST (application/x-www-form-urlencoded, Feld token) hierher.
+// Der Token selbst sagt nichts: maßgeblich ist allein die Server-Abfrage bei iyzico.
+router.post('/iyzico-callback', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  const zuruck = (no) => res.redirect(303, SONUC_URL(no));
+  try {
+    if (!/^[A-Za-z0-9-]{8,200}$/.test(token)) return zuruck(null);
+    // Zuordnung über die EIGENE Tabelle (Lehre Cankartim: conversationId-Echo ist unzuverlässig)
+    const s = (await query('SELECT * FROM paket_siparisleri WHERE iyzico_token=$1', [token])).rows[0];
+    if (!s) { console.warn('[odeme] callback: unbekanntes Token'); return zuruck(null); }
+    await PS.olay(pool, s.id, 'callback', { ip: istemciIp(req) });
+    const cfg = await iyzico.ayar().catch(() => null);
+    if (!cfg) { await PS.olay(pool, s.id, 'callback_ayar_yok', {}); return zuruck(s.siparis_no); }
+    let d;
+    try { d = await iyzico.checkoutFormSorgula(cfg, token, s.siparis_no); }
+    catch (e) { await PS.olay(pool, s.id, 'sorgu_hata', { mesaj: String(e.message).slice(0, 200) }); return zuruck(s.siparis_no); }
+    const ozet = { status: d.status, paymentStatus: d.paymentStatus || null, fraudStatus: d.fraudStatus ?? null, paymentId: d.paymentId || null,
+      paidPrice: d.paidPrice ?? null, basketId: d.basketId || null, errorCode: d.errorCode || null, errorMessage: d.errorMessage ? String(d.errorMessage).slice(0, 200) : null };
+    await PS.olay(pool, s.id, 'sorgu', ozet);
+    if (d.status !== 'success') { await PS.basarisizIsaretle(s.id, 'iyzico_sorgu_basarisiz', ozet); return zuruck(s.siparis_no); }
+    if (d.paymentStatus !== 'SUCCESS') { await PS.basarisizIsaretle(s.id, 'odeme_basarisiz', ozet); return zuruck(s.siparis_no); }
+    // Abgleich: Token, Bestellnummer, Betrag, Währung; Betrugsprüfung muss bestanden sein
+    const fehler = [];
+    if (d.token && d.token !== token) fehler.push('token');
+    if (d.basketId && d.basketId !== s.siparis_no) fehler.push('basketId');
+    if (Math.abs(Number(d.paidPrice ?? d.price) - Number(s.toplam)) > 0.009) fehler.push('tutar');
+    if (d.currency && d.currency !== 'TRY') fehler.push('para_birimi');
+    if (fehler.length) { await PS.olay(pool, s.id, 'uyusmazlik', { fehler, ...ozet, not: 'Ödeme başarılı görünüyor ama eşleşmiyor — manuel kontrol' }); return zuruck(s.siparis_no); }
+    if (Number(d.fraudStatus) !== 1) { await PS.olay(pool, s.id, 'fraud_inceleme', ozet); return zuruck(s.siparis_no); }
+    const tx = Array.isArray(d.itemTransactions) ? d.itemTransactions[0] : null;
+    const v = await PS.odendiIsaretle(s.id, { paymentId: d.paymentId, paymentTxId: tx?.paymentTransactionId ? String(tx.paymentTransactionId) : null,
+      paidPrice: d.paidPrice ?? d.price, taksit: d.installment || null, paymentStatus: d.paymentStatus });
+    if (v.art === 'verbucht') console.log(`[odeme] ${s.siparis_no} bezahlt (${cfg.mod})`);
+    return zuruck(s.siparis_no);
+  } catch (e) {
+    console.error('[odeme] callback', e.message);
+    return zuruck(null);
+  }
+});
+
+router.get('/siparis/:no', authMiddleware, async (req, res) => {
+  const no = String(req.params.no || '');
+  if (!/^KB-\d{6,}$/.test(no)) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+  await PS.suresiDolanlar().catch(() => {});
+  const s = (await query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1 AND user_id=$2', [no, req.user.id])).rows[0];
+  if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+  res.json(PS.kundeGorunum(s));
+});
+
+router.get('/siparislerim', authMiddleware, async (req, res) => {
+  await PS.suresiDolanlar().catch(() => {});
+  const { rows } = await query('SELECT * FROM paket_siparisleri WHERE user_id=$1 ORDER BY id DESC LIMIT 20', [req.user.id]);
+  res.json(rows.map(PS.kundeGorunum));
+});
+
+module.exports = router;

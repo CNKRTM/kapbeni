@@ -1,0 +1,72 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Ergebnis eines Paketkaufs (#/odeme/sonuc?siparis=KB-…), Etappe 1 Zahlung (07.12.2026).
+//  iyzico leitet nach der Zahlung auf /api/odeme/iyzico-callback; der Server prüft dort bei iyzico,
+//  verbucht und schickt per 303 hierher. Angezeigt wird nur, was GET /odeme/siparis/:no sagt.
+//  Solange die Bestellung noch „beklemede“ ist, wird kurz nachgefragt.
+// ════════════════════════════════════════════════════════════════════════════
+import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { odemeApi } from '../api'
+
+const tl = (n: number) => `${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+
+export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { siparisNo: string | null; onClose: () => void; onHesabim: () => void }) {
+  const { isLoggedIn } = useAuth()
+  const [s, setS] = useState<any>(null)
+  const [hata, setHata] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!siparisNo || !isLoggedIn) return
+    let aktiv = true; let n = 0
+    const laden = () => odemeApi.siparis(siparisNo).then((d) => {
+      if (!aktiv) return
+      setS(d)
+      if (d?.durum === 'beklemede' && n++ < 5) setTimeout(laden, 3000)
+    }).catch((e) => aktiv && setHata(e?.message || 'Sipariş bulunamadı.'))
+    laden()
+    return () => { aktiv = false }
+  }, [siparisNo, isLoggedIn])
+
+  const ok = s?.durum === 'odendi'
+  const bekliyor = !s && !hata ? true : s?.durum === 'beklemede'
+  const ikon = ok ? 'ti-circle-check-filled' : bekliyor ? 'ti-clock' : 'ti-circle-x-filled'
+  const renk = ok ? 'var(--green)' : bekliyor ? 'var(--ink2)' : 'var(--red)'
+  const baslik = !siparisNo ? 'Ödeme tamamlanamadı'
+    : !isLoggedIn ? 'Sipariş sonucu'
+    : hata ? 'Sipariş bulunamadı'
+    : ok ? 'Ödemen alındı' : bekliyor ? 'Ödeme kontrol ediliyor…' : 'Ödeme tamamlanamadı'
+
+  return createPortal(
+    <div className="kb-ov" onClick={onClose}>
+      <div className="kb-sheet" style={{ maxWidth: 480 }} role="dialog" aria-modal="true" aria-label="Ödeme sonucu" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label="Kapat" onClick={onClose}><i className="ti ti-x" /></button>
+        <div className="text-center mt-2">
+          <i className={`ti ${ikon}`} style={{ fontSize: 48, color: renk }} />
+          <h3 className="mt-2">{baslik}</h3>
+        </div>
+        {!siparisNo && <p className="text-sm text-[var(--ink2)] text-center">Ödeme işlemi tamamlanmadı veya iptal edildi. Hesabından ücret alınmadıysa paketi yeniden seçebilirsin.</p>}
+        {siparisNo && !isLoggedIn && <p className="text-sm text-[var(--ink2)] text-center">Sipariş <b>{siparisNo}</b> sonucunu görmek için giriş yap.</p>}
+        {hata && <p className="text-sm text-[var(--ink2)] text-center">{hata}</p>}
+        {s && (
+          <div className="mt-3 p-4 rounded-[var(--r)]" style={{ background: 'var(--bg)' }}>
+            <table className="w-full text-sm"><tbody>
+              <tr><td className="text-[var(--ink2)]">Sipariş no</td><td className="text-right font-extrabold text-[var(--ink)]">{s.siparis_no}</td></tr>
+              <tr><td className="text-[var(--ink2)]">Ürün</td><td className="text-right">{s.urun_adi}</td></tr>
+              <tr><td className="text-[var(--ink2)]">Tutar (KDV dahil)</td><td className="text-right font-extrabold text-[var(--ink)]">{tl(s.toplam)}</td></tr>
+            </tbody></table>
+            {s.sandbox && <p className="kb-f-hint mt-2 mb-0">Test ortamı (iyzico Sandbox): gerçek ödeme alınmaz.</p>}
+          </div>
+        )}
+        {ok && <p className="text-sm text-[var(--ink2)] text-center mt-3">Paketin hesabına tanımlandı. Faturan e-posta adresine gönderilecek.</p>}
+        {s && !ok && !bekliyor && <p className="text-sm text-[var(--ink2)] text-center mt-3">{s.sebep || 'Ödeme tamamlanamadı.'} Paket tanımlanmadı. Dilersen yeniden deneyebilirsin.</p>}
+        <div className="flex gap-2 mt-4">
+          <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={onClose}>Kapat</button>
+          {isLoggedIn && <button type="button" className="kb-btn kb-btn-red flex-1" onClick={onHesabim}>Paketlerim</button>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}

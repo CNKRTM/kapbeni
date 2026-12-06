@@ -5,7 +5,10 @@ router.get('/paketler', async (req,res)=>{
   const {rows}=await query('SELECT * FROM vitamin_paketler WHERE aktif=true ORDER BY fiyat DESC');
   res.json(rows);
 });
-router.post('/satin-al', authMiddleware, async (req,res)=>{
+// Etappe 1 Zahlung: schrieb einen Boost OHNE Zahlung gut → abgeschaltet
+router.post('/satin-al', (req,res)=>res.status(410).json({hata:'Bu özellik şu an kullanılmıyor.'}));
+// alter Handler, nicht mehr eingehängt
+const _altSatinAl = (async (req,res)=>{
   const {ilan_uuid,paket_id}=req.body;
   const {rows:il}=await query('SELECT id,user_id FROM ilanlar WHERE uuid=$1',[ilan_uuid]);
   if(!il[0]||il[0].user_id!==req.user.id) return res.status(403).json({hata:'İlan size ait değil'});

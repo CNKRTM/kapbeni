@@ -173,6 +173,12 @@ plan('ilan_sure', '0 8 * * *', async () => {
   } catch (err) { console.error('[CRON] İlan süresi hatası:', err.message); }
 });
 
+// Etappe 1 Zahlung: offene Paket-Bestellungen nach 30 min auf „basarisiz“ (zusätzlich beim Abruf)
+plan('siparis_sure', '*/5 * * * *', async () => {
+  try { const n = await require('./paketSiparis').suresiDolanlar(); if (n) console.log(`[CRON] Sipariş süresi: ${n} sipariş basarisiz`); }
+  catch (err) { console.error('[CRON] Sipariş süresi hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

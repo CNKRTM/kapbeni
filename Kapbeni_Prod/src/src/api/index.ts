@@ -213,7 +213,28 @@ export const destekApi = {
 export const abonelikApi = {
   getPaketler: () => ve.get<any>('/abonelik/paketler'),
   checkKupon: (kod: string) => ve.get<any>(`/abonelik/kupon-kontrol?kod=${encodeURIComponent(kod)}`),
-  satinAl: (data: any) => ve.post<any>('/abonelik/satin-al', data),
+}
+
+// ---- Ödeme (Etappe 1 Zahlung, 07.12.2026): Paketkauf über iyzico Checkout Form ----
+// baslat nutzt ein eigenes fetch, damit die Feldliste bei 400 (alanlar) beim Formular ankommt.
+export const odemeApi = {
+  config: () => ve.get<any>('/odeme/config'),
+  faturaBilgisi: () => ve.get<any>('/odeme/fatura-bilgisi'),
+  onizleme: (paketId: number, kupon?: string) =>
+    ve.get<any>(`/odeme/paket/onizleme?paket_id=${encodeURIComponent(String(paketId))}${kupon ? `&kupon_kodu=${encodeURIComponent(kupon)}` : ''}`),
+  baslat: async (data: any) => {
+    const token = localStorage.getItem('sg_token')
+    const r = await fetch('/api/odeme/paket/baslat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(data),
+    })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) { const e: any = new Error(d.hata || 'Ödeme başlatılamadı.'); e.daten = d; throw e }
+    return d
+  },
+  siparis: (no: string) => ve.get<any>(`/odeme/siparis/${encodeURIComponent(no)}`),
+  siparislerim: () => ve.get<any[]>('/odeme/siparislerim'),
 }
 
 // ---- Types ----

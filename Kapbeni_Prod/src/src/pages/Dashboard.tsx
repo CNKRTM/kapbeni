@@ -10,7 +10,8 @@
 import { useState, useEffect, useRef } from 'react'
 import FehlerGrenze, { Inhalt } from '../components/FehlerGrenze'
 import { useAuth } from '../context/AuthContext'
-import { ilanlarApi, ve, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing } from '../api'
+import { ilanlarApi, ve, odemeApi, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing } from '../api'
+import { IST_APP } from '../lib/app'
 import ProductCard, { formatFiyat } from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
 import HizliIlanModal from '../components/HizliIlanModal'
@@ -138,6 +139,7 @@ export default function Dashboard({
   const [sikayetler, setSikayetler] = useState<any[]>([])
   const [paketler, setPaketler] = useState<any[]>([])
   const [abonelik, setAbonelik] = useState<any | null>(null)
+  const [siparisler, setSiparisler] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Set<string>>(new Set())
@@ -214,6 +216,7 @@ export default function Dashboard({
       p = Promise.all([
         ve.get<any[]>('/abonelik/paketler').then((d) => setPaketler(Array.isArray(d) ? d : [])).catch(fehler),
         ve.get<any>('/abonelik/benim').then((d) => setAbonelik(d || null)).catch(() => setAbonelik(null)),
+        odemeApi.siparislerim().then((d) => setSiparisler(Array.isArray(d) ? d : [])).catch(() => setSiparisler([])),
       ])
     } else {
       p = Promise.resolve()
@@ -525,9 +528,25 @@ export default function Dashboard({
                 <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{Number(p.fiyat) ? formatFiyat(Number(p.fiyat)) : 'Ücretsiz'}</b>
               </div>
             ))}
-            {onOpenPaketler && paketler.length > 0 && <button className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>Paket ayrıntıları</button>}
-            <p className="kb-hs-not" style={{ marginTop: 10 }}>Ödeme altyapısı henüz aktif değil; paket satın alma yakında.</p>
+            {onOpenPaketler && paketler.length > 0 && <button className="kb-btn kb-btn-red kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>{IST_APP ? 'Paket ayrıntıları' : 'Paket satın al'}</button>}
+            {IST_APP && <p className="kb-hs-not" style={{ marginTop: 10 }}>Paket satın alma web sitesinden yapılır: kapbeni.com</p>}
           </div>
+          {siparisler.length > 0 && (
+            <div className="kb-hs-kart" style={{ marginTop: 12 }}>
+              <h2>Siparişlerim</h2>
+              {siparisler.map((s: any) => (
+                <div key={s.siparis_no} className="kb-hs-row">
+                  <span className="ic"><i className="ti ti-receipt" /></span>
+                  <div className="tx"><b>{s.urun_adi}</b><small>{s.siparis_no} · {tarih(s.created_at)}{s.sandbox ? ' · test' : ''}</small></div>
+                  <span style={{ textAlign: 'right' }}>
+                    <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{formatFiyat(Number(s.toplam))}</b>
+                    <span className={`kb-hs-tag ${s.durum === 'odendi' ? 'ok' : s.durum === 'beklemede' ? 'gold' : ''}`}>{({ odendi: 'Ödendi', beklemede: 'Ödeme bekleniyor', basarisiz: 'Başarısız', iptal: 'İptal', iade: 'İade' } as Record<string, string>)[s.durum] || s.durum}</span>
+                  </span>
+                </div>
+              ))}
+              <p className="kb-hs-not" style={{ marginTop: 8 }}>Ödenen siparişlerin faturası e-posta ile gönderilir.</p>
+            </div>
+          )}
         </>
       )
       case 'kimlik': return <KimlikKart onGsm={onOpenGsm} />

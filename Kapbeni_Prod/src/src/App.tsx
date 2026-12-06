@@ -41,6 +41,18 @@ const SIFRE_TOKEN: string | null = (() => {
   try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/') } catch { /* egal */ }
   return m[1]
 })()
+// Etappe 1 Zahlung (07.12.2026): Rückkehr von iyzico über den Server-Callback → #/odeme/sonuc?siparis=KB-…
+// Vor dem ersten Render lesen und die Adresse säubern; das Ergebnis zeigt OdemeSonucModal.
+const ODEME_SONUC: { siparis: string | null } | null = (() => {
+  if (typeof window === 'undefined') return null
+  const m = window.location.hash.match(/^#\/odeme\/sonuc(?:\?(.*))?$/)
+  if (!m) return null
+  let no: string | null = null
+  try { no = new URLSearchParams(m[1] || '').get('siparis') } catch { /* egal */ }
+  if (no && !/^KB-\d{6,}$/.test(no)) no = null
+  try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/') } catch { /* egal */ }
+  return { siparis: no }
+})()
 // Rückkehr vom Google-Login (v1.59): Fehler kommen als #/?giris_hata=…, ein neu angelegtes Konto als
 // #/google-giris?token=…&yeni=1 (den Token übernimmt AuthContext). Vor dem ersten Render lesen und säubern.
 const GOOGLE_HATALARI: Record<string, string> = {
@@ -65,6 +77,7 @@ import DestekMerkezi from './components/DestekMerkezi'
 import GSMModal from './modals/GSMModal'
 import EditProfileModal from './modals/EditProfileModal'
 import PackagesModal from './modals/PackagesModal'
+import OdemeSonucModal from './modals/OdemeSonucModal'
 
 import Hakkimizda from './pages/legal/Hakkimizda'
 import NasilCalisir from './pages/legal/NasilCalisir'
@@ -127,6 +140,7 @@ export default function App() {
   const [showGSMModal, setShowGSMModal] = useState(false)
   const [showEditProfile, setShowEditProfile] = useState(false)
   const showPackages = ekRoute === 'paketler'
+  const [odemeSonuc, setOdemeSonuc] = useState(ODEME_SONUC)
   const setShowPackages = (an: boolean) => { if (an) setEkRoute('paketler'); else zurueck(() => setEkRoute(null)) }
   const { isLoggedIn, user } = useAuth()
   // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
@@ -267,6 +281,10 @@ export default function App() {
       const alt = '#' + (e.oldURL.split('#')[1] || '')
       if (legalSlug(window.location.hash) && !legalSlug(alt)) legalAusApp.current = true
       setHash(window.location.hash)
+      // Neue Rechts-/Infoseite (z. B. „Nasıl çalışır?“ im Kimlik-Band) immer oben öffnen, nicht an der
+      // Scrollposition der Startseite (Burak 06.12.2026)
+      const neu = legalSlug(window.location.hash)
+      if (neu && neu !== legalSlug(alt)) window.setTimeout(() => window.scrollTo(0, 0), 0)
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -1096,6 +1114,13 @@ export default function App() {
         />
       )}
       {showPackages && <PackagesModal onClose={() => setShowPackages(false)} />}
+      {odemeSonuc && (
+        <OdemeSonucModal
+          siparisNo={odemeSonuc.siparis}
+          onClose={() => setOdemeSonuc(null)}
+          onHesabim={() => { setOdemeSonuc(null); setDashboardTab('paketler'); setActiveTab('dashboard') }}
+        />
+      )}
 
       {gezgin && (
         <KategoriGezgini
@@ -1108,7 +1133,8 @@ export default function App() {
       {/* Im offenen Chat würde der runde Knopf den Senden-Knopf verdecken (UI A Stufe 4) */}
       {/* Sammelliste 2, Punkt 19: kein Chatbot mehr (Burak: Kontakt nur über Mesajlar) */}
 
-      {showBackToTop && (
+      {/* Pfeil nach oben nur auf der Website; in der App scrollt man selbst (Burak 06.12.2026) */}
+      {showBackToTop && !IST_APP_K && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Yukarı çık"

@@ -22,7 +22,11 @@ router.get('/kupon-kontrol', authenticateToken, async (req, res) => {
     res.json({ gecerli: true, indirim_tipi: k.indirim_tipi, indirim_degeri: k.indirim_degeri });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
-router.post('/satin-al', authenticateToken, async (req, res) => {
+// Etappe 1 Zahlung (07.12.2026): Abos entstehen nur noch nach bezahlter Bestellung
+// (POST /api/odeme/paket/baslat → iyzico → Callback). Der alte Weg legte ein aktives Abo OHNE Zahlung an.
+router.post('/satin-al', (req, res) => res.status(410).json({ hata: 'Paket satın alma artık ödeme sayfası üzerinden yapılır.', yeni: '/api/odeme/paket/baslat' }));
+// alter Handler, nicht mehr eingehängt (nur zur Nachvollziehbarkeit)
+const _altSatinAl = (async (req, res) => {
   const { paket_id, kupon_kodu } = req.body;
   try {
     const paket = await pool.query('SELECT * FROM paketler WHERE id=$1', [paket_id]);

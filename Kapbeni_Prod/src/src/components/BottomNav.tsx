@@ -33,7 +33,15 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
     <nav className="kb-bnav kaydir" aria-label="Alt menü">
       <div className="ray">
         {knopf('home', 'ti-home', 'Ana Sayfa')}
-        {knopf('discover', 'ti-compass', 'Keşfet')}
+        {/* Burak 06.12.2026: Solange die Kimlik offen ist, steht „Kimlik“ auf dem Platz von Keşfet;
+            nach der Prüfung kehrt Keşfet an dieselbe Stelle zurück. */}
+        {kimlikGoster && onKimlik ? (
+          <button type="button" className="kimlik" onClick={onKimlik} data-testid="bnav-kimlik">
+            <i className="ti ti-id" />
+            Kimlik
+            <span className="dot" aria-hidden="true" />
+          </button>
+        ) : knopf('discover', 'ti-compass', 'Keşfet')}
         <button type="button" className="plus" onClick={onOpenSellModal} aria-label="İlan ver">
           <i className="ti ti-plus" />
         </button>
@@ -43,13 +51,6 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
           <i className="ti ti-user-circle" />
           Hesabım
         </button>
-        {kimlikGoster && onKimlik && (
-          <button type="button" className="kimlik" onClick={onKimlik} data-testid="bnav-kimlik">
-            <i className="ti ti-id" />
-            Kimlik
-            <span className="dot" aria-hidden="true" />
-          </button>
-        )}
       </div>
     </nav>
   )

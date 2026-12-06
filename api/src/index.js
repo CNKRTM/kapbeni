@@ -72,7 +72,9 @@ app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/ilanlar',    require('./routes/ilanlar-ekstra')); // overnight5: /boosted,/:id/takip,/:id/fiyat,/:id/view (VOR ilanlar.js)
 app.use('/api/ilanlar',    require('./routes/ilanlar'));
 app.use('/api/mesajlar',   require('./routes/mesajlar'));
-app.use('/api/islemler',   require('./routes/islemler'));
+// Etappe 1 Zahlung (07.12.2026): Treuhand-Kasse (routes/islemler.js) abgeschaltet — Kap Beni ist nur Plattform,
+// kein Kauf und keine Kasse zwischen Nutzern. Datei bleibt erhalten, wird nicht mehr geladen.
+app.use('/api/islemler', (req, res) => res.status(410).json({ hata: 'Bu özellik kullanılmıyor. Kap Beni alıcı ile satıcı arasındaki ödemelere aracılık etmez.' }));
 app.use('/api/kategoriler',require('./routes/kategoriler'));
 app.use('/api/iller',      require('./routes/iller'));
 app.use('/api/bildirimler',                            require('./routes/bildirimler'));

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.72.0 — 2026-12-06
+
+Zahlung Etappe 1: Paket-Bestellungen mit iyzico Checkout Form (Sandbox), Altlasten Treuhand/Gratis-Abo/Param abgeschaltet, Admin Muhasebe: Paket Siparişleri, Ödemeler, iyzico
+
 ## 1.71.0 — 2026-12-05
 
 Footer: Social-Media-Symbole und Zahlungsleiste wie cankartim, Admin-Seite Sosyal Medya & Ödeme
