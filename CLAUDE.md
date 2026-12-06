@@ -2317,7 +2317,7 @@ Autonom nach Buraks GO („alles … ohne Stop bis zum Ende der Liste“). Liste
 - iyzico IP/Back URL (für Buraks Eintrag im Panel): IP `178.224.228.41` (Ausgang VM 102, gleiche IP wie remote.compendus.com),
   Back URL `https://kapbeni.com/api/odeme/iyzico-callback` – Endpunkt noch nicht gebaut, Pfad festgelegt.
 
-### 2026-12-07 — Zahlung Etappe 1: Paketkauf mit iyzico (Sandbox) (v1.72.0, v1.72.1)
+### 2026-12-07 — Zahlung Etappe 1: Paketkauf mit iyzico (Sandbox) (v1.72.0–v1.72.2)
 
 Auftrag Burak (über den Hauptagenten): Cankartim-Module 02-zahlung/07-pos-iyzico für Kap Beni anpassen, Kurumsal-
 (und Bireysel-)Pakete bezahlbar, zuerst nur Sandbox. Nur Staging, nichts live. Dump vorher
@@ -2356,6 +2356,7 @@ Auftrag Burak (über den Hauptagenten): Cankartim-Module 02-zahlung/07-pos-iyzic
   bulunamadı“). Ein echter Sandbox-Checkout ist erst mit Buraks Sandbox-Schlüsseln (Admin › Entegrasyonlar › iyzico) möglich.
 - Mitgeliefert (Hauptagent, 06.12.): App: Kimlik auf Keşfet-Platz, kein Pfeil, Haarlinien; Infoseiten öffnen oben (v1.72.0); Kimlik-Band mit Musterprofilkarte „Örnek“ (v1.72.1).
 - v1.72.1: Ergebnisseite ohne Bestellnummer zeigt X statt Uhr. Burak bestätigt: IP und Callback-URL im iyzico-Panel eingetragen; es fehlen nur die Sandbox-Schlüssel.
+- v1.72.2: Ergebnis-Symbole auf ti-circle-check/ti-circle-x (die -filled-Varianten fehlen im Icon-Satz und bleiben unsichtbar; betrifft auch ältere Stellen, z. B. PackagesModal-Auswahl, Dashboard, ProductCard: offen).
 
 ## 4. Offene Punkte / Backlog
 
