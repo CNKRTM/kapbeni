@@ -404,5 +404,12 @@ const s: Record<string, string> = {
   'Klima ve beyaz eşya': 'Кондиционеры и бытовая техника',
   'Telefon, tablet, bilgisayar: ilanlara göz at, satıcıyla doğrudan yazış.': 'Телефоны, планшеты, компьютеры: смотрите объявления, пишите продавцу напрямую.',
   'Keşfe Çık': 'Начать обзор',
+  'İlinizdeki ilanlar': 'Объявления в вашей провинции',
+  'Tüm Türkiye': 'Вся Турция',
+  'Konumumu kullan': 'Использовать моё местоположение',
+  'Konum alınıyor…': 'Определяем местоположение…',
+  'Konum alınamadı. İli listeden seçebilirsin.': 'Не удалось определить местоположение. Выберите провинцию из списка.',
+  'Bu ilde henüz ilan yok.': 'В этой провинции пока нет объявлений.',
+  'Tüm Türkiye’deki ilanları göster': 'Показать объявления по всей Турции',
 }
 export default s

@@ -978,6 +978,8 @@ html:has([aria-modal="true"]){overflow:hidden}
    Bildunterschrift unten verankert (nicht mehr senkrecht zentriert) — so springen die Knöpfe beim
    Slide-Wechsel nicht unter dem Zeiger weg. Preis-Popup nur ab 700 px (am Handy kein Platz mehr). */
 .kb-slider{aspect-ratio:auto;height:clamp(250px,72vw,300px)}
+/* Handy noch niedriger (Burak 06.12.2026: Kategorien darunter wirkten abgeschnitten) */
+@media(max-width:699px){.kb-slider{height:clamp(220px,60vw,250px)}.kb-cap{bottom:34px}.kb-cap p{margin:4px 0 10px}.kb-cap .row .kb-btn{min-height:42px}.kb-dots{bottom:12px}}
 @media(min-width:700px){.kb-slider{aspect-ratio:auto;height:clamp(250px,26vw,330px)}}
 .kb-cap{bottom:40px}
 .kb-cap h1{font-size:clamp(22px,6vw,42px)}
@@ -1235,3 +1237,16 @@ html[dir=rtl] .kb-ft li>a,html[dir=rtl] .kb-ft li>button{text-align:right}
 .iv-yz-kaynak{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .iv-yz-kaynak button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;border-radius:16px;background:var(--card);box-shadow:var(--kb-shadow-sm);font-weight:800;font-size:14px;color:var(--ink)}
 .iv-yz-kaynak button .ti{font-size:28px;color:var(--red)}
+
+/* Startseite: İl-Auswahl über der Anzeigenliste (Burak 06.12.2026) */
+.kb-konum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.kb-konum label{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 6px 0 12px;min-height:40px;max-width:100%}
+.kb-konum label i{color:var(--red);font-size:18px}
+.kb-konum select{border:0;background:transparent;font:inherit;font-weight:700;color:var(--ink);min-height:38px;padding-right:4px;max-width:220px}
+.kb-konum .kb-link-sm{display:inline-flex;align-items:center;gap:4px}
+.kb-feed-ende{height:1px}
+/* Bild lädt: pulsierende graue Fläche statt leerer Stelle (Burak 06.12.2026) */
+@keyframes kb-puls{0%,100%{opacity:1}50%{opacity:.45}}
+img.kb-img-lade{background:#e6e8ec;color:transparent;animation:kb-puls 1.4s ease-in-out infinite}
+.kb-slider[aria-busy="true"]{background:#e6e8ec;box-shadow:none;animation:kb-puls 1.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){img.kb-img-lade,.kb-slider[aria-busy="true"]{animation:none}}

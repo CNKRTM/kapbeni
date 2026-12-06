@@ -404,5 +404,12 @@ const s: Record<string, string> = {
   'Klima ve beyaz eşya': 'Kondisioner və məişət texnikası',
   'Telefon, tablet, bilgisayar: ilanlara göz at, satıcıyla doğrudan yazış.': 'Telefon, planşet, kompüter: elanlara bax, satıcı ilə birbaşa yazış.',
   'Keşfe Çık': 'Kəşfə başla',
+  'İlinizdeki ilanlar': 'Vilayətinizdəki elanlar',
+  'Tüm Türkiye': 'Bütün Türkiyə',
+  'Konumumu kullan': 'Məkanımı istifadə et',
+  'Konum alınıyor…': 'Məkan müəyyən edilir…',
+  'Konum alınamadı. İli listeden seçebilirsin.': 'Məkanı müəyyən etmək olmadı. Vilayəti siyahıdan seçin.',
+  'Bu ilde henüz ilan yok.': 'Bu vilayətdə hələ elan yoxdur.',
+  'Tüm Türkiye’deki ilanları göster': 'Bütün Türkiyədəki elanları göstər',
 }
 export default s

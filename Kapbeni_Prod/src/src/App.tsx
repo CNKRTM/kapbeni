@@ -906,6 +906,7 @@ export default function App() {
                 onKategori={kategoriSec}
                 onKesfet={() => { setSelectedCategory(null); setActiveTab('discover'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
                 onPaketler={() => setShowPackages(true)}
+                profilIl={(user as any)?.sehir || undefined}
               />
             </motion.div>
           )}

@@ -7,8 +7,9 @@
 //  die kleine Datei doch einmal, faellt das Bild auf die grosse zurueck.
 //  Fehlt jedes Bild oder laedt keines, steht statt eines kaputten Symbols
 //  „Medya işleniyor…" (Auftragssammlung J).
+//  Solange das Bild lädt, pulsiert an seiner Stelle eine graue Fläche (Burak 06.12.2026).
 // ════════════════════════════════════════════════════════════════════════════
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { kleinUrl } from '../lib/medya'
 import { t } from '../lib/dil'
 
@@ -33,6 +34,11 @@ export function MedyaIsleniyor({ className = '', style, klein = false }: { class
 
 export default function IlanResim({ url, alt = '', sizes, className, style, gross = false }: Props) {
   const [stufe, setStufe] = useState(0)   // 0 = srcset, 1 = nur gross, 2 = nichts ladbar
+  const [da, setDa] = useState(false)     // Bild fertig geladen
+  const ref = useRef<HTMLImageElement>(null)
+  useEffect(() => { setDa(false) }, [url])
+  // aus dem Cache: schon fertig, bevor onLoad angehängt war
+  useEffect(() => { const i = ref.current; if (i && i.complete && i.naturalWidth > 0) setDa(true) }, [url, stufe])
   if (!url || stufe === 2) return <MedyaIsleniyor klein={!!style && Number(style.height) < 90} />
   const k = gross ? null : kleinUrl(url)
   const mitSet = !!k && stufe === 0
@@ -44,8 +50,10 @@ export default function IlanResim({ url, alt = '', sizes, className, style, gros
       alt={alt}
       loading="lazy"
       decoding="async"
-      className={className}
+      ref={ref}
+      className={`${className || ''}${da ? '' : ' kb-img-lade'}`}
       style={style}
+      onLoad={() => setDa(true)}
       onError={() => setStufe(mitSet ? 1 : 2)}
     />
   )

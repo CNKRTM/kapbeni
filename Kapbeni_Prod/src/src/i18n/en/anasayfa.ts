@@ -404,5 +404,12 @@ const s: Record<string, string> = {
   'Klima ve beyaz eşya': 'Air conditioners and appliances',
   'Telefon, tablet, bilgisayar: ilanlara göz at, satıcıyla doğrudan yazış.': 'Phones, tablets, computers: browse listings, chat directly with the seller.',
   'Keşfe Çık': 'Start exploring',
+  'İlinizdeki ilanlar': 'Listings in your province',
+  'Tüm Türkiye': 'All of Türkiye',
+  'Konumumu kullan': 'Use my location',
+  'Konum alınıyor…': 'Getting location…',
+  'Konum alınamadı. İli listeden seçebilirsin.': 'Could not get your location. Choose the province from the list.',
+  'Bu ilde henüz ilan yok.': 'No listings in this province yet.',
+  'Tüm Türkiye’deki ilanları göster': 'Show listings from all of Türkiye',
 }
 export default s

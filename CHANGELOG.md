@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.76.0 — 2026-12-06
+
+Startseite: Endlos-Liste, İlinizdeki ilanlar mit Konum, niedrigerer Banner, Lade-Platzhalter für Bilder
+
+- docs(chronik): v1.74.0 und v1.75.0/v1.75.1 nachgetragen
+
 ## 1.75.1 — 2026-12-06
 
 Katalog getrennt (tk), Giris-Kollision behoben, Vitrin-Texte uebersetzt
