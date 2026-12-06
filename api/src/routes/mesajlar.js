@@ -104,24 +104,22 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
     // G3: feste Muster zuerst (IBAN, Link, Telefon, Kapora, Kargo-Kodu …); nur ohne Treffer fragt die KI
     const desen = dl.tara(metin);
-    const kontrol = desen.tehlikeli ? desen : await ai.mesajKontrol(metin);
+    // Paket D1 (P26): Die KI-Prüfung dauert ~1 s (gemessen). Deshalb erst speichern (Musterergebnis), sofort
+    // Push + Live-Ereignis an den Empfänger, dann die KI abwarten und das Ergebnis nachtragen. Die Antwort an
+    // den Absender enthält wie bisher die Warnung; der Empfänger lädt nach dem Zähler-Ereignis neu und sieht sie.
+    const kiPromise = desen.tehlikeli ? null : ai.mesajKontrol(metin).catch(() => ({ tehlikeli: false, tur: null }));
     const { rows } = await query(
       'INSERT INTO mesajlar(konusma_id,gonderen_id,metin,tehlikeli,tehlike_turu) VALUES($1,$2,$3,$4,$5) RETURNING *',
-      [req.params.id, req.user.id, metin, kontrol.tehlikeli, kontrol.tur]
+      [req.params.id, req.user.id, metin, !!desen.tehlikeli, desen.tehlikeli ? desen.tur : null]
     );
-    require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'mesaj', hedefTip: 'mesaj', hedefId: rows[0].id,
-      detay: { konusma_id: Number(req.params.id), tehlikeli: !!kontrol.tehlikeli, tur: kontrol.tur || null, isaretler: desen.isaretler.length ? desen.isaretler : undefined } });
-    if (kontrol.tehlikeli) {
-      await auditLog('mesaj.tehlikeli', 'api', { userId: req.user.id, hedefTip:'mesaj', hedefId: rows[0].id, detay: kontrol });
-    }
-    // Empfaenger benachrichtigen (je Konversation eine ungelesene Meldung, lib/bildirim.js)
     const alan = k[0].alici_id === req.user.id ? k[0].satici_id : k[0].alici_id;
     const { rows: bilgi } = await query(
       'SELECT kb_gorunen_ad(u) AS ad, i.baslik FROM users u, ilanlar i WHERE u.id=$1 AND i.id=$2', [req.user.id, k[0].ilan_id]);
     const kimden = (bilgi[0] && bilgi[0].ad) || 'Bir kullanıcı';
     const ilanKisa = bilgi[0] ? bildirim.kisalt(bilgi[0].baslik, 50) : '';
-    // Paket D1 (P26): Push und Live-Ereignis SOFORT nach dem Speichern, vor allem anderen (wartet nicht).
-    // Dedupe je Nachricht und Gerät (olay mesaj:<id>), Text in der Gerätesprache (lib/pushMetin.js).
+    // Push und Live-Ereignis SOFORT nach dem Speichern (wartet nicht). Dedupe je Nachricht und Gerät
+    // (olay mesaj:<id>), Text in der Gerätesprache (lib/pushMetin.js). Der Nachrichtentext steht im
+    // Live-Ereignis nur, wenn die Musterprüfung sauber ist und keine KI-Prüfung mehr aussteht.
     if (bilgi[0]) require('../lib/push').gonder(alan, {
       tur: 'mesajlar', olay: `mesaj:${rows[0].id}`,
       metin: { anahtar: alan === k[0].satici_id ? 'mesaj_satici' : 'mesaj_alici', p: { ad: kimden, ilan: ilanKisa } },
@@ -131,7 +129,18 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
         : `„${ilanKisa}“ ilanı hakkında yeni mesajınız var.`,
       link: `/#/mesajlar/${k[0].id}` }).catch(() => {});
     require('../lib/canli').olay(alan, { tip: 'mesaj', konusma_id: k[0].id, mesaj_id: rows[0].id, ts: Date.now(),
-      baslik: `${kimden}`, icerik: kontrol.tehlikeli ? '' : bildirim.kisalt(metin, 90), ilan: ilanKisa, link: `/#/mesajlar/${k[0].id}` });
+      baslik: `${kimden}`, icerik: ilanKisa ? `„${ilanKisa}“` : '', ilan: ilanKisa, link: `/#/mesajlar/${k[0].id}` });
+    const kontrol = kiPromise ? await kiPromise : desen;
+    if (kiPromise && kontrol.tehlikeli) {
+      await query('UPDATE mesajlar SET tehlikeli=true, tehlike_turu=$2 WHERE id=$1', [rows[0].id, kontrol.tur || null]);
+      rows[0].tehlikeli = true; rows[0].tehlike_turu = kontrol.tur || null;
+    }
+    require('../lib/olay').kaydet(req, { userId: req.user.id, olay: 'mesaj', hedefTip: 'mesaj', hedefId: rows[0].id,
+      detay: { konusma_id: Number(req.params.id), tehlikeli: !!kontrol.tehlikeli, tur: kontrol.tur || null, isaretler: desen.isaretler.length ? desen.isaretler : undefined } });
+    if (kontrol.tehlikeli) {
+      await auditLog('mesaj.tehlikeli', 'api', { userId: req.user.id, hedefTip:'mesaj', hedefId: rows[0].id, detay: kontrol });
+    }
+    // Empfaenger benachrichtigen (je Konversation eine ungelesene Meldung, lib/bildirim.js)
     await bildirim.gonder({ userId: alan, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k[0].id,
       baslik: `${kimden} size mesaj gönderdi`,
       icerik: (bilgi[0] ? `${bildirim.kisalt(bilgi[0].baslik, 60)}: ` : '') + (kontrol.tehlikeli ? 'Yeni mesaj (dikkat: şüpheli içerik)' : String(metin || '')),

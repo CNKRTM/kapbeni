@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.80.1 — 2026-12-06
+
+Paket D1: Chat-Nachricht vor der KI-Prüfung speichern und sofort melden (Latenz ~1 s → ~15 ms)
+
 ## 1.80.0 — 2026-12-06
 
 Paket D1: Push (Kanäle, Ton, Dedupe, Diagnose), UYGULAMA-Admin (Versiyon, Hatalar, İstatistik, Cihazlar), Hesabım Bildirimler, App-Version, Update-/Download-Hinweis, Sofort-Ereignis Chat, Navbar 110 %
