@@ -2388,6 +2388,31 @@ Auftrag Hauptagent/Burak (Staging-GO). Vorlage Reverse Engineering `05-muhasebe-
   (SQL-Parametertyp in iadeGuncelle).
 - **Offen (Burak):** KolayBi-Schlüssel, iyzico-Sandbox-Schlüssel, NAS-Ziel, Sicherungsschlüssel, Alarm-Mail → `docs/morgen-eintragen.md` (lokal).
 
+### 2026-12-06 — App 0.3.5/0.3.6: IlanAsistan (Handy-KI) und „Fotoğraftan doldur“ (Web v1.73.1)
+Auftrag Hauptagent/Burak.
+- **App 0.3.5 (versionCode 15), natives Plugin `IlanAsistan`** (nur auf dem Gerät, kein Server, kein Cloud-KI-Konto, Foto verlässt das Handy nicht):
+  Stufe 1 immer offline mit gebündelten Modellen: ML Kit Image Labeling (englische Labels, Schwelle 0,55), Texterkennung Latin (OCR),
+  Barcode Scanning. Stufe 2 nur bei Gemini Nano `available`: ML Kit GenAI Prompt API (`com.google.mlkit:genai-prompt:1.0.0-beta5`, Beta),
+  Antwort nativ bereinigt (keine güvence/garanti/güvenli ödeme/kargo takibi/Preise, Kategorie nur aus Slug-Liste). Schnittstelle
+  `durum()`, `analiz({base64|bildPfad, nano?})`, `nanoIndir()`. APK +16,9 MB. **Auf Buraks Xiaomi 2510DRA23E (Android 16, Helio G99) ist
+  Nano nicht verfügbar** (AICore fehlt, `nano: unavailable`) → dort nur Stufe 1. Nano-Pfad auf echtem Nano ungetestet.
+  Kotlin-Gradle-Plugin 2.4.21 im Root-build.gradle. Diagnose per Intent `ilanAsistanTest` (Logcat-Tag `IlanAsistan`).
+- **SPA „Fotoğraftan doldur“** (`src/lib/ilanAsistan.ts` neu, `components/SellModal.tsx`): nur wenn `IST_APP` und
+  `Capacitor.isPluginAvailable('IlanAsistan')`; im Web erscheint nichts. Im Schritt Fotoğraflar nach dem ersten Foto Kasten mit Knopf
+  (ti-sparkles), während der Analyse „Fotoğraf telefonunda okunuyor…“. Mit Nano: `oneri` (Başlık, Açıklama, Kategori, Marka/Model).
+  Ohne Nano: Marke = erste markante Großbuchstaben-Zeile der OCR, Modell = Buchstaben+Ziffern-Muster (ohne Einheiten wie 2200W),
+  Titel „Marke + Modellzeile“; Kategorie aus kleiner Tabelle englischer Labels → Slugs (nur guven ≥ 0,7, z. B. Chair/Couch/Table →
+  `mobilya`, Mobile phone → `telefon`, Shoe → `giyim-aksesuar`; „Musical instrument“ bewusst nicht, ML Kit hält Tastaturen dafür).
+  Leere Felder werden gefüllt, belegte nur als „Öneri“ mit „Kullan“; Kategorie nur per Knopf „Bu kategoriye geç“. Preis nie.
+  Kleingedruckt: „Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.“
+- **Admin:** `/admin/api/site-ayarlari` (Sosyal Medya & Ödeme) in `admin/yetki.js` dem Modul `ayarlar` zugeordnet;
+  `y_admin_rollen.test.js` 9/9.
+- **App 0.3.6 (versionCode 16):** neue gebündelte Oberfläche (build:app, KAPBENI_APP_SURUM=0.3.6), APK `mobil/KapBeni-0.3.6-test.apk`.
+  Auf Buraks Handy installiert (versionCode 16 bestätigt). Diagnose-Intent mit `hero/ev-yasam.jpg`: Chair 0,96 … Leisure 0,62, OCR leer,
+  `nano: unavailable`, ML Kit 473 ms → SPA-Heuristik ergäbe Kategorie-Öneri `mobilya`. Den Knopf im Formular nicht gesehen:
+  İlan ver verlangt Anmeldung, das Handy war nicht angemeldet (keine Anmeldung mit Buraks Daten), WebView-Debugging ist aus.
+  → Burak: angemeldet İlan ver › Fotoğraflar › Foto wählen › „Fotoğraftan doldur“ prüfen.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
