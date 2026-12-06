@@ -2317,6 +2317,46 @@ Autonom nach Buraks GO („alles … ohne Stop bis zum Ende der Liste“). Liste
 - iyzico IP/Back URL (für Buraks Eintrag im Panel): IP `178.224.228.41` (Ausgang VM 102, gleiche IP wie remote.compendus.com),
   Back URL `https://kapbeni.com/api/odeme/iyzico-callback` – Endpunkt noch nicht gebaut, Pfad festgelegt.
 
+### 2026-12-07 — Zahlung Etappe 1: Paketkauf mit iyzico (Sandbox) (v1.72.0, v1.72.1)
+
+Auftrag Burak (über den Hauptagenten): Cankartim-Module 02-zahlung/07-pos-iyzico für Kap Beni anpassen, Kurumsal-
+(und Bireysel-)Pakete bezahlbar, zuerst nur Sandbox. Nur Staging, nichts live. Dump vorher
+`/root/db-sicherung/sattigitti_db-vor-20261207_01.dump`.
+- **Altlasten:** `/api/islemler/*` (Treuhand) 410; `POST /api/abonelik/satin-al`, `/api/krediler/satin-al`,
+  `/api/vitaminler/satin-al` 410 (schrieben ohne Zahlung gut); Param-Code in `routes/odeme.js` (transas24-Rücksprung,
+  `vitamin-baslat`, `param-webhook`) ersetzt, beide Pfade 410. Kein Aufrufer in SPA/Admin (grep), PackagesModal war „Yakında“.
+- **Migration `api/migrations/20261207_01_paket_siparis.sql`:** `paket_siparisleri` (Nr. `KB-000001`, Beträge aus der DB:
+  liste_fiyati/indirim/ara_toplam netto/kdv_orani/kdv_tutari/toplam brutto, Status beklemede|odendi|basarisiz|iptal|iade,
+  iyzico token/conversation/payment/paymentTx, Frist 30 min, Rechnungs-Schnappschuss, **Etappe-2-Felder** fatura_durum
+  (yok|bekliyor|olusturuldu|gonderildi|hata|iptal), fatura_tipi, kolaybi_belge_id, kolaybi_cari_id, fatura_no, fatura_uuid,
+  fatura_url, fatura_tarihi, fatura_hata, fatura_deneme), `siparis_onaylari` (Mesafeli Satış / Ön Bilgilendirme mit Sürüm,
+  sha256 des Textes, Zeit, IP, UA), `siparis_olaylari`, `kredi_paketleri` (Werte der früheren Code-Konstante),
+  `paketler.kdv_orani` (20) / `fiyat_kdv_dahil` (true = Preise gelten als brutto, **offen: Burak**) / `kolaybi_urun_id`,
+  `abonelikler.siparis_id`; Rechte-Modul `finans` für Rollen admin (oku) und muhasebe (oku, duzenle).
+- **API:** `lib/iyzico.js` (eigene IYZWSv2-Signatur aus `entegrasyon.js`, kein npm iyzipay; Staging immer Sandbox),
+  `lib/paketSiparis.js` (hesapla, faturaKontrol, olustur, odendiIsaretle idempotent mit `FOR UPDATE`, Verfall),
+  `routes/odeme.js`: `GET config`, `GET fatura-bilgisi`, `GET paket/onizleme`, `POST paket/baslat` (App → 403 „web
+  sitesinden“, iyzico aus/ohne Schlüssel → 503 „Ödeme şu an kullanılamıyor“, nichts angelegt), `POST iyzico-callback`
+  (urlencoded, ohne Auth, Token → eigene Tabelle, Retrieve bei iyzico, Abgleich Token/basketId/Betrag/TRY/fraudStatus,
+  dann Abo bzw. Kredi wie die alte Gutschrift, Kupon zählt erst jetzt, `fatura_durum='bekliyor'`; 303 auf
+  `https://kapbeni.com/#/odeme/sonuc?siparis=…`), `GET siparis/:no`, `GET siparislerim`. Cron `siparis_sure` alle 5 min.
+  Käufer-identityNumber: Kurumsal VKN, sonst `11111111111` (T.C. nur als HMAC). IPv6-Käufer → Ausgangs-IP 178.224.228.41.
+- **SPA:** PackagesModal mit Kauf (Zusammenfassung netto/KDV/brutto vom Server, Rechnungsfelder vorbelegt, zwei Haken mit
+  Links `#/mesafeli-satis`, `#/on-bilgilendirme`, Weiterleitung zu iyzico), `modals/OdemeSonucModal.tsx` (#/odeme/sonuc,
+  liest die Bestellung, fragt bei „beklemede“ nach), Hesabım › Paketler „Paket satın al“ + „Siparişlerim“. App (IST_APP):
+  kein Kauf, Hinweis „Paket satın alma web sitesinden yapılır“.
+- **Admin:** Gruppe Muhasebe: 🧾 Paket Siparişleri (`#/siparisler[/KB-…]`, Filter, Detail mit Onaylar/Olaylar),
+  💰 Ödemeler (jetzt aus `paket_siparisleri`), 💳 iyzico Ödeme (Modus, Sandbox, letzter Test, Callback-URL, IP, Schlüssel
+  maskiert, Testknopf nur Süper Admin). `admin/finans.js`, `yetki.js` ROUTEN `siparisler|odemeler|iyzico-durum` → finans.
+- **Tests:** `api/tests/zzzzz_odeme.test.js` (8, gegen API :3911): 410-Altwege, Vorschau, Einwilligung, App 403, disabled
+  → 503 ohne Bestellung, Testmodus → iyzico lehnt die Schlüssel ab (502, basarisiz, kein Abo), gefälschter Callback,
+  Callback mit unbekanntem Token → basarisiz, odendiIsaretle einmalig/idempotent/Doppelzahlung, Verfall. Admin-Endpunkte
+  mit Test-Admins super/muhasebe 200, destek 403.
+- **Befund:** `IYZICO_API_KEY`/`IYZICO_SECRET_KEY` in `/etc/kapbeni.env` sind Platzhalter (iyzico: „1001 api bilgileri
+  bulunamadı“). Ein echter Sandbox-Checkout ist erst mit Buraks Sandbox-Schlüsseln (Admin › Entegrasyonlar › iyzico) möglich.
+- Mitgeliefert (Hauptagent, 06.12.): App: Kimlik auf Keşfet-Platz, kein Pfeil, Haarlinien; Infoseiten öffnen oben (v1.72.0); Kimlik-Band mit Musterprofilkarte „Örnek“ (v1.72.1).
+- v1.72.1: Ergebnisseite ohne Bestellnummer zeigt X statt Uhr. Burak bestätigt: IP und Callback-URL im iyzico-Panel eingetragen; es fehlen nur die Sandbox-Schlüssel.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
