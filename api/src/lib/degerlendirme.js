@@ -172,7 +172,7 @@ async function satisKaydet({ ilanId, saticiId, aliciId, teslim, kaynak, durum = 
   const kargoAt = (k[0] && k[0].kargo_at) || null;
   const { rows } = await query(
     `INSERT INTO satis_kayitlari(ilan_id, ilan_baslik, satici_id, alici_id, konusma_id, teslim_sekli, kaynak, durum, onay_at, kargo_at, test_verisi)
-     VALUES($1,(SELECT baslik FROM ilanlar WHERE id=$1),$2,$3,$4,$5,$6,$7, CASE WHEN $7='onaylandi' THEN NOW() END,$8,
+     VALUES($1,(SELECT baslik FROM ilanlar WHERE id=$1),$2,$3,$4,$5,$6,$7::text, CASE WHEN $7::text='onaylandi' THEN NOW() END,$8,
        COALESCE((SELECT test_verisi FROM users WHERE id=$2),false) AND COALESCE((SELECT test_verisi FROM users WHERE id=$3),false))
      ON CONFLICT (ilan_id, alici_id) DO UPDATE SET
        teslim_sekli=EXCLUDED.teslim_sekli, durum=EXCLUDED.durum,

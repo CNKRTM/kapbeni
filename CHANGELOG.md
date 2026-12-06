@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.78.1 — 2026-12-06
+
+Paket B: Satış kaydı – Parametertyp in satisKaydet (Bu ürünü aldım / Satıldı mit Käufer)
+
 ## 1.78.0 — 2026-12-06
 
 Paket B: Bewertung nach Kauf (gegenseitig/blind, Teilnoten, Namenswahl, Erinnerungen), Bankdaten im Chat (IBAN verschlüsselt), Karşı teklif/Limits/Engel, Chat-Gruppen, Geri bildirim mit İlan, Push-Kanäle
