@@ -1714,7 +1714,7 @@ async function ilanDetay(uuid){
       .map(([k,v])=>`<div class="ozb-row"><span style="color:#64748b">${k}</span><strong style="text-align:right">${escH(v==null||v===''?'—':String(v))}</strong></div>`).join('')}
     ${i.ai_not?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">KI NOTU</p><div style="background:#fef2f2;border-radius:8px;padding:10px 14px;font-size:13px">${escH(i.ai_not)}</div>`:''}
     ${ozListe(r.ozellikler)}
-    ${(r.bayraklar||[]).length?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">RİSK İŞARETLERİ</p>`+r.bayraklar.map(b=>`<div class="ozb-row"><span>${escH(b.tip)} · ${escH(b.aciklama||'')}</span><strong>${b.cozuldu?'incelendi':'açık'} · ${fmtDate(b.olusturma_tarihi)}</strong></div>`).join(''):''}
+    ${(r.bayraklar||[]).length?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">RİSK İŞARETLERİ</p>`+r.bayraklar.map(b=>`<div class="ozb-row"><span>${escH({kufur:'Küfür (otomatik)',yasakli_urun:'Yasaklı ürün (otomatik)',foto_tekrar:'Aynı fotoğraf',limit:'Saatlik sınır'}[b.tip]||b.tip)} · ${escH(b.aciklama||'')}</span><strong>${b.cozuldu?'incelendi':'açık'} · ${fmtDate(b.olusturma_tarihi)}</strong></div>`).join(''):''}
     <p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">AÇIKLAMA</p><div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13px;white-space:pre-wrap">${escH(i.aciklama||'—')}</div></div>`;
   document.body.appendChild(d);
 }
@@ -2582,11 +2582,11 @@ async function vRiskliHesaplar(){
       <tbody>${(l||[]).length?(l||[]).map(u=>`<tr>
         <td style="font-size:13px">${noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi)} ${escH(kAd(u))} ${u.test_verisi?'<span class="kp-test">TEST</span>':''}${u.durum==='askida'?' <span class="badge red">Askıda</span>':''}<br><span style="color:#64748b;font-size:12px">${escH(u.email||'')}</span></td>
         <td style="text-align:center;font-weight:800;color:${u.puan>=6?'#b91c1c':u.puan>=3?'#b45309':'#1a2e4a'}">${u.puan}</td>
-        <td style="font-size:12px;display:flex;gap:4px;flex-wrap:wrap">${u.yeni?'<span class="badge amber">Yeni üye</span>':''}${z(u.tehlikeli_mesaj,'Şüpheli mesaj','red')}${z(u.dol_sikayet,'Dolandırıcılık şikayeti','red')}${z(u.sikayet-u.dol_sikayet,'Diğer şikayet')}${z(u.engelleyen,'Engelleyen','amber')}${z(u.foto_tekrar,'Aynı fotoğraf','red')}${z(u.limit_asimi,'Saatlik sınır','amber')}</td>
+        <td style="font-size:12px;display:flex;gap:4px;flex-wrap:wrap">${u.yeni?'<span class="badge amber">Yeni üye</span>':''}${z(u.tehlikeli_mesaj,'Şüpheli mesaj','red')}${z(u.dol_sikayet,'Dolandırıcılık şikayeti','red')}${z(u.sikayet-u.dol_sikayet,'Diğer şikayet')}${z(u.engelleyen,'Engelleyen','amber')}${z(u.foto_tekrar,'Aynı fotoğraf','red')}${z(u.limit_asimi,'Saatlik sınır','amber')}${z(u.kufur_oto,'Küfür (otomatik)','red')}${z(u.yasakli_oto,'Yasaklı ürün (otomatik)','red')}</td>
         <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${new Date(u.created_at).toLocaleDateString('tr-TR')}</td>
         <td style="text-align:center;white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="rhDetay(${u.id})">Ayrıntı</button>
           ${u.musteri_no?`<a class="btn btn-secondary btn-sm" href="#/musteri/${encodeURIComponent(u.musteri_no)}/ozet">Dosya</a>`:''}
-          ${duz&&(u.foto_tekrar||u.limit_asimi)?`<button class="btn btn-success btn-sm" onclick="rhCozuldu(${u.id})">İncelendi</button>`:''}</td>
+          ${duz&&(u.foto_tekrar||u.limit_asimi||u.kufur_oto||u.yasakli_oto)?`<button class="btn btn-success btn-sm" onclick="rhCozuldu(${u.id})">İncelendi</button>`:''}</td>
       </tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:32px">Riskli hesap yok</td></tr>'}</tbody>
     </table></div></div>`);
 }
@@ -2602,7 +2602,7 @@ async function rhDetay(id){
   const m=document.createElement('div'); m.className='modal-backdrop';
   m.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:720px"><p class="section-title" style="margin-bottom:10px">Risk sinyalleri</p>
     <div style="max-height:65vh;overflow:auto;font-size:13px">
-      <p style="font-weight:800;margin:6px 0">İşaretler</p>${(d.bayraklar||[]).map(b=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><span class="badge ${b.cozuldu?'gray':'amber'}">${escH(b.tip)}</span> ${new Date(b.olusturma_tarihi).toLocaleString('tr-TR')} · ${escH(b.aciklama||'')}${b.ilan_uuid?` · <a href="/#/ilan/${b.ilan_uuid}" target="_blank" rel="noopener">${escH(b.baslik||'ilan')}</a>`:''}</div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
+      <p style="font-weight:800;margin:6px 0">İşaretler</p>${(d.bayraklar||[]).map(b=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><span class="badge ${b.cozuldu?'gray':'amber'}">${escH({kufur:'Küfür (otomatik)',yasakli_urun:'Yasaklı ürün (otomatik)',foto_tekrar:'Aynı fotoğraf',limit:'Saatlik sınır'}[b.tip]||b.tip)}</span> ${new Date(b.olusturma_tarihi).toLocaleString('tr-TR')} · ${escH(b.aciklama||'')}${b.ilan_uuid?` · <a href="/#/ilan/${b.ilan_uuid}" target="_blank" rel="noopener">${escH(b.baslik||'ilan')}</a>`:''}</div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
       <p style="font-weight:800;margin:10px 0 6px">Şüpheli mesajlar</p>${(d.mesajlar||[]).map(x=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><span class="badge red">${escH(TUR[x.tehlike_turu]||x.tehlike_turu||'')}</span> ${new Date(x.created_at).toLocaleString('tr-TR')}<div style="color:#334155;margin-top:2px">${escH(x.metin||'')}</div></div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
       <p style="font-weight:800;margin:10px 0 6px">Şikayetler</p>${(d.sikayetler||[]).map(x=>`<div style="border-bottom:1px solid #e2e8f0;padding:6px 0"><b>${escH(x.sikayet_tipi||'')}</b> · ${new Date(x.created_at).toLocaleString('tr-TR')}${x.konusma_id?' · sohbetten':''}${x.aciklama?`<div style="color:#64748b">${escH(x.aciklama)}</div>`:''}</div>`).join('')||'<p style="color:#94a3b8">Yok</p>'}
     </div>

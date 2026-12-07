@@ -84,5 +84,18 @@ const s: Record<string, string> = {
   "İlanını öne çıkar.": "Выделите своё объявление.",
   "İçerik": "Содержание",
   "‚Süper‘ etiketiyle işaretlenir": "Отмечается значком «Супер»",
+  // E2E 23 (07.12.2026): Fehlermeldungen der API (/api/super, /api/odeme), übersetzt über t(hata)
+  "İlan bulunamadı.": "Объявление не найдено.",
+  "Bu ilan size ait değil.": "Это объявление вам не принадлежит.",
+  "Süper İlan yalnız yayındaki ilanlar için alınabilir.": "Super можно купить только для опубликованных объявлений.",
+  "Süper İlan seçeneği bulunamadı.": "Вариант Super не найден.",
+  "Kurumsal Süper paketi bulunamadı.": "Бизнес-пакет Super не найден.",
+  "Kullanılabilir Süper İlan hakkınız yok.": "У вас нет доступных единиц Super.",
+  "Fatura bilgileri eksik veya hatalı.": "Платёжные данные не заполнены или неверны.",
+  "Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.": "Сейчас не удалось открыть страницу оплаты. Попробуйте позже.",
+  "Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.": "Необходимо принять Договор дистанционной продажи и Форму предварительной информации.",
+  "Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.": "Слишком много попыток оплаты. Попробуйте чуть позже.",
+  "İşlem yapılamadı": "Не удалось выполнить действие",
+  "Paket satın alma web sitesinden yapılır.": "Пакеты покупаются на сайте.",
 }
 export default s

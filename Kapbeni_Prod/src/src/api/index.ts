@@ -272,7 +272,7 @@ export const odemeApi = {
       body: JSON.stringify(data),
     })
     const d = await r.json().catch(() => ({}))
-    if (!r.ok) { const e: any = new Error(d.hata || t('Ödeme başlatılamadı.')); e.daten = d; throw e }
+    if (!r.ok) { const e: any = new Error(d.hata ? t(d.hata) : t('Ödeme başlatılamadı.')); e.daten = d; throw e }
     return d
   },
   siparis: (no: string) => ve.get<any>(`/odeme/siparis/${encodeURIComponent(no)}`),

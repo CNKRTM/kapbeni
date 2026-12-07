@@ -84,5 +84,18 @@ const s: Record<string, string> = {
   "İlanını öne çıkar.": "Feature your listing.",
   "İçerik": "Contents",
   "‚Süper‘ etiketiyle işaretlenir": "Marked with the “Super” label",
+  // E2E 23 (07.12.2026): Fehlermeldungen der API (/api/super, /api/odeme), übersetzt über t(hata)
+  "İlan bulunamadı.": "Listing not found.",
+  "Bu ilan size ait değil.": "This listing does not belong to you.",
+  "Süper İlan yalnız yayındaki ilanlar için alınabilir.": "Super can only be bought for published listings.",
+  "Süper İlan seçeneği bulunamadı.": "Super option not found.",
+  "Kurumsal Süper paketi bulunamadı.": "Business Super package not found.",
+  "Kullanılabilir Süper İlan hakkınız yok.": "You have no Super credits available.",
+  "Fatura bilgileri eksik veya hatalı.": "Billing details are missing or invalid.",
+  "Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.": "The payment page could not be opened right now. Please try again later.",
+  "Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.": "You must accept the Distance Sales Agreement and the Preliminary Information Form.",
+  "Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.": "Too many payment attempts. Please try again a little later.",
+  "İşlem yapılamadı": "The action could not be completed",
+  "Paket satın alma web sitesinden yapılır.": "Packages are purchased on the website.",
 }
 export default s

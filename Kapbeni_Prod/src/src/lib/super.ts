@@ -87,7 +87,7 @@ async function postMitDaten(pfad: string, body: unknown): Promise<any> {
   })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) {
-    const e: any = new Error(r.status === 401 ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.') : (d.hata || t('İşlem yapılamadı.')))
+    const e: any = new Error(r.status === 401 ? t('Oturumunuz sona ermiş. Lütfen tekrar giriş yapın.') : (d.hata ? t(d.hata) : t('İşlem yapılamadı.')))
     e.daten = d; e.status = r.status
     throw e
   }

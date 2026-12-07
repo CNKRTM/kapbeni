@@ -136,13 +136,16 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
         (SELECT count(*)::int FROM sikayet k WHERE k.sikayet_edilen_id=u.id AND k.created_at > NOW() - INTERVAL '30 days') AS sikayet,
         (SELECT count(*)::int FROM kullanici_engeller e WHERE e.engellenen=u.id) AS engelleyen,
         (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='foto_tekrar' AND NOT r.cozuldu) AS foto_tekrar,
-        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='limit' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS limit_asimi
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='limit' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS limit_asimi,
+        -- E2E 23: Moderations-Flags (lib/moderasyon.js, tip kufur|yasakli_urun) – vorher nicht gezählt, Konten ohne Şikayet fehlten
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='kufur' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS kufur_oto,
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='yasakli_urun' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS yasakli_oto
       FROM users u WHERE u.silindi_at IS NULL
     )
-    SELECT s.*, (s.tehlikeli_mesaj*2 + s.dol_sikayet*3 + (s.sikayet - s.dol_sikayet) + s.engelleyen*2 + s.foto_tekrar*3 + s.limit_asimi + CASE WHEN s.yeni THEN 1 ELSE 0 END) AS puan,
+    SELECT s.*, (s.tehlikeli_mesaj*2 + s.dol_sikayet*3 + (s.sikayet - s.dol_sikayet) + s.engelleyen*2 + s.foto_tekrar*3 + s.limit_asimi + s.kufur_oto*2 + s.yasakli_oto*2 + CASE WHEN s.yeni THEN 1 ELSE 0 END) AS puan,
       u.musteri_no, u.cinsiyet, u.hesap_tipi, u.ad, u.soyad, u.firma_adi, u.email, u.created_at, u.durum, u.test_verisi
     FROM s JOIN users u ON u.id=s.id
-    WHERE (s.tehlikeli_mesaj + s.dol_sikayet + s.sikayet + s.engelleyen + s.foto_tekrar + s.limit_asimi) > 0`;
+    WHERE (s.tehlikeli_mesaj + s.dol_sikayet + s.sikayet + s.engelleyen + s.foto_tekrar + s.limit_asimi + s.kufur_oto + s.yasakli_oto) > 0`;
   app.get('/admin/api/riskli-hesaplar', adminAuth, async (req, res) => {
     try {
       const w = []; if (req.query.test === '0') w.push('test_verisi IS NOT TRUE'); if (req.query.test === '1') w.push('test_verisi IS TRUE');
