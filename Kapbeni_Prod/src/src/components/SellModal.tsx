@@ -562,8 +562,15 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   // Leere Felder werden direkt gefüllt, belegte nur als Öneri angeboten. Preis nie.
   type OneriAlan = 'baslik' | 'aciklama' | 'marka' | 'model'
   const ozTanim = (alan: string) => tanimlar.find((x) => x.alan_adi === alan)
+  // E2E-1 F9: Marke mit freier Eingabe (serbest) auch übernehmen, wenn sie nicht in der Liste steht (z. B. „Mchose“)
   const ozPassend = (td: OzellikTanim, v: string) =>
-    td.tip === 'secim' ? (td.secenekler.find((o) => tuerkischGleich(o, v)) || '') : td.tip === 'sayi' ? '' : v.slice(0, 120)
+    td.tip === 'secim' ? (td.secenekler.find((o) => tuerkischGleich(o, v)) || (td.serbest ? v.trim().slice(0, 120) : '')) : td.tip === 'sayi' ? '' : v.slice(0, 120)
+  // E2E-1 F10: Platzhalter für „Model“ passend zur Hauptkategorie (Auto-Beispiel nur bei Fahrzeugen)
+  const modelOrnek = () => hauptId === 'araba' || hauptId === 'diger-araclar' ? t('ör. Clio 1.0 TCe')
+    : hauptId === 'motosiklet' ? t('ör. PCX 125')
+    : hauptId === 'telefon' ? t('ör. iPhone 15 Pro')
+    : hauptId === 'elektronik' ? t('ör. ürün üzerindeki model adı veya numarası')
+    : t('ör. model adı veya numarası')
   // Paket E: auch Ebene 3; `liste` für den frisch geladenen Baum nach einer neu angelegten Kategorie
   const kategoriTreffer = (k?: string, liste: Category[] = kategoriler) => {
     if (!k) return null
@@ -989,7 +996,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <label htmlFor={`iv_${td.id}`}>{lab(tk(td.etiket), td.zorunlu)}</label>
         <div className="iv-inp">
           <input id={`iv_${td.id}`} autoComplete="off" maxLength={120} value={wert}
-            placeholder={td.alan_adi === 'uretim_yeri' ? t('İl / ilçe, ör. Denizli') : td.alan_adi === 'model' ? t('ör. Clio 1.0 TCe') : ''}
+            placeholder={td.alan_adi === 'uretim_yeri' ? t('İl / ilçe, ör. Denizli') : td.alan_adi === 'model' ? modelOrnek() : ''}
             onChange={(e) => ozellikSetzen(td.id, e.target.value)} />
         </div>
       </div>

@@ -45,6 +45,9 @@ router.get('/konusmalar', authMiddleware, async (req, res) => {
               i.elden_teslim, i.kargo_var,
               -- Paket B: Deal, Bankdaten, „Bu ürünü aldım“, eigene Bewertung
               ${ANLASMA_SQL} AS anlasma,
+              -- E2E-1 F13: vereinbarter Preis (angenommenes Teklif bzw. angenommener Karşı teklif) für den Chat-Kopf
+              (SELECT COALESCE(t.karsi_fiyat, t.teklif_fiyat) FROM teklifler t WHERE t.ilan_id=k.ilan_id AND t.alici_id=k.alici_id
+                 AND t.status='kabul' ORDER BY t.guncellendi_at DESC LIMIT 1) AS anlasma_fiyat,
               (k.satici_id=$1 AND EXISTS (SELECT 1 FROM banka_bilgileri b WHERE b.user_id=$1)) AS banka_var,
               (SELECT row_to_json(x) FROM (SELECT s.durum, s.kaynak, s.teslim_sekli FROM satis_kayitlari s
                  WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id LIMIT 1) x) AS satis,
@@ -66,8 +69,9 @@ router.get('/konusmalar', authMiddleware, async (req, res) => {
        JOIN ilanlar i ON i.id=k.ilan_id
        JOIN users ua ON ua.id=k.alici_id
        JOIN users us ON us.id=k.satici_id
-       WHERE k.alici_id=$1 OR k.satici_id=$1
-       ORDER BY son_mesaj_zaman DESC`, [req.user.id]
+       -- E2E-1 F12: Konversationen ohne Nachricht (Käufer hat nur geöffnet) sieht nur der Käufer selbst
+       WHERE (k.alici_id=$1 OR (k.satici_id=$1 AND EXISTS (SELECT 1 FROM mesajlar m0 WHERE m0.konusma_id=k.id)))
+       ORDER BY son_mesaj_zaman DESC NULLS LAST`, [req.user.id]
     );
     res.json(rows);
   } catch(e) { console.error('[mesajlar]', e.message); res.status(500).json({ hata: 'Mesajlar yüklenemedi.' }); }

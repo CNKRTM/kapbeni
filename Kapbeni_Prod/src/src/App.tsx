@@ -152,6 +152,13 @@ export default function App() {
   // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
   const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn)
   const [demoAcik, setDemoAcik] = useState(false)
+  // E2E-1 F6: nach dem Abmelden das Anmelde-/Registrierungsfenster frisch einhängen (keine Werte des vorigen Kontos)
+  const [authSchluessel, setAuthSchluessel] = useState(0)
+  const warAngemeldet = useRef(false)
+  useEffect(() => {
+    if (warAngemeldet.current && !isLoggedIn) setAuthSchluessel((n) => n + 1)
+    warAngemeldet.current = !!isLoggedIn
+  }, [isLoggedIn])
   const [kimlikDavet, setKimlikDavet] = useState(false)
   const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
   const kimlikBekliyor = useRef(false)
@@ -164,11 +171,18 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (!IST_APP_K || !isLoggedIn || kontrolEdildi !== false) return
-    if (kimlikBekliyor.current || !davetGosterildi.current) {
+    // E2E-1 F22: Einladung höchstens einmal je Konto und App-Sitzung. Der Merker liegt in sessionStorage,
+    // weil ein Sprachwechsel die Ansicht neu aufbaut (useRef allein ging dabei verloren).
+    const merker = 'kb_kimlik_davet_' + String(user?.id ?? '')
+    let schonGezeigt = davetGosterildi.current
+    try { schonGezeigt = schonGezeigt || sessionStorage.getItem(merker) === '1' } catch { /* privat */ }
+    if (kimlikBekliyor.current || !schonGezeigt) {
       kimlikBekliyor.current = false
       davetGosterildi.current = true
+      try { sessionStorage.setItem(merker, '1') } catch { /* privat */ }
       setKimlikDavet(true)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn, kontrolEdildi])
   const kimlikBaslat = async () => {
     setKimlikDavet(false); setKimlikLaeuft(true)
@@ -323,6 +337,8 @@ export default function App() {
     ek: ekRoute,
   }
   const vonPopstate = useRef(false)
+  // E2E-1 F26: Wechsel im İlan-Dropdown des Chats ersetzt den Eintrag statt einen neuen anzulegen
+  const naechsteErsetzenRef = useRef(false)
   // Scrollposition beim letzten Klick/Tastendruck (K, v1.30) — Grundlage fuer
   // das Wiederherstellen beim Zurueckgehen.
   const yVorKlick = useRef({ y: 0, t: 0 })
@@ -439,7 +455,8 @@ export default function App() {
 
     const url = navZuHash(navAktuell)
     const nav = { ...navAktuell }
-    const ersetzen = vorher === null || nurSuchtext
+    const ersetzen = vorher === null || nurSuchtext || naechsteErsetzenRef.current
+    naechsteErsetzenRef.current = false
     if (!ersetzen) navIdxRef.current += 1
     const idx = navIdxRef.current
     // Erst ausfuehren, wenn kein Zurueck eines gerade geschlossenen Fensters
@@ -482,7 +499,23 @@ export default function App() {
       // einen Eintrag mit state=null. Den Ansichtszustand dann NICHT anfassen —
       // sonst wirft jeder Ausstieg aus den AGB den Nutzer auf die Startseite,
       // statt ihn dorthin zurueckzubringen, wo er herkam.
-      if (!e.state || !e.state.nav) { setHash(window.location.hash); return }
+      if (!e.state || !e.state.nav) {
+        // E2E-1 F4: Hash von Hand geändert (Adressleiste, <a href="#/…">) → Eintrag ohne nav-State.
+        // Ist es eine App-Route, die Ansicht herstellen und den Eintrag mit nav-State versehen
+        // (dann funktionieren auch Zurück/Vor über diesen Eintrag). Rechtsseiten bleiben beim hashchange-Handler.
+        const ziel = hashZuNav(window.location.hash)
+        if (ziel && navSchluessel(ziel) !== letzterSchluessel.current) {
+          navIdxRef.current += 1
+          window.history.replaceState({ nav: ziel, idx: navIdxRef.current }, '', navZuHash(ziel))
+          vonPopstate.current = true
+          letzterSchluessel.current = navSchluessel(ziel)
+          setShowFilters(false)
+          navAnwenden(ziel)
+          window.scrollTo(0, 0)
+        }
+        setHash(window.location.hash)
+        return
+      }
       // Ein Fenster wurde geschlossen (X/Escape/Zurueck auf einem Fenster-
       // Eintrag, v1.30): die Ansicht darunter bleibt, die Fenster schliessen
       // sich ueber useGeriKapat selbst.
@@ -530,6 +563,14 @@ export default function App() {
     setToast(msg)
     setTimeout(() => setToast(null), 3000)
   }
+  // E2E-1 F23: Komponenten können eine kurze Meldung anfordern (z. B. „Teklifin iletildi“ nach dem Schließen des Sheets)
+  const toastRef = useRef(showToast)
+  toastRef.current = showToast
+  useEffect(() => {
+    const f = (e: Event) => { const m = (e as CustomEvent<string>).detail; if (m) toastRef.current(m) }
+    window.addEventListener('kapbeni:toast', f)
+    return () => window.removeEventListener('kapbeni:toast', f)
+  }, [])
   // Neues Konto über Google: Hinweis auf die T.C.-Pflicht beim İlan vermek (länger sichtbar als üblich)
   useEffect(() => {
     if (!GOOGLE_DONUS.yeni) return
@@ -956,7 +997,7 @@ export default function App() {
             >
               <Messages
                 initialChatId={selectedChatId}
-                onChatChange={setSelectedChatId}
+                onChatChange={(id, opt) => { if (opt?.ersetzen) naechsteErsetzenRef.current = true; setSelectedChatId(id) }}
                 onCloseChat={() => zurueck(() => setSelectedChatId(null))}
                 onIlanAc={zeigeIlan}
                 onKesfet={() => { setSelectedCategory(null); setActiveTab('discover') }}
@@ -1035,6 +1076,7 @@ export default function App() {
                 onTabChange={setDashboardTab}
                 onEditListing={oeffneBearbeiten}
                 refreshSignal={listenSignal}
+                onGiris={() => setShowAuthModal(true)}
               />
             </motion.div>
           )}
@@ -1087,7 +1129,7 @@ export default function App() {
         onOpenSellModal={openSell}
         unreadCount={unreadCount}
         onHesabim={() => handleProfileClick('hesabim')}
-        kimlikGoster={IST_APP_K && kontrolEdildi !== true}
+        kimlikGoster={IST_APP_K && !!isLoggedIn && kontrolEdildi === false}
         onKimlik={kimlikKnopf}
       />}
 
@@ -1124,7 +1166,7 @@ export default function App() {
         />
       )}
       <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} />
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
+      <AuthModal key={authSchluessel} isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
       {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {showEditProfile && (
         <EditProfileModal

@@ -48,7 +48,7 @@ const ZIELE: Ziel[] = [
  * navigator.clipboard gibt es nur im sicheren Kontext (https oder localhost).
  * Über http ist es schlicht nicht da, deshalb der alte execCommand-Weg.
  */
-async function inZwischenablage(text: string): Promise<boolean> {
+export async function inZwischenablage(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text)

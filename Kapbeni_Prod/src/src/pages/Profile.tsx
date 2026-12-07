@@ -25,7 +25,7 @@ interface Props {
 }
 
 export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onPanel, onAyarlar, onSatici, onOpenSell }: Props) {
-  const { user } = useAuth()
+  const { user, oturumYukleniyor } = useAuth()
   const u = user as any
   const [ilanlar, setIlanlar] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,6 +41,7 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
       .finally(() => setLoading(false))
   }, [user])
 
+  if (!user && oturumYukleniyor) return <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>{t('Yükleniyor…')}</div>
   if (!user) return <div className="kb-bos" style={{ marginBlock: 24 }}>{t('Profilinizi görmek için giriş yapın.')}</div>
 
   const kurumsal = u.hesap_tipi === 'kurumsal'

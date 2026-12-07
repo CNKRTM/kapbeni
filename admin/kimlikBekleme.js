@@ -39,7 +39,13 @@ module.exports = function kimlikBekleme(app, { db, adminAuth, Y, hataYanit }) {
   app.post('/admin/api/kimlik/bekleyenler/:userId/uzat', adminAuth, async (req, res) => {
     try {
       const uid = parseInt(req.params.userId, 10);
-      const r = await kb.uzat(uid, req.body?.gun, req.admin.id);
+      // E2E-1 F27: ungültige Tageszahl nicht still begrenzen, sondern ablehnen (1–60, ganze Zahl; leer = 7)
+      const roh = req.body?.gun;
+      if (roh !== undefined && roh !== null && roh !== '') {
+        const g = Number(roh);
+        if (!Number.isInteger(g) || g < 1 || g > 60) return res.status(400).json({ hata: 'Gün sayısı 1 ile 60 arasında olmalı', alan: 'gun' });
+      }
+      const r = await kb.uzat(uid, roh, req.admin.id);
       if (!r) return res.status(404).json({ hata: 'Bekleyen kayıt bulunamadı' });
       await Y.adminLog(req, { olay: 'kimlik_bekleme.uzat', hedefTip: 'user', hedefId: String(uid), sonraki: { silme_tarihi: r.silme_tarihi } });
       res.json({ ok: true, silme_tarihi: r.silme_tarihi });

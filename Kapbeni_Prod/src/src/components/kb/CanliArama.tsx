@@ -67,6 +67,8 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
     const iv = window.setInterval(() => {
       const inp = inputRef.current
       if (!inp || document.activeElement === inp || inp.value) return
+      // E2E-1 F28: schmales Feld (Handy 375 px) → kurzer Platzhalter statt abgeschnittener Schreibmaschine
+      if (inp.clientWidth < 240) { setPlatzhalter((p) => (p === t('Ara') ? p : t('Ara'))); return }
       const w = t(BEISPIELE[k])
       c += del ? -1 : 1
       setPlatzhalter(w.slice(0, c) || t('Ne arıyorsunuz?'))

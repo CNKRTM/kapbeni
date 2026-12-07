@@ -1454,3 +1454,23 @@ html.kb-app .kb-sl-pf,html.kb-app .kb-arrows{display:none!important}
   .kb-nav-d>button.lnk .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .kb-nav-d>button.lnk{padding:8px 9px}
 }
+
+/* ═══ E2E-Runde 1 – Korrekturen (07.12.2026) ═══════════════════════════════════════════════ */
+/* F21: Die Leiste ist wegen des „+“-Knopfs ~30 px höher als sichtbar. Der unsichtbare Rand fing Tipps ab
+   (Teklif ver, Sprachauswahl in der Fußzeile, Kimlik-Sheet). Nur die Knöpfe selbst nehmen Tipps an. */
+.kb-bnav.kaydir,.kb-bnav.kaydir .ray{pointer-events:none}
+.kb-bnav.kaydir .ray>button{pointer-events:auto}
+/* F3: Titel kürzt sich, der Chip „+N ilan“ bleibt sichtbar */
+.kb-msg-li .tx small{display:flex;align-items:center;min-width:0}
+.kb-msg-li .tx small .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-msg-plus{flex:none}
+/* F5: Offene Unterhaltung am Handy/in der App als Vollbild – Fußzeile und untere Leiste liegen nicht mehr
+   über dem Eingabefeld; mit offener Tastatur schrumpft die Fläche mit (Capacitor Keyboard resize native) */
+@media(max-width:899px){
+  .kb-msg.vollbild{position:fixed;inset:0;z-index:60;height:auto;min-height:0;margin:0;border-radius:0;box-shadow:none;padding-top:var(--kb-st,0px)}
+  .kb-msg.vollbild .kb-msg-f{padding-bottom:calc(10px + var(--kb-sb,env(safe-area-inset-bottom,0px)))}
+}
+/* F17: Kopieren sichtbar bestätigen */
+.kb-lnk.kb-kopy-ok{color:var(--green);font-weight:700}
+/* F20: Hilfetexte unter den Feldern in Banka bilgilerim als Block (vorher versetzte Inline-Kästen) */
+.kb-banka .kb-f small.kb-hs-not{display:block;margin-top:6px}

@@ -28,12 +28,13 @@ import { useAuth } from '../context/AuthContext'
 import { bildirimYenile, SAYAC_DEGISTI } from '../lib/bildirimOzet'
 import { formatFiyat } from '../components/ProductCard'
 import IlanResim from '../components/IlanResim'
+import { inZwischenablage } from '../components/PaylasMenu'
 
 interface MessagesProps {
   /** Konversation, die beim Eintritt geoeffnet werden soll (aus der URL). */
   initialChatId?: string | null
   /** Meldet die Auswahl nach oben — App.tsx braucht sie fuer die Browser-History. */
-  onChatChange?: (id: string | null) => void
+  onChatChange?: (id: string | null, opt?: { ersetzen?: boolean }) => void
   /** Zurueck-Pfeil im Chat: eine History-Station zurueck statt eine neue anzulegen. */
   onCloseChat?: () => void
   /** İlan-Kopf im Chat angeklickt → Detailseite (uuid) */
@@ -120,7 +121,7 @@ function KargoKarte({ msg, firmalar, benim }: { msg: any; firmalar: KargoFirma[]
   const f = firmalar.find((x) => x.kod === ek.firma)
   const [kopyalandi, setKopyalandi] = useState(false)
   const kopyala = async () => {
-    try { await navigator.clipboard.writeText(ek.takip_no); setKopyalandi(true); window.setTimeout(() => setKopyalandi(false), 1800) } catch { /* http */ }
+    if (await inZwischenablage(ek.takip_no)) { setKopyalandi(true); window.setTimeout(() => setKopyalandi(false), 1800) }
   }
   return (
     <div className="kb-msg-kargo">
@@ -129,7 +130,7 @@ function KargoKarte({ msg, firmalar, benim }: { msg: any; firmalar: KargoFirma[]
       <dl>
         <dt>{t('Kargo firması')}</dt><dd>{f?.ad || ek.firma}</dd>
         <dt>{t('Takip numarası')}</dt><dd><code>{ek.takip_no}</code>
-          <button type="button" className="kb-lnk" onClick={kopyala}>{kopyalandi ? t('Kopyalandı') : t('Kopyala')}</button></dd>
+          <button type="button" className={`kb-lnk${kopyalandi ? ' kb-kopy-ok' : ''}`} onClick={kopyala}>{kopyalandi ? <><i className="ti ti-check" aria-hidden="true" /> {t('Kopyalandı')}</> : t('Kopyala')}</button></dd>
       </dl>
       {f && <a className="kb-btn kb-btn-white kb-btn-sm" href={kargoLink(f, ek.takip_no)} target="_blank" rel="noopener noreferrer">
         <i className="ti ti-external-link" aria-hidden="true" />{t('{firma} sayfasında takip et', { firma: f.ad })}</a>}
@@ -216,8 +217,12 @@ const EMOJIS = ['😀', '😊', '🙂', '😉', '😍', '🤝', '👍', '👌', 
 function BankaKarte({ msg, benim }: { msg: any; benim: boolean }) {
   const ek = msg.ek || {}
   const [kopiert, setKopiert] = useState<string | null>(null)
+  const [kopyaHata, setKopyaHata] = useState(false)
+  // E2E-1 F17: in der App-WebView scheiterte navigator.clipboard still → Rückfallweg + sichtbare Rückmeldung
   const kopyala = async (k: string, wert: string) => {
-    try { await navigator.clipboard.writeText(wert); setKopiert(k); window.setTimeout(() => setKopiert(null), 1800) } catch { /* http */ }
+    const ok = await inZwischenablage(wert)
+    setKopyaHata(!ok)
+    if (ok) { setKopiert(k); window.setTimeout(() => setKopiert(null), 2200) }
   }
   const zeilen: [string, string, string, string][] = [
     ['iban', 'IBAN', String(ek.iban || '').replace(/(.{4})/g, '$1 ').trim(), String(ek.iban || '').replace(/\s+/g, '')],
@@ -231,9 +236,11 @@ function BankaKarte({ msg, benim }: { msg: any; benim: boolean }) {
       <dl>
         {zeilen.filter((z) => z[2]).map(([k, l, g, w]) => (
           <div key={k}><dt>{l}</dt><dd><code>{g}</code>
-            <button type="button" className="kb-lnk" onClick={() => kopyala(k, w)}>{kopiert === k ? t('Kopyalandı') : t('Kopyala')}</button></dd></div>
+            <button type="button" className={`kb-lnk${kopiert === k ? ' kb-kopy-ok' : ''}`} onClick={() => kopyala(k, w)}>{kopiert === k ? <><i className="ti ti-check" aria-hidden="true" /> {t('Kopyalandı')}</> : t('Kopyala')}</button></dd></div>
         ))}
       </dl>
+      {kopyaHata && <p role="alert" className="kb-hs-hata" style={{ margin: 0 }}>{t('Kopyalanamadı. Metni basılı tutup kopyalayabilirsin.')}</p>}
+      <span className="kb-sr" aria-live="polite">{kopiert ? t('Kopyalandı') : ''}</span>
       <p className="uy" role="note"><i className="ti ti-alert-triangle" aria-hidden="true" />
         {benim ? t(BANKA_HINWEIS) : t('Ödemeyi yalnızca ürünü gördüğünde veya teslim aldığında yap. Hesap sahibi adını bankanın gösterdiği adla karşılaştır. Kap Beni bu ödemeye aracılık etmez ve satışa taraf değildir.')}</p>
     </div>
@@ -241,8 +248,8 @@ function BankaKarte({ msg, benim }: { msg: any; benim: boolean }) {
 }
 
 /** „Başka bir ilanı sor“ (Käufer): weitere İlanlar desselben Verkäufers, Klick startet eine neue Konversation. */
-function BaskaIlanSheet({ saticiUuid, haric, onSec, onKapat }: {
-  saticiUuid: string | null; haric: Set<string>; onSec: (uuid: string) => Promise<void>; onKapat: () => void
+function BaskaIlanSheet({ saticiUuid, haric, aktuell, onSec, onKapat }: {
+  saticiUuid: string | null; haric: Set<string>; aktuell?: string | null; onSec: (uuid: string) => Promise<void>; onKapat: () => void
 }) {
   const offen = saticiUuid != null
   const kapat = useGeriKapat(offen, onKapat, { escape: true })
@@ -252,7 +259,9 @@ function BaskaIlanSheet({ saticiUuid, haric, onSec, onKapat }: {
   useEffect(() => {
     if (!offen) return
     setListe(null); setHata(null)
-    saticiApi.getIlanlar(saticiUuid!).then((d) => setListe((d?.ilanlar || []).filter((x: any) => x.durum === 'aktif' || !x.durum)))
+    // E2E-1 F1: `durum` ist hier der Artikelzustand (kullanilmis/yeni_gibi), nicht der İlan-Status.
+    // /satici/:id/ilanlar liefert ohnehin nur öffentliche İlanlar → nur das aktuelle İlan ausblenden.
+    saticiApi.getIlanlar(saticiUuid!).then((d) => setListe((d?.ilanlar || []).filter((x: any) => x.uuid !== aktuell)))
       .catch(() => setHata(t('İlanlar yüklenemedi.')))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offen, saticiUuid])
@@ -286,7 +295,7 @@ function BaskaIlanSheet({ saticiUuid, haric, onSec, onKapat }: {
 }
 
 export default function Messages({ initialChatId, onChatChange, onCloseChat, onIlanAc, onKesfet, onGiris }: MessagesProps = {}) {
-  const { user } = useAuth()
+  const { user, oturumYukleniyor } = useAuth()
   const [chats, setChats] = useState<any[]>([])
   const [activeChat, setActiveChat] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
@@ -480,12 +489,15 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
       else { gruppen[i].anzahl++; gruppen[i].ungelesen += Number(c.okunmamis) || 0 }
     }
   }
+  // E2E-1 F13: nach Kabul den vereinbarten Preis im Kopf zeigen (Listenpreis als Tooltip)
+  const kopfPreis = activeChat ? (activeChat.anlasma_fiyat != null ? activeChat.anlasma_fiyat : activeChat.ilan_fiyat) : null
   const kisiChats = activeChat ? chats.filter((c) => c.karsi_uuid && c.karsi_uuid === activeChat.karsi_uuid) : []
   const odemeEntwurf = ODEME_RE.test(input)
 
-  const oeffne = (chat: any) => { setActiveChat(chat); onChatChange?.(String(chat.id)) }
+  const oeffne = (chat: any, ersetzen = false) => { setActiveChat(chat); onChatChange?.(String(chat.id), { ersetzen }) }
   const schliesse = () => { if (onCloseChat) onCloseChat(); else { setActiveChat(null); onChatChange?.(null) } }
 
+  if (!user && oturumYukleniyor) return <div className="kb-wrap" style={{ paddingBlock: 24 }}><div className="kb-bos" style={{ padding: 36 }}>{t('Yükleniyor…')}</div></div>
   if (!user) {
     return (
       <div className="kb-wrap" style={{ paddingBlock: 24 }}>
@@ -499,7 +511,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
   }
 
   return (
-    <div className="kb-msg">
+    <div className={`kb-msg${activeChat ? ' vollbild' : ''}`}>
       {/* Liste */}
       <div className={`kb-msg-l${activeChat ? ' zu' : ''}`}>
         <div className="kb-msg-lh">{t('Mesajlar')}</div>
@@ -519,9 +531,10 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 className={`kb-msg-li${activeChat && activeChat.karsi_uuid && activeChat.karsi_uuid === chat.karsi_uuid ? ' on' : activeChat?.id === chat.id ? ' on' : ''}${ungelesen > 0 ? ' yeni' : ''}`}>
                 <span className="th">{chat.ilan_foto ? <IlanResim url={chat.ilan_foto} sizes="52px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">
-                  <b>{getName(chat)}</b>
-                  <small>{chat.baslik}{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
-                  <em>{chat.son_mesaj ? t(chat.son_mesaj) : '–'}</em>
+                  <b><bdi>{getName(chat)}</bdi></b>
+                  {/* E2E-1 F3: Titel kürzt sich, der Chip „+N ilan“ bleibt immer sichtbar; F16: <bdi> isoliert lateinische Inhalte in RTL */}
+                  <small><bdi className="ttl">{chat.baslik}</bdi>{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
+                  <em dir="auto">{chat.son_mesaj ? t(chat.son_mesaj) : '–'}</em>
                 </span>
                 <span className="zm">
                   {chat.son_mesaj_zaman ? zamanOnce(chat.son_mesaj_zaman) : ''}
@@ -542,8 +555,8 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               <button className="kb-msg-ilan" onClick={() => activeChat.ilan_uuid && onIlanAc?.(activeChat.ilan_uuid)} disabled={!onIlanAc} title={t('İlanı aç')}>
                 <span className="th">{activeChat.ilan_foto ? <IlanResim url={activeChat.ilan_foto} sizes="44px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">
-                  <b>{activeChat.baslik}</b>
-                  <small>{activeChat.ilan_fiyat != null && <strong>{formatFiyat(Number(activeChat.ilan_fiyat) || 0)}</strong>} · {getName(activeChat)}{benAlici(activeChat) ? ' (' + t('satıcı') + ')' : ' (' + t('alıcı') + ')'}
+                  <b dir="auto">{activeChat.baslik}</b>
+                  <small>{kopfPreis != null && <strong>{formatFiyat(Number(kopfPreis) || 0)}</strong>}{activeChat.anlasma_fiyat != null && ' (' + t('anlaşılan fiyat') + ')'} · <bdi>{getName(activeChat)}</bdi>{benAlici(activeChat) ? ' (' + t('satıcı') + ')' : ' (' + t('alıcı') + ')'}
                     {activeChat.ilan_durum && activeChat.ilan_durum !== 'aktif' ? ' · ' + t('yayında değil') : ''}</small>
                 </span>
               </button>
@@ -572,8 +585,8 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               <div className="kb-msg-kisi">
                 <label htmlFor="msg-kisi"><i className="ti ti-list" aria-hidden="true" /> {t('{ad} ile {n} ilan', { ad: getName(activeChat), n: kisiChats.length })}</label>
                 <select id="msg-kisi" className="kb-inp" value={String(activeChat.id)}
-                  onChange={(e) => { const z = kisiChats.find((c) => String(c.id) === e.target.value); if (z) oeffne(z) }}>
-                  {kisiChats.map((c) => <option key={c.id} value={String(c.id)}>{c.baslik}{c.okunmamis > 0 ? ` (${c.okunmamis})` : ''}</option>)}
+                  onChange={(e) => { const z = kisiChats.find((c) => String(c.id) === e.target.value); if (z) oeffne(z, true) }}>
+                  {kisiChats.map((c) => <option key={c.id} value={String(c.id)} dir="auto">{c.baslik}{c.okunmamis > 0 ? ` (${c.okunmamis})` : ''}</option>)}
                 </select>
               </div>
             )}
@@ -628,7 +641,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 const isMine = String(msg.gonderen_id) === String(user?.id)
                 if (msg.tip === 'sistem') return <div key={msg.id} className="kb-msg-sys" role="note"><span>{t(msg.metin)}</span><time>{saat(msg.created_at)}</time></div>
                 return (
-                  <div key={msg.id} className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' || msg.tip === 'banka' ? ' kg' : ''}`}>
+                  <div key={msg.id} dir="auto" className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' || msg.tip === 'banka' ? ' kg' : ''}`}>
                     {msg.tip === 'kargo' ? <KargoKarte msg={msg} firmalar={kargoFirmalar} benim={isMine} />
                       : msg.tip === 'banka' ? <BankaKarte msg={msg} benim={isMine} /> : msg.metin}
                     {/* KI-Pruefung hat die Nachricht als Betrugsmuster markiert — Warnung nur beim Empfaenger */}
@@ -676,7 +689,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 <button type="button" className={`kg emo${emoji ? ' on' : ''}`} onClick={() => setEmoji(!emoji)} aria-label={t('Emoji')} aria-expanded={emoji}>
                   <i className="ti ti-mood-smile" />
                 </button>
-                <textarea ref={textRef} rows={1} placeholder={t('Mesaj yazın…')} value={input} aria-label={t('Mesaj')} maxLength={2000}
+                <textarea ref={textRef} rows={1} dir="auto" placeholder={t('Mesaj yazın…')} value={input} aria-label={t('Mesaj')} maxLength={2000}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }} />
                 <button onClick={() => { setEmoji(false); sendMessage() }} disabled={!input.trim() || sendet} aria-label={t('Gönder')}><i className="ti ti-send" /></button>
@@ -690,7 +703,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
             <OnayModal offen={bankaOnay} titel={t('Banka bilgilerini gönder')} icon="building-bank" bestaetigen={t('Gönder')} laeuft={bankaLaeuft}
               text={t('Hesabım’da kayıtlı IBAN, hesap sahibi ve açıklama bu sohbete kart olarak gönderilir. Kap Beni bu ödemeye aracılık etmez.')}
               onBestaetigen={bankaGonder} onAbbrechen={() => setBankaOnay(false)} />
-            <BaskaIlanSheet saticiUuid={baskaUuid} haric={new Set(kisiChats.map((c) => c.ilan_uuid))} onSec={baskaIlanSec} onKapat={() => setBaskaUuid(null)} />
+            <BaskaIlanSheet saticiUuid={baskaUuid} haric={new Set(kisiChats.map((c) => c.ilan_uuid))} aktuell={activeChat.ilan_uuid} onSec={baskaIlanSec} onKapat={() => setBaskaUuid(null)} />
             <GeriBildirimSheet vorgabe={gbVorgabe} onKapat={() => setGbVorgabe(null)} />
             <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={() => loadChats()} />
             <KargoPaylas konusmaId={kargoId} onKapat={() => setKargoId(null)}

@@ -71,7 +71,7 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
               <i className="ti ti-bolt" style={{ fontSize: 20, color: 'var(--color-primary)' }} />
             </div>
             <div>
-              <h3 className="font-bold text-gray-900 text-base">{t('Hızlı İlan Ver – 3 adımda')}</h3>
+              <h3 className="font-bold text-gray-900 text-base">{t('İlan verme ipuçları')}</h3>
               <p className="text-xs text-gray-500">{t('Adım {n}/3 · {ad}', { n: adim + 1, ad: t(ADIMLAR[adim]) })}</p>
             </div>
           </div>

@@ -22,6 +22,7 @@ import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { PuanRoller } from '../components/kb/Puan'
 import { t, yerel } from '../lib/dil'
+import { SAYAC_DEGISTI, BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { kimlikTamamMi } from '../lib/tcDurum'
 // Paket B (Sammelliste 4, Punkte 4/5/6/13)
 import { engelApi, teklifApi } from '../api'
@@ -70,6 +71,8 @@ interface Props {
   refreshSignal?: number
   /** Oeffnet die İlan-ver-Maske. */
   onOpenSell?: () => void
+  /** E2E-1 F7: nicht angemeldet → Anmeldung öffnen */
+  onGiris?: () => void
 }
 
 // Status-Abzeichen in „İlanlarım“ (v1.34.0) – aktive Inserate tragen keins.
@@ -108,9 +111,9 @@ function Yildiz({ puan }: { puan: number }) {
 
 export default function Dashboard({
   onSelectProduct, onOpenGsm, onNavigateMessages, onNavigateSettings, onNavigateFavorites, onOpenPaketler,
-  onAramaAc, initialTab, onTabChange, onEditListing, refreshSignal, onOpenSell,
+  onAramaAc, initialTab, onTabChange, onEditListing, refreshSignal, onOpenSell, onGiris,
 }: Props) {
-  const { user, logout } = useAuth()
+  const { user, logout, oturumYukleniyor } = useAuth()
   const u = user as any
   const [hizliOffen, setHizliOffen] = useState(false)
 
@@ -127,6 +130,10 @@ export default function Dashboard({
   const [surumKopiert, setSurumKopiert] = useState(false)
   useEffect(() => { appSurum().then(setSurum).catch(() => {}) }, [])
   const [teklifRol, setTeklifRol] = useState<'alici' | 'satici'>(initialTab === 'gelen-teklifler' ? 'satici' : 'alici')
+  const teklifRolRef = useRef(teklifRol)
+  teklifRolRef.current = teklifRol
+  const teklifGeladenRef = useRef<string | null>(null)
+  const [teklifTick, setTeklifTick] = useState(0)
   useEffect(() => {
     setTab(tabAus(initialTab))
     if (initialTab === 'gelen-teklifler') setTeklifRol('satici')
@@ -139,6 +146,7 @@ export default function Dashboard({
   const [ilanFiltre, setIlanFiltre] = useState<'yayinda' | 'bekliyor' | 'pasif' | 'arsiv'>('yayinda')
   const [teklifler, setTeklifler] = useState<any[]>([])
   const [gelenBekleyen, setGelenBekleyen] = useState<number | null>(null)
+  const [aliciBekleyen, setAliciBekleyen] = useState(0)
   const [degerlendirmeler, setDegerlendirmeler] = useState<any[]>([])
   // G1: Değerlendirmelerim – Aldıklarım / Verdiklerim / Bekleyen
   const [dgReiter, setDgReiter] = useState<'aldiklarim' | 'verdiklerim' | 'bekleyen'>('aldiklarim')
@@ -201,16 +209,24 @@ export default function Dashboard({
     // Ohne Anmeldung nichts laden (vorher 4× 401 bei #/panel ohne Token)
     if (!user) return
     const key = tab === 'tekliflerim' ? `tekliflerim:${teklifRol}` : tab === 'degerlendirmeler' ? `degerlendirmeler:${dgReiter}` : tab
-    if (loaded.has(key)) return
-    setLoading(true); setHata(null)
-    const done = () => { setLoading(false); setLoaded((prev) => new Set(prev).add(key)) }
+    // E2E-1 F2: Tekliflerim teilt sich einen State für beide Rollen → nie aus dem Merker bedienen, immer frisch laden
+    const istTeklif = tab === 'tekliflerim'
+    if (loaded.has(key) && !istTeklif) return
+    const stillNachladen = istTeklif && teklifGeladenRef.current === teklifRol   // Live-Aktualisierung ohne Flackern
+    if (!stillNachladen) setLoading(true)
+    setHata(null)
+    const done = () => { setLoading(false); if (!istTeklif) setLoaded((prev) => new Set(prev).add(key)) }
     const fehler = () => setHata(t('Bu bölüm yüklenemedi. Lütfen tekrar deneyin.'))
     let p: Promise<unknown>
     if (tab === 'genel') {
       p = Promise.all([
         ve.get<any>('/dashboard/stats').then(setStats).catch(() => null),
         ve.get<any>('/bildirimler/ozet').then((o) => setMesajOkunmamis(Number(o?.mesaj) || 0)).catch(() => null),
-        ve.get<any[]>('/teklifler?rol=satici&status=bekliyor').then((d) => setGelenBekleyen(Array.isArray(d) ? d.length : 0)).catch(() => null),
+        // E2E-1 F24: auch Karşı teklifler, die auf mich als Käufer warten, zählen als „Cevap bekleyen“
+        Promise.all([
+          ve.get<any[]>('/teklifler?rol=satici&status=bekliyor').then((d) => (Array.isArray(d) ? d.length : 0)),
+          ve.get<any[]>('/teklifler?rol=alici&status=karsi').then((d) => (Array.isArray(d) ? d.length : 0)).catch(() => 0),
+        ]).then(([a, b]) => { setGelenBekleyen(a + b); setAliciBekleyen(b) }).catch(() => null),
         ilanlarLaden().catch(() => null),
       ])
     } else if (tab === 'ilanlarim') {
@@ -219,7 +235,12 @@ export default function Dashboard({
         ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => setArsiv([])),
       ]).catch(fehler)
     } else if (tab === 'tekliflerim') {
-      p = ve.get<any[]>(`/teklifler?rol=${teklifRol}`).then((d) => setTeklifler(Array.isArray(d) ? d : [])).catch(() => { setTeklifler([]); fehler() })
+      const rol = teklifRol
+      if (!stillNachladen) setTeklifler([])
+      teklifGeladenRef.current = rol
+      // Späte Antwort der vorher gewählten Rolle verwerfen (sonst stand „Gelen“ leer bzw. mit fremder Liste da)
+      p = ve.get<any[]>(`/teklifler?rol=${rol}`).then((d) => { if (teklifRolRef.current === rol) setTeklifler(Array.isArray(d) ? d : []) })
+        .catch(() => { if (teklifRolRef.current === rol) { setTeklifler([]); fehler() } })
     } else if (tab === 'degerlendirmeler') {
       p = Promise.all([
         ve.get<any>('/degerlendirme/bekleyen').then((d) => setDgBekleyen(Array.isArray(d?.bekleyen) ? d.bekleyen : [])).catch(() => setDgBekleyen([])),
@@ -245,7 +266,19 @@ export default function Dashboard({
     p.finally(done)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, loaded, teklifRol, dgReiter, !!user])
+  }, [tab, loaded, teklifRol, dgReiter, !!user, teklifTick])
+
+  // E2E-1 F2: Tekliflerim und Genel bakış live halten – wie Glocke/Mesajlar auf Zählerwechsel (Socket/Abfrage) hören
+  useEffect(() => {
+    if (!user) return
+    const f = () => {
+      setLoaded((prev) => { if (!prev.has('genel')) return prev; const n = new Set(prev); n.delete('genel'); return n })
+      setTeklifTick((x) => x + 1)
+    }
+    window.addEventListener(SAYAC_DEGISTI, f)
+    window.addEventListener(BILDIRIM_YENILE, f)
+    return () => { window.removeEventListener(SAYAC_DEGISTI, f); window.removeEventListener(BILDIRIM_YENILE, f) }
+  }, [!!user])
 
   const teklifStatus = async (id: number | string, status: 'kabul' | 'reddedildi') => {
     try {
@@ -363,7 +396,7 @@ export default function Dashboard({
           <div className="kb-hs-stats">
             <button className="kb-hs-stat" onClick={() => gehe('ilanlarim')}><i className="ti ti-package" /><b>{stats ? stats.aktif_ilan : '–'}</b><span>{t('Yayındaki ilan')}</span></button>
             <button className="kb-hs-stat" onClick={onNavigateMessages}><i className="ti ti-message-circle" /><b>{mesajOkunmamis ?? '–'}</b><span>{t('Okunmamış mesaj')}</span></button>
-            <button className="kb-hs-stat" onClick={() => { setTeklifRol('satici'); gehe('tekliflerim') }}><i className="ti ti-tag" /><b>{gelenBekleyen ?? '–'}</b><span>{t('Cevap bekleyen teklif')}</span></button>
+            <button className="kb-hs-stat" onClick={() => { setTeklifRol(aliciBekleyen > 0 && (gelenBekleyen || 0) === aliciBekleyen ? 'alici' : 'satici'); gehe('tekliflerim') }}><i className="ti ti-tag" /><b>{gelenBekleyen ?? '–'}</b><span>{t('Cevap bekleyen teklif')}</span></button>
             <button className="kb-hs-stat" onClick={() => onNavigateFavorites?.()}><i className="ti ti-heart" /><b>{stats ? stats.favori : '–'}</b><span>{t('Favori ilan')}</span></button>
           </div>
           {!tcKayitli && (
@@ -429,7 +462,7 @@ export default function Dashboard({
               bos('ti-package', ilanFiltre === 'yayinda' ? 'Yayında ilanınız yok.' : 'Yayında olmayan ilanınız yok.',
                 onOpenSell && ilanFiltre === 'yayinda' && <>
                   <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => onOpenSell()}>{t('+ İlan ver')}</button>
-                  <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setHizliOffen(true)}><i className="ti ti-bolt" /> {t('3 adımda ilan ver')}</button>
+                  <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setHizliOffen(true)}><i className="ti ti-bolt" /> {t('İlan verme ipuçları')}</button>
                 </>)
             ) : (
               <div className="kb-grid">{liste.map(ilanKarte)}</div>
@@ -518,7 +551,7 @@ export default function Dashboard({
               <button className={`kb-chip kb-chip-sm${dgReiter === 'verdiklerim' ? ' on' : ''}`} onClick={() => setDgReiter('verdiklerim')}>{t('Verdiklerim')}</button>
               <button className={`kb-chip kb-chip-sm${dgReiter === 'bekleyen' ? ' on' : ''}`} onClick={() => setDgReiter('bekleyen')}>{t('Bekleyen')}{dgBekleyen.length ? ` (${dgBekleyen.length})` : ''}</button>
             </div>
-            {dgReiter === 'aldiklarim' && dgOzet && <div className="kb-hs-kart kb-dg-ozet"><PuanRoller puan={dgOzet} /></div>}
+            {dgReiter === 'aldiklarim' && dgOzet && degerlendirmeler.length > 0 && <div className="kb-hs-kart kb-dg-ozet"><PuanRoller puan={dgOzet} /></div>}
             {dgReiter === 'bekleyen' ? (
               dgBekleyen.length === 0 ? bos('ti-star', 'Değerlendirme bekleyen alışverişin yok. Bir ilan için karşı tarafla mesajlaştıktan, teklifin kabul edildikten veya satış işaretlendikten sonra burada görünür.') : (
                 <div className="kb-hs-kart">
@@ -640,10 +673,12 @@ export default function Dashboard({
     }
   }
 
+  if (!user && oturumYukleniyor) return <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>{t('Yükleniyor…')}</div>
   if (!user) return (
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
       <i className="ti ti-user-circle" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
       <p>{t('Hesabınızı görmek için giriş yapın.')}</p>
+      {onGiris && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onGiris}>{t('Giriş yap')}</button>}
     </div>
   )
 

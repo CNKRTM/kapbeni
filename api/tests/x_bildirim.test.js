@@ -65,7 +65,8 @@ test('Nachricht: eine Meldung je Konversation, Öffnen markiert gelesen, Zähler
   assert.strictEqual(b.length, 1);
   assert.match(b[0].icerik, /Pazarlık payı/);
   let o = (await api('GET', '/bildirimler/ozet', { token: ts })).body;
-  assert.strictEqual(o.bildirim, vorher.bildirim + 1);
+  // Sammelliste 4 P7 (E2E-1): Chat-Meldungen zählen nicht mehr in der Glocke, nur im Mesajlar-Zähler
+  assert.strictEqual(o.bildirim, vorher.bildirim);
   assert.strictEqual(o.mesaj, vorher.mesaj + 2);
   // Liste der Konversationen kennt die ungelesenen
   const liste = (await api('GET', '/mesajlar/konusmalar', { token: ts })).body;

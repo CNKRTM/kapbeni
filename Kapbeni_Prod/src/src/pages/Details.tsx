@@ -93,6 +93,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const [teklifFiyat, setTeklifFiyat] = useState('')
   const [teklifMesaj, setTeklifMesaj] = useState('')
   const [teklifGonderildi, setTeklifGonderildi] = useState(false)
+  const [teklifOk, setTeklifOk] = useState(false)
   // Verlauf der eigenen Gebote zu diesem Inserat. Die API kennt keine
   // Gegenangebote — es gibt eine Zeile je abgegebenem Gebot, chronologisch.
   const [teklifGecmisi, setTeklifGecmisi] = useState<any[]>([])
@@ -314,8 +315,13 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         mesaj: teklifMesaj,
       })
       setTeklifGonderildi(true)
+      setTeklifOk(true)
       teklifGecmisiYukle()
-      setTimeout(() => { teklifZu(); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('') }, 1800)
+      // E2E-1 F23: Bestätigung bleibt auch nach dem Schließen sichtbar (Meldung unten + Hinweis am Knopf)
+      setTimeout(() => {
+        teklifZu(); setTeklifGonderildi(false); setTeklifFiyat(''); setTeklifMesaj('')
+        window.dispatchEvent(new CustomEvent('kapbeni:toast', { detail: t('Teklifin iletildi') }))
+      }, 1800)
     } catch (err: any) {
       setTeklifHata(err?.message && err.message !== 'Unauthorized' ? err.message : t('Teklif gönderilemedi. Lütfen tekrar deneyin.'))
     }
@@ -521,12 +527,13 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </button>
                 {teklifMoeglich && (
                   <button type="button" className="kb-btn kb-btn-ghost"
-                    onClick={() => { if (!user) { onStartChat(listing); return } setTeklifModal(true); teklifGecmisiYukle() }}>
+                    onClick={() => { if (!user) { onStartChat(listing); return } setTeklifGecmisi([]); setTeklifModal(true); teklifGecmisiYukle() }}>
                     <i className="ti ti-tag" /> {t('Teklif ver')}
                   </button>
                 )}
               </div>
             )}
+            {teklifOk && !isOwner && <p className="kb-det-hint" role="status"><i className="ti ti-check" aria-hidden="true" /> {t('Teklifin iletildi. Durumunu Hesabım › Tekliflerim bölümünde görebilirsin.')}</p>}
             {!isOwner && ek && !satildi && (kiraArt
               ? <p className="kb-det-hint">{t('Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.')}</p>
               : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">{t('Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.')}</p>)}

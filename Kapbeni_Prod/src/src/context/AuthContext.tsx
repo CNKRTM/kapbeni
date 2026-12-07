@@ -6,6 +6,8 @@ interface AuthContextType {
   user: User | null
   token: string | null
   isLoggedIn: boolean
+  /** E2E-1 F14: Token vorhanden, /auth/ben läuft noch → Seiten zeigen „Yükleniyor…“ statt „giriş yapın“. */
+  oturumYukleniyor: boolean
   /** Liefert einen Hinweistext, z. B. wenn die Anmeldung einen Loeschantrag widerrufen hat. */
   login: (email: string, password: string, turnstile?: string | null) => Promise<string | null>
   register: (ad: string, email: string, phone: string, password: string, turnstile?: string | null) => Promise<void>
@@ -26,8 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem('sg_token')
   })
 
+  const [meBitti, setMeBitti] = useState(false)
   useEffect(() => {
-    if (!localStorage.getItem('sg_token')) return
+    if (!localStorage.getItem('sg_token')) { setMeBitti(true); return }
     let abgebrochen = false
 
     // Nur eine ECHTE Ablehnung beendet die Sitzung. Vorher loeschte jeder
@@ -36,16 +39,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Sichtbar wurde das als "ich bin ploetzlich wieder auf der Startseite".
     const holen = (versuch: number) => {
       authApi.me()
-        .then((u) => { if (u && !abgebrochen) setUser(u) })
+        .then((u) => { if (u && !abgebrochen) setUser(u); if (!abgebrochen) setMeBitti(true) })
         .catch((err: any) => {
           if (abgebrochen) return
           if (err?.message === 'Unauthorized') {
             localStorage.removeItem('sg_token')
             setToken(null)
+            setMeBitti(true)
             return
           }
           // Voruebergehender Fehler: Sitzung behalten und einmal nachfassen.
           if (versuch < 2) setTimeout(() => holen(versuch + 1), 2500)
+          else setMeBitti(true)
         })
     }
     holen(1)
@@ -107,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoggedIn: !!user, login, register, loginWithToken, logout, setUser, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, isLoggedIn: !!user, oturumYukleniyor: !user && !!token && !meBitti, login, register, loginWithToken, logout, setUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )

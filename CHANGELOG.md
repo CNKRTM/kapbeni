@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.82.0 — 2026-12-07
+
+E2E-Runde 1: Korrekturen F1–F28 (Başka ilan sor, Tekliflerim live, Hash-Navigation, Vollbild-Chat, Bottom-Nav-Tippfläche, Kimlik-Knopf/Sheet, YZ-Synonyme, Kurzlabels, Kopieren, Placeholder)
+
+- docs: Chronik v1.74–v1.81 + App-Versionen
+
 ## 1.81.0 — 2026-12-07
 
 Paket E: YZ-Referenz-Taxonomie (yz_taksonomi, 619 Knoten), /api/yz (Liste, Zuordnung, Lernen, Cloud-Stufe aus), Selbsterweiterung mit Übersetzung, Admin YZ Taksonomi + YZ Kategori Önerileri

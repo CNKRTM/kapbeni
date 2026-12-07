@@ -30,8 +30,9 @@ export function useKimlikKontrol(angemeldet: boolean): { kontrolEdildi: boolean 
   const [kontrolEdildi, setK] = useState<boolean | null>(null)
   const yenile = useCallback(() => {
     if (!angemeldet) { setK(null); return }
-    ve.get<{ kimlik_kontrol: unknown | null }>('/kimlik/app/durum')
-      .then((d) => setK(!!d?.kimlik_kontrol))
+    // E2E-1 F8: geprüft = App-Kimlik-Kontrolle ODER Status „dogrulandi“ (z. B. Admin-Test-Schalter, künftige Wege)
+    ve.get<{ kimlik_kontrol: unknown | null; tc_dogrulama_durumu?: string }>('/kimlik/app/durum')
+      .then((d) => setK(!!d?.kimlik_kontrol || d?.tc_dogrulama_durumu === 'dogrulandi'))
       .catch(() => {})
   }, [angemeldet])
   useEffect(() => {

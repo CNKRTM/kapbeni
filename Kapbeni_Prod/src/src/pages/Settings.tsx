@@ -74,7 +74,7 @@ const DEFAULT_NOTIFS = {
 }
 
 export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
-  const { user, refreshUser, logout, loginWithToken } = useAuth()
+  const { user, refreshUser, logout, loginWithToken, oturumYukleniyor } = useAuth()
   // E2E 1: Şifre değiştir (PUT /auth/sifre). Neuer Token kommt zurück, andere Sitzungen enden.
   const [sfOffen, setSfOffen] = useState(false)
   const [sfEski, setSfEski] = useState('')
@@ -810,6 +810,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     }
   }
 
+  if (!user && oturumYukleniyor) return <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>{t('Yükleniyor…')}</div>
   if (!user) return (
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
       <i className="ti ti-settings" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
