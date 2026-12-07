@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.82.2 — 2026-12-07
+
+fix(kimlik): App-Prüfung ohne T.C.-Vergleich mit Konto; Pflicht Ad soyad + Dublette, Prüfnamen in 7 Sprachen
+
+- docs: Chronik v1.82.0/v1.82.1, E2E-Runden 1/2, YZ-Test-Stand, App 0.5.2/0.5.3, Backlog
+
 ## 1.82.1 — 2026-12-07
 
 fix: E2E-2 G1 Daha-fazla-Hinweis im Anmeldefenster, G2 Android-Zurueck nach Sprachwechsel

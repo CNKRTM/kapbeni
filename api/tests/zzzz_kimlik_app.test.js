@@ -180,7 +180,7 @@ const yerel = async (m, p, o = {}) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
-test('Ablauf: kod → baslat → dogrula (Konto ohne T.C. → T.C. aus DG1, nfc_yuz) → durum', async () => {
+test('Ablauf: kod → baslat → dogrula (Konto ohne T.C. → T.C. aus DG1, Name passt, nfc_yuz) → durum', async () => {
   const tc = testTc(Date.now() + 101);
   const s = T.szenario({ art: 'ec', aaArt: 'ec', tc });
   fs.writeFileSync(path.join(tmp, 'TR_test.der'), s.cscaZ.der);
@@ -217,9 +217,9 @@ test('Ablauf: kod → baslat → dogrula (Konto ohne T.C. → T.C. aus DG1, nfc_
   r = await yerel('POST', '/kimlik/app/dogrula', { body: govde });
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.strictEqual(r.body.durum, 'dogrulandi', JSON.stringify(r.body.kontroller));
-  assert.strictEqual(r.body.rozet, 'Kimlik çipi ve yüz eşleşmesi kontrol edildi');
+  assert.strictEqual(r.body.rozet, 'Kimliği Doğrulanmış Satıcı');
   assert.deepStrictEqual(r.body.kontroller.map((k) => k.ad), ['Çip verisi değişmemiş', 'Çip imzası', 'Ülke kök sertifikası', 'Klon koruması',
-    'T.C. hesapla eşleşiyor', 'Canlılık', 'Yüz eşleşmesi']);
+    'Ad soyad hesapla eşleşiyor', 'Kimlik başka hesapta kayıtlı değil', 'Canlılık', 'Yüz eşleşmesi']);
   assert.ok(!JSON.stringify(r.body).includes(tc), 'keine T.C. in der Antwort');
 
   const u = (await q(`SELECT tc_hmac, tc_maske, tc_dogrulama_durumu, tc_dogrulandi, tc_dogrulama_yontemi, kimlik_kontrol_yontemi, kimlik_kontrol_zamani
@@ -235,7 +235,7 @@ test('Ablauf: kod → baslat → dogrula (Konto ohne T.C. → T.C. aus DG1, nfc_
 
   r = await yerel('GET', '/kimlik/app/durum', { token: h.token });
   assert.strictEqual(r.body.tc_dogrulama_durumu, 'dogrulandi');
-  assert.strictEqual(r.body.kimlik_kontrol.rozet, 'Kimlik çipi ve yüz eşleşmesi kontrol edildi');
+  assert.strictEqual(r.body.kimlik_kontrol.rozet, 'Kimliği Doğrulanmış Satıcı');
   assert.strictEqual(r.body.kod, null);
   assert.strictEqual(r.body.son_deneme.durum, 'dogrulandi');
 
@@ -244,44 +244,68 @@ test('Ablauf: kod → baslat → dogrula (Konto ohne T.C. → T.C. aus DG1, nfc_
   assert.strictEqual(pub.body.tc_dogrulandi, true);
 });
 
-test('Ablauf: T.C. passt nicht, AA fehlt bei AA-Chip, Gesicht fehlt → nfc, Fehlversuche sperren', async () => {
+// Fix 07.12.2026: kein Vergleich T.C. Chip ↔ Konto mehr; Pflicht sind Ad soyad und (bireysel) keine Dublette
+test('Ablauf: fremde T.C. im Konto + Name passt → dogrulandi (T.C. ersetzt); falscher Name, Dublette, AA/Gesicht fehlt → hatali; Sperre', async () => {
+  const H = require('../src/services/tcDogrulama');
   const tc = testTc(Date.now() + 211);
   const s = T.szenario({ art: 'rsa', aaArt: 'rsa', tc });
   fs.writeFileSync(path.join(tmp, 'TR_test2.der'), s.cscaZ.der);
   P.depoYenile();
   neueIp();
-  const andere = testTc(Date.now() + 223);
-  const h = await hesap({ tc: andere });
-  const start = async () => {
+  const yuzOk = { canlilik: true, eslesme: true };
+  const start = async (h) => {
     const k = await yerel('POST', '/kimlik/app/kod', { token: h.token });
     const b = await yerel('POST', '/kimlik/app/baslat', { body: { kod: k.body.kod } });
     return { oturum: b.body.oturum, nonce: Buffer.from(b.body.nonce, 'base64') };
   };
-  let o = await start();
-  const govde = (o, extra = {}) => ({ oturum: o.oturum, sod: b64(s.sod), dg1: b64(s.dg1), dg15: b64(s.dg15), aa_imza: b64(s.aaImza(o.nonce)), yuz: null, uygulama: '0.2.0', ...extra });
+  const govde = (o, extra = {}) => ({ oturum: o.oturum, sod: b64(s.sod), dg1: b64(s.dg1), dg15: b64(s.dg15), aa_imza: b64(s.aaImza(o.nonce)), yuz: yuzOk, uygulama: '0.5.4', ...extra });
+  const satir = async (id) => (await q('SELECT tc_hmac, tc_maske, tc_no_hash, tc_dogrulama_durumu, kimlik_kontrol_yontemi FROM users WHERE id=$1', [id])).rows[0];
+
+  // 1) falscher Name (Konto „Mehmet Yılmaz“) → hatali, T.C. im Konto unverändert
+  const andere = testTc(Date.now() + 223);
+  const falsch = await hesap({ tc: andere, ad: 'Mehmet', soyad: 'Yılmaz' });
+  let o = await start(falsch);
   let r = await yerel('POST', '/kimlik/app/dogrula', { body: govde(o) });
-  assert.strictEqual(r.body.durum, 'hatali');
-  assert.strictEqual(r.body.kontroller[4].ok, false); assert.match(r.body.kontroller[4].aciklama, /eşleşmiyor/);
-  assert.strictEqual(r.body.rozet, null); assert.match(r.body.hata, /T\.C\. hesapla eşleşiyor/);
-  let u = (await q('SELECT tc_dogrulama_durumu, kimlik_kontrol_yontemi FROM users WHERE id=$1', [h.id])).rows[0];
-  assert.strictEqual(u.tc_dogrulama_durumu, 'bekliyor'); assert.strictEqual(u.kimlik_kontrol_yontemi, null);
-  // weitere Fehlversuche bis zur Sperre (5)
+  assert.strictEqual(r.body.durum, 'hatali', JSON.stringify(r.body));
+  assert.strictEqual(r.body.kontroller[4].ad, 'Ad soyad hesapla eşleşiyor'); assert.strictEqual(r.body.kontroller[4].ok, false);
+  assert.match(r.body.kontroller[4].aciklama, /eşleşmiyor/); assert.match(r.body.hata, /Ad soyad hesapla eşleşiyor/);
+  assert.strictEqual(r.body.rozet, null);
+  let u = await satir(falsch.id);
+  assert.strictEqual(u.tc_hmac, H.hmac(andere)); assert.strictEqual(u.tc_dogrulama_durumu, 'bekliyor');
+  // weitere Fehlversuche bis zur Sperre (5): derselbe Oturum nimmt bis dahin erneute Versuche an (App „Tekrar dene“)
   for (let i = 0; i < 4; i++) assert.strictEqual((await yerel('POST', '/kimlik/app/dogrula', { body: govde(o) })).status, 200);
   assert.strictEqual((await yerel('POST', '/kimlik/app/dogrula', { body: govde(o) })).status, 404);
   assert.strictEqual((await q(`SELECT durum FROM kimlik_app_kodlari WHERE oturum=$1`, [o.oturum])).rows[0].durum, 'kilitli');
 
-  // richtige T.C., aber AA-Chip ohne AA-Signatur → hatali (Klonschutz Pflicht)
-  await q(`UPDATE users SET tc_hmac=$2 WHERE id=$1`, [h.id, require('../src/services/tcDogrulama').hmac(tc)]);
-  o = await start();
+  // 2) Konto mit fremder T.C. + passender Name: AA fehlt → hatali (Klonschutz Pflicht), Gesicht fehlt → hatali,
+  //    dann im selben Oturum mit allem → dogrulandi, T.C. aus dem Chip ersetzt die alte
+  neueIp(); // Rate-Limit dogrula (10/10 Min je IP)
+  const h = await hesap({ tc: andere });
+  o = await start(h);
   r = await yerel('POST', '/kimlik/app/dogrula', { body: govde(o, { aa_imza: null }) });
   assert.strictEqual(r.body.durum, 'hatali'); assert.strictEqual(r.body.kontroller[3].ok, null); assert.match(r.body.hata, /Klon koruması/);
-  // mit AA, ohne Gesicht → dogrulandi mit nfc
+  r = await yerel('POST', '/kimlik/app/dogrula', { body: govde(o, { yuz: null }) });
+  assert.strictEqual(r.body.durum, 'hatali'); assert.strictEqual(r.body.kontroller[6].ok, false); assert.match(r.body.hata, /Canlılık/);
+  assert.strictEqual(r.body.kontroller[4].ok, true); assert.strictEqual(r.body.kontroller[5].ok, true);
   r = await yerel('POST', '/kimlik/app/dogrula', { body: govde(o) });
   assert.strictEqual(r.body.durum, 'dogrulandi', JSON.stringify(r.body.kontroller));
-  assert.strictEqual(r.body.rozet, 'Kimlik çipi okundu');
-  assert.strictEqual(r.body.kontroller[5].ok, null);
-  u = (await q('SELECT tc_dogrulama_durumu, kimlik_kontrol_yontemi FROM users WHERE id=$1', [h.id])).rows[0];
-  assert.strictEqual(u.tc_dogrulama_durumu, 'dogrulandi'); assert.strictEqual(u.kimlik_kontrol_yontemi, 'nfc');
+  assert.strictEqual(r.body.rozet, 'Kimliği Doğrulanmış Satıcı');
+  assert.ok(!r.body.kontroller.some((k) => k.ad === 'T.C. hesapla eşleşiyor'));
+  u = await satir(h.id);
+  assert.strictEqual(u.tc_hmac, H.hmac(tc)); assert.strictEqual(u.tc_maske, H.maske(tc)); assert.strictEqual(u.tc_no_hash, null);
+  assert.strictEqual(u.tc_dogrulama_durumu, 'dogrulandi'); assert.strictEqual(u.kimlik_kontrol_yontemi, 'nfc_yuz');
+
+  // 3) Dublette: dieselbe Karte an einem zweiten (bireysel) Konto mit passendem Namen → hatali
+  const zweit = await hesap();
+  o = await start(zweit);
+  r = await yerel('POST', '/kimlik/app/dogrula', { body: govde(o) });
+  assert.strictEqual(r.body.durum, 'hatali', JSON.stringify(r.body));
+  assert.strictEqual(r.body.kontroller[4].ok, true);
+  assert.strictEqual(r.body.kontroller[5].ad, 'Kimlik başka hesapta kayıtlı değil'); assert.strictEqual(r.body.kontroller[5].ok, false);
+  assert.match(r.body.hata, /Kimlik başka hesapta kayıtlı değil/);
+  u = await satir(zweit.id);
+  assert.strictEqual(u.tc_hmac, null); assert.strictEqual(u.kimlik_kontrol_yontemi, null);
+
   // neuer Code macht offenen ungültig
   const k1 = await yerel('POST', '/kimlik/app/kod', { token: h.token });
   await yerel('POST', '/kimlik/app/kod', { token: h.token });

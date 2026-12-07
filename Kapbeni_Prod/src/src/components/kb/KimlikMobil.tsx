@@ -158,7 +158,7 @@ export default function KimlikMobil() {
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
                 <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
                   style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
-                <span><b>{k.ad}</b> – {k.aciklama}</span>
+                <span><b>{t(k.ad)}</b>{k.aciklama ? ` – ${t(k.aciklama)}` : ''}</span>
               </li>
             ))}
           </ul>
@@ -176,7 +176,7 @@ export default function KimlikMobil() {
               <li key={k.ad} style={{ display: 'flex', gap: 8, padding: '4px 0', color: 'var(--ink2)' }}>
                 <i className={`ti ${k.ok === true ? 'ti-circle-check' : k.ok === false ? 'ti-circle-x' : 'ti-circle-minus'}`}
                   style={{ color: k.ok === true ? 'var(--green)' : k.ok === false ? 'var(--red)' : 'var(--mute)', marginTop: 2 }} aria-hidden="true" />
-                <span><b>{k.ad}</b>{k.aciklama ? ` – ${k.aciklama}` : ''}</span>
+                <span><b>{t(k.ad)}</b>{k.aciklama ? ` – ${t(k.aciklama)}` : ''}</span>
               </li>
             ))}
           </ul>

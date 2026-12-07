@@ -4,7 +4,7 @@
 //  Ablauf: Website (angemeldet) → POST /kod (6 Ziffern, 10 Min, einmal) → App POST /baslat {kod}
 //  → { oturum, nonce (8 Byte, für AA), ad (maskiert) } → App liest den Chip, macht Canlılık und
 //  Gesichtsvergleich auf dem Gerät → POST /dogrula → Server prüft SOD/DG-Hashes/CSCA/AA und
-//  gleicht die T.C. aus DG1 mit dem Konto ab. GET /durum (angemeldet) für die Website.
+//  gleicht Ad soyad aus DG1 mit dem Konto ab (seit 07.12.2026 kein T.C.-Vergleich mehr). GET /durum (angemeldet) für die Website.
 //
 //  Gespeichert wird nie Rohdaten: Code nur als HMAC, keine Chipdaten, kein Name/Geburtsdatum,
 //  keine Gesichtswerte (nur Ergebnis, Zeit, Verfahren, Zertifikats-Fingerprints).
@@ -206,9 +206,10 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     try {
       const c = D.cipPruefen(girdi, { nonce: d.nonce, ca_sonuc: caSonuc });
       const kk = c.kontroller;
+      // Demo ohne Konto: kein Namens-/Dublettenabgleich, nur „Kimlik okundu“ (wie der echte Weg ohne T.C.-Vergleich)
       const tc = c.mrz && c.mrz.tc;
-      const tcK = tc ? { ok: true, aciklama: 'Demo: T.C. kimlik numarası okundu (hesapla karşılaştırılmadı)' }
-        : { ok: false, aciklama: 'Kimlikte T.C. kimlik numarası bulunamadı' };
+      const tcK = tc ? { ok: true, aciklama: 'Demo: kimlik bilgileri okundu (hesapla karşılaştırılmadı)' }
+        : { ok: false, aciklama: 'Kimlikte bilgi okunamadı' };
       const canK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
         : { ok: yuz.canlilik === true, aciklama: yuz.canlilik === true ? 'Canlılık kontrolü cihazda yapıldı' : 'Canlılık kontrolü cihazda başarısız' };
       const yuzK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
@@ -220,7 +221,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       const tam = [
         { ad: 'Çip verisi değişmemiş', ...kk.hash }, { ad: 'Çip imzası', ...kk.sod },
         { ad: 'Ülke kök sertifikası', ...kk.csca }, { ad: 'Klon koruması', ...kk.klon },
-        { ad: 'T.C. okundu (demo)', ...tcK }, { ad: 'Canlılık', ...canK }, { ad: 'Yüz eşleşmesi', ...yuzK },
+        { ad: 'Kimlik okundu (demo)', ...tcK }, { ad: 'Canlılık', ...canK }, { ad: 'Yüz eşleşmesi', ...yuzK },
       ];
       const kontroller = tam.map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama({ ...k, detay: k.aciklama }) }));
       if (ok) demoOturum.delete(oturum); else d.hata++;
@@ -253,30 +254,28 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const c = D.cipPruefen(girdi, { nonce: ot.nonce, ca_sonuc: caSonuc });
     const kk = c.kontroller;
 
-    // T.C. aus DG1 gegen das Konto
-    let tcK = { ok: false, aciklama: 'Kimlikte T.C. kimlik numarası bulunamadı' };
-    let tcYeni = null; // Spalten, falls die T.C. erst jetzt hinterlegt wird
+    // Fix 07.12.2026 (Burak): Seit P14 gibt der Kunde keine T.C. mehr ein, die Karte reicht. Eine im
+    // Konto stehende T.C. ist kein Prüfkriterium mehr (kein Vergleich Chip ↔ Konto). Geprüft wird:
+    // Ad soyad aus dem Chip passt zum Konto, und (nur bireysel) die T.C. ist in keinem anderen Konto.
+    // Bei Erfolg wird die T.C. aus dem Chip gespeichert und ersetzt eine evtl. abweichende alte.
+    const kurumsal = (ot.hesap_tipi || 'bireysel') === 'kurumsal';
+    const okunamadi = { ok: false, aciklama: 'Kimlikte bilgi okunamadı' };
+    let adK = okunamadi;
+    let dubK = kurumsal ? { ok: null, aciklama: '' } : okunamadi; // kurumsal: keine Dublettenprüfung (wie bisher)
+    let tcYeni = null; // Spalten für die T.C. aus dem Chip (nur bei Erfolg geschrieben)
     const tc = c.mrz && c.mrz.tc;
-    if (tc) {
+    if (tc && c.mrz) {
       const hmac = tcModul.hmac(tc);
-      if (ot.tc_hmac || ot.tc_no_hash) {
-        const gleich = ot.tc_hmac ? ot.tc_hmac === hmac : ot.tc_no_hash === tcModul.eskiHash(tc);
-        tcK = gleich ? { ok: true, aciklama: 'Kimlikteki T.C. kimlik numarası hesaptakiyle aynı' }
-          : { ok: false, aciklama: 'Kimlikteki T.C. kimlik numarası hesaptakiyle eşleşmiyor' };
-        if (gleich && !ot.tc_hmac) tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) }; // Alt-Hash ablösen
-      } else {
-        // Konto ohne T.C.: aus DG1 hinterlegen (wie PUT /auth/tc), mit Dubletten- und Namensabgleich
-        const kurumsal = (ot.hesap_tipi || 'bireysel') === 'kurumsal';
+      adK = adEslesir(c.mrz, [[ot.ad, ot.soyad].filter(Boolean).join(' '), ot.yetkili_kisi])
+        ? { ok: true, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşiyor' }
+        : { ok: false, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşmiyor' };
+      if (!kurumsal) {
         const sonucTc = { kayit: { tc_hmac: hmac }, eski_hash: tcModul.eskiHash(tc) };
-        if (!kurumsal && await tcModul.dubletteVar((s, p) => istemci.query(s, p), sonucTc, { haricId: ot.user_id })) {
-          tcK = { ok: false, aciklama: 'Bu T.C. kimlik numarası başka bir hesapta kayıtlı' };
-        } else if (!adEslesir(c.mrz, [[ot.ad, ot.soyad].filter(Boolean).join(' '), ot.yetkili_kisi])) {
-          tcK = { ok: false, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşmiyor' };
-        } else {
-          tcK = { ok: true, aciklama: 'Hesapta T.C. yoktu; kimlikteki numara hesaba eklendi' };
-          tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) };
-        }
+        dubK = await tcModul.dubletteVar((s, p) => istemci.query(s, p), sonucTc, { haricId: ot.user_id })
+          ? { ok: false, aciklama: 'Bu kimlik başka bir hesapta kayıtlı' }
+          : { ok: true, aciklama: 'Kimlik başka bir hesapta kayıtlı değil' };
       }
+      tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) };
     }
 
     // Gesicht (nur Ergebnis der App, auf dem Gerät gerechnet)
@@ -285,12 +284,12 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const yuzK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
       : { ok: yuz.eslesme === true, aciklama: yuz.eslesme === true ? 'Yüz, çipteki fotoğrafla cihazda eşleşti' : 'Yüz, çipteki fotoğrafla cihazda eşleşmedi' };
 
-    // Ergebnis: Pflicht sind DG-Hash, SOD, CSCA, T.C.; Klonschutz darf nicht fehlschlagen und muss
+    // Ergebnis: Pflicht sind DG-Hash, SOD, CSCA, Ad soyad, Dublette (bireysel); Klonschutz darf nicht fehlschlagen und muss
     // vorliegen, wenn der Chip ihn unterstützt (sonst wären kopierte Chipdaten verwendbar).
     const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
     // Sammelliste 2, Punkt 6: zusätzlich Pflicht sind Canlılık und Yüz eşleşmesi
     const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
-    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && tcK.ok && klonOk && yuzOk;
+    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && adK.ok === true && dubK.ok !== false && klonOk && yuzOk;
     const yontem = dogrulandi ? 'nfc_yuz' : null;
     // Technische Begründung als `detay` (nur DB/Admin/Log), nach außen der einfache Satz (Punkt 9)
     const tam = [
@@ -298,7 +297,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       { ad: 'Çip imzası', ...kk.sod },
       { ad: 'Ülke kök sertifikası', ...kk.csca },
       { ad: 'Klon koruması', ...kk.klon },
-      { ad: 'T.C. hesapla eşleşiyor', ...tcK },
+      { ad: 'Ad soyad hesapla eşleşiyor', ...adK },
+      { ad: 'Kimlik başka hesapta kayıtlı değil', ...dubK },
       { ad: 'Canlılık', ...canK },
       { ad: 'Yüz eşleşmesi', ...yuzK },
     ].map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama({ ...k, detay: k.aciklama }), detay: k.aciklama || '' }));
@@ -314,7 +314,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       const sp = {
         tc_dogrulama_durumu: 'dogrulandi', tc_dogrulandi: true, tc_dogrulama_yontemi: yontem,
         tc_dogrulama_referans: `app:${sonucId}`, kimlik_kontrol_yontemi: yontem,
-        ...(tcYeni ? { ...tcYeni, tc_no_hash: null } : {}),
+        ...tcYeni, tc_no_hash: null, // T.C. aus dem Chip, ersetzt eine alte (auch abweichende)
       };
       const keys = Object.keys(sp);
       await istemci.query(

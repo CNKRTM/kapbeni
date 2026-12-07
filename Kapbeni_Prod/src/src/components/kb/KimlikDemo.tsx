@@ -44,7 +44,7 @@ export default function KimlikDemo({ onKapat }: { onKapat: () => void }) {
               {sonuc.kontroller.map((k) => (
                 <li key={k.ad} className="flex gap-2">
                   <i className={`ti ${k.ok === true ? 'ti-circle-check text-green-600' : k.ok === false ? 'ti-circle-x text-[var(--red)]' : 'ti-circle-minus text-[var(--mute)]'}`} />
-                  <span><b>{k.ad}</b>{k.aciklama ? ` · ${k.aciklama}` : ''}</span>
+                  <span><b>{t(k.ad)}</b>{k.aciklama ? ` · ${t(k.aciklama)}` : ''}</span>
                 </li>
               ))}
             </ul>
