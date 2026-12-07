@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.90.1 — 2026-12-07
+
+P3-Folgefix Hesabım-Adressen
+
 ## 1.90.0 — 2026-12-07
 
 P5 Admin-Schnellfixes

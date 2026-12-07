@@ -37,7 +37,11 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
     ilanlarApi.getMine()
       .then((d: any) => {
         const arr: any[] = Array.isArray(d?.ilanlar) ? d.ilanlar : []
-        setIlanlar(arr.filter((l) => l.ilan_durum === 'aktif').map(ilanZuListing))
+        // P3-Folgefix: „Yayında“ wie die öffentliche Sichtbarkeit (api/src/lib/oeffentlich.js) – vom Admin
+        // ausgeblendete, abgelaufene oder geparkte İlanlar sind trotz ilan_durum 'aktif' nicht online
+        const online = (l: any) => l.ilan_durum === 'aktif' && !l.parked
+          && !['askida', 'sona_erdi', 'kaldirildi'].includes(l.yayin_durum || 'canli')
+        setIlanlar(arr.filter(online).map(ilanZuListing))
       })
       .catch(() => setIlanlar([]))
       .finally(() => setLoading(false))

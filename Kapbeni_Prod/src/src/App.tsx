@@ -405,6 +405,9 @@ export default function App() {
     return () => { window.removeEventListener('pointerdown', merken, true); window.removeEventListener('keydown', merken, true) }
   }, [])
   const letzterSchluessel = useRef<string | null>(null)
+  // P3-Folgefix: Ausstieg aus einer Rechtsseite hat gerade einen eigenen Eintrag angelegt,
+  // den der naechste Push-Effect durch die Zielroute ersetzt (statt einen zweiten zu stapeln)
+  const legalAusgangRef = useRef(false)
   // Bei einer Detail-URL kann selectedListing nicht synchron gesetzt werden.
   // Bis der Initial-Restore es nachgeholt hat, darf der Push-Effect nichts
   // schreiben — sonst landet der Zwischenstand "details ohne ilanId" als
@@ -511,6 +514,9 @@ export default function App() {
     // Navigation wuerde dann verschluckt.
     const warPopstate = vonPopstate.current
     vonPopstate.current = false
+    // P3-Folgefix: ebenfalls vor dem Gleichheits-Guard verbrauchen (Ziel ohne Ansichtswechsel, z. B. GSM-Fenster)
+    const warLegalAusgang = legalAusgangRef.current
+    legalAusgangRef.current = false
     if (vorher === schluessel) return
     letzterSchluessel.current = schluessel
     if (warPopstate) return
@@ -523,7 +529,7 @@ export default function App() {
 
     const url = navZuHash(navAktuell)
     const nav = { ...navAktuell }
-    const ersetzen = vorher === null || nurSuchtext || naechsteErsetzenRef.current
+    const ersetzen = vorher === null || nurSuchtext || naechsteErsetzenRef.current || warLegalAusgang
     naechsteErsetzenRef.current = false
     if (!ersetzen) navIdxRef.current += 1
     const idx = navIdxRef.current
@@ -951,14 +957,30 @@ export default function App() {
   }
 
   if (legalInhalt) {
+    // P3-Folgefix: Rechtsseite verlassen, ohne window.location.hash = '' zu setzen. Das löste ein popstate
+    // ohne nav-State aus, der Handler schrieb die Startseite '#/' in den Eintrag und markierte vonPopstate –
+    // der folgende Push-Effect übersprang dann die Zielroute (Adresse blieb '#/', Zurück/Neuladen falsch).
+    // Jetzt: synchron einen eigenen Eintrag für die Ansicht hinter der Rechtsseite anlegen (Fenster, die das
+    // Ziel öffnet, hängen sich danach an) und den Hash-State selbst leeren; ändert das Ziel die Ansicht,
+    // ersetzt der Push-Effect diesen Eintrag durch die Zielroute. Zurück führt so wieder auf die Rechtsseite.
+    const legalVerlassen = () => {
+      const nav = { ...navAktuell }
+      const url = navZuHash(nav)
+      letzterSchluessel.current = navSchluessel(nav)
+      legalAusgangRef.current = true
+      navIdxRef.current += 1
+      const idx = navIdxRef.current
+      nachZurueck(() => window.history.pushState({ nav, idx }, '', url))
+      setHash(url)
+    }
     const handleTabFromLegal = (tab: string) => {
-      window.location.hash = ''
+      legalVerlassen()
       setActiveTab(tab)
     }
     // Paket P3: jeder Hesabım-Eintrag geht an sein Ziel (vorher landete alles außer Favoriler/Mesajlar/GSM/Profil
     // auf dem Profil). Login-Fenster und andere Fenster öffnen über der App, nicht über der Rechtsseite.
     const handleProfileClickFromLegal = (action?: string) => {
-      window.location.hash = ''
+      legalVerlassen()
       handleProfileClick(action)
     }
     return (
@@ -977,8 +999,8 @@ export default function App() {
           user={user}
           bildirimSayisi={bildirimOzet.bildirim}
           onBildirimDegisti={bildirimOzet.yenile}
-          onBildirimGit={(l) => { window.location.hash = ''; bildirimGit(l) }}
-          onSelectIlan={(l) => { window.location.hash = ''; selectProduct(l) }}
+          onBildirimGit={(l) => { legalVerlassen(); bildirimGit(l) }}
+          onSelectIlan={(l) => { legalVerlassen(); selectProduct(l) }}
         />
         <main className="flex-grow">{legalInhalt}</main>
         <Footer />
