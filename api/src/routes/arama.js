@@ -17,6 +17,7 @@ const router = express.Router()
 const { ilanlarIndex } = require('../lib/meili')
 const { query } = require('../db/pool')
 const { oeffentlichSql } = require('../lib/oeffentlich')
+const { superSql } = require('../lib/superIlan')   // Sitzung 21
 const { falten, SYNONYME, logBegriff, praefixErsatz } = require('../lib/aramaMetin')
 const ozellik = require('../lib/ozellik')
 
@@ -116,12 +117,15 @@ function meiliGruppen(s) {
 const filterAus = (g, ohne = []) => ['ilan_durum = "aktif"', ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
-  'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi', 'satici_puan_ort', 'satici_puan_say']
+  'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi', 'satici_puan_ort', 'satici_puan_say',
+  'super', 'super_bitis']
 const hitZuIlan = (h) => ({
   uuid: h.uuid, baslik: h.baslik, fiyat: h.fiyat, kategori_ad: h.kategori_ad, kategori_slug: h.kategori_slug,
   sehir: h.sehir, ilce: h.ilce, ana_foto: h.ana_foto, durum: h.durum, created_at: h.created_at,
   ozellik_degerleri: h.oz || null, has_video: !!h.has_video, pazarlik: !!h.pazarlik, ad: h.satici_ad || '',
   aciklama: String(h.aciklama || '').slice(0, 200), one_cikan: h.one_cikan || 0, test_verisi: !!h.test_verisi,
+  // Sitzung 21: Süper nur, solange das Enddatum im Dokument in der Zukunft liegt (Index wird beim Ablauf ohnehin nachgezogen)
+  super: !!h.super && Number(h.super_bitis) > Date.now(),
   satici_puan_ort: h.satici_puan_ort ?? null, satici_puan_say: h.satici_puan_say || 0,
 })
 
@@ -217,10 +221,11 @@ async function pgSuche(s, alanlar) {
   const { where, params } = pgWhere(s)
   const order = s.siralama === 'en-yeni' ? 'i.created_at DESC' : s.siralama === 'ucuz' ? 'i.fiyat ASC, i.created_at DESC'
     : s.siralama === 'pahali' ? 'i.fiyat DESC, i.created_at DESC'
-    : `(CASE WHEN i.vitamin_tier='zirve' OR i.boost_type IS NOT NULL THEN 3 WHEN i.vitamin_tier='plus' THEN 2 WHEN i.one_cikarildi THEN 1 ELSE 0 END) DESC, i.created_at DESC`
+    : `(${superSql('i')}) DESC, i.created_at DESC`
   const n = params.length
   const { rows } = await query(`SELECT i.uuid, i.baslik, left(i.aciklama, 200) AS aciklama, i.fiyat, k.ad AS kategori_ad, k.slug AS kategori_slug,
-      i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik, i.test_verisi,
+      i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik, i.test_verisi, ${superSql('i')} AS super,
+      (CASE WHEN ${superSql('i')} THEN 3 ELSE 0 END) AS one_cikan,
       (SELECT kb_gorunen_ad(u) FROM users u WHERE u.id=i.user_id) AS ad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,

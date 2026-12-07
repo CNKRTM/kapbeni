@@ -273,5 +273,16 @@ const s: Record<string, string> = {
   "Kabul ediyorum, gönder": "أوافق، أرسل",
   "Yapay zekâ inceliyor…": "الذكاء الاصطناعي يفحص…",
   "bugün {n} hak": "متبقٍ اليوم {n}",
+  // YZ-Test 07.12.2026 (Y2–Y5)
+  "Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.": "وصلت الصورة المختارة فارغة{n}. يرجى اختيار الصورة مرة أخرى.",
+  "Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.": "هذا الملف ليس صورة مدعومة{n}. يمكنك اختيار JPEG أو PNG أو WebP أو AVIF أو HEIC.",
+  "Bu fotoğraf biçimi dönüştürülemedi{n}. Fotoğrafı JPEG olarak kaydedip tekrar dene.": "تعذّر تحويل صيغة هذه الصورة{n}. احفظ الصورة بصيغة JPEG وحاول مرة أخرى.",
+  "{n} dosya atlandı.": "تم تخطي {n} ملفات.",
+  "Seçtiğin fotoğraf uygulamaya ulaşmadı. Lütfen tekrar seç; olmazsa kamerayla çek veya başka bir klasörden seç.": "لم تصل الصورة المختارة إلى التطبيق. يرجى اختيارها مرة أخرى؛ وإلا فالتقطها بالكاميرا أو اخترها من مجلد آخر.",
+  "Fotoğraf eklenemedi. Lütfen tekrar dene veya başka bir fotoğraf seç.": "تعذّرت إضافة الصورة. يرجى المحاولة مرة أخرى أو اختيار صورة أخرى.",
+  "Yapay zekâ kategoriyi bulamadı. Bulduğu bilgiler aşağıda; kategoriyi seçince forma aktarılır.": "لم يجد الذكاء الاصطناعي فئة. ما تعرّف عليه موضح أدناه؛ وسيُنقل إلى النموذج بعد اختيارك للفئة.",
+  "Güven": "درجة الثقة",
+  "seçili": "محدد",
+  "Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…": "لا يستطيع هاتفك فتح صيغة هذه الصورة؛ يجري تحويلها إلى JPEG على خادم Kap Beni (دون حفظها)…",
 }
 export default s

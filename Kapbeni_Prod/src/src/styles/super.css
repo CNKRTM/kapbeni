@@ -1,0 +1,125 @@
+/* ═══ Süper İlan + Preisseite #/paketler (Sitzung 21, 07.12.2026) ═══════════════════════════════
+   Vorlage: docs/ui_entwurf/entwurf-a.html Abschnitt #paket (CSS „Pakete“), Gestaltung
+   uebergabe/21-gestaltung-preisseite.md. Nur Tokens aus kb.css, Präfix kb-spr- (kb-sp- ist belegt). */
+
+/* Etikett „★ Süper“ unten rechts im Foto (kollidiert nicht mit „Yeni“/Örnek oben links und dem Herz oben rechts).
+   Höhere Spezifität als .kb-badge.sup in kb.css, damit die Ladereihenfolge egal ist. */
+.kb-card .ph .kb-badge.sup{left:auto;top:auto;right:8px;bottom:8px;background:var(--gold);color:#3A2A00}
+html[dir="rtl"] .kb-card .ph .kb-badge.sup{right:auto;left:8px}
+
+/* Seite */
+.kb-spr{padding-block:18px 40px}
+.kb-spr-kopf{max-width:720px;margin:0 auto 14px;text-align:center}
+.kb-spr-kopf h1{font-size:clamp(24px,4.6vw,36px);font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--ink);margin:6px 0 8px;text-wrap:balance}
+.kb-spr-kopf p{font-size:15px;color:var(--ink2);margin:0;line-height:1.5}
+.kb-spr-zurueck{display:flex;margin-bottom:8px}
+
+/* Reiter Bireysel | Kurumsal: Segment, sticky unter dem Header */
+.kb-spr-reiter{position:sticky;z-index:30;display:flex;justify-content:center;padding:8px 0;margin:0 -4px 14px;background:linear-gradient(var(--bg) 70%,transparent)}
+.kb-spr-seg{display:inline-flex;background:#fff;border-radius:999px;padding:4px;box-shadow:inset 0 0 0 1px var(--line),var(--kb-shadow-sm);max-width:100%}
+.kb-spr-seg button{min-height:40px;padding:0 18px;border-radius:999px;font-weight:700;font-size:14px;color:var(--ink2);white-space:nowrap}
+.kb-spr-seg button[aria-pressed="true"]{background:var(--red);color:#fff}
+@media(max-width:699px){.kb-spr-reiter .kb-spr-seg{display:flex;width:100%}.kb-spr-reiter .kb-spr-seg button{flex:1}}
+.kb-spr-ust{display:flex;justify-content:center;margin:-4px 0 14px}
+.kb-spr-ust .kb-spr-seg button{min-height:36px;font-size:13px;padding:0 14px}
+
+/* Kartenraster: Handy untereinander, ab 960 px drei nebeneinander, max. ~1000 px */
+.kb-spr-pk{display:grid;gap:12px;max-width:1000px;margin:0 auto}
+@media(min-width:960px){.kb-spr-pk{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;padding-top:10px}}
+.kb-spr-kart{background:#fff;border-radius:20px;box-shadow:var(--sh);padding:20px;position:relative;display:flex;flex-direction:column;min-width:0;transition:transform .25s}
+.kb-spr-kart.hl{box-shadow:0 0 0 2px var(--red),var(--sh2)}
+@media(min-width:960px){.kb-spr-kart.hl{transform:translateY(-8px)}}
+.kb-spr-kart .rib{position:absolute;inset-inline-end:14px;top:14px;font-size:11px;font-weight:800;background:var(--red);color:#fff;border-radius:999px;padding:3px 9px}
+.kb-spr-kart h3{margin:0 0 6px;font-size:17px;font-weight:800;color:var(--ink);padding-inline-end:84px}
+.kb-spr-kart .fy{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.1}
+.kb-spr-kart .kdv{font-size:12px;color:var(--mute);font-weight:600;margin-top:2px}
+.kb-spr-kart .gri{font-size:13px;color:var(--ink2);margin:8px 0 12px;padding:6px 10px;background:var(--bg);border-radius:10px;display:inline-block}
+.kb-spr-kart .acik{font-size:13.5px;color:var(--ink2);margin:0 0 10px}
+.kb-spr-kart ul{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px;font-size:14px;color:var(--ink);flex:1}
+.kb-spr-kart li{display:flex;gap:8px;align-items:flex-start;line-height:1.4}
+.kb-spr-kart li i{color:var(--green);font-size:17px;flex:none;margin-top:1px}
+.kb-spr-kart .kb-btn{width:100%;min-height:46px}
+/* Kompaktzeile (nur Handy, nicht empfohlene Karten zugeklappt) */
+.kb-spr-kz{display:none}
+@media(max-width:959px){
+  .kb-spr-kart.hl{order:-1}
+  .kb-spr-kart.zu{padding:0}
+  .kb-spr-kart.zu>.voll{display:none}
+  .kb-spr-kart.zu>.kb-spr-kz{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:12px 16px;text-align:start}
+  .kb-spr-kz b{flex:1;font-size:15px;color:var(--ink);font-weight:800;min-width:0}
+  .kb-spr-kz span{font-weight:800;color:var(--ink);font-size:15px;white-space:nowrap}
+  .kb-spr-kz i{font-size:18px;color:var(--mute)}
+}
+.kb-spr-voll{display:flex;flex-direction:column;flex:1}
+html[dir="rtl"] .kb-spr .ti-chevron-right,html[dir="rtl"] .kb-spr .ti-arrow-right,html[dir="rtl"] .kb-spr .ti-arrow-left,html[dir="rtl"] .kb-spr .ti-chevron-left,
+html[dir="rtl"] .kb-spr-kasse .ti-chevron-right,html[dir="rtl"] .kb-spr-kasse .ti-arrow-left,html[dir="rtl"] .kb-spr-kasse .ti-chevron-left{transform:scaleX(-1)}
+
+.kb-spr-hinweis{max-width:1000px;margin:12px auto 0;font-size:13px;color:var(--ink2);text-align:center;line-height:1.5}
+.kb-spr-block{max-width:1000px;margin:28px auto 0}
+.kb-spr-block>h2{font-size:20px;font-weight:800;color:var(--ink);margin:0 0 4px}
+.kb-spr-block>p.alt{font-size:13.5px;color:var(--ink2);margin:0 0 12px}
+.kb-spr-liste{display:grid;gap:10px}
+@media(min-width:700px){.kb-spr-liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.kb-spr-liste{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kb-spr-mini{display:flex;align-items:center;gap:12px;background:#fff;border-radius:var(--r);box-shadow:var(--kb-shadow-sm),inset 0 0 0 1px var(--line);padding:12px 14px;min-width:0}
+.kb-spr-mini .ic{width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center;color:var(--ink2);font-size:18px;flex:none}
+.kb-spr-mini .tx{flex:1;min-width:0}.kb-spr-mini .tx b{display:block;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-spr-mini .tx small{font-size:12px;color:var(--mute)}
+.kb-spr-mini .fy{font-weight:800;font-size:14.5px;color:var(--ink);white-space:nowrap}
+
+/* „Süper İlan nasıl görünür?“ */
+.kb-spr-nasil{display:grid;gap:16px;align-items:center;background:#fff;border-radius:20px;box-shadow:var(--sh);padding:18px}
+@media(min-width:760px){.kb-spr-nasil{grid-template-columns:240px 1fr;padding:22px}}
+.kb-spr-nasil .kb-card{max-width:240px;margin:0 auto;width:100%;pointer-events:none}
+.kb-spr-yer{display:grid;gap:10px}
+.kb-spr-yer>div{display:flex;gap:12px;align-items:flex-start}
+.kb-spr-yer .ic{width:40px;height:40px;border-radius:12px;background:var(--redsoft);color:var(--red2);display:grid;place-items:center;font-size:19px;flex:none}
+.kb-spr-yer b{display:block;font-size:14.5px;color:var(--ink)}.kb-spr-yer small{font-size:13px;color:var(--ink2);line-height:1.45}
+.kb-spr-ornek-ph{aspect-ratio:1;background:linear-gradient(135deg,#EEF0F3,#E3E6EB);display:grid;place-items:center;color:var(--mute);font-size:40px}
+
+/* Vergleichstabelle (nur Desktop, einklappbar) */
+.kb-spr-tablo{display:none}
+@media(min-width:960px){.kb-spr-tablo{display:block}}
+.kb-spr-tablo summary{cursor:pointer;font-weight:800;color:var(--ink);font-size:15px;min-height:44px;display:flex;align-items:center;gap:8px}
+.kb-spr-tablo table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);font-size:14px}
+.kb-spr-tablo th,.kb-spr-tablo td{padding:10px 14px;text-align:start;border-bottom:1px solid var(--line)}
+.kb-spr-tablo th{color:var(--ink2);font-weight:700;background:var(--bg)}
+.kb-spr-tablo td{color:var(--ink)}
+
+/* SSS (Akkordeon) */
+.kb-spr-sss details{background:#fff;border-radius:var(--r);box-shadow:var(--kb-shadow-sm),inset 0 0 0 1px var(--line);padding:0 16px}
+.kb-spr-sss details+details{margin-top:8px}
+.kb-spr-sss summary{cursor:pointer;list-style:none;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:14.5px;color:var(--ink)}
+.kb-spr-sss summary::-webkit-details-marker{display:none}
+.kb-spr-sss summary i{transition:transform .2s;color:var(--mute)}
+.kb-spr-sss details[open] summary i{transform:rotate(180deg)}
+.kb-spr-sss details p{margin:0 0 14px;font-size:14px;color:var(--ink2);line-height:1.55}
+.kb-spr-fuss{max-width:1000px;margin:24px auto 0;font-size:12.5px;color:var(--mute);text-align:center;line-height:1.6}
+
+/* Besitzer: Kasten auf der eigenen Anzeigenseite */
+.kb-spr-sahip{margin-top:14px;padding:14px;border-radius:var(--r);background:var(--redsoft);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.kb-spr-sahip .tx{flex:1 1 200px;min-width:0;font-size:13.5px;color:var(--ink2);line-height:1.45}
+.kb-spr-sahip .tx b{display:block;color:var(--ink);font-size:14.5px}
+.kb-spr-etiket{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#7A5600;white-space:nowrap}
+
+/* Kasse */
+.kb-spr-kasse .kb-spr-adim{display:flex;gap:6px;margin:10px 0 14px;font-size:12px;font-weight:800;color:var(--mute);flex-wrap:wrap}
+.kb-spr-kasse .kb-spr-adim span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg)}
+.kb-spr-kasse .kb-spr-adim span.on{background:var(--red);color:#fff}
+.kb-spr-kasse .kb-spr-adim span.ok{background:#E7F6EE;color:var(--green)}
+.kb-spr-secim{display:grid;gap:8px}
+.kb-spr-radio{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);text-align:start;width:100%;min-height:56px;min-width:0}
+.kb-spr-radio[aria-checked="true"]{box-shadow:inset 0 0 0 2px var(--red)}
+.kb-spr-radio img,.kb-spr-radio .ph{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;background:var(--bg);display:grid;place-items:center;color:var(--mute)}
+.kb-spr-radio .tx{flex:1;min-width:0}
+.kb-spr-radio .tx b{display:block;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-spr-radio .tx small{font-size:12px;color:var(--mute)}
+.kb-spr-radio .fy{font-weight:800;color:var(--ink);white-space:nowrap}
+.kb-spr-radio .dot{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);flex:none}
+.kb-spr-radio[aria-checked="true"] .dot{box-shadow:inset 0 0 0 6px var(--red)}
+.kb-spr-ozet{margin-top:4px;padding:14px;border-radius:var(--r);background:var(--bg)}
+.kb-spr-ozet table{width:100%;font-size:14px}
+.kb-spr-ozet td{padding:3px 0;vertical-align:top}.kb-spr-ozet td:last-child{text-align:end;color:var(--ink)}
+.kb-spr-ozet td:first-child{color:var(--ink2);padding-inline-end:10px}
+.kb-spr-hak{margin:0 0 14px;padding:14px;border-radius:var(--r);background:#FFF4D6;color:#5A4200;font-size:13.5px;line-height:1.45}
+.kb-spr-hak b{color:var(--ink)}

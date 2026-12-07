@@ -8,6 +8,7 @@ const pool = require('../db/pool'); // { query, pool, auditLog } → pool.query(
 const { authMiddleware } = require('../middleware/auth');
 const { oeffentlichSql } = require('../lib/oeffentlich');
 const meiliSync = require('../lib/meiliSync');
+const { superSql } = require('../lib/superIlan');
 
 // ── Boosted İlanlar für Homepage ──────────────────────────────────────────
 router.get('/boosted', async (req, res) => {
@@ -18,7 +19,7 @@ router.get('/boosted', async (req, res) => {
     const katSql = slug ? `AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
         OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))` : '';
     const { rows } = await pool.query(`
-      SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.ilan_numarasi, i.views,
+      SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.boost_bitis, true AS super, i.ilan_numarasi, i.views,
              kb_gorunen_ad(u) AS satici_ad,
              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
              i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, ${require('../lib/degerlendirme').kartPuanSql('i')}, k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -27,7 +28,8 @@ router.get('/boosted', async (req, res) => {
                 JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri
       FROM ilanlar i JOIN users u ON u.id = i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
       -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
-      WHERE ${oeffentlichSql('i')} AND i.boost_type IS NOT NULL ${katSql}
+      -- Sitzung 21: nur echte, laufende Süper-İlanlar (vorher jeder boost_type, auch ohne Ablaufdatum)
+      WHERE ${oeffentlichSql('i')} AND ${superSql('i')} ${katSql}
       ORDER BY RANDOM() LIMIT 20
     `, slug ? [slug] : []);
     res.json(rows);

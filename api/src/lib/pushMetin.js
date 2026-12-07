@@ -35,6 +35,25 @@ const M = {
     uk: ['Нова пропозиція: {fiyat}', '{ad} зробив(-ла) пропозицію щодо вашого оголошення «{ilan}».'],
     az: ['Yeni təklif: {fiyat}', '{ad} „{ilan}“ elanınıza təklif verdi.'],
   },
+  // Sitzung 21: Süper İlan (nur Sichtbarkeit, kein Verkaufsversprechen)
+  super_yarin: {
+    tr: ['Süper İlan süren yarın bitiyor', '„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.'],
+    de: ['Dein Süper İlan endet morgen', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ endet morgen. Du kannst sie verlängern.'],
+    en: ['Your Süper İlan ends tomorrow', 'The Süper İlan period of your listing “{ilan}” ends tomorrow. You can extend it.'],
+    ar: ['ينتهي Süper İlan غدًا', 'تنتهي مدة Süper İlan لإعلانك „{ilan}“ غدًا. يمكنك تمديدها.'],
+    ru: ['Süper İlan заканчивается завтра', 'Срок Süper İlan для вашего объявления «{ilan}» заканчивается завтра. Его можно продлить.'],
+    uk: ['Süper İlan закінчується завтра', 'Термін Süper İlan для вашого оголошення «{ilan}» закінчується завтра. Його можна продовжити.'],
+    az: ['Süper İlan sabah bitir', '„{ilan}“ elanınızın Süper İlan müddəti sabah bitir. Uzada bilərsiniz.'],
+  },
+  super_bitti: {
+    tr: ['Süper İlan süren bitti', '„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.'],
+    de: ['Dein Süper İlan ist abgelaufen', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ ist beendet. Die Anzeige bleibt normal online.'],
+    en: ['Your Süper İlan has ended', 'The Süper İlan period of your listing “{ilan}” has ended. The listing stays online as usual.'],
+    ar: ['انتهى Süper İlan', 'انتهت مدة Süper İlan لإعلانك „{ilan}“. يبقى الإعلان منشورًا كالمعتاد.'],
+    ru: ['Süper İlan завершён', 'Срок Süper İlan для вашего объявления «{ilan}» истёк. Объявление остаётся опубликованным как обычно.'],
+    uk: ['Süper İlan завершено', 'Термін Süper İlan для вашого оголошення «{ilan}» закінчився. Оголошення залишається опублікованим як зазвичай.'],
+    az: ['Süper İlan bitdi', '„{ilan}“ elanınızın Süper İlan müddəti bitdi. Elan adi qaydada yayımda qalır.'],
+  },
   deneme: {
     tr: ['Kap Beni deneme bildirimi', 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.'],
     de: ['Kap Beni Testbenachrichtigung', 'Wenn du diese Benachrichtigung siehst und hörst, ist alles bereit.'],

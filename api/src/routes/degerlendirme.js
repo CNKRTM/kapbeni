@@ -12,6 +12,7 @@ const { authMiddleware } = require('../middleware/auth');
 const dg = require('../lib/degerlendirme');
 const bildirim = require('../lib/bildirim');
 const olay = require('../lib/olay');
+const moderasyon = require('../lib/moderasyon');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIKAYET_NEDEN = ['hakaret', 'yanlis_bilgi', 'alakasiz', 'kisisel_veri', 'sahte', 'diger'];
@@ -123,6 +124,8 @@ router.post('/', authMiddleware, async (req, res) => {
     if (sayi[0].c >= 20) return res.status(429).json({ hata: 'Bugün çok fazla değerlendirme yaptınız. Lütfen yarın tekrar deneyin.' });
     const uygun = await dg.uygunMu(req.user.id, ilan.id, hedef.id);
     if (!uygun) return res.status(403).json({ hata: 'Bu kişiyi yalnızca bu ilan için mesajlaştıktan, teklifiniz kabul edildikten veya satış işaretlendikten sonra değerlendirebilirsiniz.', uygun_degil: true });
+    // Moderasyon (07.12.2026): Bewertungstext mit Küfür → nicht speichern (422, kod 'kufur')
+    if (yorum && await moderasyon.mesajEngelle(req, res, { query, metin: yorum, kaynak: 'degerlendirme', ilanUuid: ilan.uuid, ilanId: ilan.id, karsiId: hedef.id })) return;
     // Übergabeart: aus dem Satış kaydı, sonst Angabe des Bewertenden
     const { rows: sk } = await query(`SELECT teslim_sekli FROM satis_kayitlari WHERE ilan_id=$1 AND durum='onaylandi'
       AND ((satici_id=$2 AND alici_id=$3) OR (satici_id=$3 AND alici_id=$2)) LIMIT 1`, [ilan.id, req.user.id, hedef.id]);
@@ -163,6 +166,8 @@ router.post('/:id/cevap', authMiddleware, async (req, res) => {
     const cevap = String(req.body?.cevap || '').replace(/\s+/g, ' ').trim();
     if (!cevap) return res.status(400).json({ hata: 'Yanıt boş olamaz.', alan: 'cevap' });
     if (cevap.length > 500) return res.status(400).json({ hata: 'Yanıt en fazla 500 karakter olabilir.', alan: 'cevap' });
+    // Moderasyon (07.12.2026): Antwort mit Küfür → nicht speichern (422, kod 'kufur')
+    if (await moderasyon.mesajEngelle(req, res, { query, metin: cevap, kaynak: 'degerlendirme_cevap' })) return;
     const { rows } = await query(
       `UPDATE degerlendirmeler SET cevap=$1, cevap_at=NOW() WHERE id=$2 AND degerlendirilen=$3 AND cevap IS NULL RETURNING id, degerlendiren`,
       [cevap, Number(req.params.id), req.user.id]);

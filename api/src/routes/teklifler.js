@@ -56,6 +56,8 @@ router.post('/', authMiddleware, async (req, res) => {
     if (await dl.engelliMi({ query }, req.user.id, il[0].user_id)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });
     const lim = await dl.limit({ query }, req.user.id, 'teklif');
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
+    // Moderasyon (07.12.2026): Notiz zum Teklif mit Küfür → nicht senden (422, kod 'kufur')
+    if (mesaj && await require('../lib/moderasyon').mesajEngelle(req, res, { query, metin: String(mesaj), kaynak: 'teklif', ilanUuid: ilan_uuid, ilanId: il[0].id, karsiId: il[0].user_id })) return;
     // Stufe A (Punkt 8): Teklif nur bei „Pazarlık payı var“.
     if (!il[0].pazarlik || il[0].teklife_acik === false)
       return res.status(400).json({ hata: 'Bu ilan sabit fiyatlı, teklif verilemez. Sorularınızı ilan sahibine Mesajlar üzerinden iletebilirsiniz.', sabit_fiyat: true });

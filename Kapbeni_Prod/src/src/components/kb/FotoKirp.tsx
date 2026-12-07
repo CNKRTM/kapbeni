@@ -34,6 +34,12 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
     setUrl(u)
     return () => URL.revokeObjectURL(u)
   }, [datei])
+  // YZ-Test Y4: lädt das Bild nicht (weder load noch error), nach 10 s Meldung statt leerer Bühne
+  useEffect(() => {
+    if (bild) return
+    const z = window.setTimeout(() => setHata((h) => h || t('Fotoğraf açılamadı. Başka bir fotoğraf seç.')), 10000)
+    return () => window.clearTimeout(z)
+  }, [bild])
 
   // Rahmengröße aus dem verfügbaren Platz
   useEffect(() => {

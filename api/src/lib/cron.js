@@ -74,18 +74,18 @@ plan('ilan_park', '0 9 * * *', async () => {
       }
     }
 
-    // ── Boost-Tage dekrementieren (nur aktive ilanlar) ───────────────────
-    await pool.query(`
-      UPDATE ilanlar
-      SET boost_kalan_gun = GREATEST(0, boost_kalan_gun - 1),
-          boost_type = CASE WHEN boost_kalan_gun <= 1 THEN NULL ELSE boost_type END
-      WHERE boost_type IS NOT NULL AND parked = FALSE AND boost_kalan_gun > 0
-    `);
+    // Boost-Tage: seit Sitzung 21 nicht mehr hier – Süper läuft über boost_bitis (Job „super_ilan“ unten)
 
     console.log(`[CRON] Check abgeschlossen. Parked: ${topark.length}, Warned: ${warn13.length}`);
   } catch (err) {
     console.error('[CRON] Fehler:', err.message);
   }
+});
+
+// Sitzung 21: Süper İlan stündlich – Push TR einen Tag vorher, Ablauf (boost_bitis <= now) + Push, Resttage
+plan('super_ilan', '7 * * * *', async () => {
+  try { const o = await require('./superIlan').cronLauf(); if (o.uyari || o.biten) console.log('[CRON] Süper İlan:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Süper İlan hatası:', err.message); }
 });
 
 // Täglich 10:00: Süresi dolmuş Teklifler schließen

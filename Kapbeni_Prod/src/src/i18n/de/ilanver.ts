@@ -273,5 +273,16 @@ const s: Record<string, string> = {
   "Kabul ediyorum, gönder": "Ich stimme zu, senden",
   "Yapay zekâ inceliyor…": "Die KI prüft…",
   "bugün {n} hak": "heute {n} übrig",
+  // YZ-Test 07.12.2026 (Y2–Y5)
+  "Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.": "Das gewählte Foto kam leer an{n}. Bitte wähle das Foto erneut.",
+  "Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.": "Diese Datei ist kein unterstütztes Foto{n}. Du kannst JPEG, PNG, WebP, AVIF oder HEIC wählen.",
+  "Bu fotoğraf biçimi dönüştürülemedi{n}. Fotoğrafı JPEG olarak kaydedip tekrar dene.": "Dieses Fotoformat konnte nicht umgewandelt werden{n}. Speichere das Foto als JPEG und versuche es erneut.",
+  "{n} dosya atlandı.": "{n} Dateien übersprungen.",
+  "Seçtiğin fotoğraf uygulamaya ulaşmadı. Lütfen tekrar seç; olmazsa kamerayla çek veya başka bir klasörden seç.": "Das gewählte Foto ist nicht in der App angekommen. Bitte wähle es erneut; sonst fotografiere es mit der Kamera oder wähle es aus einem anderen Ordner.",
+  "Fotoğraf eklenemedi. Lütfen tekrar dene veya başka bir fotoğraf seç.": "Foto konnte nicht hinzugefügt werden. Bitte versuche es erneut oder wähle ein anderes Foto.",
+  "Yapay zekâ kategoriyi bulamadı. Bulduğu bilgiler aşağıda; kategoriyi seçince forma aktarılır.": "Die KI hat keine Kategorie gefunden. Was sie erkannt hat, steht unten; nach deiner Kategoriewahl wird es ins Formular übernommen.",
+  "Güven": "Sicherheit",
+  "seçili": "ausgewählt",
+  "Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…": "Dieses Fotoformat kann das Handy nicht öffnen; es wird auf dem Kap-Beni-Server in JPEG umgewandelt (nicht gespeichert)…",
 }
 export default s

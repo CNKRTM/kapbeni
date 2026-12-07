@@ -22,6 +22,8 @@ export interface NavState {
   // Vollbild-Overlays mit eigener Route (Auftragssammlung K, v1.30): liegen
   // ueber der aktuellen Ansicht; Zurueck schliesst sie und laesst die Ansicht darunter stehen.
   ek?: 'destek' | 'paketler' | null
+  /** Reiter der Preisseite #/paketler?tip=bireysel|kurumsal (Sitzung 21); null = Standard */
+  paketTip?: 'bireysel' | 'kurumsal' | null
 }
 
 // Hash-Adressen der Legal-Seiten. Diese verwaltet App.tsx weiterhin selbst;
@@ -52,7 +54,7 @@ const PFAD_ZU_TAB: Record<string, string> = Object.fromEntries(
 /** Sichtbarer Zustand → Hash. Reihenfolge = Spezifität: das Konkreteste gewinnt. */
 export function navZuHash(s: NavState): string {
   if (s.ek === 'destek') return '#/destek'
-  if (s.ek === 'paketler') return '#/paketler'
+  if (s.ek === 'paketler') return s.paketTip ? `#/paketler?tip=${s.paketTip}` : '#/paketler'
   if (s.tab === 'details' && s.ilanId) return `#/ilan/${encodeURIComponent(s.ilanId)}`
   if (s.tab === 'satici' && s.saticiId) return `#/satici/${encodeURIComponent(s.saticiId)}`
   if (s.tab === 'messages' && s.sohbetId) return `#/mesajlar/${encodeURIComponent(s.sohbetId)}`
@@ -98,7 +100,11 @@ export function hashZuNav(hash: string): NavState | null {
     case 'panel':    return { tab: 'dashboard', panelTab: rest }
     // Direkteinstieg/Reload: die Startseite liegt darunter
     case 'destek':   return { tab: 'home', ek: 'destek' }
-    case 'paketler': return { tab: 'home', ek: 'paketler' }
+    // Preisseite: Reiter aus ?tip= (auch #/paketler/kurumsal aus der Gestaltungsvorlage)
+    case 'paketler': {
+      const tip = params.get('tip') || rest
+      return { tab: 'home', ek: 'paketler', paketTip: tip === 'kurumsal' || tip === 'bireysel' ? tip : null }
+    }
     default: {
       const tab = PFAD_ZU_TAB['/' + kopf]
       return tab ? { tab } : null
@@ -108,4 +114,4 @@ export function hashZuNav(hash: string): NavState | null {
 
 /** Vergleichsschlüssel — verhindert doppelte History-Einträge für denselben Zustand. */
 export const navSchluessel = (s: NavState) =>
-  [s.tab, s.ilanId || '', s.kategori || '', s.saticiId || '', s.panelTab || '', s.sohbetId || '', s.q || '', s.ek || ''].join('|')
+  [s.tab, s.ilanId || '', s.kategori || '', s.saticiId || '', s.panelTab || '', s.sohbetId || '', s.q || '', s.ek || '', s.paketTip || ''].join('|')

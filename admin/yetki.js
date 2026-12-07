@@ -41,6 +41,7 @@ const ROUTEN = [
   [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
   [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],
   [/^\/riskli-hesaplar(\/|$)/, 'mesajlar'],
+  [/^\/moderasyon(\/|$)/, 'mesajlar'],   // 07.12.2026: Küfür-/Sexartikel-Sperre (Verstöße enthalten Nachrichtentexte)
   [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol|belge)(\/|$)/, 'musteriler'],   // belge/dosya: Kurumsal-Belge (v1.63)
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],
   [/^\/ilan-sikayet(\/|$)/, 'sikayetler'],
@@ -53,7 +54,7 @@ const ROUTEN = [
   [/^\/(siparisler|odemeler|iyzico-durum)(\/|$)/, 'finans'],   // Etappe 1 Zahlung (07.12.2026)
   [/^\/(finans|faturalar|iadeler|kolaybi-durum)(\/|$)/, 'finans'],   // Etappe 2 (08.12.2026): Rechnung, İade, KolayBi
   [/^\/pdf-motoru(\/|$)/, 'ayarlar'],   // Etappe 2: PDF-Engine (Sistem)
-  [/^\/(paketler|paket-kuponlari|abonelikler|vitaminler)(\/|$)/, 'paketler'],
+  [/^\/(paketler|paket-kuponlari|abonelikler|vitaminler|super)(\/|$)/, 'paketler'],   // super: Sitzung 21 Süper İlan
   [/^\/(entegrasyonlar|whatsapp-ayar|medya|site-ayarlari)(\/|$)/, 'ayarlar'],   // site-ayarlari: Sosyal Medya & Ödeme
   [/^\/(personel|roller)(\/|$)/, 'personel'],
   [/^\/yedekleme(\/|$)/, 'yedekleme'],

@@ -42,7 +42,11 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     // deshalb kam beim Nutzer IMMER der nichtssagende Text "Hata oluştu" an,
     // auch wenn der Server genau geschrieben hatte, was fehlt.
     const e = err as { hata?: string; message?: string; error?: string }
-    throw new Error(e.hata || e.message || e.error || t('Hata oluştu'))
+    // Moderasyon (07.12.2026): Servertext über t() übersetzen (TR = Schlüssel, Rückfall TR) und den
+    // Fehlercode (z. B. 'kufur', 'yasakli_urun') mitgeben, damit Masken gezielt reagieren können.
+    const fehler: Error & { kod?: string } = new Error(e.hata ? t(e.hata) : (e.message || e.error || t('Hata oluştu')))
+    fehler.kod = (err as { kod?: string }).kod
+    throw fehler
   }
   if (res.status === 204) return undefined as T
   return res.json()
@@ -339,6 +343,10 @@ export interface Listing {
   /** G1: Verkäuferschnitt (nur „satıcı olarak“, nur sichtbare Bewertungen) + Anzahl; fehlt = keine Bewertung */
   saticiPuan?: number
   saticiPuanSay?: number
+  /** Süper İlan (Sitzung 21): nur echte, laufende Hervorhebung (API-Feld `super` bzw. boost_type='super' + boost_bitis) */
+  super?: boolean
+  /** Ende der Süper-Laufzeit (ISO), falls die Quelle es liefert – Restlaufzeit sieht nur der Besitzer */
+  boostBitis?: string | null
 }
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
@@ -433,6 +441,9 @@ export const ilanZuListing = (d: any): Listing => {
   ornek: d.test_verisi === true,
   saticiPuan: Number(d.satici_puan_say) > 0 ? Number(d.satici_puan_ort) : undefined,
   saticiPuanSay: Number(d.satici_puan_say) || 0,
+  // Süper: Feld `super` hat Vorrang; sonst boost_type='super' mit Ende in der Zukunft (keine Altfelder vitamin_tier/one_cikarildi)
+  super: d.super === true || (d.super !== false && d.boost_type === 'super' && !!d.boost_bitis && new Date(d.boost_bitis).getTime() > Date.now()),
+  boostBitis: d.boost_bitis || null,
   }
 }
 

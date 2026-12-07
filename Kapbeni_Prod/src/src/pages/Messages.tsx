@@ -413,7 +413,9 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
     } catch (err: any) {
       // Text zurueck ins Feld UND sichtbar melden
       setInput(text)
-      setSendeFehler(err?.message ? t('Mesaj gönderilemedi: {hata}', { hata: err.message }) : t('Mesaj gönderilemedi. Lütfen tekrar deneyin.'))
+      // Moderasyon: Küfür-Sperre → nur der freundliche Hinweis (bereits übersetzt, i18n/*/moderasyon.ts), Text bleibt zum Ändern
+      if (err?.kod === 'kufur') setSendeFehler(err.message)
+      else setSendeFehler(err?.message ? t('Mesaj gönderilemedi: {hata}', { hata: err.message }) : t('Mesaj gönderilemedi. Lütfen tekrar deneyin.'))
     } finally { setSendet(false) }
   }
 

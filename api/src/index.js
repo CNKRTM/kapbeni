@@ -102,6 +102,7 @@ app.use('/api/vitamin',    require('./routes/vitamin'));
 app.use('/api/homepage',   require('./routes/homepage'));
 app.use('/api/slider',     require('./routes/slider'));
 app.use('/api/odeme',      require('./routes/odeme'));
+app.use('/api/super',      require('./routes/super'));   // Sitzung 21: Süper İlan (Preise, Kauf, Kontingent)
 app.use('/api/krediler',    require('./routes/krediler'));
 app.use('/api/odul-avcisi', require('./routes/odul'));
 app.use('/api/kazanim',     require('./routes/kazanim'));
@@ -160,11 +161,16 @@ app.use((err, req, res, next) => {
 const PORT = process.env.API_PORT || 3001;
 server.listen(PORT, () => console.log(`✓ kapbeni API Port ${PORT}`));
 
-// overnight5 Phase 1: Cron-Scheduler (Auto-Park, Boost-Dekrement, Teklif-Ablauf)
-try { require('./lib/cron'); } catch (e) { console.error('[CRON] init skipped:', e.message); }
+// Zweite Instanz nur für Tests (KAPBENI_TEST_INSTANZ=1, eigener API_PORT): keine Cron-Jobs, kein Start-Neuindex,
+// damit sie neben dem laufenden pm2-Prozess nichts doppelt verschickt oder den gemeinsamen Index umschreibt.
+const TEST_INSTANZ = process.env.KAPBENI_TEST_INSTANZ === '1';
+if (TEST_INSTANZ) console.log('[TEST-INSTANZ] Cron und Start-Neuindex abgeschaltet');
+
+// overnight5 Phase 1: Cron-Scheduler (Auto-Park, Süper-Ablauf, Teklif-Ablauf)
+if (!TEST_INSTANZ) { try { require('./lib/cron'); } catch (e) { console.error('[CRON] init skipped:', e.message); } }
 
 // Meilisearch: Initial-Reindex nach Start (fehlertolerant, non-fatal)
-try {
+if (!TEST_INSTANZ) try {
   const { reindexAll } = require('./lib/meiliSync');
   setTimeout(() => reindexAll().catch(e => console.error('[Meili] reindex startup:', e.message)), 3000);
 } catch (e) { console.error('[Meili] init skipped:', e.message); }

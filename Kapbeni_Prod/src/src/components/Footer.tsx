@@ -1,6 +1,6 @@
 // Footer.tsx — UI A Stufe 1 (02.12.2026): Optik nach Entwurf A (.kb-ft, hell), Inhalte und
 // Links wie vorher; „Güvenli Alışveriş“ entfernt (Kap Beni ist nur Plattform, Burak 02.12.2026).
-// Spalten: Logo | Kurumsal | Yasal | Paketler (Links → #/paketler, Daten aus der API) | Yardım | İletişim
+// Spalten: Logo | Kurumsal | Yasal | Paketler (Links → #/paketler?tip=bireysel|kurumsal, Preisseite) | Yardım | İletişim
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
 import { useEffect, useState } from 'react'
@@ -147,10 +147,10 @@ export default function Footer() {
             <div>
               <h5>{t('Paketler')}</h5>
               {/* UI A Stufe 4: keine fest eingebauten Preise/Versprechen mehr („3× … garantisi“) –
-                  die Pakete kommen nur noch aus der API (#/paketler → PackagesModal). */}
+                  Sitzung 21: Links springen direkt in den Reiter der Preisseite (#/paketler?tip=…). */}
               <ul>
-                <li><a href="/#/paketler">{t('Bireysel paketler')}</a></li>
-                <li><a href="/#/paketler">{t('Kurumsal paketler')}</a></li>
+                <li><a href="/#/paketler?tip=bireysel">{t('Bireysel paketler')}</a></li>
+                <li><a href="/#/paketler?tip=kurumsal">{t('Kurumsal paketler')}</a></li>
               </ul>
             </div>
 

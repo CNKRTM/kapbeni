@@ -28,12 +28,14 @@ import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import KatIcon, { KatEtiket } from './kb/KatIcon'
 import { bilderVerkleinern } from '../lib/bildVerkleinern'
+import { okunurFoto, FotoHatasi } from '../lib/bildFormat'
 import { mutlakUrl } from '../lib/app'
 import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri, AnalizSonuc, yzEslestir, yzOgren, yzDurum, yzOnayVer, yzBulutTani, YzDurum, YzEslesme } from '../lib/ilanAsistan'
 import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
 import { t, tk } from '../lib/dil'
+import { superKasseAc } from '../lib/super'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -303,6 +305,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   // YZ-Start: erst Quelle wählen (Kamera/Galerie), dann das erste Foto zuschneiden (Burak 06.12.2026)
   const [yzKaynak, setYzKaynak] = useState(false)
   const [kirp, setKirp] = useState<{ datei: File; rest: File[] } | null>(null)
+  // YZ-Test Y3/Y4: Meldung auf der Startseite statt Stille; Hinweis während einer Formatumwandlung
+  const [yzFotoHata, setYzFotoHata] = useState('')
+  const [fotoHazirlaniyor, setFotoHazirlaniyor] = useState<'' | 'okunuyor' | 'donusum'>('')
+  const secimBekliyor = useRef(false)
   const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
 
@@ -457,10 +463,28 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (e.target) e.target.value = ''
     await dateienUebernehmen(roh)
   }
-  /** Fotos prüfen, verkleinern und anhängen; gibt die übernommenen Dateien zurück (YZ-Weg analysiert die erste). */
+  /** Fehlertext zu einem nicht lesbaren Foto (YZ-Test Y3/Y4: immer eine Meldung, nie Stille). */
+  const fotoHataMetni = (e: unknown, ad?: string): string => {
+    const kod = e instanceof FotoHatasi ? e.kod : 'okunamadi'
+    const n = ad ? ` (${ad})` : ''
+    if (kod === 'bos') return t('Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.', { n })
+    if (kod === 'format') return t('Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.', { n })
+    if (kod === 'giris') return t('Lütfen giriş yapın.')
+    if (kod === 'donusum') return t('Bu fotoğraf biçimi dönüştürülemedi{n}. Fotoğrafı JPEG olarak kaydedip tekrar dene.', { n })
+    return t('Fotoğraf açılamadı. Başka bir fotoğraf seç.')
+  }
+  /** Fotos prüfen (Format, ggf. Umwandlung), verkleinern und anhängen; gibt die übernommenen Dateien zurück (YZ-Weg analysiert die erste). */
   const dateienUebernehmen = async (roh: File[]): Promise<File[]> => {
-    const gewaehlt = await bilderVerkleinern(roh.filter((f) => f.size <= FOTO_ROH_BYTE).slice(0, Math.max(0, FOTO_MAX - bilder.length) + 2))
-      .then((v) => [...v, ...roh.filter((f) => f.size > FOTO_ROH_BYTE)])
+    const kandidaten = roh.filter((f) => f.size <= FOTO_ROH_BYTE).slice(0, Math.max(0, FOTO_MAX - bilder.length) + 2)
+    const lesbar: File[] = []
+    let formatHata = ''
+    let formatAtlandi = 0
+    for (const f of kandidaten) {
+      try { lesbar.push(await okunurFoto(f, { onDonusum: () => setFotoHazirlaniyor('donusum') })) }
+      catch (e) { formatAtlandi++; formatHata = fotoHataMetni(e, f.name) }
+    }
+    setFotoHazirlaniyor('')
+    const gewaehlt = await bilderVerkleinern(lesbar).then((v) => [...v, ...roh.filter((f) => f.size > FOTO_ROH_BYTE)])
     const brauchbar = gewaehlt.filter((f) => f.type.startsWith('image/') && f.size <= FOTO_BYTE)
     const uebersprungen = gewaehlt.length - brauchbar.length
     const platz = Math.max(0, FOTO_MAX - bilder.length)
@@ -468,6 +492,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const abgeschnitten = brauchbar.length - nehmen.length
     setErrors((p) => {
       const { foto, ...rest } = p
+      if (formatAtlandi > 0) return { ...rest, foto: formatAtlandi > 1 ? `${formatHata} ${t('{n} dosya atlandı.', { n: formatAtlandi })}` : formatHata }
       if (uebersprungen > 0) return { ...rest, foto: t('{n} dosya atlandı (en fazla 10MB, sadece görsel).', { n: uebersprungen }) }
       if (abgeschnitten > 0) return { ...rest, foto: t('En fazla {n} fotoğraf eklenebilir.', { n: FOTO_MAX }) }
       return rest
@@ -593,7 +618,12 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     let liste = kategoriler
     if (r.yeni_kategori || !kategoriTreffer(r.kategori.slug)) { liste = await invalidateKategoriAgac(); setYzYeniKat(!!r.yeni_kategori) }
     const grund = r.guven != null ? `${t('YZ eşleştirmesi')} %${Math.round(Math.min(1, r.guven) * 100)}` : t('YZ eşleştirmesi')
-    return { o: { ...o, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
+    // YZ-Test (Başlık nur 4/34): ohne Nano entsteht ein Titel nur aus Fototext. Fehlt er, Vorschlag aus
+    // Marke/Modell + Name der erkannten Kategorie (ab Ebene 2, nur bei sicherer Zuordnung). Bleibt eine Öneri.
+    let baslik = o.baslik
+    if (!baslik && r.kategori.level >= 2 && (r.guven ?? 0) >= 0.6 && (o.marka || r.kategori.level >= 3))
+      baslik = [o.marka, o.model, r.kategori.ad].filter(Boolean).join(' ').slice(0, BASLIK_MAX)
+    return { o: { ...o, baslik, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
   }
   useEffect(() => { if (asistanVar && !bearbeiten) yzDurum().then(setYzBulut) }, [asistanVar, bearbeiten])
   const kategoriPasst = (k: string) => {
@@ -623,6 +653,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
+      if (o.durum && !condition && durumNoetig) { setCondition(o.durum); badWeg('durum'); yazilan.push('durum') }
       for (const alan of ['marka', 'model'] as const) {
         const v = o[alan]; const td = ozTanim(alan)
         if (v && td && !String(ozellikDeger[String(td.id)] || '').trim() && ozPassend(td, v)) { fotoOneriUygula(alan, v); yazilan.push(alan) }
@@ -675,18 +706,65 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     </div>
   ) : null
   // ── YZ-Weg (Sammelliste 3, Punkt 1): Foto zuerst, dann belegt die Handy-KI vor ──
-  const yzFotoSecildi = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // YZ-Test Y4: Das Foto wird vor dem Zuschnitt geprüft (Format, leer, lesbar; HEIC → Server-Umwandlung).
+  // Jeder Fehler erscheint als Meldung auf der Startseite statt still zu bleiben.
+  const yzFotoSecildi = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    secimBekliyor.current = false
     const roh = Array.from(e.target.files || [])
     if (e.target) e.target.value = ''
-    if (!roh.length) return
+    setYzFotoHata('')
+    if (!roh.length) return   // leere Auswahl = Abbruch (ältere WebViews melden ihn als change ohne Datei)
     setYzKaynak(false)
-    setKirp({ datei: roh[0], rest: roh.slice(1) })
+    setFotoHazirlaniyor('okunuyor')
+    try {
+      const datei = await okunurFoto(roh[0], { onDonusum: () => setFotoHazirlaniyor('donusum') })
+      setKirp({ datei, rest: roh.slice(1) })
+    } catch (err) {
+      setYzFotoHata(fotoHataMetni(err, roh[0].name))
+    } finally { setFotoHazirlaniyor('') }
+  }
+  // Rückkehr aus der Systemauswahl ohne change- und ohne cancel-Ereignis = Foto kam nicht an → Meldung.
+  useEffect(() => {
+    if (!asistanVar) return
+    let zeit = 0
+    const zurueckGekommen = () => {
+      if (!secimBekliyor.current) return
+      window.clearTimeout(zeit)
+      zeit = window.setTimeout(() => {
+        if (!secimBekliyor.current) return
+        secimBekliyor.current = false
+        setYzFotoHata(t('Seçtiğin fotoğraf uygulamaya ulaşmadı. Lütfen tekrar seç; olmazsa kamerayla çek veya başka bir klasörden seç.'))
+      }, 4000)
+    }
+    const abgebrochen = () => { secimBekliyor.current = false }
+    const sichtbar = () => { if (document.visibilityState === 'visible') zurueckGekommen() }
+    window.addEventListener('focus', zurueckGekommen)
+    document.addEventListener('visibilitychange', sichtbar)
+    const inputs = [yzFileRef.current, yzKameraRef.current].filter(Boolean) as HTMLInputElement[]
+    inputs.forEach((i) => i.addEventListener('cancel', abgebrochen))
+    let abo: { remove: () => void } | null = null
+    let aktiv = true
+    import('@capacitor/app').then(({ App }) => App.addListener('resume', zurueckGekommen))
+      .then((h) => { if (aktiv) abo = h; else h.remove() }).catch(() => {})
+    return () => {
+      aktiv = false; window.clearTimeout(zeit)
+      window.removeEventListener('focus', zurueckGekommen)
+      document.removeEventListener('visibilitychange', sichtbar)
+      inputs.forEach((i) => i.removeEventListener('cancel', abgebrochen))
+      abo?.remove()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asistanVar, schritt])
+  const yzSecimAc = (ref: React.RefObject<HTMLInputElement>) => {
+    setYzFotoHata('')
+    secimBekliyor.current = true
+    ref.current?.click()
   }
   const yzVerarbeiten = async (roh: File[]) => {
-    setYzLaeuft(true); setFotoOneriHata(null)
+    setYzLaeuft(true); setFotoOneriHata(null); setYzFotoHata('')
     try {
       const neu = await dateienUebernehmen(roh)
-      if (!neu.length) { setYzLaeuft(false); return }
+      if (!neu.length) { setYzLaeuft(false); setYzFotoHata(t('Fotoğraf eklenemedi. Lütfen tekrar dene veya başka bir fotoğraf seç.')); return }
       const analiz = await IlanAsistan.analiz({ base64: await base64Oku(neu[0]) })
       analizRef.current = analiz
       const o0 = oneriCikar(analiz)
@@ -695,12 +773,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
+      // Zustand nur, wenn das Gerätemodell (Nano) einen Hinweis gibt; ML Kit allein erkennt keinen Zustand
+      if (o.durum && !condition) { setCondition(o.durum); yazilan.push('durum') }
       // Marke/Modell erst, wenn die Felder der Kategorie geladen sind (Effekt unten)
       if (o.marka || o.model) setYzBekleyen({ marka: o.marka, model: o.model })
       setFotoYazilan(yazilan); setFotoOneri(o)
       setBilder((p) => { if (p[0]) setFotoOneriKey(quelle(p[0])); return p })
       const kat = kategoriTreffer(o.kategoriSlug, z.liste)
-      const etwas = !!(o.baslik || o.aciklama || o.marka || o.model || kat)
+      const etwas = !!(o.baslik || o.aciklama || o.marka || o.model || o.durum || kat)
       if (z.yasakli) { setYzHinweis('yasakli'); geheZu(0) }
       else if (kat) { setYzHinweis('bilgiler'); waehle(kat.h, kat.slug, kat.label) }
       else { setYzHinweis(etwas ? 'kategori' : 'bos'); geheZu(0) }
@@ -720,16 +800,41 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tanimlar, yzBekleyen])
 
+  // YZ-Test Y2/Y5: was die YZ vorgeschlagen hat, sofort und vollständig zeigen – auch die Kategorie mit Güven
+  // und Başlık/Açıklama, wenn noch keine Kategorie gewählt ist (vorher erst nach eigener Kategoriewahl sichtbar).
+  const yzOneriListesi = () => {
+    const o = fotoOneri
+    if (!o) return null
+    const kat = kategoriTreffer(o.kategoriSlug)
+    const durumEt = o.durum ? DURUM_SECENEKLERI.find((d) => d.kod === o.durum)?.etiket : undefined
+    const zeilen: [string, string][] = []
+    if (kat) zeilen.push([t('Kategori'), `${kat.label}${o.kategoriGrund ? ` (${o.kategoriGrund})` : ''}`])
+    else if (o.kategoriGrund) zeilen.push([t('Güven'), o.kategoriGrund])
+    if (o.baslik) zeilen.push([t('Başlık'), o.baslik])
+    if (o.aciklama) zeilen.push([t('Açıklama'), o.aciklama.length > 160 ? o.aciklama.slice(0, 160) + '…' : o.aciklama])
+    if (o.marka) zeilen.push([t('Marka'), o.marka])
+    if (o.model) zeilen.push([t('Model'), o.model])
+    if (durumEt) zeilen.push([t('Durum'), t(durumEt)])
+    if (!zeilen.length) return null
+    return (
+      <span style={{ display: 'block', marginTop: 8 }} data-f="yzOneri">
+        {zeilen.map(([k, v]) => (
+          <span key={k} style={{ display: 'block', fontSize: 13, lineHeight: 1.5 }}><b>{k}:</b> {v}</span>
+        ))}
+      </span>
+    )
+  }
   const yzHinweisKutusu = () => yzHinweis && (schritt === 0 || schritt === 1) ? (
     <div className="iv-ki" style={{ background: '#F4F1FF', whiteSpace: 'normal', marginBottom: 12 }} role="status">
       <div style={{ alignItems: 'flex-start', marginTop: 0 }}>
         <i className="ti ti-sparkles" aria-hidden="true" style={{ color: 'var(--red)', fontSize: 18 }} />
         <span style={{ flex: 1 }}>
           {yzHinweis === 'bilgiler' && t('Yapay zekâ fotoğrafından kategori ve bilgileri önerdi. Lütfen kontrol et ve eksikleri tamamla; son söz senin.')}
-          {yzHinweis === 'kategori' && t('Yapay zekâ başlık ve açıklama önerdi, kategoriyi bulamadı. Lütfen kategoriyi sen seç.')}
+          {yzHinweis === 'kategori' && t('Yapay zekâ kategoriyi bulamadı. Bulduğu bilgiler aşağıda; kategoriyi seçince forma aktarılır.')}
           {yzHinweis === 'bos' && t('Bu fotoğraftan öneri çıkmadı. Kategoriyi ve bilgileri kendin seçebilirsin; fotoğrafın eklendi.')}
           {yzHinweis === 'yasakli' && t("Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.")}
           {yzHinweis === 'bilgiler' && yzYeniKat && <><br />{t('Bu ürün için yeni bir alt kategori oluşturuldu.')}</>}
+          {(yzHinweis === 'bilgiler' || yzHinweis === 'kategori') && yzOneriListesi()}
         </span>
         <button type="button" className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setYzHinweis('')}><i className="ti ti-x" /></button>
       </div>
@@ -739,12 +844,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const sBasla = () => (
     <div className="iv-box iv-basla">
       <h2>{t('Nasıl başlamak istersin?')}<small>{t('Yapay zekâ desteğiyle mi ilan vermek istersin, yoksa kendin mi seçersin?')}</small></h2>
-      <input ref={yzFileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={yzFotoSecildi} />
-      <input ref={yzKameraRef} type="file" accept="image/*" capture="environment" hidden onChange={yzFotoSecildi} />
+      {/* YZ-Test Y3/Y4: image/* (auch AVIF/HEIC in der Systemauswahl) und nur EIN Foto – so kehrt die
+          Systemauswahl beim ersten Tippen zurück; weitere Fotos kommen in Schritt „Fotoğraflar“ dazu. */}
+      <input ref={yzFileRef} type="file" accept="image/*" hidden onChange={(e) => void yzFotoSecildi(e)} />
+      <input ref={yzKameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void yzFotoSecildi(e)} />
       <div className="iv-basla-sec">
-        <button type="button" className="on" aria-expanded={yzKaynak} onClick={() => setYzKaynak((v) => !v)} disabled={yzLaeuft}>
+        <button type="button" className="on" aria-expanded={yzKaynak} onClick={() => setYzKaynak((v) => !v)} disabled={yzLaeuft || !!fotoHazirlaniyor}>
           <i className="ti ti-sparkles" aria-hidden="true" />
-          <b>{yzLaeuft ? t('Fotoğraf telefonunda okunuyor…') : t('Yapay zekâ desteğiyle')}</b>
+          <b>{yzLaeuft ? t('Fotoğraf telefonunda okunuyor…') : fotoHazirlaniyor ? t('Fotoğraf hazırlanıyor…') : t('Yapay zekâ desteğiyle')}</b>
           <small>{t('Önce fotoğrafı çek veya seç. Telefonun kategori, başlık, açıklama ve marka/model önerir; sen kontrol edip tamamlarsın.')}</small>
         </button>
         <button type="button" onClick={() => geheZu(0)} disabled={yzLaeuft}>
@@ -757,11 +864,15 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <div role="group" aria-label={t('Fotoğrafı nereden eklemek istersin?')}>
           <p className="iv-note" style={{ marginTop: 12 }}>{t('Fotoğrafı nereden eklemek istersin?')}</p>
           <div className="iv-yz-kaynak">
-            <button type="button" onClick={() => yzKameraRef.current?.click()}><i className="ti ti-camera" aria-hidden="true" />{t('Kamerayla çek')}</button>
-            <button type="button" onClick={() => yzFileRef.current?.click()}><i className="ti ti-photo" aria-hidden="true" />{t('Galeriden seç')}</button>
+            <button type="button" onClick={() => yzSecimAc(yzKameraRef)}><i className="ti ti-camera" aria-hidden="true" />{t('Kamerayla çek')}</button>
+            <button type="button" onClick={() => yzSecimAc(yzFileRef)}><i className="ti ti-photo" aria-hidden="true" />{t('Galeriden seç')}</button>
           </div>
         </div>
       )}
+      {fotoHazirlaniyor === 'donusum' && (
+        <p className="iv-note" role="status">{t('Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…')}</p>
+      )}
+      {yzFotoHata && <div className="iv-hint" role="alert" style={{ display: 'block', marginTop: 12 }}>{yzFotoHata}</div>}
       {kirp && (
         <FotoKirp datei={kirp.datei}
           onAbbruch={() => setKirp(null)}
@@ -785,7 +896,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm a" onClick={() => { fotoOneriUygula(alan, deger); setFotoYazilan((p) => [...p, alan]) }}>{t('Kullan')}</button>}
       </div>
     ) : null
-    const kat = o?.kategoriSlug && !kategoriPasst(o.kategoriSlug) ? kategoriTreffer(o.kategoriSlug) : null
+    const kat = o?.kategoriSlug ? kategoriTreffer(o.kategoriSlug) : null
+    const katPasst = !!(o?.kategoriSlug && kategoriPasst(o.kategoriSlug))
     return (
       <div className="iv-ki" data-f="fotoOneri" style={{ background: '#F4F1FF', marginTop: 12, whiteSpace: 'normal' }}>
         <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 0 }}>
@@ -813,7 +925,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 <span style={ROZET}>{t('Öneri')}</span>
                 <b>{t('Kategori')}</b>
                 <span className="w">{kat.label}{o.kategoriGrund ? <span className="iv-opt"> ({o.kategoriGrund})</span> : null}</span>
-                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm a" onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>
+                {katPasst ? <span className="iv-opt a">{t('seçili')}</span>
+                  : <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm a" onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>}
               </div>
             )}
             {o.barkod && <div className="iv-hint" style={{ display: 'block' }}>{t('Barkod:')} {o.barkod}</div>}
@@ -1181,7 +1294,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     <div className="iv-box">
       <h2>{t('Fotoğraflar')}<span style={{ color: 'var(--red)' }}>*</span>
         <small>{t('En az 1, en fazla {n} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.', { n: FOTO_MAX })}</small></h2>
-      <input ref={fileRef} type="file" multiple accept="image/jpeg,image/jpg,image/png,image/webp" hidden onChange={handleFiles} />
+      <input ref={fileRef} type="file" multiple accept="image/*" hidden onChange={handleFiles} />
       <div className="iv-ph" data-f="foto">
         {bilder.map((b, i) => (
           <div key={b.art === 'bestand' ? b.url : b.vorschau}>
@@ -1198,7 +1311,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         )}
       </div>
       {bad.has('foto') && <div className="iv-err">{t('En az bir fotoğraf ekle.')}</div>}
-      {errors.foto && <div className="iv-err">{errors.foto}</div>}
+      {fotoHazirlaniyor === 'donusum' && <p className="iv-note" role="status">{t('Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…')}</p>}
+      {errors.foto && <div className="iv-err" role="alert">{errors.foto}</div>}
       {asistanVar && bilder.length > 0 && fotoOneriKutusu()}
       {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">{t('Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {mb}MB). Videoyu kısaltın veya fotoğraf çıkarın.', { mb: (medienBytes() / 1048576).toFixed(1) })}</div>}
 
@@ -1355,6 +1469,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       <div className="row">
         {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
+        {/* Süper İlan direkt nach dem Veröffentlichen anbieten (nur bei aktivem İlan, nicht beim Bearbeiten) */}
+        {fertig?.aktif && !bearbeiten && <button type="button" className="kb-btn kb-btn-ghost" onClick={() => { const id = fertig.uuid; schliessen(); superKasseAc({ mod: 'bireysel', ilanId: id }) }}>★ {t('Süper yap')}</button>}
         <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>{t('+ Yeni ilan ver')}</button>
         <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>{t('Kapat')}</button>
       </div>

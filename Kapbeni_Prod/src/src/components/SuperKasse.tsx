@@ -1,0 +1,361 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Kasse „Süper İlan“ (Sitzung 21, 07.12.2026) – Handy zuerst, Schrittleiste.
+//  Bireysel: İlan · Süre · Ödeme → POST /api/super/siparis → iyzico (wie der Paketkauf in
+//  PackagesModal: gleiche Rechnungsfelder, gleiche Haken, Weiterleitung auf odeme_url,
+//  Ergebnis über #/odeme/sonuc → OdemeSonucModal).
+//  Kurumsal: Paket · Ödeme → POST /api/super/kurumsal-siparis.
+//  Kontingent (Kurumsal mit Abo): „Süper hakkı kullan“ – ein Tipp + Bestätigung, ohne Kasse.
+//  Start aus einer İlan heraus überspringt den Schritt İlan. Beträge setzt immer der Server.
+// ════════════════════════════════════════════════════════════════════════════
+import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { odemeApi } from '../api'
+import { IST_APP } from '../lib/app'
+import { useGeriKapat } from '../lib/geriTusu'
+import { t } from '../lib/dil'
+import {
+  superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
+  SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan,
+} from '../lib/super'
+
+const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
+type Adim = 'ilan' | 'hak' | 'sure' | 'paket' | 'odeme' | 'tamam'
+
+/** Gleiche İlan? ilan_id (Zahl oder UUID) bzw. uuid */
+const gleich = (i: SuperIlan, id: string | number | undefined) =>
+  id != null && (String(i.ilan_id) === String(id) || (!!i.uuid && i.uuid === String(id)))
+/** Kennung für Links/Anfragen: UUID bevorzugt */
+const kennung = (i: SuperIlan) => i.uuid || i.ilan_id
+
+export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAcDetay; onClose: () => void; onGiris: () => void }) {
+  const { isLoggedIn, user } = useAuth()
+  const kurumsalMod = detay.mod === 'kurumsal'
+  const zu = useGeriKapat(true, onClose, { escape: true })
+
+  const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
+  const [fiyatHata, setFiyatHata] = useState(false)
+  const [benim, setBenim] = useState<SuperBenim | null>(null)
+  const [adim, setAdim] = useState<Adim>(kurumsalMod ? 'paket' : 'ilan')
+  const [ilan, setIlan] = useState<SuperIlan | null>(null)
+  const [kod, setKod] = useState<string | undefined>(detay.kod)
+  const [odemeAktif, setOdemeAktif] = useState<boolean | null>(null)
+  const [hesapTipi, setHesapTipi] = useState<'bireysel' | 'kurumsal' | null>((user as any)?.hesap_tipi || null)
+  const [fatura, setFatura] = useState<any>({})
+  const [onayMs, setOnayMs] = useState(false)
+  const [onayOb, setOnayOb] = useState(false)
+  const [hata, setHata] = useState<string | null>(null)
+  const [hataAlan, setHataAlan] = useState<string[]>([])
+  const [laeuft, setLaeuft] = useState(false)
+  const [sonucBitis, setSonucBitis] = useState<string | null>(null)
+  // Server-Vorschau (GET /super/onizleme): Faktor der gewählten İlan und der endgültige Betrag
+  const [ozet, setOzet] = useState<any>(null)
+  const [ozetHata, setOzetHata] = useState<string | null>(null)
+
+  useEffect(() => {
+    superFiyatlar().then(setFiyat).catch(() => setFiyatHata(true))
+  }, [])
+
+  useEffect(() => {
+    if (!isLoggedIn) return
+    superBenim().then((b) => {
+      setBenim(b)
+      // Start aus einer İlan heraus: Schritt İlan überspringen
+      if (!kurumsalMod && detay.ilanId != null) {
+        const i = b.ilanlar.find((x) => gleich(x, detay.ilanId))
+        if (i) { setIlan(i); setAdim(b.kontingent && b.kontingent.birim_kalan > 0 ? 'hak' : 'sure') }
+      }
+    }).catch(() => setBenim({ ilanlar: [], kontingent: null }))
+    if (!IST_APP) {
+      odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
+      odemeApi.faturaBilgisi().then((f: any) => { setFatura(f || {}); if (f?.hesap_tipi) setHesapTipi(f.hesap_tipi) }).catch(() => {})
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn])
+
+  // Vorbelegung der Stufe: Wahl von der Preisseite, sonst die mittlere (empfohlene)
+  useEffect(() => {
+    if (!fiyat || kod) return
+    const liste = kurumsalMod ? fiyat.kurumsal : fiyat.bireysel
+    if (liste.length) setKod(liste[Math.min(1, liste.length - 1)].kod)
+  }, [fiyat, kod, kurumsalMod])
+
+  const aktiveIlanlar = (benim?.ilanlar || []).filter((i) => i.yayinda !== false && (!i.ilan_durum || i.ilan_durum === 'aktif'))
+  const kontingent = benim?.kontingent && benim.kontingent.birim_kalan > 0 ? benim.kontingent : null
+  // Faktor der gewählten İlan; ohne Zuordnung bei Start „Vasıta & Emlak“ von der Preisseite der höhere Wert
+  const faktor = useMemo(() => {
+    if (!fiyat) return 1
+    if (ilan && ozet && Number(ozet.faktor) > 0) return Number(ozet.faktor)
+    const f = ilanFaktor(ilan, fiyat.kategori_faktor)
+    if (f !== 1) return f
+    return !ilan && detay.vasitaEmlak ? faktorVasitaEmlak(fiyat.kategori_faktor) : 1
+  }, [fiyat, ilan, ozet, detay.vasitaEmlak])
+  const stufe = fiyat?.bireysel.find((s) => s.kod === kod) || null
+  const paket = fiyat?.kurumsal.find((s) => s.kod === kod) || null
+  const betragLokal = kurumsalMod ? (paket?.fiyat || 0) : Math.round((stufe?.fiyat || 0) * faktor * 100) / 100
+  // Maßgeblich ist der Serverbetrag; die lokale Rechnung nur, solange die Vorschau fehlt
+  const betrag = ozet && Number(ozet.toplam) > 0 && (kurumsalMod || ozet.gun === stufe?.gun) ? Number(ozet.toplam) : betragLokal
+
+  // Vorschau laden, sobald İlan + Stufe bzw. Kurumsal-Paket feststehen (liefert auch den Vasıta/Emlak-Faktor)
+  useEffect(() => {
+    if (!isLoggedIn || !kod || (!kurumsalMod && !ilan) || (kurumsalMod && hesapTipi !== 'kurumsal')) return
+    let ok = true
+    setOzetHata(null)
+    superApi.onizleme(kod, kurumsalMod ? undefined : kennung(ilan as SuperIlan))
+      .then((o) => { if (ok) setOzet(o) })
+      .catch((e) => { if (ok) { setOzet(null); setOzetHata(e?.message || null) } })
+    return () => { ok = false }
+  }, [isLoggedIn, kod, ilan, kurumsalMod, hesapTipi])
+  // Bitiş: läuft Süper schon, wird verlängert
+  const bitis = useMemo(() => {
+    if (!stufe) return null
+    const basis = ilan?.boost_bitis && kalanGun(ilan.boost_bitis) > 0 ? new Date(ilan.boost_bitis) : new Date()
+    return new Date(basis.getTime() + stufe.gun * 86400000)
+  }, [stufe, ilan])
+
+  const adimlar: [Adim, string][] = kurumsalMod ? [['paket', 'Paket'], ['odeme', 'Ödeme']] : [['ilan', 'İlan'], ['sure', 'Süre'], ['odeme', 'Ödeme']]
+  const adimIdx = adimlar.findIndex(([a]) => a === (adim === 'hak' ? 'sure' : adim))
+
+  const odemeyeGec = async () => {
+    setHata(null); setHataAlan([])
+    if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
+    if (!kod) return
+    setLaeuft(true)
+    try {
+      const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
+      const r: any = kurumsalMod
+        ? await superApi.kurumsalSiparis({ kod, fatura, onaylar })
+        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod, fatura, onaylar })
+      if (r?.odeme_url) { window.location.href = r.odeme_url; return }
+      setHata(t('Ödeme sayfası açılamadı.'))
+    } catch (e: any) {
+      setHata(e?.message || t('Ödeme başlatılamadı.'))
+      if (Array.isArray(e?.daten?.alanlar)) setHataAlan(e.daten.alanlar)
+    } finally { setLaeuft(false) }
+  }
+
+  const hakKullan = async () => {
+    if (!ilan) return
+    setHata(null); setLaeuft(true)
+    try {
+      const r: any = await superApi.kontingentKullan(kennung(ilan))
+      setSonucBitis(r?.boost_bitis || new Date(Date.now() + 7 * 86400000).toISOString())
+      setAdim('tamam')
+      try { window.dispatchEvent(new Event(SUPER_DEGISTI)) } catch { /* alt */ }
+    } catch (e: any) { setHata(e?.message || t('İşlem yapılamadı.')) } finally { setLaeuft(false) }
+  }
+
+  const git = (link: string) => { onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: link })), 0) }
+
+  const feld = (k: string, label: string, opt = false) => (
+    <div className={`kb-f${hataAlan.includes(k) ? ' bad' : ''}`}>
+      <label htmlFor={`sk-${k}`}>{label}{opt ? <span className="opt">{t('isteğe bağlı')}</span> : <span className="req">*</span>}</label>
+      <input id={`sk-${k}`} className="kb-inp" style={hataAlan.includes(k) ? { borderColor: 'var(--red)' } : undefined}
+        value={fatura[k] || ''} onChange={(e) => setFatura({ ...fatura, [k]: e.target.value })} />
+    </div>
+  )
+
+  const radio = (an: boolean, onClick: () => void, inhalt: React.ReactNode, key: string) => (
+    <button key={key} type="button" role="radio" aria-checked={an} className="kb-spr-radio" onClick={onClick}>
+      {inhalt}<span className="dot" aria-hidden="true" />
+    </button>
+  )
+
+  // ── Schritte ──
+  const schrittIlan = () => (
+    <>
+      <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('Süper yapmak istediğin ilanı seç.')}</p>
+      {!benim ? <p className="text-sm text-[var(--mute)]">{t('Yükleniyor…')}</p> : aktiveIlanlar.length === 0 ? (
+        <div className="kb-bos" style={{ boxShadow: 'none', background: 'var(--bg)' }}>{t('Süper yapılabilecek yayında ilanın yok.')}</div>
+      ) : (
+        <div className="kb-spr-secim" role="radiogroup" aria-label={t('İlan seç')}>
+          {aktiveIlanlar.map((i) => {
+            const kalan = kalanGun(i.boost_bitis)
+            return radio(!!ilan && gleich(i, ilan.ilan_id), () => setIlan(i), (
+              <>
+                {i.resim ? <img src={i.resim} alt="" /> : <span className="ph"><i className="ti ti-photo" /></span>}
+                <span className="tx"><b>{i.baslik}</b>
+                  <small>{i.fiyat ? para(i.fiyat) : ''}{kalan > 0 ? <> · <span className="kb-spr-etiket">★ {t('Süper · {n} gün kaldı', { n: kalan })}</span></> : null}</small>
+                </span>
+              </>
+            ), String(i.ilan_id))
+          })}
+        </div>
+      )}
+      {ilan && kalanGun(ilan.boost_bitis) > 0 && <p className="kb-f-hint">{t('Bu ilan zaten Süper; yeni süre kalan süreye eklenir.')}</p>}
+      <div className="mt-5 pt-4 border-t border-[var(--line)]">
+        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!ilan}
+          onClick={() => setAdim(kontingent ? 'hak' : 'sure')}>{t('Devam et')}</button>
+      </div>
+    </>
+  )
+
+  const schrittHak = () => (
+    <>
+      <div className="kb-spr-hak">
+        <b>{t('Süper hakkı kullan ({n} kaldı)', { n: kontingent?.birim_kalan ?? 0 })}</b><br />
+        {t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi.')}
+        {kontingent?.bitis ? <><br />{t('Kullanılmayan haklar {tarih} tarihinde sona erer.', { tarih: tarihKisa(kontingent.bitis) })}</> : null}
+      </div>
+      {ilan && <p className="text-sm text-[var(--ink)] m-0"><b>{ilan.baslik}</b></p>}
+      <div className="mt-5 pt-4 border-t border-[var(--line)] grid gap-2">
+        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={laeuft} onClick={hakKullan}>
+          ★ {laeuft ? t('İşleniyor…') : t('Süper hakkı kullan')}
+        </button>
+        <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => setAdim('sure')}>{t('Hak kullanmadan satın al')}</button>
+        {hata && <p className="kb-f-err text-center" role="alert">{hata}</p>}
+      </div>
+    </>
+  )
+
+  const schrittSure = () => (
+    <>
+      {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]">{ilan.baslik}</b></p>}
+      <div className="kb-spr-secim" role="radiogroup" aria-label={t('Süre')}>
+        {(fiyat?.bireysel || []).map((s) => {
+          const f = Math.round(s.fiyat * faktor * 100) / 100
+          return radio(kod === s.kod, () => setKod(s.kod), (
+            <>
+              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })}</small></span>
+              <span className="fy">{para(f)}</span>
+            </>
+          ), s.kod)
+        })}
+      </div>
+      {faktor !== 1 && <p className="kb-f-hint">{t('Vasıta ve emlak ilanlarında Süper fiyatı farklıdır.')}</p>}
+      <div className="mt-5 pt-4 border-t border-[var(--line)]">
+        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!stufe || !ilan} onClick={() => setAdim('odeme')}>{t('Devam et')}</button>
+      </div>
+    </>
+  )
+
+  const schrittPaket = () => (
+    <>
+      <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi. Kullanılmayan haklar ay sonunda sona erer.')}</p>
+      <div className="kb-spr-secim" role="radiogroup" aria-label={t('Paket')}>
+        {(fiyat?.kurumsal || []).map((p, k) => radio(kod === p.kod, () => setKod(p.kod), (
+          <>
+            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('Ayda {n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })}</small></span>
+            <span className="fy">{para(p.fiyat)}</span>
+          </>
+        ), p.kod))}
+      </div>
+      <div className="mt-5 pt-4 border-t border-[var(--line)]">
+        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!paket || hesapTipi !== 'kurumsal'} onClick={() => setAdim('odeme')}>{t('Devam et')}</button>
+        {hesapTipi !== 'kurumsal' && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
+      </div>
+    </>
+  )
+
+  const schrittOdeme = () => {
+    const kur = hesapTipi === 'kurumsal'
+    return (
+      <>
+        <div className="kb-spr-ozet">
+          <table><tbody>
+            {kurumsalMod ? (<>
+              <tr><td>{t('Paket')}</td><td><b>{t(KURUMSAL_AD[(fiyat?.kurumsal || []).findIndex((p) => p.kod === kod)] || 'Kurumsal')}</b></td></tr>
+              <tr><td>{t('İçerik')}</td><td>{t('Ayda {n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
+              <tr><td>{t('Süre')}</td><td>{t('{n} gün', { n: paket?.gun ?? 30 })}</td></tr>
+            </>) : (<>
+              <tr><td>{t('İlan')}</td><td><b>{ilan?.baslik}</b></td></tr>
+              <tr><td>{t('Süre')}</td><td>{t('Süper {n} gün', { n: stufe?.gun ?? 0 })}</td></tr>
+              <tr><td>{t('Başlangıç')}</td><td>{ilan?.boost_bitis && kalanGun(ilan.boost_bitis) > 0 ? t('mevcut süre bitince') : t('hemen')}</td></tr>
+              {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
+            </>)}
+            <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Tutar')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
+          </tbody></table>
+        </div>
+
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">{t('Fatura bilgileri')} · {kur ? t('Kurumsal') : t('Bireysel')}</p>
+        {kur ? (<>
+          {feld('unvan', t('Unvan'))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">{feld('vkn', t('Vergi no (VKN)'))}{feld('vergi_dairesi', t('Vergi dairesi'))}</div>
+        </>) : feld('ad_soyad', t('Ad soyad'))}
+        {feld('adres', t('Adres'))}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', t('İl'))}{feld('ilce', t('İlçe'), true)}{feld('posta_kodu', t('Posta kodu'), true)}</div>
+
+        <label className="kb-chk">
+          <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />
+          <span><a href="#/mesafeli-satis" target="_blank" rel="noopener">{t('Mesafeli Satış Sözleşmesi')}</a>{t('’ni okudum ve kabul ediyorum.')}<span className="req">*</span></span>
+        </label>
+        <label className="kb-chk">
+          <input type="checkbox" checked={onayOb} onChange={(e) => setOnayOb(e.target.checked)} />
+          <span><a href="#/on-bilgilendirme" target="_blank" rel="noopener">{t('Ön Bilgilendirme Formu')}</a>{t('’nu okudum.')}<span className="req">*</span></span>
+        </label>
+
+        <div className="mt-5 pt-4 border-t border-[var(--line)]">
+          {IST_APP ? (
+            <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> {t('Süper İlan satın alma web sitesinden yapılır: kapbeni.com')}</p>
+          ) : (<>
+            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || odemeAktif === false}
+              className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
+              {laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
+            </button>
+            {odemeAktif === false && <p className="kb-f-err text-center" role="alert">{t('Ödeme şu an kullanılamıyor: ödeme sağlayıcısı henüz yapılandırılmadı.')}</p>}
+            <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme iyzico altyapısıyla alınır.')}</p>
+          </>)}
+          {ozetHata && !hata && <p className="kb-f-err text-center" role="alert">{ozetHata}</p>}
+          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length ? `: ${hataAlan.map((a) => (ALAN_AD[a] ? t(ALAN_AD[a]) : a)).join(', ')}` : ''}</p>}
+        </div>
+      </>
+    )
+  }
+
+  const schrittTamam = () => (
+    <div className="text-center">
+      <i className="ti ti-circle-check" style={{ fontSize: 48, color: 'var(--green)' }} />
+      <h3 className="mt-2">{t('İlanın Süper oldu.')}</h3>
+      {sonucBitis && <p className="text-sm text-[var(--ink2)]">{t('Bitiş: {tarih}', { tarih: tarihKisa(sonucBitis) })}</p>}
+      <div className="flex gap-2 mt-4">
+        {ilan && <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => git(`#/ilan/${encodeURIComponent(String(kennung(ilan)))}`)}>{t('İlanı gör')}</button>}
+        <button type="button" className="kb-btn kb-btn-red flex-1" onClick={() => git('#/panel/ilanlarim')}>{t('İlanlarım')}</button>
+      </div>
+    </div>
+  )
+
+  const zurueckZu: Partial<Record<Adim, Adim>> = kurumsalMod ? { odeme: 'paket' } : { sure: kontingent ? 'hak' : 'ilan', hak: 'ilan', odeme: 'sure' }
+  const zurueckZiel = zurueckZu[adim]
+
+  return createPortal(
+    <div className="kb-ov" onClick={zu}>
+      <div className="kb-sheet kb-spr-kasse" style={{ maxWidth: 560 }} role="dialog" aria-modal="true" aria-label={t('Süper İlan')} onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={zu}><i className="ti ti-x" /></button>
+        <h3 className="pr-11">{kurumsalMod ? t('Kurumsal Süper paketi') : t('Süper İlan')}</h3>
+        {adim !== 'tamam' && isLoggedIn && (
+          <div className="kb-spr-adim" aria-label={t('Adımlar')}>
+            {adimlar.map(([a, ad], k) => <span key={a} className={k === adimIdx ? 'on' : k < adimIdx ? 'ok' : ''}>{k < adimIdx ? <i className="ti ti-check" /> : `${k + 1}.`} {t(ad)}</span>)}
+          </div>
+        )}
+        {zurueckZiel && adim !== 'tamam' && isLoggedIn && (
+          <button type="button" className="kb-lnk" style={{ fontSize: 13, marginBottom: 8 }} onClick={() => { setAdim(zurueckZiel); setHata(null) }}>
+            <i className="ti ti-arrow-left" /> {t('Geri')}
+          </button>
+        )}
+
+        {!isLoggedIn ? (
+          <div className="kb-bos mt-2" style={{ boxShadow: 'none', background: 'var(--bg)' }}>
+            <span className="kb-bos-ic"><i className="ti ti-login-2" /></span>
+            <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">{t('Giriş yapın')}</p>
+            <p className="m-0">{t('Süper İlan için önce giriş yapmalısın.')}</p>
+            <button type="button" className="kb-btn kb-btn-red mt-3" onClick={() => { onClose(); setTimeout(onGiris, 0) }}>{t('Giriş yap')}</button>
+          </div>
+        ) : fiyatHata ? (
+          <div className="kb-bos mt-2" style={{ boxShadow: 'none', background: 'var(--bg)' }}>{t('Fiyatlar şu an yüklenemedi. Lütfen biraz sonra tekrar deneyin.')}</div>
+        ) : !fiyat ? (
+          <p className="text-sm text-[var(--mute)]">{t('Yükleniyor…')}</p>
+        ) : adim === 'ilan' ? schrittIlan()
+          : adim === 'hak' ? schrittHak()
+          : adim === 'sure' ? schrittSure()
+          : adim === 'paket' ? schrittPaket()
+          : adim === 'odeme' ? schrittOdeme()
+          : schrittTamam()}
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+/** Anzeigenamen der Kurumsal-Stufen nach Reihenfolge (Gestaltung §6); Inhalt/Preis kommen aus der API */
+export const KURUMSAL_AD = ['Başlangıç', 'Pro', 'Mağaza+']

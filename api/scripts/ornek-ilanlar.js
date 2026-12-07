@@ -7,7 +7,8 @@
 //  - Eigentümer ist NUR das Testkonto users.id=15 (test_verisi=true). Für users.id=1 wird nie ein Token erzeugt.
 //  - Angelegt wird über den normalen Weg POST /api/ilanlar (Multipart, Fotos → lib/bild.js, Medya-Protokoll,
 //    Merkmalsprüfung), danach ilanlar.test_verisi=true (Etikett „Örnek“) und boost_type='super'
-//    (dieselbe Spalte, die GET /api/ilanlar/boosted liest). boost_kalan_gun bleibt NULL → der Boost-Cron
+//    (dieselbe Spalte, die GET /api/ilanlar/boosted liest). Seit Sitzung 21 mit boost_bitis = jetzt + 30 Tage
+//    (Süper gilt nur mit Enddatum); vorher blieb boost_kalan_gun NULL → der Boost-Cron
 //    (lib/cron.js) zählt nicht herunter. Das normale Ablaufdatum gilt weiter (erneut ausführen = erneuern).
 //  - Testkonto ohne T.C. bekommt für die Dauer des Laufs einen Platzhalter (kein Klartext, kein echter HMAC),
 //    danach wird der vorige Zustand wiederhergestellt.
@@ -140,7 +141,7 @@ async function anlegen(fotoOrdner) {
     }
   } finally { await zurueck(); }
   const ids = neu.map((i) => i.id);
-  await pool.query(`UPDATE ilanlar SET test_verisi=true, boost_type='super', boost_kalan_gun=NULL
+  await pool.query(`UPDATE ilanlar SET test_verisi=true, boost_type='super', boost_bitis=now() + interval '30 days', boost_kalan_gun=30
     WHERE id = ANY($1::int[]) AND user_id=$2`, [ids, TESTKONTO]);
   const meiliSync = require('../src/lib/meiliSync');
   for (const i of neu) await meiliSync.syncListing(String(i.uuid));

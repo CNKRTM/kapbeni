@@ -4,6 +4,7 @@ const { authMiddleware } = require('../middleware/auth');
 const ai = require('../services/ai.service');
 const bildirim = require('../lib/bildirim');
 const dl = require('../lib/dolandiricilik');
+const moderasyon = require('../lib/moderasyon');
 
 // Paket B (P5/P4): „abgeschlossener Deal“ zwischen Verkäufer und Käufer der Konversation k zu İlan i:
 // angenommener Teklif, Satıldı mit diesem Käufer oder bestätigter Satış kaydı.
@@ -106,6 +107,9 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
     if (await dl.engelliMi({ query }, req.user.id, karsi)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });
     const lim = await dl.limit({ query }, req.user.id, 'mesaj');
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
+    // Moderasyon (07.12.2026): Küfür/Hakaret → Nachricht wird nicht zugestellt (422, kod 'kufur'),
+    // der Text bleibt beim Absender im Eingabefeld; Verstoß wird gezählt (lib/moderasyon.js).
+    if (await moderasyon.mesajEngelle(req, res, { query, metin, kaynak: 'mesaj', konusmaId: k[0].id, ilanId: k[0].ilan_id, karsiId: karsi })) return;
     // G3: feste Muster zuerst (IBAN, Link, Telefon, Kapora, Kargo-Kodu …); nur ohne Treffer fragt die KI
     const desen = dl.tara(metin);
     // Paket D1 (P26): Die KI-Prüfung dauert ~1 s (gemessen). Deshalb erst speichern (Musterergebnis), sofort

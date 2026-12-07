@@ -273,5 +273,16 @@ const s: Record<string, string> = {
   "Kabul ediyorum, gönder": "Погоджуюсь, надіслати",
   "Yapay zekâ inceliyor…": "ШІ перевіряє…",
   "bugün {n} hak": "залишилось сьогодні: {n}",
+  // YZ-Test 07.12.2026 (Y2–Y5)
+  "Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.": "Вибране фото надійшло порожнім{n}. Будь ласка, виберіть фото ще раз.",
+  "Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.": "Цей файл не є підтримуваним фото{n}. Можна вибрати JPEG, PNG, WebP, AVIF або HEIC.",
+  "Bu fotoğraf biçimi dönüştürülemedi{n}. Fotoğrafı JPEG olarak kaydedip tekrar dene.": "Не вдалося перетворити формат цього фото{n}. Збережіть фото у JPEG і спробуйте знову.",
+  "{n} dosya atlandı.": "Пропущено файлів: {n}.",
+  "Seçtiğin fotoğraf uygulamaya ulaşmadı. Lütfen tekrar seç; olmazsa kamerayla çek veya başka bir klasörden seç.": "Вибране фото не дійшло до застосунку. Виберіть його ще раз; якщо не вийде, сфотографуйте камерою або виберіть з іншої папки.",
+  "Fotoğraf eklenemedi. Lütfen tekrar dene veya başka bir fotoğraf seç.": "Не вдалося додати фото. Спробуйте ще раз або виберіть інше фото.",
+  "Yapay zekâ kategoriyi bulamadı. Bulduğu bilgiler aşağıda; kategoriyi seçince forma aktarılır.": "ШІ не знайшов категорію. Те, що він розпізнав, показано нижче; після вибору категорії це потрапить у форму.",
+  "Güven": "Впевненість",
+  "seçili": "вибрано",
+  "Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…": "Телефон не може відкрити цей формат фото; його перетворюють на JPEG на сервері Kap Beni (не зберігається)…",
 }
 export default s

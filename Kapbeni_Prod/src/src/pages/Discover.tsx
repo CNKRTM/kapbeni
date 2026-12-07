@@ -170,7 +170,8 @@ export default function Discover({
     let ok = true
     setSuperIlanlar([])
     ve.get<any[]>(`/ilanlar/boosted${selectedCategory ? `?kategori=${encodeURIComponent(selectedCategory)}` : ''}`)
-      .then((d) => { if (ok) setSuperIlanlar(Array.isArray(d) ? d.slice(0, 10).map(ilanZuListing) : []) })
+      // Sitzung 21: /boosted liefert nur echte, laufende Süper-İlanlar → Etikett
+      .then((d) => { if (ok) setSuperIlanlar(Array.isArray(d) ? d.slice(0, 10).map((x: any) => ({ ...ilanZuListing(x), super: true })) : []) })
       .catch(() => {})
     return () => { ok = false }
   }, [selectedCategory])

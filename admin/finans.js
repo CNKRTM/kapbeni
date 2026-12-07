@@ -19,7 +19,7 @@ module.exports = function finansRouten(app, { db, adminAuth, Y, hataYanit }) {
       const add = (sql, v) => { p.push(v); w.push(sql.replace('?', '$' + p.length)); };
       if (DURUMLAR.includes(req.query.durum)) add('s.durum = ?', req.query.durum);
       if (['bireysel', 'kurumsal'].includes(req.query.tur)) add('s.tur = ?', req.query.tur);
-      if (['paket', 'kredi'].includes(req.query.kalem)) add('s.kalem_tipi = ?', req.query.kalem);
+      if (['paket', 'kredi', 'super', 'super_kurumsal'].includes(req.query.kalem)) add('s.kalem_tipi = ?', req.query.kalem);
       if (req.query.test === '0') w.push('NOT s.test_verisi');
       if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.bas || '')) add('s.created_at >= ?::date', req.query.bas);
       if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.bit || '')) add("s.created_at < (?::date + interval '1 day')", req.query.bit);

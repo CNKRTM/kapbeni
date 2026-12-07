@@ -79,8 +79,9 @@ async function checkoutFormBaslat(cfg, s, kunde) {
     },
     billingAddress: { contactName: String(kisi).slice(0, 100), city: il, country: 'Turkey', address: adres,
       ...(s.fatura_posta_kodu ? { zipCode: s.fatura_posta_kodu } : {}) },
-    basketItems: [{ id: s.kalem_tipi === 'kredi' ? `KREDI-${s.kredi_paket_id}` : `PAKET-${s.paket_id}`,
-      name: String(s.urun_adi).slice(0, 100), category1: s.kalem_tipi === 'kredi' ? 'Kredi' : 'Paket', itemType: 'VIRTUAL', price: fiyat }],
+    basketItems: [{ id: s.kalem_tipi === 'kredi' ? `KREDI-${s.kredi_paket_id}` : String(s.kalem_tipi).startsWith('super') ? `SUPER-${s.super_fiyat_id}` : `PAKET-${s.paket_id}`,
+      name: String(s.urun_adi).slice(0, 100), category1: s.kalem_tipi === 'kredi' ? 'Kredi' : String(s.kalem_tipi).startsWith('super') ? 'Süper İlan' : 'Paket',
+      itemType: 'VIRTUAL', price: fiyat }],
   };
   const d = await istek(cfg, '/payment/iyzipos/checkoutform/initialize/auth/ecom', govde);
   if (d.status !== 'success' || !d.token) return { ok: false, kod: d.errorCode || null, hata: d.errorMessage || 'iyzico yanıtı başarısız' };

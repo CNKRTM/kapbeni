@@ -81,7 +81,11 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
 
       <div className="kb-hs-h" style={{ marginTop: 22 }}>
         <div><h1 style={{ fontSize: 20 }}>{t('Yayındaki ilanlarım')}</h1></div>
-        <button className="kb-lnk" onClick={() => onPanel('ilanlarim')}>{t('Tümünü yönet')} →</button>
+        <span style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {/* Sitzung 21 (Gestaltung §4): im Profil kein eigener Süper-Knopf, nur der Link zur Preisseite */}
+          <button className="kb-lnk" onClick={() => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: '#/paketler' }))}><i className="ti ti-star" /> {t('Paketler')}</button>
+          <button className="kb-lnk" onClick={() => onPanel('ilanlarim')}>{t('Tümünü yönet')} →</button>
+        </span>
       </div>
       {loading ? <div className="kb-bos">{t('Yükleniyor…')}</div> : ilanlar.length === 0 ? (
         <div className="kb-bos" style={{ padding: 30 }}>

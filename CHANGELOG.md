@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.0 — 2026-12-07
+
+Süper İlan, YZ-Fixes, Moderasyon
+
+- docs: Testzahl v1.82.2 korrigiert
+- docs: Chronik v1.82.2 (Kimlik ohne T.C.-Vergleich), App 0.5.4 (Tekrar dene)
+
 ## 1.82.2 — 2026-12-07
 
 fix(kimlik): App-Prüfung ohne T.C.-Vergleich mit Konto; Pflicht Ad soyad + Dublette, Prüfnamen in 7 Sprachen

@@ -108,13 +108,15 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
     let ok = true
     ve.get<any[]>('/ilanlar/boosted')
       .then(async (d) => {
-        const echte = (Array.isArray(d) ? d : []).map((x) => ({ ...ilanZuListing(x), _super: true } as Listing & { _super?: boolean }))
+        // Sitzung 21: /boosted liefert nur echte, laufende Süper-İlanlar (boost_type='super' + boost_bitis > jetzt)
+        const echte = (Array.isArray(d) ? d : []).map((x) => ({ ...ilanZuListing(x), super: true }))
         let liste = echte
         if (echte.length < SUPER_PLAETZE) {
           try {
             const neu = await aramaYap('', { siralama: 'en-yeni' }, 1, SUPER_PLAETZE + echte.length)
             const ids = new Set(echte.map((l) => l.id))
-            liste = [...echte, ...neu.ilanlar.filter((l) => !ids.has(l.id))].slice(0, SUPER_PLAETZE)
+            // Auffüllen mit den neuesten İlanlar – OHNE Etikett (nur echte tragen „Süper“)
+            liste = [...echte, ...neu.ilanlar.filter((l) => !ids.has(l.id)).map((l) => ({ ...l, super: false }))].slice(0, SUPER_PLAETZE)
           } catch { /* nur die echten */ }
         }
         if (ok) setBoosted(liste)
@@ -255,6 +257,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           <div><span className="kb-eyebrow">★ {t('Öne çıkan')}</span><h2>{t('Süper İlanlar')}</h2></div>
           {supers.length > 0 && <button type="button" className="kb-link" onClick={onKesfet}>{t('Tümünü Gör →')}</button>}
         </div>
+        {/* Gestaltung 21 §3: Hinweis über der Reihe; Platz für einen evtl. „Reklam“-Vermerk (klärt der Anwalt) */}
+        {supers.some((l) => l.super) && <p className="kb-f-hint" style={{ margin: '-10px 0 10px' }}>{t('Öne çıkan ilanlar · dönüşümlü gösterilir')}</p>}
         {boosted === null ? null : supers.length ? (
           <KbSlider min={[150, 230]} label={t('Süper ilanlar')}>
             {supers.map((l) => (
@@ -262,7 +266,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
                 key={l.id}
                 listing={mitFav(l)}
                 isGridView
-                super={!!(l as any)._super}
+                super={!!l.super}
                 onSelect={() => onSelectProduct(l)}
                 onToggleFavorite={onToggleFavorite}
               />
@@ -271,7 +275,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         ) : (
           <div className="kb-bos" style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span className="kb-ki lg" style={{ background: 'var(--redsoft)', color: 'var(--red2)', boxShadow: 'none' }}><i className="ti ti-star" /></span>
-            <span style={{ flex: '1 1 220px' }}>{t('Şu anda öne çıkarılmış ilan yok. İlanını ana sayfa vitrininde göstermek için paketlere göz at.')}</span>
+            <span style={{ flex: '1 1 220px' }}>{t('Şu anda Süper ilan yok. İlanını ana sayfada öne çıkan alanda göstermek için Süper İlan’a göz at.')}</span>
             <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onPaketler}>{t('Paketler')}</button>
           </div>
         )}

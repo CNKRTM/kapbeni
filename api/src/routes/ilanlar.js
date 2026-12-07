@@ -11,6 +11,7 @@ const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
 // Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
 const { oeffentlichSql } = require('../lib/oeffentlich');
+const { superSql } = require('../lib/superIlan');   // Sitzung 21: Süper = boost_type='super' AND boost_bitis > now()
 // Zustand (4 Stufen) und Kategorie-Merkmale/Marke — Auftragssammlung M
 const ozellik = require('../lib/ozellik');
 const videoLib = require('../lib/video');
@@ -35,7 +36,10 @@ const VIDEO_TYPEN = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime
 // und sharp bricht ab — das installierte libvips hat keinen HEVC-Decoder.
 // Weil der INSERT vor der Bildschleife laeuft, stuende dann ein Inserat ohne
 // jedes Foto in der DB, waehrend der Verkaeufer einen 500er sieht.
-const FOTO_TYPEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+// YZ-Test Y3 (07.12.2026): HEIC/HEIF werden jetzt angenommen und vor sharp per ImageMagick
+// nach JPEG umgewandelt (lib/bildFormat.js). Entscheidend ist der Inhalt (erste Bytes), nicht der Typ.
+const bildFormat = require('../lib/bildFormat');
+const FOTO_TYPEN = bildFormat.ERLAUBTE_TYPEN;
 
 // Videos duerfen jetzt groesser ankommen als sie am Ende sein sollen — was
 // darueber liegt, wird heruntergerechnet statt abgelehnt (lib/video.js).
@@ -110,8 +114,19 @@ function optionalerNutzer(req) {
 async function medienPruefen(fotos, video, ergebnis = {}) {
   const zuGross = fotos.find(f => f.size > FOTO_BYTE);
   if (zuGross) return `Fotoğraf çok büyük: ${zuGross.originalname} (maks 10MB)`;
-  const falsch = fotos.find(f => !FOTO_TYPEN.includes(f.mimetype));
-  if (falsch) return `Fotoğraf biçimi desteklenmiyor: ${falsch.originalname}. JPEG, PNG veya WebP yükleyin.`;
+  const falsch = fotos.find(f => !FOTO_TYPEN.has(f.mimetype || '') || !bildFormat.formatErkennen(f.buffer));
+  if (falsch) return `Fotoğraf biçimi desteklenmiyor: ${falsch.originalname}. JPEG, PNG, WebP, AVIF veya HEIC yükleyin.`;
+  // HEIC → JPEG (sharp kann HEVC nicht lesen); Puffer und Typ werden ersetzt, bevor irgendetwas geschrieben wird
+  for (const f of fotos) {
+    if (bildFormat.formatErkennen(f.buffer) !== 'heic') continue;
+    try {
+      const l = await bildFormat.lesbarMachen(f.buffer);
+      f.buffer = l.buffer; f.mimetype = l.mime; f.size = l.buffer.length;
+    } catch (e) {
+      console.error('[bild] heic nicht lesbar:', e.message);
+      return `HEIC fotoğrafı işlenemedi: ${f.originalname}. Lütfen fotoğrafı JPEG olarak kaydedip tekrar deneyin.`;
+    }
+  }
   if (video && !VIDEO_TYPEN[video.mimetype])
     return 'Video biçimi desteklenmiyor. MP4, WebM veya MOV yükleyin.';
   if (video) {
@@ -220,7 +235,7 @@ router.get('/', async (req, res) => {
     const tarihMap={'24saat':'1 day','3gun':'3 days','7gun':'7 days','15gun':'15 days'};
     if (tarihMap[ilan_tarihi]){ where.push(`i.created_at >= NOW() - INTERVAL '${tarihMap[ilan_tarihi]}'`); }
     if (satici_puani){ where.push(`u.puan >= $${p}`); params.push(satici_puani); p++; }
-    if (plus_ilan==='true') where.push("i.vitamin_tier IN ('plus','zirve')");
+    if (plus_ilan==='true') where.push(superSql('i'));   // alter Parametername, heute = nur Süper-İlanlar
     if (videolu==='true') where.push("i.has_video=true");
     if (cuzdan_guvende==='true') where.push("i.cuzdan_guvende=true");
     if (ucretsiz_kargo==='true') where.push("i.ucretsiz_kargo=true");
@@ -233,9 +248,9 @@ router.get('/', async (req, res) => {
     const order = {
       'en-yeni':'i.created_at DESC', 'en-dusuk':'i.fiyat ASC', 'en-yuksek':'i.fiyat DESC',
       'en-cok-goruntulenen':'i.goruntulenme DESC',
-    }[siralama] || "CASE i.vitamin_tier WHEN 'zirve' THEN 2 WHEN 'plus' THEN 1 ELSE 0 END DESC, i.one_cikarildi DESC, i.created_at DESC";
+    }[siralama] || `(${superSql('i')}) DESC, i.created_at DESC`;
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
-    const sel = `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan, u.toplam_satis,
+    const sel = `SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan, u.toplam_satis,
       u.musteri_no as satici_musteri_no, u.created_at as satici_kayit_tarihi,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
@@ -244,14 +259,14 @@ router.get('/', async (req, res) => {
          JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) as ozellik_degerleri ${baseFrom}`;
     const { rows } = await query(`${sel} ORDER BY ${order} LIMIT $${p} OFFSET $${p+1}`, [...params, limit, offset]);
     const { rows: cnt } = await query(`SELECT COUNT(*)::int as t ${baseFrom}`, params);
-    // Zirve + Plus Strips (nur bei Kategorieseite)
+    // Süper-Streifen der Kategorieseite (Namen zirve/plus nur noch aus Kompatibilität, beide = echte Süper-İlanlar)
     let zirve=[], plus=[];
     if (slug) {
       const stripFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
         WHERE ${oeffentlichSql('i')} AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))`;
-      const stripSel = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.durum,i.vitamin_tier,(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
-      zirve = (await query(`${stripSel} ${stripFrom} AND i.vitamin_tier='zirve' ORDER BY i.created_at DESC LIMIT 20`,[slug])).rows;
-      plus  = (await query(`${stripSel} ${stripFrom} AND i.vitamin_tier IN ('plus','zirve') ORDER BY i.created_at DESC LIMIT 10`,[slug])).rows;
+      const stripSel = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.durum,true AS super,(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
+      zirve = (await query(`${stripSel} ${stripFrom} AND ${superSql('i')} ORDER BY RANDOM() LIMIT 20`,[slug])).rows;
+      plus  = zirve.slice(0, 10);
     }
     res.json({ toplam: cnt[0].t, sayfa:+sayfa, limit, ilanlar: rows, zirve_ilanlar: zirve, plus_ilanlar: plus });
   } catch(e){ res.status(500).json({ hata: e.message }); }
@@ -284,7 +299,7 @@ router.get('/benim', authMiddleware, async (req, res) => {
     let cond = 'i.user_id=$1'; const p=[req.user.id];
     if (filtre==='suresi-dolmus') cond += " AND (i.ilan_durum='pasif' OR i.bitis_tarihi < NOW())";
     else if (filtre==='aktif') cond += " AND i.ilan_durum='aktif' AND (i.bitis_tarihi IS NULL OR i.bitis_tarihi >= NOW())";
-    const { rows } = await query(`SELECT i.*, k.ad as kategori_ad,
+    const { rows } = await query(`SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad,
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${cond} ORDER BY i.created_at DESC`, p);
     res.json({ ilanlar: rows });
@@ -313,7 +328,7 @@ router.get('/:uuid', async (req, res) => {
       if (!istUuid && !/^\d+$/.test(k)) return res.status(404).json({ hata: 'İlan bulunamadı' });
     }
     const { rows } = await query(
-      `SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug,
+      `SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad, k.slug as kategori_slug,
               -- Paket A (P3): Name nur über kb_gorunen_ad (maskiert, Takma ad, Firma)
               u.id as satici_id, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan,
               u.toplam_satis, u.avatar_url, u.hesap_tipi, u.firma_adi,
@@ -403,7 +418,7 @@ router.get('/:uuid/benzer', async (req, res) => {
 
     // Reihenfolge wie in der Kategorieliste: bezahlte Platzierung zuerst, dann neu.
     // E-Fix #5: test_verisi (Örnek-Abzeichen), created_at, pazarlik, Merkmale (Preiseinheit) wie in der Liste
-    const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.vitamin_tier,
+    const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, ${superSql('i')} AS super,
         i.test_verisi, i.created_at, i.pazarlik, i.has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
           JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri,
         k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -412,7 +427,7 @@ router.get('/:uuid/benzer', async (req, res) => {
         ${require('../lib/degerlendirme').kartPuanSql('i')}
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
       WHERE ${oeffentlichSql('i')} AND i.id <> $1`;
-    const ORD = `ORDER BY CASE i.vitamin_tier WHEN 'zirve' THEN 2 WHEN 'plus' THEN 1 ELSE 0 END DESC,
+    const ORD = `ORDER BY (${superSql('i')}) DESC,
         i.created_at DESC LIMIT $%L%`;
 
     let gleich = [];
@@ -468,6 +483,9 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     // G3: neue Konten (< 7 Tage) höchstens 3 İlanlar je Stunde
     const lim = await dlLib.limit({ query }, req.user.id, 'ilan');
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
+    // Moderasyon (07.12.2026): Sexartikel/Küfür im Text → 422 (kod yasakli_urun | kufur), nichts wird angelegt
+    const modRed = await require('../lib/moderasyon').ilanKontrol(query, { userId: req.user.id, baslik, aciklama });
+    if (modRed) return res.status(modRed.status).json(modRed.govde);
 
     // Vor dem Anlegen pruefen, sonst stuende ein Inserat ohne Bilder in der DB.
     const pruefung = {};
@@ -555,6 +573,8 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     if (ilan_durum === 'aktif') await meiliSync.syncListing(ilan.uuid);
     // G3: gleiche Fotos bei İlanlar anderer Konten → Risiko-Markierung (nur Admin)
     if (bilder.length) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
+    // Moderasyon: Fotos im Hintergrund durch Claude einstufen (Nacktheit/Sexartikel → 'moderasyonda')
+    if (bilder.length) require('../lib/moderasyon').gorselArkaPlan(query, { ilan, userId: req.user.id, puffer: bilder.map(b => b.sm) });
     // Paket A (P15): wartendes İlan → Eintrag für Erinnerungen/Löschfrist
     let bekleme = null;
     if (ilan_durum === 'kimlik_bekliyor') bekleme = await kimlikBekleme.kaydet(req.user.id, ilan).catch(() => null);
@@ -650,6 +670,12 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     // laufen zu lassen. baslik ist varchar(200), durum varchar(20).
     if (b.baslik !== undefined && String(b.baslik).length > 200)
       return res.status(400).json({ hata: 'Başlık en fazla 200 karakter olabilir.' });
+    // Moderasyon (07.12.2026): geänderter Text gegen Sexartikel/Küfür prüfen (wie beim Anlegen)
+    if (feld(b.baslik) !== null || feld(b.aciklama) !== null) {
+      const modRed = await require('../lib/moderasyon').ilanKontrol(query, { userId: req.user.id, kaynak: 'ilan_duzenle',
+        baslik: feld(b.baslik) ?? ilan.baslik, aciklama: feld(b.aciklama) ?? ilan.aciklama, ilanUuid: ilan.uuid, ilanId: ilan.id });
+      if (modRed) return res.status(modRed.status).json(modRed.govde);
+    }
     if (b.durum !== undefined && b.durum !== '' && !ozellik.DURUM_KODLARI.includes(String(b.durum)))
       return res.status(400).json({ hata: 'Geçersiz ürün durumu.' });
     // Merkmale: mitgeschickt -> komplett ersetzen; nur Kategorie geaendert ->
@@ -781,6 +807,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
 
     await meiliSync.syncListing(ilan.uuid);
     if (fertige.size) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
+    // Moderasyon: neue Fotos im Hintergrund einstufen
+    if (fertige.size) require('../lib/moderasyon').gorselArkaPlan(query, { ilan, userId: req.user.id, puffer: [...fertige.values()].map(f => f.datenSm) });
     await auditLog('ilan.guncelle', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: ilan.id });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_duzenle', hedefTip: 'ilan', hedefId: ilan.uuid, detay: { baslik: ilan.baslik } });
     const { rows: neu } = await query('SELECT * FROM ilanlar WHERE id=$1', [ilan.id]);

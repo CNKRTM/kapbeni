@@ -79,6 +79,10 @@ import GSMModal from './modals/GSMModal'
 import EditProfileModal from './modals/EditProfileModal'
 import PackagesModal from './modals/PackagesModal'
 import OdemeSonucModal from './modals/OdemeSonucModal'
+// Süper İlan (Sitzung 21): Preisseite #/paketler und Kasse (Einstieg über Ereignis SUPER_AC)
+import Paketler, { type PaketTip } from './pages/Paketler'
+import SuperKasse from './components/SuperKasse'
+import { SUPER_AC, type SuperAcDetay } from './lib/super'
 
 import Hakkimizda from './pages/legal/Hakkimizda'
 import NasilCalisir from './pages/legal/NasilCalisir'
@@ -147,7 +151,14 @@ export default function App() {
   const [showEditProfile, setShowEditProfile] = useState(false)
   const showPackages = ekRoute === 'paketler'
   const [odemeSonuc, setOdemeSonuc] = useState(ODEME_SONUC)
-  const setShowPackages = (an: boolean) => { if (an) setEkRoute('paketler'); else zurueck(() => setEkRoute(null)) }
+  // Sitzung 21: #/paketler ist eine echte Seite (Reiter ?tip=); die İlan-Hakkı-/Kredi-Pakete
+  // kauft man weiter im bisherigen PackagesModal, das jetzt von der Seite aus geöffnet wird.
+  const [paketTip, setPaketTip] = useState<PaketTip | null>(initialNav?.paketTip ?? null)
+  const [ilanHakkiAcik, setIlanHakkiAcik] = useState(false)
+  const [superKasse, setSuperKasse] = useState<SuperAcDetay | null>(null)
+  const setShowPackages = (an: boolean, tip?: PaketTip) => {
+    if (an) { if (tip) setPaketTip(tip); setEkRoute('paketler') } else zurueck(() => setEkRoute(null))
+  }
   const { isLoggedIn, user } = useAuth()
   // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
   const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn)
@@ -335,7 +346,20 @@ export default function App() {
     sohbetId: activeTab === 'messages' ? selectedChatId : null,
     q: activeTab === 'discover' ? (searchTerm || null) : null,
     ek: ekRoute,
+    paketTip: ekRoute === 'paketler' ? paketTip : null,
   }
+  // Sitzung 21: Die Preisseite liegt als eigene Seite über der Ansicht. Wechselt man von dort
+  // irgendwohin (Tab, İlan, Suche, Kategorie …), wird sie verlassen. Nur wenn ek gleich blieb –
+  // beim Zurück/Deep-Link ändern sich ek und Ansicht im selben Schritt.
+  const ansichtVorher = useRef({ k: '', ek: ekRoute as string | null })
+  useEffect(() => {
+    const k = [activeTab, selectedListing?.id || '', selectedCategory || '', searchTerm, dashboardTab || '', sellerProfileId || '', selectedChatId || ''].join('|')
+    const v = ansichtVorher.current
+    if (ekRoute === 'paketler' && v.ek === 'paketler' && v.k && v.k !== k) setEkRoute(null)
+    ansichtVorher.current = { k, ek: ekRoute }
+  }, [activeTab, selectedListing, selectedCategory, searchTerm, dashboardTab, sellerProfileId, selectedChatId, ekRoute])
+  // Navbar/BottomNav: auch ein Klick auf den schon aktiven Tab verlässt die Preisseite
+  const tabSec = (tab: string) => { if (ekRoute === 'paketler') setEkRoute(null); setActiveTab(tab) }
   const vonPopstate = useRef(false)
   // E2E-1 F26: Wechsel im İlan-Dropdown des Chats ersetzt den Eintrag statt einen neuen anzulegen
   const naechsteErsetzenRef = useRef(false)
@@ -376,6 +400,7 @@ export default function App() {
     setSelectedChatId(z.sohbetId ?? null)
     setSearchTerm(z.q ?? '')
     setEkRoute(z.ek ?? null)
+    setPaketTip(z.paketTip ?? null)
     if (z.tab === 'details' && z.ilanId) {
       const vorhanden = listingsRef.current.find((l) => l.id === z.ilanId)
       if (vorhanden) setSelectedListing(vorhanden)
@@ -838,6 +863,12 @@ export default function App() {
     window.addEventListener('kapbeni:git', git)
     return () => window.removeEventListener('kapbeni:git', git)
   }, [])
+  // Sitzung 21: „Süper yap“ von überall (İlanlarım, Detailseite, Preisseite) öffnet die Kasse
+  useEffect(() => {
+    const ac = (e: Event) => setSuperKasse((e as CustomEvent<SuperAcDetay>).detail || {})
+    window.addEventListener(SUPER_AC, ac)
+    return () => window.removeEventListener(SUPER_AC, ac)
+  }, [])
 
   // Rechtsseiten: Slug aus dem Hash (Abschnitt ?b=… gehoert zur selben Seite)
   let legalInhalt: React.ReactNode = null
@@ -923,7 +954,7 @@ export default function App() {
       <UygulamaIndirBandi />
       <Navbar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={tabSec}
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         onOpenSellModal={openSell}
@@ -944,12 +975,20 @@ export default function App() {
       />
 
       {/* Kategorie-Leiste (Entwurf A) auf Startseite und Keşfet */}
-      {activeTab === 'home' || activeTab === 'discover' ? (
+      {!showPackages && (activeTab === 'home' || activeTab === 'discover') ? (
         <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} />
       ) : null}
 
       {/* Startseite läuft volle Breite mit eigenem .kb-wrap; die übrigen Ansichten wie bisher */}
-      <main className={activeTab === 'home' ? 'w-full flex-grow' : 'max-w-7xl mx-auto px-4 w-full flex-grow'}>
+      <main className={activeTab === 'home' && !showPackages ? 'w-full flex-grow' : 'max-w-7xl mx-auto px-4 w-full flex-grow'}>
+        {showPackages ? (
+          <Paketler
+            tip={paketTip || ((user as any)?.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel')}
+            onTip={(tp) => { naechsteErsetzenRef.current = true; setPaketTip(tp) }}
+            onBack={() => setShowPackages(false)}
+            onIlanHakki={() => setIlanHakkiAcik(true)}
+          />
+        ) : (
         <AnimatePresence mode="wait">
           {activeTab === 'home' && (
             <motion.div
@@ -1123,6 +1162,7 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        )}
       </main>
 
       <Footer />
@@ -1130,7 +1170,7 @@ export default function App() {
       {/* Sammelliste 2, Punkt 17: untere Handyleiste nur in der App, nicht auf der Website */}
       {IST_APP_K && <BottomNav
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={tabSec}
         onOpenSellModal={openSell}
         unreadCount={unreadCount}
         onHesabim={() => handleProfileClick('hesabim')}
@@ -1182,7 +1222,8 @@ export default function App() {
           }}
         />
       )}
-      {showPackages && <PackagesModal onClose={() => setShowPackages(false)} />}
+      {ilanHakkiAcik && <PackagesModal onClose={() => setIlanHakkiAcik(false)} />}
+      {superKasse && <SuperKasse detay={superKasse} onClose={() => setSuperKasse(null)} onGiris={() => setShowAuthModal(true)} />}
       {odemeSonuc && (
         <OdemeSonucModal
           siparisNo={odemeSonuc.siparis}

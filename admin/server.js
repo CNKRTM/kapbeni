@@ -855,11 +855,13 @@ require('./guven')(app, { db, adminAuth, Y, hataYanit });
 require('./kimlikBekleme')(app, { db, adminAuth, Y, hataYanit });   // Paket A P15: Kimliğini doğrulamamış satıcılar
 require('./finans')(app, { db, adminAuth, Y, hataYanit });   // Etappe 1 Zahlung: Paket Siparişleri, Ödemeler, iyzico   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./muhasebe')(app, { db, adminAuth, Y, hataYanit });   // Etappe 2: Finans Özeti, Faturalar, İadeler, KolayBi, PDF Motoru
+require('./super')(app, { db, adminAuth, Y, hataYanit });   // Sitzung 21: Süper İlan (Preise, Faktor, aktive, Bestellungen, Kontingente)
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
 require('./uygulama')(app, { db, adminAuth, Y, hataYanit });   // Paket D1: UYGULAMA (Versiyon, Hatalar, İstatistik, Cihazlar, Push)
 require('./yz')(app, { db, adminAuth, auditAdmin, Y, hataYanit });         // Paket E: YZ Taksonomi + Kategori Önerileri
+require('./moderasyon')(app, { db, adminAuth, Y, hataYanit });   // 07.12.2026: Moderasyon (Küfür-/Sexartikel-Sperre, Wortlisten, Verstöße)
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
 

@@ -13,11 +13,12 @@ const { ilanlarIndex, meili } = require('./meili')
 const pool = require('../db/pool')
 const { oeffentlichSql } = require('./oeffentlich')
 const { falten, SYNONYME } = require('./aramaMetin')
+const { superSql } = require('./superIlan')
 
 // Ein SELECT für Einzel-Sync und Neuaufbau. Kategoriekette bis 3 Ebenen.
 const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
-         i.pazarlik, i.has_video, i.vitamin_tier, i.boost_type, i.one_cikarildi, i.test_verisi,
+         i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
          ${oeffentlichSql('i')} AS sichtbar,
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -46,8 +47,9 @@ function toDoc(i) {
   }
   const marka = oz.marka != null ? String(oz.marka) : ''
   const satici = [i.u_ad, i.u_soyad].filter(Boolean).join(' ')
-  // Rang für „Önerilen“: bezahlte Hervorhebung zuerst (zirve/boost > plus > one_cikarildi)
-  const oneCikan = (i.vitamin_tier === 'zirve' || i.boost_type) ? 3 : i.vitamin_tier === 'plus' ? 2 : i.one_cikarildi ? 1 : 0
+  // Rang für „Önerilen“: Süper zuerst (Sitzung 21: einzige Wahrheit boost_type='super' AND boost_bitis > now())
+  const istSuper = !!i.super_aktif
+  const oneCikan = istSuper ? 3 : 0
   return {
     uuid: String(i.uuid),
     baslik: i.baslik || '',
@@ -76,6 +78,8 @@ function toDoc(i) {
     satici_puan_ort: i.u_sp_say > 0 ? Number(i.u_sp_ort) : null,
     satici_puan_say: Number(i.u_sp_say) || 0,
     one_cikan: oneCikan,
+    super: istSuper,
+    super_bitis: istSuper && i.boost_bitis ? new Date(i.boost_bitis).getTime() : 0,
     created_at: i.created_at ? new Date(i.created_at).getTime() : Date.now(),
     // Suchfelder (gefaltet)
     baslik_n: falten(i.baslik),
@@ -116,8 +120,8 @@ async function deleteListing(uuid) {
 const EINSTELLUNGEN = {
   searchableAttributes: ['baslik_n', 'oz_n', 'kategori_n', 'aciklama_n'],
   filterableAttributes: ['kat', 'ana_kat', 'kategori_slug', 'kategori_id', 'sehir', 'sehir_n', 'ilce', 'ilce_n',
-    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at'],
-  sortableAttributes: ['created_at', 'fiyat', 'one_cikan'],
+    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis'],
+  sortableAttributes: ['created_at', 'fiyat', 'one_cikan', 'super', 'super_bitis'],
   // Gewählte Sortierung (Fiyat ↑/↓, En yeni) gilt streng; ohne Sortierung („Önerilen“) zählen Relevanz,
   // danach Hervorhebung und Aktualität (auch bei leerer Suche). Treffer enthalten immer alle Wörter
   // (matchingStrategy 'all' in routes/arama.js), deshalb darf 'sort' vorn stehen.

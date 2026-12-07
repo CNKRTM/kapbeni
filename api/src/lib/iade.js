@@ -102,8 +102,27 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
         await c.query(`INSERT INTO kredi_hareketler (user_id, tutar, tip, aciklama) VALUES ($1,$2,'iade',$3)`, [s.user_id, -dus, `İade ${s.siparis_no}: ${dus} TL kredi geri alındı${dus < kt ? ` (${kt - dus} TL önceden kullanılmış)` : ''}`]);
         Object.assign(detay, { kredi_tutari: kt, geri_alinan: dus, kullanilmis: kt - dus });
       }
+      // Sitzung 21: Süper İlan – gekaufte Tage wieder abziehen (frühestens jetzt), Kontingent sperren
+      if (s.kalem_tipi === 'super' && s.ilan_id) {
+        const gun = Number(s.urun_snapshot?.gun || 0);
+        const { rows: [il] } = await c.query(`UPDATE ilanlar SET boost_bitis = GREATEST(now(), boost_bitis - make_interval(days => $2))
+           WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL RETURNING uuid, boost_bitis`, [s.ilan_id, gun]);
+        if (il) {
+          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5)`,
+            [s.ilan_id, s.user_id, s.id, -gun, il.boost_bitis]);
+          Object.assign(detay, { super_ilan_id: s.ilan_id, super_gun_geri: gun, yeni_bitis: il.boost_bitis });
+          detay._uuid = String(il.uuid);
+        }
+      }
+      if (s.kalem_tipi === 'super_kurumsal') {
+        const { rows: [k] } = await c.query(`UPDATE super_kontingent SET iptal_at=now(), birim_kalan=0 WHERE siparis_id=$1 AND iptal_at IS NULL
+           RETURNING id, birim_toplam, birim_kalan`, [s.id]);
+        if (k) Object.assign(detay, { kontingent_id: k.id, kontingent_iptal: true });
+      }
       await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2, updated_at=now() WHERE id=$1`, [s.id, 'iade: ' + i.sebep]);
       await c.query('COMMIT');
+      // Süper: Index nachziehen (läuft der Rest jetzt sofort ab, setzt der Cron boost_type zurück)
+      if (detay._uuid) { const u = detay._uuid; delete detay._uuid; try { await require('./meiliSync').syncListing(u); } catch { /* egal */ } }
       i = await iadeGuncelle(i.id, { hak_durum: 'basarili', hak_detay: detay });
       await olay(s.id, 'iade_hak_geri_alindi', detay);
     } catch (e) {

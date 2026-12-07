@@ -42,7 +42,11 @@ async function olay(siparisId, ad, detay = {}) {
 }
 
 const istanbulTarih = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(d ? new Date(d) : new Date());
-const urunKodu = (s) => (s.kalem_tipi === 'kredi' ? `KB-KREDI-${s.kredi_paket_id}` : `KB-PAKET-${s.paket_id}`);
+// Katalog je Kalem-Typ (Sitzung 21: Süper İlan aus super_fiyatlar)
+const katalog = (s) => (s.kalem_tipi === 'kredi' ? { tablo: 'kredi_paketleri', id: s.kredi_paket_id, kod: `KB-KREDI-${s.kredi_paket_id}` }
+  : ['super', 'super_kurumsal'].includes(s.kalem_tipi) ? { tablo: 'super_fiyatlar', id: s.super_fiyat_id, kod: `KB-SUPER-${s.super_fiyat_id}` }
+  : { tablo: 'paketler', id: s.paket_id, kod: `KB-PAKET-${s.paket_id}` });
+const urunKodu = (s) => katalog(s).kod;
 
 /** Szenario bestimmen. → { ok, senaryo, tip, grund } */
 function senaryoBelirle(s, user) {
@@ -149,8 +153,7 @@ async function isleIc(siparisId, { zorla }) {
       const cariId = await K.cariHazirla(cfg, alici, { siparisId: s.id });
       const adresId = await K.adresHazirla(cfg, cariId, { adres: s.fatura_adres, il: s.fatura_il, ilce: s.fatura_ilce }, { siparisId: s.id });
       // Artikel je Paket/Kredi-Paket; gefundene ID am Katalog merken
-      const tablo = s.kalem_tipi === 'kredi' ? 'kredi_paketleri' : 'paketler';
-      const refId = s.kalem_tipi === 'kredi' ? s.kredi_paket_id : s.paket_id;
+      const { tablo, id: refId } = katalog(s);
       const kat = (await pool.query(`SELECT kolaybi_urun_id FROM ${tablo} WHERE id=$1`, [refId])).rows[0];
       let urunId = kat?.kolaybi_urun_id || null;
       if (!urunId) {

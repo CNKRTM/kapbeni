@@ -4,6 +4,9 @@
 //  Kap Beni ist nur Plattform: Geld fließt hier ausschließlich für eigene Leistungen
 //  (İlan-Pakete, Kredi) an Compendus. Kein Kauf zwischen Nutzern, keine Treuhand.
 //
+//  Seit Sitzung 21 (Süper İlan) zusätzlich kalem_tipi 'super' (ilan_id, super_fiyat_id) und
+//  'super_kurumsal' (Kontingent) – Preis aus lib/superIlan.js, Verbuchung unten in odendiIsaretle().
+//
 //  Ablauf: hesapla() rechnet Beträge NUR aus der DB (paketler / kredi_paketleri /
 //  paket_kuponlari) → olustur() legt Bestellung + Einwilligungen in einer Transaktion an →
 //  routes/odeme.js startet iyzico → Callback → odendiIsaretle() verbucht genau einmal
@@ -124,14 +127,14 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       (user_id, musteri_no, tur, kalem_tipi, paket_id, kredi_paket_id, urun_adi, urun_snapshot, kupon_id, kupon_kodu,
        liste_fiyati, indirim, ara_toplam, kdv_orani, kdv_tutari, toplam, saglayici_mod, odeme_son_tarih,
        fatura_ad_soyad, fatura_unvan, fatura_vkn, fatura_vergi_dairesi, fatura_adres, fatura_il, fatura_ilce, fatura_posta_kodu,
-       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi)
+       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi, super_fiyat_id, ilan_id)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now() + ($18 || ' minutes')::interval,
-              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32) RETURNING *`,
+              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34) RETURNING *`,
       [user.id, user.musteri_no || null, h.tur, h.kalem_tipi, h.paket?.id || null, h.kredi?.id || null, h.urun_adi, h.snapshot,
        h.kupon?.id || null, h.kupon?.kod || null, h.liste_fiyati, h.indirim, h.ara_toplam, h.kdv_orani, h.kdv_tutari, h.toplam, mod, String(SURE_DK),
        fatura.fatura_ad_soyad, fatura.fatura_unvan, fatura.fatura_vkn, fatura.fatura_vergi_dairesi, fatura.fatura_adres, fatura.fatura_il,
        fatura.fatura_ilce, fatura.fatura_posta_kodu, fatura.fatura_eposta, fatura.fatura_telefon, kaynak, ip || null,
-       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi]);
+       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi, h.super?.id || null, h.ilan?.id || null]);
     for (const belge of Object.keys(BELGELER)) {
       const b = belgeBilgi(belge);
       await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -166,8 +169,18 @@ async function odendiIsaretle(siparisId, odeme) {
       await olay(pool, s.id, 'eslesmeyen_odeme', { durum: s.durum, paymentId: odeme.paymentId, not: 'Ödeme alındı ama sipariş açık değil — manuel kontrol' });
       return { art: 'eslesmedi', siparis: s };
     }
-    let abonelikId = null; let krediHareketId = null;
-    if (s.kalem_tipi === 'paket') {
+    let abonelikId = null; let krediHareketId = null; let superUuid = null; const superDetay = {};
+    if (s.kalem_tipi === 'super') {
+      // Süper İlan (Sitzung 21): setzen bzw. verlängern; İlan gelöscht → Geld ist trotzdem geflossen, manuell prüfen
+      const SI = require('./superIlan');
+      const gun = Number(s.urun_snapshot?.gun || 0);
+      const u = s.ilan_id && gun > 0 ? await SI.superUzat(c, s.ilan_id, gun, 'siparis', { siparisId: s.id, userId: s.user_id }) : null;
+      if (u) { superUuid = u.uuid; Object.assign(superDetay, { ilan_id: s.ilan_id, gun, boost_bitis: u.yeni, uzatma: !!u.onceki }); }
+      else Object.assign(superDetay, { ilan_yok: true, not: 'Süper İlan uygulanamadı (ilan yok) — manuel kontrol / iade' });
+    } else if (s.kalem_tipi === 'super_kurumsal') {
+      const k = await require('./superIlan').kontingentAc(c, s);
+      Object.assign(superDetay, { kontingent_id: k.id, birim: k.birim_toplam, bitis: k.bitis });
+    } else if (s.kalem_tipi === 'paket') {
       // wie früher /abonelik/satin-al: Abo ab jetzt, Laufzeit sure_gun, İlan hakkı des Pakets
       const p = (await c.query('SELECT * FROM paketler WHERE id=$1', [s.paket_id])).rows[0];
       const snap = s.urun_snapshot || {};
@@ -191,8 +204,9 @@ async function odendiIsaretle(siparisId, odeme) {
       WHERE id=$1 RETURNING *`,
       [s.id, gec ? 'gec_odeme' : null, String(odeme.paymentId || ''), odeme.paymentTxId || null, odeme.paymentStatus || 'SUCCESS',
        odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId]);
-    await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId });
+    await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId, ...superDetay });
     await c.query('COMMIT');
+    if (superUuid) { try { await require('./meiliSync').syncListing(superUuid); } catch (e) { console.error('[siparis] meili', e.message); } }
     // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
     try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }
     return { art: 'verbucht', siparis: yeni };
@@ -213,6 +227,10 @@ const kundeGorunum = (s) => ({
   liste_fiyati: Number(s.liste_fiyati), indirim: Number(s.indirim), ara_toplam: Number(s.ara_toplam), kdv_orani: Number(s.kdv_orani),
   kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
   created_at: s.created_at, odendi_at: s.odendi_at, odeme_son_tarih: s.odeme_son_tarih,
+  // Süper İlan: İlan und Tage bzw. Einheiten (nur bei kalem_tipi super/super_kurumsal)
+  super: ['super', 'super_kurumsal'].includes(s.kalem_tipi) ? { kod: s.urun_snapshot?.kod || null, gun: s.urun_snapshot?.gun ?? null,
+    birim: s.urun_snapshot?.birim ?? null, ilan_id: s.ilan_id || null, ilan_uuid: s.urun_snapshot?.ilan_uuid || null,
+    boost_bitis: s.super_boost_bitis || null, kontingent_bitis: s.super_kontingent_bitis || null } : null,
   fatura_durum: s.fatura_durum, fatura_no: s.fatura_no, fatura_pdf: !!s.fatura_pdf_yol, sandbox: s.saglayici_mod !== 'live',
   sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
 });

@@ -51,7 +51,19 @@ export interface FotoOneri {
   kategoriGrund?: string   // z. B. „Chair %96“ oder „telefon modeli“
   barkod?: string
   metin?: string           // OCR-Zeilen (gekürzt), nur zur Ansicht
+  durum?: string           // Zustandscode (sifir|yeni_gibi|az_kullanilmis|kullanilmis), nur aus dem Nano-Hinweis
   kaynak: 'nano' | 'cihaz'
+}
+
+/** Nano-Zustandshinweis (freier Text, TR oder EN) → Zustandscode der Maske. Unklar → nichts. */
+function durumKodu(h?: string): string | undefined {
+  if (!h) return undefined
+  const x = h.toLocaleLowerCase('tr')
+  if (/yeni gibi|like new|as new|mint/.test(x)) return 'yeni_gibi'
+  if (/az kullan|lightly|slightly|barely/.test(x)) return 'az_kullanilmis'
+  if (/sıfır|sifir|kutusunda|brand new|unused|^new\b|^yeni\b/.test(x)) return 'sifir'
+  if (/kullanılmış|kullanilmis|ikinci el|used|worn/.test(x)) return 'kullanilmis'
+  return undefined
 }
 
 // Englische ML-Kit-Labels → SPA-Kategorie-Slugs (GET /api/kategoriler). Nur bei guven ≥ 0,7.
@@ -158,6 +170,7 @@ export function oneriCikar(s: AnalizSonuc): FotoOneri {
     model: n.model || g.model,
     kategoriSlug: n.kategoriIpucu || g.kategoriSlug,
     kategoriGrund: n.kategoriIpucu ? 'telefondaki model' : g.kategoriGrund,
+    durum: durumKodu(n.durumIpucu),
     kaynak: 'nano',
   }
 }

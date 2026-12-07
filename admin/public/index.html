@@ -323,6 +323,7 @@ a.kp-no:hover{filter:brightness(.92)}
 <body>
 <div id="toast" class="toast"></div>
 <div id="app"></div>
+<script src="moderasyon-admin.js"></script><!-- 07.12.2026: Seite Moderasyon (eigene Datei) -->
 <script>
 // API-Basis relativ zur Seitenadresse: oeffentlich /kapbeniadmin/admin/api
 // (nginx streicht /kapbeniadmin), im LAN direkt :3002/admin/api.
@@ -747,6 +748,7 @@ const SIDEBAR=[
     {id:'destektickets',icon:'🎫',label:'Destek Talepleri',sayac:'destek',modul:'destek'},
     {id:'oneriler',icon:'💡',label:'Öneriler & Geri Bildirim',modul:'destek'},
     {id:'degerlendirmeler',icon:'⭐',label:'Değerlendirmeler',sayac:'degerlendirme',modul:'degerlendirmeler',yeni:'2026-12-02'},
+    {id:'moderasyon',icon:'🚫',label:'Moderasyon',modul:'mesajlar',yeni:'2026-12-07',aciklama:'Küfür/hakaret ve cinsel ürün engeli: kelime listesi, ihlaller, eşik ve fotoğraf filtresi.'},
   ]},
   {id:'katalog',label:'Katalog',items:[
     {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
@@ -765,7 +767,7 @@ const SIDEBAR=[
     {id:'paketler',icon:'🎁',label:'Paketler',modul:'paketler'},
     {id:'kuponlar',icon:'🏷️',label:'Kuponlar',modul:'paketler'},
     {id:'abonelikler',icon:'💳',label:'Abonelikler',modul:'paketler'},
-    {id:'vitaminler',icon:'✨',label:'Vitaminler',modul:'paketler'},
+    {id:'superilan',icon:'⭐',label:'Süper İlan',modul:'paketler',yeni:'2026-12-07',aciklama:'Süper İlan fiyatları (bireysel/kurumsal), kategori faktörü, aktif Süper İlanlar, siparişler ve kurumsal kontenjanlar.'},
   ]},
   {id:'sistem',label:'Sistem',items:[
     {id:'entegrasyonlar',icon:'🔌',label:'Entegrasyonlar',modul:'ayarlar'},
@@ -799,7 +801,7 @@ const SIDEBAR=[
 const sbSichtbar=i=>!i.modul||darf(i.modul,'oku');
 const sbGefiltert=()=>SIDEBAR.map(g=>({...g,items:g.items.filter(sbSichtbar).map(i=>i.children?{...i,children:i.children.filter(sbSichtbar)}:i)})).filter(g=>g.items.length);
 // Alte Adressen, die auf neue Seiten zeigen
-const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan',slider:'vitrin'};
+const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan',slider:'vitrin',vitaminler:'superilan'};
 // Unterseiten, deren Menuepunkt in der Sidebar markiert wird
 const AKTIV_ALIAS={musteri:'musteriler',roller:'personel'};
 
@@ -919,10 +921,10 @@ let _sbTimer=null;
 
 const PAGE_TITLES={
   dashboard:'Dashboard',kullanicilar:'Müşteriler',musteriler:'Müşteriler',bireysel:'Bireysel Müşteriler',kurumsal:'Kurumsal Müşteriler',musteri:'Müşteri Dosyası',kyc:'KYC İstekleri',kurumsalonay:'Kayıtlı Satıcılar (Kurumsal kontrol)',riskli:'Riskli Hesaplar',
-  riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',kimlikbekleyen:'Kimliğini doğrulamamış satıcılar',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
+  riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',kimlikbekleyen:'Kimliğini doğrulamamış satıcılar',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',moderasyon:'Moderasyon',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',siparisler:'Paket Siparişleri',odemeler:'Ödemeler',iyzico:'iyzico Ödeme',finansozet:'Finans Özeti',faturalar:'Faturalar',iadeler:'İadeler',kolaybi:'KolayBi',pdfmotoru:'PDF Motoru',
-  vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',yztaksonomi:'YZ Taksonomi',yzoneriler:'YZ Kategori Önerileri',
+  superilan:'Süper İlan',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',yztaksonomi:'YZ Taksonomi',yzoneriler:'YZ Kategori Önerileri',
   waayar:'WhatsApp Ayarları',sosyal:'Sosyal Medya & Ödeme',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
   personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme',
   surumyonetimi:'Versiyon Yönetimi',uygulamahatalari:'Uygulama hataları',uygulamaistatistik:'Uygulama İstatistikleri',aktifcihazlar:'Aktif Cihazlar',pushtanilama:'Push tanılama'
@@ -986,10 +988,10 @@ function routeAnwenden(){
   el('view').dataset.liste='';
   const views={
     dashboard:vDashboard,kyc:vKyc,kurumsalonay:vKurumsalOnay,riskli:vRiskliHesaplar,
-    riskliilan:vRiskliIlan,kimlik:vKimlik,kimlikbekleyen:vKimlikBekleyen,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
+    riskliilan:vRiskliIlan,kimlik:vKimlik,kimlikbekleyen:vKimlikBekleyen,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,moderasyon:(typeof vModerasyon==='function'?vModerasyon:vDashboard),
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,siparisler:vSiparisler,odemeler:vOdemeler,iyzico:vIyzico,finansozet:vFinansOzet,faturalar:vFaturalar,iadeler:vIadeler,kolaybi:vKolaybi,pdfmotoru:vPdfMotoru,
-    vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,yztaksonomi:vYzTaksonomi,yzoneriler:vYzOneriler,
+    superilan:vSuperIlan,vitrin:vVitrin,kategoriler:vKategoriler,yztaksonomi:vYzTaksonomi,yzoneriler:vYzOneriler,
     waayar:vWaAyar,sosyal:vSosyal,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
     personel:vPersonel,roller:vRoller,log:vLog,
     surumyonetimi:vSurumYonetimi,uygulamahatalari:vUygulamaHatalari,uygulamaistatistik:vUygulamaIstatistik,aktifcihazlar:vAktifCihazlar,pushtanilama:vPushTanilama
@@ -1998,7 +2000,7 @@ async function ilanReddet(id){
 // Riskli Mesajlar — von der KI-Pruefung (mesajKontrol, Claude) markierte
 // Chatnachrichten. Der Empfaenger sieht im Chat einen Warnhinweis; hier
 // entscheidet der Admin, ob er gegen den Absender vorgeht.
-const SIKAYET_TUR={platformda_olmamali:'Platformda olmamalı',yasa_disi:'Yasa dışı',dolandiricilik:'Dolandırıcılık şüphesi',yaniltici_ilan:'Yanıltıcı ilan',yaniltici:'Yanıltıcı',spam:'Spam / tekrar',diger:'Diğer',taciz:'Hakaret veya taciz',sahte_hesap:'Sahte hesap',mukerrer:'Mükerrer',sahte_ilan:'Sahte ilan',yanlis_kategori:'Yanlış kategori'};
+const SIKAYET_TUR={platformda_olmamali:'Platformda olmamalı',yasa_disi:'Yasa dışı',dolandiricilik:'Dolandırıcılık şüphesi',yaniltici_ilan:'Yanıltıcı ilan',yaniltici:'Yanıltıcı',spam:'Spam / tekrar',diger:'Diğer',taciz:'Hakaret veya taciz',sahte_hesap:'Sahte hesap',mukerrer:'Mükerrer',sahte_ilan:'Sahte ilan',yanlis_kategori:'Yanlış kategori',kufur_otomatik:'Küfür (otomatik)',yasakli_urun_otomatik:'Yasaklı ürün (otomatik)'};
 const sikayetTur=t=>SIKAYET_TUR[t]||String(t||'—').replace(/_/g,' ');
 const SIKAYET_DURUM_AD={beklemede:'Beklemede',incelendi:'İncelendi',kapatildi:'Kapatıldı'};
 const RISK_TUR={pesin_odeme:'Ön ödeme / IBAN',iletisim_yonlendirme:'Site dışına yönlendirme',sahte_acele:'Acele baskısı',sahte_odeme:'Sahte ödeme / link'};
@@ -2782,20 +2784,121 @@ async function kuponKaydet(){
 async function kuponToggle(id){ await api('/paket-kuponlari/'+id+'/toggle',{method:'PUT'}); showToast('Güncellendi ✓'); vKuponlar(); }
 
 // ═══════════════════════════════════════════════
-// VİTAMİNLER
+// SÜPER İLAN (Sitzung 21, 07.12.2026) – ersetzt die alte Vitamin-Liste
+// Reiter: #/superilan (Fiyatlar), /aktif, /siparisler, /kontingent
 // ═══════════════════════════════════════════════
-async function vVitaminler(){
+let _spData=null, _spEdit=null;
+function superKopf(aktiv){ return `<nav class="akte-tabs" style="margin-bottom:16px">${[['fiyatlar','Fiyatlar','#/superilan'],['aktif','Aktif Süper İlanlar','#/superilan/aktif'],['siparisler','Süper Siparişleri','#/superilan/siparisler'],['kontingent','Kurumsal Kontenjanlar','#/superilan/kontingent']]
+  .map(([k,l,h])=>`<a class="akte-tab${aktiv===k?' on':''}" href="${h}">${l}</a>`).join('')}</nav>`; }
+const spTL=n=>Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:2})+' ₺';
+async function vSuperIlan(){
+  const {arg}=aktuelleRoute();
+  if(arg==='aktif') return vSuperAktif();
+  if(arg==='siparisler') return vSuperSiparisler();
+  if(arg==='kontingent') return vSuperKontingent();
   Vloading();
-  const d=await api('/vitaminler').catch(()=>[]);
-  V(`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px">
-    ${(d||[]).length? (d||[]).map(v=>`<div class="card"><div class="card-body" style="text-align:center">
-      <div style="font-size:28px;margin-bottom:8px">✨</div>
-      <p style="font-weight:700;color:#1a2e4a;margin-bottom:4px">${v.etiket||v.ad||'—'}</p>
-      <p style="font-size:22px;font-weight:800;color:#e53935">${fmt(v.fiyat_3gun||v.fiyat)}₺</p>
-      <p style="font-size:12px;color:#94a3b8">3 günlük fiyat</p>
-    </div></div>`).join('')
-    :`<div class="card" style="grid-column:1/-1"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Vitamin bulunamadı</div></div>`}
-  </div>`);
+  _spData=await api('/super/fiyatlar').catch(()=>null);
+  if(!_spData||!_spData.fiyatlar) return V(superKopf('fiyatlar')+'<div class="card"><div class="card-body">Veriler alınamadı (migrasyon çalıştırıldı mı?).</div></div>');
+  const yaz=darf('paketler','duzenle');
+  const satir=f=>`<tr>
+    <td><code style="font-size:12px">${escH(f.kod)}</code></td>
+    <td style="font-weight:600;color:#1a2e4a">${escH(f.ad)}</td>
+    <td style="text-align:center">${f.tur==='kurumsal'?`${f.birim} × ${f.birim_gun} gün<br><span style="font-size:11.5px;color:#64748b">${f.gun} gün geçerli</span>`:`${f.gun} gün`}</td>
+    <td style="text-align:right;font-weight:700">${spTL(f.fiyat)}</td>
+    <td style="text-align:center;color:#64748b">%${fmt(f.kdv_orani)}</td>
+    <td style="text-align:center">${f.sira}</td>
+    <td style="text-align:center">${yaz?`<label class="toggle"><input type="checkbox" ${f.aktif?'checked':''} onchange="superAktif(${f.id},this.checked)"><span class="slider"></span></label>`:(f.aktif?'<span class="badge green">Aktif</span>':'<span class="badge gray">Kapalı</span>')}</td>
+    <td style="text-align:center">${yaz?`<button class="btn btn-blue btn-sm" onclick="superDuzenle(${f.id})">Düzenle</button>`:''}</td></tr>`;
+  const tablo=(tur,baslik)=>{ const l=_spData.fiyatlar.filter(f=>f.tur===tur); return `<div class="card" style="margin-bottom:16px">
+    <div class="card-body" style="padding-bottom:0"><p class="section-title">${baslik}</p></div>
+    <div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>Kod</th><th>Ad</th><th style="text-align:center">${tur==='kurumsal'?'Birim':'Süre'}</th><th style="text-align:right">Fiyat (KDV dahil)</th><th style="text-align:center">KDV</th><th style="text-align:center">Sıra</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
+    <tbody>${l.length?l.map(satir).join(''):`<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>`}</tbody></table></div></div>`; };
+  const e=_spEdit||{kod:'',tur:'bireysel',ad:'',gun:'',birim:'',birim_gun:7,fiyat:'',kdv_orani:20,sira:0,aktif:true};
+  const form=yaz?`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
+    <p class="section-title">${_spEdit?'Fiyatı düzenle: '+escH(e.kod):'Yeni Süper İlan fiyatı'}</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px">
+      ${_spEdit?'':`<div><label for="sp-kod">Kod</label><input id="sp-kod" placeholder="örn. super_14" value="${escH(e.kod)}"></div>
+      <div><label for="sp-tur">Hesap tipi</label><select id="sp-tur" onchange="el('sp-birim-k').style.display=this.value==='kurumsal'?'contents':'none'"><option value="bireysel">Bireysel</option><option value="kurumsal"${e.tur==='kurumsal'?' selected':''}>Kurumsal</option></select></div>`}
+      <div style="grid-column:span 2"><label for="sp-ad">Ad</label><input id="sp-ad" value="${escH(e.ad)}" placeholder="örn. Süper İlan 14 Gün"></div>
+      <div><label for="sp-fiyat">Fiyat (₺, KDV dahil)</label><input id="sp-fiyat" type="number" step="0.01" min="1" value="${e.fiyat??''}"></div>
+      <div><label for="sp-gun">${e.tur==='kurumsal'?'Geçerlilik (gün)':'Süre (gün)'}</label><input id="sp-gun" type="number" min="1" max="365" value="${e.gun??''}"></div>
+      <div id="sp-birim-k" style="display:${e.tur==='kurumsal'?'contents':'none'}">
+        <div><label for="sp-birim">Birim (adet)</label><input id="sp-birim" type="number" min="1" value="${e.birim??''}"></div>
+        <div><label for="sp-bgun">Birim başına gün</label><input id="sp-bgun" type="number" min="1" max="60" value="${e.birim_gun??7}"></div>
+      </div>
+      <div><label for="sp-kdv">KDV %</label><input id="sp-kdv" type="number" min="0" max="50" value="${e.kdv_orani??20}"></div>
+      <div><label for="sp-sira">Sıra</label><input id="sp-sira" type="number" value="${e.sira??0}"></div>
+      <div style="display:flex;align-items:center;gap:8px;padding-top:20px"><input id="sp-aktif" type="checkbox" ${e.aktif?'checked':''} style="width:18px;height:18px"><label for="sp-aktif" style="margin:0">Aktif</label></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" onclick="superKaydet()">${_spEdit?'Güncelle':'Ekle'}</button>
+      ${_spEdit?`<button class="btn btn-secondary" onclick="_spEdit=null;vSuperIlan()">İptal</button>`:''}</div>
+    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyat her zaman sunucuda hesaplanır: bireysel fiyat × ilanın ana kategorisinin faktörü. Kurumsal: 1 birim = 1 ilan için „birim başına gün“ kadar Süper; kullanılmayan birimler geçerlilik sonunda düşer.</p>
+  </div></div>`:'';
+  const faktor=`<div class="card"><div class="card-body" style="padding-bottom:0"><p class="section-title">Kategori faktörü (ana kategoriler)</p>
+    <p style="font-size:12.5px;color:#64748b;margin:-4px 0 10px">Bireysel Süper İlan fiyatı bu faktörle çarpılır (ör. Araba/Emlak için 2,0). Başlangıç her yerde 1,0.</p></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Ana kategori</th><th style="text-align:center">Faktör</th><th style="text-align:center">Örnek: 7 gün</th><th></th></tr></thead><tbody>
+    ${_spData.faktorler.map(k=>{ const s7=_spData.fiyatlar.find(f=>f.kod==='super_7'); return `<tr><td style="font-weight:600;color:#1a2e4a">${escH(k.ad)} <span style="color:#94a3b8;font-size:11.5px">${escH(k.slug)}</span></td>
+      <td style="text-align:center">${yaz?`<input id="spf-${k.kategori_id}" type="number" step="0.1" min="0.5" max="10" value="${k.faktor}" style="width:90px;text-align:center">`:k.faktor}</td>
+      <td style="text-align:center;color:#64748b">${s7?spTL(Math.round(s7.fiyat*k.faktor*100)/100):'—'}</td>
+      <td style="text-align:center">${yaz?`<button class="btn btn-secondary btn-sm" onclick="superFaktor(${k.kategori_id})">Kaydet</button>`:''}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+  V(superKopf('fiyatlar')+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+faktor);
+}
+function superDuzenle(id){ _spEdit=(_spData?.fiyatlar||[]).find(x=>x.id===id)||null; vSuperIlan(); window.scrollTo(0,0); }
+async function superKaydet(){
+  const n=v=>v===''?undefined:Number(v);
+  const b={ad:el('sp-ad').value.trim(),fiyat:n(el('sp-fiyat').value),gun:n(el('sp-gun').value),kdv_orani:n(el('sp-kdv').value),sira:n(el('sp-sira').value),aktif:el('sp-aktif').checked};
+  const tur=_spEdit?_spEdit.tur:el('sp-tur').value;
+  if(tur==='kurumsal'){ b.birim=n(el('sp-birim').value); b.birim_gun=n(el('sp-bgun').value); }
+  try{
+    if(_spEdit) await apiOk('/super/fiyatlar/'+_spEdit.id,{method:'PUT',body:JSON.stringify(b)});
+    else await apiOk('/super/fiyatlar',{method:'POST',body:JSON.stringify({...b,kod:el('sp-kod').value.trim(),tur})});
+    showToast('Kaydedildi ✓'); _spEdit=null; vSuperIlan();
+  }catch{}
+}
+async function superAktif(id,aktif){ try{ await apiOk('/super/fiyatlar/'+id,{method:'PUT',body:JSON.stringify({aktif})}); showToast(aktif?'Açıldı ✓':'Kapatıldı ✓'); }catch{} vSuperIlan(); }
+async function superFaktor(kid){ try{ await apiOk('/super/faktor/'+kid,{method:'PUT',body:JSON.stringify({faktor:Number(el('spf-'+kid).value)})}); showToast('Faktör kaydedildi ✓'); vSuperIlan(); }catch{} }
+async function vSuperAktif(){
+  Vloading();
+  const d=await api('/super/aktif').catch(()=>[]);
+  const KAYNAK={siparis:'Sipariş',kontingent:'Kontenjan',iade:'İade',admin:'Admin'};
+  V(superKopf('aktif')+`<div class="card" style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th>İlan</th><th>Satıcı</th><th>Bitiş</th><th>Kalan</th><th>Son kaynak</th><th>İlk alım</th></tr></thead><tbody>
+    ${(d||[]).length?d.map(i=>{ const kalan=Math.max(0,Math.ceil((new Date(i.boost_bitis)-Date.now())/86400000)); return `<tr>
+      <td><div style="font-weight:600;color:#1a2e4a">${escH(i.baslik)}</div><div style="font-size:11.5px;color:#94a3b8">No ${escH(i.ilan_numarasi||i.id)}${i.test_verisi?' · <span class="badge gray">Örnek</span>':''}</div></td>
+      <td>${escH(i.satici||'—')}${i.musteri_no?`<br><a href="#/musteri/${encodeURIComponent(i.musteri_no)}" style="font-size:11.5px">${escH(i.musteri_no)}</a>`:''}</td>
+      <td>${fmtDateTime(i.boost_bitis)}</td>
+      <td><span class="badge ${kalan<=1?'amber':'green'}">${kalan} gün</span></td>
+      <td style="color:#64748b">${KAYNAK[i.son_kaynak]||'— (eski kayıt)'}</td><td style="color:#64748b">${fmtDate(i.ilk_alim)}</td></tr>`; }).join('')
+    :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Şu an aktif Süper İlan yok</td></tr>`}
+  </tbody></table></div>`);
+}
+async function vSuperSiparisler(){
+  Vloading();
+  const d=await api('/super/siparisler').catch(()=>[]);
+  const DURUM={beklemede:['Beklemede','amber'],odendi:['Ödendi','green'],basarisiz:['Başarısız','red'],iptal:['İptal','gray'],iade:['İade','gray']};
+  V(superKopf('siparisler')+`<div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Ürün</th><th style="text-align:right">Tutar</th><th>Durum</th><th>Tarih</th></tr></thead><tbody>
+    ${(d||[]).length?d.map(s=>{ const [l,c]=DURUM[s.durum]||[s.durum,'gray']; return `<tr>
+      <td><a href="#/siparisler" style="font-weight:600">${escH(s.siparis_no)}</a>${s.saglayici_mod!=='live'?' <span class="badge amber">Sandbox</span>':''}${s.test_verisi?' <span class="badge gray">Test</span>':''}</td>
+      <td>${s.musteri_no?`<a href="#/musteri/${encodeURIComponent(s.musteri_no)}">${escH(s.musteri_no)}</a>`:'—'}<div style="font-size:11.5px;color:#94a3b8">${s.tur==='kurumsal'?'Kurumsal':'Bireysel'}</div></td>
+      <td>${escH(s.urun_adi)}<div style="font-size:11.5px;color:#94a3b8">${escH(s.kod||'')}${s.faktor&&Number(s.faktor)!==1?' · faktör '+escH(s.faktor):''}</div></td>
+      <td style="text-align:right;font-weight:700">${spTL(s.toplam)}</td>
+      <td><span class="badge ${c}">${l}</span></td><td style="color:#64748b">${fmtDateTime(s.created_at)}</td></tr>`; }).join('')
+    :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Henüz Süper İlan siparişi yok</td></tr>`}
+  </tbody></table></div>`);
+}
+async function vSuperKontingent(){
+  Vloading();
+  const d=await api('/super/kontingent').catch(()=>[]);
+  V(superKopf('kontingent')+`<div class="card" style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th>Firma</th><th>Sipariş</th><th style="text-align:center">Kalan / Toplam</th><th style="text-align:center">Kullanım</th><th>Geçerlilik</th><th>Durum</th></tr></thead><tbody>
+    ${(d||[]).length?d.map(k=>{ const aktiv=!k.iptal_at&&new Date(k.bitis)>new Date(); return `<tr>
+      <td>${escH(k.firma||'—')}${k.musteri_no?`<br><a href="#/musteri/${encodeURIComponent(k.musteri_no)}" style="font-size:11.5px">${escH(k.musteri_no)}</a>`:''}</td>
+      <td>${escH(k.siparis_no||'—')}</td>
+      <td style="text-align:center;font-weight:700">${k.birim_kalan} / ${k.birim_toplam}</td>
+      <td style="text-align:center">${k.kullanim}</td>
+      <td style="color:#64748b">${fmtDate(k.baslangic)} – ${fmtDate(k.bitis)}</td>
+      <td>${k.iptal_at?'<span class="badge gray">İade</span>':aktiv?'<span class="badge green">Aktif</span>':'<span class="badge gray">Süresi doldu</span>'}${k.test_verisi?' <span class="badge gray">Test</span>':''}</td></tr>`; }).join('')
+    :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Henüz kurumsal kontenjan yok</td></tr>`}
+  </tbody></table></div>`);
 }
 
 // ═══════════════════════════════════════════════

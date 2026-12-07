@@ -32,6 +32,8 @@ import GeriBildirimSheet from '../components/GeriBildirimSheet'
 // Paket D1: Hesabım › Bildirimler und App-Version (P16/P21)
 import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { appSurum, type AppSurum } from '../lib/cihaz'
+// Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI } from '../lib/super'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -143,6 +145,25 @@ export default function Dashboard({
 
   const [ilanlar, setIlanlar] = useState<(Listing & { ilanDurum: string })[]>([])
   const [arsiv, setArsiv] = useState<any[]>([])
+  // Süper-Status (GET /api/super/benim): Schlüssel = ilan_id und uuid → boost_bitis
+  const [superBitis, setSuperBitis] = useState<Record<string, string | null>>({})
+  const [superHak, setSuperHak] = useState(0)
+  useEffect(() => {
+    if (!user || (tab !== 'ilanlarim' && tab !== 'genel')) return
+    let ok = true
+    const laden = () => superBenim().then((b) => {
+      if (!ok) return
+      const m: Record<string, string | null> = {}
+      for (const i of b.ilanlar) { m[String(i.ilan_id)] = i.boost_bitis; if (i.uuid) m[i.uuid] = i.boost_bitis }
+      setSuperBitis(m)
+      setSuperHak(b.kontingent?.birim_kalan || 0)
+    }).catch(() => {})
+    laden()
+    window.addEventListener(SUPER_DEGISTI, laden)
+    return () => { ok = false; window.removeEventListener(SUPER_DEGISTI, laden) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, tab])
+  const superKalan = (l: Listing) => kalanGun(l.boostBitis || superBitis[l.id] || null)
   const [ilanFiltre, setIlanFiltre] = useState<'yayinda' | 'bekliyor' | 'pasif' | 'arsiv'>('yayinda')
   const [teklifler, setTeklifler] = useState<any[]>([])
   const [gelenBekleyen, setGelenBekleyen] = useState<number | null>(null)
@@ -362,6 +383,18 @@ export default function Dashboard({
           </div>
         </details>
       </div>
+      {/* Sitzung 21: Süper-Zeile nur für yayındaki ilanlar; Restlaufzeit sieht nur der Besitzer */}
+      {l.ilanDurum === 'aktif' && (() => {
+        const kalan = superKalan(l)
+        return (
+          <div className="alt">
+            {kalan > 0 && <span className="kb-spr-etiket" style={{ flex: 'none' }}>★ {t('Süper · {n} gün kaldı', { n: kalan })}</span>}
+            <button onClick={() => superKasseAc({ mod: 'bireysel', ilanId: l.id })}>
+              <i className="ti ti-star" /> {superHak > 0 ? t('Süper hakkı kullan ({n} kaldı)', { n: superHak }) : kalan > 0 ? t('Uzat') : t('Süper yap')}
+            </button>
+          </div>
+        )
+      })()}
     </div>
   )
 

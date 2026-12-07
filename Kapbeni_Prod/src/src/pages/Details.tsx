@@ -23,6 +23,8 @@ import { useGeriKapat } from '../lib/geriTusu'
 import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
 import { t, tk, yerel } from '../lib/dil'
 import { eksikAlanaGit } from '../lib/ileri'
+// Sitzung 21: „Süper yap“ für den Besitzer
+import SuperSahipKutu from '../components/SuperSahipKutu'
 
 interface Props {
   listing: Listing
@@ -519,6 +521,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               {listing.location && <span><i className="ti ti-map-pin" />{listing.location}</span>}
               {listing.date && <span><i className="ti ti-clock" />{listing.date}</span>}
             </div>
+            {/* Sitzung 21: Besitzer einer yayındaki İlan – Kasten „İlanını öne çıkar“ */}
+            {isOwner && ek?.ilanDurum === 'aktif' && <SuperSahipKutu ilanId={listing.id} ilanNumId={ilanNumId} />}
 
             {!isOwner && (
               <div className={`kb-det-knopf${teklifMoeglich ? '' : ' tek'}`}>

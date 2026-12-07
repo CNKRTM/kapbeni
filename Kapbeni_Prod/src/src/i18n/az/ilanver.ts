@@ -273,5 +273,16 @@ const s: Record<string, string> = {
   "Kabul ediyorum, gönder": "Razıyam, göndər",
   "Yapay zekâ inceliyor…": "Süni intellekt yoxlayır…",
   "bugün {n} hak": "bu gün {n} hüquq",
+  // YZ-Test 07.12.2026 (Y2–Y5)
+  "Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.": "Seçilən şəkil boş gəldi{n}. Zəhmət olmasa şəkli yenidən seç.",
+  "Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.": "Bu fayl dəstəklənən şəkil deyil{n}. JPEG, PNG, WebP, AVIF və ya HEIC seçə bilərsən.",
+  "Bu fotoğraf biçimi dönüştürülemedi{n}. Fotoğrafı JPEG olarak kaydedip tekrar dene.": "Bu şəkil formatı çevrilə bilmədi{n}. Şəkli JPEG kimi saxla və yenidən cəhd et.",
+  "{n} dosya atlandı.": "{n} fayl buraxıldı.",
+  "Seçtiğin fotoğraf uygulamaya ulaşmadı. Lütfen tekrar seç; olmazsa kamerayla çek veya başka bir klasörden seç.": "Seçdiyin şəkil tətbiqə çatmadı. Zəhmət olmasa yenidən seç; alınmasa, kamera ilə çək və ya başqa qovluqdan seç.",
+  "Fotoğraf eklenemedi. Lütfen tekrar dene veya başka bir fotoğraf seç.": "Şəkil əlavə edilə bilmədi. Yenidən cəhd et və ya başqa şəkil seç.",
+  "Yapay zekâ kategoriyi bulamadı. Bulduğu bilgiler aşağıda; kategoriyi seçince forma aktarılır.": "Süni intellekt kateqoriya tapmadı. Tanıdıqları aşağıdadır; kateqoriyanı seçdikdən sonra formaya köçürüləcək.",
+  "Güven": "Etibarlılıq",
+  "seçili": "seçilib",
+  "Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…": "Telefonun bu şəkil formatını aça bilmir; Kap Beni serverində JPEG-ə çevrilir (saxlanılmır)…",
 }
 export default s

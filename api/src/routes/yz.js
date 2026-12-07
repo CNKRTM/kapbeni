@@ -118,4 +118,25 @@ router.post('/tani', taniLimit, authMiddleware, async (req, res) => {
   } catch (e) { console.error('[yz/tani]', e.message); res.status(500).json({ hata: 'Bulut tanıma yapılamadı' }); }
 });
 
+// ── YZ-Test Y3 (07.12.2026): Bildformat umwandeln, wenn das Gerät es nicht selbst öffnen kann ──
+// (HEIC in der Android-WebView, AVIF in alten WebViews). Antwort ist ein JPEG; nichts wird gespeichert
+// oder protokolliert außer Format/Größe/Dauer bei Fehlern. Nur angemeldet (İlan ver verlangt ohnehin Login).
+const express = require('express');
+const bildFormat = require('../lib/bildFormat');
+const donusturLimit = rateLimit({ windowMs: 60_000, limit: 20, keyGenerator: ipKey, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } });
+router.post('/donustur', donusturLimit, authMiddleware, express.raw({ type: () => true, limit: '25mb' }), async (req, res) => {
+  const buf = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!buf || !buf.length) return res.status(400).json({ hata: 'Fotoğraf boş', kod: 'bos' });
+  const format = bildFormat.formatErkennen(buf);
+  if (!format) return res.status(415).json({ hata: 'Bu dosya desteklenen bir fotoğraf değil (JPEG, PNG, WebP, AVIF, HEIC).', kod: 'format' });
+  const t0 = Date.now();
+  try {
+    const jpeg = await bildFormat.alsJpeg(buf);
+    res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'no-store').set('X-Kp-Kaynak', format).send(jpeg);
+  } catch (e) {
+    console.warn('[yz/donustur]', format, buf.length, Date.now() - t0, 'ms', e.message);
+    res.status(422).json({ hata: 'Fotoğraf dönüştürülemedi. Dosya bozuk olabilir.', kod: 'donusum' });
+  }
+});
+
 module.exports = router;

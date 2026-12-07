@@ -16,6 +16,7 @@ const TERCIH = {
   mesaj: 'bildirim_mesaj',
   teklif_yeni: 'bildirim_teklif', teklif_kabul: 'bildirim_teklif', teklif_red: 'bildirim_teklif', teklif_karsi: 'bildirim_teklif',
   ilan_onay: 'bildirim_ilan', ilan_red: 'bildirim_ilan', medya: 'bildirim_ilan',
+  super_yarin: 'bildirim_ilan', super_bitti: 'bildirim_ilan',   // Sitzung 21: Süper İlan läuft ab
 };
 
 // Paket B (P6): diese Ereignisse gehen zusätzlich sofort als Push an die App (FCM, wenn live).
@@ -29,7 +30,7 @@ const pushTur = (tip) => {
   if (t.startsWith('teklif')) return 'teklifler';
   if (t.startsWith('degerlendirme')) return 'degerlendirme';
   if (t.startsWith('fiyat')) return 'fiyat';
-  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya'].includes(t) || t.startsWith('kimlik')) return 'hesap';
+  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya'].includes(t) || t.startsWith('kimlik') || t.startsWith('super')) return 'hesap';
   return 'mesajlar';
 };
 

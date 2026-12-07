@@ -2,8 +2,9 @@
 //  Inseratskarte im Stil von Entwurf A (.kb-card in styles/kb.css), UI A Stufe 1.
 //  Schnittstelle wie vorher (listing, isGridView, onSelect, onToggleFavorite),
 //  damit Startseite, Keşfet, Favoriler, Benzer İlanlar, Profil und Panel sie
-//  unverändert benutzen. Neu und optional: `super` (quadratisches Foto +
-//  „★ Süper“-Etikett) und `className`.
+//  unverändert benutzen. Neu und optional: `super` (quadratisches Foto der
+//  Süper-Reihe) und `className`. Das Etikett „★ Süper“ (unten rechts im Foto)
+//  erscheint seit Sitzung 21 NUR bei echten Süper-İlanlar (listing.super).
 //  Zustand steht unten links im Foto, damit oben links Platz für Overlays
 //  bleibt (z. B. „Düzenle“ im Panel).
 // ════════════════════════════════════════════════════════════════════════════
@@ -13,6 +14,8 @@ import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
 import { PuanKisa } from './kb/Puan'
 import { t, yerel } from '../lib/dil'
+// Süper-Etikett und Preisseite (Sitzung 21)
+import '../styles/super.css'
 
 interface Props {
   listing: Listing
@@ -55,7 +58,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         {listing.condition && (
           <span className={`kb-badge${sifir ? ' new' : durumSinifi(listing.durumKod)}`}>{sifir ? '✦ ' + t('Sıfır') : t(listing.condition)}</span>
         )}
-        {istSuper && <span className="kb-badge sup">★ {t('Süper')}</span>}
+        {listing.super && <span className="kb-badge sup">★ {t('Süper')}</span>}
         {/* D3: Muster-İlan sichtbar kennzeichnen */}
         {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
         {!favGizle && <button

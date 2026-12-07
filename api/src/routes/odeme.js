@@ -60,7 +60,9 @@ router.get('/paket/onizleme', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/paket/baslat', authMiddleware, async (req, res) => {
+// Gemeinsamer Start einer Bestellung mit iyzico Checkout Form (Paket/Kredi und seit Sitzung 21 Süper İlan).
+// hesaplaFn(db, user, body) liefert das Preisobjekt (wirft PS.SiparisHata o. ä. mit status) – Preis nie vom Client.
+async function odemeBaslat(req, res, hesaplaFn) {
   // App-Store-Regeln für digitale Güter: Kauf nur auf der Website
   if (appIstemci(req)) return res.status(403).json({ hata: 'Paket satın alma web sitesinden yapılır.', web: true });
   try {
@@ -73,7 +75,7 @@ router.post('/paket/baslat', authMiddleware, async (req, res) => {
     await PS.suresiDolanlar().catch(() => {});
     const acik = (await query(`SELECT count(*)::int n FROM paket_siparisleri WHERE user_id=$1 AND created_at > now() - interval '30 minutes'`, [req.user.id])).rows[0].n;
     if (acik >= 5) return res.status(429).json({ hata: 'Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.' });
-    const h = await PS.hesapla(pool, req.user, b);
+    const h = await hesaplaFn(pool, req.user, b);
     const fatura = PS.faturaKontrol(req.user, b.fatura || {});
     const ip = istemciIp(req);
     const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: 'web', mod: cfg.mod });
@@ -90,10 +92,11 @@ router.post('/paket/baslat', authMiddleware, async (req, res) => {
     await PS.olay(pool, s.id, 'iyzico_baslatildi', { mod: cfg.mod, tokenExpireTime: r.tokenExpireTime || null });
     res.status(201).json({ siparis_no: s.siparis_no, odeme_url: r.paymentPageUrl, toplam: Number(s.toplam), sandbox: cfg.sandbox });
   } catch (e) {
-    if (e instanceof PS.SiparisHata) return res.status(e.status).json({ hata: e.message, ...e.ek });
+    if (e instanceof PS.SiparisHata) return res.status(e.status).json({ hata: e.message, ...e.ek });   // auch SuperHata (Unterklasse)
     console.error('[odeme] baslat', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' });
   }
-});
+}
+router.post('/paket/baslat', authMiddleware, (req, res) => odemeBaslat(req, res, PS.hesapla));
 
 // iyzico schickt den Käufer per POST (application/x-www-form-urlencoded, Feld token) hierher.
 // Der Token selbst sagt nichts: maßgeblich ist allein die Server-Abfrage bei iyzico.
@@ -135,11 +138,17 @@ router.post('/iyzico-callback', express.urlencoded({ extended: false, limit: '20
   }
 });
 
+// Kundenansicht der Bestellung: bei Süper İlan zusätzlich das aktuelle Bitiş-Datum des İlans bzw. das Ende des Kontingents
+const SIPARIS_SQL = `SELECT s.*,
+    (SELECT CASE WHEN ${require('../lib/superIlan').superSql('i')} THEN i.boost_bitis END FROM ilanlar i WHERE i.id=s.ilan_id) AS super_boost_bitis,
+    (SELECT k.bitis FROM super_kontingent k WHERE k.siparis_id=s.id AND k.iptal_at IS NULL) AS super_kontingent_bitis
+  FROM paket_siparisleri s`;
+
 router.get('/siparis/:no', authMiddleware, async (req, res) => {
   const no = String(req.params.no || '');
   if (!/^KB-\d{6,}$/.test(no)) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
   await PS.suresiDolanlar().catch(() => {});
-  const s = (await query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1 AND user_id=$2', [no, req.user.id])).rows[0];
+  const s = (await query(`${SIPARIS_SQL} WHERE s.siparis_no=$1 AND s.user_id=$2`, [no, req.user.id])).rows[0];
   if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
   res.json(PS.kundeGorunum(s));
 });
@@ -169,8 +178,9 @@ router.get('/siparis/:no/fatura', authMiddleware, async (req, res) => {
 
 router.get('/siparislerim', authMiddleware, async (req, res) => {
   await PS.suresiDolanlar().catch(() => {});
-  const { rows } = await query('SELECT * FROM paket_siparisleri WHERE user_id=$1 ORDER BY id DESC LIMIT 20', [req.user.id]);
+  const { rows } = await query(`${SIPARIS_SQL} WHERE s.user_id=$1 ORDER BY s.id DESC LIMIT 20`, [req.user.id]);
   res.json(rows.map(PS.kundeGorunum));
 });
 
 module.exports = router;
+module.exports.odemeBaslat = odemeBaslat;   // Süper İlan (routes/super.js) nutzt denselben Weg
