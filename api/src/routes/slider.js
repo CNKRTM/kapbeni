@@ -4,14 +4,18 @@ const { yasakliBul } = require('../lib/yasakliIfadeler');
 
 // Stufe C3: nur aktive Slides im Zeitraum (baslangic/bitis), interne Felder nicht öffentlich,
 // Slides mit verbotenen Begriffen werden serverseitig nicht ausgeliefert (doppelt zum Admin-Filter).
+// P1 (07.12.2026): hero_slider ist die einzige Quelle des Startseiten-Sliders. Neu ausgeliefert:
+// kategori_slug, etiket, zweiter Knopf (cta2_*) und ceviri (Übersetzungen je Sprache, TR = Spalten).
+const cevMetin = (c) => Object.values(c && typeof c === 'object' ? c : {}).flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : []));
 router.get('/', async (req, res) => {
   try {
-    const { rows } = await query(`SELECT id, baslik, alt_baslik, cta_text, cta_link, bg_renk_1, bg_renk_2, gorsel_url, sira, ornek
+    const { rows } = await query(`SELECT id, baslik, alt_baslik, cta_text, cta_link, bg_renk_1, bg_renk_2, gorsel_url, sira, ornek,
+        kategori_slug, etiket, cta2_text, cta2_link, ceviri
       FROM hero_slider
       WHERE aktif=true AND (baslangic_tarihi IS NULL OR baslangic_tarihi <= NOW()) AND (bitis_tarihi IS NULL OR bitis_tarihi >= NOW())
       ORDER BY sira, id`);
     res.set('Cache-Control', 'public, max-age=60');
-    res.json(rows.filter((s) => !yasakliBul(s.baslik, s.alt_baslik, s.cta_text).length));
+    res.json(rows.filter((s) => !yasakliBul(s.baslik, s.alt_baslik, s.cta_text, s.cta2_text, s.etiket, ...cevMetin(s.ceviri)).length));
   } catch (e) { console.error('[slider]', e.message); res.status(500).json({ hata: 'Slider yüklenemedi' }); }
 });
 router.get('/trend', async (req, res) => {

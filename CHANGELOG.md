@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.88.0 — 2026-12-07
+
+Hero-Slider eine Quelle (hero_slider, 7 Sprachen, Admin Vitrin neu), Mini-Karte ohne Testinserate
+
 ## 1.87.1 — 2026-12-07
 
 P2: Destek-Mails nicht für Testkonten/Testadressen

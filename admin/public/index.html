@@ -55,6 +55,7 @@ tailwind.config={theme:{extend:{colors:{
 .vt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
 .vt-form input[type=color]{height:40px;padding:3px;cursor:pointer}
 .vt-form label{font-size:12px;font-weight:700;color:#475569;display:flex;flex-direction:column;gap:4px}
+/* P1: Ziehen zum Sortieren, Sprachreiter mit Häkchen */.vt-griff{flex:0 0 auto;align-self:center;cursor:grab;color:#94a3b8;font-size:20px;line-height:1;user-select:none}.vt-kart.vt-zieht{opacity:.5}.vt-dilsay{color:#15803d;font-weight:800}.akte-tab.on .vt-dilsay{color:#fff}
 .ri-kart{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}.ri-kart .ri-txt{flex:1 1 260px;min-width:0}.ri-kart .ri-akt{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
 @media(max-width:600px){.ri-kart .ri-akt{flex-direction:row;flex-wrap:wrap;width:100%}}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:600}
@@ -2925,21 +2926,33 @@ async function vSuperKontingent(){
 // VİTRİN / SLIDER (Stufe C3) — Slides der Startseite (KbHero), Daten /admin/api/vitrin
 // ═══════════════════════════════════════════════
 let VT=null;
+// P1 (07.12.2026): hero_slider ist die EINZIGE Quelle des Startseiten-Sliders. Die Website zeigt genau die
+// aktiven Slaytlar dieser Liste in dieser Reihenfolge, je Sprache aus ceviri (leer = Türkisch).
 const VT_DURUM={yayinda:['Yayında','green'],planli:['Planlı','blue'],bitti:['Süresi doldu','gray'],kapali:['Kapalı','gray']};
+const VT_DILLER=[['tr','Türkçe'],['de','Almanca'],['en','İngilizce'],['ar','Arapça'],['ru','Rusça'],['uk','Ukraynaca'],['az','Azerbaycanca']];
+const VT_ALAN=['baslik','alt_baslik','etiket','cta_text','cta2_text'];
 const vtBild=u=>u&&/^\/uploads\/slider\//.test(u)?API.replace(/\/api$/,'')+u:(u||'');
 const vtKlein=u=>u&&/^\/uploads\/slider\/slider_\d+_\d+\.webp$/.test(u)?vtBild(u.replace(/\.webp$/,'_sm.webp')):vtBild(u);
+const vtKat=slug=>(VT?.kategoriler||[]).find(k=>k.slug===slug)||null;
+const vtSlugAus=l=>(String(l||'').match(/^\/kategori\/([a-z0-9-]+)/)||[])[1]||null;
 function vtHedefAd(l){ if(!l) return 'Tüm ilanlar'; if(l==='/ilan-ver') return 'İlan ver'; if(l==='/ilanlar') return 'Tüm ilanlar';
-  const m=l.match(/^\/kategori\/([a-z0-9-]+)/); const k=m&&(VT?.kategoriler||[]).find(x=>x.slug===m[1]); return k?k.ad:(m?m[1]:l); }
-// Vorschau wie auf der Website: Desktop 21:9, Handy 4:5 (eigener Zuschnitt)
-function vtVorschau(x,mobil,bildUrl){
-  const ilanVer=x.cta_link==='/ilan-ver'; const kat=(x.cta_link||'').match(/^\/kategori\/([a-z0-9-]+)/);
-  const eyebrow=kat?vtHedefAd(x.cta_link):'Kap Beni';
+  const s=vtSlugAus(l); const k=s&&vtKat(s); return k?k.ad:(s||l); }
+// Anzahl Fremdsprachen mit Titel (für die Liste)
+const vtCevSay=x=>VT_DILLER.slice(1).filter(([d])=>x.ceviri?.[d]?.baslik).length;
+// Knopftext wie auf der Website (leer → Standard, „Hemen Al“ entfällt)
+function vtKnopf(txt,link){ const iv=/^\/ilan-ver/.test(link||''); const t=(txt||'').trim(); return {iv,t:!t||/hemen al/i.test(t)?(iv?'İlan ver':'İlanları gör'):t}; }
+// Vorschau wie auf der Website: Desktop 21:9, Handy 4:5 (eigener Zuschnitt), in Sprache dil (Rückfall Türkisch)
+function vtVorschau(x,mobil,bildUrl,dil='tr'){
+  const c=(dil!=='tr'&&x.ceviri?.[dil])||{}; const tx=k=>c[k]||x[k]||'';
+  const kat=vtKat(x.kategori_slug||vtSlugAus(x.cta_link));
+  const eyebrow=tx('etiket')||(kat?((dil!=='tr'&&kat.ceviriler?.[dil])||kat.ad):'Kap Beni');
   const bild=bildUrl!==undefined?bildUrl:(mobil?vtKlein(x.gorsel_url):vtBild(x.gorsel_url));
-  const cta=!x.cta_text||/hemen al/i.test(x.cta_text)?'İlanları gör':x.cta_text;
+  const kn=[]; if(x.cta_link||x.cta_text) kn.push(vtKnopf(tx('cta_text'),x.cta_link)); if(x.cta2_link) kn.push(vtKnopf(tx('cta2_text'),x.cta2_link));
+  if(!kn.length) kn.push(vtKnopf('','/ilanlar'));
   return `<div class="vt-on ${mobil?'m':'d'}${bild?'':' verlauf'}" style="${bild?'':`background:linear-gradient(135deg,${escH(x.bg_renk_1||'#B61722')},${escH(x.bg_renk_2||'#E53935')})`}">
     ${bild?`<img src="${escH(bild)}" alt="">`:''}
-    <div class="vt-cap"><div class="e">${escH(eyebrow)}${x.ornek?'<span class="vt-orn">Örnek</span>':''}</div><div class="h">${escH(x.baslik||'Başlık')}</div>${x.alt_baslik?`<div class="p">${escH(x.alt_baslik)}</div>`:'<div class="p"></div>'}
-      <span class="b">${escH(cta)} →</span>${ilanVer?'':'<span class="b w">+ İlan ver</span>'}</div></div>`;
+    <div class="vt-cap"${dil==='ar'?' dir="rtl"':''}><div class="e">${escH(eyebrow)}${kat?.yakinda?'<span class="vt-orn">Yakında</span>':''}${x.ornek?'<span class="vt-orn">Örnek</span>':''}</div><div class="h">${escH(tx('baslik')||'Başlık')}</div>${tx('alt_baslik')?`<div class="p">${escH(tx('alt_baslik'))}</div>`:'<div class="p"></div>'}
+      ${kn.map((k,i)=>`<span class="b${i?' w':''}">${k.iv?'+ ':''}${escH(k.t)}${!k.iv&&!i?' →':''}</span>`).join('')}</div></div>`;
 }
 async function vVitrin(){
   Vloading();
@@ -2948,21 +2961,26 @@ async function vVitrin(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
       <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">Vitrin nedir?</p>
-      Ana sayfanın en üstündeki büyük, kayan görsel alanıdır (slider). Her slayt bir görsel, başlık, kısa metin ve bir hedeften oluşur: bir kategori, „İlan ver“ veya tüm ilanlar.
-      Sitede yalnızca <b>açık</b> ve <b>tarih aralığındaki</b> slaytlar, aşağıdaki sırayla gösterilir. Görsel masaüstünde geniş (21:9), telefonda dikey (4:5) kırpılır; önizleme ikisini de gösterir.
+      Ana sayfanın en üstündeki büyük, kayan görsel alanıdır (slider). Sitede <b>tam olarak</b> bu listedeki <b>açık</b> ve <b>tarih aralığındaki</b> slaytlar, <b>buradaki sırayla</b> gösterilir; başka kaynak yoktur.
+      Sırayı kartları sürükleyerek (veya ↑ ↓ ile) değiştirin. Her slayt: görsel, kategori, etiket, başlık, kısa metin ve en fazla 2 düğme (hedef: kategori, „İlan ver“ veya tüm ilanlar).
+      Metinler 7 dilde girilebilir; boş bırakılan dilde Türkçe metin gösterilir. Etiket boşsa kategori adı kullanılır. „Yakında“ kategorilerinde etiket otomatik eklenir, metni siz belirlersiniz.
+      Sağ üstteki küçük kart, seçili kategorinin en yeni gerçek ilanını gösterir (örnek/test ilanları hariç).
+      Görsel masaüstünde geniş (21:9), telefonda dikey (4:5) kırpılır; önizleme ikisini de gösterir.
       Kap Beni yalnızca platformdur: güvence, güvenli ödeme, taksit, cüzdan, kargo takibi, „Hemen Al“, „incelenir“ gibi ifadeler sunucu tarafından reddedilir.
     </div></div>
     ${yaz?'<div><button class="btn btn-primary btn-sm" id="vt-yeni" onclick="vtForm()">+ Yeni slayt</button></div>':''}
     <div id="vt-form-box"></div>
-    ${L.length?L.map((x,i)=>{ const [dt,dc]=VT_DURUM[x.durum]||['—','gray'];
-      return `<div class="card"><div class="card-body"><div class="vt-zeile">
+    <div id="vt-liste" style="display:flex;flex-direction:column;gap:12px">
+    ${L.length?L.map((x,i)=>{ const [dt,dc]=VT_DURUM[x.durum]||['—','gray']; const kat=vtKat(x.kategori_slug);
+      return `<div class="card vt-kart" data-id="${+x.id}" ${yaz?'draggable="true"':''}><div class="card-body"><div class="vt-zeile">
+        ${yaz?'<div class="vt-griff" title="Sürükleyerek sırala" aria-hidden="true">⠿</div>':''}
         <div class="vt-th">${vtVorschau(x,false)}</div>
         <div class="vt-tx">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
             <span class="badge ${dc}"><div class="dot ${dc}"></div>${dt}</span>
             ${x.ornek?'<span class="kp-test">ÖRNEK</span>':''}
             ${x.yasakli.length?`<span class="badge red"><div class="dot red"></div>Yasaklı ifade: ${escH(x.yasakli.join(', '))}</span>`:''}
-            <span style="font-size:12px;color:#64748b">Sıra ${i+1} · Hedef: ${escH(vtHedefAd(x.cta_link))}</span>
+            <span style="font-size:12px;color:#64748b">Sıra ${i+1} · Kategori: ${escH(kat?kat.ad:'—')} · Düğme: ${escH(vtHedefAd(x.cta_link))}${x.cta2_link?' + '+escH(vtHedefAd(x.cta2_link)):''} · Çeviri ${vtCevSay(x)}/6</span>
           </div>
           <p style="font-weight:700;color:#1a2e4a;margin:0;overflow-wrap:anywhere">${escH(x.baslik)}</p>
           <p style="font-size:12.5px;color:#64748b;margin:2px 0 6px;overflow-wrap:anywhere">${escH(x.alt_baslik||'')}</p>
@@ -2976,57 +2994,111 @@ async function vVitrin(){
             ${sil?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="vtSil(${+x.id})">Sil</button>`:''}
           </div>`:''}
         </div></div></div></div>`; }).join(''):'<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:40px">Henüz slayt yok</div></div>'}
+    </div>
   </div>`);
+  if(yaz) vtZiehenKur();
+}
+// Reihenfolge per Ziehen (Desktop, HTML5 Drag & Drop); am Handy bleiben ↑ ↓
+function vtZiehenKur(){
+  const box=el('vt-liste'); if(!box) return; let zieh=null;
+  box.querySelectorAll('.vt-kart').forEach(k=>{
+    k.addEventListener('dragstart',e=>{ zieh=k; k.classList.add('vt-zieht'); e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain',k.dataset.id);}catch{} });
+    k.addEventListener('dragend',()=>{ k.classList.remove('vt-zieht'); box.querySelectorAll('.vt-ueber').forEach(x=>x.classList.remove('vt-ueber')); });
+    k.addEventListener('dragover',e=>{ if(!zieh||zieh===k) return; e.preventDefault(); e.dataTransfer.dropEffect='move';
+      const r=k.getBoundingClientRect(); const davor=e.clientY<r.top+r.height/2; box.insertBefore(zieh,davor?k:k.nextSibling); });
+    k.addEventListener('drop',async e=>{ e.preventDefault(); });
+  });
+  box.addEventListener('drop',async e=>{ e.preventDefault(); if(!zieh) return; zieh=null;
+    const ids=[...box.querySelectorAll('.vt-kart')].map(k=>+k.dataset.id);
+    if(ids.join()===VT.slaytlar.map(x=>x.id).join()) return;
+    await apiOk('/vitrin/sira',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})}); showToast('Sıra kaydedildi ✓'); vVitrin(); });
 }
 function vtForm(id){
-  const x=id?VT.slaytlar.find(s=>s.id===id):{aktif:true,ornek:false};
+  const x=id?VT.slaytlar.find(s=>s.id===id):{aktif:true,ornek:false,cta_link:'/ilanlar',ceviri:{}};
   const d=v=>v?String(v).slice(0,10):'';
-  const opt=[['/ilanlar','Tüm ilanlar'],['/ilan-ver','İlan ver'],...VT.kategoriler.map(k=>['/kategori/'+k.slug,k.ad])];
-  if(x.cta_link&&!opt.some(o=>o[0]===x.cta_link)) opt.unshift([x.cta_link,vtHedefAd(x.cta_link)+' ('+x.cta_link+')']);   // vorhandener Link mit Filter bleibt wählbar
+  const opt=[['/ilanlar','Tüm ilanlar'],['/ilan-ver','İlan ver'],...VT.kategoriler.map(k=>['/kategori/'+k.slug,'Kategori: '+k.ad])];
+  const optMit=v=>(v&&!opt.some(o=>o[0]===v)?[[v,vtHedefAd(v)+' ('+v+')'],...opt]:opt);   // vorhandener Link mit Filter bleibt wählbar
+  const sel=(idS,v,leer)=>`<select id="${idS}" onchange="vtCanli()">${leer?`<option value="" ${v?'':'selected'}>— Düğme yok —</option>`:''}${optMit(v).map(([o,l])=>`<option value="${escH(o)}" ${(v||(leer?'':'/ilanlar'))===o?'selected':''}>${escH(l)}</option>`).join('')}</select>`;
+  // Texte je Sprache: tr aus den Spalten, Rest aus ceviri
+  VT._t={tr:Object.fromEntries(VT_ALAN.map(k=>[k,x[k]||'']))};
+  for(const [dl] of VT_DILLER.slice(1)) VT._t[dl]=Object.fromEntries(VT_ALAN.map(k=>[k,x.ceviri?.[dl]?.[k]||'']));
+  VT._dil='tr';
   el('vt-form-box').innerHTML=`<div class="card" id="vt-form"><div class="card-body" style="display:flex;flex-direction:column;gap:12px">
     <p style="font-weight:800;color:#1a2e4a;margin:0">${id?'Slaytı düzenle':'Yeni slayt'}</p>
     <div class="vt-form">
-      <label>Başlık *<input id="vt-baslik" maxlength="80" value="${escH(x.baslik||'')}" oninput="vtCanli()"></label>
-      <label>Kısa metin<input id="vt-alt" maxlength="160" value="${escH(x.alt_baslik||'')}" oninput="vtCanli()"></label>
-      <label>Düğme metni<input id="vt-cta" maxlength="30" value="${escH(x.cta_text||'')}" placeholder="İlanları gör" oninput="vtCanli()"></label>
-      <label>Hedef<select id="vt-link" onchange="vtCanli()">${opt.map(([v,l])=>`<option value="${escH(v)}" ${(x.cta_link||'/ilanlar')===v?'selected':''}>${escH(l)}</option>`).join('')}</select></label>
+      <label>Kategori<select id="vt-kat" onchange="vtKatSec()"><option value="">— Kategorisiz —</option>${VT.kategoriler.map(k=>`<option value="${escH(k.slug)}" ${x.kategori_slug===k.slug?'selected':''}>${escH(k.ad)}${k.yakinda?' (Yakında)':''}</option>`).join('')}</select></label>
+      <label>1. düğme hedefi${sel('vt-link',x.cta_link||'/ilanlar',false)}</label>
+      <label>2. düğme hedefi${sel('vt-link2',x.cta2_link||'',true)}</label>
       <label>Başlangıç<input type="date" id="vt-bas" value="${d(x.baslangic_tarihi)}"></label>
       <label>Bitiş<input type="date" id="vt-bit" value="${d(x.bitis_tarihi)}"></label>
+      <label>Görsel (JPG/PNG/WebP, en fazla 8 MB)<input type="file" id="vt-gorsel" accept="image/jpeg,image/png,image/webp" onchange="vtCanli()"></label>
       <label>Renk 1 (görsel yoksa)<input type="color" id="vt-r1" value="${escH(x.bg_renk_1||'#b61722')}" oninput="vtCanli()"></label>
       <label>Renk 2<input type="color" id="vt-r2" value="${escH(x.bg_renk_2||'#e53935')}" oninput="vtCanli()"></label>
-      <label>Görsel (JPG/PNG/WebP, en fazla 8 MB)<input type="file" id="vt-gorsel" accept="image/jpeg,image/png,image/webp" onchange="vtCanli()"></label>
       <label>Dahili not (sitede görünmez)<input id="vt-not" maxlength="500" value="${escH(x.aciklama_admin||'')}"></label>
+    </div>
+    <div>
+      <p style="font-size:12px;font-weight:700;color:#475569;margin:0 0 6px">Metinler (dil seçin; boş alanlarda sitede Türkçe metin görünür)</p>
+      <nav class="akte-tabs" id="vt-diller" role="tablist">${VT_DILLER.map(([dl,ad])=>`<a class="akte-tab${dl==='tr'?' on':''}" role="tab" href="javascript:void 0" data-dil="${dl}" onclick="vtDil('${dl}')">${escH(ad)}<span class="vt-dilsay" id="vt-ds-${dl}"></span></a>`).join('')}</nav>
+    </div>
+    <div class="vt-form" id="vt-metin">
+      <label>Başlık<span id="vt-zor"> *</span><input id="vt-baslik" maxlength="120" oninput="vtCanli()"></label>
+      <label>Kısa metin<input id="vt-alt" maxlength="240" oninput="vtCanli()"></label>
+      <label>Etiket (boş = kategori adı)<input id="vt-etiket" maxlength="60" oninput="vtCanli()"></label>
+      <label>1. düğme metni<input id="vt-cta" maxlength="40" oninput="vtCanli()"></label>
+      <label>2. düğme metni<input id="vt-cta2" maxlength="40" oninput="vtCanli()"></label>
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px">
       ${id?'':'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-aktif" checked> Hemen yayınla</label>'}
       <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-ornek" ${x.ornek?'checked':''} onchange="vtCanli()"> Örnek içerik (sitede „Örnek“ etiketi)</label>
       ${id&&x.gorsel_url?'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-gsil" onchange="vtCanli()"> Görseli kaldır</label>':''}
     </div>
-    <p style="font-size:12px;font-weight:700;color:#475569;margin:0">Önizleme (sitedeki gibi)</p>
+    <p style="font-size:12px;font-weight:700;color:#475569;margin:0">Önizleme (sitedeki gibi, seçili dilde)</p>
     <div class="vt-grid" id="vt-canli"></div>
     <p id="vt-uyari" style="color:#b91c1c;font-size:12.5px;margin:0"></p>
     <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" id="vt-kaydet" onclick="vtKaydet(${id||0})">Kaydet</button><button class="btn btn-secondary btn-sm" onclick="el('vt-form-box').innerHTML=''">Vazgeç</button></div>
   </div></div>`;
-  VT._alt=x; vtCanli(); el('vt-form').scrollIntoView({behavior:'smooth',block:'start'});
+  VT._alt=x; vtDilYukle(); vtCanli(); el('vt-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+const VT_FELD={baslik:'vt-baslik',alt_baslik:'vt-alt',etiket:'vt-etiket',cta_text:'vt-cta',cta2_text:'vt-cta2'};
+// Eingaben der aktuellen Sprache merken bzw. laden (Platzhalter = türkischer Text)
+function vtDilMerken(){ for(const [k,i] of Object.entries(VT_FELD)) VT._t[VT._dil][k]=el(i).value; }
+function vtDilYukle(){
+  const dl=VT._dil, tr=VT._t.tr;
+  for(const [k,i] of Object.entries(VT_FELD)){ const f=el(i); f.value=VT._t[dl][k]||''; f.placeholder=dl==='tr'?(k==='cta_text'?'İlanları gör':k==='cta2_text'?'İlan ver':''):(tr[k]||''); f.dir=dl==='ar'?'rtl':'ltr'; }
+  el('vt-zor').style.display=dl==='tr'?'':'none';
+  document.querySelectorAll('#vt-diller .akte-tab').forEach(a=>a.classList.toggle('on',a.dataset.dil===dl));
+}
+function vtDil(dl){ vtDilMerken(); VT._dil=dl; vtDilYukle(); vtCanli(); }
+// Kategorie gewählt: 1. Knopf zeigt auf die Kategorie, solange er nicht bewusst auf „İlan ver“ steht
+function vtKatSec(){ const s=el('vt-kat').value, l=el('vt-link');
+  if(s&&l.value!=='/ilan-ver'&&[...l.options].some(o=>o.value==='/kategori/'+s)) l.value='/kategori/'+s; vtCanli(); }
+function vtDaten(){
+  vtDilMerken(); const tr=VT._t.tr, ceviri={};
+  for(const [dl] of VT_DILLER.slice(1)){ const z={}; for(const k of VT_ALAN){ const v=(VT._t[dl][k]||'').trim(); if(v) z[k]=v; } if(Object.keys(z).length) ceviri[dl]=z; }
+  return {baslik:tr.baslik,alt_baslik:tr.alt_baslik,etiket:tr.etiket,cta_text:tr.cta_text,cta2_text:tr.cta2_text,
+    cta_link:el('vt-link').value,cta2_link:el('vt-link2').value,kategori_slug:el('vt-kat').value,
+    bg_renk_1:el('vt-r1').value,bg_renk_2:el('vt-r2').value,ornek:el('vt-ornek').checked,gorsel_url:VT._alt?.gorsel_url||null,ceviri};
 }
 // Live-Vorschau + Hinweis auf verbotene Begriffe schon beim Tippen (Server prüft verbindlich)
-const VT_YASAK=/g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim/i;
+const VT_YASAK=/g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim|en\s+iyi\s+fiyat|tasarruf/i;
 let _vtObj=null;
 function vtCanli(){
-  const x={baslik:el('vt-baslik').value,alt_baslik:el('vt-alt').value,cta_text:el('vt-cta').value,cta_link:el('vt-link').value,
-    bg_renk_1:el('vt-r1').value,bg_renk_2:el('vt-r2').value,ornek:el('vt-ornek').checked,gorsel_url:VT._alt?.gorsel_url||null};
+  const x=vtDaten();
   if(el('vt-gsil')?.checked) x.gorsel_url=null;
   const f=el('vt-gorsel').files[0]; if(_vtObj){ URL.revokeObjectURL(_vtObj); _vtObj=null; }
   let bild; if(f){ _vtObj=URL.createObjectURL(f); bild=_vtObj; }
-  el('vt-canli').innerHTML=`<div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Masaüstü</p>${vtVorschau(x,false,bild)}</div><div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Telefon</p>${vtVorschau(x,true,bild)}</div>`;
-  const m=`${x.baslik} ${x.alt_baslik} ${x.cta_text}`.match(VT_YASAK);
-  el('vt-uyari').textContent=m?`„${m[0]}“ ifadesi kullanılamaz; kayıt reddedilir.`:'';
+  const dl=VT._dil;
+  el('vt-canli').innerHTML=`<div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Masaüstü (21:9)</p>${vtVorschau(x,false,bild,dl)}</div><div><p style="font-size:11px;color:#94a3b8;margin:0 0 4px">Telefon (4:5)</p>${vtVorschau(x,true,bild,dl)}</div>`;
+  for(const [d2] of VT_DILLER){ const s=el('vt-ds-'+d2); if(s) s.textContent=(d2==='tr'?x.baslik:x.ceviri[d2]?.baslik)?' ✓':''; }
+  const alle=[x.baslik,x.alt_baslik,x.etiket,x.cta_text,x.cta2_text,...Object.values(x.ceviri).flatMap(v=>Object.values(v))].join(' ');
+  const m=alle.match(VT_YASAK);
+  el('vt-uyari').textContent=m?`„${m[0]}“ ifadesi kullanılamaz; kayıt reddedilir.`:(x.cta2_link&&!x.cta2_text?'2. düğme için Türkçe metin girin.':'');
 }
 async function vtKaydet(id){
-  const fd=new FormData();
-  fd.append('baslik',el('vt-baslik').value); fd.append('alt_baslik',el('vt-alt').value); fd.append('cta_text',el('vt-cta').value);
-  fd.append('cta_link',el('vt-link').value); fd.append('baslangic_tarihi',el('vt-bas').value); fd.append('bitis_tarihi',el('vt-bit').value);
-  fd.append('bg_renk_1',el('vt-r1').value); fd.append('bg_renk_2',el('vt-r2').value); fd.append('aciklama_admin',el('vt-not').value);
+  const x=vtDaten(), fd=new FormData();
+  for(const k of ['baslik','alt_baslik','etiket','cta_text','cta_link','cta2_text','cta2_link','kategori_slug','bg_renk_1','bg_renk_2']) fd.append(k,x[k]||'');
+  fd.append('ceviri',JSON.stringify(x.ceviri));
+  fd.append('baslangic_tarihi',el('vt-bas').value); fd.append('bitis_tarihi',el('vt-bit').value); fd.append('aciklama_admin',el('vt-not').value);
   fd.append('ornek',el('vt-ornek').checked?'true':'false');
   if(!id) fd.append('aktif',el('vt-aktif').checked?'true':'false');
   if(el('vt-gsil')?.checked) fd.append('gorsel_sil','true');

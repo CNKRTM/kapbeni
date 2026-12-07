@@ -2,25 +2,22 @@
 //  Hero-Slider der Startseite (Entwurf A): Ken Burns + Fortschrittsbalken,
 //  Wischen am Handy, Pfeile ab 700 px.
 //
-//  Seit 03.12.2026 (Burak): je HAUPTKATEGORIE eine Folie, Reihenfolge wie die
-//  Kategorieleiste (GET /api/kategoriler über useKategoriAgac). Kommt eine neue
-//  Hauptkategorie dazu, bekommt sie automatisch eine Folie (Standardtext, Verlauf
-//  mit Kategorie-Icon, solange kein Foto hinterlegt ist).
-//  - Texte/Fotos je Slug: KAT_FOLIE unten, Fotos unter public/hero/kat/<slug>.webp
-//    (Herkunft je Bild in Kapbeni_Prod/src/BILDQUELLEN.md, bewusst nicht unter public/).
-//  - Pflegt der Admin unter „Vitrin / Slider“ (GET /api/slider, Tabelle hero_slider) eine
-//    Folie für eine Hauptkategorie, gilt die erste davon (Titel, Text, Bild, Örnek) statt
-//    des Standards. Weitere Admin-Folien derselben Kategorie entfallen (eine Folie je
-//    Kategorie); Folien ohne Kategorie (z. B. „İlan ver“) stehen am Ende.
-//  - „Yakında“-Kategorien (Feld yakinda, z. B. Emlak, Kiralama): eigene Texte ohne
-//    Versprechen, dass es schon İlanlar gibt; Knöpfe „+ İlan ver“ und „Kategoriye göz at“.
-//  - Folien mit Texten, die Buraks Regel widersprechen (güvence/güvenli, „Cüzdanım Güvende“,
-//    Taksit, alte Marke „Sattım Gitti“, unbelegte Größenangaben), werden nicht gezeigt.
-//  - „Hemen Al“ als Knopftext wird zu „İlanları gör“ (Hemen Al entfällt).
-//  - Mini-Karte oben rechts: das neueste echte İlan der Kategorie mit Foto (GET /api/arama,
-//    nachgeladen für die aktuelle und die nächste Folie). Ohne İlan keine Karte. Ist das İlan
-//    ein Muster-/Testinserat (test_verisi), trägt die Karte „Örnek“ wie ProductCard.
-//  - „Örnek“ an der Überschrift nur bei Admin-Folien mit ornek=true (Musterinhalte).
+//  Seit P1 (07.12.2026, Burak): EINE Quelle. Der Slider zeigt genau die aktiven Folien aus
+//  Admin › Vitrin / Slider (GET /api/slider, Tabelle hero_slider) in der Reihenfolge `sira`.
+//  - Texte in der gewählten Sprache aus `ceviri[dil]` (Titel, Text, Label, Knopftexte),
+//    Rückfall Türkisch (Spalten); fehlt eine Übersetzung, läuft der türkische Text durch t().
+//  - Label: `etiket` (bzw. ceviri.etiket), sonst Name der Hauptkategorie (kategori_slug), sonst „Kap Beni“.
+//  - Bis zu 2 Knöpfe (cta_text/cta_link, cta2_text/cta2_link): 1. rot, 2. weiß. Ziel /kategori/<slug>,
+//    /ilan-ver oder /ilanlar. „İlan ver“ bekommt ein „+“, der rote Knopf sonst ein „→“.
+//  - „Yakında“-Kategorien tragen das Etikett (KatEtiket); was die Folie sagt, entscheidet der Admin.
+//  - KAT_FOLIE + public/hero/kat/<slug>.webp nur noch als NOTFALL, wenn die API keine Folie liefert
+//    (Fehler oder alle Folien aus). Die Inhalte stehen seit P1 in hero_slider
+//    (api/scripts/seed-vitrin-kategori.js), Herkunft der Bilder in Kapbeni_Prod/src/BILDQUELLEN.md.
+//  - Folien mit Texten, die Buraks Regel widersprechen (güvence/güvenli, Cüzdan, Taksit, „Sattım Gitti“ …),
+//    werden nicht gezeigt (doppelt zur Prüfung im Server/Admin).
+//  - Mini-Karte oben rechts: das neueste ECHTE İlan der Kategorie mit Foto (GET /api/arama, für die
+//    aktuelle und die nächste Folie). Muster-/Testinserate (test_verisi) sind ausgeschlossen.
+//  - „Örnek“ an der Überschrift nur bei Folien mit ornek=true (Musterinhalte).
 //  - Viele Folien: Punkte werden zum schmalen Segmentbalken mit Zähler (ab 9 Folien).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -30,21 +27,27 @@ import { useKategoriAgac, hauptKategorie, type Category } from '../../data/kateg
 import { kleinUrl } from '../../lib/medya'
 import { formatFiyat } from '../ProductCard'
 import { KatEtiket } from './KatIcon'
-import { t } from '../../lib/dil'
+import { t, aktifDil } from '../../lib/dil'
 
+type CevAlan = 'baslik' | 'alt_baslik' | 'etiket' | 'cta_text' | 'cta2_text'
 interface ApiSlide {
   id: number
   baslik: string
   alt_baslik: string | null
   cta_text: string | null
   cta_link: string | null
+  cta2_text?: string | null
+  cta2_link?: string | null
   bg_renk_1: string | null
   bg_renk_2: string | null
   gorsel_url: string | null
   ornek?: boolean
+  kategori_slug?: string | null
+  etiket?: string | null
+  ceviri?: Record<string, Partial<Record<CevAlan, string>>> | null
 }
 
-/** Standardtexte je Hauptkategorie (Slug). Fehlt ein Slug, gilt STANDARD_FOLIE. */
+/** NOTFALL-Texte je Hauptkategorie (nur bei leerer API). Fehlt ein Slug, gilt STANDARD_FOLIE. */
 const KAT_FOLIE: Record<string, { baslik: string; alt: string; foto?: boolean }> = {
   'araba': { baslik: 'Sıfır mı, ikinci el mi?', alt: 'Bireysel satıcıdan veya galeriden araç ilanlarına göz at, satıcıyla doğrudan yazış.', foto: true },
   'emlak': { baslik: 'Emlak çok yakında', alt: 'Satılık ve kiralık konut, arsa, işyeri: kategori hazırlanıyor. İlk ilanı sen ver.', foto: true },
@@ -74,23 +77,32 @@ const katFoto = (slug: string) => (KAT_FOLIE[slug]?.foto ? `/hero/kat/${slug}.we
 const VERBOTEN = /g[üu]ven|c[üu]zdan|taksit|satt[ıi]m\s*gitti|milyon|en\s+b[üu]y[üu]k|hemen\s+al\b|[öo]deme|kargo\s+takib|treuhand|emanet\s+hesab|incelen|selfie|[öo]z[çc]ekim|en\s+iyi\s+fiyat|tasarruf/i
 // Handy-Zuschnitt eines Vitrin-Bildes (nur eigene Uploads)
 const sliderKlein = (u: string | null) => (u && /^\/uploads\/slider\/slider_\d+_\d+\.webp$/.test(u) ? u.replace(/\.webp$/, '_sm.webp') : null)
-const slugAus = (link: string | null) => (link || '').match(/\/kategori\/([a-z0-9-]+)/)?.[1] || null
+const slugAus = (link: string | null | undefined) => (link || '').match(/\/kategori\/([a-z0-9-]+)/)?.[1] || null
 
-/** Eine Folie, egal ob aus der Kategorie (Standard) oder aus einer Admin-Folie. */
+/** Ein Knopf der Folie: Ziel Kategorie, İlan ver oder alle İlanlar */
+interface Knopf { text: string; ilanVer: boolean; hedef: string | null }
+
+/** Eine Folie, egal ob aus hero_slider oder (Notfall) aus KAT_FOLIE. */
 interface Folie {
   key: string
+  etiket: string
   baslik: string
   alt: string
   foto: string | null
   klein: string | null
   ornek: boolean
   haupt: Category | null
-  /** Ziel von „İlanları gör“ (Kategorie- oder Unterkategorie-Slug) */
-  hedef: string | null
-  ctaText: string
-  ilanVer: boolean
-  yakinda: boolean
+  knoepfe: Knopf[]
   renk: [string, string]
+}
+
+// Knopf aus Text + Link; leerer Text → passender Standardtext, „Hemen Al“ entfällt (→ „İlanları gör“)
+function knopfAus(text: string | null | undefined, link: string | null | undefined, uebersetzt: string | undefined): Knopf {
+  const ilanVer = /^\/ilan-ver/.test(link || '')
+  const roh = (text || '').trim()
+  const standard = ilanVer ? 'İlan ver' : 'İlanları gör'
+  const txt = !roh || /hemen al/i.test(roh) ? t(standard) : (uebersetzt || t(roh))
+  return { text: txt, ilanVer, hedef: slugAus(link) }
 }
 
 interface Props {
@@ -105,12 +117,13 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   const [slides, setSlides] = useState<ApiSlide[] | null>(null)
   const [cur, setCur] = useState(0)
   const { kategoriler, loading: katLaedt } = useKategoriAgac()
+  const dil = aktifDil()
   const sx = useRef<number | null>(null)
   // v1.60: Auto-Weiter pausiert, solange Maus/Fokus/Finger auf dem Slider liegt — vorher wechselte das
   // Slide mitten im Zielen, und der Klick auf „İlanları gör“ / „+ İlan ver“ ging ins Leere.
   const [pause, setPause] = useState(false)
   const touchT = useRef<number | undefined>(undefined)
-  // Mini-Karte je Hauptkategorie: undefined = noch nicht geladen, null = kein İlan mit Foto
+  // Mini-Karte je Hauptkategorie: undefined = noch nicht geladen, null = kein echtes İlan mit Foto
   const [popJeKat, setPopJeKat] = useState<Record<string, Listing | null>>({})
   const popLaedt = useRef(new Set<string>())
 
@@ -121,48 +134,43 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   }, [])
 
   const folien = useMemo<Folie[]>(() => {
-    const sichtbar = (slides || []).filter((s) => !VERBOTEN.test(`${s.baslik} ${s.alt_baslik || ''} ${s.cta_text || ''}`))
-    const adminJeKat = new Map<string, ApiSlide>()
-    const ohneKat: ApiSlide[] = []
-    for (const s of sichtbar) {
-      const h = hauptKategorie(kategoriler, slugAus(s.cta_link))
-      if (h) { if (!adminJeKat.has(h.id)) adminJeKat.set(h.id, s) }
-      else ohneKat.push(s)
-    }
-    const ausAdmin = (s: ApiSlide, haupt: Category | null): Folie => {
-      const ilanVer = /\/ilan-ver/.test(s.cta_link || '')
-      const hedef = slugAus(s.cta_link)
-      return {
-        key: `s${s.id}`, baslik: t(s.baslik), alt: s.alt_baslik ? t(s.alt_baslik) : '', // Admin-Texte: übersetzt, wenn bekannt
-        foto: s.gorsel_url || (haupt && katFoto(haupt.id)) || null, klein: sliderKlein(s.gorsel_url),
-        ornek: !!s.ornek, haupt, hedef, ilanVer, yakinda: false,
-        ctaText: !s.cta_text || /hemen al/i.test(s.cta_text) ? t('İlanları gör') : t(s.cta_text),
-        renk: [s.bg_renk_1 || '#B61722', s.bg_renk_2 || '#E53935'],
-      }
-    }
-    // Ohne Kategoriebaum (Fehler beim Laden) bleiben nur die Admin-Folien
-    if (!kategoriler.length) return sichtbar.map((s) => ausAdmin(s, null))
-    const jeKat = kategoriler.map((k): Folie => {
-      const admin = adminJeKat.get(k.id)
-      if (k.yakinda) {
-        // „Yakında“: nie Admin-Texte wie „İlanları gör“ — die Kategorie hat noch kaum İlanlar
-        const td = KAT_FOLIE[k.id] && /yakında/i.test(KAT_FOLIE[k.id].baslik) ? { baslik: t(KAT_FOLIE[k.id].baslik), alt: t(KAT_FOLIE[k.id].alt) } : STANDARD_YAKINDA(k.label)
+    const sichtbar = (slides || []).filter((s) => !VERBOTEN.test([s.baslik, s.alt_baslik, s.cta_text, s.cta2_text, s.etiket,
+      ...Object.values(s.ceviri || {}).flatMap((c) => Object.values(c || {}))].filter(Boolean).join(' ')))
+    if (sichtbar.length) {
+      // Normalfall: genau die Admin-Folien, Reihenfolge wie geliefert (sira)
+      return sichtbar.map((s): Folie => {
+        const c = (dil !== 'tr' && s.ceviri?.[dil]) || {}
+        const haupt = hauptKategorie(kategoriler, s.kategori_slug || slugAus(s.cta_link))
+        const knoepfe: Knopf[] = []
+        if (s.cta_link || s.cta_text) knoepfe.push(knopfAus(s.cta_text, s.cta_link, c.cta_text))
+        if (s.cta2_link) knoepfe.push(knopfAus(s.cta2_text, s.cta2_link, c.cta2_text))
+        if (!knoepfe.length) knoepfe.push(knopfAus(null, '/ilanlar', undefined))
         return {
-          key: `k${k.id}`, baslik: td.baslik, alt: td.alt,
-          foto: katFoto(k.id) || admin?.gorsel_url || null, klein: katFoto(k.id) ? null : sliderKlein(admin?.gorsel_url || null),
-          ornek: false, haupt: k, hedef: k.id, ilanVer: false, yakinda: true, ctaText: t('Kategoriye göz at'), renk: ['#B61722', '#E53935'],
+          key: `s${s.id}`,
+          etiket: c.etiket || (s.etiket ? t(s.etiket) : '') || haupt?.label || 'Kap Beni',
+          baslik: c.baslik || t(s.baslik),
+          alt: c.alt_baslik || (s.alt_baslik ? t(s.alt_baslik) : ''),
+          foto: s.gorsel_url || null,   // ohne Bild: Farbverlauf (Admin-Entscheidung)
+          klein: sliderKlein(s.gorsel_url),
+          ornek: !!s.ornek, haupt, knoepfe,
+          renk: [s.bg_renk_1 || '#B61722', s.bg_renk_2 || '#E53935'],
         }
-      }
-      if (admin) return { ...ausAdmin(admin, k), key: `k${k.id}` }
+      })
+    }
+    // NOTFALL (API leer oder nicht erreichbar): je Hauptkategorie eine Folie aus dem Code
+    return kategoriler.map((k): Folie => {
       const kf = KAT_FOLIE[k.id]
-      const td = kf ? { baslik: t(kf.baslik), alt: t(kf.alt) } : STANDARD_FOLIE(k.label)
+      const td = k.yakinda
+        ? (kf && /yakında/i.test(kf.baslik) ? { baslik: t(kf.baslik), alt: t(kf.alt) } : STANDARD_YAKINDA(k.label))
+        : (kf ? { baslik: t(kf.baslik), alt: t(kf.alt) } : STANDARD_FOLIE(k.label))
+      const kat: Knopf = { text: t(k.yakinda ? 'Kategoriye göz at' : 'İlanları gör'), ilanVer: false, hedef: k.id }
+      const ver: Knopf = { text: t('İlan ver'), ilanVer: true, hedef: null }
       return {
-        key: `k${k.id}`, baslik: td.baslik, alt: td.alt, foto: katFoto(k.id), klein: null, ornek: false,
-        haupt: k, hedef: k.id, ilanVer: false, yakinda: false, ctaText: t('İlanları gör'), renk: ['#B61722', '#E53935'],
+        key: `k${k.id}`, etiket: k.label, baslik: td.baslik, alt: td.alt, foto: katFoto(k.id), klein: null, ornek: false,
+        haupt: k, knoepfe: k.yakinda ? [ver, kat] : [kat, ver], renk: ['#B61722', '#E53935'],
       }
     })
-    return [...jeKat, ...ohneKat.map((s) => ausAdmin(s, null))]
-  }, [slides, kategoriler])
+  }, [slides, kategoriler, dil])
   const n = folien.length
 
   // Falls sich die Zahl der Folien ändert (Kategorien nachgeladen), im Bereich bleiben
@@ -177,7 +185,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
   }, [cur, n, pause])
   useEffect(() => () => window.clearTimeout(touchT.current), [])
 
-  // Mini-Karte: neuestes İlan mit Foto der Kategorie, für die aktuelle und die nächste Folie
+  // Mini-Karte: neuestes echtes İlan mit Foto der Kategorie (ohne test_verisi), für die aktuelle und die nächste Folie
   useEffect(() => {
     if (!n) return
     for (const f of [folien[cur % n], folien[(cur + 1) % n]]) {
@@ -185,10 +193,10 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
       if (!slug || popLaedt.current.has(slug)) continue
       popLaedt.current.add(slug)
       // Schon in den neuesten İlanlar aus App.tsx? Dann ohne Abfrage.
-      const vorhanden = listings.find((l) => l.image && hauptKategorie(kategoriler, l.categorySlug)?.id === slug)
+      const vorhanden = listings.find((l) => l.image && !l.ornek && hauptKategorie(kategoriler, l.categorySlug)?.id === slug)
       if (vorhanden) { setPopJeKat((p) => ({ ...p, [slug]: vorhanden })); continue }
-      aramaYap('', { kategori: slug, siralama: 'en-yeni' }, 1, 6)
-        .then((d) => setPopJeKat((p) => ({ ...p, [slug]: d.ilanlar.find((l) => l.image) || null })))
+      aramaYap('', { kategori: slug, siralama: 'en-yeni' }, 1, 12)
+        .then((d) => setPopJeKat((p) => ({ ...p, [slug]: d.ilanlar.find((l) => l.image && !l.ornek) || null })))
         .catch(() => setPopJeKat((p) => ({ ...p, [slug]: null })))
     }
   }, [cur, n, folien, listings, kategoriler])
@@ -220,7 +228,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
         const aktiv = k === cur
         // Bilder erst laden, wenn die Folie dran oder als Nächste dran ist (18 Folien × Foto)
         const laden = aktiv || k === (cur + 1) % n || k === (cur - 1 + n) % n
-        const cta = () => (f.ilanVer ? onIlanVer() : f.hedef ? onKategori(f.hedef) : onIlanlar())
+        const los = (kn: Knopf) => (kn.ilanVer ? onIlanVer() : kn.hedef ? onKategori(kn.hedef) : onIlanlar())
         const pop = f.haupt ? popJeKat[f.haupt.id] : undefined
         return (
           <div
@@ -239,31 +247,23 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
             {pop && (
               <button type="button" className="kb-price-pop" tabIndex={aktiv ? 0 : -1} onClick={() => onIlan(pop)}>
                 <img src={kleinUrl(pop.image) || pop.image} alt="" />
-                <span><small>{pop.title}</small><b>{formatFiyat(pop.price)}</b>{pop.ornek && <span className="kb-yeni kb-yakinda kb-pop-orn">{t('Örnek')}</span>}</span>
+                <span><small>{pop.title}</small><b>{formatFiyat(pop.price)}</b></span>
               </button>
             )}
             <div className="kb-cap">
               <span className="kb-eyebrow" style={{ color: '#fff' }}>
-                {f.haupt?.label || 'Kap Beni'}
-                {f.yakinda && <> <KatEtiket kat={f.haupt} /></>}
+                {f.etiket}
+                {f.haupt?.yakinda && <> <KatEtiket kat={f.haupt} /></>}
                 {f.ornek && <span className="kb-ornek">{t('Örnek')}</span>}
               </span>
               <h1>{f.baslik}</h1>
               {f.alt ? <p>{f.alt}</p> : <p />}
               <div className="row">
-                {f.yakinda ? (
-                  <>
-                    <button type="button" className="kb-btn kb-btn-red" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ {t('İlan ver')}</button>
-                    <button type="button" className="kb-btn kb-btn-white" tabIndex={aktiv ? 0 : -1} onClick={cta}>{f.ctaText}</button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="kb-btn kb-btn-red" tabIndex={aktiv ? 0 : -1} onClick={cta}>{f.ctaText} →</button>
-                    {!f.ilanVer && (
-                      <button type="button" className="kb-btn kb-btn-white" tabIndex={aktiv ? 0 : -1} onClick={onIlanVer}>+ {t('İlan ver')}</button>
-                    )}
-                  </>
-                )}
+                {f.knoepfe.map((kn, i) => (
+                  <button key={i} type="button" className={`kb-btn ${i === 0 ? 'kb-btn-red' : 'kb-btn-white'}`} tabIndex={aktiv ? 0 : -1} onClick={() => los(kn)}>
+                    {kn.ilanVer ? `+ ${kn.text}` : i === 0 ? `${kn.text} →` : kn.text}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
