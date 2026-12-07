@@ -259,5 +259,19 @@ const s: Record<string, string> = {
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'Не удалось открыть фото. Выберите другое фото.',
   // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
   '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': '1 видео, не более 60 секунд и 90 МБ (MP4, WebM, MOV). После сохранения оно уменьшается до 10 МБ (720p); исходный файл не хранится.',
+  // Paket E (07.12.2026): YZ-Zuordnung, Cloud-Stufe, Einwilligung
+  "YZ eşleştirmesi": "Сопоставление ИИ",
+  "Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.": "Этот товар похож на группу из списка запрещённых товаров, поэтому категория не предложена. Запрещённые товары нельзя размещать на Kap Beni.",
+  "Bu ürün için yeni bir alt kategori oluşturuldu.": "Для этого товара создана новая подкатегория.",
+  "Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.": "Фото обрабатывается на вашем телефоне и не покидает его; для выбора категории отправляются только распознанные слова. Содержание объявления определяете вы.",
+  "Bulut tanıma şu anda yapılamadı.": "Облачное распознавание сейчас недоступно.",
+  "Daha iyi tanı": "Распознать лучше",
+  "Fotoğrafın buluta gönderilsin mi?": "Отправить фото в облако?",
+  "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "Для лучшего распознавания обложка в уменьшенном виде отправляется на сервер Kap Beni, а оттуда в ИИ-сервис Anthropic (США). Это означает передачу персональных данных за границу (KVKK ст. 9). Фото не сохраняется и не используется для обучения ИИ; оно обрабатывается только для создания предложения. Следите, чтобы на фото не было лица, документа или адреса.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Дневной лимит: {n}. Вы можете отозвать это согласие в любое время; для этого напишите нам.",
+  "KVKK Aydınlatma Metni": "Уведомление KVKK",
+  "Kabul ediyorum, gönder": "Согласен, отправить",
+  "Yapay zekâ inceliyor…": "ИИ проверяет…",
+  "bugün {n} hak": "осталось сегодня: {n}",
 }
 export default s

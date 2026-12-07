@@ -48,6 +48,7 @@ const ROUTEN = [
   [/^\/mesajlar(\/|$)/, 'mesajlar'],
   [/^\/(support-tickets|oneriler|geri-bildirimler)(\/|$)/, 'destek'],
   [/^\/(kategoriler|ozellik|secenek)(\/|$)/, 'kategoriler'],
+  [/^\/yz(\/|$)/, 'kategoriler'],   // Paket E: YZ Taksonomi / Öneriler
   [/^\/(vitrin|slider)(\/|$)/, 'vitrin'],
   [/^\/(siparisler|odemeler|iyzico-durum)(\/|$)/, 'finans'],   // Etappe 1 Zahlung (07.12.2026)
   [/^\/(finans|faturalar|iadeler|kolaybi-durum)(\/|$)/, 'finans'],   // Etappe 2 (08.12.2026): Rechnung, İade, KolayBi

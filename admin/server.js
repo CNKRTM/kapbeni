@@ -859,6 +859,7 @@ require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLin
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
 require('./uygulama')(app, { db, adminAuth, Y, hataYanit });   // Paket D1: UYGULAMA (Versiyon, Hatalar, İstatistik, Cihazlar, Push)
+require('./yz')(app, { db, adminAuth, auditAdmin, Y, hataYanit });         // Paket E: YZ Taksonomi + Kategori Önerileri
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
 

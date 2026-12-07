@@ -19,7 +19,7 @@ import FotoKirp from './kb/FotoKirp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
-import { useKategoriAgac, dbIdVonSlug, Category } from '../data/kategoriAgac'
+import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
 import Combobox from './Combobox'
 import IlIlceAlanlari from './IlIlceAlanlari'
 import { illerYukle, ilcelerYukle, tuerkischGleich } from '../data/iller'
@@ -29,7 +29,7 @@ import { useAuth } from '../context/AuthContext'
 import KatIcon, { KatEtiket } from './kb/KatIcon'
 import { bilderVerkleinern } from '../lib/bildVerkleinern'
 import { mutlakUrl } from '../lib/app'
-import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri } from '../lib/ilanAsistan'
+import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri, AnalizSonuc, yzEslestir, yzOgren, yzDurum, yzOnayVer, yzBulutTani, YzDurum, YzEslesme } from '../lib/ilanAsistan'
 import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
@@ -272,7 +272,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [fotoYazilan, setFotoYazilan] = useState<string[]>([])
   // YZ-Weg (Punkt 1): läuft die Analyse, Hinweis nach der Analyse, Marke/Modell bis die Felder geladen sind
   const [yzLaeuft, setYzLaeuft] = useState(false)
-  const [yzHinweis, setYzHinweis] = useState<'' | 'kategori' | 'bilgiler' | 'bos'>('')
+  const [yzHinweis, setYzHinweis] = useState<'' | 'kategori' | 'bilgiler' | 'bos' | 'yasakli'>('')
+  // Paket E: letzte Geräte-Analyse (für Server-Zuordnung/Cloud-Hinweise), Zustand der Cloud-Stufe, Einwilligungsfenster
+  const analizRef = useRef<AnalizSonuc | null>(null)
+  const [yzBulut, setYzBulut] = useState<YzDurum | null>(null)
+  const [bulutOnayFrage, setBulutOnayFrage] = useState(false)
+  const [bulutLaeuft, setBulutLaeuft] = useState(false)
+  const [yzYeniKat, setYzYeniKat] = useState(false)
   const [yzBekleyen, setYzBekleyen] = useState<{ marka?: string; model?: string } | null>(null)
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
   const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url })))
@@ -558,15 +564,31 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const ozTanim = (alan: string) => tanimlar.find((x) => x.alan_adi === alan)
   const ozPassend = (td: OzellikTanim, v: string) =>
     td.tip === 'secim' ? (td.secenekler.find((o) => tuerkischGleich(o, v)) || '') : td.tip === 'sayi' ? '' : v.slice(0, 120)
-  const kategoriTreffer = (k?: string) => {
+  // Paket E: auch Ebene 3; `liste` für den frisch geladenen Baum nach einer neu angelegten Kategorie
+  const kategoriTreffer = (k?: string, liste: Category[] = kategoriler) => {
     if (!k) return null
-    for (const h of kategoriler) {
+    for (const h of liste) {
       if (h.id === k) return { h, slug: h.id, label: h.label }
-      const g = h.gruppen.find((x) => x.id === k)
-      if (g) return { h, slug: g.id, label: `${h.label} › ${g.label}` }
+      for (const g of h.gruppen) {
+        if (g.id === k) return { h, slug: g.id, label: `${h.label} › ${g.label}` }
+        const u = g.sub.find((x) => x.id === k)
+        if (u) return { h, slug: u.id, label: `${h.label} › ${g.label} › ${u.label}` }
+      }
     }
     return null
   }
+  // Server-Zuordnung (Referenz-Taxonomie, /api/yz/eslestir) über die lokale Heuristik legen.
+  // Verbotene Produkte bekommen nie eine Kategorie. Neue Unterkategorie → Baum neu laden.
+  const yzZuordnen = async (r: YzEslesme | null, o: FotoOneri): Promise<{ o: FotoOneri; liste: Category[]; yasakli: boolean }> => {
+    if (!r) return { o, liste: kategoriler, yasakli: false }
+    if (r.yasakli) return { o: { ...o, kategoriSlug: undefined, kategoriGrund: undefined }, liste: kategoriler, yasakli: true }
+    if (!r.kategori) return { o, liste: kategoriler, yasakli: false }
+    let liste = kategoriler
+    if (r.yeni_kategori || !kategoriTreffer(r.kategori.slug)) { liste = await invalidateKategoriAgac(); setYzYeniKat(!!r.yeni_kategori) }
+    const grund = r.guven != null ? `${t('YZ eşleştirmesi')} %${Math.round(Math.min(1, r.guven) * 100)}` : t('YZ eşleştirmesi')
+    return { o: { ...o, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
+  }
+  useEffect(() => { if (asistanVar && !bearbeiten) yzDurum().then(setYzBulut) }, [asistanVar, bearbeiten])
   const kategoriPasst = (k: string) => {
     const td = kategoriTreffer(k)
     if (!td) return true   // unbekannter Slug → kein Vorschlag
@@ -585,7 +607,12 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     try {
       const blob = b.art === 'neu' ? b.datei
         : await fetch(mutlakUrl(b.url)).then((r) => { if (!r.ok) throw new Error('foto'); return r.blob() })
-      const o = oneriCikar(await IlanAsistan.analiz({ base64: await base64Oku(blob) }))
+      const analiz = await IlanAsistan.analiz({ base64: await base64Oku(blob) })
+      analizRef.current = analiz
+      const o0 = oneriCikar(analiz)
+      const z = await yzZuordnen(await yzEslestir(analiz, o0), o0)
+      const o = z.o
+      if (z.yasakli) setYzHinweis('yasakli')
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
@@ -600,6 +627,46 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       setFotoOneriHata(t('Fotoğraf okunamadı. Bilgileri kendin girebilirsin.'))
     } finally { setFotoOkunuyor(false) }
   }
+  // ── Paket E: Cloud-Stufe „Daha iyi tanı“ (nur wenn im Admin eingeschaltet, nach Einwilligung) ──
+  // Das Foto geht verkleinert an den Kap-Beni-Server und von dort an Claude (Anthropic, ABD); es wird nicht gespeichert.
+  const bulutTani = async (onayJetzt = false) => {
+    const b = bilder[0]
+    if (!b || !yzBulut?.bulut) return
+    setBulutLaeuft(true); setFotoOneriHata(null)
+    try {
+      if (onayJetzt) { await yzOnayVer(yzBulut.onay_surum); setYzBulut({ ...yzBulut, onay: true }) }
+      else if (!yzBulut.onay) { setBulutOnayFrage(true); return }
+      setBulutOnayFrage(false)
+      const blob = b.art === 'neu' ? b.datei
+        : await fetch(mutlakUrl(b.url)).then((r) => { if (!r.ok) throw new Error('foto'); return r.blob() })
+      const r = await yzBulutTani(blob, analizRef.current, fotoOneri)
+      if (typeof r.kalan === 'number') setYzBulut((p) => p ? { ...p, kalan: r.kalan } : p)
+      const basis: FotoOneri = { ...(fotoOneri || { kaynak: 'cihaz' }), baslik: r.baslik || fotoOneri?.baslik, marka: r.marka || fotoOneri?.marka, model: r.model || fotoOneri?.model }
+      const z = await yzZuordnen(r, basis)
+      const o = z.o
+      if (z.yasakli) setYzHinweis('yasakli')
+      const yazilan: string[] = []
+      if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
+      for (const alan of ['marka', 'model'] as const) {
+        const v = o[alan]; const td = ozTanim(alan)
+        if (v && td && !String(ozellikDeger[String(td.id)] || '').trim() && ozPassend(td, v)) { fotoOneriUygula(alan, v); yazilan.push(alan) }
+      }
+      setFotoYazilan((p) => [...p, ...yazilan]); setFotoOneri(o); setFotoOneriKey(quelle(b))
+    } catch (e: any) {
+      setFotoOneriHata(e?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (e?.message || t('Bulut tanıma şu anda yapılamadı.')))
+    } finally { setBulutLaeuft(false) }
+  }
+  const bulutOnayKutusu = () => bulutOnayFrage ? (
+    <div className="iv-hint" role="dialog" aria-label={t('Daha iyi tanı')} style={{ display: 'block', background: '#fff', padding: 12, borderRadius: 12, marginTop: 8, lineHeight: 1.55 }}>
+      <b>{t('Fotoğrafın buluta gönderilsin mi?')}</b>
+      <p style={{ margin: '6px 0' }}>{t("Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.")}</p>
+      <p style={{ margin: '0 0 8px', fontSize: 12 }}>{t('Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.', { n: yzBulut?.gunluk_limit ?? 0 })} <a href="#/kvkk" target="_blank" rel="noopener noreferrer">{t('KVKK Aydınlatma Metni')}</a></p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="kb-btn kb-btn-red kb-btn-sm" disabled={bulutLaeuft} onClick={() => void bulutTani(true)}>{t('Kabul ediyorum, gönder')}</button>
+        <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setBulutOnayFrage(false)}>{t('Vazgeç')}</button>
+      </div>
+    </div>
+  ) : null
   // ── YZ-Weg (Sammelliste 3, Punkt 1): Foto zuerst, dann belegt die Handy-KI vor ──
   const yzFotoSecildi = (e: React.ChangeEvent<HTMLInputElement>) => {
     const roh = Array.from(e.target.files || [])
@@ -613,7 +680,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     try {
       const neu = await dateienUebernehmen(roh)
       if (!neu.length) { setYzLaeuft(false); return }
-      const o = oneriCikar(await IlanAsistan.analiz({ base64: await base64Oku(neu[0]) }))
+      const analiz = await IlanAsistan.analiz({ base64: await base64Oku(neu[0]) })
+      analizRef.current = analiz
+      const o0 = oneriCikar(analiz)
+      const z = await yzZuordnen(await yzEslestir(analiz, o0), o0)
+      const o = z.o
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
@@ -621,9 +692,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (o.marka || o.model) setYzBekleyen({ marka: o.marka, model: o.model })
       setFotoYazilan(yazilan); setFotoOneri(o)
       setBilder((p) => { if (p[0]) setFotoOneriKey(quelle(p[0])); return p })
-      const kat = kategoriTreffer(o.kategoriSlug)
+      const kat = kategoriTreffer(o.kategoriSlug, z.liste)
       const etwas = !!(o.baslik || o.aciklama || o.marka || o.model || kat)
-      if (kat) { setYzHinweis('bilgiler'); waehle(kat.h, kat.slug, kat.label) }
+      if (z.yasakli) { setYzHinweis('yasakli'); geheZu(0) }
+      else if (kat) { setYzHinweis('bilgiler'); waehle(kat.h, kat.slug, kat.label) }
       else { setYzHinweis(etwas ? 'kategori' : 'bos'); geheZu(0) }
     } catch {
       setYzHinweis('bos'); geheZu(0)
@@ -649,6 +721,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           {yzHinweis === 'bilgiler' && t('Yapay zekâ fotoğrafından kategori ve bilgileri önerdi. Lütfen kontrol et ve eksikleri tamamla; son söz senin.')}
           {yzHinweis === 'kategori' && t('Yapay zekâ başlık ve açıklama önerdi, kategoriyi bulamadı. Lütfen kategoriyi sen seç.')}
           {yzHinweis === 'bos' && t('Bu fotoğraftan öneri çıkmadı. Kategoriyi ve bilgileri kendin seçebilirsin; fotoğrafın eklendi.')}
+          {yzHinweis === 'yasakli' && t("Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.")}
+          {yzHinweis === 'bilgiler' && yzYeniKat && <><br />{t('Bu ürün için yeni bir alt kategori oluşturuldu.')}</>}
         </span>
         <button type="button" className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setYzHinweis('')}><i className="ti ti-x" /></button>
       </div>
@@ -686,7 +760,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           onAbbruch={() => setKirp(null)}
           onFertig={(f) => { const rest = kirp.rest; setKirp(null); void yzVerarbeiten([f, ...rest]) }} />
       )}
-      <p className="iv-note">{t('Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.')}</p>
+      <p className="iv-note">{t('Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.')}</p>
     </div>
   )
 
@@ -712,7 +786,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             <i className="ti ti-sparkles" aria-hidden="true" />{fotoOkunuyor ? t('Fotoğraf telefonunda okunuyor…') : t('Fotoğraftan doldur')}
           </button>
           {!o && !fotoOkunuyor && <span style={{ fontSize: 12, color: 'var(--mute)' }}>{t('Kapak fotoğrafından başlık, marka ve kategori önerisi')}</span>}
+          {yzBulut?.bulut && o && (
+            <button type="button" className="iv-mini" onClick={() => void bulutTani()} disabled={bulutLaeuft || fotoOkunuyor || yzBulut.kalan === 0}>
+              <i className="ti ti-cloud" aria-hidden="true" />{bulutLaeuft ? t('Yapay zekâ inceliyor…') : t('Daha iyi tanı')}
+              {typeof yzBulut.kalan === 'number' && <span className="iv-opt"> ({t('bugün {n} hak', { n: yzBulut.kalan })})</span>}
+            </button>
+          )}
         </div>
+        {bulutOnayKutusu()}
         {fotoOneriHata && <div className="iv-hint">{fotoOneriHata}</div>}
         {o && (
           <div style={{ display: 'block' }}>
@@ -732,7 +813,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             {o.metin && <div className="iv-hint" style={{ display: 'block' }}>{t('Fotoğraftaki yazı:')} {o.metin}</div>}
           </div>
         )}
-        <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>{t('Öneri telefonunda oluşturulur, fotoğrafın telefondan çıkmaz. İlanın içeriğini sen belirlersin.')}</small>
+        <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>{t('Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.')}</small>
       </div>
     )
   }
@@ -830,6 +911,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       }
       const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
+      // Paket E (Stufe 2): bestätigte Kategorie zu Marke/Modell lernen
+      if (sonuc?.ilan?.uuid && kategorieDbId) yzOgren(kategorieDbId, wertVon('marka'), wertVon('model'))
       nachOben()
     } catch (err: any) {
       const m = err?.message || t('İlan kaydedilemedi.')

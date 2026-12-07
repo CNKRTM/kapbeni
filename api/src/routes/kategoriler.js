@@ -17,7 +17,8 @@ router.get('/', async (req, res) => {
               COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END) AS level,
               COALESCE(sort_order, sira) AS sort_order,
               (COALESCE(yeni, false) AND (yeni_bitis IS NULL OR yeni_bitis >= CURRENT_DATE)) AS yeni,  -- Stufe C3: Ablauf
-              COALESCE(yakinda, false) AS yakinda   -- 03.12.2026: Etikett „Yakında“ (geht vor „Yeni“)
+              COALESCE(yakinda, false) AS yakinda,  -- 03.12.2026: Etikett „Yakında“ (geht vor „Yeni“)
+              ceviriler                             -- Paket E: Namen automatisch angelegter Kategorien (de/en/ar/ru/uk/az)
        FROM kategoriler WHERE aktif=true
        ORDER BY COALESCE(sort_order, sira), id`
     );
@@ -59,7 +60,7 @@ router.get('/', async (req, res) => {
     const out = ana
       .sort((a,b) => (a.sort_order||0)-(b.sort_order||0))
       .map(a => ({
-        id: a.id, ad: a.ad, slug: a.slug, icon: a.icon,
+        id: a.id, ad: a.ad, slug: a.slug, icon: a.icon, ...(a.ceviriler ? { ceviriler: a.ceviriler } : {}),
         // yeni: neue Hauptkategorie (Etikett „Yeni“ in der UI), Spalte kategoriler.yeni
         yeni: a.yeni,
         // yakinda: Etikett „Yakında“ statt „Yeni“ (Spalte kategoriler.yakinda); die Kategorie bleibt nutzbar
@@ -68,11 +69,11 @@ router.get('/', async (req, res) => {
         altKategoriler: a.altKategoriler
           .sort((x,y)=>(x.sort_order||0)-(y.sort_order||0))
           .map(al => ({
-            id: al.id, ad: al.ad, slug: al.slug,
+            id: al.id, ad: al.ad, slug: al.slug, ...(al.ceviriler ? { ceviriler: al.ceviriler } : {}),
             adet: al.adet, adet_direkt: al.adet_direkt,
             detaylar: al.detaylar
               .sort((x,y)=>(x.sort_order||0)-(y.sort_order||0))
-              .map(d => ({ id: d.id, ad: d.ad, slug: d.slug, adet: d.adet, adet_direkt: d.adet_direkt })),
+              .map(d => ({ id: d.id, ad: d.ad, slug: d.slug, ...(d.ceviriler ? { ceviriler: d.ceviriler } : {}), adet: d.adet, adet_direkt: d.adet_direkt })),
           })),
         // Rückwärtskompatibel
         alt_kategoriler: a.altKategoriler,

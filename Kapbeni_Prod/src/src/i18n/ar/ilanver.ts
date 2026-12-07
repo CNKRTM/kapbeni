@@ -259,5 +259,19 @@ const s: Record<string, string> = {
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'تعذّر فتح الصورة. اختر صورة أخرى.',
   // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
   '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': 'فيديو واحد، بحد أقصى 60 ثانية و90 ميغابايت (MP4 وWebM وMOV). بعد الحفظ يُصغَّر إلى 10 ميغابايت كحد أقصى (720p)؛ ولا يُحتفَظ بالملف الأصلي.',
+  // Paket E (07.12.2026): YZ-Zuordnung, Cloud-Stufe, Einwilligung
+  "YZ eşleştirmesi": "مطابقة بالذكاء الاصطناعي",
+  "Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.": "يبدو هذا المنتج مشابهًا لمجموعة في قائمة المنتجات المحظورة، لذلك لم يتم اقتراح فئة. لا يمكن نشر إعلانات للمنتجات المحظورة على Kap Beni.",
+  "Bu ürün için yeni bir alt kategori oluşturuldu.": "تم إنشاء فئة فرعية جديدة لهذا المنتج.",
+  "Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.": "تتم قراءة صورتك على هاتفك ولا تغادره؛ تُرسل الكلمات المتعرَّف عليها فقط لتحديد الفئة. أنت من يحدد محتوى الإعلان.",
+  "Bulut tanıma şu anda yapılamadı.": "التعرّف السحابي غير متاح حاليًا.",
+  "Daha iyi tanı": "تعرّف أفضل",
+  "Fotoğrafın buluta gönderilsin mi?": "هل تريد إرسال صورتك إلى السحابة؟",
+  "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "لتعرّف أفضل، تُصغَّر صورة الغلاف وتُرسل إلى خادم Kap Beni ومنه إلى خدمة الذكاء الاصطناعي Anthropic (الولايات المتحدة). هذا يعني نقل بيانات شخصية إلى الخارج (KVKK المادة 9). لا تُحفظ الصورة ولا تُستخدم لتدريب الذكاء الاصطناعي؛ تُعالج فقط لإنشاء اقتراح. تأكد من عدم ظهور وجه أو هوية أو عنوان في الصورة.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "الحصة اليومية: {n}. يمكنك سحب هذه الموافقة في أي وقت؛ اكتب لنا لذلك.",
+  "KVKK Aydınlatma Metni": "نص إعلام KVKK",
+  "Kabul ediyorum, gönder": "أوافق، أرسل",
+  "Yapay zekâ inceliyor…": "الذكاء الاصطناعي يفحص…",
+  "bugün {n} hak": "متبقٍ اليوم {n}",
 }
 export default s

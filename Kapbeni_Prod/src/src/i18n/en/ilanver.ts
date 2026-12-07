@@ -259,5 +259,19 @@ const s: Record<string, string> = {
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'The photo could not be opened. Choose another photo.',
   // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
   '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': '1 video, max. 60 seconds and 90 MB (MP4, WebM, MOV). After saving it is reduced to at most 10 MB (720p); the original file is not kept.',
+  // Paket E (07.12.2026): YZ-Zuordnung, Cloud-Stufe, Einwilligung
+  "YZ eşleştirmesi": "AI match",
+  "Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.": "This product looks like a group on the prohibited products list, so no category was suggested. Prohibited products cannot be listed on Kap Beni.",
+  "Bu ürün için yeni bir alt kategori oluşturuldu.": "A new subcategory was created for this product.",
+  "Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.": "Your photo is read on your phone and never leaves it; only the recognised words are sent to find the category. You decide what goes into the listing.",
+  "Bulut tanıma şu anda yapılamadı.": "Cloud recognition is not available right now.",
+  "Daha iyi tanı": "Recognise better",
+  "Fotoğrafın buluta gönderilsin mi?": "Send your photo to the cloud?",
+  "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "For better recognition, your cover photo is reduced in size and sent to the Kap Beni server and from there to the AI service Anthropic (USA). This means personal data is transferred abroad (KVKK Art. 9). The photo is not stored and not used to train the AI; it is only processed to create a suggestion. Make sure the photo shows no face, ID or address.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Daily allowance: {n}. You can withdraw this consent at any time; just write to us.",
+  "KVKK Aydınlatma Metni": "KVKK Privacy Notice",
+  "Kabul ediyorum, gönder": "I agree, send",
+  "Yapay zekâ inceliyor…": "The AI is checking…",
+  "bugün {n} hak": "{n} left today",
 }
 export default s

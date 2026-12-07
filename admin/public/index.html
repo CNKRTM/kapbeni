@@ -751,6 +751,8 @@ const SIDEBAR=[
   {id:'katalog',label:'Katalog',items:[
     {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
     {id:'vitrin',icon:'🖼️',label:'Vitrin / Slider',modul:'vitrin'},
+    {id:'yztaksonomi',icon:'🧠',label:'YZ Taksonomi',modul:'kategoriler',yeni:'2026-12-07',aciklama:'Fotoğraftan kategori tanıma için referans ağaç, eş anlamlılar ve canlı kategori eşlemesi.'},
+    {id:'yzoneriler',icon:'🪄',label:'YZ Kategori Önerileri',modul:'kategoriler',yeni:'2026-12-07',aciklama:'YZ’nin açtığı alt kategoriler, ana kategori önerileri ve bulut tanıma ayarları.'},
   ]},
   {id:'finans',label:'Muhasebe',items:[
     {id:'finansozet',icon:'📈',label:'Finans Özeti',modul:'finans',yeni:'2026-12-08',aciklama:'Aylık net/KDV/brüt, ödeme sayısı, faturası bekleyenler ve iadeler (yalnız veritabanı değerleri).'},
@@ -920,7 +922,7 @@ const PAGE_TITLES={
   riskliilan:'Riskli İlanlar',kimlik:'Kimlik (T.C.)',kimlikbekleyen:'Kimliğini doğrulamamış satıcılar',riskmesaj:'Riskli Mesajlar',ilanlaryayin:'Yayın Yönetimi',ilansikayet:'İlan Şikayetleri',degerlendirmeler:'Değerlendirmeler',
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',siparisler:'Paket Siparişleri',odemeler:'Ödemeler',iyzico:'iyzico Ödeme',finansozet:'Finans Özeti',faturalar:'Faturalar',iadeler:'İadeler',kolaybi:'KolayBi',pdfmotoru:'PDF Motoru',
-  vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',
+  vitaminler:'Vitaminler',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',yztaksonomi:'YZ Taksonomi',yzoneriler:'YZ Kategori Önerileri',
   waayar:'WhatsApp Ayarları',sosyal:'Sosyal Medya & Ödeme',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
   personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme',
   surumyonetimi:'Versiyon Yönetimi',uygulamahatalari:'Uygulama hataları',uygulamaistatistik:'Uygulama İstatistikleri',aktifcihazlar:'Aktif Cihazlar',pushtanilama:'Push tanılama'
@@ -987,7 +989,7 @@ function routeAnwenden(){
     riskliilan:vRiskliIlan,kimlik:vKimlik,kimlikbekleyen:vKimlikBekleyen,riskmesaj:vRiskMesaj,ilanlaryayin:vIlanlarYayin,ilansikayet:vIlanSikayet,degerlendirmeler:vDegerlendirmeler,
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,siparisler:vSiparisler,odemeler:vOdemeler,iyzico:vIyzico,finansozet:vFinansOzet,faturalar:vFaturalar,iadeler:vIadeler,kolaybi:vKolaybi,pdfmotoru:vPdfMotoru,
-    vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,
+    vitaminler:vVitaminler,vitrin:vVitrin,kategoriler:vKategoriler,yztaksonomi:vYzTaksonomi,yzoneriler:vYzOneriler,
     waayar:vWaAyar,sosyal:vSosyal,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
     personel:vPersonel,roller:vRoller,log:vLog,
     surumyonetimi:vSurumYonetimi,uygulamahatalari:vUygulamaHatalari,uygulamaistatistik:vUygulamaIstatistik,aktifcihazlar:vAktifCihazlar,pushtanilama:vPushTanilama
@@ -995,6 +997,230 @@ function routeAnwenden(){
   (views[r]||vDashboard)();
 }
 window.addEventListener('hashchange',()=>{ if(TOKEN&&el('view')) routeAnwenden(); else if(typeof girisRoute==='function') girisRoute(); });
+
+// ── YZ TAKSONOMİ + YZ KATEGORİ ÖNERİLERİ (Paket E, 07.12.2026) ──────────────
+// Referenz-Taxonomie (yz_taksonomi) pflegen, Live-Zuordnung setzen; automatisch angelegte
+// Unterkategorien und Vorschläge entscheiden; Schalter der Cloud-Stufe. Endpunkte /admin/api/yz/*.
+let YZ_CANLI=null;
+async function yzCanli(){ if(!YZ_CANLI) YZ_CANLI=await api('/yz/canli-kategoriler').catch(()=>[]); return YZ_CANLI; }
+const YZ_DURUM={bekliyor:['Bekliyor','amber'],otomatik:['Otomatik oluşturuldu','blue'],kabul:['Kabul edildi','green'],birlestirildi:['Birleştirildi','purple'],reddedildi:['Reddedildi','gray'],silindi:['Silindi','gray']};
+const YZ_TUR={alt_otomatik:'Otomatik alt kategori',alt_oneri:'Alt kategori önerisi',ana_oneri:'Ana kategori önerisi'};
+const YZ_SEBEP={anahtar_yok:'Sağlayıcı anahtarı yok',entegrasyon_kapali:'Claude entegrasyonu kapalı',admin_kapali:'Yönetici tarafından kapalı'};
+const yzBadge=(t,c)=>`<span class="badge ${c}"><div class="dot ${c}"></div>${escH(t)}</span>`;
+// Kleines Fenster mit eigenem Inhalt; liefert true bei „Kaydet“, sonst null
+function yzModal(baslik,inhalt,btn,pruefen){
+  return new Promise(ok=>{
+    const d=document.createElement('div'); d.className='modal-backdrop';
+    d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:560px"><p class="section-title" style="margin-bottom:10px">${escH(baslik)}</p>
+      <div style="display:flex;flex-direction:column;gap:10px">${inhalt}</div><p id="yzm-hata" class="hidden" style="color:#b91c1c;font-size:12.5px;margin-top:8px"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-secondary" data-x="0">Vazgeç</button><button class="btn btn-primary" data-x="1">${escH(btn)}</button></div></div>`;
+    const kapat=v=>{ d.remove(); document.removeEventListener('keydown',esc); ok(v); };
+    const esc=e=>{ if(e.key==='Escape') kapat(null); };
+    document.addEventListener('keydown',esc);
+    d.addEventListener('click',e=>{ if(e.target===d) kapat(null); });
+    document.body.appendChild(d);
+    d.querySelector('[data-x="0"]').onclick=()=>kapat(null);
+    d.querySelector('[data-x="1"]').onclick=()=>{ const h=pruefen?pruefen():null; if(h){ const p=el('yzm-hata'); p.textContent=h; p.classList.remove('hidden'); return; } kapat(true); };
+    setTimeout(()=>d.querySelector('input,textarea,select')?.focus(),30);
+  });
+}
+// Auswahl einer Live-Kategorie mit Suchfeld (filtert die Liste)
+function yzKatWahl(id,secili,bos='— eşleşme yok —'){
+  return `<input id="${id}-ara" placeholder="Kategori ara…" oninput="yzKatFilter('${id}')"/>
+    <select id="${id}" size="8" style="width:100%"><option value="">${escH(bos)}</option>${(YZ_CANLI||[]).map(k=>`<option value="${+k.id}" ${+k.id===+secili?'selected':''}>${escH(k.yol)}${k.aktif?'':' (pasif)'} · #${+k.id}</option>`).join('')}</select>`;
+}
+function yzKatFilter(id){ const q=el(id+'-ara').value.toLocaleLowerCase('tr'); [...el(id).options].forEach((o,i)=>{ o.hidden=i>0&&q&&!o.textContent.toLocaleLowerCase('tr').includes(q); }); }
+
+async function vYzTaksonomi(){
+  const {q}=aktuelleRoute();
+  const f={q:q.get('q')||'',ebene:q.get('ebene')||'',eslesme:q.get('eslesme')||'',kaynak:q.get('kaynak')||''};
+  Vloading();
+  const p=new URLSearchParams(Object.entries(f).filter(([,v])=>v));
+  const [oz,L]=await Promise.all([api('/yz/ozet').catch(()=>null),api('/yz/taksonomi?'+p).catch(()=>null),yzCanli()]);
+  if(!oz||!Array.isArray(L)) return;
+  const yaz=darf('kategoriler','duzenle'), t=oz.taksonomi;
+  const kachel=(z,l,c='')=>`<div class="card"><div class="card-body"><p style="font-size:24px;font-weight:800;color:${c||'#1a2e4a'};margin:0">${z}</p><p style="font-size:12.5px;color:#64748b;margin:2px 0 0">${l}</p></div></div>`;
+  const opt=(a,v)=>a.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
+      <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">YZ Taksonomi nedir?</p>
+      Fotoğraftan kategori önerisi için kullanılan referans ağaçtır (canlı kategori ağacından ayrı). Her düğüm eş anlamlılar ve özelliklerle canlı bir kategoriye eşlenir.
+      Telefon (ML Kit) ve bulut tanıma bu listeyi kullanır; <code>/api/yz/taksonomi</code> güncel listeyi verir (≤ 60 sn gecikme). Referans düğümleri silinmez, pasif yapılır.
+    </div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+      ${kachel(t.toplam,'Düğüm')}${kachel(t.eslesen,'Canlıya eşlenmiş','#15803d')}${kachel(t.toplam-t.eslesen,'Eşleşmesiz','#b45309')}${kachel(t.yz,'YZ tarafından eklenen','#1d4ed8')}${kachel(oz.ogrenme.n,'Öğrenilen eşleşme')}
+    </div>
+    <div class="card"><div class="card-body"><div class="mf-bar">
+      <div style="flex:1;min-width:220px"><label for="yt-q">Ara</label><input id="yt-q" value="${escH(f.q)}" placeholder="Yol, slug, eş anlamlı…" onkeydown="if(event.key==='Enter')ytFiltre()"/></div>
+      <div><label for="yt-ebene">Seviye</label><select id="yt-ebene" onchange="ytFiltre()">${opt([['','Tümü'],['1','1'],['2','2'],['3','3'],['4','4']],f.ebene)}</select></div>
+      <div><label for="yt-eslesme">Eşleşme</label><select id="yt-eslesme" onchange="ytFiltre()">${opt([['','Tümü'],['var','Eşlenmiş'],['yok','Eşleşmesiz']],f.eslesme)}</select></div>
+      <div><label for="yt-kaynak">Kaynak</label><select id="yt-kaynak" onchange="ytFiltre()">${opt([['','Tümü'],['referans','Referans'],['yz','YZ']],f.kaynak)}</select></div>
+      <div><button class="btn btn-primary btn-sm" onclick="ytFiltre()">Filtrele</button></div>
+      ${yaz?'<div><button class="btn btn-secondary btn-sm" onclick="ytYeni()">+ Ana düğüm</button></div>':''}
+    </div></div></div>
+    <div class="card" style="overflow-x:auto"><table style="min-width:900px"><thead><tr><th>Yol</th><th>Seviye</th><th>Eş anlamlılar</th><th>Özellikler</th><th>Canlı kategori</th><th>Durum</th><th></th></tr></thead><tbody>
+    ${L.length?L.map(x=>`<tr>
+      <td style="max-width:320px;overflow-wrap:anywhere"><b>${escH(x.ad)}</b><div style="font-size:11.5px;color:#94a3b8">${escH(x.yol)} · ${escH(x.slug)}</div></td>
+      <td style="text-align:center">${+x.ebene}</td>
+      <td style="max-width:220px;font-size:12px;color:#475569;overflow-wrap:anywhere">${escH((x.es_anlamlar||[]).slice(0,8).join(', '))}${(x.es_anlamlar||[]).length>8?' …':''}</td>
+      <td style="max-width:160px;font-size:12px;color:#475569;overflow-wrap:anywhere">${escH((x.ozellikler||[]).join(', '))}</td>
+      <td style="font-size:12.5px">${x.canli_kategori_id?`${escH(x.canli_ad)} <span style="color:#94a3b8">#${+x.canli_kategori_id}</span>${x.canli_aktif===false?' '+yzBadge('pasif','gray'):''}`:yzBadge('eşleşme yok','amber')}</td>
+      <td>${x.kaynak==='yz'?yzBadge('YZ','blue'):yzBadge('Referans','gray')} ${x.aktif?'':yzBadge('pasif','red')}</td>
+      <td style="white-space:nowrap">${yaz?`<button class="btn btn-secondary btn-sm" onclick="ytDuzenle(${+x.id})">Düzenle</button>
+        ${x.ebene<4?`<button class="btn btn-secondary btn-sm" onclick="ytYeni(${+x.id})" title="Alt düğüm ekle">+ Alt</button>`:''}
+        ${x.kaynak==='yz'?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="ytSil(${+x.id})">Sil</button>`:''}`:''}</td></tr>`).join('')
+      :'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px">Kayıt yok</td></tr>'}
+    </tbody></table>${L.length>=1000?'<p style="font-size:12px;color:#94a3b8;padding:8px 12px">İlk 1000 kayıt gösteriliyor, aramayı daraltın.</p>':''}</div>
+  </div>`);
+  window._YT=L;
+}
+function ytFiltre(){
+  const p=new URLSearchParams(); const set=(k,v)=>{ if(v) p.set(k,v); };
+  set('q',el('yt-q').value.trim()); set('ebene',el('yt-ebene').value); set('eslesme',el('yt-eslesme').value); set('kaynak',el('yt-kaynak').value);
+  history.replaceState(null,'','#/yztaksonomi'+(p.toString()?'?'+p:'')); vYzTaksonomi();
+}
+async function ytDuzenle(id){
+  const x=(window._YT||[]).find(n=>n.id===id); if(!x) return; await yzCanli();
+  const ok=await yzModal('Düğümü düzenle: '+x.yol,`
+    <div><label for="ytm-ad">Ad</label><input id="ytm-ad" value="${escH(x.ad)}"/></div>
+    <div><label for="ytm-es">Eş anlamlılar (virgülle)</label><textarea id="ytm-es" rows="3">${escH((x.es_anlamlar||[]).join(', '))}</textarea></div>
+    <div><label for="ytm-oz">Özellik anahtarları (virgülle, ör. marka, model, beden)</label><input id="ytm-oz" value="${escH((x.ozellikler||[]).join(', '))}"/></div>
+    <div><label for="ytm-k">Canlı kategori</label>${yzKatWahl('ytm-k',x.canli_kategori_id)}</div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="ytm-aktif" ${x.aktif?'checked':''} style="width:auto"/> Aktif (tanımada kullanılır)</label>`,
+    'Kaydet',()=>el('ytm-ad').value.trim().length<2?'Ad gerekli':null);
+  if(!ok) return;
+  await apiOk('/yz/taksonomi/'+id,{method:'PATCH',body:JSON.stringify({ad:el('ytm-ad').value.trim(),es_anlamlar:el('ytm-es').value,ozellikler:el('ytm-oz').value,
+    canli_kategori_id:el('ytm-k').value||null,aktif:el('ytm-aktif').checked})}).then(()=>{ showToast('Kaydedildi'); vYzTaksonomi(); }).catch(()=>{});
+}
+async function ytYeni(ustId){
+  const u=ustId?(window._YT||[]).find(n=>n.id===ustId):null;
+  const ok=await yzModal(u?'Alt düğüm ekle: '+u.yol:'Ana düğüm ekle',`
+    <div><label for="ytn-ad">Ad</label><input id="ytn-ad"/></div>
+    <div><label for="ytn-es">Eş anlamlılar (virgülle)</label><textarea id="ytn-es" rows="2"></textarea></div>
+    <p style="font-size:12px;color:#64748b;margin:0">Düğüm „YZ“ kaynağıyla eklenir. Canlı kategori eşlemesini sonra „Düzenle“ ile seçin.</p>`,
+    'Ekle',()=>el('ytn-ad').value.trim().length<2?'Ad gerekli':null);
+  if(!ok) return;
+  await apiOk('/yz/taksonomi',{method:'POST',body:JSON.stringify({ad:el('ytn-ad').value.trim(),ust_id:ustId||null,es_anlamlar:el('ytn-es').value})})
+    .then(()=>{ showToast('Eklendi'); vYzTaksonomi(); }).catch(()=>{});
+}
+async function ytSil(id){
+  const x=(window._YT||[]).find(n=>n.id===id);
+  if(!await yzModal('Düğüm silinsin mi?',`<p style="font-size:13px;color:#475569;margin:0">${escH(x?.yol||'')} ve alt düğümleri silinir. Canlı kategoriler etkilenmez.</p>`,'Sil')) return;
+  await apiOk('/yz/taksonomi/'+id,{method:'DELETE'}).then(()=>{ showToast('Silindi'); vYzTaksonomi(); }).catch(()=>{});
+}
+
+async function vYzOneriler(){
+  const {q}=aktuelleRoute(); const durum=q.get('durum')||'', tur=q.get('tur')||'';
+  Vloading();
+  const p=new URLSearchParams(); if(durum) p.set('durum',durum); if(tur) p.set('tur',tur);
+  const [oz,L]=await Promise.all([api('/yz/ozet').catch(()=>null),api('/yz/oneriler?'+p).catch(()=>null),yzCanli()]);
+  if(!oz||!Array.isArray(L)) return;
+  const yaz=darf('kategoriler','duzenle'), a=oz.ayarlar, b=oz.bulut, sup=ROL_KOD==='super_admin';
+  window._YO=L;
+  const opt=(arr,v)=>arr.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+  const zahl=(tu,du)=>oz.oneriler.filter(r=>(!tu||r.tur===tu)&&(!du||r.durum===du)).reduce((s,r)=>s+r.n,0);
+  const otomatik=L.filter(o=>o.kategori_id&&['otomatik','kabul'].includes(o.durum));
+  const bekleyen=L.filter(o=>o.durum==='bekliyor');
+  const kapali=L.filter(o=>!otomatik.includes(o)&&!bekleyen.includes(o));
+  const ceviri=o=>o.ceviri==='tam'?yzBadge('7 dil','green'):o.ceviri==='eksik'?yzBadge('Yalnız TR (çeviri eksik)','amber'):yzBadge('Çeviri yok','gray');
+  const zeile=(o,aktion)=>`<tr>
+    <td style="max-width:300px;overflow-wrap:anywhere"><b>${escH(o.ad)}</b><div style="font-size:11.5px;color:#94a3b8">${escH(o.yol||'')}</div></td>
+    <td style="font-size:12px">${escH(YZ_TUR[o.tur]||o.tur)}${o.adet>1?` <span style="color:#64748b">×${+o.adet}</span>`:''}</td>
+    <td>${yzBadge(...(YZ_DURUM[o.durum]||[o.durum,'gray']))}${o.hedef_ad?`<div style="font-size:11.5px;color:#64748b">→ ${escH(o.hedef_ad)}</div>`:''}</td>
+    <td>${o.kategori_id?ceviri(o):''}</td>
+    <td style="text-align:center">${o.kategori_id?+o.ilan_sayisi:'—'}</td>
+    <td style="font-size:12px;color:#64748b">${escH(o.kaynak)}${o.musteri_no?`<div><a href="#/musteri/${encodeURIComponent(o.musteri_no)}">${escH(o.musteri_no)}</a></div>`:''}</td>
+    <td style="font-size:12px;color:#64748b;white-space:nowrap">${fmtDateTime(o.olusturma)}</td>
+    <td style="white-space:nowrap">${yaz?aktion(o):''}</td></tr>`;
+  const kopf='<thead><tr><th>Ad / yol</th><th>Tür</th><th>Durum</th><th>Çeviri</th><th style="text-align:center">İlan</th><th>Kaynak</th><th>Tarih</th><th></th></tr></thead>';
+  const tabelle=(liste,aktion,leer)=>`<div class="card" style="overflow-x:auto"><table style="min-width:900px">${kopf}<tbody>${liste.length?liste.map(o=>zeile(o,aktion)).join(''):`<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px">${leer}</td></tr>`}</tbody></table></div>`;
+  V(`<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
+      <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">YZ kategori önerileri</p>
+      YZ emin olduğunda (yalnız giriş yapmış kullanıcılar, günlük sınırla) mevcut bir kategorinin altına <b>alt kategori</b> açar; ad normalize edilir, aynısı varsa yeniden kullanılır, 7 dile çevrilir (çeviri yoksa Türkçe kalır ve „çeviri eksik“ işaretlenir).
+      <b>Yeni ana kategori</b> asla otomatik açılmaz, burada öneri olarak bekler. Yasaklı ürün gruplarına hiçbir zaman kategori önerilmez. Tüm işlemler günlüğe yazılır.
+    </div></div>
+    <div class="card"><div class="card-body">
+      <p class="section-title" style="margin-bottom:8px">Durum ve ayarlar</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px">
+        Bulut tanıma (fotoğraf → Claude): ${b.aktif?yzBadge('Açık','green'):yzBadge('Kapalı · '+(YZ_SEBEP[b.sebep]||b.sebep||''),'gray')}
+        · Anahtar: ${b.anahtar_var?yzBadge('tanımlı','green'):yzBadge('yok','red')}
+        · Bugün ${+b.kullanim.bugun} / Bu ay ${+b.kullanim.ay} istek
+        · Otomatik alt kategori: ${a.yz_otomatik_alt_aktif==='0'?yzBadge('Kapalı','gray'):yzBadge('Açık','green')}
+      </div>
+      ${yaz?`<div class="mf-bar">
+        ${sup?`<div><label for="ya-bulut">Bulut tanıma</label><select id="ya-bulut">${opt([['0','Kapalı'],['1','Açık']],a.yz_bulut_aktif||'0')}</select></div>
+        <div><label for="ya-gun">Kişi başı günlük</label><input id="ya-gun" type="number" min="0" max="100" value="${escH(a.yz_bulut_gunluk_limit||'5')}"/></div>
+        <div><label for="ya-ay">Aylık toplam</label><input id="ya-ay" type="number" min="0" max="100000" value="${escH(a.yz_bulut_aylik_limit||'500')}"/></div>
+        <div><label for="ya-model">Model</label><select id="ya-model">${opt(oz.modeller.map(m=>[m,m]),a.yz_bulut_model||'claude-opus-5-5')}</select></div>`:''}
+        <div><label for="ya-oto">Otomatik alt kategori</label><select id="ya-oto">${opt([['1','Açık'],['0','Kapalı (yalnız öneri)']],a.yz_otomatik_alt_aktif||'1')}</select></div>
+        <div><label for="ya-otogun">Günlük en fazla</label><input id="ya-otogun" type="number" min="0" max="500" value="${escH(a.yz_otomatik_alt_gunluk||'20')}"/></div>
+        <div><button class="btn btn-primary btn-sm" onclick="yoAyarKaydet()">Kaydet</button></div>
+      </div>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“ düğmesi ve onay metni görünür.</p>`:''}
+    </div></div>
+    <div class="card"><div class="card-body"><div class="mf-bar">
+      <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>
+      <div><label for="yo-durum">Durum</label><select id="yo-durum" onchange="yoFiltre()">${opt([['','Tümü'],...Object.entries(YZ_DURUM).map(([k,v])=>[k,v[0]+' ('+zahl('',k)+')'])],durum)}</select></div>
+    </div></div></div>
+    <p class="section-title" style="margin:4px 0 0">Bekleyen öneriler (${bekleyen.length})</p>
+    ${tabelle(bekleyen,o=>`<button class="btn btn-success btn-sm" onclick="yoKabul(${+o.id})">Kabul</button>
+      <button class="btn btn-secondary btn-sm" onclick="yoBirlestir(${+o.id})">Birleştir</button>
+      <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoReddet(${+o.id})">Reddet</button>`,'Bekleyen öneri yok')}
+    <p class="section-title" style="margin:4px 0 0">YZ'nin oluşturduğu alt kategoriler (${otomatik.length})</p>
+    ${tabelle(otomatik,o=>`<button class="btn btn-secondary btn-sm" onclick="yoAdlandir(${+o.id})">Yeniden adlandır</button>
+      <button class="btn btn-secondary btn-sm" onclick="yoBirlestir(${+o.id})">Birleştir</button>
+      <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoSil(${+o.id})">Sil</button>`,'Henüz otomatik alt kategori yok')}
+    <p class="section-title" style="margin:4px 0 0">Kapananlar (${kapali.length})</p>
+    ${tabelle(kapali,()=>'','Kayıt yok')}
+  </div>`);
+}
+function yoFiltre(){
+  const p=new URLSearchParams(); if(el('yo-tur').value) p.set('tur',el('yo-tur').value); if(el('yo-durum').value) p.set('durum',el('yo-durum').value);
+  history.replaceState(null,'','#/yzoneriler'+(p.toString()?'?'+p:'')); vYzOneriler();
+}
+async function yoAyarKaydet(){
+  const b={yz_otomatik_alt_aktif:el('ya-oto').value,yz_otomatik_alt_gunluk:el('ya-otogun').value};
+  if(el('ya-bulut')) Object.assign(b,{yz_bulut_aktif:el('ya-bulut').value,yz_bulut_gunluk_limit:el('ya-gun').value,yz_bulut_aylik_limit:el('ya-ay').value,yz_bulut_model:el('ya-model').value});
+  await apiOk('/yz/ayarlar',{method:'POST',body:JSON.stringify(b)}).then(()=>{ showToast('Ayarlar kaydedildi'); vYzOneriler(); }).catch(()=>{});
+}
+const yoGet=id=>(window._YO||[]).find(o=>o.id===id);
+async function yoKabul(id){
+  const o=yoGet(id); if(!o) return;
+  const ok=await yzModal(o.tur==='ana_oneri'?'Yeni ana kategori açılsın mı?':'Alt kategori açılsın mı?',`
+    <div><label for="yok-ad">Ad</label><input id="yok-ad" value="${escH(o.ad)}"/></div>
+    <p style="font-size:12.5px;color:#64748b;margin:0">${o.tur==='ana_oneri'?'Ana kategori canlı ağaçta en sona eklenir ve hemen görünür. Simge ve sıra sonra Kategoriler sayfasından ayarlanabilir.':'Üst kategori: '+escH((o.yol||'').split(' › ').slice(0,-1).join(' › '))}</p>`,
+    'Kabul et',()=>el('yok-ad').value.trim().length<3?'Ad çok kısa':null);
+  if(!ok) return;
+  await apiOk(`/yz/oneriler/${id}/kabul`,{method:'POST',body:JSON.stringify({ad:el('yok-ad').value.trim()})}).then(()=>{ YZ_CANLI=null; showToast('Kategori açıldı'); vYzOneriler(); }).catch(()=>{});
+}
+async function yoBirlestir(id){
+  const o=yoGet(id); if(!o) return; await yzCanli();
+  const ok=await yzModal('Birleştir: '+o.ad,`
+    <p style="font-size:12.5px;color:#64748b;margin:0">${o.kategori_id?`Bu kategorideki ${+o.ilan_sayisi} ilan ve kayıtlı aramalar hedef kategoriye taşınır, YZ kategorisi kaldırılır.`:'Öneri kapanır; YZ bundan sonra bu ürünleri hedef kategoriye eşler.'}</p>
+    <div><label for="yob-k">Hedef kategori</label>${yzKatWahl('yob-k',null,'— seçin —')}</div>`,
+    'Birleştir',()=>!el('yob-k').value?'Hedef kategori seçin':(+el('yob-k').value===+o.kategori_id?'Hedef aynı kategori':null));
+  if(!ok) return;
+  await apiOk(`/yz/oneriler/${id}/birlestir`,{method:'POST',body:JSON.stringify({hedef_kategori_id:+el('yob-k').value})})
+    .then(r=>{ YZ_CANLI=null; showToast('Birleştirildi'+(r.tasinan?` · ${r.tasinan} ilan taşındı`:'')); vYzOneriler(); }).catch(()=>{});
+}
+async function yoReddet(id){
+  const not=await sebepModal('Öneri reddedilsin mi?','İsteğe bağlı not (günlüğe yazılır).','Reddet',{zorunlu:false});
+  if(not===null) return;
+  await apiOk(`/yz/oneriler/${id}/reddet`,{method:'POST',body:JSON.stringify({not})}).then(()=>{ showToast('Reddedildi'); vYzOneriler(); }).catch(()=>{});
+}
+async function yoAdlandir(id){
+  const o=yoGet(id); if(!o) return;
+  const ok=await yzModal('Yeniden adlandır',`<div><label for="yoa-ad">Yeni ad</label><input id="yoa-ad" value="${escH(o.kategori_ad||o.ad)}"/></div>
+    <p style="font-size:12.5px;color:#64748b;margin:0">Çeviriler yeni ada göre yeniden oluşturulur.</p>`,'Kaydet',()=>el('yoa-ad').value.trim().length<3?'Ad çok kısa':null);
+  if(!ok) return;
+  await apiOk(`/yz/oneriler/${id}/yeniden-adlandir`,{method:'POST',body:JSON.stringify({ad:el('yoa-ad').value.trim()})}).then(()=>{ YZ_CANLI=null; showToast('Kaydedildi'); vYzOneriler(); }).catch(()=>{});
+}
+async function yoSil(id){
+  const o=yoGet(id); if(!o) return;
+  if(!await yzModal('Kategori silinsin mi?',`<p style="font-size:13px;color:#475569;margin:0">„${escH(o.kategori_ad||o.ad)}“ silinir. İçindeki ${+o.ilan_sayisi} ilan üst kategoriye taşınır.</p>`,'Sil')) return;
+  await apiOk(`/yz/oneriler/${id}/sil`,{method:'POST'}).then(r=>{ YZ_CANLI=null; showToast('Silindi'+(r.tasinan?` · ${r.tasinan} ilan taşındı`:'')); vYzOneriler(); }).catch(()=>{});
+}
 
 function vHazirlaniyor(i){
   V(`<div style="max-width:640px"><div class="card"><div class="card-body" style="padding:32px">

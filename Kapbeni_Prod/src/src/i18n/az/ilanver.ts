@@ -259,5 +259,19 @@ const s: Record<string, string> = {
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'Şəkil açıla bilmədi. Başqa şəkil seç.',
   // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
   '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': '1 video, ən çox 60 saniyə və 90 MB (MP4, WebM, MOV). Yadda saxladıqdan sonra ən çox 10 MB olacaq şəkildə kiçildilir (720p); orijinal fayl saxlanılmır.',
+  // Paket E (07.12.2026): YZ-Zuordnung, Cloud-Stufe, Einwilligung
+  "YZ eşleştirmesi": "Sİ uyğunlaşdırması",
+  "Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.": "Bu məhsul qadağan olunmuş məhsullar siyahısındakı qrupa bənzəyir; buna görə kateqoriya təklif olunmadı. Qadağan olunmuş məhsullar Kap Beni-də elan edilə bilməz.",
+  "Bu ürün için yeni bir alt kategori oluşturuldu.": "Bu məhsul üçün yeni alt kateqoriya yaradıldı.",
+  "Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.": "Şəklin telefonunda oxunur və telefondan çıxmır; kateqoriya üçün yalnız tanınan sözlər göndərilir. Elanın məzmununu sən müəyyən edirsən.",
+  "Bulut tanıma şu anda yapılamadı.": "Bulud tanıma hazırda mümkün deyil.",
+  "Daha iyi tanı": "Daha yaxşı tanı",
+  "Fotoğrafın buluta gönderilsin mi?": "Şəklin buluda göndərilsin?",
+  "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "Daha yaxşı tanıma üçün üz şəklin kiçildilərək Kap Beni serverinə, oradan süni intellekt xidməti Anthropic-ə (ABŞ) göndərilir. Bu, şəxsi məlumatların xaricə ötürülməsi deməkdir (KVKK m. 9). Şəkil saxlanılmır və süni intellektin öyrədilməsində istifadə olunmur; yalnız təklif yaratmaq üçün emal edilir. Şəkildə üz, şəxsiyyət vəsiqəsi və ya ünvan olmamasına diqqət et.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Gündəlik hüquq: {n}. Bu razılığı istənilən vaxt geri ala bilərsən; bunun üçün bizə yaz.",
+  "KVKK Aydınlatma Metni": "KVKK Məlumatlandırma Mətni",
+  "Kabul ediyorum, gönder": "Razıyam, göndər",
+  "Yapay zekâ inceliyor…": "Süni intellekt yoxlayır…",
+  "bugün {n} hak": "bu gün {n} hüquq",
 }
 export default s

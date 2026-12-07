@@ -185,3 +185,24 @@ exports.fiyatOner = async (urun, durum) => {
     return [r.min, r.max, r.orta].every(Number.isFinite) ? r : null;
   }, null);
 };
+
+// Paket E (07.12.2026): Name einer automatisch angelegten Kategorie in 6 Sprachen (TR = Original).
+// Liefert null bei jedem Fehler → Kategorie bleibt türkisch und wird als „çeviri eksik“ markiert.
+exports.kategoriCevir = async (ad, yol) => {
+  return guvenli(async () => {
+    const r = await claudeJSON(
+      `Bir ilan sitesinin kategori adını çevir. Kısa, doğal, mağaza menüsünde kullanılacak biçimde; marka ekleme. Arapça için Arap alfabesi, Ukraynaca ve Rusça için Kiril, Azerbaycan Türkçesi için Latin alfabesi.`,
+      `Kategori yolu: ${String(yol || '').slice(0, 200)}\nKategori adı (Türkçe): ${String(ad).slice(0, 80)}`,
+      {
+        type: 'object',
+        properties: { de: { type: 'string' }, en: { type: 'string' }, ar: { type: 'string' }, ru: { type: 'string' }, uk: { type: 'string' }, az: { type: 'string' } },
+        required: ['de', 'en', 'ar', 'ru', 'uk', 'az'],
+        additionalProperties: false,
+      },
+      { timeout: 15_000 },
+    );
+    const out = {};
+    for (const k of ['de', 'en', 'ar', 'ru', 'uk', 'az']) if (typeof r[k] === 'string' && r[k].trim()) out[k] = r[k].trim().slice(0, 80);
+    return Object.keys(out).length ? out : null;
+  }, null);
+};

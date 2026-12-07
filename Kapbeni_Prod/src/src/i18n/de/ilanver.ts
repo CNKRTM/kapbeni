@@ -259,5 +259,19 @@ const s: Record<string, string> = {
   'Fotoğraf açılamadı. Başka bir fotoğraf seç.': 'Foto konnte nicht geöffnet werden. Wähle ein anderes Foto.',
   // Paket C (P10, 07.12.2026): Video gespeichert ≤ 10 MB
   '1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.': '1 Video, höchstens 60 Sekunden und 90 MB (MP4, WebM, MOV). Nach dem Speichern wird es auf höchstens 10 MB verkleinert (720p); die Originaldatei wird nicht aufbewahrt.',
+  // Paket E (07.12.2026): YZ-Zuordnung, Cloud-Stufe, Einwilligung
+  "YZ eşleştirmesi": "KI-Zuordnung",
+  "Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.": "Dieses Produkt ähnelt einer Gruppe aus der Liste verbotener Produkte; deshalb wurde keine Kategorie vorgeschlagen. Verbotene Produkte dürfen auf Kap Beni nicht inseriert werden.",
+  "Bu ürün için yeni bir alt kategori oluşturuldu.": "Für dieses Produkt wurde eine neue Unterkategorie angelegt.",
+  "Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler gönderilir. İlanın içeriğini sen belirlersin.": "Dein Foto wird auf deinem Telefon gelesen und verlässt es nicht; für die Kategorie werden nur die erkannten Wörter gesendet. Den Inhalt der Anzeige bestimmst du.",
+  "Bulut tanıma şu anda yapılamadı.": "Die Cloud-Erkennung ist gerade nicht möglich.",
+  "Daha iyi tanı": "Besser erkennen",
+  "Fotoğrafın buluta gönderilsin mi?": "Foto an die Cloud senden?",
+  "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "Für eine bessere Erkennung wird dein Titelfoto verkleinert an den Kap-Beni-Server und von dort an den KI-Dienst Anthropic (USA) gesendet. Das ist eine Übermittlung personenbezogener Daten ins Ausland (KVKK Art. 9). Das Foto wird nicht gespeichert und nicht zum Training der KI verwendet; es wird nur verarbeitet, um einen Vorschlag zu erstellen. Achte darauf, dass auf dem Foto kein Gesicht, Ausweis und keine Adresse zu sehen ist.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Tägliches Kontingent: {n}. Du kannst diese Einwilligung jederzeit widerrufen; schreib uns dafür.",
+  "KVKK Aydınlatma Metni": "KVKK-Datenschutzhinweis",
+  "Kabul ediyorum, gönder": "Ich stimme zu, senden",
+  "Yapay zekâ inceliyor…": "Die KI prüft…",
+  "bugün {n} hak": "heute {n} übrig",
 }
 export default s

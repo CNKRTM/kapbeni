@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
-import { tk, DIL_DEGISTI } from '../lib/dil'
+import { tk, aktifDil, DIL_DEGISTI } from '../lib/dil'
 
 export interface SubCategory {
   id: string        // DB-Slug — identisch mit dem, was der Filter vergleicht
@@ -81,9 +81,11 @@ export const KATEGORI_FOTO: Record<string, string> = Object.fromEntries(
     .map((s) => [s, `/kategori/${s}.webp`]),
 )
 
-interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number }
-interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[] }
-interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; yeni?: boolean | number | string | null; yakinda?: boolean | number | string | null }
+// ceviriler: Übersetzungen automatisch angelegter Kategorien (Paket E, kategoriler.ceviriler), sonst fehlt das Feld
+type Ceviriler = Partial<Record<string, string>> | null
+interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number; ceviriler?: Ceviriler }
+interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[]; ceviriler?: Ceviriler }
+interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; ceviriler?: Ceviriler; yeni?: boolean | number | string | null; yakinda?: boolean | number | string | null }
 
 /** `yeni` robust lesen: true/1/'1'/'true' = ja, alles andere (auch fehlend) = nein. */
 const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true' || v === 't'
@@ -92,21 +94,24 @@ const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'tru
 // API-Baum → die Form, die Navigation, Dropdown, Sidebar und Mega-Menü erwarten.
 // Ebene 2 wird selbst zum Eintrag UND zur Gruppenüberschrift ihrer Ebene-3-Kinder;
 // so entstehen die Spalten "Araba / Oto Yedek Parça / Jant & Lastik / …".
+// Name in der aktiven Sprache: erst die DB-Übersetzung (YZ-Kategorien), dann der statische Katalog, sonst Türkisch
+const kAd = (x: { ad: string; ceviriler?: Ceviriler }) => (x.ceviriler && x.ceviriler[aktifDil()]) || tk(x.ad)
+
 export function adapt(api: ApiAna[]): Category[] {
   return (api || []).map(a => ({
     id: a.slug,
     dbId: a.id,
-    label: tk(a.ad),
+    label: kAd(a),
     // Liefert die DB schon eine Tabler-Klasse (neue Kategorien), gilt sie; sonst die Zuordnung oben
     icon: (a.icon && a.icon.startsWith('ti-') ? a.icon : TABLER_ICON[a.slug]) || a.icon || 'ti-package',
     adet: a.adet ?? 0,
     sub: (a.altKategoriler || []).flatMap(al => [
-      { id: al.slug, dbId: al.id, label: tk(al.ad), group: al.ad, adet: al.adet ?? 0 },
-      ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: tk(d.ad), group: al.ad, adet: d.adet ?? 0 })),
+      { id: al.slug, dbId: al.id, label: kAd(al), group: al.ad, adet: al.adet ?? 0 },
+      ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: kAd(d), group: al.ad, adet: d.adet ?? 0 })),
     ]),
     gruppen: (a.altKategoriler || []).map(al => ({
-      id: al.slug, dbId: al.id, label: tk(al.ad), adet: al.adet ?? 0,
-      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: tk(d.ad), group: al.ad, adet: d.adet ?? 0 })),
+      id: al.slug, dbId: al.id, label: kAd(al), adet: al.adet ?? 0,
+      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: kAd(d), group: al.ad, adet: d.adet ?? 0 })),
     })),
     yeni: istYeni(a.yeni),
     yakinda: istYeni(a.yakinda),
@@ -143,9 +148,9 @@ async function laden(): Promise<Category[]> {
 }
 
 /** Nach dem Anlegen/Löschen eines Inserats aufrufen — lädt die Zahlen neu. */
-export function invalidateKategoriAgac() {
+export function invalidateKategoriAgac(): Promise<Category[]> {
   cache = null
-  laden()
+  return laden()
 }
 
 export function useKategoriAgac(): { kategoriler: Category[]; loading: boolean } {

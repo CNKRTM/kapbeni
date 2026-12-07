@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.81.0 — 2026-12-07
+
+Paket E: YZ-Referenz-Taxonomie (yz_taksonomi, 619 Knoten), /api/yz (Liste, Zuordnung, Lernen, Cloud-Stufe aus), Selbsterweiterung mit Übersetzung, Admin YZ Taksonomi + YZ Kategori Önerileri
+
 ## 1.80.1 — 2026-12-06
 
 Paket D1: Chat-Nachricht vor der KI-Prüfung speichern und sofort melden (Latenz ~1 s → ~15 ms)

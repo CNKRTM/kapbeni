@@ -80,6 +80,7 @@ app.use('/api/mesajlar',   require('./routes/mesajlar'));
 // kein Kauf und keine Kasse zwischen Nutzern. Datei bleibt erhalten, wird nicht mehr geladen.
 app.use('/api/islemler', (req, res) => res.status(410).json({ hata: 'Bu özellik kullanılmıyor. Kap Beni alıcı ile satıcı arasındaki ödemelere aracılık etmez.' }));
 app.use('/api/kategoriler',require('./routes/kategoriler'));
+app.use('/api/yz',         require('./routes/yz'));          // Paket E: YZ-Taxonomie, Erkennung, Cloud-Stufe
 app.use('/api/iller',      require('./routes/iller'));
 app.use('/api/bildirimler',                            require('./routes/bildirimler'));
 app.use('/api/sepet',                                  require('./routes/sepet'));

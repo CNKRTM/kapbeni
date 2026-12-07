@@ -1,12 +1,14 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  „Fotoğraftan doldur“ (App 0.3.6, 06.12.2026): natives Plugin IlanAsistan.
 //  Läuft nur auf dem Handy (ML Kit Labeling/OCR/Barcode, optional Gemini Nano).
-//  Kein Server, kein Cloud-Dienst: das Foto verlässt das Gerät nicht.
+//  Das Foto verlässt das Gerät nicht; ab Paket E (07.12.2026) gehen nur die erkannten Wörter
+//  (Labels, Fototext, Marke/Modell) an /api/yz/eslestir. Optionale Cloud-Stufe /api/yz/tani nur nach Einwilligung.
 //  Im Web gibt es das Plugin nicht → ilanAsistanVar() = false, der Knopf erscheint nicht.
 //  Ergebnis ist immer nur ein Vorschlag (Öneri); Preis wird nie vorgeschlagen.
 // ════════════════════════════════════════════════════════════════════════════
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { IST_APP } from './app'
+import { ve } from '../api'
 
 export type NanoDurum = 'available' | 'downloadable' | 'downloading' | 'unavailable'
 export interface Etiket { ad: string; guven: number }
@@ -168,4 +170,71 @@ export function base64Oku(b: Blob): Promise<string> {
     r.onerror = () => hata(r.error)
     r.readAsDataURL(b)
   })
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Paket E (07.12.2026): Zuordnung auf dem Server + optionale Cloud-Stufe
+// ════════════════════════════════════════════════════════════════════════════
+export interface YzKategori { id: number; slug: string; ad: string; level: number; ust_slug?: string | null; yol?: string }
+export interface YzEslesme {
+  kategori: YzKategori | null
+  guven?: number
+  grund?: string
+  kaynak?: string
+  yeni_kategori?: boolean
+  yasakli?: boolean
+  yasakli_grup?: string
+  ana_oneri?: string
+  // nur Cloud-Stufe
+  baslik?: string; marka?: string; model?: string
+  ozellikler?: { alan: string; deger: string }[]
+  kalan?: number
+}
+export interface YzDurum { bulut: boolean; sebep: string | null; gunluk_limit: number; onay_surum: string; kalan?: number; onay?: boolean }
+
+/** Gerät-Ergebnis → Live-Kategorie über die Referenz-Taxonomie (Server). Null bei Fehler/Zeitüberschreitung (dann lokale Heuristik). */
+export async function yzEslestir(s: AnalizSonuc, o: FotoOneri, ms = 6000): Promise<YzEslesme | null> {
+  const zeit = new Promise<null>((ok) => setTimeout(() => ok(null), ms))
+  const anfrage = ve.post<YzEslesme>('/yz/eslestir', {
+    etiketler: (s.etiketler || []).slice(0, 15),
+    metin: (s.metin || '').slice(0, 2000),
+    baslik: o.baslik || '', marka: o.marka || '', model: o.model || '',
+  }).catch(() => null)
+  return Promise.race([anfrage, zeit])
+}
+
+/** Nach dem Veröffentlichen: bestätigte Kategorie zu Marke/Modell lernen (Stufe 2). Fehler egal. */
+export function yzOgren(kategoriId: number, marka?: string, model?: string): void {
+  if (!kategoriId || !marka) return
+  ve.post('/yz/ogren', { kategori_id: kategoriId, marka, model: model || '' }).catch(() => {})
+}
+
+/** Zustand der Cloud-Stufe (mit Kontingent/Einwilligung, wenn angemeldet). */
+export async function yzDurum(): Promise<YzDurum | null> {
+  try { return await ve.get<YzDurum>('/yz/durum') } catch { return null }
+}
+
+export function yzOnayVer(surum: string): Promise<unknown> {
+  return ve.post('/yz/onay', { surum })
+}
+
+/** Cloud-Stufe: ein Foto (verkleinert, JPEG) an den Server, der es an Claude gibt und nicht speichert. */
+export async function yzBulutTani(foto: Blob, s?: AnalizSonuc | null, o?: FotoOneri | null): Promise<YzEslesme> {
+  const klein = await fotoVerkleinern(foto, 1280)
+  return ve.post<YzEslesme>('/yz/tani', {
+    foto: await base64Oku(klein), media_type: 'image/jpeg',
+    ipuclari: s ? { etiketler: (s.etiketler || []).slice(0, 10), metin: (s.metin || '').slice(0, 800), marka: o?.marka || '', model: o?.model || '', barkod: s.barkod || '' } : undefined,
+  })
+}
+
+// Längste Kante auf max. px, JPEG q0.82 (spart Datenvolumen; Server nimmt höchstens ~2 MB)
+async function fotoVerkleinern(b: Blob, max: number): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(b)
+    const f = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    return await new Promise<Blob>((ok) => c.toBlob((x) => ok(x || b), 'image/jpeg', 0.82))
+  } catch { return b }
 }
