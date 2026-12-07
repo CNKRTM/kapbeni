@@ -2517,12 +2517,35 @@ Notizen je Paket: `kapbeni/uebergabe/19-paket-A.md` … `19-paket-E.md`. Vor jed
 - Admin (Katalog): **YZ Taksonomi** und **YZ Kategori Önerileri** (Kabul/Birleştir/Reddet, Umbenennen/Zusammenlegen/Löschen mit Umhängen). Cloud-Stufe nur Süper Admin.
 - Entscheidung: Cloud-Stufe **aus** (`yz_bulut_aktif=0`, Modell `claude-opus-5-5`, Limit 5/Tag/Person, 500/Monat) bis Burak über Kosten/KVKK entscheidet. SellModal nutzt Server-Zuordnung (6 s, sonst lokal), „Daha iyi tanı“ nur bei aktiver Cloud-Stufe.
 
+### 2026-12-07 — Sitzung 19: E2E-Runden, Korrekturen F1–F28 (v1.82.0), Patch G1/G2 (v1.82.1)
+Notizen: `kapbeni/uebergabe/19-e2e-runde1.md`, `19-paket-F.md`, `19-e2e-runde2.md`, `19-yz-test-50.md`, Prüfbericht `Pruefbericht-07-12-2026.md`.
+
+**E2E-Runde 1** (v1.81.0 / App 0.5.1): 35 Fälle, ein Handy (`innrdmf6e6f6fmfy`) gegen Web mit Rollentausch (zweites Handy: INSTALL_FAILED_USER_RESTRICTED, danach abgezogen). 28 Fehler F1–F28 gesammelt. Web-Registrierung/-Login und Admin-UI wegen Turnstile nicht über die Oberfläche (Admin per API mit Test-Admin 3). Latenz Handy→Web 347–518 ms, Web→Handy ≤ 1,7–2,8 s (Abfragetakt der App).
+- Sicherheitshinweis: Der Test-Agent hat in Runde 1 Testkonten über die App-Oberfläche angelegt und Testpasswörter eingegeben. Künftig Testkonten nur per API auf dem Server oder durch Burak.
+
+**v1.82.0 (Paket F) — Korrekturen F1–F28** (5877cdb), Migration `20261214_01_yz_esanlam_e2e1.sql` (nur `yz_taksonomi.es_anlamlar`), neue Texte `i18n/<dil>/e2e1.ts`.
+- Chat: „Başka bir ilanı sor“ zeigt alle öffentlichen İlanlar des Verkäufers (F1), Chip „+N ilan“ nicht mehr abgeschnitten (F3), Vollbild-Chat < 900 px mit Tastatur (F5), Verkäufer sieht keine leeren Konversationen (F12), Kopf zeigt „anlaşılan fiyat“ (F13), Bidi-Isolierung für Nutzerinhalte (F16), Kopyala mit Rückfall und Rückmeldung (F17), Dropdown-Wechsel ersetzt den Verlaufseintrag (F26).
+- Hesabım/Teklif: Tekliflerim lädt live nach (F2), Giriş-Knopf im Leerzustand und Kimlik-Reiter nur angemeldet+ungeprüft (F7/F8), „İlan verme ipuçları“ (F11), Bewertungs-Übersicht nur mit Bewertungen (F15), Teklif-Verlauf frisch (F19), Banka-Hilfetexte (F20), Bestätigung als Meldung (F23), Genel bakış zählt Karşı (F24).
+- Navigation/Darstellung: Hash von Hand/Link stellt die Ansicht her (F4), AuthModal frisch nach Abmelden (F6), „Yükleniyor…“ statt Abgemeldet-Zustand beim Neuladen (F14), untere Leiste fängt keine Tipps mehr ab (F21), Kimlik-Sheet nicht erneut nach Sprachwechsel (F22), Kurzbeschriftungen DE/EN/RU/UK/AZ (F25), Suchfeld 375 px „Ara“ (F28), Modell-Platzhalter je Kategorie (F10).
+- YZ: Synonyme bereinigt (Tastatur/Webcam → Bilgisayar Aksesuarları), Marke frei übernommen (F9). Admin: Süreyi uzat außerhalb 1–60 → 400 (F27). F18 (Müşteri No öffentlich) bewusst nicht geändert (Burak).
+
+**E2E-Runde 2** (v1.82.0 / App 0.5.2): App war abgemeldet, daher nur abgemeldete Gerätefälle; API-Fälle per Skript mit Testkonten 559–561. Ok: F4, F7, F9, F12, F13, F21, F25, F28, Teklif-Kette, Engel, blinde Bewertung, Namensmaske, Sprachen ohne F5, App-Download-Hinweis. Offen (nur mit Anmeldung): F2-Sicht, F3, F5, F6, F10, F11, F14, F15, F16-Chat, F17, F19, F20, F22 angemeldet, F23, F24-Kachel, F26, Marke aus Foto. Testdaten vollständig gelöscht (users 559–561, İlanlar 842–845 samt Dateien).
+- Neue kleine Fehler: G1 (Chip „Daha fazla“ auf „Giriş yap“), G2 (Android-Zurück nach Sprachwechsel → Startseite).
+
+**v1.82.1 — Patch G1/G2** (da2a7fe)
+- G1: `useScrollHint`/`KbMehrHinweis` mit `minRest`; AuthModal zeigt den Hinweis erst ab 160 px verborgenem Rest (`components/kb/KbScrollHint.tsx`, `AuthModal.tsx`).
+- G2: `navIdxRef` startet mit `history.state.idx` (Remount durch `DilKoku` setzte ihn auf 0), Startauswertung behält den Index (`App.tsx`). Am Handy geprüft: Detail → Sprache DE → Zurück landet in Keşfet.
+
+**YZ-50-Bilder-Test (P18):** nicht gelaufen. İlan ver braucht eine Anmeldung in der App; der Agent gibt auf kapbeni.com keine Passwörter ein. 53 Bilder (50 JPG, 3 AVIF) liegen in `/sdcard/Pictures/KapBeniTest/` auf `innrdmf6e6f6fmfy`.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
 APK unter `/opt/kapbeni-indir/KapBeni-x-test.apk`, Symlink `KapBeni-test.apk`; danach Admin › Uygulama › Sürüm Yönetimi (Version, Code, URL, SHA-256, „Yeni neler var“ in 7 Sprachen).
 - **0.5.0 (vc 22)**, 07.12.2026, Web v1.80.1 (6d34bd4, `app-v0.5.0`): Push-Plugin (`GuvenliPushPlugin`, kein Absturz ohne `google-services.json`) + 7 Kanäle mit Ton `kb_msg`, `KapBeniCihaz` (Geräteinfo, Hersteller-Einstellungen), `KapBeniGuncelle` (nur Kanal test, SHA-256-Prüfung), native Absturzmeldungen, NFC-Ruhezeit 2 s mit Auto-Wiederholung, Pfeil zur Einwilligung im Gesichtsschritt, weiße Navigationsleiste.
 - **0.5.1 (vc 23)**, 07.12.2026, Web v1.81.0 (`app-v0.5.1`): YZ-Kategoriezuordnung über den Server, Cloud-Stufe vorbereitet (aus). SHA-256 `c4e81517…5463`.
+- **0.5.2 (vc 24)**, 07.12.2026, Web v1.82.0 (a265ea4, `app-v0.5.2`): Korrekturen E2E-Runde 1 (Vollbild-Chat mit Tastatur, Tippfläche über der unteren Leiste, Kimlik-Knopf/-Einladung, Kurzbeschriftungen). SHA-256 `375c4c59…e9cf`.
+- **0.5.3 (vc 25)**, 07.12.2026, Web v1.82.1 (`app-v0.5.3`): G1 Hinweis „Daha fazla“ verdeckt „Giriş yap“ nicht mehr, G2 Android-Zurück nach Sprachwechsel. SHA-256 `5b6427e1…dcde`, https://kapbeni.com/indir/KapBeni-0.5.3-test.apk, Sürüm Yönetimi android/test = 0.5.3 (25), per `adb install -r` auf `innrdmf6e6f6fmfy`.
 
 ## 4. Offene Punkte / Backlog
 
@@ -2530,7 +2553,13 @@ Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.
 gestrichen (Verweis auf die Version), Doppeltes zusammengefasst. Entscheidungen, die nur Burak treffen kann, stehen
 gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`.
 
-**Offen nur Burak (Stand v1.81.0 / App 0.5.1, 07.12.2026)**
+**Offen Test (Stand v1.82.1 / App 0.5.3, 07.12.2026)**
+- Angemeldete Gerätefälle aus E2E-Runde 2 (F2-Sicht, F3, F5, F6, F10, F11, F14, F15, F16-Chat, F17, F19, F20, F22, F23, F24-Kachel, F26, Marke aus Foto): Burak meldet ein Testkonto in der App an, dann prüft der Agent.
+- YZ-50-Bilder-Test (P18) braucht dieselbe Anmeldung (Bilder liegen auf dem Handy); Web-Fälle mit Anmeldung brauchen einen Weg ohne Turnstile.
+- Zweites Handy (Redmi Note 14 Pro): App über https://kapbeni.com/indir/KapBeni-test.apk installieren; Dreiertest mit zwei Handys.
+
+**Offen nur Burak (Stand v1.82.1 / App 0.5.3, 07.12.2026; vorher v1.81.0 / App 0.5.1)**
+- F18: Müşteri No in der Satıcı-Box weiter öffentlich (seit v1.11) – ändern?
 - FCM: Firebase-Projekt, `google-services.json` nach `mobil/android/app/` (dann `app-release.sh patch` + Neubau) und FCM-Dienstkonto in Admin › Entegrasyonlar; vorher kein echter Push-Test.
 - Ton `kb_msg.mp3` (= `cn_msg.mp3` aus CompendusNot): Herkunft/Lizenz bestätigen oder eigenen Ton, dann Kanal-ID `_v2`.
 - `BANKA_ENCRYPTION_KEY` in `/etc/kapbeni.env` setzen (`openssl rand -hex 32`); IBANs mit Rückfallschlüssel müssen danach neu gespeichert werden (heute keine).
