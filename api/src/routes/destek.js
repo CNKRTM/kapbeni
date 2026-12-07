@@ -13,6 +13,8 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const ONCELIK = new Set(['dusuk', 'normal', 'yuksek', 'acil']);
 const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_POSTA = () => process.env.ADMIN_EMAIL || 'destek@kapbeni.com';
+// Testdaten verschicken keine Mails (Testkonten bzw. Testadressen)
+const TEST_ADRES = /@test\.kapbeni\.com$|\.invalid$|\.local$/i;
 
 // Angemeldeter Nutzer, falls ein gültiges Token mitkommt (Ticket ohne Login bleibt möglich)
 function istegeBagliKullaniciId(req) {
@@ -39,15 +41,17 @@ router.post('/ticket', async (req, res) => {
     let email = String(b.email || '').trim().slice(0, 200) || null;
     if (!konu || !mesaj) return res.status(400).json({ hata: 'Konu ve açıklama gerekli.' });
     const uid = istegeBagliKullaniciId(req);
+    let test = false;
     if (uid) {
-      const u = (await pool.query("SELECT ad, soyad, email FROM users WHERE id=$1 AND durum='aktif'", [uid])).rows[0];
-      if (u) { email = u.email || email; isim = isim || [u.ad, u.soyad].filter(Boolean).join(' ') || null; }
+      const u = (await pool.query("SELECT ad, soyad, email, test_verisi FROM users WHERE id=$1 AND durum='aktif'", [uid])).rows[0];
+      if (u) { email = u.email || email; isim = isim || [u.ad, u.soyad].filter(Boolean).join(' ') || null; test = !!u.test_verisi; }
     }
     if (!email || !EPOSTA_RE.test(email)) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi gir.' });
     const r = await pool.query(
       `INSERT INTO support_tickets (user_id,isim,email,konu,mesaj,oncelik,durum) VALUES ($1,$2,$3,$4,$5,$6,'acik') RETURNING id, ticket_no`,
       [uid, isim, email, konu, mesaj, oncelik]);
     const ticketNo = r.rows[0].ticket_no;
+    if (test || TEST_ADRES.test(email)) return res.json({ ok: true, id: r.rows[0].id, ticket_no: ticketNo });
     // Mails dürfen das Anlegen nicht scheitern lassen
     sendMail({ to: email, subject: `Destek Talebiniz Alındı – ${ticketNo}`,
       html: `<p>Merhaba ${esc(isim || '')},</p><p>Destek talebiniz alındı. Talep numaranız: <strong>${esc(ticketNo)}</strong></p><p>En kısa sürede size dönüş yapacağız.</p><p>Kap Beni Destek</p>` }).catch(() => {});
@@ -106,7 +110,7 @@ router.post('/tickets/:id/mesaj', authenticateToken, async (req, res) => {
        RETURNING id, 'kullanici' AS gonderen, metin, created_at`, [t.id, req.user.id, metin]);
     // Neue Kundennachricht → Ticket wieder offen, damit es im Admin als offen zählt
     await pool.query(`UPDATE support_tickets SET durum='acik', updated_at=NOW() WHERE id=$1`, [t.id]);
-    sendMail({ to: ADMIN_POSTA(), subject: `[Ticket yanıtı] ${t.ticket_no}: ${t.konu}`,
+    if (!req.user.test_verisi) sendMail({ to: ADMIN_POSTA(), subject: `[Ticket yanıtı] ${t.ticket_no}: ${t.konu}`,
       html: `<p>Kullanıcı #${req.user.id} talebe yeni mesaj yazdı:</p><p>${esc(metin)}</p>` }).catch(() => {});
     res.json({ ok: true, mesaj: rows[0] });
   } catch (e) { console.error('destek mesaj:', e.message); res.status(500).json({ hata: 'Mesaj gönderilemedi.' }); }

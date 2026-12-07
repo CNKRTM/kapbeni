@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.87.1 — 2026-12-07
+
+P2: Destek-Mails nicht für Testkonten/Testadressen
+
 ## 1.87.0 — 2026-12-07
 
 P3: Hesabım auf Rechtsseiten, 404 und İlan bulunamadı, FehlerGrenze global, Login-Knopf Profil, altes SPA-AdminPanel entfernt, Kategorie-Chips direkt
