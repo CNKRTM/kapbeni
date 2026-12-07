@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.89.0 — 2026-12-07
+
+P6: Ayarlar Promosyon-Schlüssel (İYS), Login-Knopf ohne Anmeldung, Kayıtlı-arama-Bildirim, Übersetzungsreste
+
 ## 1.88.1 — 2026-12-07
 
 Sammelkasse-Nacharbeit: Link-Sitzung ohne Kontingent/Bestellübersicht, abgelaufener Link führt zur Anmeldung und zurück zu İlanlarım (7 Sprachen), Süper-Bildirim ?tip=

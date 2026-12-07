@@ -9,16 +9,14 @@
 //  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
-import { t, aktifDil, yerel } from '../../lib/dil'
+import { t, yerel } from '../../lib/dil'
 
-const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 export const uyelikTarihi = (ts?: string | null) => {
   if (!ts) return null
   const d = new Date(ts)
   if (isNaN(d.getTime())) return null
-  // Andere Sprachen: Datum im Format der Sprache
-  if (aktifDil() !== 'tr') return d.toLocaleDateString(yerel(), { day: 'numeric', month: 'long', year: 'numeric' })
-  return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}`
+  // P6: Monatsnamen in allen Sprachen über Intl (tr-TR ergibt „7 Aralık 2026“ wie vorher)
+  return d.toLocaleDateString(yerel(), { day: 'numeric', month: 'long', year: 'numeric' })
 }
 export const yeniUyeMi = (ts?: string | null) => !!ts && Date.now() - new Date(ts).getTime() < 30 * 86400000
 
@@ -57,20 +55,20 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
   const tarih = uyelikTarihi(kayitTarihi)
   const yeni = yeniUyeMi(kayitTarihi)
   if (!stufe && !yeni) return null
-  const text = stufe === 'kayitli' ? 'Kayıtlı satıcı' : 'Kimliği Doğrulanmış Satıcı'
+  const text = stufe === 'kayitli' ? t('Kayıtlı satıcı') : t('Kimliği Doğrulanmış Satıcı')
   const erklaerung = stufe === 'kayitli'
-    ? 'Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.'
-    : 'Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.'
+    ? t('Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.')
+    : t('Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')
   return (
     <>
       {stufe && (
         <button ref={ref} type="button" className={`kb-rozet${auf ? ' auf' : ''}`}
           aria-expanded={auf} onPointerEnter={ausrichten} onFocus={ausrichten}
           onClick={(e) => { e.stopPropagation(); ausrichten(); setAuf(!auf) }}>
-          <i className="ti ti-circle-check-filled" aria-hidden="true" />{t(text)}
+          <i className="ti ti-circle-check-filled" aria-hidden="true" />{text}
           <span className="tip" role="tooltip" style={{ left: tipX }}>
             {tarih ? t('Üyelik tarihi: {tarih}', { tarih }) : t('Üyelik tarihi bilinmiyor')}
-            <small>{t(erklaerung)}</small>
+            <small>{erklaerung}</small>
           </span>
         </button>
       )}

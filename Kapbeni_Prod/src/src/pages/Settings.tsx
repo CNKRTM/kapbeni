@@ -12,6 +12,7 @@ import { ve, engelApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import TelefonInput from '../components/TelefonInput'
 import { useGeriKapat } from '../lib/geriTusu'
+import AuthModal from '../components/AuthModal'
 import { IST_APP } from '../lib/app'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
 import { t, yerel } from '../lib/dil'
@@ -22,6 +23,8 @@ interface Props {
   onOpenGsm?: () => void
   /** Startbereich, z. B. 'kimlik' */
   initialSection?: string | null
+  /** P6: nicht angemeldet → Anmeldung öffnen (ohne Prop öffnet Settings das Anmeldefenster selbst) */
+  onGiris?: () => void
 }
 
 // UI A Stufe 4: Felder im Stil von Entwurf A (styles/kb.css .kb-inp)
@@ -71,9 +74,11 @@ const DEFAULT_PROFILE = {
 const DEFAULT_NOTIFS = {
   bildirim_mesaj: true, bildirim_teklif: true, bildirim_ilan: true,
   bildirim_email: true, bildirim_sms: false,
+  // P6: Werbe-E-Mails (ticari ileti, İYS) – eigener Schlüssel, Standard aus (nur mit ausdrücklicher Zustimmung)
+  bildirim_promosyon: false,
 }
 
-export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
+export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }: Props) {
   const { user, refreshUser, logout, loginWithToken, oturumYukleniyor } = useAuth()
   // E2E 1: Şifre değiştir (PUT /auth/sifre). Neuer Token kommt zurück, andere Sitzungen enden.
   const [sfOffen, setSfOffen] = useState(false)
@@ -97,6 +102,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     finally { setSfLaeuft(false) }
   }
   const [section, setSection] = useState<string | null>(initialSection ?? null)
+  // P6: eigenes Anmeldefenster, wenn #/ayarlar ohne Anmeldung geöffnet wird
+  const [girisAcik, setGirisAcik] = useState(false)
   const [profile, setProfile] = useState({ ...DEFAULT_PROFILE })
   const [notifs, setNotifs] = useState({ ...DEFAULT_NOTIFS })
   const [addresses, setAddresses] = useState<any[]>([])
@@ -159,6 +166,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
       bildirim_ilan: u.bildirim_ilan ?? true,
       bildirim_email: u.bildirim_email ?? true,
       bildirim_sms: u.bildirim_sms ?? false,
+      bildirim_promosyon: u.bildirim_promosyon === true,
     })
   }
 
@@ -453,31 +461,31 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                   </select>
                 </div>
                 {[
-                  { key: 'firma_adi', label: profile.isletme_turu === 'sirket' ? 'Ticaret unvanı *' : 'Ad soyad / unvan *', placeholder: 'Örn: ABC Ticaret Ltd. Şti.' },
-                  { key: 'vkn', label: profile.isletme_turu === 'sirket' ? 'Vergi Kimlik No (VKN) *' : 'VKN veya T.C. Kimlik No *', placeholder: profile.isletme_turu === 'sirket' ? '10 haneli VKN' : '10 haneli VKN veya 11 haneli T.C. no', sayi: profile.isletme_turu === 'sirket' ? 10 : 11 },
-                  { key: 'vergi_dairesi', label: 'Vergi dairesi *', placeholder: 'Örn: Kadıköy Vergi Dairesi' },
-                  { key: 'ticaret_sicil_no', label: profile.isletme_turu === 'esnaf' ? 'Esnaf sicil no *' : 'Ticaret sicil no *', placeholder: 'Sicil numaranız' },
-                  { key: 'oda_adi', label: profile.isletme_turu === 'esnaf' ? 'Kayıtlı olduğu oda *' : 'Kayıtlı olduğu oda (varsa)', placeholder: 'Örn: İstanbul Ticaret Odası' },
-                  { key: 'mersis_no', label: 'MERSİS No (varsa)', placeholder: '16 haneli MERSİS numaranız', sayi: 16 },
-                  { key: 'ticari_adres', label: 'Açık adres *', placeholder: 'Mahalle, cadde/sokak, no, ilçe/il' },
-                  { key: 'isletme_telefon', label: 'İşletme telefonu *', placeholder: '0212 123 45 67 veya 0532 123 45 67' },
-                  { key: 'isletme_eposta', label: 'İşletme e-postası *', placeholder: 'info@firma.com' },
-                  { key: 'kep_adresi', label: 'KEP adresi (varsa)', placeholder: 'firma@hs01.kep.tr' },
-                  { key: 'yetkili_kisi', label: 'Yetkili kişi (ad soyad) *', placeholder: 'Ad Soyad' },
-                  { key: 'sektor', label: 'Sektör', placeholder: 'Örn: Elektronik, Tekstil...' },
+                  { key: 'firma_adi', label: profile.isletme_turu === 'sirket' ? t('Ticaret unvanı *') : t('Ad soyad / unvan *'), placeholder: t('Örn: ABC Ticaret Ltd. Şti.') },
+                  { key: 'vkn', label: profile.isletme_turu === 'sirket' ? t('Vergi Kimlik No (VKN) *') : t('VKN veya T.C. Kimlik No *'), placeholder: profile.isletme_turu === 'sirket' ? t('10 haneli VKN') : t('10 haneli VKN veya 11 haneli T.C. no'), sayi: profile.isletme_turu === 'sirket' ? 10 : 11 },
+                  { key: 'vergi_dairesi', label: t('Vergi dairesi *'), placeholder: t('Örn: Kadıköy Vergi Dairesi') },
+                  { key: 'ticaret_sicil_no', label: profile.isletme_turu === 'esnaf' ? t('Esnaf sicil no *') : t('Ticaret sicil no *'), placeholder: t('Sicil numaranız') },
+                  { key: 'oda_adi', label: profile.isletme_turu === 'esnaf' ? t('Kayıtlı olduğu oda *') : t('Kayıtlı olduğu oda (varsa)'), placeholder: t('Örn: İstanbul Ticaret Odası') },
+                  { key: 'mersis_no', label: t('MERSİS No (varsa)'), placeholder: t('16 haneli MERSİS numaranız'), sayi: 16 },
+                  { key: 'ticari_adres', label: t('Açık adres *'), placeholder: t('Mahalle, cadde/sokak, no, ilçe/il') },
+                  { key: 'isletme_telefon', label: t('İşletme telefonu *'), placeholder: t('0212 123 45 67 veya 0532 123 45 67') },
+                  { key: 'isletme_eposta', label: t('İşletme e-postası *'), placeholder: 'info@firma.com' },
+                  { key: 'kep_adresi', label: t('KEP adresi (varsa)'), placeholder: 'firma@hs01.kep.tr' },
+                  { key: 'yetkili_kisi', label: t('Yetkili kişi (ad soyad) *'), placeholder: t('Ad Soyad') },
+                  { key: 'sektor', label: t('Sektör'), placeholder: t('Örn: Elektronik, Tekstil...') },
                 ].map((field) => {
                   const wert = String((profile as any)[field.key] || '')
                   // Pruefziffer sofort zeigen, sobald die Laenge erreicht ist.
                   const vknFalsch = field.key === 'vkn' && wert.length >= 10 && !vergiNoGecerli(wert)
                   return (
                     <div key={field.key}>
-                      <label className={LABEL_CLS}>{t(field.label)}</label>
+                      <label className={LABEL_CLS}>{field.label}</label>
                       <input
                         value={wert}
                         inputMode={field.sayi ? 'numeric' : undefined}
                         maxLength={field.sayi || undefined}
                         onChange={(e) => patchProfile({ [field.key]: field.sayi ? e.target.value.replace(/\D/g, '').slice(0, field.sayi) : e.target.value })}
-                        placeholder={t(field.placeholder)}
+                        placeholder={field.placeholder}
                         className={INPUT_CLS + (vknFalsch ? ' border-red-300 focus:border-red-400 focus:ring-red-200' : '')}
                       />
                       {vknFalsch && <p className="text-red-500 text-xs mt-1">{t(VKN_HATA)}</p>}
@@ -702,14 +710,14 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         return (
           <div className="space-y-3">
             {[
-              { key: 'bildirim_mesaj', label: 'Yeni mesaj bildirimleri' },
-              { key: 'bildirim_teklif', label: 'Teklif bildirimleri' },
-              { key: 'bildirim_ilan', label: 'İlan durumu değişiklikleri' },
-              { key: 'bildirim_email', label: 'E-posta bildirimleri' },
-              { key: 'bildirim_sms', label: 'SMS bildirimleri' },
+              { key: 'bildirim_mesaj', label: t('Yeni mesaj bildirimleri') },
+              { key: 'bildirim_teklif', label: t('Teklif bildirimleri') },
+              { key: 'bildirim_ilan', label: t('İlan durumu değişiklikleri') },
+              { key: 'bildirim_email', label: t('E-posta bildirimleri') },
+              { key: 'bildirim_sms', label: t('SMS bildirimleri') },
             ].map((item) => (
               <div key={item.key} className="flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl">
-                <span className="text-sm font-semibold text-gray-700">{t(item.label)}</span>
+                <span className="text-sm font-semibold text-gray-700">{item.label}</span>
                 <Toggle
                   on={(notifs as any)[item.key]}
                   onToggle={() => handleToggleNotif({ ...notifs, [item.key]: !(notifs as any)[item.key] })}
@@ -725,13 +733,15 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
         return (
           <div className="space-y-3">
             {[
-              { key: 'bildirim_email', label: 'Promosyon e-postaları', desc: 'Kampanya ve indirim haberleri' },
-              { key: 'bildirim_sms', label: 'SMS bildirimleri', desc: 'Kritik işlem SMS\'leri' },
+              // P6 (İYS): Promosyon = eigener Schlüssel bildirim_promosyon (Standard aus). Reine Info-Mails laufen
+              // weiter über bildirim_email (Bildirimler › E-posta bildirimleri).
+              { key: 'bildirim_promosyon', label: t('Promosyon e-postaları'), desc: t('Kampanya ve indirim haberleri') },
+              { key: 'bildirim_sms', label: t('SMS bildirimleri'), desc: t("Kritik işlem SMS'leri") },
             ].map((item) => (
-              <div key={item.key} className="flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl">
+              <div key={item.key} className="flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl" data-testid={`iletisim-${item.key}`}>
                 <div>
-                  <p className="text-sm font-semibold text-gray-700">{t(item.label)}</p>
-                  <p className="text-xs text-gray-400">{t(item.desc)}</p>
+                  <p className="text-sm font-semibold text-gray-700">{item.label}</p>
+                  <p className="text-xs text-gray-400">{item.desc}</p>
                 </div>
                 <Toggle
                   on={(notifs as any)[item.key]}
@@ -739,6 +749,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
                 />
               </div>
             ))}
+            <p className="text-xs text-gray-500 px-1">{t('Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.')}</p>
           </div>
         )
 
@@ -747,27 +758,27 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
           <div className="space-y-3">
             {[
               {
-                title: 'Halka açık yerde buluşun',
-                body: 'Tanımadığınız kişilerle buluşurken AVM, kafe gibi kalabalık ve aydınlık yerleri tercih edin.',
+                title: t('Halka açık yerde buluşun'),
+                body: t('Tanımadığınız kişilerle buluşurken AVM, kafe gibi kalabalık ve aydınlık yerleri tercih edin.'),
               },
               {
-                title: 'Ürünü teslim almadan ödeme yapmayın',
-                body: 'Ürünü incelemeden ve teslim almadan kesinlikle ödeme yapmayın.',
+                title: t('Ürünü teslim almadan ödeme yapmayın'),
+                body: t('Ürünü incelemeden ve teslim almadan kesinlikle ödeme yapmayın.'),
               },
               {
-                title: 'Şüpheli durumları bildirin',
-                body: '"Şikayet Et" butonunu kullanarak şüpheli ilan ve kullanıcıları ekibimize bildirin.',
+                title: t('Şüpheli durumları bildirin'),
+                body: t('"Şikayet Et" butonunu kullanarak şüpheli ilan ve kullanıcıları ekibimize bildirin.'),
               },
               {
-                title: 'Kapora ve ön ödeme göndermeyin',
-                body: 'Ürünü görmeden kapora, IBAN ile ön ödeme veya "rezervasyon bedeli" istenirse dikkatli olun. Kap Beni ödeme veya kargo hizmeti sunmaz; ödeme ve teslimatı kendi aranızda kararlaştırırsınız.',
+                title: t('Kapora ve ön ödeme göndermeyin'),
+                body: t('Ürünü görmeden kapora, IBAN ile ön ödeme veya "rezervasyon bedeli" istenirse dikkatli olun. Kap Beni ödeme veya kargo hizmeti sunmaz; ödeme ve teslimatı kendi aranızda kararlaştırırsınız.'),
               },
             ].map((tip, idx) => (
               <div key={idx} className="bg-gray-50 border border-gray-100 rounded-2xl p-4">
                 <p className="font-bold text-gray-900 text-sm mb-1 flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-primary flex-shrink-0" /> {t(tip.title)}
+                  <Info className="w-4 h-4 text-primary flex-shrink-0" /> {tip.title}
                 </p>
-                <p className="text-xs text-gray-600 leading-relaxed">{t(tip.body)}</p>
+                <p className="text-xs text-gray-600 leading-relaxed">{tip.body}</p>
               </div>
             ))}
           </div>
@@ -815,6 +826,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection }: Props) {
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
       <i className="ti ti-settings" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
       <p>{t('Ayarlarınızı görmek için giriş yapın.')}</p>
+      <button type="button" className="kb-btn kb-btn-red kb-btn-sm" data-testid="ayarlar-giris" onClick={() => (onGiris ? onGiris() : setGirisAcik(true))}>{t('Giriş yap')}</button>
+      {!onGiris && <AuthModal isOpen={girisAcik} onClose={() => setGirisAcik(false)} />}
     </div>
   )
 

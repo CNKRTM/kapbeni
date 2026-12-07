@@ -326,5 +326,20 @@ const s: Record<string, string> = {
   "Telefon doğrulandı": "Telefon bestätigt",
   "Telefonu doğrula (isteğe bağlı)": "Telefon bestätigen (optional)",
   "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "Deine T.C.-Identitätsnummer kannst du in deinem Konto im Bereich „Identität (T.C.)“ hinzufügen.",
+  // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
+  "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "Wenn du Werbe-E-Mails einschaltest, können wir dir geschäftliche E-Mails mit Aktionen, Rabatten und Vorschlägen zum Hervorheben deiner Anzeige senden. Du kannst deine Zustimmung hier jederzeit widerrufen. Info-E-Mails zu deiner Anzeige sind davon nicht betroffen; sie steuerst du unter Benachrichtigungen › E-Mail-Benachrichtigungen.",
+  "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.": "Du hast niemanden blockiert. Im Chat oder bei eingehenden Preisangeboten kannst du jemanden mit „Nutzer blockieren“ hinzufügen.",
+  "Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.": "Wenn neue Anzeigen zu deiner gespeicherten Suche hinzukommen, bekommst du einmal am Tag eine Benachrichtigung.",
+  "Güvenlik doğrulaması yüklenemedi.": "Die Sicherheitsprüfung konnte nicht geladen werden.",
+  "En fazla {n} fotoğraf": "Höchstens {n} Fotos",
+  "Bu telefon numarası zaten kullanılıyor": "Diese Telefonnummer wird bereits verwendet",
+  "Ayarlar kaydedilemedi.": "Die Einstellungen konnten nicht gespeichert werden.",
+  "Geçersiz hesap türü.": "Ungültiger Kontotyp.",
+  "{n} gün#1": "{n} Tag",
+  "{n} gün önce#1": "vor {n} Tag",
+  "Süper · {n} gün kaldı#1": "Super · noch {n} Tag",
+  "Süper {n} gün#1": "Super {n} Tag",
+  "Bildirimi kapat": "Benachrichtigung ausschalten",
+  "Bildirimi aç": "Benachrichtigung einschalten",
 }
 export default s

@@ -57,8 +57,8 @@ const EKRANLAR = () => `
  <span class="okp">${I.check}${t('MRZ okundu')}</span></div></div>
 <div class="sc s2">${HD(t('Çip okuma'))}${PG(2)}<div class="bd">
  <h5>${t('Kartı telefonun arkasına tut')}</h5><p>${t('Okuma bitene kadar kartı ve telefonu hareket ettirme.')}</p>
- <div class="nfc"><div class="cdf"><div class="bn">TÜRKİYE CUMHURİYETİ · KİMLİK KARTI</div><div class="fp">${PERSON}</div>
-  <div class="tx"><small>T.C. KİMLİK NO</small>***********<small>SOYADI / ADI</small>SOYAD / AD</div><div class="chp"></div></div>
+ <div class="nfc"><div class="cdf"><div class="bn">${t('TÜRKİYE CUMHURİYETİ · KİMLİK KARTI')}</div><div class="fp">${PERSON}</div>
+  <div class="tx"><small>${t('T.C. KİMLİK NO')}</small>***********<small>${t('SOYADI / ADI')}</small>${t('SOYAD / AD')}</div><div class="chp"></div></div>
   <div class="po"></div><div class="wv"><i></i><i></i><i></i></div></div>
  <div class="nbar"><i data-nb></i></div><div class="nst" data-nst><span class="rd">${t('Çip okunuyor…')}</span><span class="ok">${I.check}${t('Çip okundu')}</span><span data-np>%0</span></div></div></div>
 <div class="sc s3">${HD(t('Yüz doğrulama'))}${PG(3)}<div class="bd">

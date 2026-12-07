@@ -326,5 +326,20 @@ const s: Record<string, string> = {
   "Telefon doğrulandı": "Phone confirmed",
   "Telefonu doğrula (isteğe bağlı)": "Confirm phone (optional)",
   "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "You can add your Turkish ID number (T.C. kimlik no) in your account under “Identity (T.C.)”.",
+  // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
+  "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "If you turn on promotional emails, we may send you commercial emails with campaigns, discounts and suggestions for featuring your listing. You can withdraw your consent here at any time. Information emails about your listing are not affected; you manage them under Notifications › Email notifications.",
+  "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.": "You haven't blocked anyone. You can add someone with “Block user” in a chat or in incoming offers.",
+  "Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.": "When new listings matching your saved search are added, you get a notification once a day.",
+  "Güvenlik doğrulaması yüklenemedi.": "The security check could not be loaded.",
+  "En fazla {n} fotoğraf": "Up to {n} photos",
+  "Bu telefon numarası zaten kullanılıyor": "This phone number is already in use",
+  "Ayarlar kaydedilemedi.": "Settings could not be saved.",
+  "Geçersiz hesap türü.": "Invalid account type.",
+  "{n} gün#1": "{n} day",
+  "{n} gün önce#1": "{n} day ago",
+  "Süper · {n} gün kaldı#1": "Super · {n} day left",
+  "Süper {n} gün#1": "Super {n} day",
+  "Bildirimi kapat": "Turn off notifications",
+  "Bildirimi aç": "Turn on notifications",
 }
 export default s

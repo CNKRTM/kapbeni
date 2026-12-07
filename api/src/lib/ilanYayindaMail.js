@@ -25,6 +25,8 @@
 //  Süper-Knopf (Burak 07.12.2026): „Süper İlan'a çevir“ → #/panel/ilanlarim?super=1&ilan=<uuid>, nur mit
 //  Admin-Schalter ilan_yayinda_super_buton='1' (Code-Standard aus, ticari ileti → İYS/onay) und nur ohne
 //  aktiven Boost im Moment des Versands. Ohne Knopf bleibt die Mail reine Information.
+//  P6 (07.12.2026): zusätzlich nur, wenn der Kunde unter Ayarlar › İletişim Tercihleri „Promosyon e-postaları“
+//  eingeschaltet hat (users.bildirim_promosyon, Standard aus). Die Info-Mail selbst hängt weiter an bildirim_email.
 //
 //  Sprache: users.dil (gespeichert aus der SPA/App, Header X-Kb-Dil) → Sprache des zuletzt
 //  gesehenen App-Geräts (push_cihazlari.dil) → Türkisch.
@@ -198,8 +200,9 @@ function boostAktif(r, simdi = new Date()) {
   return !!(r && r.boost_type && r.boost_bitis && new Date(r.boost_bitis) > simdi);
 }
 
-/** Süper-Knopf zeigen? Schalter an UND kein aktiver Boost (geprüft im Moment des Versands). */
-const superButonGoster = (r, schalter, simdi) => !!schalter && !boostAktif(r, simdi);
+/** Süper-Knopf zeigen? Schalter an UND Kunde hat Werbe-E-Mails erlaubt (users.bildirim_promosyon, P6/İYS)
+ *  UND kein aktiver Boost (geprüft im Moment des Versands). Ohne Zustimmung bleibt die Mail reine Information. */
+const superButonGoster = (r, schalter, simdi) => !!schalter && r?.bildirim_promosyon === true && !boostAktif(r, simdi);
 
 /** Daten einer Anzeige samt Eigentümer und Sprache. */
 async function ilanVerisi(ilanId) {
@@ -207,7 +210,7 @@ async function ilanVerisi(ilanId) {
     `SELECT i.id, i.uuid, i.baslik, i.ilan_durum, i.yayin_durum, i.boost_type, i.boost_bitis,
             (SELECT url FROM ilan_fotograflar f WHERE f.ilan_id=i.id ORDER BY f.ana_foto DESC, f.sira ASC LIMIT 1) AS foto_url,
             u.id AS user_id, u.email, u.ad, u.hesap_tipi, u.firma_adi, u.durum AS user_durum, u.silindi_at,
-            u.test_verisi, u.bildirim_email, u.dil,
+            u.test_verisi, u.bildirim_email, u.bildirim_promosyon, u.dil,
             (SELECT c.dil FROM push_cihazlari c WHERE c.user_id=u.id AND c.dil IS NOT NULL ORDER BY c.son_gorulme DESC NULLS LAST LIMIT 1) AS cihaz_dil
        FROM ilanlar i JOIN users u ON u.id=i.user_id WHERE i.id=$1`, [ilanId]);
   return rows[0] || null;

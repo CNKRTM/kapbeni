@@ -94,7 +94,8 @@ export async function dilYukle(): Promise<void> {
 
 /** Übersetzt einen türkischen Oberflächentext; Rückfall = Türkisch. */
 export function t(tr: string, p?: Record<string, string | number>): string {
-  let s = (aktif !== 'tr' && sozluk[tr]) || tr
+  // P6: Einzahl – bei n = 1 gewinnt ein Eintrag „<Schlüssel>#1“ (z. B. DE „1 Tag“ statt „1 Tage“), sonst der normale
+  let s = (aktif !== 'tr' && ((p && Number(p.n) === 1 && sozluk[tr + '#1']) || sozluk[tr])) || tr
   if (p) for (const k in p) s = s.split('{' + k + '}').join(String(p[k]))
   return s
 }

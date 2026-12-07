@@ -326,5 +326,16 @@ const s: Record<string, string> = {
   "Telefon doğrulandı": "تم تأكيد الهاتف",
   "Telefonu doğrula (isteğe bağlı)": "تأكيد الهاتف (اختياري)",
   "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "يمكنك إضافة رقم هويتك التركية (T.C.) من قسم «الهوية (T.C.)» في حسابك.",
+  // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
+  "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "إذا فعّلت رسائل البريد الترويجية، فقد نرسل إليك رسائل تجارية تتضمن حملات وتخفيضات واقتراحات لإبراز إعلانك. يمكنك سحب موافقتك من هنا في أي وقت. لا يتأثر بهذا الإعداد بريد المعلومات المتعلق بإعلانك؛ تتحكم فيه من الإشعارات › إشعارات البريد الإلكتروني.",
+  "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.": "لم تحظر أي مستخدم. يمكنك الإضافة من المحادثة أو من العروض الواردة عبر «حظر المستخدم».",
+  "Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.": "عند إضافة إعلانات جديدة تطابق بحثك المحفوظ، يصلك إشعار مرة واحدة يوميًا.",
+  "Güvenlik doğrulaması yüklenemedi.": "تعذّر تحميل التحقق الأمني.",
+  "En fazla {n} fotoğraf": "{n} صور كحد أقصى",
+  "Bu telefon numarası zaten kullanılıyor": "رقم الهاتف هذا مستخدم بالفعل",
+  "Ayarlar kaydedilemedi.": "تعذّر حفظ الإعدادات.",
+  "Geçersiz hesap türü.": "نوع الحساب غير صالح.",
+  "Bildirimi kapat": "إيقاف الإشعار",
+  "Bildirimi aç": "تشغيل الإشعار",
 }
 export default s

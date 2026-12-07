@@ -654,10 +654,17 @@ export default function Dashboard({
                 <b>{a.arama_terimi || a.kategori_ad || t('Filtre araması')}</b>
                 <small>{aramaOzet(a)}</small>
               </button>
+              {/* P6: Treffer-Bildirim je Suche an/aus (PUT /kayitli-aramalar/:id/bildirim schaltet um) */}
+              <button className="kb-iconbtn" aria-pressed={a.bildirim_aktif !== false}
+                aria-label={a.bildirim_aktif !== false ? t('Bildirimi kapat') : t('Bildirimi aç')} title={a.bildirim_aktif !== false ? t('Bildirimi kapat') : t('Bildirimi aç')}
+                onClick={() => ve.put<any>(`/kayitli-aramalar/${a.id}/bildirim`).then((r) => { if (r && r.id) setAramalar((prev) => prev.map((x: any) => (x.id === a.id ? { ...x, bildirim_aktif: r.bildirim_aktif } : x))) }).catch(() => {})}>
+                <i className={`ti ${a.bildirim_aktif !== false ? 'ti-bell-ringing' : 'ti-bell-off'}`} />
+              </button>
               <button className="kb-iconbtn" aria-label={t('Aramayı sil')} onClick={() => aramaSil(a.id)}><i className="ti ti-trash" /></button>
             </div>
           ))}
-          <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Yeni ilan bildirimi: Yakında.')}</p>
+          {/* P6: Cron „kayitli_arama“ (lib/cron.js) meldet neue Treffer als Bildirim (+ Push in der App) */}
+          <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.')}</p>
         </div>
       )
       case 'paketler': return (

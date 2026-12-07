@@ -76,5 +76,10 @@ const s: Record<string, string> = {
   "Bu T.C. kimlik numarası başka bir hesapta kayıtlı": "رقم T.C. هذا مسجل في حساب آخر",
   "Hesapta T.C. yoktu; kimlikteki numara hesaba eklendi": "لم يكن في الحساب رقم T.C.؛ أُضيف الرقم من الهوية",
   "Demo: T.C. kimlik numarası okundu (hesapla karşılaştırılmadı)": "تجريبي: تمت قراءة رقم T.C. (دون مقارنة بحساب)",
+  // P6 (07.12.2026): Muster-Ausweis #/kimlik-dogrulama
+  "TÜRKİYE CUMHURİYETİ · KİMLİK KARTI": "الجمهورية التركية · بطاقة الهوية",
+  "T.C. KİMLİK NO": "رقم الهوية التركية",
+  "SOYADI / ADI": "اللقب / الاسم",
+  "SOYAD / AD": "اللقب / الاسم",
 }
 export default s

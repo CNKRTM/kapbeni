@@ -65,9 +65,12 @@ test('Süper-Knopf: nur wenn verlangt, Link mit ilan=, kein Preis', () => {
 
 test('Boost-Prüfung im Moment des Versands: aktiver Boost → kein Knopf, abgelaufen/keiner → Knopf', () => {
   const jetzt = new Date('2026-12-07T12:00:00Z');
-  const aktiv = { boost_type: 'super', boost_bitis: '2026-12-14T10:00:00Z' };
-  const abgelaufen = { boost_type: 'super', boost_bitis: '2026-12-01T10:00:00Z' };
-  const keiner = { boost_type: null, boost_bitis: null };
+  // P6: Süper-Knopf nur mit Werbe-Zustimmung (bildirim_promosyon=true)
+  const aktiv = { boost_type: 'super', boost_bitis: '2026-12-14T10:00:00Z', bildirim_promosyon: true };
+  const abgelaufen = { boost_type: 'super', boost_bitis: '2026-12-01T10:00:00Z', bildirim_promosyon: true };
+  const keiner = { boost_type: null, boost_bitis: null, bildirim_promosyon: true };
+  assert.equal(m.superButonGoster({ ...keiner, bildirim_promosyon: false }, true, jetzt), false);
+  assert.equal(m.superButonGoster({ ...keiner, bildirim_promosyon: null }, true, jetzt), false);
   assert.equal(m.boostAktif(aktiv, jetzt), true);
   assert.equal(m.boostAktif(abgelaufen, jetzt), false);
   assert.equal(m.boostAktif(keiner, jetzt), false);

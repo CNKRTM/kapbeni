@@ -255,7 +255,8 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
       setSaveErr(
         e?.message?.includes('kullanılıyor')
           ? t('Bu telefon numarası zaten kullanılıyor.')
-          : (e?.message && e.message !== 'Unauthorized' ? e.message : t('Kaydedilemedi. Lütfen tekrar deneyin.'))
+          // P6: Servermeldungen (türkisch) über t(), damit sie in der gewählten Sprache erscheinen
+          : (e?.message && e.message !== 'Unauthorized' ? t(e.message) : t('Kaydedilemedi. Lütfen tekrar deneyin.'))
       )
     } finally {
       setSaving(false)

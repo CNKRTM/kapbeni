@@ -326,5 +326,16 @@ const s: Record<string, string> = {
   "Telefon doğrulandı": "Телефон підтверджено",
   "Telefonu doğrula (isteğe bağlı)": "Підтвердити телефон (за бажанням)",
   "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "Турецький ідентифікаційний номер (T.C.) можна додати в акаунті в розділі «Особа (T.C.)».",
+  // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
+  "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "Якщо ви ввімкнете рекламні листи, ми зможемо надсилати вам комерційні листи з акціями, знижками та пропозиціями щодо просування вашого оголошення. Ви можете відкликати згоду тут будь-коли. Інформаційні листи щодо вашого оголошення від цього не залежать; ними можна керувати в розділі Сповіщення › Сповіщення електронною поштою.",
+  "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.": "Ви нікого не заблокували. Додати користувача можна в чаті або у вхідних пропозиціях через «Заблокувати користувача».",
+  "Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.": "Коли з’являються нові оголошення за вашим збереженим пошуком, ви отримуєте сповіщення раз на день.",
+  "Güvenlik doğrulaması yüklenemedi.": "Не вдалося завантажити перевірку безпеки.",
+  "En fazla {n} fotoğraf": "Не більше {n} фото",
+  "Bu telefon numarası zaten kullanılıyor": "Цей номер телефону вже використовується",
+  "Ayarlar kaydedilemedi.": "Не вдалося зберегти налаштування.",
+  "Geçersiz hesap türü.": "Недійсний тип акаунта.",
+  "Bildirimi kapat": "Вимкнути сповіщення",
+  "Bildirimi aç": "Увімкнути сповіщення",
 }
 export default s

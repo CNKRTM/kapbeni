@@ -326,5 +326,16 @@ const s: Record<string, string> = {
   "Telefon doğrulandı": "Telefon təsdiqləndi",
   "Telefonu doğrula (isteğe bağlı)": "Telefonu təsdiqlə (istəyə bağlı)",
   "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "T.C. şəxsiyyət nömrəni paneldə „Şəxsiyyət (T.C.)“ bölməsindən əlavə edə bilərsən.",
+  // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
+  "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "Reklam e-poçtlarını aktiv etsən, sənə kampaniya, endirim və elanını önə çıxarmaq təklifləri olan kommersiya e-poçtları göndərə bilərik. Razılığını istədiyin vaxt buradan geri götürə bilərsən. Elanınla bağlı məlumat e-poçtlarına bu ayar təsir etmir; onları Bildirişlər › E-poçt bildirişləri bölməsində idarə edirsən.",
+  "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.": "Heç kimi bloklamamısan. Söhbətdə və ya gələn təkliflərdə „İstifadəçini blokla“ ilə əlavə edə bilərsən.",
+  "Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.": "Yadda saxladığın axtarışa uyğun yeni elanlar əlavə olunanda gündə bir dəfə bildiriş alırsan.",
+  "Güvenlik doğrulaması yüklenemedi.": "Təhlükəsizlik yoxlaması yüklənmədi.",
+  "En fazla {n} fotoğraf": "Ən çox {n} foto",
+  "Bu telefon numarası zaten kullanılıyor": "Bu telefon nömrəsi artıq istifadə olunur",
+  "Ayarlar kaydedilemedi.": "Ayarlar yadda saxlanmadı.",
+  "Geçersiz hesap türü.": "Yanlış hesab növü.",
+  "Bildirimi kapat": "Bildirişi söndür",
+  "Bildirimi aç": "Bildirişi aç",
 }
 export default s

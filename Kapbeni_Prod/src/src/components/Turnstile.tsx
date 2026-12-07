@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 // Android-App: kein Turnstile (WebView-Origin https://localhost); der Server erkennt die App am Header
 // X-Kapbeni-Istemci und setzt dafuer engere Limits (App-Vertrag 2).
 import { IST_APP } from '../lib/app'
+import { t, aktifDil } from '../lib/dil'
 
 export interface AuthYapilandirma {
   turnstile: { aktif: boolean; mod: string; siteKey: string | null }
@@ -43,7 +44,7 @@ function skriptLaden(): Promise<void> {
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
       s.async = true
       s.onload = () => ok()
-      s.onerror = () => { _skript = null; fehler(new Error('Turnstile yüklenemedi')) }
+      s.onerror = () => { _skript = null; fehler(new Error(t('Güvenlik doğrulaması yüklenemedi.'))) }
       document.head.appendChild(s)
     })
   }
@@ -71,8 +72,9 @@ export default function Turnstile({ onToken, sifirla = 0 }: Props) {
     skriptLaden().then(() => {
       if (!aktiv || !kutu.current || !window.turnstile) return
       widget.current = window.turnstile.render(kutu.current, {
-        sitekey: ts.siteKey, language: 'tr', theme: 'light',
-        callback: (t: string) => tokenRef.current(t),
+        // P6: Widget-Sprache = Oberfläche (Türkisch fest, sonst Browser-Automatik von Turnstile)
+        sitekey: ts.siteKey, language: aktifDil() === 'tr' ? 'tr' : 'auto', theme: 'light',
+        callback: (tok: string) => tokenRef.current(tok),
         'expired-callback': () => tokenRef.current(null),
         'error-callback': () => tokenRef.current(null),
       })

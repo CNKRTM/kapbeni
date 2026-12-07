@@ -12,6 +12,7 @@ const olay = require('../lib/olay');
 // nicht mehr als freie Spalten.
 const ALLOWED = ['telefon_aranabilir','ad','soyad','phone','hakkinda','sehir','ilce','takma_ad','takma_ad_aktif',
   'bildirim_mesaj','bildirim_teklif','bildirim_ilan','bildirim_email','bildirim_sms',
+  'bildirim_promosyon',   // P6: Werbe-E-Mails (İYS), eigener Schlüssel, Standard aus; Zeitpunkt in bildirim_promosyon_at
   'ad_goster'];   // P3: voller Name für andere sichtbar (Standard aus = maskiert)
 // Felder, die den öffentlichen Namen (kb_gorunen_ad) ändern → Suchindex nachziehen
 const NAME_FELDER = ['ad', 'soyad', 'takma_ad', 'takma_ad_aktif', 'ad_goster'];
@@ -53,6 +54,9 @@ router.patch('/', authenticateToken, async (req, res) => {
     }
   }
   if (body.ad_goster !== undefined) body.ad_goster = body.ad_goster === true || body.ad_goster === 'true';
+  // P6: Schalter nur als echtes boolean speichern
+  for (const k of ['bildirim_mesaj', 'bildirim_teklif', 'bildirim_ilan', 'bildirim_email', 'bildirim_sms', 'bildirim_promosyon'])
+    if (body[k] !== undefined) body[k] = body[k] === true || body[k] === 'true';
   if (body.hesap_tipi !== undefined && !['bireysel', 'kurumsal'].includes(body.hesap_tipi))
     return res.status(400).json({ hata: 'Geçersiz hesap türü.', alan: 'hesap_tipi' });
   const kEingabe = {};
@@ -78,6 +82,9 @@ router.patch('/', authenticateToken, async (req, res) => {
   }
   const sets = fields.map((f, i) => `${f}=$${i + 1}`);
   if (telefonNeu) sets.push('phone_verified=false');
+  // P6 (İYS-Nachweis): Zeitpunkt nur setzen, wenn sich die Zustimmung wirklich ändert (im SET gilt der alte Spaltenwert)
+  const pi = fields.indexOf('bildirim_promosyon');
+  if (pi >= 0) sets.push(`bildirim_promosyon_at = CASE WHEN bildirim_promosyon IS DISTINCT FROM $${pi + 1} THEN now() ELSE bildirim_promosyon_at END`);
   const vals = fields.map(f => body[f]);
   try {
     if (fields.length) await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id=$${fields.length + 1}`, [...vals, req.user.id]);

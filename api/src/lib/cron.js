@@ -101,20 +101,89 @@ plan('teklif_sure', '0 10 * * *', async () => {
   }
 });
 
-// Täglich 11:00: Kayıtlı Arama Benachrichtigungen (Stub)
+// Täglich 11:00: Kayıtlı aramalar – neue Treffer melden (P6, 07.12.2026; vorher nur Log)
 plan('kayitli_arama', '0 11 * * *', async () => {
   try {
-    const { rows: searches } = await pool.query(`
-      SELECT ks.id, ks.user_id, ks.arama_terimi, u.email
-      FROM kayitli_aramalar ks JOIN users u ON u.id = ks.user_id
-    `);
-    for (const s of searches) {
-      console.log(`[CRON] Kayıtlı arama kontrol: user#${s.user_id} - ${s.arama_terimi || ''}`);
-    }
+    const o = await kayitliAramaLauf();
+    console.log(`[CRON] Kayıtlı arama: ${o.arama} geprüft, ${o.bildirim} Bildirim, ${o.ilan} neue İlanlar`);
   } catch (err) {
     console.error('[CRON] Kayıtlı arama cron hatası:', err.message);
   }
 });
+
+// ── Kayıtlı aramalar: Treffer-Abfrage ─────────────────────────────────────────
+// Gemeldet werden öffentliche İlanlar (lib/oeffentlich.js), die nach dem letzten Lauf
+// (kayitli_aramalar.son_bildirim_at, beim ersten Mal nach dem Anlegen der Suche) eingestellt
+// wurden, nicht vom Suchenden selbst stammen und Begriff/Kategorie (samt Unterkategorien)/
+// Preis/İl/İlçe/Zustand/Video der Suche erfüllen. Merkmal-Filter (oz/ozAralik) prüft der Cron
+// nicht – die Meldung ist ein Hinweis, die genaue Liste zeigt das Öffnen der Suche.
+// Je Suche höchstens EINE Bildirim pro Lauf (mit Anzahl), Push in der App über bildirim.js
+// (Art „fiyat“ = Takip/Fırsat-Kanal), wenn FCM eingerichtet ist. Abgeschaltete Suchen
+// (bildirim_aktif=false), gelöschte/gesperrte Konten und Testkonten-Fremde bleiben außen vor.
+const FALTEN_VON = 'ÇĞİIÖŞÜÂÎÛçğıöşüâîû';
+const FALTEN_NACH = 'cgiiosuaiucgiosuaiu';
+const faltenJs = (s) => String(s || '').split('').map((c) => { const i = FALTEN_VON.indexOf(c); return i >= 0 ? FALTEN_NACH[i] : c; }).join('').toLowerCase();
+const faltenSql = (ausdruck) => `lower(translate(${ausdruck}, '${FALTEN_VON}', '${FALTEN_NACH}'))`;
+
+function kayitliAramaSql(s) {
+  const f = s.filtreler && typeof s.filtreler === 'object' ? s.filtreler : {};
+  const p = [s.user_id, s.seit];
+  const w = [require('./oeffentlich').oeffentlichSql('i'), 'i.user_id <> $1', 'i.created_at > $2'];
+  const kelimeler = faltenJs(s.arama_terimi).split(/\s+/).filter((k) => k.length >= 2).slice(0, 6);
+  for (const k of kelimeler) {
+    p.push('%' + k.replace(/[%_\\]/g, (c) => '\\' + c) + '%');
+    w.push(`(${faltenSql('i.baslik')} LIKE $${p.length} OR ${faltenSql("COALESCE(i.aciklama,'')")} LIKE $${p.length})`);
+  }
+  if (s.kategori_id) {
+    p.push(s.kategori_id);
+    w.push(`i.kategori_id IN (WITH RECURSIVE alt AS (SELECT id FROM kategoriler WHERE id=$${p.length}
+      UNION SELECT k.id FROM kategoriler k JOIN alt ON COALESCE(k.parent_id, k.ust_id)=alt.id) SELECT id FROM alt)`);
+  }
+  const min = s.fiyat_min != null ? Number(s.fiyat_min) : null, max = s.fiyat_max != null ? Number(s.fiyat_max) : null;
+  if (Number.isFinite(min) && min > 0) { p.push(min); w.push(`i.fiyat >= $${p.length}`); }
+  if (Number.isFinite(max) && max > 0) { p.push(max); w.push(`i.fiyat <= $${p.length}`); }
+  if (f.il) { p.push(faltenJs(f.il)); w.push(`${faltenSql("COALESCE(i.sehir,'')")} = $${p.length}`); }
+  if (f.ilce) { p.push(faltenJs(f.ilce)); w.push(`${faltenSql("COALESCE(i.ilce,'')")} = $${p.length}`); }
+  if (Array.isArray(f.durum) && f.durum.length) { p.push(f.durum.map(String)); w.push(`i.durum = ANY($${p.length}::text[])`); }
+  if (f.videolu) w.push('COALESCE(i.has_video,false)=true');
+  return { sql: `SELECT count(*)::int AS n, (array_agg(i.baslik ORDER BY i.created_at DESC))[1] AS son
+    FROM ilanlar i WHERE ${w.join(' AND ')}`, p };
+}
+
+async function kayitliAramaLauf({ nurIds = null } = {}) {
+  const bildirim = require('./bildirim');
+  const { rows: aramalar } = await pool.query(`
+    SELECT ks.id, ks.user_id, ks.arama_terimi, ks.kategori_id, ks.fiyat_min, ks.fiyat_max, ks.filtreler,
+           COALESCE(ks.son_bildirim_at, ks.created_at) AS seit, k.ad AS kategori_ad
+      FROM kayitli_aramalar ks
+      JOIN users u ON u.id = ks.user_id
+      LEFT JOIN kategoriler k ON k.id = ks.kategori_id
+     WHERE COALESCE(ks.bildirim_aktif, true) = true
+       AND u.silindi_at IS NULL AND COALESCE(u.durum,'aktif') IN ('aktif','silme_bekliyor')
+       AND ($1::int[] IS NULL OR ks.id = ANY($1::int[]))
+     ORDER BY ks.id`, [nurIds]);
+  const o = { arama: aramalar.length, bildirim: 0, ilan: 0 };
+  for (const s of aramalar) {
+    const simdi = new Date();
+    try {
+      const q = kayitliAramaSql(s);
+      const { rows: [r] } = await pool.query(q.sql, q.p);
+      if (r && r.n > 0) {
+        const ad = bildirim.kisalt(s.arama_terimi || s.kategori_ad || 'Filtre araması', 60);
+        await bildirim.gonder({
+          userId: s.user_id, tip: 'kayitli_arama',
+          baslik: r.n === 1 ? `Kayıtlı aramanda yeni ilan: ${ad}` : `Kayıtlı aramanda ${r.n} yeni ilan: ${ad}`,
+          icerik: r.son ? bildirim.kisalt(r.son, 120) : null,
+          link: '/#/panel/aramalar', kaynakTip: 'kayitli_arama', kaynakId: s.id,
+          push: { tur: 'fiyat' },
+        });
+        o.bildirim++; o.ilan += r.n;
+      }
+      await pool.query('UPDATE kayitli_aramalar SET son_bildirim_at=$2 WHERE id=$1', [s.id, simdi]);
+    } catch (e) { console.warn('[CRON] Kayıtlı arama', s.id, e.message); }
+  }
+  return o;
+}
 
 // Täglich 03:30: Kontoloeschung — Antraege nach 30 Tagen anonymisieren
 // (Auftragssammlung H, Logik in lib/hesapSilme.js). Ruhige Uhrzeit, damit
@@ -239,4 +308,4 @@ setTimeout(async () => {
 }, 90000).unref();
 
 console.log('[CRON] Scheduler başlatıldı (timezone: Europe/Istanbul)');
-module.exports = {};
+module.exports = { kayitliAramaLauf, kayitliAramaSql };   // P6: für Tests und manuelle Läufe
