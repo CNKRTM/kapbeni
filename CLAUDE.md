@@ -2585,6 +2585,30 @@ GO Burak (Audit `uebergabe/24-audit-verdrahtung.md`, Paket P1). Freeze `kapbeni-
   Vitrin in `admin/public/index.html`): Kategorie-Dropdown, Etikett, 2 Knöpfe (Text + Ziel), 7 Sprachreiter, Vorschau 21:9/4:5 in
   der gewählten Sprache, Sortieren per Ziehen (↑↓ bleiben), Erklärtext korrigiert. Bericht `uebergabe/24-P1-ergebnis.md`.
 
+### 2026-12-07 — Süper-Sammelkasse, KDV netto + 20 %, Login-Link (v1.85.0) und Nacharbeit (v1.88.1, v1.89.1)
+GO Burak, Plan `uebergabe/24-super-sammelkasse-plan.md`, Prüfung `24-sammelkasse-pruefung.md`, Nacharbeit `24-sammelkasse-nacharbeit.md` (Hauptordner).
+- **v1.85.0 (97ea7de):** İlanlarım (Web, Filter „yayında“) mit `SuperSecim.tsx`: Checkbox + Dauer je aktiver Anzeige ohne Süper,
+  Gesamtpreis, „Kasaya geç“. `POST /api/super/sepet-onizleme|sepet-siparis` → `hesaplaSepet()` (1–20 İlanlar, nur Bireysel-Preise),
+  **eine** iyzico-Zahlung (`kalem_tipi 'super_sepet'`, Zeilen in `siparis_kalemleri`, eine basketItem-Zeile je İlan), Callback setzt
+  alle Zeilen um (`paketSiparis.js`, `uygulandi_at`). Kurumsal bleibt beim Kontingent.
+- **KDV:** Preise in `super_fiyatlar` gelten netto (34/127/349, Kurumsal 539/1429/3299), angezeigt brutto groß („KDV dahil“) +
+  „netto + %20 KDV“ klein. `lib/kdv.js` rechnet in Kuruş, brutto je Zeile; Kupon-Felder (`netto_toplam, indirim_netto, matrah,
+  toplam_kurus`) vorbereitet, Eingabe baut ein eigenes Paket. Ön Bilgilendirme/Mesafeli Satış angepasst. Migration `20261207_02_super_sepet.sql`.
+- **Login-Link** `lib/girisBaglantisi.js`: 32 Byte, nur sha256 in `giris_baglantilari`, einmal, 30 min, Zweck `super_kasse`; Einlösen
+  `POST /api/auth/giris-baglantisi` → eigenes JWT (abgeleiteter Schlüssel, 2 h), `middleware/auth.js` lässt es nur auf `IZINLI`
+  durch (sonst 403 `giris_gerekli`), alles in `giris_baglanti_log`. Info-Mail „İlanınız yayında“ und App-Anforderung
+  (`POST /api/super/baglanti-iste`, 3/h, nur normale Anmeldung, `SuperMailSor.tsx`, Play-Build `KAPBENI_PLAY=1` ohne) erzeugen Links.
+  **APK mit der App-Frage fehlt noch** (separat).
+- **Nacharbeit v1.88.1:** Link-Sitzung nur noch İlanlarım, Süper-Auswahl, Kasse/Zahlung: `kontingent-kullan` und `odeme/siparislerim`
+  aus `IZINLI`, `GET /super/benim` liefert dort `kontingent:null`, `kontingent-kullan` prüft zusätzlich `req.girisKapsam`.
+  Abgelaufener/benutzter Link: Anmeldefenster zeigt freundlichen Hinweis (`gbHinweis`, 7 Sprachen), Route `#/panel/ilanlarim`
+  und Vorauswahl bleiben, nach der Anmeldung direkt Süper-Auswahl. Süper-Bildirim-Link `?tab=` → `?tip=`. Test 7/7.
+- **v1.89.1:** Migration `20261207_04_siparis_kaynak_baglanti.sql` (Freeze `kapbeni-freeze-20261207-225406`): `paket_siparisleri.kaynak`
+  varchar(20) + CHECK `web_baglanti` — vorher scheiterte **jede** Sammelkasse über den Login-Link mit 500 („value too long“).
+- E2E (Testkonto 572 `test_verisi`, İlanlar 860/861): Link → İlanlarım mit Vorauswahl, 2 İlanlar, Kasse 2 × 152,40 = 304,80
+  (254 + 50,80 KDV), Bestellung KB-000057 `super_sepet/web_baglanti`, iyzico-Sandbox öffnet; Link zweites Mal 410 + Log `tekrar`.
+  Kartenzahlung/Callback/Boost offen (Testkarte gibt Burak selbst ein, siehe Notiz).
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
