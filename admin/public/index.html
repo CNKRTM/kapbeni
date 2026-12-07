@@ -2821,14 +2821,15 @@ async function vSuperIlan(){
     <td style="font-weight:600;color:#1a2e4a">${escH(f.ad)}</td>
     <td style="text-align:center">${f.tur==='kurumsal'?`${f.birim} × ${f.birim_gun} gün<br><span style="font-size:11.5px;color:#64748b">${f.gun} gün geçerli</span>`:`${f.gun} gün`}</td>
     <td style="text-align:right;font-weight:700">${spTL(f.fiyat)}</td>
+    <td style="text-align:right;color:#64748b">${spTL(Math.round(Math.round(Number(f.fiyat)*100)*(100+Number(f.kdv_orani||20))/100)/100)}</td>
     <td style="text-align:center;color:#64748b">%${fmt(f.kdv_orani)}</td>
     <td style="text-align:center">${f.sira}</td>
     <td style="text-align:center">${yaz?`<label class="toggle"><input type="checkbox" ${f.aktif?'checked':''} onchange="superAktif(${f.id},this.checked)"><span class="slider"></span></label>`:(f.aktif?'<span class="badge green">Aktif</span>':'<span class="badge gray">Kapalı</span>')}</td>
     <td style="text-align:center">${yaz?`<button class="btn btn-blue btn-sm" onclick="superDuzenle(${f.id})">Düzenle</button>`:''}</td></tr>`;
   const tablo=(tur,baslik)=>{ const l=_spData.fiyatlar.filter(f=>f.tur===tur); return `<div class="card" style="margin-bottom:16px">
     <div class="card-body" style="padding-bottom:0"><p class="section-title">${baslik}</p></div>
-    <div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>Kod</th><th>Ad</th><th style="text-align:center">${tur==='kurumsal'?'Birim':'Süre'}</th><th style="text-align:right">Fiyat (KDV dahil)</th><th style="text-align:center">KDV</th><th style="text-align:center">Sıra</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
-    <tbody>${l.length?l.map(satir).join(''):`<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>`}</tbody></table></div></div>`; };
+    <div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>Kod</th><th>Ad</th><th style="text-align:center">${tur==='kurumsal'?'Birim':'Süre'}</th><th style="text-align:right">Fiyat (net, KDV hariç)</th><th style="text-align:right">Müşteri öder (KDV dahil)</th><th style="text-align:center">KDV</th><th style="text-align:center">Sıra</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
+    <tbody>${l.length?l.map(satir).join(''):`<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>`}</tbody></table></div></div>`; };
   const e=_spEdit||{kod:'',tur:'bireysel',ad:'',gun:'',birim:'',birim_gun:7,fiyat:'',kdv_orani:20,sira:0,aktif:true};
   const form=yaz?`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
     <p class="section-title">${_spEdit?'Fiyatı düzenle: '+escH(e.kod):'Yeni Süper İlan fiyatı'}</p>
@@ -2836,7 +2837,7 @@ async function vSuperIlan(){
       ${_spEdit?'':`<div><label for="sp-kod">Kod</label><input id="sp-kod" placeholder="örn. super_14" value="${escH(e.kod)}"></div>
       <div><label for="sp-tur">Hesap tipi</label><select id="sp-tur" onchange="el('sp-birim-k').style.display=this.value==='kurumsal'?'contents':'none'"><option value="bireysel">Bireysel</option><option value="kurumsal"${e.tur==='kurumsal'?' selected':''}>Kurumsal</option></select></div>`}
       <div style="grid-column:span 2"><label for="sp-ad">Ad</label><input id="sp-ad" value="${escH(e.ad)}" placeholder="örn. Süper İlan 14 Gün"></div>
-      <div><label for="sp-fiyat">Fiyat (₺, KDV dahil)</label><input id="sp-fiyat" type="number" step="0.01" min="1" value="${e.fiyat??''}"></div>
+      <div><label for="sp-fiyat">Fiyat (₺, net – KDV hariç; müşteriye +%20 KDV ile gösterilir)</label><input id="sp-fiyat" type="number" step="0.01" min="1" value="${e.fiyat??''}"></div>
       <div><label for="sp-gun">${e.tur==='kurumsal'?'Geçerlilik (gün)':'Süre (gün)'}</label><input id="sp-gun" type="number" min="1" max="365" value="${e.gun??''}"></div>
       <div id="sp-birim-k" style="display:${e.tur==='kurumsal'?'contents':'none'}">
         <div><label for="sp-birim">Birim (adet)</label><input id="sp-birim" type="number" min="1" value="${e.birim??''}"></div>
@@ -3339,6 +3340,10 @@ async function vSiparisDetay(no){
           ${satir('iyzico paymentId',escH(s.iyzico_payment_id||'—'))}${satir('Tanımlanan',s.abonelik_id?'Abonelik #'+s.abonelik_id:s.kredi_hareket_id?'Kredi hareketi #'+s.kredi_hareket_id:'—')}
           ${satir('Kaynak / IP',escH((s.kaynak||'')+' · '+(s.ip||'—')))}
         </tbody></table>
+        ${(d.kalemler||[]).length?`<p style="font-weight:700;color:#1a2e4a;font-size:14px;margin:14px 0 6px">Kalemler (${d.kalemler.length})</p>
+        <table style="font-size:12.5px"><thead><tr><th>#</th><th>Kalem</th><th style="text-align:right">Net</th><th style="text-align:right">KDV</th><th style="text-align:right">Tutar</th><th>Uygulandı</th></tr></thead><tbody>
+        ${d.kalemler.map(k=>`<tr><td>${k.sira}</td><td>${escH(k.ad)}<br><span style="color:#94a3b8">${escH(k.aciklama||'')} · ilan #${k.ilan_id??'—'}</span></td><td style="text-align:right">${tlFmt(k.netto_kurus/100)}</td><td style="text-align:right">${tlFmt(k.kdv_kurus/100)}</td><td style="text-align:right;font-weight:600">${tlFmt(k.tutar_kurus/100)}</td><td>${k.uygulandi_at?'✓ '+fmtDateTime(k.yeni_bitis):'—'}</td></tr>`).join('')}
+        </tbody></table>`:''}
       </div></div>
       <div class="card"><div class="card-body">
         <p style="font-weight:700;color:#1a2e4a;font-size:14px;margin-bottom:6px">Fatura ${fatRozet(s.fatura_durum)}</p>

@@ -14,7 +14,7 @@ import { formatFiyat } from '../components/ProductCard'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
 import { IST_APP } from '../lib/app'
-import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
+import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoAusNetto, nettoMitFaktor, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
 
@@ -84,7 +84,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
 
   const umschalten = (k: string) => setOffen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
-  const karte = (o: { kod: string; name: string; preis: number; grau: string; acik?: string; knopf: string; hl: boolean; onKnopf: () => void; extra?: React.ReactNode }) => {
+  // Sitzung 24: preis = brutto (groß, „KDV dahil“), netto klein „349 TL + %20 KDV“
+  const karte = (o: { kod: string; name: string; preis: number; netto: number; grau: string; acik?: string; knopf: string; hl: boolean; onKnopf: () => void; extra?: React.ReactNode }) => {
     const zu = !o.hl && !offen.has(o.kod)
     return (
       <div key={o.kod} className={`kb-spr-kart${o.hl ? ' hl' : ''}${zu ? ' zu' : ''}`}>
@@ -96,6 +97,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
           <h3>{o.name}</h3>
           <div className="fy">{para(o.preis)}</div>
           <div className="kdv">{t('KDV dahil')}</div>
+          <div className="kdv" style={{ opacity: 0.8 }}>{t('{netto} + %20 KDV', { netto: para(o.netto) })}</div>
           <div><span className="gri">{o.grau}</span></div>
           {o.acik && <p className="acik">{o.acik}</p>}
           <ul>{LEISTUNG.map((x) => <li key={x}><i className="ti ti-check" aria-hidden="true" />{t(x)}</li>)}</ul>
@@ -122,9 +124,10 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         )}
         <div className="kb-spr-pk">
           {liste.map((s, k) => {
-            const preis = Math.round(s.fiyat * f * 100) / 100
+            const netto = nettoMitFaktor(s.fiyat, f)
+            const preis = bruttoAusNetto(netto)
             return karte({
-              kod: s.kod, name: t('Süper {n} gün', { n: s.gun }), preis, hl: k === mitte,
+              kod: s.kod, name: t('Süper {n} gün', { n: s.gun }), preis, netto, hl: k === mitte,
               grau: t('günlük {tutar}', { tutar: para(preis / s.gun) }),
               knopf: t('Süper yap'),
               onKnopf: () => superKasseAc({ mod: 'bireysel', kod: s.kod, vasitaEmlak }),
@@ -146,8 +149,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
       <>
         <div className="kb-spr-pk">
           {liste.map((p, k) => karte({
-            kod: p.kod, name: t(KURUMSAL_AD[k] || 'Kurumsal'), preis: p.fiyat, hl: k === mitte,
-            grau: t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) }),
+            kod: p.kod, name: t(KURUMSAL_AD[k] || 'Kurumsal'), preis: bruttoAusNetto(p.fiyat), netto: p.fiyat, hl: k === mitte,
+            grau: t('Süper hafta başına {tutar}', { tutar: para(bruttoAusNetto(p.fiyat) / p.birim) }),
             acik: t('Ayda {n} Süper hafta', { n: p.birim }),
             knopf: t('Paketi seç'),
             onKnopf: () => superKasseAc({ mod: 'kurumsal', kod: p.kod }),
@@ -166,8 +169,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
               <thead><tr><th />{liste.map((p, k) => <th key={p.kod}>{t(KURUMSAL_AD[k] || 'Kurumsal')}</th>)}</tr></thead>
               <tbody>
                 <tr><td>{t('Süper hafta / ay')}</td>{liste.map((p) => <td key={p.kod}>{p.birim}</td>)}</tr>
-                <tr><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat)}</td>)}</tr>
-                <tr><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat / p.birim)}</td>)}</tr>
+                <tr><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(bruttoAusNetto(p.fiyat))}<br /><small>{t('{netto} + %20 KDV', { netto: para(p.fiyat) })}</small></td>)}</tr>
+                <tr><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(bruttoAusNetto(p.fiyat) / p.birim)}</td>)}</tr>
               </tbody>
             </table>
           </details>
@@ -241,7 +244,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         ))}
       </section>
 
-      <p className="kb-spr-fuss">{t('Fiyatlara %20 KDV dahildir.')}<br />{t('Kap Beni yalnızca görünürlük sağlar; alım-satımın tarafı değildir.')}</p>
+      <p className="kb-spr-fuss">{t('Fiyatlar KDV hariç belirlenir; büyük gösterilen tutarlara %20 KDV dahildir.')}<br />{t('Kap Beni yalnızca görünürlük sağlar; alım-satımın tarafı değildir.')}</p>
     </div>
   )
 }

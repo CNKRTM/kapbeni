@@ -33,7 +33,11 @@ import GeriBildirimSheet from '../components/GeriBildirimSheet'
 import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { appSurum, type AppSurum } from '../lib/cihaz'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP } from '../lib/super'
+// Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
+import SuperSecim from '../components/SuperSecim'
+import SuperMailSor from '../components/SuperMailSor'
+import { GB_HATA_KEY } from '../lib/girisBaglantisi'
 
 // Kurzbeschreibung einer gespeicherten Suche (Kategorie, Ort, Preis, Zustand, Fachfilter)
 function aramaOzet(a: any): string {
@@ -386,8 +390,9 @@ export default function Dashboard({
       {/* Sitzung 21: Süper-Zeile nur für yayındaki ilanlar; Restlaufzeit sieht nur der Besitzer */}
       {l.ilanDurum === 'aktif' && (() => {
         const kalan = superKalan(l)
-        // App (Google Play, 07.12.2026): kein Süper-Angebot, nur der Status einer laufenden Süper-Anzeige
-        if (IST_APP && kalan <= 0) return null
+        // App (Google Play, 07.12.2026): kein Kauf in der App. Direkt-APK (Sitzung 24, Build-Schalter SUPER_MAIL_APP):
+        // Frage „Süper İlan'a çevirmek ister misiniz?“ → Mail mit Login-Link. Play-Variante: nur Status.
+        if (IST_APP && kalan <= 0) return SUPER_MAIL_APP ? <div className="alt"><SuperMailSor ilanId={l.id} kompakt /></div> : null
         return (
           <div className="alt">
             {kalan > 0 && <span className="kb-spr-etiket" style={{ flex: 'none' }}>★ {t('Süper · {n} gün kaldı', { n: kalan })}</span>}
@@ -500,7 +505,11 @@ export default function Dashboard({
                   <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setHizliOffen(true)}><i className="ti ti-bolt" /> {t('İlan verme ipuçları')}</button>
                 </>)
             ) : (
-              <div className="kb-grid">{liste.map(ilanKarte)}</div>
+              <>
+                {/* Sitzung 24: Auswahl für die Süper-Sammelkasse (nur Web) */}
+                {!IST_APP && ilanFiltre === 'yayinda' && <SuperSecim />}
+                <div className="kb-grid">{liste.map(ilanKarte)}</div>
+              </>
             )}
           </>
         )
@@ -711,6 +720,7 @@ export default function Dashboard({
   if (!user) return (
     <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
       <i className="ti ti-user-circle" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
+      {(() => { let h: string | null = null; try { h = sessionStorage.getItem(GB_HATA_KEY) } catch { /* privat */ } return h ? <p className="kb-f-err" role="alert">{t(h)}</p> : null })()}
       <p>{t('Hesabınızı görmek için giriş yapın.')}</p>
       {onGiris && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onGiris}>{t('Giriş yap')}</button>}
     </div>
@@ -752,6 +762,14 @@ export default function Dashboard({
       </aside>
 
       <section style={{ minWidth: 0 }}>
+        {/* Sitzung 24: Link-Sitzung aus der Mail – nur İlanlarım und Kasse */}
+        {u?.oturum_kapsam === 'super_kasse' && (
+          <div className="kb-spr-sahip" role="note" style={{ marginBottom: 12 }}>
+            <div className="tx"><b><i className="ti ti-lock" /> {t('E-postadaki bağlantıyla giriş yaptınız.')}</b><br />
+              {t('Bu oturumda yalnızca İlanlarım ve Süper İlan ödemesi kullanılabilir. Diğer işlemler için e-posta ve şifrenizle giriş yapın.')}</div>
+            {onGiris && <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => { logout(); setTimeout(onGiris, 0) }}>{t('Giriş yap')}</button>}
+          </div>
+        )}
         <div className="kb-hs-h">
           <div>
             <h1>{tab === 'genel' ? t('Merhaba, {ad}', { ad: displayName.split(' ')[0] }) : tabEtiket(tab)}</h1>

@@ -33,6 +33,8 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
   // Sitzung 21: Süper-Bestellungen (kalem_tipi 'super' | 'super_kurumsal') mit eigenen Texten
   const istSuper = s?.kalem_tipi === 'super'
   const istSuperKurumsal = s?.kalem_tipi === 'super_kurumsal'
+  // Sitzung 24: Sammelkasse (mehrere İlanlar, eine Zahlung)
+  const istSepet = s?.kalem_tipi === 'super_sepet'
   const superBitis = s?.super?.boost_bitis || s?.boost_bitis || null
   const ilanlarim = () => { onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: '#/panel/ilanlarim' })), 0) }
   // Uhr nur, solange wirklich nachgefragt wird; ohne Bestellnummer gilt der Abbruch (X)
@@ -69,14 +71,15 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
         {ok && istSuper && <p className="text-sm text-[var(--ink2)] text-center mt-3">{superBitis
           ? t('İlanın Süper oldu. Bitiş: {tarih}.', { tarih: new Date(superBitis).toLocaleDateString(yerel(), { day: 'numeric', month: 'long' }) })
           : t('İlanın Süper oldu.')} {t('Faturan e-posta adresine gönderilecek.')}</p>}
+        {ok && istSepet && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('{n} ilanın Süper oldu.', { n: (s?.kalemler || []).length || 1 })} {t('Faturan e-posta adresine gönderilecek.')}</p>}
         {ok && istSuperKurumsal && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Süper hakların hesabına tanımlandı. İlanlarım bölümünden kullanabilirsin.')} {t('Faturan e-posta adresine gönderilecek.')}</p>}
-        {ok && !istSuper && !istSuperKurumsal && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Paketin hesabına tanımlandı. Faturan e-posta adresine gönderilecek.')}</p>}
-        {s && !ok && !bekliyor && <p className="text-sm text-[var(--ink2)] text-center mt-3">{s.sebep || t('Ödeme tamamlanamadı.')} {istSuper || istSuperKurumsal ? t('Tekrar dene.') : t('Paket tanımlanmadı. Dilersen yeniden deneyebilirsin.')}</p>}
+        {ok && !istSuper && !istSuperKurumsal && !istSepet && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Paketin hesabına tanımlandı. Faturan e-posta adresine gönderilecek.')}</p>}
+        {s && !ok && !bekliyor && <p className="text-sm text-[var(--ink2)] text-center mt-3">{s.sebep || t('Ödeme tamamlanamadı.')} {istSuper || istSuperKurumsal || istSepet ? t('Tekrar dene.') : t('Paket tanımlanmadı. Dilersen yeniden deneyebilirsin.')}</p>}
         <div className="flex gap-2 mt-4">
           {ok && istSuper && s?.super?.ilan_uuid
             ? <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: `#/ilan/${encodeURIComponent(s.super.ilan_uuid)}` })), 0) }}>{t('İlanı gör')}</button>
             : <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={onClose}>{t('Kapat')}</button>}
-          {isLoggedIn && (istSuper || istSuperKurumsal
+          {isLoggedIn && (istSuper || istSuperKurumsal || istSepet
             ? <button type="button" className="kb-btn kb-btn-red flex-1" onClick={ilanlarim}>{t('İlanlarım')}</button>
             : <button type="button" className="kb-btn kb-btn-red flex-1" onClick={onHesabim}>{t('Paketlerim')}</button>)}
         </div>

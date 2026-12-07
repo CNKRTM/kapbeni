@@ -6,7 +6,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import { t } from '../lib/dil'
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP } from '../lib/super'
+import SuperMailSor from './SuperMailSor'
 import { IST_APP } from '../lib/app'
 
 export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; ilanNumId?: number | null }) {
@@ -27,7 +28,8 @@ export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; 
   }, [ilanId, ilanNumId])
 
   // App (Google Play, 07.12.2026): Süper wird nicht angeboten; eine laufende Süper-Anzeige zeigt nur ihren Status.
-  if (IST_APP && kalan <= 0) return null
+  // Sitzung 24: Direkt-APK (SUPER_MAIL_APP) fragt stattdessen „Süper İlan'a çevirmek ister misiniz?“ (Mail mit Login-Link).
+  if (IST_APP && kalan <= 0) return SUPER_MAIL_APP ? <SuperMailSor ilanId={ilanNumId ?? ilanId} /> : null
   return (
     <div className="kb-spr-sahip">
       <div className="tx">

@@ -6,6 +6,9 @@
 //  Kurumsal: Paket · Ödeme → POST /api/super/kurumsal-siparis.
 //  Kontingent (Kurumsal mit Abo): „Süper hakkı kullan“ – ein Tipp + Bestätigung, ohne Kasse.
 //  Start aus einer İlan heraus überspringt den Schritt İlan. Beträge setzt immer der Server.
+//  Sitzung 24: Modus 'sepet' (Sammelkasse aus İlanlarım): mehrere İlanlar, eine Bestellung, eine
+//  iyzico-Zahlung (POST /api/super/sepet-siparis). Preise netto + 20 % KDV: Übersicht mit Ara toplam,
+//  Kupon indirimi (Stelle für den späteren Kupon, ausgeblendet solange 0), KDV %20, Toplam.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useState } from 'react'
@@ -18,7 +21,8 @@ import IlIlceAlanlari from './IlIlceAlanlari'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
   superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
-  SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan,
+  bruttoAusNetto, nettoMitFaktor,
+  SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan, type SepetOzet,
 } from '../lib/super'
 
 const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
@@ -33,12 +37,15 @@ const kennung = (i: SuperIlan) => i.uuid || i.ilan_id
 export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAcDetay; onClose: () => void; onGiris: () => void }) {
   const { isLoggedIn, user } = useAuth()
   const kurumsalMod = detay.mod === 'kurumsal'
+  const sepetMod = detay.mod === 'sepet' && Array.isArray(detay.sepet) && detay.sepet.length > 0
   const zu = useGeriKapat(true, onClose, { escape: true })
 
   const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
   const [fiyatHata, setFiyatHata] = useState(false)
   const [benim, setBenim] = useState<SuperBenim | null>(null)
-  const [adim, setAdim] = useState<Adim>(kurumsalMod ? 'paket' : 'ilan')
+  const [adim, setAdim] = useState<Adim>(sepetMod ? 'odeme' : kurumsalMod ? 'paket' : 'ilan')
+  // Sammelkasse: Zeilen + Kopf vom Server (POST /super/sepet-onizleme)
+  const [sepet, setSepet] = useState<SepetOzet | null>(null)
   const [ilan, setIlan] = useState<SuperIlan | null>(null)
   const [kod, setKod] = useState<string | undefined>(detay.kod)
   const [odemeAktif, setOdemeAktif] = useState<boolean | null>(null)
@@ -65,11 +72,12 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     superBenim().then((b) => {
       setBenim(b)
       // Start aus einer İlan heraus: Schritt İlan überspringen
-      if (!kurumsalMod && detay.ilanId != null) {
+      if (!kurumsalMod && !sepetMod && detay.ilanId != null) {
         const i = b.ilanlar.find((x) => gleich(x, detay.ilanId))
         if (i) { setIlan(i); setAdim(b.kontingent && b.kontingent.birim_kalan > 0 ? 'hak' : 'sure') }
       }
     }).catch(() => setBenim({ ilanlar: [], kontingent: null }))
+    if (sepetMod) superApi.sepetOnizleme(detay.sepet || []).then(setSepet).catch((e) => setOzetHata(e?.message || t('İşlem yapılamadı.')))
     if (!IST_APP) odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
     // Vorbelegung (letzte Bestellung bzw. Profil) auch in der App, damit İl/İlçe nicht leer stehen
     odemeApi.faturaBilgisi().then((f: any) => { setFatura((alt: any) => ({ ...(f || {}), ...alt })); if (f?.hesap_tipi) setHesapTipi(f.hesap_tipi) })
@@ -102,9 +110,16 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   }, [fiyat, ilan, ozet, detay.vasitaEmlak])
   const stufe = fiyat?.bireysel.find((s) => s.kod === kod) || null
   const paket = fiyat?.kurumsal.find((s) => s.kod === kod) || null
-  const betragLokal = kurumsalMod ? (paket?.fiyat || 0) : Math.round((stufe?.fiyat || 0) * faktor * 100) / 100
+  // Sitzung 24: Admin-Preise sind netto; brutto je Zeile (bruttoAusNetto) wie im Server
+  const nettoLokal = kurumsalMod ? (paket?.fiyat || 0) : nettoMitFaktor(stufe?.fiyat || 0, faktor)
+  const betragLokal = bruttoAusNetto(nettoLokal)
   // Maßgeblich ist der Serverbetrag; die lokale Rechnung nur, solange die Vorschau fehlt
-  const betrag = ozet && Number(ozet.toplam) > 0 && (kurumsalMod || ozet.gun === stufe?.gun) ? Number(ozet.toplam) : betragLokal
+  const ozetPasst = !!ozet && Number(ozet.toplam) > 0 && (kurumsalMod || ozet.gun === stufe?.gun)
+  const betrag = sepetMod ? Number(sepet?.toplam || 0) : ozetPasst ? Number(ozet.toplam) : betragLokal
+  const araToplam = sepetMod ? Number(sepet?.ara_toplam || 0) : ozetPasst ? Number(ozet.ara_toplam) : nettoLokal
+  const kdvTutar = sepetMod ? Number(sepet?.kdv_tutari || 0) : ozetPasst ? Number(ozet.kdv_tutari) : Math.round((betragLokal - nettoLokal) * 100) / 100
+  // Kupon (baut später ein anderer Agent): Belegrabatt netto; Zeile bleibt ausgeblendet, solange 0
+  const kuponIndirim = sepetMod ? Number(sepet?.indirim_netto || 0) : 0
 
   // Vorschau laden, sobald İlan + Stufe bzw. Kurumsal-Paket feststehen (liefert auch den Vasıta/Emlak-Faktor)
   useEffect(() => {
@@ -123,13 +138,13 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     return new Date(basis.getTime() + stufe.gun * 86400000)
   }, [stufe, ilan])
 
-  const adimlar: [Adim, string][] = kurumsalMod ? [['paket', 'Paket'], ['odeme', 'Ödeme']] : [['ilan', 'İlan'], ['sure', 'Süre'], ['odeme', 'Ödeme']]
+  const adimlar: [Adim, string][] = sepetMod ? [['odeme', 'Ödeme']] : kurumsalMod ? [['paket', 'Paket'], ['odeme', 'Ödeme']] : [['ilan', 'İlan'], ['sure', 'Süre'], ['odeme', 'Ödeme']]
   const adimIdx = adimlar.findIndex(([a]) => a === (adim === 'hak' ? 'sure' : adim))
 
   const odemeyeGec = async () => {
     setHata(null); setHataAlan([])
     if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
-    if (!kod) return
+    if (!kod && !sepetMod) return
     // İl muss aus der Liste der 81 Provinzen stammen (Schreibweise der DB)
     let fb = fatura
     if (iller.length) {
@@ -140,9 +155,11 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     setLaeuft(true)
     try {
       const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
-      const r: any = kurumsalMod
-        ? await superApi.kurumsalSiparis({ kod, fatura: fb, onaylar })
-        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod, fatura: fb, onaylar })
+      const r: any = sepetMod
+        ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar })
+        : kurumsalMod
+        ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar })
+        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
       setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
@@ -230,10 +247,11 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]">{ilan.baslik}</b></p>}
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Süre')}>
         {(fiyat?.bireysel || []).map((s) => {
-          const f = Math.round(s.fiyat * faktor * 100) / 100
+          const n = nettoMitFaktor(s.fiyat, faktor)
+          const f = bruttoAusNetto(n)
           return radio(kod === s.kod, () => setKod(s.kod), (
             <>
-              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })}</small></span>
+              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })} · {t('{netto} + %20 KDV', { netto: para(n) })}</small></span>
               <span className="fy">{para(f)}</span>
             </>
           ), s.kod)
@@ -252,8 +270,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Paket')}>
         {(fiyat?.kurumsal || []).map((p, k) => radio(kod === p.kod, () => setKod(p.kod), (
           <>
-            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('Ayda {n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })}</small></span>
-            <span className="fy">{para(p.fiyat)}</span>
+            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('Ayda {n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(bruttoAusNetto(p.fiyat) / p.birim) })} · {t('{netto} + %20 KDV', { netto: para(p.fiyat) })}</small></span>
+            <span className="fy">{para(bruttoAusNetto(p.fiyat))}</span>
           </>
         ), p.kod))}
       </div>
@@ -270,7 +288,12 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       <>
         <div className="kb-spr-ozet">
           <table><tbody>
-            {kurumsalMod ? (<>
+            {sepetMod ? (<>
+              {!sepet ? <tr><td colSpan={2}>{t('Yükleniyor…')}</td></tr> : sepet.kalemler.map((k) => (
+                <tr key={k.sira}><td><b style={{ color: 'var(--ink)' }}>{k.baslik}</b><br /><small className="text-[var(--mute)]">{t('Süper {n} gün', { n: k.gun })}</small></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('{netto} + %20 KDV', { netto: para(k.netto) })}</small></td></tr>
+              ))}
+            </>) : kurumsalMod ? (<>
               <tr><td>{t('Paket')}</td><td><b>{t(KURUMSAL_AD[(fiyat?.kurumsal || []).findIndex((p) => p.kod === kod)] || 'Kurumsal')}</b></td></tr>
               <tr><td>{t('İçerik')}</td><td>{t('Ayda {n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
               <tr><td>{t('Süre')}</td><td>{t('{n} gün', { n: paket?.gun ?? 30 })}</td></tr>
@@ -280,7 +303,10 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               <tr><td>{t('Başlangıç')}</td><td>{ilan?.boost_bitis && kalanGun(ilan.boost_bitis) > 0 ? t('mevcut süre bitince') : t('hemen')}</td></tr>
               {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
             </>)}
-            <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Tutar')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
+            <tr><td>{t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
+            {kuponIndirim > 0 && <tr><td>{t('Kupon indirimi')}</td><td>−{para(kuponIndirim)}</td></tr>}
+            <tr><td>{t('KDV %{n}', { n: 20 })}</td><td>{para(kdvTutar)}</td></tr>
+            <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Toplam')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
           </tbody></table>
         </div>
 
@@ -314,7 +340,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
           {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026) */}
           {IST_APP ? null : (<>
-            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || odemeAktif === false}
+            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || odemeAktif === false || (sepetMod && !sepet)}
               className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
               {laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
             </button>
@@ -340,7 +366,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     </div>
   )
 
-  const zurueckZu: Partial<Record<Adim, Adim>> = kurumsalMod ? { odeme: 'paket' } : { sure: kontingent ? 'hak' : 'ilan', hak: 'ilan', odeme: 'sure' }
+  const zurueckZu: Partial<Record<Adim, Adim>> = sepetMod ? {} : kurumsalMod ? { odeme: 'paket' } : { sure: kontingent ? 'hak' : 'ilan', hak: 'ilan', odeme: 'sure' }
   const zurueckZiel = zurueckZu[adim]
 
   return createPortal(
@@ -348,7 +374,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       <div className="kb-sheet kb-spr-kasse" style={{ maxWidth: 560 }} role="dialog" aria-modal="true" aria-label={t('Süper İlan')} onClick={(e) => e.stopPropagation()}>
         <div className="grab" />
         <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={zu}><i className="ti ti-x" /></button>
-        <h3 className="pr-11">{kurumsalMod ? t('Kurumsal Süper paketi') : t('Süper İlan')}</h3>
+        <h3 className="pr-11">{kurumsalMod ? t('Kurumsal Süper paketi') : sepetMod ? t('Süper İlan · {n} ilan', { n: detay.sepet?.length || 0 }) : t('Süper İlan')}</h3>
         {adim !== 'tamam' && isLoggedIn && (
           <div className="kb-spr-adim" aria-label={t('Adımlar')}>
             {adimlar.map(([a, ad], k) => <span key={a} className={k === adimIdx ? 'on' : k < adimIdx ? 'ok' : ''}>{k < adimIdx ? <i className="ti ti-check" /> : `${k + 1}.`} {t(ad)}</span>)}

@@ -198,7 +198,25 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   u.tc_dogrulandi = u.tc_dogrulama_durumu === 'dogrulandi';
   u.tc_zorunlu = tcModul.zorunlu();
   for (const k of ['tc_no_hash', 'tc_hmac', 'tc_maske', 'tc_dogrulama_referans', 'telefon_otp', 'email_dogrulama_token', 'reset_token', 'reset_token_exp']) delete u[k];
+  // Sitzung 24: Link-Sitzung aus der Mail (nur İlanlarım und Kasse) – die SPA zeigt dann einen Hinweis
+  u.oturum_kapsam = req.girisKapsam || null;
   res.json(u);
+});
+
+// Sitzung 24: Login-Link aus der Mail einlösen (einmal, 30 min, Zweck super_kasse; lib/girisBaglantisi.js).
+// Antwort: Sitzungs-Token mit kapsam 'super_kasse' (nur İlanlarım + Kasse). Rate-Limit in index.js.
+router.post('/giris-baglantisi', async (req, res) => {
+  const GB = require('../lib/girisBaglantisi');
+  try {
+    const r = await GB.kullan(req.body?.token, { ip: olay.istemciIp(req), ua: req.headers['user-agent'] });
+    if (!r.ok) {
+      const hata = r.durum === 'suresi_doldu' ? 'Bağlantının süresi doldu. Lütfen giriş yapın.'
+        : r.durum === 'kullanildi' ? 'Bu bağlantı daha önce kullanıldı. Lütfen giriş yapın.'
+        : r.durum === 'hesap' ? 'Hesap kullanılamıyor.' : 'Bağlantı geçersiz. Lütfen giriş yapın.';
+      return res.status(r.durum === 'gecersiz' ? 400 : 410).json({ hata, durum: r.durum });
+    }
+    res.json({ token: r.oturumToken, kapsam: GB.AMAC, ilan_uuid: r.ilanUuid });
+  } catch (e) { console.error('[auth] giris-baglantisi', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
 });
 
 // T.C. kimlik no von Hand nachtragen: seit Paket A (P14, 06.12.2026) abgeschaltet. Die T.C. kommt nur noch

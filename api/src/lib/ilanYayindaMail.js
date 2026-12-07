@@ -51,12 +51,14 @@ function bildUrl(url) {
 }
 
 /** Links der Mail (SPA-Hash-Routen, siehe Kapbeni_Prod/src/src/navigation.ts). */
-function linkler(uuid) {
-  // superIlan: İlanlarım mit vorausgewählter Anzeige (Auswahl-Ansicht baut ein anderer Agent)
+function linkler(uuid, girisToken = null) {
+  // superIlan: İlanlarım mit vorausgewählter Anzeige (Auswahl in İlanlarım, Sitzung 24).
+  // girisToken (Sitzung 24): Login-Link (einmal, 30 min, nur İlanlarım + Kasse) → &gb=<token>
   const s = SITE();
+  const gb = girisToken ? `&gb=${encodeURIComponent(girisToken)}` : '';
   return {
-    ilanlarim: `${s}/#/panel/ilanlarim?super=1`,
-    superIlan: `${s}/#/panel/ilanlarim?super=1&ilan=${encodeURIComponent(uuid)}`,
+    ilanlarim: `${s}/#/panel/ilanlarim?super=1${gb}`,
+    superIlan: `${s}/#/panel/ilanlarim?super=1&ilan=${encodeURIComponent(uuid)}${gb}`,
     ilan: `${s}/#/ilan/${encodeURIComponent(uuid)}`,
     ayarlar: `${s}/#/ayarlar`,
     logo: `${s}/mail/kapbeni-logo-mail.png`,
@@ -68,11 +70,12 @@ function linkler(uuid) {
  * Mail bauen. ilan = { uuid, baslik, foto_url }, ad = Vorname (optional).
  * Rückgabe { konu, html, text, dil }.
  */
-function olustur({ ilan, ad, dil, konuOnEk = '', superButon = false }) {
+function olustur({ ilan, ad, dil, konuOnEk = '', superButon = false, metinAnahtar = 'ilan_yayinda', girisToken = null }) {
+  // metinAnahtar 'super_baglanti' (Sitzung 24): Mail mit Login-Link, die der Kunde in der App anfordert – gleiche Vorlage
   const d = dilKod(dil) || 'tr';
-  const m = metinler('ilan_yayinda', d);
+  const m = metinler(metinAnahtar, d);
   const rtl = RTL.has(d);
-  const L = linkler(ilan.uuid);
+  const L = linkler(ilan.uuid, girisToken);
   const baslik = String(ilan.baslik || '').slice(0, 140);
   const foto = bildUrl(ilan.foto_url);
   const selam = ad ? doldur(m.selam, { ad }) : m.selamAdsiz;
@@ -235,7 +238,11 @@ async function isle(ilanId, schalter) {
       const { sendMail } = require('../utils/mailer');
       // Süper-Knopf: Schalter und Boost-Status erst jetzt (Versandzeitpunkt) prüfen
       const sb = superButonGoster(r, await superButonAcikMi().catch(() => false));
-      const mail = olustur({ ilan: r, ad: anredeAd(r), dil: r.dil || r.cihaz_dil, superButon: sb });
+      // Sitzung 24: Login-Link (einmal, 30 min, nur İlanlarım + Kasse) für die Knöpfe der Mail
+      let girisToken = null;
+      try { girisToken = (await require('./girisBaglantisi').olustur(r.user_id, { kaynak: 'info_mail', ilanId: r.id })).token; }
+      catch (e) { console.error('[ILAN-YAYINDA-MAIL] giris-baglantisi', e.message); }
+      const mail = olustur({ ilan: r, ad: anredeAd(r), dil: r.dil || r.cihaz_dil, superButon: sb, girisToken });
       const s = await sendMail({ to: r.email, subject: mail.konu, html: mail.html, text: mail.text });
       durum = s.gonderildi ? 'gonderildi' : (s.kanal === 'log' ? 'log' : 'hata');
       console.log(`[ILAN-YAYINDA-MAIL] ilan ${ilanId} → ${durum} (${mail.dil}${sb ? ', süper-buton' : ''})${s.id ? ' id=' + s.id : ''}`);

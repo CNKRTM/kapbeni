@@ -45,12 +45,14 @@ module.exports = function finansRouten(app, { db, adminAuth, Y, hataYanit }) {
       const { rows: [s] } = await db.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(req.params.no)]);
       if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
       delete s.iyzico_token;   // Token des Zahlungsformulars braucht der Admin nicht
-      const [onaylar, olaylar] = await Promise.all([
+      const [onaylar, olaylar, kalemler] = await Promise.all([
         db.query('SELECT belge, belge_surum, belge_hash, kabul_at, ip FROM siparis_onaylari WHERE siparis_id=$1 ORDER BY belge', [s.id]),
         db.query('SELECT olay, detay, created_at FROM siparis_olaylari WHERE siparis_id=$1 ORDER BY id', [s.id]),
+        // Sitzung 24: Positionen der Süper-Sammelkasse (netto/KDV/tutar in Kuruş)
+        db.query('SELECT sira, ilan_id, kod, ad, aciklama, gun, netto_kurus, kdv_kurus, tutar_kurus, uygulandi_at, yeni_bitis FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira', [s.id]),
       ]);
       await Y.adminLog(req, { olay: 'siparis.goruntule', hedefTip: 'siparis', hedefId: s.siparis_no });
-      res.json({ siparis: s, onaylar: onaylar.rows, olaylar: olaylar.rows });
+      res.json({ siparis: s, onaylar: onaylar.rows, olaylar: olaylar.rows, kalemler: kalemler.rows });
     } catch (e) { hataYanit(res, e, 'siparis'); }
   });
 

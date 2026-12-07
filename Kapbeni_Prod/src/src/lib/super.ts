@@ -8,10 +8,30 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { ve } from '../api'
 import { t, yerel } from './dil'
-import { IST_APP } from './app'
+import { IST_APP, API_BASE } from './app'
 
+// ── KDV (Sitzung 24, Burak 07.12.2026: „Preise + 20 % KDV“) ──
+// Admin-Preise sind NETTO. Brutto je Zeile wie im Server (api/src/lib/kdv.js): netto auf 2 Stellen,
+// × 1,2, auf 2 Stellen – in Kuruş gerechnet. Anzeige: brutto groß „· KDV dahil“, „netto + %20 KDV“ klein.
+export const KDV_ORANI = 20
+const kurus = (tl: number) => Math.round(Number((Number(tl) * 100).toFixed(4)))
+/** Brutto (TL) zu einem Netto (TL), je Zeile gerundet */
+export function bruttoAusNetto(netto: number, oran = KDV_ORANI): number {
+  return Math.round((kurus(netto) * (100 + oran)) / 100) / 100
+}
+/** Netto × Faktor (Vasıta/Emlak), auf 2 Stellen wie im Server */
+export const nettoMitFaktor = (netto: number, faktor: number) => Math.round(netto * (faktor || 1) * 100) / 100
+
+/** Build-Schalter (vite.config.ts, KAPBENI_PLAY=1 → aus): In der Direkt-APK fragt die App
+ *  „Süper İlan'a çevirmek ister misiniz?“ und schickt auf Wunsch eine Mail mit Login-Link.
+ *  In einer Play-Variante bleibt alles ausgeblendet (Google-Play-Zahlungsregeln). */
+export const SUPER_MAIL_APP: boolean = IST_APP && __KB_SUPER_MAIL__
+
+/** fiyat = NETTO (Admin-Preis); brutto über bruttoAusNetto() */
 export interface SuperFiyat { kod: string; gun: number; fiyat: number; ad?: string }
 export interface KurumsalFiyat { kod: string; birim: number; gun: number; fiyat: number; ad?: string }
+/** Preis einer Laufzeit für eine bestimmte İlan (Faktor eingerechnet, vom Server) */
+export interface IlanSuperFiyat { kod: string; gun: number; netto: number; brutto: number }
 export interface SuperFiyatlar {
   bireysel: SuperFiyat[]
   kurumsal: KurumsalFiyat[]
@@ -33,6 +53,8 @@ export interface SuperIlan {
   /** Standort der İlan – Vorbelegung İl/İlçe der Rechnung, wenn das Profil keinen hat */
   sehir?: string | null
   ilce?: string | null
+  /** Sitzung 24: Süper-Preise dieser İlan (netto/brutto je Laufzeit) für die Auswahl in İlanlarım */
+  super_fiyatlar?: IlanSuperFiyat[]
 }
 export interface SuperKontingent { birim_kalan: number; bitis: string | null; birim_toplam?: number }
 export interface SuperBenim { ilanlar: SuperIlan[]; kontingent: SuperKontingent | null }
@@ -46,11 +68,12 @@ export function superFiyatlar(): Promise<SuperFiyatlar> {
   if (!fiyatCache) {
     fiyatCache = ve.get<any>('/super/fiyatlar').then((d) => ({
       bireysel: (Array.isArray(d?.bireysel) ? d.bireysel : [])
-        .map((x: any) => ({ kod: String(x.kod), gun: sayi(x.gun), fiyat: sayi(x.fiyat), ad: x.ad || undefined }))
+        // Seit Sitzung 24: Server liefert netto (+ fiyat = brutto); hier gilt fiyat = netto
+        .map((x: any) => ({ kod: String(x.kod), gun: sayi(x.gun), fiyat: sayi(x.netto ?? x.fiyat), ad: x.ad || undefined }))
         .filter((x: SuperFiyat) => x.kod && x.gun > 0 && x.fiyat > 0)
         .sort((a: SuperFiyat, b: SuperFiyat) => a.gun - b.gun),
       kurumsal: (Array.isArray(d?.kurumsal) ? d.kurumsal : [])
-        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.fiyat), ad: x.ad || undefined }))
+        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.netto ?? x.fiyat), ad: x.ad || undefined }))
         .filter((x: KurumsalFiyat) => x.kod && x.birim > 0 && x.fiyat > 0)
         .sort((a: KurumsalFiyat, b: KurumsalFiyat) => a.birim - b.birim),
       kategori_faktor: d?.kategori_faktor ?? null,
@@ -78,6 +101,7 @@ export async function superBenim(): Promise<SuperBenim> {
       faktor: x.faktor != null ? sayi(x.faktor) : null,
       sehir: x.sehir || null,
       ilce: x.ilce || null,
+      super_fiyatlar: Array.isArray(x.super_fiyatlar) ? x.super_fiyatlar.map((f: any) => ({ kod: String(f.kod), gun: sayi(f.gun), netto: sayi(f.netto), brutto: sayi(f.brutto) })) : undefined,
     })),
     kontingent: k && sayi(k.birim_kalan) >= 0 ? { birim_kalan: sayi(k.birim_kalan), bitis: k.bitis || null, birim_toplam: k.birim_toplam != null ? sayi(k.birim_toplam) : undefined } : null,
   }
@@ -86,7 +110,7 @@ export async function superBenim(): Promise<SuperBenim> {
 /** Fehler mit Serverdaten (hata, alanlar) wie odemeApi.baslat – eigenes fetch, damit die Feldliste ankommt. */
 async function postMitDaten(pfad: string, body: unknown): Promise<any> {
   const token = localStorage.getItem('sg_token')
-  const r = await fetch(`/api${pfad}`, {
+  const r = await fetch(`${API_BASE}${pfad}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
@@ -110,6 +134,18 @@ export const superApi = {
   kurumsalSiparis: (b: { kod: string; fatura: any; onaylar: any }) => postMitDaten('/super/kurumsal-siparis', b),
   /** 1 Einheit (Vasıta/Emlak ggf. 2) einlösen → 7 Tage Süper */
   kontingentKullan: (ilan_id: string | number) => postMitDaten('/super/kontingent-kullan', { ilan_id }),
+  /** Sitzung 24 – Sammelkasse: Zeilen + Kopf (ara_toplam netto, kdv_tutari, toplam brutto) */
+  sepetOnizleme: (kalemler: SepetKalem[]) => postMitDaten('/super/sepet-onizleme', { kalemler }) as Promise<SepetOzet>,
+  /** Sammelkasse: eine Bestellung, eine iyzico-Zahlung → { odeme_url } */
+  sepetSiparis: (b: { kalemler: SepetKalem[]; fatura: any; onaylar: any }) => postMitDaten('/super/sepet-siparis', b),
+  /** App (Direkt-APK): Mail mit Login-Link an die Konto-E-Mail → { ok, eposta } */
+  baglantiIste: (ilan_id: string | number) => ve.post<any>('/super/baglanti-iste', { ilan_id }),
+}
+
+export interface SepetKalem { ilan_id: string | number; kod: string }
+export interface SepetOzet {
+  kalemler: { sira: number; ilan_id: number; ilan_uuid: string; baslik: string; kod: string; gun: number; ad: string; netto: number; kdv: number; tutar: number }[]
+  kupon_kodu: string | null; netto_toplam: number; indirim_netto: number; ara_toplam: number; kdv_orani: number; kdv_tutari: number; toplam: number
 }
 
 /** Läuft Süper an diesem Datensatz (API-Feld `super` oder boost_type+boost_bitis)? */
@@ -163,7 +199,7 @@ export function ilanFaktor(ilan: SuperIlan | null | undefined, kf: SuperFiyatlar
 // ── Einstieg „Süper yap“ von überall (İlanlarım, Detailseite, Paketseite) ──
 // App.tsx hört auf das Ereignis und öffnet die Kasse; so braucht keine Seite neue Props.
 export const SUPER_AC = 'kapbeni:super-ac'
-export interface SuperAcDetay { mod?: 'bireysel' | 'kurumsal'; ilanId?: string | number; kod?: string; vasitaEmlak?: boolean }
+export interface SuperAcDetay { mod?: 'bireysel' | 'kurumsal' | 'sepet'; ilanId?: string | number; kod?: string; vasitaEmlak?: boolean; sepet?: SepetKalem[] }
 export function superKasseAc(d: SuperAcDetay = {}): void {
   // Google-Play-Regeln (07.12.2026): In der App wird Süper nicht verkauft und auf keinen anderen
   // Zahlungsweg verwiesen. Die Kasse öffnet sich dort nie (Server sperrt App-Käufe zusätzlich mit 403).

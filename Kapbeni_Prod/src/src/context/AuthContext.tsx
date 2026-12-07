@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { pushCikis } from '../lib/push'
 import { authApi, User } from '../api'
+import { GB_TOKEN, girisBaglantisiKullan } from '../lib/girisBaglantisi'
 
 interface AuthContextType {
   user: User | null
@@ -30,14 +31,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [meBitti, setMeBitti] = useState(false)
   useEffect(() => {
-    if (!localStorage.getItem('sg_token')) { setMeBitti(true); return }
     let abgebrochen = false
+    // Sitzung 24: Login-Link aus der Mail (#/panel/ilanlarim?…&gb=) – nur ohne bestehende Anmeldung einlösen.
+    // Ergebnis ist eine Link-Sitzung (nur İlanlarım + Kasse, Server prüft). meBitti bleibt bis dahin false,
+    // damit das Anmeldefenster nicht vorschnell aufgeht.
+    if (GB_TOKEN && !localStorage.getItem('sg_token')) {
+      girisBaglantisiKullan(GB_TOKEN).then((t) => {
+        if (abgebrochen) return
+        if (!t) { setMeBitti(true); return }
+        try { localStorage.setItem('sg_token', t) } catch { /* privat */ }
+        setToken(t)
+        holen(1)
+      })
+      return () => { abgebrochen = true }
+    }
+    if (!localStorage.getItem('sg_token')) { setMeBitti(true); return }
 
     // Nur eine ECHTE Ablehnung beendet die Sitzung. Vorher loeschte jeder
     // Fehlschlag den Token — ein 429 aus dem Rate-Limit, ein 500 oder ein
     // Netzaussetzer genuegte, und der Nutzer war mitten im Arbeiten abgemeldet.
     // Sichtbar wurde das als "ich bin ploetzlich wieder auf der Startseite".
-    const holen = (versuch: number) => {
+    function holen(versuch: number) {
       authApi.me()
         .then((u) => { if (u && !abgebrochen) setUser(u); if (!abgebrochen) setMeBitti(true) })
         .catch((err: any) => {
@@ -112,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoggedIn: !!user, oturumYukleniyor: !user && !!token && !meBitti, login, register, loginWithToken, logout, setUser, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, isLoggedIn: !!user, oturumYukleniyor: !user && !meBitti && (!!token || !!GB_TOKEN), login, register, loginWithToken, logout, setUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )

@@ -7,6 +7,10 @@
 //  Seit Sitzung 21 (Süper İlan) zusätzlich kalem_tipi 'super' (ilan_id, super_fiyat_id) und
 //  'super_kurumsal' (Kontingent) – Preis aus lib/superIlan.js, Verbuchung unten in odendiIsaretle().
 //
+//  Sitzung 24 (07.12.2026): kalem_tipi 'super_sepet' = Süper-Sammelkasse (mehrere İlanlar, eine Zahlung),
+//  Zeilen in siparis_kalemleri (netto/kdv/tutar in Kuruş). Kopf zusätzlich netto_toplam, indirim_netto
+//  (Belegrabatt/Kupon, heute 0), matrah, toplam_kurus. Verbuchung: alle Zeilen in EINER Transaktion.
+//
 //  Ablauf: hesapla() rechnet Beträge NUR aus der DB (paketler / kredi_paketleri /
 //  paket_kuponlari) → olustur() legt Bestellung + Einwilligungen in einer Transaktion an →
 //  routes/odeme.js startet iyzico → Callback → odendiIsaretle() verbucht genau einmal
@@ -140,7 +144,22 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [s.id, user.id, belge, b.surum, b.hash, ip || null, String(userAgent || '').slice(0, 500) || null]);
     }
-    await olay(c, s.id, 'olusturuldu', { toplam: Number(s.toplam), kupon: s.kupon_kodu || null, kaynak, mod });
+    // Kopf-Beträge (Sitzung 24): Netto-Summe, Belegrabatt, Matrah, Toplam in Kuruş – auch bei Ein-Zeilen-Bestellungen
+    const kdv = require('./kdv');
+    await c.query(`UPDATE paket_siparisleri SET netto_toplam=$2, indirim_netto=$3, matrah=$4, toplam_kurus=$5 WHERE id=$1`,
+      [s.id, h.netto_toplam ?? h.ara_toplam, h.indirim_netto ?? 0, h.matrah ?? h.ara_toplam, h.toplam_kurus ?? kdv.kurus(h.toplam)]);
+    if (Array.isArray(h.kalemler)) {
+      for (const k of h.kalemler) {
+        await c.query(`INSERT INTO siparis_kalemleri (siparis_id, sira, kalem_tipi, ilan_id, super_fiyat_id, kod, ad, aciklama, adet, gun, faktor,
+            netto_kurus, kdv_orani, kdv_kurus, tutar_kurus, snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+          [s.id, k.sira, k.kalem_tipi, k.ilan_id, k.super_fiyat_id, k.kod, k.ad, k.aciklama, k.adet, k.gun, k.faktor,
+           k.netto_kurus, k.kdv_orani, k.kdv_kurus, k.tutar_kurus, k.snapshot]);
+      }
+      // Sicherung: Summe der Zeilen = Kopf (ohne Rabatt) – sonst lieber gar keine Bestellung
+      const sum = h.kalemler.reduce((a, k) => a + k.tutar_kurus, 0);
+      if (!(Number(h.indirim_netto || 0) > 0) && sum !== h.toplam_kurus) throw new Error('kalem toplamı tutmuyor');
+    }
+    await olay(c, s.id, 'olusturuldu', { toplam: Number(s.toplam), kupon: s.kupon_kodu || null, kaynak, mod, kalem: Array.isArray(h.kalemler) ? h.kalemler.length : 1 });
     await c.query('COMMIT');
     return s;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
@@ -170,7 +189,23 @@ async function odendiIsaretle(siparisId, odeme) {
       return { art: 'eslesmedi', siparis: s };
     }
     let abonelikId = null; let krediHareketId = null; let superUuid = null; const superDetay = {};
-    if (s.kalem_tipi === 'super') {
+    if (s.kalem_tipi === 'super_sepet') {
+      // Sammelkasse: jede Zeile in DIESER Transaktion setzen/verlängern. Wirft eine Zeile, rollt alles zurück
+      // (nichts halb gebucht); die Zahlung bleibt dann offen und der Callback/Admin kann es erneut versuchen.
+      const SI = require('./superIlan');
+      const { rows: kl } = await c.query('SELECT * FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira FOR UPDATE', [s.id]);
+      if (!kl.length) throw new Error('sipariş kalemleri yok');
+      const sonuc = []; superDetay.super_uuids = [];
+      for (const k of kl) {
+        const u = k.ilan_id ? await SI.superUzat(c, k.ilan_id, k.gun, 'siparis', { siparisId: s.id, userId: s.user_id }) : null;
+        if (u) {
+          await c.query('UPDATE siparis_kalemleri SET uygulandi_at=now(), onceki_bitis=$2, yeni_bitis=$3 WHERE id=$1', [k.id, u.onceki, u.yeni]);
+          superDetay.super_uuids.push(u.uuid);
+          sonuc.push({ ilan_id: k.ilan_id, gun: k.gun, boost_bitis: u.yeni });
+        } else sonuc.push({ ilan_id: k.ilan_id, ilan_yok: true, not: 'İlan yok — manuel kontrol / iade' });
+      }
+      superDetay.kalemler = sonuc;
+    } else if (s.kalem_tipi === 'super') {
       // Süper İlan (Sitzung 21): setzen bzw. verlängern; İlan gelöscht → Geld ist trotzdem geflossen, manuell prüfen
       const SI = require('./superIlan');
       const gun = Number(s.urun_snapshot?.gun || 0);
@@ -206,7 +241,9 @@ async function odendiIsaretle(siparisId, odeme) {
        odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId]);
     await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId, ...superDetay });
     await c.query('COMMIT');
-    if (superUuid) { try { await require('./meiliSync').syncListing(superUuid); } catch (e) { console.error('[siparis] meili', e.message); } }
+    for (const uu of [superUuid, ...(superDetay.super_uuids || [])].filter(Boolean)) {
+      try { await require('./meiliSync').syncListing(uu); } catch (e) { console.error('[siparis] meili', e.message); }
+    }
     // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
     try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }
     return { art: 'verbucht', siparis: yeni };
@@ -228,6 +265,12 @@ const kundeGorunum = (s) => ({
   kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
   created_at: s.created_at, odendi_at: s.odendi_at, odeme_son_tarih: s.odeme_son_tarih,
   // Süper İlan: İlan und Tage bzw. Einheiten (nur bei kalem_tipi super/super_kurumsal)
+  // Sammelkasse/Kopf (Sitzung 24): Netto-Summe, Belegrabatt, Matrah; Zeilen nur, wenn der Aufrufer sie anhängt (s.kalemler)
+  netto_toplam: s.netto_toplam != null ? Number(s.netto_toplam) : null, indirim_netto: Number(s.indirim_netto || 0),
+  matrah: s.matrah != null ? Number(s.matrah) : null,
+  kalemler: Array.isArray(s.kalemler) ? s.kalemler.map((k) => ({ sira: k.sira, ilan_id: k.ilan_id, ilan_uuid: k.snapshot?.ilan_uuid || null,
+    baslik: k.snapshot?.baslik || null, ad: k.ad, gun: k.gun, netto: k.netto_kurus / 100, kdv: k.kdv_kurus / 100, tutar: k.tutar_kurus / 100,
+    boost_bitis: k.yeni_bitis || null })) : undefined,
   super: ['super', 'super_kurumsal'].includes(s.kalem_tipi) ? { kod: s.urun_snapshot?.kod || null, gun: s.urun_snapshot?.gun ?? null,
     birim: s.urun_snapshot?.birim ?? null, ilan_id: s.ilan_id || null, ilan_uuid: s.urun_snapshot?.ilan_uuid || null,
     boost_bitis: s.super_boost_bitis || null, kontingent_bitis: s.super_kontingent_bitis || null } : null,

@@ -39,6 +39,18 @@ async function istek(cfg, uri, govde) {
 const tutarStr = (n) => Number(n).toFixed(2);
 
 /**
+ * Sammelkasse (Sitzung 24): eine basketItem-Zeile je İlan mit ihrem Brutto. iyzico verlangt Σ price = price;
+ * passt die Summe nicht (z. B. später mit Belegrabatt), bleibt es bei einer Sammelzeile (null → Rückfall).
+ */
+function sepetKalemleri(s, fiyat) {
+  if (s.kalem_tipi !== 'super_sepet' || !Array.isArray(s.kalemler) || !s.kalemler.length) return null;
+  const sum = s.kalemler.reduce((a, k) => a + Number(k.tutar_kurus || 0), 0);
+  if ((sum / 100).toFixed(2) !== fiyat) return null;
+  return s.kalemler.map((k) => ({ id: `SUPER-${k.ilan_id}-${k.gun}`, name: `${k.ad} (${k.aciklama || ''})`.slice(0, 100),
+    category1: 'Süper İlan', itemType: 'VIRTUAL', price: (k.tutar_kurus / 100).toFixed(2) }));
+}
+
+/**
  * Checkout Form initialisieren.
  * @param s Bestellung (Zeile aus paket_siparisleri), @param kunde { id, ad, soyad, email, telefon, ip }
  * @returns { ok, token, paymentPageUrl, tokenExpireTime, hata, kod }
@@ -79,7 +91,7 @@ async function checkoutFormBaslat(cfg, s, kunde) {
     },
     billingAddress: { contactName: String(kisi).slice(0, 100), city: il, country: 'Turkey', address: adres,
       ...(s.fatura_posta_kodu ? { zipCode: s.fatura_posta_kodu } : {}) },
-    basketItems: [{ id: s.kalem_tipi === 'kredi' ? `KREDI-${s.kredi_paket_id}` : String(s.kalem_tipi).startsWith('super') ? `SUPER-${s.super_fiyat_id}` : `PAKET-${s.paket_id}`,
+    basketItems: sepetKalemleri(s, fiyat) || [{ id: s.kalem_tipi === 'kredi' ? `KREDI-${s.kredi_paket_id}` : String(s.kalem_tipi).startsWith('super') ? `SUPER-${s.super_fiyat_id}` : `PAKET-${s.paket_id}`,
       name: String(s.urun_adi).slice(0, 100), category1: s.kalem_tipi === 'kredi' ? 'Kredi' : String(s.kalem_tipi).startsWith('super') ? 'Süper İlan' : 'Paket',
       itemType: 'VIRTUAL', price: fiyat }],
   };
@@ -108,4 +120,4 @@ async function odemeIade(cfg, { paymentTransactionId, price, conversationId, rea
     ...(SEBEP.includes(reason) ? { reason } : {}), ...(description ? { description: String(description).slice(0, 200) } : {}) });
 }
 
-module.exports = { ayar, checkoutFormBaslat, checkoutFormSorgula, odemeIptal, odemeIade, CALLBACK_URL, CIKIS_IP };
+module.exports = { ayar, checkoutFormBaslat, sepetKalemleri, checkoutFormSorgula, odemeIptal, odemeIade, CALLBACK_URL, CIKIS_IP };

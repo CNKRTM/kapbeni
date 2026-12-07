@@ -64,6 +64,9 @@ app.use(['/api/auth/giris', '/api/auth/kayit', '/api/auth/kurumsal-kayit'],
     standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' } }));
 }
 // /ben ist ein billiger, angemeldeter Lesezugriff — grosszuegiger, aber nicht offen.
+// Sitzung 24: Login-Link einlösen – 10 Versuche je 15 min und IP (Fehlversuche stehen zusätzlich in giris_baglanti_log)
+app.use('/api/auth/giris-baglantisi', rateLimit({ windowMs: 15*60*1000, max: 10, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false,
+  message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' } }));
 app.use('/api/auth/ben', rateLimit({ windowMs: 1*60*1000, max: 60, keyGenerator: ipSchluessel }));
 app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: ipSchluessel }));
 

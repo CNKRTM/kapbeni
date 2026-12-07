@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.85.0 — 2026-12-07
+
+Süper Sammelkasse, KDV netto+20%, Login-Link, App-Mail
+
+- docs: Chronik 07.12.2026 Info-Mail İlanınız yayında, App ohne Web-Kaufhinweis, Admin-Login (v1.84.0–v1.84.2, App 0.6.4)
+
 ## 1.84.2 — 2026-12-07
 
 İlan yayında e-postası: Süper-Knopf mit Admin-Schalter (ticari ileti)

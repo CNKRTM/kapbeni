@@ -78,7 +78,8 @@ async function odemeBaslat(req, res, hesaplaFn) {
     const h = await hesaplaFn(pool, req.user, b);
     const fatura = PS.faturaKontrol(req.user, b.fatura || {});
     const ip = istemciIp(req);
-    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: 'web', mod: cfg.mod });
+    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: cfg.mod });
+    if (Array.isArray(h.kalemler)) s.kalemler = h.kalemler;   // Sammelkasse: basketItems je İlan
     let r;
     try {
       r = await iyzico.checkoutFormBaslat(cfg, s, { id: req.user.musteri_no || `U${req.user.id}`, ad: req.user.ad, soyad: req.user.soyad,
@@ -128,6 +129,9 @@ router.post('/iyzico-callback', express.urlencoded({ extended: false, limit: '20
     if (fehler.length) { await PS.olay(pool, s.id, 'uyusmazlik', { fehler, ...ozet, not: 'Ödeme başarılı görünüyor ama eşleşmiyor — manuel kontrol' }); return zuruck(s.siparis_no); }
     if (Number(d.fraudStatus) !== 1) { await PS.olay(pool, s.id, 'fraud_inceleme', ozet); return zuruck(s.siparis_no); }
     const tx = Array.isArray(d.itemTransactions) ? d.itemTransactions[0] : null;
+    // Sammelkasse: alle paymentTransactionIds festhalten (Teil-İade je Zeile später)
+    if (Array.isArray(d.itemTransactions) && d.itemTransactions.length > 1)
+      await PS.olay(pool, s.id, 'item_transactions', { liste: d.itemTransactions.map((x) => ({ itemId: x.itemId, paymentTransactionId: String(x.paymentTransactionId || ''), paidPrice: x.paidPrice })) });
     const v = await PS.odendiIsaretle(s.id, { paymentId: d.paymentId, paymentTxId: tx?.paymentTransactionId ? String(tx.paymentTransactionId) : null,
       paidPrice: d.paidPrice ?? d.price, taksit: d.installment || null, paymentStatus: d.paymentStatus });
     if (v.art === 'verbucht') console.log(`[odeme] ${s.siparis_no} bezahlt (${cfg.mod})`);
@@ -150,6 +154,7 @@ router.get('/siparis/:no', authMiddleware, async (req, res) => {
   await PS.suresiDolanlar().catch(() => {});
   const s = (await query(`${SIPARIS_SQL} WHERE s.siparis_no=$1 AND s.user_id=$2`, [no, req.user.id])).rows[0];
   if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+  if (s.kalem_tipi === 'super_sepet') s.kalemler = (await query('SELECT * FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira', [s.id])).rows;
   res.json(PS.kundeGorunum(s));
 });
 

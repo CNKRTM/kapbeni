@@ -45,6 +45,9 @@ export default defineConfig(({ mode }) => {
       __KAPBENI_ORTAM__: JSON.stringify(process.env.KAPBENI_ORTAM || 'staging'),
       // Version der App-Oberflaeche fuer den Header X-Kapbeni-Istemci (android/<version>)
       __APP_SURUM__: JSON.stringify(process.env.KAPBENI_APP_SURUM || '0.3.0'),
+      // Sitzung 24: Build-Schalter Play-Variante. Direkt-APK (Standard): Frage „Süper İlan'a çevirmek ister misiniz?“
+      // mit Mail-Link an. KAPBENI_PLAY=1 (Google-Play-Bau) → aus, kein Hinweis auf einen anderen Zahlungsweg.
+      __KB_SUPER_MAIL__: JSON.stringify(process.env.KAPBENI_PLAY !== '1'),
     },
     build: {
       outDir: app ? 'dist-app' : 'dist',
