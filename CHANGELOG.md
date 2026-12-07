@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.2 — 2026-12-07
+
+YZ: Açıklama-Vorschlag auch ohne erkannte Kategorie (aus Fototext-Titel)
+
 ## 1.83.1 — 2026-12-07
 
 YZ: Başlık/Açıklama-Vorschlag bei jeder erkannten Kategorie

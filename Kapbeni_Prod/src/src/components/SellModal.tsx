@@ -775,7 +775,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       analizRef.current = analiz
       const o0 = oneriCikar(analiz)
       const z = await yzZuordnen(await yzEslestir(analiz, o0), o0)
-      const o = z.o
+      // YZ-Test 22: ohne erkannte Kategorie, aber mit Titel aus dem Fototext → Açıklama nur aus dem Titel,
+      // damit sie nach der eigenen Kategoriewahl nicht leer bleibt (mit Kategorie macht das yzZuordnen)
+      const o = !z.yasakli && !z.o.aciklama && z.o.baslik
+        ? { ...z.o, aciklama: t('{urun} satılık.', { urun: z.o.baslik }).slice(0, ACIKLAMA_MAX) } : z.o
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
