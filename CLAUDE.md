@@ -2474,11 +2474,72 @@ Auftrag Hauptagent/Burak.
 - App 0.4.1 (aus v1.75.0, mit dem „Giriş“-Fehler) ist überholt; App 0.4.2 aus v1.75.1 ist auf Buraks Xiaomi installiert. GitHub origin/main = f8454e9.
 - Entschieden (Burak): DE „Herren/Damen“ auch beim Geschlecht reicht. Neue Admin-Folientexte bleiben türkisch, bis übersetzt.
 
+### 2026-12-06 — v1.76.0 / v1.76.1 Startseite (Burak), App 0.4.4 (versionCode 21)
+- Taze ilanlar lädt beim Scrollen selbst nach (IntersectionObserver, 12 je Seite); KimlikBand steht jetzt vor der Liste.
+- İl-Auswahl „İlinizdeki ilanlar“: kb_il (gemerkt, '' = Tüm Türkiye) › users.sehir (Prop profilIl) › Tüm Türkiye; „Konumumu kullan“ über GET /api/iller/konum. App: ACCESS_COARSE_LOCATION.
+- Handy: Hero 220–250 px, 3 Trend-Karten je Reihe, .kb-sec 24 px. IlanResim: pulsierende graue Fläche (img.kb-img-lade) bis das Bild geladen ist.
+- APK-Download: nginx `location ^~ /indir/` → `/opt/kapbeni-indir/` (außerhalb dist, attachment, noindex), Symlink `KapBeni-test.apk` → neueste. Cloudflare cacht ~4 h → versionierte Dateinamen. Sicherung `/root/nginx-kapbeni.com.vor-indir-*`.
+- GitHub 6f6cc14.
+
+### 2026-12-06/07 — Sitzung 19: Sammelliste 4 (`uebergabe/18-sammelliste-4.md`, GO Burak, autonom), v1.77.0–v1.81.0
+Notizen je Paket: `kapbeni/uebergabe/19-paket-A.md` … `19-paket-E.md`. Vor jeder Migration Freeze unter `/opt/_archiv/kapbeni-freeze-*`.
+
+**v1.77.0 (Paket A, P3/P14/P15) — Name maskiert, T.C. unsichtbar, İlan wartet auf Kimlik** (77b3082)
+- Migration `20261210_01_paket_a_kimlik_ad.sql`: `users.ad_goster`, SQL-Funktion `kb_gorunen_ad()` (Silinmiş Üye › Firma › Takma ad › voller Name › „B*** Ö***“), JS-Spiegel `lib/gorunenAd.js`; überall angewendet (İlan, Profil, Bewertungen, Mesajlar, Suche/Meili …). Schalter in Hesabım › Kimlik.
+- `tc_maske` geht nie mehr an den Browser; Kayıt ohne T.C./Doğum yılı; `PUT /auth/tc` → 410 (Hinweis App). Rozet zählt nur `dogrulandi`. KVKK v2.1 (Abschnitt Kimlik), Kullanım koşulları v2.1 (7-Tage-Regel).
+- Neuer Status `ilan_durum='kimlik_bekliyor'` (nicht öffentlich), `lib/kimlikBekleme.js`, Tabellen `kimlik_bekleme`/`_log`. Cron `kimlik_bekleme` 10:00: Erinnerung Tag 1 und 3, nach 7 Tagen nur wartende İlanlar löschen (Archivgrund `kimlik_dogrulanmadi`). Nach App-Prüfung sofort veröffentlicht.
+- Admin: „Kimliğini doğrulamamış satıcılar“ (Müşteriler, Modul `kimlik`) mit Süreyi uzat, İlanları sil, Protokoll und Block „Test hesabı“ (`POST /admin/api/kimlik/test-dogrula`, nur `test_verisi=true`).
+- Offen (Burak/Anwalt): weitere Rechtstexte (Üyelik, Gizlilik, Kurumsal, İlan verme kuralları) erwähnen evtl. noch die T.C.-Eingabe.
+
+**v1.78.0 / v1.78.1 (Paket B, P4/P5/P6/P13) — Bewertung nach Kauf, Bankdaten, Teklifler, Chat** (c419e9b, Fix de3619c)
+- Migration `20261211_01_paket_b.sql`. Bewertungen gegenseitig und blind (`durum='bekliyor'`, frei bei Gegenbewertung oder nach 14 Tagen), Teilnoten, Namenswahl Adımla/Kısaltılmış/Anonim, `components/kb/PuanAcilir.tsx`. Neue Tabelle `satis_kayitlari` („Satıldı“ mit Käufer oder „Bu ürünü aldım“ + Bestätigung).
+- Cron `degerlendirme_saatlik` (`20 * * * *`): Erinnerungen (Elden 2 h, Kargo 3 Tage, zweite nach 7 Tagen).
+- Hesabım › Banka bilgilerim: IBAN mit TR-Prüfziffer, AES-256-GCM in `banka_bilgileri.zarf`, nur mit geprüfter Kimlik; Chat-Bankkarte `tip='banka'` erst nach Einigung. IBAN/Kapora/Havale/EFT-Hinweis beim Tippen. KVKK v2.2 (#banka).
+- Teklif: Karşı teklif (`karsi`), neues Angebot nach Ablehnung (höher, max. 3/Tag), Engel sperrt Teklif+Mesaj, KabulSheet. Chat: eine Zeile pro Person „+N ilan“, „Başka bir ilanı sor“, GeriBildirimSheet mit festem Konu.
+- Entscheidung: Schlüssel `BANKA_ENCRYPTION_KEY`, Rückfall `INTEGRATION_ENCRYPTION_KEY` (Staging läuft mit Rückfall). v1.78.1: Typfehler in `satisKaydet`.
+
+**v1.79.0 (Paket C, P7–P12/P19/P24) — Live-Zähler, Weiter-Knöpfe, Video, Safe-Area** (69962f6, keine Migration)
+- `lib/canli.js`: Socket.IO mit JWT, Raum `u_<id>`, Ereignis `sayac` über pg NOTIFY `kb_sayac`; Glocke zählt keine Mesaj-Bildirimler.
+- `lib/ileri.ts` + `.kb-ileri` (rot pulsierend, grau → Sprung zum fehlenden Feld) in allen Masken. Video: CRF + maxrate, zweiter Lauf bei Übergröße, Admin-Feld `video_max_mb` (Standard 10).
+- `--kb-sab` (untere Systemleiste), Sprachwechsel ohne Reload (Remount `DilKoku`), Trend-Kacheln füllen bis zur Leiste (max. 2,2-fach).
+- Admin: Değerlendirmeler „Bekliyor (kör)“; Geri bildirimler mit İlan-Link (Ausgabe escaped, vorher XSS möglich).
+
+**v1.80.0 / v1.80.1 (Paket D1, P16/P20/P25/P26) — Push, Admin „Uygulama“, schnellerer Chat** (0405814, e2e1822)
+- Migration `20261212_01_paket_d1_push_uygulama.sql`. `lib/push.js` neu: Kanäle `kb_mesajlar_v1`, `kb_teklifler_v1`, `kb_fiyat_v1`, `kb_hesap_v1`, `kb_degerlendirme_v1` (+ `kb_telefon_v1`, `kb_sessiz_v1`), Ton `kb_msg`, einmal pro Ereignis/Gerät (`push_log`), Wiederholungen; ohne FCM-Schlüssel Status `yapilandirilmamis`. Push-Texte in 7 Sprachen nach Gerätesprache.
+- Neue Endpunkte: `push-cihaz` (POST/DELETE), `push-tercih`, `push-deneme`; öffentlich `/api/mobile/surum`, `/crash` (sig-Gruppen), `/ping` (`app_kurulum`, `app_gunluk`). Cron `uygulama_temizlik` (push_log 30 Tage, Abstürze 90 Tage).
+- Admin-Gruppe **Uygulama** (Modul `uygulama`): Sürüm Yönetimi, Uygulama Hataları, İstatistik (inkl. nginx-Downloads), Aktif Cihazlar, Push Tanılama.
+- SPA: `BildirimAyarlari` (Hesabım › Bildirimler), `PushIzinEkrani` (beim ersten Start), `UygulamaIciBildirim`, `GuncellemeUyari`, `UygulamaIndirBandi`; Versionsanzeige in Hesabım; Navbar nur Symbole zwischen 900 px und 75em.
+- v1.80.1: Nachricht wird vor der KI-Prüfung gespeichert und sofort zugestellt (`olay`, pg NOTIFY `kb_olay`): Median 1096 → 84 ms.
+
+**v1.81.0 (Paket E, Kategorie-Recherche) — YZ-Referenz-Taxonomie und Kategorie-Zuordnung** (6eae35c)
+- Migration `20261213_01_yz_taksonomi.sql`: `yz_taksonomi` (619 Knoten aus letgo/sahibinden/kleinanzeigen-Namen, 411 einer Live-Kategorie zugeordnet, getrennt vom Live-Baum), `yz_yasakli` (21 Gruppen), `yz_kategori_onerileri`, `yz_ogrenme`, `yz_bulut_kullanim`, `yz_bulut_onay`; `kategoriler.ceviriler`/`yz_olusturdu`; 6 Einstellungen `yz_*`. Import `api/scripts/yz-taksonomi-import.js`.
+- API `/api/yz` (taksonomi, durum, eslestir, ogren, onay, tani): Zuordnung auf dem Server (Verbot › Gelerntes › Label-/Phrasenpunkte), Selbsterweiterung nur als Unterkategorie (Ebene ≤ 2, Tageslimit 20, Übersetzung per Claude in `ceviriler`), neue Hauptkategorie nur als Vorschlag.
+- Admin (Katalog): **YZ Taksonomi** und **YZ Kategori Önerileri** (Kabul/Birleştir/Reddet, Umbenennen/Zusammenlegen/Löschen mit Umhängen). Cloud-Stufe nur Süper Admin.
+- Entscheidung: Cloud-Stufe **aus** (`yz_bulut_aktif=0`, Modell `claude-opus-5-5`, Limit 5/Tag/Person, 500/Monat) bis Burak über Kosten/KVKK entscheidet. SellModal nutzt Server-Zuordnung (6 s, sonst lokal), „Daha iyi tanı“ nur bei aktiver Cloud-Stufe.
+
+### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
+Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
+(zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
+APK unter `/opt/kapbeni-indir/KapBeni-x-test.apk`, Symlink `KapBeni-test.apk`; danach Admin › Uygulama › Sürüm Yönetimi (Version, Code, URL, SHA-256, „Yeni neler var“ in 7 Sprachen).
+- **0.5.0 (vc 22)**, 07.12.2026, Web v1.80.1 (6d34bd4, `app-v0.5.0`): Push-Plugin (`GuvenliPushPlugin`, kein Absturz ohne `google-services.json`) + 7 Kanäle mit Ton `kb_msg`, `KapBeniCihaz` (Geräteinfo, Hersteller-Einstellungen), `KapBeniGuncelle` (nur Kanal test, SHA-256-Prüfung), native Absturzmeldungen, NFC-Ruhezeit 2 s mit Auto-Wiederholung, Pfeil zur Einwilligung im Gesichtsschritt, weiße Navigationsleiste.
+- **0.5.1 (vc 23)**, 07.12.2026, Web v1.81.0 (`app-v0.5.1`): YZ-Kategoriezuordnung über den Server, Cloud-Stufe vorbereitet (aus). SHA-256 `c4e81517…5463`.
+
 ## 4. Offene Punkte / Backlog
 
 Stand v1.56.0 (03.12.2026). Zusammengeführt aus dem alten Backlog, `08-notizen.md` und den 09-Berichten. Erledigtes
 gestrichen (Verweis auf die Version), Doppeltes zusammengefasst. Entscheidungen, die nur Burak treffen kann, stehen
 gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`.
+
+**Offen nur Burak (Stand v1.81.0 / App 0.5.1, 07.12.2026)**
+- FCM: Firebase-Projekt, `google-services.json` nach `mobil/android/app/` (dann `app-release.sh patch` + Neubau) und FCM-Dienstkonto in Admin › Entegrasyonlar; vorher kein echter Push-Test.
+- Ton `kb_msg.mp3` (= `cn_msg.mp3` aus CompendusNot): Herkunft/Lizenz bestätigen oder eigenen Ton, dann Kanal-ID `_v2`.
+- `BANKA_ENCRYPTION_KEY` in `/etc/kapbeni.env` setzen (`openssl rand -hex 32`); IBANs mit Rückfallschlüssel müssen danach neu gespeichert werden (heute keine).
+- YZ-Cloud-Stufe an/aus: Kosten (Opus je Foto, Limit 5/Tag, 500/Monat), KVKK-Text/VERBİS, Übermittlung USA, ggf. Anwalt.
+- 7 neue Ebene-1-Bereiche aus `uebergabe/19-taxonomie-notiz.md` live anlegen? (heute nur „ana_oneri“-Vorschläge).
+- Doppelte Kategorie „Kiralık Araçlar“ (21) / „Araç Kiralama“ (510) zusammenlegen.
+- Rechtstexte durch TR-Anwalt (inkl. T.C.-Erwähnungen in Üyelik/Gizlilik/Kurumsal/İlan verme kuralları, KVKK v2.2).
+- Store-Konten (Play/App Store); Store-Build mit `-Pkanal=store`, `REQUEST_INSTALL_PACKAGES`/Akku-Berechtigung entfernen.
+- Kimlik-/NFC-Test mit echter Karte (Countdown, Wiederauflegen) und App-Installation auf dem Redmi Note 14 Pro (HyperOS-USB-Dialog).
 
 **Erledigt seit v1.40.3 (zur Orientierung, nicht mehr verfolgen)**
 - ~~hero_slider regelwidrig / ohne Bundle~~ (C3 Vitrin, KbHero) · ~~`/boosted` leer~~ (B/D3) · ~~Fachfilter nur im
