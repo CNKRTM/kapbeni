@@ -357,7 +357,12 @@ export default function App() {
   // Position im App-eigenen History-Stack. Nur wenn sie > 0 ist, existiert ein
   // eigener Eintrag davor — sonst wuerde history.back() die Seite verlassen
   // (z.B. wenn jemand direkt auf einer Detail-URL eingestiegen ist).
-  const navIdxRef = useRef(0)
+  // E2E-2 G2: Nach dem Sprachwechsel baut DilKoku die App neu auf – der Zähler darf dann nicht bei 0
+  // anfangen, sonst führt Android-Zurück zur Startseite statt eine Station zurück. Stand aus dem
+  // aktuellen Verlaufseintrag übernehmen (gilt auch beim Neuladen: die Einträge davor bleiben).
+  const navIdxRef = useRef(
+    typeof window !== 'undefined' && typeof window.history.state?.idx === 'number' ? window.history.state.idx as number : 0,
+  )
   const ladeZielRef = useRef<string | null>(null)
   const listingsRef = useRef(listings)
   listingsRef.current = listings
@@ -423,7 +428,7 @@ export default function App() {
       // Tab/Kategorie/… stehen dank initialNav schon richtig; nachzuladen ist
       // nur das Inserat einer Detail-URL.
       if (ziel.tab === 'details' && ziel.ilanId) navAnwenden(ziel)
-      window.history.replaceState({ nav: ziel, idx: 0 }, '', navZuHash(ziel))
+      window.history.replaceState({ ...(window.history.state || {}), nav: ziel, idx: navIdxRef.current, ov: undefined }, '', navZuHash(ziel))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

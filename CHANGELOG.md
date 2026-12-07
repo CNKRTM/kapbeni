@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.82.1 — 2026-12-07
+
+fix: E2E-2 G1 Daha-fazla-Hinweis im Anmeldefenster, G2 Android-Zurueck nach Sprachwechsel
+
 ## 1.82.0 — 2026-12-07
 
 E2E-Runde 1: Korrekturen F1–F28 (Başka ilan sor, Tekliflerim live, Hash-Navigation, Vollbild-Chat, Bottom-Nav-Tippfläche, Kimlik-Knopf/Sheet, YZ-Synonyme, Kurzlabels, Kopieren, Placeholder)

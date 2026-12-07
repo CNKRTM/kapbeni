@@ -512,7 +512,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 <p className="kb-au-not">{t('Zaten hesabın var mı?')} <button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>{t('Giriş yap')}</button></p>
               </form>
             )}
-            <KbMehrHinweis ziel={bodyRef} abh={[tab]} />
+            {/* E2E-2 G1: Hinweis erst ab 160 px verborgenem Rest – sonst lag er halb auf „Giriş yap“ */}
+            <KbMehrHinweis ziel={bodyRef} abh={[tab]} minRest={160} />
           </div>
         </div>
       </div>

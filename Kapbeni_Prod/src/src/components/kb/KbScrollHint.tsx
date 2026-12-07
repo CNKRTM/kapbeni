@@ -12,15 +12,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { t } from '../../lib/dil'
 
-export function useScrollHint(ref: RefObject<HTMLElement>, abh: unknown[] = []) {
+// `minRest` = so viele px müssen unten noch verborgen sein, damit „dn“ gilt (E2E-2 G1: bei wenig Rest
+// lag der Knopf sonst auf dem letzten Knopf des Fensters, z. B. „Giriş yap“)
+export function useScrollHint(ref: RefObject<HTMLElement>, abh: unknown[] = [], minRest = 4) {
   const [z, setZ] = useState({ up: false, dn: false })
   const pruefe = useCallback(() => {
     const el = ref.current
     if (!el) return
     const up = el.scrollTop > 4
-    const dn = el.scrollTop + el.clientHeight < el.scrollHeight - 4
+    const dn = el.scrollTop + el.clientHeight < el.scrollHeight - minRest
     setZ((a) => (a.up === up && a.dn === dn ? a : { up, dn }))
-  }, [ref])
+  }, [ref, minRest])
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -76,8 +78,8 @@ export default function KbScrollHint({ children, className = '', style, huelle =
 /** Für Fenster, deren äußeres Element selbst scrollt (kb-sheet, Maskenkörper): Hinweis als
  *  0 px hohe Sticky-Zeile – nimmt keinen Platz ein, liegt unten über dem Inhalt, verschwindet am Ende.
  *  `unten` = Abstand vom unteren Rand (z. B. Höhe einer Sticky-Fußleiste). */
-export function KbMehrHinweis({ ziel, unten = 10, abh = [] }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[] }) {
-  const { up, dn } = useScrollHint(ziel, abh)
+export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[]; minRest?: number }) {
+  const { up, dn } = useScrollHint(ziel, abh, minRest)
   const [gesehen, setGesehen] = useState(false)
   useEffect(() => { if (up) setGesehen(true) }, [up])
   if (!dn || gesehen) return null
