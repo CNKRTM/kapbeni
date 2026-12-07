@@ -618,12 +618,18 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     let liste = kategoriler
     if (r.yeni_kategori || !kategoriTreffer(r.kategori.slug)) { liste = await invalidateKategoriAgac(); setYzYeniKat(!!r.yeni_kategori) }
     const grund = r.guven != null ? `${t('YZ eşleştirmesi')} %${Math.round(Math.min(1, r.guven) * 100)}` : t('YZ eşleştirmesi')
-    // YZ-Test (Başlık nur 4/34): ohne Nano entsteht ein Titel nur aus Fototext. Fehlt er, Vorschlag aus
-    // Marke/Modell + Name der erkannten Kategorie (ab Ebene 2, nur bei sicherer Zuordnung). Bleibt eine Öneri.
+    // YZ-Test 22 (Başlık/Açıklama trotz Kategorie leer): ohne Nano entsteht ein Titel nur aus Fototext.
+    // Fehlt er, Vorschlag aus Marke/Modell + Name der erkannten Kategorie – bei jeder Ebene und jedem Güven,
+    // denn die Kategorie selbst wird ja übernommen. Açıklama ohne Nano: nur belegte Angaben (Titel, Kategorie),
+    // nichts erfunden. Beides bleibt eine Öneri, die der Verkäufer ändert.
+    const td = kategoriTreffer(r.kategori.slug, liste)
+    const katAd = td ? td.label.split(' › ').pop() || r.kategori.ad : r.kategori.ad
     let baslik = o.baslik
-    if (!baslik && r.kategori.level >= 2 && (r.guven ?? 0) >= 0.6 && (o.marka || r.kategori.level >= 3))
-      baslik = [o.marka, o.model, r.kategori.ad].filter(Boolean).join(' ').slice(0, BASLIK_MAX)
-    return { o: { ...o, baslik, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
+    if (!baslik) baslik = [o.marka, o.model, katAd].filter(Boolean).join(' ').slice(0, BASLIK_MAX)
+    let aciklama = o.aciklama
+    if (!aciklama && baslik)
+      aciklama = `${t('{urun} satılık.', { urun: baslik })} ${t('Kategori')}: ${td ? td.label : r.kategori.ad}.`.slice(0, ACIKLAMA_MAX)
+    return { o: { ...o, baslik, aciklama, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
   }
   useEffect(() => { if (asistanVar && !bearbeiten) yzDurum().then(setYzBulut) }, [asistanVar, bearbeiten])
   const kategoriPasst = (k: string) => {

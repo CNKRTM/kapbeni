@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.1 — 2026-12-07
+
+YZ: Başlık/Açıklama-Vorschlag bei jeder erkannten Kategorie
+
+- docs: App 0.6.0 (vc 27) in Chronik App-Versionen
+
 ## 1.83.0 — 2026-12-07
 
 Süper İlan, YZ-Fixes, Moderasyon

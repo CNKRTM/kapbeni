@@ -284,5 +284,7 @@ const s: Record<string, string> = {
   "Güven": "Etibarlılıq",
   "seçili": "seçilib",
   "Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…": "Telefonun bu şəkil formatını aça bilmir; Kap Beni serverində JPEG-ə çevrilir (saxlanılmır)…",
+  // YZ-Test 22: Açıklama-Vorschlag ohne Nano (nur belegte Angaben)
+  "{urun} satılık.": "{urun} satılır.",
 }
 export default s
