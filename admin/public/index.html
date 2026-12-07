@@ -4119,7 +4119,44 @@ function entForm(x){
       <button class="btn btn-blue" ${dis} onclick="entKaydet('${x.key}')">💾 Kaydet</button>
       <button class="btn btn-secondary" ${dis} onclick="entTest('${x.key}',this)">⚡ Bağlantı Testi</button>
     </div>
+    ${x.key==='netgsm'?entSmsBlok(x,dis):''}
   </div>`;
+}
+// NetGSM (08.12.2026): Test-SMS an eine Nummer + letzte Versände. Zugangsdaten bleiben auf dem Server.
+function entSmsBlok(x,dis){
+  return `<div style="margin-top:16px;padding-top:14px;border-top:1px dashed #e2e8f0">
+    <p style="font-weight:700;color:#1a2e4a;font-size:13.5px">📱 Test SMS gönder</p>
+    <p style="font-size:12px;color:#64748b;margin:2px 0 8px">Kayıtlı bilgilerle tek bir SMS gönderilir (OTP paketinden 1 SMS düşer). Yalnız TR cep numarası. Bağlantı Testi SMS göndermez.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="ent-netgsm-testtel" type="tel" inputmode="tel" autocomplete="off" placeholder="05xx xxx xx xx" ${dis} style="flex:1;min-width:160px"/>
+      <button class="btn btn-blue" id="ent-netgsm-testbtn" ${dis} onclick="entSmsTest(this)">Test SMS gönder</button>
+    </div>
+    <div id="ent-netgsm-sonuc" style="margin-top:10px"></div>
+    <button class="ent-link" onclick="entSmsListe()">▸ Son gönderimler</button>
+    <div id="ent-netgsm-liste"></div>
+  </div>`;
+}
+async function entSmsTest(btn){
+  const tel=(el('ent-netgsm-testtel')?.value||'').trim(); const box=el('ent-netgsm-sonuc');
+  if(!tel){ showToast('Telefon numarası girin','err'); return; }
+  btn.disabled=true; const alt=btn.textContent; btn.textContent='Gönderiliyor…';
+  const r=await fetch(API+'/entegrasyonlar/netgsm/test-sms',{method:'POST',headers:H(),body:JSON.stringify({telefon:tel})}).catch(()=>null);
+  const d=r?await r.json().catch(()=>({})):{hata:'Sunucuya ulaşılamadı'};
+  btn.disabled=false; btn.textContent=alt;
+  const ok=!!d.ok;
+  if(box) box.innerHTML=`<div style="font-size:12.5px;border-radius:9px;padding:9px 12px;line-height:1.6;background:${ok?'#f0fdf4;color:#15803d':'#fef2f2;color:#b91c1c'}">
+    <strong>${ok?'✓ Gönderildi':'✕ Gönderilemedi'}</strong>${d.maske?' · '+escH(d.maske):''}<br>
+    NetGSM yanıtı: <code>${escH(d.kod||'—')}</code> — ${escH(d.aciklama||d.hata||'')}${d.jobid?'<br>Görev ID: <code>'+escH(d.jobid)+'</code>':''}</div>`;
+  showToast((ok?'✓ ':'✕ ')+(d.aciklama||d.hata||''),ok?'ok':'err');
+}
+async function entSmsListe(){
+  const box=el('ent-netgsm-liste'); if(!box) return;
+  if(box.innerHTML){ box.innerHTML=''; return; }
+  const d=await api('/entegrasyonlar/netgsm/gonderimler').catch(()=>null);
+  const L=(d&&d.gonderimler)||[];
+  box.innerHTML=!L.length?'<p style="font-size:12px;color:#94a3b8">Henüz gönderim yok</p>':`<div style="font-size:12px;line-height:1.7;background:#f8fafc;border-radius:9px;padding:8px 12px">${L.map(g=>`<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eef2f7;padding:3px 0">
+    <span>${g.basarili?'✓':'✕'} ${escH(g.telefon_maske||'—')} · <code>${escH(g.kod||'—')}</code> ${escH(g.aciklama||'')}</span>
+    <span style="color:#94a3b8;white-space:nowrap">${escH(g.amac)} · ${fmtDateTime(g.created_at)}</span></div>`).join('')}</div>`;
 }
 function entDetay(k){ _ent.detay[k]=!_ent.detay[k]; entRender(); }
 function entAc(k){ _ent.offen[k]=!_ent.offen[k]; entRender(); }

@@ -909,6 +909,7 @@ require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });
 require('./uygulama')(app, { db, adminAuth, Y, hataYanit });   // Paket D1: UYGULAMA (Versiyon, Hatalar, İstatistik, Cihazlar, Push)
 require('./yz')(app, { db, adminAuth, auditAdmin, Y, hataYanit });         // Paket E: YZ Taksonomi + Kategori Önerileri
 require('./moderasyon')(app, { db, adminAuth, Y, hataYanit });   // 07.12.2026: Moderasyon (Küfür-/Sexartikel-Sperre, Wortlisten, Verstöße)
+require('./sms')(app, { db, adminAuth, Y, clientIp, hataYanit });   // 08.12.2026: NetGSM Test-SMS (Entegrasyonlar)
 
 // ── ADMIN UI (Single Page) ─────────────────────────────────────────────
 

@@ -97,12 +97,14 @@ const SAGLAYICILAR = [
       { key: 'redirectUris', label: 'İzinli Return URL’ler (satır başına bir)', tip: 'textarea', zorunlu: true,
         varsayilan: 'https://kapbeni.com/api/auth/apple/callback', placeholder: 'https://kapbeni.com/api/auth/apple/callback' },
     ] },
-  { key: 'netgsm', ad: 'NetGSM SMS', aciklama: 'SMS doğrulama ve bildirim (hazırlanıyor)', kategori: 'sms', ikon: '📱', hazirlik: true,
-    modlar: ['disabled', 'test', 'live'], varsayilanMod: 'disabled',
+  // Stufe 1 (08.12.2026): Versand über lib/sms/netgsm.js (OTP-API). Zugangsdaten trägt nur Burak ein.
+  // Aktif-Schalter = Çalışma Modu (Devre dışı / Canlı). Passwort wird ohne Endziffern maskiert (tamGizli).
+  { key: 'netgsm', ad: 'NetGSM SMS', aciklama: 'OTP SMS (doğrulama kodu) NetGSM API ile. Yalnız TR cep numaraları, tek tek, en fazla 155 karakter, Türkçe karakter yok', kategori: 'sms', ikon: '📱',
+    modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
-      { key: 'usercode', label: 'Kullanıcı Kodu', zorunlu: true },
-      { key: 'password', label: 'Şifre', secret: true, zorunlu: true },
-      { key: 'msgheader', label: 'Mesaj Başlığı', zorunlu: true, placeholder: 'KAPBENI' },
+      { key: 'usercode', label: 'Kullanıcı Adı (Abone No)', zorunlu: true, placeholder: '850xxxxxxx' },
+      { key: 'password', label: 'Şifre (API Kullanıcısı alt kullanıcı şifresi)', secret: true, tamGizli: true, zorunlu: true },
+      { key: 'msgheader', label: 'Başlık (Gönderici Adı)', zorunlu: true, varsayilan: 'COMPENDSBIL', placeholder: 'COMPENDSBIL' },
     ] },
   // v1.64: aktiv (lib/medyaDepo.js). Öffentliche Medien gehen zusätzlich nach R2, Löschen löscht auch dort.
   { key: 'r2', ad: 'Cloudflare R2', aciklama: 'Görseller ve videolar R2’ye de yüklenir; silinen dosya R2’den de silinir', kategori: 'depolama', ikon: '☁️',
@@ -224,7 +226,7 @@ async function listeMaskeli() {
       alanlar: t.alanlar.map((x) => ({ key: x.key, label: x.label, secret: !!x.secret, zorunlu: !!x.zorunlu,
         envSadece: !!x.envSadece, tip: x.tip || 'text', secenekler: x.secenekler || null, dinamik: x.dinamik || null, placeholder: x.placeholder || x.varsayilan || '',
         env: x.env || null, kaynak: a.kaynak[x.key], dolu: dolu(a.degerler[x.key]),
-        deger: x.secret ? maskele(a.degerler[x.key]) : a.degerler[x.key] })),
+        deger: x.secret ? (x.tamGizli ? (dolu(a.degerler[x.key]) ? MASKE : '') : maskele(a.degerler[x.key])) : a.degerler[x.key] })),
       son_test_at: a.satir?.son_test_at || null, son_test_sonuc: a.satir?.son_test_sonuc || null,
       son_test_mesaj: a.satir?.son_test_mesaj || null, guncellendi_at: a.satir?.guncellendi_at || null,
       guncelleyen: a.satir?.guncelleyen_ad || null,
@@ -324,7 +326,8 @@ const TESTLER = {
     const d = await r.json();
     return `Yanıt alındı (${d.address?.province || d.address?.city || d.display_name?.split(',')[0] || 'ok'})`;
   },
-  async netgsm() { throw new Error('NetGSM entegrasyonu hazırlanıyor — test henüz yok'); },
+  // Nur Başlık-Liste abfragen (GET msgheader) – es wird keine SMS gesendet
+  async netgsm(a) { return require('./sms/netgsm').baglantiTesti(a.degerler); },
   async r2(a) { return require('./medyaDepo').baglantiTesti(a.degerler); },
   async fcm(a) { return require('./push').test(a); },
   async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },

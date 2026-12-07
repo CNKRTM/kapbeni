@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.91.0 — 2026-12-07
+
+NetGSM SMS-Anbindung Stufe 1
+
+- docs: Chronik P3-Folgefix Rechtsseiten-Adressen (v1.90.1); versehentlich mitcommittetes P5-Harness entfernt
+
 ## 1.90.1 — 2026-12-07
 
 P3-Folgefix Hesabım-Adressen
