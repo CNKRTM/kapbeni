@@ -5,79 +5,113 @@ const { authMiddleware: authenticateToken, requireAdmin } = require('../middlewa
 const { sendMail } = require('../utils/mailer');
 const { sendWhatsApp } = require('../utils/whatsapp');
 
-function normalize(s) {
-  return (s || '').toLowerCase()
-    .replace(/ı/g,'i').replace(/İ/g,'i').replace(/ş/g,'s').replace(/Ş/g,'s')
-    .replace(/ğ/g,'g').replace(/Ğ/g,'g').replace(/ü/g,'u').replace(/Ü/g,'u')
-    .replace(/ö/g,'o').replace(/Ö/g,'o').replace(/ç/g,'c').replace(/Ç/g,'c');
+// P2 (07.12.2026): Der alte Bot (/destek/bot) mit fester FAQ ist entfernt. Die Fragen und Antworten
+// stehen jetzt in yardim_makaleleri (7 Sprachen, /api/yardim) und erscheinen im Destek Merkezi als Reiter.
+
+// HTML für Mails escapen (Nutzertexte nie roh in die Mail)
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ONCELIK = new Set(['dusuk', 'normal', 'yuksek', 'acil']);
+const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_POSTA = () => process.env.ADMIN_EMAIL || 'destek@kapbeni.com';
+
+// Angemeldeter Nutzer, falls ein gültiges Token mitkommt (Ticket ohne Login bleibt möglich)
+function istegeBagliKullaniciId(req) {
+  try {
+    const h = String(req.headers.authorization || '');
+    if (!h.startsWith('Bearer ')) return null;
+    const jwt = require('jsonwebtoken');
+    const d = jwt.verify(h.slice(7), process.env.JWT_SECRET);
+    return d && d.kaynak === 'api' && Number.isInteger(d.id) ? d.id : null;
+  } catch { return null; }
 }
 
-const FAQ = [
-  { keywords: ['ilan ver','nasil ilan','ilan nasil','ilan olustur','satis yap','nasil satarim','ilan ekle'],
-    cevap: 'İlan vermek çok kolay!\n\n1. Sağ üstteki "+İlan Ver" butonuna tıklayın\n2. Kategori seçin ve fotoğraf ekleyin\n3. Başlık, açıklama ve fiyat belirleyin\n4. "Yayınla" butonuna basın – ilanınız dakikalar içinde aktif olur!\n\nİlanınız yayından önce incelenmez; tek kontrol T.C. kimlik numaranızdır.' },
-  { keywords: ['ilan suresi','ne kadar sure','kac gun','uzat','bitis tarihi','sure uzat','ilan bitis'],
-    cevap: 'İlan süreleri:\n\n• Bireysel kullanıcılar: 30 gün (en fazla 10 kez uzatılabilir)\n• Kurumsal kullanıcılar: 60 gün (abonelik aktif olduğu sürece)\n\nİlanınız bitmeden 3 gün önce e-posta ile bilgilendirme yapılır. "İlanlarım" sayfasından "Süreyi Uzat" butonuyla kolayca uzatabilirsiniz.' },
-  { keywords: ['guvenli','odeme','dolandiricilik','nasil guvenli','emniyetli','para gonder','transfer','aldatma'],
-    cevap: 'Kap Beni\'de alışveriş yaparken:\n\n• Ürünü teslim almadan ödeme yapmayın\n• Halka açık yerlerde buluşun (AVM, kafe...)\n• Banka havalesi gibi izlenebilir ödeme kullanın\n• Sohbette "Anlaşma Notu" ile fiyat/ürünü belgeleyin\n\nKap Beni ödeme sürecine dahil olmaz. Şüpheli durumları hemen bildirin!' },
-  { keywords: ['kimlik','kyc','dogrulama','kimlik dogrula','hesap dogrula','verification'],
-    // D2: Selfie-KYC entfällt; einzige Prüfung ist die T.C. kimlik no (Status „doğrulama bekliyor“)
-    cevap: 'Kimlik kontrolü nasıl yapılır?\n\nKap Beni\'de tek kontrol, ilan verenin T.C. kimlik numarasıdır (kurumsal hesaplarda yetkili kişinin).\n\nNumaranızı kayıtta veya Hesabım › Kimlik (T.C.) bölümünden girebilirsiniz. Numara kontrol haneleriyle denetlenir; resmî kayıtla eşleştirme henüz yapılmadığı için durum "doğrulama bekliyor" olarak görünür. Kimlik fotoğrafı veya selfie istenmez.' },
-  { keywords: ['mesaj','sohbet','chat','nasil mesaj','iletisim kur','yazis','konusma'],
-    cevap: 'Mesajlaşma nasıl çalışır?\n\nİlan sayfasındaki "Mesaj Gönder" butonuna tıklayarak satıcıyla iletişime geçebilirsiniz.\n\n• İlk mesajınızda alışveriş ipuçları hatırlatması görünür\n• "Anlaşma Notu" ile fiyat/ürün/teslimat bilgilerini sohbete sabitleyebilirsiniz\n• Tüm sohbet geçmişiniz her iki tarafça görülebilir' },
-  { keywords: ['sikayet','bildir','sorun','uygunsuz','kotu ilan','yaniltici'],
-    cevap: 'Sorunlu bir ilan mı gördünüz?\n\nİlan sayfasının altındaki "İlanla ilgili şikayetim var" linkine tıklayın.\n\nŞikayet kategorileri: Platformda olmamalı, Yasa dışı içerik, Dolandırıcılık, Mükerrer ilan, Yanıltıcı içerik, Diğer.\n\nŞikayetler Kap Beni ekibi tarafından değerlendirilir; bir ilanın yayından kaldırılmasına her zaman bir çalışan karar verir.' },
-  { keywords: ['favori','kaydet','begeni','listeme ekle','istek listesi'],
-    cevap: 'İlanları favorilere eklemek için:\n\nHerhangi bir ilan kartındaki kalp ikonuna veya ilan sayfasındaki "Favorilere Ekle" butonuna tıklayın.\n\nFavorilerinize "Favorilerim" sekmesinden ulaşabilirsiniz. Üye olmanız gereklidir.' },
-  { keywords: ['paket','abonelik','ucret','fiyat','ne kadar tutar','plan','premium','kurumsal paket'],
-    cevap: 'Paketler ve öne çıkarma seçenekleri hazırlanıyor. Fiyatlar yayına alındığında Paketler sayfasında duyurulacaktır. Paketler otomatik olarak yenilenmez.' },
-  { keywords: ['sifre','sifre unuttum','sifre degistir','giris yapamiyorum','hesabim kapali'],
-    cevap: 'Şifrenizi mi unuttunuz?\n\nGiriş ekranındaki "Şifremi Unuttum" linkine tıklayın. E-posta adresinize sıfırlama bağlantısı gönderilir.\n\nBağlantı 1 saat geçerlidir. Spam/Junk klasörünüzü de kontrol edin.' },
-  { keywords: ['hesap sil','sil beni unut','hesabimi kapat','kayit sil','gdpr'],
-    cevap: 'Hesabınızı silmek için:\n\nAyarlar → Hesap İşlemleri → "Hesabımı Sil ve Beni Unut" seçeneğine gidin.\n\n• İsteğinizden itibaren 30 gün süre verilir\n• Bu sürede giriş yaparak iptal edebilirsiniz\n• 30 gün sonra tüm verileriniz kalıcı olarak silinir\n• Aktif ilanlarınız hemen yayından kaldırılır' },
-  { keywords: ['google','sosyal giris','gmail ile','google hesap','google login'],
-    cevap: 'Google ile giriş yapabilirsiniz!\n\nGiriş ekranındaki "Google ile Giriş Yap" butonuna tıklayın. Google hesabınızla hızlıca üye olabilir veya giriş yapabilirsiniz.' },
-  { keywords: ['kurumsal','firma','isletme','sirket','vkn','vergi','ticari','b2b'],
-    cevap: 'Kurumsal Hesap nedir?\n\nFirmalar için özel avantajlar:\n• 60 güne kadar ilan süresi\n• Daha fazla ilan hakkı\n• "Kurumsal Satıcı" rozeti ile güven kazanma\n• VKN ile tescilli firma bilgisi\n• TKHK m.48 kapsamında 14 gün cayma hakkı\n\nKayıt sırasında "Kurumsal" seçeneğini işaretleyin.' },
-  { keywords: ['fotograf','resim','gorsel','foto yukle','kac fotograf','resim ekle'],
-    cevap: 'İlan fotoğrafları hakkında:\n\n• Bir ilana en fazla 8 fotoğraf ekleyebilirsiniz\n• İlk fotoğraf kapak görseli olarak görünür\n• Desteklenen formatlar: JPG, PNG, WEBP\n• Net, iyi aydınlatılmış fotoğraflar daha fazla alıcı çeker' },
-  { keywords: ['nasil calisir','platform nasil','kap beni nedir','ne yapabilirim','satmak icin','almak icin'],
-    cevap: 'Kap Beni Nasıl Çalışır?\n\n1. İlan Ver – Fotoğraf çek, başlık/fiyat gir, yayınla\n2. Mesajlaş – Alıcılarla platform üzerinden güvenle yazış\n3. Anlaş – Anlaşma Notu ile fiyatı belgele\n4. Teslim Et – Kargo veya elden teslim\n5. Değerlendir – İşlem sonrası karşılıklı puan ver' },
-];
-
-router.post('/bot', async (req, res) => {
-  const { soru } = req.body;
-  const norm = normalize(soru || '');
-  let best = null, bestScore = 0;
-  for (const faq of FAQ) {
-    let score = 0;
-    for (const kw of faq.keywords) if (norm.includes(normalize(kw))) score++;
-    if (score > bestScore) { bestScore = score; best = faq; }
-  }
-  if (best && bestScore > 0) return res.json({ cevap: best.cevap, bulundu: true });
-  res.json({ cevap: 'Bu konuda size yardımcı olamadım. Destek ekibimiz size daha detaylı yardımcı olabilir. Aşağıdan destek talebi oluşturabilirsiniz.', bulundu: false });
-});
+// Liste/Detail für die SPA: `aciklama` = erste Nachricht (Spalte mesaj)
+const TICKET_ALANLAR = `id, ticket_no, konu, mesaj AS aciklama, oncelik, durum, created_at, updated_at`;
 
 router.post('/ticket', async (req, res) => {
-  const { isim, email, konu, mesaj, bot_cevap } = req.body;
-  if (!email || !konu || !mesaj) return res.status(400).json({ error: 'Eksik alanlar' });
   try {
-    const auth = req.headers.authorization; let uid = null;
-    if (auth) { try { const jwt = require('jsonwebtoken'); const d = jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET); uid = d.id; } catch {} }
-    const r = await pool.query(`INSERT INTO support_tickets (user_id,isim,email,konu,mesaj,bot_cevap,durum) VALUES ($1,$2,$3,$4,$5,$6,'acik') RETURNING ticket_no`,
-      [uid, isim, email, konu, mesaj, bot_cevap]);
+    const b = req.body || {};
+    const konu = String(b.konu || '').trim().slice(0, 200);
+    // DestekMerkezi schickt `aciklama`, ältere Aufrufer `mesaj`
+    const mesaj = String(b.mesaj || b.aciklama || '').trim().slice(0, 2000);
+    const oncelik = ONCELIK.has(b.oncelik) ? b.oncelik : 'normal';
+    let isim = String(b.isim || '').trim().slice(0, 200) || null;
+    let email = String(b.email || '').trim().slice(0, 200) || null;
+    if (!konu || !mesaj) return res.status(400).json({ hata: 'Konu ve açıklama gerekli.' });
+    const uid = istegeBagliKullaniciId(req);
+    if (uid) {
+      const u = (await pool.query("SELECT ad, soyad, email FROM users WHERE id=$1 AND durum='aktif'", [uid])).rows[0];
+      if (u) { email = u.email || email; isim = isim || [u.ad, u.soyad].filter(Boolean).join(' ') || null; }
+    }
+    if (!email || !EPOSTA_RE.test(email)) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi gir.' });
+    const r = await pool.query(
+      `INSERT INTO support_tickets (user_id,isim,email,konu,mesaj,oncelik,durum) VALUES ($1,$2,$3,$4,$5,$6,'acik') RETURNING id, ticket_no`,
+      [uid, isim, email, konu, mesaj, oncelik]);
     const ticketNo = r.rows[0].ticket_no;
-    await sendMail({ to: email, subject: `Destek Talebiniz Alındı – ${ticketNo}`,
-      html: `<p>Merhaba ${isim || ''},</p><p>Destek talebiniz alındı. Talep numaranız: <strong>${ticketNo}</strong></p><p>En kısa sürede size dönüş yapacağız.</p><p>Kap Beni Destek</p>` });
-    await sendMail({ to: process.env.ADMIN_EMAIL || 'destek@kapbeni.com', subject: `[Yeni Ticket] ${ticketNo}: ${konu}`, html: `<p>${isim} (${email}): ${mesaj}</p>` });
-    await sendWhatsApp(`Yeni destek talebi: ${ticketNo} - ${konu} (${isim})`);
-    res.json({ ok: true, ticket_no: ticketNo });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    // Mails dürfen das Anlegen nicht scheitern lassen
+    sendMail({ to: email, subject: `Destek Talebiniz Alındı – ${ticketNo}`,
+      html: `<p>Merhaba ${esc(isim || '')},</p><p>Destek talebiniz alındı. Talep numaranız: <strong>${esc(ticketNo)}</strong></p><p>En kısa sürede size dönüş yapacağız.</p><p>Kap Beni Destek</p>` }).catch(() => {});
+    sendMail({ to: ADMIN_POSTA(), subject: `[Yeni Ticket] ${ticketNo}: ${konu}`,
+      html: `<p>${esc(isim || '')} (${esc(email)}): ${esc(mesaj)}</p>` }).catch(() => {});
+    Promise.resolve().then(() => sendWhatsApp(`Yeni destek talebi: ${ticketNo} - ${konu} (${isim || email})`)).catch(() => {});
+    res.json({ ok: true, id: r.rows[0].id, ticket_no: ticketNo });
+  } catch (err) { console.error('destek ticket:', err.message); res.status(500).json({ hata: 'Talep oluşturulamadı.' }); }
 });
 
 router.get('/ticket/benim', authenticateToken, async (req, res) => {
-  const r = await pool.query('SELECT * FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC', [req.user.id]);
-  res.json(r.rows);
+  try {
+    const r = await pool.query(`SELECT ${TICKET_ALANLAR} FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC`, [req.user.id]);
+    res.json(r.rows);
+  } catch (e) { res.status(500).json({ hata: 'Talepler yüklenemedi.' }); }
 });
+
+// Verlauf eines eigenen Tickets: Kundennachrichten + Admin-Antworten aus ticket_yanıtlar.
+// Admin-Antworten landen dort per DB-Trigger (Migration 20261207_03), sobald admin_cevap gesetzt wird.
+async function verlauf(ticket) {
+  const { rows } = await pool.query(
+    `SELECT id, CASE WHEN gonderen_tip='admin' THEN 'admin' ELSE 'kullanici' END AS gonderen, metin, created_at
+       FROM "ticket_yanıtlar" WHERE ticket_id=$1 ORDER BY created_at, id`, [ticket.id]);
+  // Altbestand: admin_cevap ohne Verlaufszeile (vor dem Trigger) trotzdem zeigen
+  if (ticket.admin_cevap && !rows.some((m) => m.gonderen === 'admin'))
+    rows.push({ id: `a${ticket.id}`, gonderen: 'admin', metin: ticket.admin_cevap, created_at: ticket.updated_at });
+  return rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+}
+
+async function eigenesTicket(req) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const { rows } = await pool.query(`SELECT ${TICKET_ALANLAR}, admin_cevap FROM support_tickets WHERE id=$1 AND user_id=$2`, [id, req.user.id]);
+  return rows[0] || null;
+}
+
+router.get('/tickets/:id', authenticateToken, async (req, res) => {
+  try {
+    const t = await eigenesTicket(req);
+    if (!t) return res.status(404).json({ hata: 'Talep bulunamadı.' });
+    const mesajlar = await verlauf(t);
+    const { admin_cevap, ...ticket } = t;
+    res.json({ ...ticket, mesajlar });
+  } catch (e) { console.error('destek ticket detay:', e.message); res.status(500).json({ hata: 'Talep yüklenemedi.' }); }
+});
+
+router.post('/tickets/:id/mesaj', authenticateToken, async (req, res) => {
+  try {
+    const metin = String((req.body || {}).metin || '').trim().slice(0, 2000);
+    if (!metin) return res.status(400).json({ hata: 'Mesaj boş olamaz.' });
+    const t = await eigenesTicket(req);
+    if (!t) return res.status(404).json({ hata: 'Talep bulunamadı.' });
+    if (t.durum === 'kapali' || t.durum === 'kapatildi') return res.status(400).json({ hata: 'Bu talep kapatılmıştır.' });
+    const { rows } = await pool.query(
+      `INSERT INTO "ticket_yanıtlar" (ticket_id, gonderen_id, gonderen_tip, metin) VALUES ($1,$2,'kullanici',$3)
+       RETURNING id, 'kullanici' AS gonderen, metin, created_at`, [t.id, req.user.id, metin]);
+    // Neue Kundennachricht → Ticket wieder offen, damit es im Admin als offen zählt
+    await pool.query(`UPDATE support_tickets SET durum='acik', updated_at=NOW() WHERE id=$1`, [t.id]);
+    sendMail({ to: ADMIN_POSTA(), subject: `[Ticket yanıtı] ${t.ticket_no}: ${t.konu}`,
+      html: `<p>Kullanıcı #${req.user.id} talebe yeni mesaj yazdı:</p><p>${esc(metin)}</p>` }).catch(() => {});
+    res.json({ ok: true, mesaj: rows[0] });
+  } catch (e) { console.error('destek mesaj:', e.message); res.status(500).json({ hata: 'Mesaj gönderilemedi.' }); }
+});
+
 router.get('/ticket/admin', requireAdmin, async (req, res) => {
   const r = await pool.query('SELECT * FROM support_tickets ORDER BY created_at DESC');
   res.json(r.rows);

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.86.0 — 2026-12-07
+
+P2: Destek-Verlauf (Ticket ansehen/antworten), FAQ in 7 Sprachen, Güvence-Altinhalte raus, Chatbot entfernt
+
 ## 1.85.0 — 2026-12-07
 
 Süper Sammelkasse, KDV netto+20%, Login-Link, App-Mail

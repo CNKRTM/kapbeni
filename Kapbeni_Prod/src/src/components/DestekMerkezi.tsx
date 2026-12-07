@@ -4,13 +4,15 @@ import { SIRKET } from '../data/sirket'
 // UI A Stufe 4: Optik „Entwurf A Pazar“ (kb-ov, kb-chip, kb-btn, kb-inp, Tokens aus
 // styles/kb.css) statt Inline-Styles in Navy. Logik und API-Aufrufe unverändert.
 // Entfernt: feste Yanıt-Süreleri (2/8/24/72 saat) — nicht belegte Zusagen.
+// P2 (07.12.2026): Ticket-Verlauf (GET /destek/tickets/:id, POST …/mesaj) mit sichtbaren Fehlern,
+// Taleplerim nur mit Login (kein 401 mehr), Ticket ohne Login mit Name/E-Mail, Reiter „Sık sorulan sorular“ (/api/yardim).
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Send, RefreshCw, Plus, ChevronLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import KbSlider from './kb/KbSlider'
 import { ve } from '../api'
-import { t, yerel } from '../lib/dil'
+import { t, yerel, aktifDil } from '../lib/dil'
 
 // ── API-Service (Live: Qs) ─────────────────────────────────────
 const destekApi = {
@@ -19,6 +21,7 @@ const destekApi = {
   getById: (id: any) => ve.get<any>(`/destek/tickets/${id}`),
   sendMessage: (id: any, metin: string) => ve.post<any>(`/destek/tickets/${id}/mesaj`, { metin }),
   sendOneri: (data: any) => ve.post<any>('/destek/oneri', data),
+  sss: () => ve.get<any>(`/yardim?dil=${aktifDil()}`),
 }
 
 // ── Konfigurationen (Live: cr, hl) ─────────────────────────────
@@ -29,12 +32,13 @@ const ONCELIKLER: Record<string, { label: string; color: string; bg: string; ico
   yuksek: { label: 'Yüksek', color: 'var(--red2)', bg: 'var(--redsoft)', icon: 'ti-arrow-up' },
   acil: { label: 'Acil', color: '#fff', bg: 'var(--red)', icon: 'ti-alert-triangle' },
 }
+// Werte wie in support_tickets.durum (API und Admin: acik → cevaplandi → kapali)
 const DURUMLAR: Record<string, { label: string; color: string; bg: string }> = {
-  beklemede: { label: 'Beklemede', color: 'var(--ink)', bg: 'var(--bg)' },
-  inceleniyor: { label: 'İnceleniyor', color: 'var(--red2)', bg: 'var(--redsoft)' },
+  acik: { label: 'Yanıt bekliyor', color: 'var(--ink)', bg: 'var(--bg)' },
   cevaplandi: { label: 'Cevaplandı', color: '#fff', bg: 'var(--green)' },
-  kapatildi: { label: 'Kapatıldı', color: 'var(--mute)', bg: 'var(--bg)' },
+  kapali: { label: 'Kapatıldı', color: 'var(--mute)', bg: 'var(--bg)' },
 }
+const kapaliMi = (d: string) => d === 'kapali' || d === 'kapatildi'
 
 const ROZET = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap'
 
@@ -49,7 +53,7 @@ function OncelikBadge({ p }: { p: string }) {
 }
 
 function DurumBadge({ s }: { s: string }) {
-  const c = DURUMLAR[s] || DURUMLAR.beklemede
+  const c = DURUMLAR[s] || (kapaliMi(s) ? DURUMLAR.kapali : DURUMLAR.acik)
   return (
     <span className={ROZET} style={{ color: c.color, background: c.bg }}>
       {t(c.label)}
@@ -90,6 +94,9 @@ function Erledigt({ titel, text, children }: { titel: string; text: string; chil
 
 // ── Yeni Talep Formular (Live: Fw) ─────────────────────────────
 function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
+  const { isLoggedIn } = useAuth()
+  const [isim, setIsim] = useState('')
+  const [email, setEmail] = useState('')
   const [konu, setKonu] = useState('')
   const [aciklama, setAciklama] = useState('')
   const [oncelik, setOncelik] = useState('normal')
@@ -98,9 +105,13 @@ function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
 
   const submit = async () => {
     if (!konu.trim() || !aciklama.trim()) return
+    if (!isLoggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErr(t('Geçerli bir e-posta adresi gir.')); return }
     setSending(true); setErr('')
     try {
-      await destekApi.create({ konu: konu.trim(), aciklama: aciklama.trim(), oncelik })
+      await destekApi.create({
+        konu: konu.trim(), aciklama: aciklama.trim(), oncelik,
+        ...(isLoggedIn ? {} : { isim: isim.trim() || undefined, email: email.trim() }),
+      })
       onCreated()
     } catch (e: any) { setErr(e.message || t('Gönderilemedi, lütfen tekrar deneyin.')) }
     finally { setSending(false) }
@@ -108,7 +119,20 @@ function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="kb-f" style={{ marginTop: 0 }}>
+      {!isLoggedIn && (
+        <>
+          <Hinweis icon="ti-info-circle">{t('Giriş yapmadan da talep oluşturabilirsiniz; yanıtımız e-posta adresinize gelir.')}</Hinweis>
+          <div className="kb-f">
+            <label htmlFor="dm-isim">{t('Adınız')}</label>
+            <input id="dm-isim" className="kb-inp" value={isim} onChange={(e) => setIsim(e.target.value)} maxLength={200} autoComplete="name" />
+          </div>
+          <div className="kb-f">
+            <label htmlFor="dm-email">{t('E-posta')}<span className="req">*</span></label>
+            <input id="dm-email" type="email" className="kb-inp" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" />
+          </div>
+        </>
+      )}
+      <div className="kb-f" style={isLoggedIn ? { marginTop: 0 } : undefined}>
         <label htmlFor="dm-konu">{t('Konu')}<span className="req">*</span></label>
         <input
           id="dm-konu" className="kb-inp"
@@ -155,7 +179,7 @@ function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
       {err && <Fehler text={err} />}
       <button
         type="button"
-        onClick={submit} disabled={!konu.trim() || !aciklama.trim() || sending}
+        onClick={submit} disabled={!konu.trim() || !aciklama.trim() || (!isLoggedIn && !email.trim()) || sending}
         className="kb-btn kb-btn-red w-full mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <Send size={16} />
@@ -168,17 +192,22 @@ function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
 // ── Ticket-Detail mit Chat (Live: Iw) ──────────────────────────
 function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
   const [mesajlar, setMesajlar] = useState<any[]>(ticket.mesajlar || [])
+  const [durum, setDurum] = useState<string>(ticket.durum)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [ladeFehler, setLadeFehler] = useState('')
+  const [sendeFehler, setSendeFehler] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const refresh = async () => {
     setRefreshing(true)
     try {
       const td = await destekApi.getById(ticket.id)
-      setMesajlar(td.mesajlar || [])
-    } catch { /* silent */ }
+      setMesajlar(Array.isArray(td?.mesajlar) ? td.mesajlar : [])
+      if (td?.durum) setDurum(td.durum)
+      setLadeFehler('')
+    } catch (e: any) { setLadeFehler(e?.message && e.message !== 'Unauthorized' ? e.message : t('Talep yüklenemedi.')) }
     finally { setRefreshing(false) }
   }
 
@@ -188,16 +217,16 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
   const send = async () => {
     if (!text.trim() || sending) return
     const metin = text.trim()
-    setSending(true)
+    setSending(true); setSendeFehler('')
     try {
       await destekApi.sendMessage(ticket.id, metin)
       setText('')
       await refresh()
-    } catch { /* silent */ }
+    } catch (e: any) { setSendeFehler(e?.message && e.message !== 'Unauthorized' ? e.message : t('Mesaj gönderilemedi.')) }
     finally { setSending(false) }
   }
 
-  const closed = ticket.durum === 'kapatildi'
+  const closed = kapaliMi(durum)
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -208,10 +237,10 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
         <div className="flex-1 min-w-0">
           <p className="font-extrabold text-sm m-0 break-words">{ticket.konu}</p>
           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-            <DurumBadge s={ticket.durum} />
+            <DurumBadge s={durum} />
             <OncelikBadge p={ticket.oncelik} />
             <span className="text-[11px] text-[var(--mute)]">
-              #{ticket.id} · {new Date(ticket.created_at).toLocaleDateString(yerel())}
+              {ticket.ticket_no || `#${ticket.id}`} · {new Date(ticket.created_at).toLocaleDateString(yerel())}
             </span>
           </div>
         </div>
@@ -225,8 +254,9 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
         <p className="text-[13px] text-[var(--ink2)] m-0 leading-relaxed break-words whitespace-pre-line">{ticket.aciklama}</p>
       </div>
 
+      {ladeFehler && <div className="mb-3"><Fehler text={ladeFehler} /></div>}
       <div className="flex-1 overflow-y-auto flex flex-col gap-2.5 mb-3 min-h-[120px]">
-        {mesajlar.length === 0 && (
+        {mesajlar.length === 0 && !ladeFehler && (
           <div className="text-center text-[13px] text-[var(--mute)] py-6">
             <i className="ti ti-message-off block mb-2" style={{ fontSize: 32 }} />
             {t('Henüz mesaj yok. Destek ekibimiz yanıt verdiğinde burada görünür.')}
@@ -264,6 +294,8 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
           {t('Bu talep kapatılmıştır.')}
         </div>
       ) : (
+        <>
+        {sendeFehler && <div className="mb-2"><Fehler text={sendeFehler} /></div>}
         <div className="flex gap-2 items-end">
           <textarea
             value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Mesajınızı yazın...')} rows={2}
@@ -281,38 +313,63 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
             <Send size={18} />
           </button>
         </div>
+        </>
       )}
     </div>
   )
 }
 
 // ── Taleplerim-Liste (Live: Vw) ────────────────────────────────
-function TaleplerimList({ onNew }: { onNew: () => void }) {
+function TaleplerimList({ onNew, onSss }: { onNew: () => void; onSss: () => void }) {
+  const { isLoggedIn, oturumYukleniyor } = useAuth() as any
   const [tickets, setTickets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [fehler, setFehler] = useState('')
   const [selected, setSelected] = useState<any>(null)
   const [filter, setFilter] = useState('hepsi')
 
   const load = async () => {
-    setLoading(true)
+    // Ohne Login nicht abfragen (vorher 401 auf /destek/ticket/benim)
+    if (!isLoggedIn) { setTickets([]); setLoading(false); return }
+    setLoading(true); setFehler('')
     try {
       const liste = await destekApi.getMine()
       setTickets(Array.isArray(liste) ? liste : [])
-    } catch { setTickets([]) }
+    } catch (e: any) { setTickets([]); setFehler(e?.message && e.message !== 'Unauthorized' ? e.message : t('Talepleriniz yüklenemedi.')) }
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [isLoggedIn])
+
+  if (!isLoggedIn) {
+    if (oturumYukleniyor) return null
+    return (
+      <div className="kb-bos" style={{ boxShadow: 'none', background: 'var(--bg)', padding: '28px 16px' }}>
+        <span className="kb-bos-ic"><i className="ti ti-lock" /></span>
+        <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">{t('Taleplerinizi görmek ve yanıt yazmak için giriş yapın.')}</p>
+        <p className="text-xs m-0">{t('Giriş yapmadan da talep oluşturabilirsiniz; yanıtımız e-posta adresinize gelir.')}</p>
+        <div className="flex gap-2 justify-center flex-wrap mt-4">
+          <button type="button" onClick={onNew} className="kb-btn kb-btn-red kb-btn-sm" style={{ minHeight: 40 }}>
+            <Plus size={14} /> {t('Yeni talep')}
+          </button>
+          <button type="button" onClick={onSss} className="kb-btn kb-btn-ghost kb-btn-sm" style={{ minHeight: 40 }}>
+            <i className="ti ti-help-circle" /> {t('Sık sorulan sorular')}
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (selected) return <TicketDetail ticket={selected} onBack={() => { setSelected(null); load() }} />
 
-  const filtered = filter === 'hepsi' ? tickets : tickets.filter((x) => x.durum === filter)
+  const filtered = filter === 'hepsi' ? tickets
+    : tickets.filter((x) => (filter === 'kapali' ? kapaliMi(x.durum) : x.durum === filter))
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <KbSlider chips gap={6} className="flex-1 min-w-0">
-          {['hepsi', 'beklemede', 'inceleniyor', 'cevaplandi', 'kapatildi'].map((f) => (
+          {['hepsi', 'acik', 'cevaplandi', 'kapali'].map((f) => (
             <button
               key={f} type="button" onClick={() => setFilter(f)}
               aria-pressed={filter === f}
@@ -335,7 +392,9 @@ function TaleplerimList({ onNew }: { onNew: () => void }) {
         </div>
       )}
 
-      {!loading && filtered.length === 0 && (
+      {!loading && fehler && <Fehler text={fehler} />}
+
+      {!loading && !fehler && filtered.length === 0 && (
         <div className="kb-bos" style={{ boxShadow: 'none', background: 'var(--bg)', padding: '28px 16px' }}>
           <span className="kb-bos-ic"><i className="ti ti-ticket-off" /></span>
           <p className="font-extrabold text-[var(--ink)] mt-3 mb-1">
@@ -358,7 +417,7 @@ function TaleplerimList({ onNew }: { onNew: () => void }) {
           <span className="flex-1 min-w-0">
             <span className="flex items-start justify-between gap-2 mb-1">
               <span className="font-extrabold text-[13.5px] text-[var(--ink)] truncate flex-1">{tk.konu}</span>
-              <span className="text-[11px] text-[var(--mute)] flex-none">#{tk.id}</span>
+              <span className="text-[11px] text-[var(--mute)] flex-none">{tk.ticket_no || `#${tk.id}`}</span>
             </span>
             <span className="block text-xs text-[var(--ink2)] truncate mb-2">{tk.aciklama}</span>
             <span className="flex items-center gap-1.5 flex-wrap">
@@ -370,6 +429,84 @@ function TaleplerimList({ onNew }: { onNew: () => void }) {
           <i className="ti ti-chevron-right text-lg text-[var(--mute)] flex-none mt-0.5" />
         </button>
       ))}
+    </div>
+  )
+}
+
+// ── Sık sorulan sorular (P2): Inhalte aus /api/yardim in der aktiven Sprache ──
+function SssListe({ onNew }: { onNew: () => void }) {
+  const [liste, setListe] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [fehler, setFehler] = useState('')
+  const [offen, setOffen] = useState<string | null>(null)
+
+  const load = async () => {
+    setLoading(true); setFehler('')
+    try {
+      const r = await destekApi.sss()
+      setListe(Array.isArray(r) ? r : [])
+    } catch (e: any) { setFehler(e?.message || t('Sorular yüklenemedi.')) }
+    finally { setLoading(false) }
+  }
+  useEffect(() => { load() }, [])
+
+  if (loading) {
+    return (
+      <div className="text-center py-8 text-[var(--mute)] text-sm">
+        <span className="block w-8 h-8 mx-auto mb-3 rounded-full border-[3px] border-[var(--line)] border-t-[var(--red)] animate-spin" />
+        {t('Sorular yükleniyor...')}
+      </div>
+    )
+  }
+  // Gruppiert nach Kategorie in der Reihenfolge der API (sira)
+  const gruppen: { kategori: string; sorular: any[] }[] = []
+  for (const s of liste) {
+    const g = gruppen.find((x) => x.kategori === s.kategori)
+    if (g) g.sorular.push(s); else gruppen.push({ kategori: s.kategori, sorular: [s] })
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {fehler && (
+        <>
+          <Fehler text={fehler} />
+          <button type="button" onClick={load} className="kb-btn kb-btn-ghost kb-btn-sm self-start" style={{ minHeight: 40 }}>
+            <RefreshCw size={14} /> {t('Yenile')}
+          </button>
+        </>
+      )}
+      {!fehler && liste.length === 0 && <p className="text-sm text-[var(--mute)] text-center py-6 m-0">{t('Henüz soru eklenmedi.')}</p>}
+      {gruppen.map((g) => (
+        <div key={g.kategori || '-'}>
+          {g.kategori && <p className="text-[11px] font-extrabold text-[var(--mute)] uppercase tracking-wide mt-1 mb-2">{g.kategori}</p>}
+          <div className="flex flex-col gap-2">
+            {g.sorular.map((s) => {
+              const acik = offen === s.slug
+              return (
+                <div key={s.slug} className="bg-white rounded-[var(--r)]" style={{ boxShadow: 'inset 0 0 0 1.5px var(--line)' }}>
+                  <button
+                    type="button" onClick={() => setOffen(acik ? null : s.slug)} aria-expanded={acik}
+                    className="w-full text-start px-4 py-3 flex items-center gap-3 min-h-[48px]"
+                  >
+                    <span className="flex-1 font-bold text-[13.5px] text-[var(--ink)]">{s.baslik}</span>
+                    <i className={`ti ${acik ? 'ti-chevron-up' : 'ti-chevron-down'} text-lg text-[var(--mute)] flex-none`} />
+                  </button>
+                  {acik && (
+                    <p className="px-4 pb-4 m-0 text-[13px] text-[var(--ink2)] leading-relaxed whitespace-pre-line break-words">{s.icerik}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      {!loading && (
+        <div className="kb-bos" style={{ boxShadow: 'none', background: 'var(--bg)', padding: '20px 16px' }}>
+          <p className="font-extrabold text-[var(--ink)] mt-0 mb-1">{t('Sorunuzun cevabını bulamadınız mı?')}</p>
+          <button type="button" onClick={onNew} className="kb-btn kb-btn-red kb-btn-sm mt-2" style={{ minHeight: 40 }}>
+            <Plus size={14} /> {t('Yeni talep')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -454,12 +591,13 @@ function OnerilerForm({ musteriNo }: { musteriNo?: string }) {
 interface Props {
   onClose: () => void
   musteriNo?: string
-  initialTab?: 'taleplerim' | 'yeni' | 'oneriler'
+  initialTab?: 'taleplerim' | 'yeni' | 'oneriler' | 'sss'
 }
 
 const REITER = [
   { id: 'taleplerim', label: 'Taleplerim', icon: 'ti-list' },
   { id: 'yeni', label: 'Yeni talep', icon: 'ti-plus' },
+  { id: 'sss', label: 'Sık sorulan sorular', icon: 'ti-help-circle' },
   { id: 'oneriler', label: 'Önerileriniz', icon: 'ti-bulb' },
 ]
 
@@ -551,7 +689,8 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
             {tab === 'yeni' && created && (
               <Erledigt titel={t('Talebiniz oluşturuldu')} text={t('Destek ekibimiz yanıt verdiğinde Taleplerim bölümünde görünür.')} />
             )}
-            {tab === 'taleplerim' && <TaleplerimList onNew={() => setTab('yeni')} />}
+            {tab === 'taleplerim' && <TaleplerimList onNew={() => setTab('yeni')} onSss={() => setTab('sss')} />}
+            {tab === 'sss' && <SssListe onNew={() => setTab('yeni')} />}
             {tab === 'oneriler' && <OnerilerForm musteriNo={musteriNo} />}
           </div>
 
