@@ -15,6 +15,7 @@ const als = new AsyncLocalStorage();
 
 const MODULLER = [
   ['dashboard', 'Dashboard'], ['raporlar', 'Raporlar'], ['ilanlar', 'İlanlar'], ['musteriler', 'Müşteriler'],
+  ['musteri_detay', 'Müşteri dosyası: zaman, IP & cihaz, belgeler, notlar, dışa aktar'],   // P5: Muhasebe sieht das nicht
   ['kimlik', 'Kimlik (T.C.)'], ['sikayetler', 'Şikayetler'], ['degerlendirmeler', 'Değerlendirmeler'], ['mesajlar', 'Riskli mesajlar'],
   ['destek', 'Destek'], ['kategoriler', 'Kategoriler'], ['vitrin', 'Vitrin / Slider'], ['paketler', 'Muhasebe'], ['finans', 'Finans (Sipariş, Ödeme, Fatura, İade)'],
   ['icerik', 'İçerik'], ['uygulama', 'Uygulama (sürüm, hatalar, istatistik, push)'], ['ayarlar', 'Sistem ayarları'], ['yedekleme', 'Yedekleme'], ['personel', 'Personel & Roller'], ['log', 'İşlem günlüğü'],
@@ -36,7 +37,9 @@ const ROUTEN = [
   [/^\/raporlar(\/|$)/, 'raporlar'],
   [/^\/ilanlar\/[^/]+\/(gizle|goster|sorun-yok)$/, 'ilanlar', 'duzenle'],
   [/^\/(ilanlar|ilanlar-yayin|arsiv|riskli-ilanlar)(\/|$)/, 'ilanlar'],
-  [/^\/musteriler\/[^/]+\/disa-aktar$/, 'musteriler', 'oku'],
+  // P5: sensible Teile der Kundenakte eigenes Modul (Muhasebe hat nur Kopf, Özet, İlanlar, Teklifler)
+  [/^\/musteriler\/[^/]+\/disa-aktar$/, 'musteri_detay', 'oku'],
+  [/^\/musteriler\/[^/]+\/(zaman|ip|belgeler|notlar|uyarilar|favoriler|engeller|sikayetler)(\/|$)/, 'musteri_detay'],
   // E2E2: Chat-Inhalte und Betrugssignale nur mit „mesajlar“, Bewertungen mit „degerlendirmeler“
   [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
   [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],

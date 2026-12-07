@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.90.0 — 2026-12-07
+
+P5 Admin-Schnellfixes
+
+- docs: Chronik Süper-Sammelkasse v1.85.0 und Nacharbeit (v1.88.1, v1.89.1)
+- docs: Chronik P1 Hero-Slider eine Quelle (v1.88.0)
+
 ## 1.89.1 — 2026-12-07
 
 Sammelkasse: paket_siparisleri.kaynak varchar(20) + web_baglanti (Kasse über Login-Link scheiterte mit 500)

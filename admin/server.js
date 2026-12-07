@@ -605,14 +605,34 @@ app.patch('/admin/api/ilanlar-yayin/:uuid/durum', adminAuth, async (req, res) =>
   try {
     if (!['canli', 'askida', 'kaldirildi', 'sona_erdi'].includes(req.body?.durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
     if (!/^[0-9a-f-]{36}$/i.test(req.params.uuid)) return res.status(404).json({ hata: 'İlan bulunamadı' });
-    const once = (await db.query('SELECT baslik, yayin_durum FROM ilanlar WHERE uuid=$1', [req.params.uuid])).rows[0];
+    const sebep = String(req.body?.sebep || '').trim().slice(0, 500);
+    const once = (await db.query('SELECT id, user_id, baslik, yayin_durum FROM ilanlar WHERE uuid=$1', [req.params.uuid])).rows[0];
     if (!once) return res.status(404).json({ hata: 'İlan bulunamadı' });
-    await db.query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
+    const onceki = once.yayin_durum || 'canli', yeni = req.body.durum;
+    await db.query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [yeni, req.params.uuid]);
     await require('../api/src/lib/meiliSync').syncListing(String(req.params.uuid));   // Stufe B: Ausblenden → Suche
     // E2E2: in admin_log mit vorher/nachher (vorher nur Auffang-Eintrag „http“)
     await Y.adminLog(req, { olay: 'ilan.yayin_durum', hedefTip: 'ilan', hedefId: req.params.uuid, hedefOzet: once.baslik,
-      onceki: { yayin_durum: once.yayin_durum || 'canli' }, sonraki: { yayin_durum: req.body.durum } });
-    res.json({ ok: true });
+      onceki: { yayin_durum: onceki }, sonraki: { yayin_durum: yeni }, sebep: sebep || null });
+    // P5: Verkäufer erfährt jede echte Statusänderung (Bildirim im Konto + Info-Mail in seiner Sprache, mit Gerekçe)
+    let bildirildi = false;
+    if (onceki !== yeni && once.user_id) {
+      try {
+        const BM = require('../api/src/lib/bilgiMail');
+        const u = await BM.alici(once.user_id);
+        if (u) {
+          const m = BM.metinler('ilan_durum', u.dil);
+          const p = { baslik: String(once.baslik || '').slice(0, 140), durumBaslik: m[yeni] };
+          const mail = BM.olustur('ilan_durum', u.dil, { ad: u.ad, p, baslik: m[yeni], metin: require('../api/src/lib/mailMetin').doldur(m[yeni + '_metin'], p),
+            alinti: sebep || null, link: '/#/panel/ilanlarim' });
+          await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'ilan_yayin', baslik: m[yeni],
+            icerik: mail.satir + (sebep ? ` ${m.alintiEtiket}: ${sebep}` : ''), link: '/#/panel/ilanlarim', kaynakTip: 'ilan', kaynakId: once.id, push: { tur: 'hesap' } });
+          BM.gonder({ to: u.email, test: u.test_verisi, ...mail }).catch(() => {});
+          bildirildi = true;
+        }
+      } catch (e) { console.error('[yayin_durum] bildirim:', e.message); }   // Benachrichtigung darf die Statusänderung nie verhindern
+    }
+    res.json({ ok: true, bildirildi });
   } catch (e) { hataYanit(res, e); }
 });
 
@@ -639,27 +659,52 @@ app.get('/admin/api/ilan-sikayet', adminAuth, async (req, res) => {
 // ── DEĞERLENDİRMELER → admin/guven.js (Stufe G1) ──────────────────────
 
 // ── SUPPORT TICKETS (admin_cevap → e-posta tetikleyici) ────────────────
+// P5: Liste mit Verlauf aus "ticket_yanıtlar" (Kundennachrichten + Admin-Antworten, P2) und
+// Ungelesen-Markierung: Kundennachrichten nach admin_okundu_at gelten als neu.
 app.get('/admin/api/support-tickets', adminAuth, async (req, res) => {
   try {
-    const { rows } = await db.query('SELECT * FROM support_tickets ORDER BY created_at DESC');
+    const { rows } = await db.query(`SELECT t.*,
+        COALESCE((SELECT json_agg(json_build_object('id', y.id, 'gonderen', CASE WHEN y.gonderen_tip='admin' THEN 'admin' ELSE 'kullanici' END,
+                   'metin', y.metin, 'created_at', y.created_at) ORDER BY y.created_at, y.id)
+                  FROM "ticket_yanıtlar" y WHERE y.ticket_id=t.id), '[]'::json) AS yanitlar,
+        ((CASE WHEN t.admin_okundu_at IS NULL THEN 1 ELSE 0 END)
+          + (SELECT count(*) FROM "ticket_yanıtlar" y WHERE y.ticket_id=t.id AND y.gonderen_tip<>'admin'
+               AND (t.admin_okundu_at IS NULL OR y.created_at > t.admin_okundu_at)))::int AS okunmamis,
+        GREATEST(t.created_at, (SELECT max(created_at) FROM "ticket_yanıtlar" y WHERE y.ticket_id=t.id)) AS son_hareket
+      FROM support_tickets t ORDER BY (t.durum='acik') DESC, son_hareket DESC NULLS LAST LIMIT 300`);
     res.json(rows);
   } catch (e) { hataYanit(res, e); }
 });
-app.patch('/admin/api/support-tickets/:id', adminAuth, async (req, res) => {
+app.post('/admin/api/support-tickets/:id(\\d+)/okundu', adminAuth, async (req, res) => {
   try {
-    const { admin_cevap, durum } = req.body;
-    await db.query('UPDATE support_tickets SET admin_cevap=COALESCE($1,admin_cevap), durum=COALESCE($2,durum), updated_at=NOW() WHERE id=$3',
-      [admin_cevap ?? null, durum ?? null, req.params.id]);
+    const r = await db.query('UPDATE support_tickets SET admin_okundu_at=NOW() WHERE id=$1 RETURNING id', [req.params.id]);
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Talep bulunamadı' });
+    res.json({ ok: true });
+  } catch (e) { hataYanit(res, e); }
+});
+app.patch('/admin/api/support-tickets/:id(\\d+)', adminAuth, async (req, res) => {
+  try {
+    const admin_cevap = typeof req.body?.admin_cevap === 'string' && req.body.admin_cevap.trim() ? req.body.admin_cevap.trim().slice(0, 4000) : null;
+    const durum = req.body?.durum ?? null;
+    if (durum != null && !['acik', 'cevaplandi', 'kapali'].includes(durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
+    // Antwort = gelesen; atanan_admin landet über den Trigger als Absender im Verlauf
+    const r = await db.query(`UPDATE support_tickets SET admin_cevap=COALESCE($1,admin_cevap), durum=COALESCE($2,durum), updated_at=NOW(),
+        atanan_admin=CASE WHEN $1::text IS NOT NULL THEN $4::int ELSE atanan_admin END,
+        admin_okundu_at=CASE WHEN $1::text IS NOT NULL THEN NOW() ELSE admin_okundu_at END
+      WHERE id=$3 RETURNING *`, [admin_cevap, durum, req.params.id, req.admin.id]);
+    const t = r.rows[0];
+    if (!t) return res.status(404).json({ hata: 'Talep bulunamadı' });
     if (admin_cevap) {
       try {
-        // mailer liegt im Nachbarpaket api/ (Versand über Resend, sonst nur Protokoll).
-        const { sendMail } = require('../api/src/utils/mailer');
-        const t = await db.query('SELECT * FROM support_tickets WHERE id=$1', [req.params.id]);
-        if (t.rows[0]?.email) await sendMail({
-          to: t.rows[0].email,
-          subject: `Destek Talebiniz Yanıtlandı – ${t.rows[0].ticket_no}`,
-          html: `<p>Merhaba,</p><p>Talebiniz (${t.rows[0].ticket_no}) yanıtlandı:</p><p><em>${admin_cevap}</em></p><p>Kap Beni Destek</p>`
-        });
+        // P5: Mail escaped (vorher roh, HTML-Injection) und in der Sprache des Kunden; nie an Testkonten/-adressen
+        const BM = require('../api/src/lib/bilgiMail');
+        const u = t.user_id ? await BM.alici(t.user_id) : null;
+        const dil = u?.dil || 'tr';
+        const mail = BM.olustur('destek_yanit', dil, { ad: u?.ad || (t.isim ? String(t.isim).trim().split(/\s+/)[0] : null),
+          p: { no: t.ticket_no }, alinti: admin_cevap, link: '/#/destek' });
+        BM.gonder({ to: t.email || u?.email, test: !!u?.test_verisi, ...mail }).catch(() => {});
+        if (u) await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'destek', baslik: BM.metinler('destek_yanit', dil).baslik,
+          icerik: admin_cevap, link: '/#/destek', kaynakTip: 'ticket', kaynakId: t.id, push: { tur: 'hesap' } });
       } catch (mailErr) { console.error('ticket mail hatası:', mailErr.message); }
     }
     await auditAdmin('ticket.yanit', req.admin.id, { hedefTip:'ticket', hedefId:+req.params.id });

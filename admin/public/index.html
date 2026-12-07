@@ -1441,13 +1441,14 @@ function mSayfa(n){ mFiltre(n); window.scrollTo(0,0); }
 // ── AKTE ───────────────────────────────────────────
 const AKTE_REITER=[['ozet','Özet'],['zaman','Zaman çizelgesi'],['ilanlar','İlanlar'],['mesajlar','Mesajlar'],['teklifler','Teklifler'],['favoriler','Favoriler'],['degerlendirmeler','Değerlendirmeler'],['sikayetler','Şikayetler'],['engeller','Engeller'],['ip','IP & Cihaz'],['belgeler','Belgeler'],['izinler','İzinler'],['notlar','Notlar']];
 // E2E2: Reiter mit eigenem Modulrecht (Server prüft zusätzlich; Muhasebe sieht keine Chats)
-const AKTE_REITER_MODUL={mesajlar:'mesajlar',degerlendirmeler:'degerlendirmeler'};
+// P5: sensible Reiter nur mit „musteri_detay“ (Muhasebe sieht nur Özet, İlanlar, Teklifler)
+const AKTE_REITER_MODUL={mesajlar:'mesajlar',degerlendirmeler:'degerlendirmeler',zaman:'musteri_detay',favoriler:'musteri_detay',sikayetler:'musteri_detay',engeller:'musteri_detay',ip:'musteri_detay',belgeler:'musteri_detay',izinler:'musteri_detay',notlar:'musteri_detay'};
 const akteReiterSichtbar=r=>!AKTE_REITER_MODUL[r]||darf(AKTE_REITER_MODUL[r],'oku');
 let AKTE=null;
 let SON_LISTE='#/musteriler';   // letzte Listenadresse samt Filtern (Link „← Müşteri listesi“)   // {no, d} — Kopfdaten zwischengespeichert, damit Reiterwechsel nicht alles neu laedt
 const akteNeu=()=>{ AKTE=null; };
 async function vMusteri(no,reiter){
-  if(!AKTE_REITER.some(x=>x[0]===reiter)||!akteReiterSichtbar(reiter)){ history.replaceState(null,'','#/musteri/'+encodeURIComponent(no)+'/zaman'); reiter='zaman'; }
+  if(!AKTE_REITER.some(x=>x[0]===reiter)||!akteReiterSichtbar(reiter)){ const ilk=akteReiterSichtbar('zaman')?'zaman':'ozet'; history.replaceState(null,'','#/musteri/'+encodeURIComponent(no)+'/'+ilk); reiter=ilk; }
   if(!AKTE||AKTE.no!==no){
     Vloading();
     try{ const r=await fetch(API+'/musteriler/'+encodeURIComponent(no),{headers:H()});
@@ -1498,11 +1499,14 @@ function akteRahmen(d){
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${darf('musteriler','duzenle')?`<button type="button" class="akte-kbtn" onclick="location.hash='#/musteri/'+encodeURIComponent('${escH(u.musteri_no)}')+'/notlar'">Not ekle</button>`:''}
+        ${darf('musteri_detay','duzenle')?`<button type="button" class="akte-kbtn" onclick="location.hash='#/musteri/'+encodeURIComponent('${escH(u.musteri_no)}')+'/notlar'">Not ekle</button>`:''}
         ${u.durum==='silindi'||u.durum==='silme_bekliyor'||!darf('musteriler','duzenle')?'':askida?`<button type="button" class="akte-kbtn" id="akte-aktifle" onclick="akteAktifle()">Askıyı kaldır</button>`:`<button type="button" class="akte-kbtn rot" id="akte-askiya" onclick="akteAskiya()">Askıya al</button>`}
+        ${u.durum==='silindi'||!darf('musteriler','duzenle')?'':'<button type="button" class="akte-kbtn" id="akte-mesaj" onclick="akteMesaj()">Mesaj gönder</button>'}
         ${u.durum==='silindi'||!darf('musteriler','duzenle')?'':'<button type="button" class="akte-kbtn" id="akte-uyari" onclick="akteUyari()">Bildirim gönder</button>'}
-        <button type="button" class="akte-kbtn" onclick="akteDisaAktar('json')">Dışa aktar (JSON)</button>
-        <button type="button" class="akte-kbtn" onclick="akteDisaAktar('csv')">CSV</button>
+        ${darf('musteri_detay','oku')?`<button type="button" class="akte-kbtn" onclick="akteDisaAktar('json')">Dışa aktar (JSON)</button>
+        <button type="button" class="akte-kbtn" onclick="akteDisaAktar('csv')">CSV</button>`:''}
+        ${u.durum==='silme_bekliyor'&&darf('musteriler','duzenle')?'<button type="button" class="akte-kbtn" id="akte-silme-iptal" onclick="akteSilmeIptal()">Silme talebini geri al</button>':''}
+        ${u.durum==='silindi'||u.durum==='silme_bekliyor'||!darf('musteriler','sil')?'':'<button type="button" class="akte-kbtn rot" id="akte-sil" onclick="akteSil()">Hesabı sil</button>'}
       </div>
     </section>
     <div class="akte-kpi">${kpis.map(([l,w,s])=>`<div><div class="l">${l}</div><div class="w">${w}</div><div class="s">${s}</div></div>`).join('')}</div>
@@ -1516,6 +1520,48 @@ async function akteUyari(){
   await apiOk('/musteriler/'+encodeURIComponent(AKTE.no)+'/uyari',{method:'POST',body:JSON.stringify({neden:s})});
   showToast('Bildirim gönderildi ✓');
   if(el('akte-inhalt')?.dataset.reiter==='notlar') aNotlar(AKTE.no,el('akte-inhalt'));
+}
+// P5: „Mesaj gönder“ – Konu + Metin; landet als Bildirim im Konto und als E-Mail (Sprache des Kunden, Testkonten ohne Mail)
+function akteMesaj(){
+  const d=document.createElement('div'); d.className='modal-backdrop'; d.id='mesaj-modal';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mesaj-baslik" style="max-width:560px"><p class="section-title" id="mesaj-baslik" style="margin-bottom:6px">Müşteriye mesaj gönder</p>
+    <p style="font-size:13px;color:#64748b;margin-bottom:12px;line-height:1.6">Mesaj müşterinin hesabındaki bildirimlere düşer ve e-posta ile gönderilir (müşterinin dilinde çerçeve metni; yazdığınız metin çevrilmez). Test hesaplarına e-posta gitmez. Kayıt altına alınır.</p>
+    <label for="mesaj-konu" style="font-size:12.5px;font-weight:700;color:#334155">Konu</label><input id="mesaj-konu" maxlength="120" style="margin:4px 0 10px">
+    <label for="mesaj-metin" style="font-size:12.5px;font-weight:700;color:#334155">Mesaj</label><textarea id="mesaj-metin" rows="6" maxlength="2000" style="margin-top:4px"></textarea>
+    <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#94a3b8;margin-top:4px"><span id="mesaj-hata" style="color:#b91c1c" role="alert"></span><span id="mesaj-sayac">0 / 2000</span></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-secondary" id="mesaj-iptal">Vazgeç</button><button class="btn btn-primary" id="mesaj-gonder">Gönder</button></div></div>`;
+  const kapat=()=>{ d.remove(); document.removeEventListener('keydown',escK); };
+  const escK=e=>{ if(e.key==='Escape') kapat(); };
+  document.addEventListener('keydown',escK); d.addEventListener('click',e=>{ if(e.target===d) kapat(); });
+  document.body.appendChild(d);
+  el('mesaj-metin').oninput=()=>{ el('mesaj-sayac').textContent=el('mesaj-metin').value.length+' / 2000'; };
+  el('mesaj-iptal').onclick=kapat;
+  el('mesaj-gonder').onclick=async()=>{
+    const konu=el('mesaj-konu').value.trim(), metin=el('mesaj-metin').value.trim();
+    if(!konu||!metin){ el('mesaj-hata').textContent='Konu ve mesaj zorunludur.'; return; }
+    el('mesaj-gonder').disabled=true;
+    try{ const r=await apiOk('/musteriler/'+encodeURIComponent(AKTE.no)+'/mesaj',{method:'POST',body:JSON.stringify({konu,metin})});
+      kapat(); showToast(r.eposta?'Mesaj gönderildi ✓ (bildirim + e-posta)':`Mesaj gönderildi ✓ (bildirim; e-posta: ${r.eposta_durum==='test_veya_adres_yok'?'test hesabı / adres yok':r.eposta_durum})`);
+      if(el('akte-inhalt')?.dataset.reiter==='notlar') aNotlar(AKTE.no,el('akte-inhalt'));
+    }catch{ el('mesaj-gonder').disabled=false; }
+  };
+  setTimeout(()=>el('mesaj-konu')?.focus(),30);
+}
+// P5: Hesabı sil – Stufe 1 Sebep, Stufe 2 Bestätigung mit Müşteri No (Server prüft beides). Kein sofortiges Löschen:
+// 30 Tage silme_bekliyor, danach Anonymisierung; in der Frist „Silme talebini geri al“.
+async function akteSil(){
+  const s=await sebepModal('Hesabı sil — 1/2','Hesap silme süreci başlar: aktif ilanlar yayından kalkar, müşteri giriş yapamaz. 30 gün sonra kişisel veriler anonimleştirilir (müşteri no, ödeme/fatura kayıtları saklanır). Bu süre içinde geri alınabilir. Sebep denetim kaydına ve dahili nota yazılır.','Devam');
+  if(s==null) return;
+  const no=AKTE.no;
+  ydOnay('Hesabı sil — 2/2',`<b>${escH(no)}</b> numaralı müşterinin hesabı için silme süreci başlatılsın mı?<br>Sebep: <i>${escH(s)}</i><br><span style="color:#b91c1c">30 gün sonra kişisel veriler geri getirilemez şekilde anonimleştirilir.</span>`,no,async w=>{
+    const r=await apiOk('/musteriler/'+encodeURIComponent(no),{method:'DELETE',body:JSON.stringify({sebep:s,onay:w.toLocaleUpperCase('tr-TR')})});
+    showToast('Silme süreci başlatıldı · anonimleştirme: '+fmtDate(r.silinecek_tarih)); akteNeu(); routeAnwenden();
+  });
+}
+async function akteSilmeIptal(){
+  if(!confirm('Silme talebi geri alınsın mı? Hesap yeniden aktif olur, ilanlar önceki durumuna döner.')) return;
+  await apiOk('/musteriler/'+encodeURIComponent(AKTE.no)+'/silme-iptal',{method:'POST',body:'{}'});
+  showToast('Silme talebi geri alındı ✓'); akteNeu(); routeAnwenden();
 }
 async function akteAskiya(){
   const s=await sebepModal('Hesabı askıya al','Müşteri giriş yapamaz; ilanları listeden ve aramadan kalkar. Sebep müşteriye bildirim olarak iletilir (girişte de gösterilir) ve denetim kaydına yazılır.','Askıya al');
@@ -1944,9 +1990,13 @@ async function vIlanlarYayin(){
     </div>
   </div>`);
 }
+// P5: Statusänderung benachrichtigt den Verkäufer (Bildirim + E-Mail in seiner Sprache); Gerekçe wird mitgeschickt
 async function ilanYayinDurum(uuid,durum){
-  await apiOk('/ilanlar-yayin/'+uuid+'/durum',{method:'PATCH',body:JSON.stringify({durum})});
-  showToast('Durum güncellendi ✓'); vIlanlarYayin();
+  const ad={canli:'Yayına al',askida:'Askıya al',sona_erdi:'Süresini bitir'}[durum]||'Kaydet';
+  const s=await sebepModal(ad,durum==='canli'?'İlan yeniden yayına girer. Satıcıya bildirim ve e-posta gider. İsterseniz bir not ekleyin (satıcı görür).':'Satıcıya bildirim ve e-posta gider. Gerekçe satıcıya iletilir ve kayıt altına alınır.',ad,{zorunlu:durum==='askida',tehlike:durum!=='canli'});
+  if(s==null){ vIlanlarYayin(); return; }
+  const r=await apiOk('/ilanlar-yayin/'+uuid+'/durum',{method:'PATCH',body:JSON.stringify({durum,sebep:s})}).catch(()=>null);
+  if(r) showToast(r.bildirildi?'Durum güncellendi ✓ · satıcı bilgilendirildi':'Durum güncellendi ✓'); vIlanlarYayin();
 }
 
 // ═══════════════════════════════════════════════
@@ -2153,46 +2203,65 @@ async function dgSikayetler(id){
 // ═══════════════════════════════════════════════
 // DESTEK TİCKETS
 // ═══════════════════════════════════════════════
+// P5: Verlauf (Kundennachrichten + Admin-Antworten aus ticket_yanıtlar), neue Kundennachrichten markiert, alles escaped
+const TICKET_DURUM={acik:['amber','Yanıt bekliyor'],cevaplandi:['green','Yanıtlandı'],kapali:['gray','Kapalı'],bekliyor:['amber','Bekliyor']};
+let _ticketFilter='acik';
 async function vDestekTickets(){
   Vloading();
-  const d=await api('/support-tickets').catch(()=>[]);
-  if(!(d||[]).length){V(`<div class="card"><div class="card-body" style="text-align:center;padding:48px;color:#94a3b8">🎉 Açık destek talebi yok</div></div>`);return;}
-  V(`<div style="display:flex;flex-direction:column;gap:16px">
-    ${(d||[]).map(t=>{
-      const c={acik:'amber',cevaplandi:'green',kapali:'gray',bekliyor:'amber'}[t.durum]||'gray';
-      return `<div class="card"><div class="card-body">
+  const hepsi=await api('/support-tickets').catch(()=>[]);
+  const d=(hepsi||[]).filter(t=>_ticketFilter==='hepsi'||(_ticketFilter==='yeni'?t.okunmamis>0:t.durum===_ticketFilter));
+  const say=f=>(hepsi||[]).filter(t=>f==='hepsi'||(f==='yeni'?t.okunmamis>0:t.durum===f)).length;
+  const filt=[['acik','Yanıt bekliyor'],['yeni','Okunmamış'],['cevaplandi','Yanıtlandı'],['kapali','Kapalı'],['hepsi','Tümü']];
+  const yetki=darf('destek','duzenle');
+  const balon=(m,yeni)=>{ const ad=m.gonderen==='admin';
+    return `<div style="align-self:${ad?'flex-end':'flex-start'};max-width:85%;background:${ad?'#eff6ff':'#f8fafc'};border:1px solid ${yeni?'#f59e0b':ad?'#bfdbfe':'#e2e8f0'};border-radius:10px;padding:8px 12px">
+      <div style="font-size:11px;font-weight:700;color:${ad?'#3b82f6':'#64748b'};margin-bottom:3px">${ad?'Kap Beni (admin)':'Müşteri'} · ${fmtDateTime(m.created_at)}${yeni?' <span class="badge amber">Yeni</span>':''}</div>
+      <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;word-break:break-word" dir="auto">${escH(m.metin)}</div></div>`; };
+  V(`<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">${filt.map(([v,l])=>`<button onclick="_ticketFilter='${v}';vDestekTickets()" class="btn ${_ticketFilter===v?'btn-primary':'btn-secondary'} btn-sm">${l} (${say(v)})</button>`).join('')}</div>
+  ${!d.length?`<div class="card"><div class="card-body" style="text-align:center;padding:48px;color:#94a3b8">Bu filtrede destek talebi yok</div></div>`:`<div style="display:flex;flex-direction:column;gap:16px">
+    ${d.map(t=>{
+      const [c,lbl]=TICKET_DURUM[t.durum]||['gray',t.durum||'—'];
+      const ok=t.admin_okundu_at?new Date(t.admin_okundu_at):null;
+      const yeniMi=m=>m.gonderen!=='admin'&&(!ok||new Date(m.created_at)>ok);
+      // Erste Nachricht = support_tickets.mesaj; Altbestand: admin_cevap ohne Verlaufszeile trotzdem zeigen
+      const verlauf=[{gonderen:'kullanici',metin:t.mesaj,created_at:t.created_at},...(t.yanitlar||[])];
+      if(t.admin_cevap&&!(t.yanitlar||[]).some(m=>m.gonderen==='admin')) verlauf.push({gonderen:'admin',metin:t.admin_cevap,created_at:t.updated_at});
+      return `<div class="card" style="${t.okunmamis>0?'border-left:4px solid #f59e0b':''}"><div class="card-body">
         <div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
           <div style="flex:1;min-width:280px">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <code style="font-size:12px;background:#f1f5f9;padding:3px 8px;border-radius:6px;color:#64748b">${t.ticket_no||''}</code>
-              <span class="badge ${c}"><div class="dot ${c}"></div>${t.durum||'—'}</span>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <code style="font-size:12px;background:#f1f5f9;padding:3px 8px;border-radius:6px;color:#64748b">${escH(t.ticket_no||'')}</code>
+              <span class="badge ${c}"><div class="dot ${c}"></div>${escH(lbl)}</span>
+              ${t.okunmamis>0?`<span class="badge amber">${t.okunmamis} yeni mesaj</span>`:''}
+              <span style="font-size:12px;color:#94a3b8">${(t.yanitlar||[]).length+1} mesaj</span>
             </div>
-            <p style="font-weight:700;color:#1a2e4a;font-size:15px;margin-bottom:4px">${t.konu||''}</p>
-            <p style="font-size:12.5px;color:#64748b;margin-bottom:10px">${t.isim||''} · ${t.email||''} · ${fmtDate(t.created_at)}</p>
-            <div style="background:#f8fafc;border-radius:10px;padding:12px 14px;font-size:13.5px;color:#334155;margin-bottom:${t.admin_cevap?'10px':'0'}">${t.mesaj||''}</div>
-            ${t.admin_cevap?`<div style="background:#eff6ff;border-radius:10px;padding:12px 14px;border-left:3px solid #3b82f6">
-              <p style="font-size:11.5px;font-weight:700;color:#3b82f6;margin-bottom:4px">Admin Yanıtı</p>
-              <p style="font-size:13.5px;color:#1e40af">${t.admin_cevap}</p>
-            </div>`:''}
+            <p style="font-weight:700;color:#1a2e4a;font-size:15px;margin-bottom:4px" dir="auto">${escH(t.konu||'')}</p>
+            <p style="font-size:12.5px;color:#64748b;margin-bottom:10px">${escH(t.isim||'')} · ${escH(t.email||'')} · ${fmtDate(t.created_at)}${t.user_id?' · üye':' · üye değil'}</p>
+            <div style="display:flex;flex-direction:column;gap:8px">${verlauf.map(m=>balon(m,yeniMi(m))).join('')}</div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px;min-width:200px">
-            <textarea id="tr-${t.id}" rows="3" placeholder="Yanıtınızı yazın…" style="resize:none"></textarea>
+          ${yetki?`<div style="display:flex;flex-direction:column;gap:8px;min-width:200px">
+            <textarea id="tr-${t.id}" rows="3" placeholder="Yanıtınızı yazın…" style="resize:none" aria-label="Yanıt"></textarea>
             <button class="btn btn-primary btn-sm" onclick="ticketYanit(${t.id})">📤 Yanıtla & Gönder</button>
-            <button class="btn btn-secondary btn-sm" onclick="ticketKapat(${t.id})">✓ Talebi Kapat</button>
-          </div>
+            ${t.okunmamis>0?`<button class="btn btn-secondary btn-sm" onclick="ticketOkundu(${t.id})">👁 Okundu işaretle</button>`:''}
+            ${t.durum!=='kapali'?`<button class="btn btn-secondary btn-sm" onclick="ticketKapat(${t.id})">✓ Talebi Kapat</button>`:''}
+          </div>`:''}
         </div>
       </div></div>`;
     }).join('')}
-  </div>`);
+  </div>`}`);
 }
 async function ticketYanit(id){
   const t=el('tr-'+id); if(!t||!t.value.trim()){showToast('Yanıt metni boş','err');return;}
-  await api('/support-tickets/'+id,{method:'PATCH',body:JSON.stringify({admin_cevap:t.value,durum:'cevaplandi'})});
+  await apiOk('/support-tickets/'+id,{method:'PATCH',body:JSON.stringify({admin_cevap:t.value,durum:'cevaplandi'})});
   showToast('Yanıt gönderildi ✓');
   vDestekTickets();
 }
+async function ticketOkundu(id){
+  await apiOk('/support-tickets/'+id+'/okundu',{method:'POST',body:'{}'});
+  showToast('Okundu ✓'); vDestekTickets();
+}
 async function ticketKapat(id){
-  await api('/support-tickets/'+id,{method:'PATCH',body:JSON.stringify({durum:'kapali'})});
+  await apiOk('/support-tickets/'+id,{method:'PATCH',body:JSON.stringify({durum:'kapali'})});
   showToast('Talep kapatıldı ✓');
   vDestekTickets();
 }
@@ -2471,8 +2540,8 @@ async function vKimlikBekleyen(){
       <p class="section-title" style="margin-bottom:6px">Test hesabı: kimlik doğrulandı işareti</p>
       <p style="font-size:12.5px;color:#64748b;margin-bottom:10px">Yalnızca test verisi olarak işaretli hesaplar (ör. @test.kapbeni.com) için. Gerçek hesaplar işaretlenemez. İşaretlenince bekleyen ilanlar yayına girer.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="kb-test-mail" type="email" placeholder="test hesabının e-postası" style="max-width:320px">
-        <button class="btn btn-success btn-sm" onclick="kbTest(false)">Kimlik doğrulandı yap</button>
-        <button class="btn btn-secondary btn-sm" onclick="kbTest(true)">Geri al</button></div>
+        <button class="btn btn-success btn-sm" onclick="kimlikTestDogrula(false)">Kimlik doğrulandı yap</button>
+        <button class="btn btn-secondary btn-sm" onclick="kimlikTestDogrula(true)">Geri al</button></div>
     </div></div>
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Günlük (son 100)</p><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>
       ${d.log.map(l=>`<tr><td style="white-space:nowrap">${fmtDate(l.created_at)}</td><td>${l.musteri_no?noRozet(l.musteri_no):'—'}</td><td>${escH(KB_ISLEM[l.islem]||l.islem)}${l.admin_id?' <span style="font-size:11px;color:#64748b">(admin)</span>':''}</td>
@@ -2491,7 +2560,7 @@ async function kbSil(uid,adet){
   const r=await apiOk('/kimlik/bekleyenler/'+uid+'/sil',{method:'POST',body:'{}'}); if(!r) return;
   showToast(`${r.silinen||0} ilan silindi ✓`); vKimlikBekleyen();
 }
-async function kbTest(geri){
+async function kimlikTestDogrula(geri){
   const email=(el('kb-test-mail')?.value||'').trim(); if(!email){ showToast('E-posta girin','err'); return; }
   const r=await apiOk('/kimlik/test-dogrula',{method:'POST',body:JSON.stringify({email,geri})}); if(!r) return;
   showToast(geri?'Geri alındı ✓':`Kimlik doğrulandı ✓ · ${r.yayinlanan||0} ilan yayına girdi`); vKimlikBekleyen();
@@ -3729,7 +3798,7 @@ async function vKolaybi(){
         ${satir('Kuyruk son çalışma',fmtDateTime(d.cron_son))}${satir('Sonraki deneme',fmtDateTime(k.sonraki))}
       </tbody></table>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        ${d.test_yetkisi?`<button class="btn btn-primary" onclick="kbTest(this)">🔌 Bağlantı testi (yalnız token)</button>`:''}
+        ${d.test_yetkisi?`<button class="btn btn-primary" onclick="kolaybiTest(this)">🔌 Bağlantı testi (yalnız token)</button>`:''}
         <a class="btn btn-secondary" href="#/faturalar?belgesiz=1">Belgesiz faturalar</a>
       </div>
     </div></div>
@@ -3752,7 +3821,7 @@ async function vKolaybi(){
     </div></div>
   </div>`);
 }
-async function kbTest(btn){
+async function kolaybiTest(btn){
   btn.disabled=true; btn.textContent='Test ediliyor…';
   const r=await fetch(API+'/entegrasyonlar/kolaybi/test',{method:'POST',headers:H()}).then(x=>x.json()).catch(()=>null);
   showToast(r&&r.ok?'Bağlantı testi başarılı ✓':'Test başarısız: '+((r&&(r.mesaj||r.hata))||'bağlantı hatası'),r&&r.ok?'ok':'err');

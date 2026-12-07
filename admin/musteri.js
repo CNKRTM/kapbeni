@@ -446,6 +446,57 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     await uyariYaz(req, u, neden, 'uyari');
     res.json({ ok: true });
   }));
+  // ── P5: NACHRICHT AN DEN KUNDEN („Mesaj gönder“) ─────────────────────────
+  // Bildirim im Konto + E-Mail in der Sprache des Kunden (bilgiMail, escaped). Testkonten bekommen keine Mail.
+  // Verlauf in kullanici_uyarilar (tip 'mesaj'), damit „Müşteriye giden bildirimler“ ihn zeigt.
+  app.post('/admin/api/musteriler/:no/mesaj', adminAuth, mitKunde(async (req, res, u) => {
+    const konu = String(req.body?.konu || '').trim().slice(0, 120);
+    const metin = String(req.body?.metin || '').trim();
+    if (!konu) return res.status(400).json({ hata: 'Konu zorunludur' });
+    if (!metin) return res.status(400).json({ hata: 'Mesaj boş olamaz' });
+    if (metin.length > 2000) return res.status(400).json({ hata: 'Mesaj en fazla 2000 karakter olabilir' });
+    if (['silindi'].includes(u.durum) || u.silindi_at) return res.status(409).json({ hata: 'Hesap silinmiş' });
+    const BM = require('../api/src/lib/bilgiMail');
+    const a = await BM.alici(u.id);
+    const dil = a?.dil || 'tr';
+    const m = BM.metinler('admin_mesaj', dil);
+    await q('INSERT INTO kullanici_uyarilar(kullanici_id, admin_id, neden, tip) VALUES($1,$2,$3,$4)', [u.id, req.admin.id, (konu + ' — ' + metin).slice(0, 255), 'mesaj']);
+    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik: `${m.baslik}: ${konu}`, icerik: metin, link: '/#/bildirimler', push: { tur: 'hesap' } });
+    const mail = BM.olustur('admin_mesaj', dil, { ad: a?.ad, p: { konu }, alinti: metin, link: '/#/panel' });
+    const sonuc = await BM.gonder({ to: u.email, test: u.test_verisi, ...mail });
+    await Y.adminLog(req, { olay: 'musteri.mesaj', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: u.musteri_no, sebep: konu,
+      sonraki: { dil, eposta: sonuc.gonderildi ? 'gonderildi' : (sonuc.atlandi || sonuc.kanal || 'gonderilmedi') } });
+    res.json({ ok: true, eposta: !!sonuc.gonderildi, eposta_durum: sonuc.gonderildi ? 'gonderildi' : (sonuc.atlandi || sonuc.kanal || 'gonderilmedi'), dil });
+  }));
+
+  // ── P5: KONTO LÖSCHEN (zweistufig im Admin, serverseitig Kontrollwort) ────
+  // Gleicher Weg wie der Kundenantrag (lib/hesapSilme): silme_bekliyor, 30 Tage Frist, danach Anonymisierung
+  // durch den Cron. Nichts wird sofort endgültig gelöscht; in der Frist kann der Admin den Antrag zurücknehmen.
+  // Geschützt: Betreiber-/Inhaberkonten und Konten mit Admin-Rolle.
+  const KORUNAN = new Set([1, 547, 548]);
+  app.delete('/admin/api/musteriler/:no', adminAuth, mitKunde(async (req, res, u) => {
+    const sebep = String(req.body?.sebep || '').trim().slice(0, 500);
+    if (!sebep) return res.status(400).json({ hata: 'Silme sebebi zorunludur' });
+    if (String(req.body?.onay || '').trim() !== u.musteri_no) return res.status(400).json({ hata: 'Onay için müşteri numarasını yazın' });
+    if (KORUNAN.has(Number(u.id)) || u.rol === 'admin') return res.status(403).json({ hata: 'Bu hesap korumalı; silinemez' });
+    if (u.durum === 'silindi') return res.status(409).json({ hata: 'Hesap zaten silinmiş' });
+    if (u.durum === 'silme_bekliyor') return res.status(409).json({ hata: 'Bu hesap için silme talebi zaten var' });
+    const r = await require('../api/src/lib/hesapSilme').silmeTalebi(u.id, { kaynak: 'admin' });
+    await q('INSERT INTO admin_kullanici_notlar(kullanici_id,admin_id,not_metni,olusturma_tarihi) VALUES($1,$2,$3,NOW())', [u.id, req.admin.id, 'Hesap silme başlatıldı (admin): ' + sebep]);
+    await Y.adminLog(req, { olay: 'musteri.sil', modul: 'musteriler', aksiyon: 'sil', hedefTip: 'user', hedefId: u.musteri_no, sebep,
+      onceki: { durum: u.durum }, sonraki: { durum: 'silme_bekliyor', silinecek_tarih: r.silinecek_tarih } });
+    await olayLib.yaz({ userId: u.id, olay: 'hesap_silme_talebi', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { silinecek_tarih: r.silinecek_tarih, admin_id: req.admin.id, sebep } });
+    res.json({ ok: true, silinecek_tarih: r.silinecek_tarih });
+  }));
+  app.post('/admin/api/musteriler/:no/silme-iptal', adminAuth, mitKunde(async (req, res, u) => {
+    if (u.durum !== 'silme_bekliyor') return res.status(409).json({ hata: 'Bu hesap için silme talebi yok' });
+    const ok = await require('../api/src/lib/hesapSilme').silmeIptal(u.id, { kaynak: 'admin' });
+    if (!ok) return res.status(409).json({ hata: 'Silme talebi geri alınamadı' });
+    await Y.adminLog(req, { olay: 'musteri.silme_iptal', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: u.musteri_no,
+      onceki: { durum: 'silme_bekliyor' }, sonraki: { durum: 'aktif' } });
+    await olayLib.yaz({ userId: u.id, olay: 'hesap_silme_iptal', hedefTip: 'user', hedefId: u.id, ip: null, userAgent: '', detay: { admin_id: req.admin.id } });
+    res.json({ ok: true });
+  }));
   app.put('/admin/api/musteriler/:no/cinsiyet', adminAuth, mitKunde(async (req, res, u) => {
     const c = req.body?.cinsiyet;
     if (![null, 'k', 'e'].includes(c ?? null)) return res.status(400).json({ hata: 'Geçersiz değer' });
