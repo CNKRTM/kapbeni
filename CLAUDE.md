@@ -2623,6 +2623,31 @@ GO Burak (Audit-Pakete), Bericht `uebergabe/25-P3fix-ergebnis.md` (Hauptordner).
   **Offen:** Klicktest der 13 Hesabım-Einträge sowie `#/profil`/`#/ayarlar` mit Anmeldung (Testsitzung durfte der Agent nicht erzeugen).
 - Versehen: deploy.sh (`git add -A`) nahm in v1.90.1 das P5-Testharness `admin/_p5_harness.js` mit; im Docs-Commit wieder entfernt.
 
+### 2026-12-08 — NetGSM SMS-Anbindung Stufe 1 (v1.91.0)
+Auftrag Burak (über 25-Kapbeni.com> Agent). Nur Staging, **noch keine Test-SMS gesendet** (wartet auf Buraks Eintrag). Bericht `uebergabe/25-netgsm-stufe1.md`.
+- **Doku geprüft** (netgsm.com.tr/dokuman › OTP SMS): `POST https://api.netgsm.com.tr/sms/rest/v2/otp`, Basic Auth (Abone-No : Passwort des
+  Alt-Kullanıcı „API Kullanıcısı“), JSON `{msgheader,msg,no,appname}`, Erfolg `code "00"` + `jobid`; Fehler 20/30/40-41/50-52/60/70/100.
+  Mit alphanumerischem Başlık **max. 155 Zeichen**, keine türkischen Sonderzeichen, nur TR-Mobil, Zustellung ≤ 3 Min.
+  Ausgangs-IP der VM 102 = **178.224.228.41** (= IP in der NetGSM-IP-Sperre).
+- **Entegrasyonlar › NetGSM** (`lib/entegrasyon.js`): Felder Kullanıcı Adı (Abone No), Şifre (`tamGizli`: nur `••••`, keine Endziffern),
+  Başlık Standard `COMPENDSBIL`; Modi Devre dışı / Canlı (= Aktif-Schalter), „hazırlanıyor“ entfernt. Bağlantı Testi = `GET /sms/rest/v2/msgheader`
+  (prüft Zugang + ob der Başlık im Konto steht, **sendet keine SMS**).
+- **`api/src/lib/sms/netgsm.js`**: `gonder({telefon, metin, amac, ip, adminId, userId})` – Einzelversand, Transliteration (ğ→g …, nur GSM-7-ASCII),
+  nur `+90 5xx`, Fehlercodes im Klartext (Log ohne Zugangsdaten, Nummer maskiert), Rate-Limit aus der DB: 3/10 min und 10/24 h je Nummer,
+  10/h je IP, 300 erfolgreiche/24 h gesamt. Fehlende Daten → `EKSIK` „NetGSM bilgileri eksik: …“, Modus aus → `KAPALI`.
+- **`api/src/lib/sms/otp.js`** (Grundlage, **nirgends eingehängt** – Stufe 2 nach Buraks Test): 6-stelliger Code, nur HMAC gespeichert,
+  180 s gültig, max. 5 Versuche, neuer Code macht alte ungültig; SMS-Text TR/DE/EN/AZ in ASCII, AR/RU/UK → EN.
+- Migration `api/migrations/20261216_01_netgsm_sms.sql` (Freeze `kapbeni-freeze-20261207-231636`): `sms_gonderimleri` (Versandprotokoll,
+  Nummer nur als HMAC + Maske), `sms_otp`.
+- **Admin:** `admin/sms.js` (eingehängt in `server.js`): `POST /admin/api/entegrasyonlar/netgsm/test-sms` (nur Süper Admin, admin_log
+  `netgsm.test_sms`), `GET …/netgsm/gonderimler` (letzte 20, maskiert). In der NetGSM-Karte Block „Test SMS gönder“ mit Antwort/Fehlercode
+  und „Son gönderimler“.
+- **Server-Befehl:** `cd /opt/kapbeni/api && node scripts/netgsm-test-sms.js 05XXXXXXXXX` (nutzt gespeicherte Daten, gibt sie nie aus);
+  `--kontrol` = nur Bağlantı Testi.
+- Geprüft: Syntax, Admin im eingebauten Browser (Tunnel, Test-Admin-Sitzung per `seed-test-admin.js --token`, danach `--aus`): Formular,
+  Test-Knopf → „NetGSM bilgileri eksik: Kullanıcı Adı (Abone No), Şifre“; OTP-Logik (falsch/richtig/zweimal/abgelaufen/gesperrt) mit
+  Platzhalternummer; Testzeilen wieder entfernt. Screenshots `uebergabe/25-netgsm-*.png`.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
