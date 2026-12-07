@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.89.1 — 2026-12-07
+
+Sammelkasse: paket_siparisleri.kaynak varchar(20) + web_baglanti (Kasse über Login-Link scheiterte mit 500)
+
 ## 1.89.0 — 2026-12-07
 
 P6: Ayarlar Promosyon-Schlüssel (İYS), Login-Knopf ohne Anmeldung, Kayıtlı-arama-Bildirim, Übersetzungsreste
