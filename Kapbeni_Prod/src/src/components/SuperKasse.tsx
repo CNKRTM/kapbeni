@@ -323,7 +323,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
             <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme iyzico altyapısıyla alınır.')}</p>
           </>)}
           {ozetHata && !hata && <p className="kb-f-err text-center" role="alert">{ozetHata}</p>}
-          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length ? `: ${hataAlan.map((a) => (ALAN_AD[a] ? t(ALAN_AD[a]) : a)).join(', ')}` : ''}</p>}
+          {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length && hata !== t('Lütfen listeden bir il seçin.') ? `: ${hataAlan.map((a) => (ALAN_AD[a] ? t(ALAN_AD[a]) : a)).join(', ')}` : ''}</p>}
         </div>
       </>
     )

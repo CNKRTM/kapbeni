@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.6 — 2026-12-07
+
+İl-Auswahl zeigt alle 81 İl (Combobox-Limit 80), Kassen-Meldung ohne doppelte Feldangabe
+
 ## 1.83.5 — 2026-12-07
 
 Süper-Kasse: İl/İlçe als Auswahlfelder (81 İl, İlçe je İl), Vorbelegung aus Profil bzw. İlan-Standort

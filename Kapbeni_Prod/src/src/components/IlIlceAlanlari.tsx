@@ -61,6 +61,8 @@ export default function IlIlceAlanlari({
           }}
           onSecim={ilSetzen}
           secenekler={iller.map((x) => x.ad)}
+          // Alle 81 İl anzeigen (Standard der Combobox sind 80 Einträge – das letzte İl fehlte sonst)
+          limit={100}
           placeholder={t('İl seçin veya yazın')}
           className={inputCls}
           style={inputStyle}
