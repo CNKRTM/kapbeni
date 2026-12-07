@@ -2666,6 +2666,44 @@ Migration `api/migrations/20261208_05_p5_admin_schnellfixes.sql`. Commit a2c7980
   admin/moderator oku+duzenle, destek oku, muhasebe nichts → sieht nur Kopf, Özet, İlanlar, Teklifler.
 - Test: API über den echten Admin-Code (Testkontext, Testkonto 576, danach entfernt) 14/14; Browser-Klicktest mit Login steht aus (Burak).
 
+### 2026-12-08 — P7 Paketler-Texte übersetzbar (v1.92.0)
+Bericht `uebergabe/25-P7-ergebnis.md`. Freeze `/opt/_archiv/kapbeni-freeze-20261207-232821`.
+- Migration `api/migrations/20261217_01_paketler_ceviri.sql`: `paketler.ceviri jsonb NOT NULL DEFAULT '{}'`
+  (`{"_tr": <isim>, "de": {"isim": …}, …}`), Namen der 6 Pakete in DE/EN/AR/RU/UK/AZ; Preise unverändert.
+- `routes/abonelik.js`: `GET /abonelik/paketler` mit `ceviri`, `GET /abonelik/benim` mit `paket_ceviri`; nur gültig,
+  wenn `ceviri._tr` = aktuelles `isim` (Umbenennen im Admin → Türkisch). Kupon-Prüfung/Kaufweg unberührt.
+- Neu `src/lib/paket.ts` (`paketAdi`, `paketAdiCeviri`) in Paketler, PackagesModal (nur Name), Dashboard.
+- Offen: Pflege von `paketler.ceviri` im Admin (Muhasebe › Paketler); `ozet.urun_adi` (odeme.js) bleibt Türkisch.
+- Vorfall: `git checkout -- .` im lokalen Klon verwarf die unkommittierten P8-Änderungen; P8 hat sie neu angewendet.
+  Lehre: im gemeinsamen Klon nie `checkout -- .`/`stash drop` ohne Rücksprache, nur Pfade anfassen.
+
+### 2026-12-08 — P8 Sistem Ayarları: Firmendaten, Footer-Text, SEO, Stundenbremse (v1.93.0)
+Bericht `uebergabe/25-P8-ergebnis.md`. Freeze `/opt/_archiv/kapbeni-freeze-20261207-233419`.
+- **`api/src/lib/siteAyar.js`** (neu) beschreibt alle Schlüssel in `site_ayarlari` und prüft sie (gemeinsam für Admin,
+  öffentliche Route und Stundenbremse): `sirket_<alan>` (19 Firmenfelder, Pflicht: unvan, kisaUnvan, adres, ilce, il,
+  telefon, eposta, destekEposta; Formate VKN 10, MERSİS 16, NACE, Posta kodu 5, E-Mail, https; `<`/`>` verboten),
+  `footer_slogan`/`seo_baslik`/`seo_aciklama` (JSON je Sprache, leer = Standardtext), `limit_yeni_gun` und
+  `limit_{ilan,mesaj,konusma,teklif}_saat`. Lesen mit 30-s-Zwischenspeicher je Prozess.
+- Migration `api/migrations/20261218_01_p8_sistem_ayarlari.sql`: Firmendaten aus `data/sirket.ts` übernommen
+  (nur vorhandene Werte; VKN, Vergi dairesi, MERSİS, Ticaret sicil, Oda, NACE bleiben leer), Limits mit den alten
+  Standardwerten, **`kullanici_uyarilar.neden` varchar(255) → text** (P5-Fehler: Uyarı/Askıya-Texte > 255 → 500).
+- Admin: `GET/PATCH /admin/api/site-ayarlari/sistem` (Modul `ayarlar`, Schreiben `ayarlar:duzenle`, `admin_log`
+  `site.sistem_ayarlari` mit vorher/nachher nur geänderter Schlüssel). Seite **Sistem › Sistem Ayarları** ersetzt den
+  Platzhalter: Firma, Adres/İletişim (leere Felder gelb „Burak’tan bekleniyor“), Footer/SEO in 7 Sprachen, Limits.
+- API: neue öffentliche Route **`GET /api/site/genel`** (`routes/site.js`, nicht in auth.js) → `{sirket, footer, seo}`,
+  keine Limits/Integrationen, Cache 60 s.
+- Website: `data/sirket.ts` ist nur noch Rückfall; `sirketYukle()` (Footer ruft es auf) überschreibt `SIRKET`,
+  `useSirketSurum()` rendert neu, leere Pflichtfelder aus der API werden ignoriert. Footer: Slogan aus dem Admin,
+  Seitentitel/Meta-Beschreibung je Sprache (`seoUygula`, überschreibt keine Rechtsseiten-Titel); Standardtitel neu
+  übersetzt in `i18n/<dil>/site.ts`. Hakkımızda/Künye/Rechtstexte lesen `SIRKET` beim Rendern (bei Direkteinstieg
+  kann der erste Render noch den Rückfall zeigen).
+- `lib/dolandiricilik.js`: Stundenbremse aus `siteAyar.limitler()` (`grenzen()`), Meldung mit der aktuellen Zahl,
+  Antwort zusätzlich `saat`.
+- `lib/bildirim.js`: Parameter `icerikMax` (Standard 400); Admin-Uyarı und „Mesaj gönder“ zeigen bis 2000 Zeichen,
+  „Mesaj gönder“ schreibt den vollen Text in den Verlauf (vorher auf 255 gekürzt). Push kürzt selbst auf 240.
+- Offen (Burak): VKN, Vergi dairesi, MERSİS, Ticaret sicil no, Oda, NACE-Kodu/Açıklama. Statisches `index.html`
+  (Crawler ohne JS) behält den festen TR-Titel.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
