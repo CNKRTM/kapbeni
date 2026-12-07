@@ -14,6 +14,7 @@ import { useAuth } from '../context/AuthContext'
 import { ve, odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
 import { t, yerel } from '../lib/dil'
+import { paketAdi } from '../lib/paket'
 
 interface Props {
   onClose: () => void
@@ -132,7 +133,7 @@ export default function PackagesModal({ onClose }: Props) {
         style={{ boxShadow: isSelected ? 'inset 0 0 0 2px var(--red)' : 'inset 0 0 0 1.5px var(--line)' }}
       >
         <div className="flex items-start justify-between gap-2 mb-1">
-          <p className="font-extrabold text-[var(--ink)] m-0 min-w-0 break-words">{pkg.isim}</p>
+          <p className="font-extrabold text-[var(--ink)] m-0 min-w-0 break-words">{paketAdi(pkg)}</p>
           {isSelected && <i className="ti ti-circle-check-filled text-xl text-[var(--red)] flex-none" />}
         </div>
         <p className="font-extrabold text-lg text-[var(--ink)] m-0">

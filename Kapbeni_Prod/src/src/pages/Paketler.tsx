@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import { formatFiyat } from '../components/ProductCard'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
+import { paketAdi } from '../lib/paket'
 import { IST_APP } from '../lib/app'
 import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoAusNetto, nettoMitFaktor, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
 
@@ -212,7 +213,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
             {ilanHakki.map((p) => (
               <button key={p.id} type="button" className="kb-spr-mini" style={{ textAlign: 'start' }} onClick={onIlanHakki}>
                 <span className="ic"><i className="ti ti-box" /></span>
-                <span className="tx"><b>{p.isim}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })}</small></span>
+                <span className="tx"><b>{paketAdi(p)}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })}</small></span>
                 <span className="fy">{Number(p.fiyat) ? formatFiyat(Number(p.fiyat)) : t('Ücretsiz')}</span>
               </button>
             ))}

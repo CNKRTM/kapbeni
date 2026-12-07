@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.92.0 — 2026-12-07
+
+P7 Paketler-Texte
+
+- docs: Chronik P5 Admin-Schnellfixes (v1.90.0)
+- docs: Chronik NetGSM SMS-Anbindung Stufe 1 (v1.91.0)
+
 ## 1.91.0 — 2026-12-07
 
 NetGSM SMS-Anbindung Stufe 1

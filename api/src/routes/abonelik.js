@@ -3,14 +3,31 @@ const router = express.Router();
 const { pool } = require('../db/pool');
 const { authMiddleware: authenticateToken, requireAdmin } = require('../middleware/auth');
 
+// P7 (08.12.2026): Übersetzungen der Paketnamen aus paketler.ceviri. Nur ausliefern, wenn sie sich
+// auf den aktuellen türkischen Namen beziehen ("_tr"); sonst {} → die Oberfläche zeigt den türkischen Namen.
+const DILLER = ['de', 'en', 'ar', 'ru', 'uk', 'az'];
+function gueltigeCeviri(isim, ceviri) {
+  if (!ceviri || typeof ceviri !== 'object' || ceviri._tr !== isim) return {};
+  const aus = {};
+  for (const d of DILLER) {
+    const v = ceviri[d];
+    if (v && typeof v.isim === 'string' && v.isim.trim()) aus[d] = { isim: v.isim.trim() };
+  }
+  return aus;
+}
+
 router.get('/paketler', async (req, res) => {
-  const r = await pool.query('SELECT * FROM paketler WHERE aktif=true ORDER BY hesap_tipi, fiyat');
-  res.json(r.rows);
+  try {
+    const r = await pool.query('SELECT * FROM paketler WHERE aktif=true ORDER BY hesap_tipi, fiyat');
+    res.json(r.rows.map((p) => ({ ...p, ceviri: gueltigeCeviri(p.isim, p.ceviri) })));
+  } catch (err) { console.error('[abonelik/paketler]', err.message); res.status(500).json({ hata: 'Paketler yüklenemedi.' }); }
 });
 router.get('/benim', authenticateToken, async (req, res) => {
-  const r = await pool.query(`SELECT a.*, p.isim as paket_isim FROM abonelikler a JOIN paketler p ON p.id=a.paket_id
+  const r = await pool.query(`SELECT a.*, p.isim as paket_isim, p.ceviri as paket_ceviri FROM abonelikler a JOIN paketler p ON p.id=a.paket_id
      WHERE a.kullanici_id=$1 AND a.durum='aktif' ORDER BY a.created_at DESC LIMIT 1`, [req.user.id]);
-  res.json(r.rows[0] || null);
+  const z = r.rows[0];
+  if (z) z.paket_ceviri = gueltigeCeviri(z.paket_isim, z.paket_ceviri);
+  res.json(z || null);
 });
 router.get('/kupon-kontrol', authenticateToken, async (req, res) => {
   const { kod } = req.query;

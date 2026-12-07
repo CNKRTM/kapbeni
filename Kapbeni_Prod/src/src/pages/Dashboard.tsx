@@ -22,6 +22,7 @@ import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import { PuanRoller } from '../components/kb/Puan'
 import { t, yerel } from '../lib/dil'
+import { paketAdi, paketAdiCeviri } from '../lib/paket'
 import { SAYAC_DEGISTI, BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { kimlikTamamMi } from '../lib/tcDurum'
 // Paket B (Sammelliste 4, Punkte 4/5/6/13)
@@ -674,7 +675,7 @@ export default function Dashboard({
               <h2>{t('Aktif paketim')}</h2>
               <div className="kb-hs-row">
                 <span className="ic"><i className="ti ti-gift" /></span>
-                <div className="tx"><b>{abonelik.paket_isim}</b><small>{t('{n} ilan hakkı kaldı · bitiş {tarih}', { n: abonelik.ilan_hakki_kalan ?? '–', tarih: tarih(abonelik.bitis) })}</small></div>
+                <div className="tx"><b>{paketAdiCeviri(abonelik.paket_isim, abonelik.paket_ceviri)}</b><small>{t('{n} ilan hakkı kaldı · bitiş {tarih}', { n: abonelik.ilan_hakki_kalan ?? '–', tarih: tarih(abonelik.bitis) })}</small></div>
               </div>
             </div>
           )}
@@ -683,7 +684,7 @@ export default function Dashboard({
             {paketler.length === 0 ? bos('ti-gift', 'Şu anda paket bulunmuyor.') : paketler.map((p: any) => (
               <div key={p.id} className="kb-hs-row">
                 <span className="ic"><i className="ti ti-box" /></span>
-                <div className="tx"><b>{p.isim}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })} · {p.hesap_tipi === 'kurumsal' ? t('Kurumsal') : t('Bireysel')}</small></div>
+                <div className="tx"><b>{paketAdi(p)}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })} · {p.hesap_tipi === 'kurumsal' ? t('Kurumsal') : t('Bireysel')}</small></div>
                 <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{Number(p.fiyat) ? formatFiyat(Number(p.fiyat)) : t('Ücretsiz')}</b>
               </div>
             ))}
