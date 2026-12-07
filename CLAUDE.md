@@ -2570,6 +2570,21 @@ GO Burak über 24-Kapbeni.com> Agent. Notiz `uebergabe/24-info-mail.md` (Hauptor
 - **Admin (v1.84.1):** Login-Seite nach Cankartim (rote Fläche mit Kreisen, weißes Logo `admin/public/img/kapbeni-logo-beyaz.png`, Schild, „Test Staging Server“ nur Staging, „Yönetim Paneli“, Auge am Passwort, Turnstile live/siteverify wie bisher, Karte offen statt eingeklappt); Erfolgs-Log `admin.giris` jetzt mit E-Mail. Oben „🚪 Çıkış yap“ neben Kilitle (`logout()`), schmal nur Icons.
 - Tests: `api/tests/ilan_yayinda_mail_birim.test.js` 7/7; Testİlan 859 (Konto 562) → Cron nach 2 min `atlandi:test`, danach gelöscht (inkl. Archiv). Testmails nur an Buraks Adresse (Resend 200, IDs in der Notiz).
 
+### 2026-12-07 — P1 Hero-Slider: eine Quelle `hero_slider` (v1.88.0)
+GO Burak (Audit `uebergabe/24-audit-verdrahtung.md`, Paket P1). Freeze `kapbeni-freeze-20261207-224425`.
+- Migration `api/migrations/20261207_04_hero_slider_ceviri.sql`: `hero_slider.kategori_slug`, `etiket`, `cta2_text`, `cta2_link`,
+  `ceviri jsonb` (`{de:{baslik,alt_baslik,etiket,cta_text,cta2_text}, en, ar, ru, uk, az}`; Türkisch bleibt in den Spalten = Rückfall).
+- Seed `api/scripts/seed-vitrin-kategori.js` (Trockenlauf, `--uygula`, idempotent über Merker in `aciklama_admin`): 18 Folien je
+  Hauptkategorie aus den früheren `KAT_FOLIE`-Texten samt Übersetzungen und den Bundle-Bildern `public/hero/kat/*.webp` als Uploads
+  (1680×720 + `_sm` 800×1000). Örnek-Folien 10/12/13/14 übernommen (Kategoriebild, `ornek=false`, alte Dateien liegen noch),
+  **2, 4, 7, 11 nur ausgeschaltet** (Löschen erst nach Buraks OK). Yakında (Emlak, Kiralama): Knopf 1 „İlan ver“, Knopf 2 „Kategoriye göz at“.
+- `KbHero.tsx`: zeigt genau die aktiven Zeilen von `GET /api/slider` in `sira`-Reihenfolge, Text aus `ceviri[dil]` (sonst `t(TR)`),
+  bis 2 Knöpfe, Label `etiket` → Kategoriename. `KAT_FOLIE`/`/hero/kat` nur Notfall bei leerer API. Mini-Karte schließt
+  `test_verisi` aus (Testreste `63d7b3c1-…`/`67b91b0d-…` bleiben bis Buraks OK).
+- `routes/slider.js` liefert die neuen Felder (Sperrbegriffe auch in Übersetzungen). Admin Vitrin (`admin/vitrin.js`, Abschnitt
+  Vitrin in `admin/public/index.html`): Kategorie-Dropdown, Etikett, 2 Knöpfe (Text + Ziel), 7 Sprachreiter, Vorschau 21:9/4:5 in
+  der gewählten Sprache, Sortieren per Ziehen (↑↓ bleiben), Erklärtext korrigiert. Bericht `uebergabe/24-P1-ergebnis.md`.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
