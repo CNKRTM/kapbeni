@@ -430,7 +430,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   async function uyariYaz(req, u, neden, tip) {
     await q('INSERT INTO kullanici_uyarilar(kullanici_id, admin_id, neden, tip) VALUES($1,$2,$3,$4)', [u.id, req.admin.id, neden, tip]);
     const baslik = tip === 'askiya' ? 'Hesabınız askıya alındı' : 'Kap Beni ekibinden bilgilendirme';
-    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik, icerik: neden, link: '/#/panel' });
+    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik, icerik: neden, link: '/#/panel', icerikMax: 2000 });
     await Y.adminLog(req, { olay: 'musteri.uyari', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: u.musteri_no, sebep: neden, sonraki: { tip } });
   }
   app.get('/admin/api/musteriler/:no/uyarilar', adminAuth, mitKunde(async (req, res, u) => {
@@ -460,8 +460,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     const a = await BM.alici(u.id);
     const dil = a?.dil || 'tr';
     const m = BM.metinler('admin_mesaj', dil);
-    await q('INSERT INTO kullanici_uyarilar(kullanici_id, admin_id, neden, tip) VALUES($1,$2,$3,$4)', [u.id, req.admin.id, (konu + ' — ' + metin).slice(0, 255), 'mesaj']);
-    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik: `${m.baslik}: ${konu}`, icerik: metin, link: '/#/bildirimler', push: { tur: 'hesap' } });
+    await q('INSERT INTO kullanici_uyarilar(kullanici_id, admin_id, neden, tip) VALUES($1,$2,$3,$4)', [u.id, req.admin.id, konu + ' — ' + metin, 'mesaj']);   // P8: neden ist text (vorher varchar 255)
+    await require('../api/src/lib/bildirim').gonder({ userId: u.id, tip: 'admin_uyari', baslik: `${m.baslik}: ${konu}`, icerik: metin, link: '/#/bildirimler', push: { tur: 'hesap' }, icerikMax: 2000 });
     const mail = BM.olustur('admin_mesaj', dil, { ad: a?.ad, p: { konu }, alinti: metin, link: '/#/panel' });
     const sonuc = await BM.gonder({ to: u.email, test: u.test_verisi, ...mail });
     await Y.adminLog(req, { olay: 'musteri.mesaj', modul: 'musteriler', aksiyon: 'duzenle', hedefTip: 'user', hedefId: u.musteri_no, sebep: konu,

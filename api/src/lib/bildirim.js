@@ -36,7 +36,8 @@ const pushTur = (tip) => {
 
 const kisalt = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
-async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakTip = null, kaynakId = null, push }) {
+// icerikMax (P8, 08.12.2026): Admin-Hinweise/-Nachrichten (bis 2000 Zeichen) vollständig zeigen; Standard 400 für Vorschauen.
+async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakTip = null, kaynakId = null, push, icerikMax = 400 }) {
   // Sammelliste 4 (P7): Zähler des Empfängers live nachziehen (auch wenn die Meldung abgeschaltet ist –
   // eine neue Chat-Nachricht ändert den Mesajlar-Zähler trotzdem)
   try {
@@ -45,7 +46,7 @@ async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakT
     const { rows: u } = await query(
       `SELECT ${kol ? kol : 'true'} AS an FROM users WHERE id=$1 AND silindi_at IS NULL`, [userId]);
     if (!u[0] || u[0].an === false) return null;
-    const b = kisalt(baslik, 250), ic = icerik == null ? null : kisalt(icerik, 400);
+    const b = kisalt(baslik, 250), ic = icerik == null ? null : kisalt(icerik, Math.min(Math.max(Number(icerikMax) || 400, 50), 4000));
     if (tip === 'mesaj' && kaynakTip && kaynakId) {
       const { rows } = await query(
         `UPDATE bildirimler SET baslik=$1, icerik=$2, link=$3, olusturma_tarihi=now()

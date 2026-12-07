@@ -1,4 +1,9 @@
-// Betreiber von kapbeni.com — EINZIGE Quelle fuer Firmendaten.
+import { useSyncExternalStore } from 'react'
+
+// Betreiber von kapbeni.com — EINZIGE Stelle im Frontend fuer Firmendaten.
+// P8 (08.12.2026): Die Werte pflegt der Admin unter Sistem Ayarları (site_ayarlari sirket_*),
+// geliefert ueber GET /api/site/genel. Die Werte unten sind nur noch der RUECKFALL (API nicht
+// erreichbar oder Schluessel fehlt). sirketYukle() ueberschreibt SIRKET beim Start (Footer ruft es auf).
 // Footer, Rechtsseiten, Destek und Cookie-Banner lesen von hier; nie wieder
 // Firmendaten von Hand in eine Seite schreiben (bis v1.8 stand an 9 Stellen
 // noch der fruehere Betreiber "Tamer Aydın Şahıs İşletmesi").
@@ -9,7 +14,12 @@
 // Solange ein Feld leer ist, blenden Footer und Rechtsseiten die Zeile aus,
 // statt einen Platzhalter zu zeigen.
 
-export const SIRKET = {
+export const SIRKET: {
+  marka: string; alanAdi: string; unvan: string; kisaUnvan: string; adres: string; ilce: string; il: string
+  postaKodu: string; telefon: string; telefonHref: string; eposta: string; destekEposta: string; web: string; kep: string
+  vkn: string; vergiDairesi: string; mersis: string; ticaretSicilNo: string; odaAdi: string; naceKodu: string
+  naceAciklama: string; etbisKayitNo: string; etbisDogrulamaUrl: string
+} = {
   marka: 'Kap Beni',
   alanAdi: 'kapbeni.com',
   unvan: 'Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti.',
@@ -41,7 +51,62 @@ export const SIRKET = {
   // Seit 06.12.2026 eingetragen (ETBİS Site Sorgulama: kapbeni.com, Compendus). Wert = ETBİS-siteId.
   etbisKayitNo: '13362607-0f8b-4a8e-80c6-c751b30c0332',
   etbisDogrulamaUrl: 'https://etbis.ticaret.gov.tr/tr/SiteSorgulamaSonuc?siteId=13362607-0f8b-4a8e-80c6-c751b30c0332',
-} as const
+}
 
 export const tamAdres = () =>
   `${SIRKET.adres}, ${SIRKET.postaKodu} ${SIRKET.ilce} / ${SIRKET.il}`
+
+// ── P8: Werte aus dem Admin (Sistem Ayarları) ────────────────────────────────
+// Nur diese Felder darf die API ueberschreiben; telefonHref und etbisDogrulamaUrl werden abgeleitet.
+type SirketAlan = Exclude<keyof typeof SIRKET, 'marka' | 'alanAdi' | 'telefonHref' | 'etbisDogrulamaUrl'>
+const API_ALANLAR: SirketAlan[] = ['unvan', 'kisaUnvan', 'adres', 'ilce', 'il', 'postaKodu', 'telefon', 'eposta',
+  'destekEposta', 'web', 'kep', 'vkn', 'vergiDairesi', 'mersis', 'ticaretSicilNo', 'odaAdi', 'naceKodu', 'naceAciklama', 'etbisKayitNo']
+// Pflichtfelder: leer aus der API wird ignoriert (Rueckfall bleibt), damit Footer/Künye nie ohne Unvan/Adres stehen
+const PFLICHT = new Set<SirketAlan>(['unvan', 'kisaUnvan', 'adres', 'ilce', 'il', 'telefon', 'eposta', 'destekEposta'])
+
+export type SiteGenel = {
+  sirket?: Partial<Record<SirketAlan, string>>
+  footer?: { slogan?: Record<string, string> }
+  seo?: { baslik?: Record<string, string>; aciklama?: Record<string, string> }
+}
+let _genel: SiteGenel = {}
+let _surum = 0
+let _yukleme: Promise<void> | null = null
+const _dinleyici = new Set<() => void>()
+
+export function sirketUygula(d: SiteGenel | null | undefined) {
+  if (!d || typeof d !== 'object') return
+  _genel = d
+  const s = d.sirket || {}
+  for (const k of API_ALANLAR) {
+    const v = s[k]
+    if (typeof v !== 'string') continue
+    if (!v.trim() && PFLICHT.has(k)) continue
+    SIRKET[k] = v.trim()
+  }
+  SIRKET.telefonHref = 'tel:' + SIRKET.telefon.replace(/[^\d+]/g, '')
+  SIRKET.etbisDogrulamaUrl = SIRKET.etbisKayitNo
+    ? `https://etbis.ticaret.gov.tr/tr/SiteSorgulamaSonuc?siteId=${encodeURIComponent(SIRKET.etbisKayitNo)}` : ''
+  _surum++
+  _dinleyici.forEach((f) => { try { f() } catch { /* nie stoeren */ } })
+}
+
+/** Laedt /api/site/genel einmal je Seitenaufruf (ohne Token, ohne Fehleranzeige). */
+export function sirketYukle(): Promise<void> {
+  if (!_yukleme) {
+    _yukleme = fetch('/api/site/genel', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => sirketUygula(d)).catch(() => { /* Rueckfall bleibt */ })
+  }
+  return _yukleme
+}
+
+/** Fuer Komponenten: neu rendern, sobald die Admin-Werte da sind. */
+export function useSirketSurum(): number {
+  return useSyncExternalStore((f) => { _dinleyici.add(f); return () => { _dinleyici.delete(f) } }, () => _surum, () => _surum)
+}
+
+/** Footer-Kurztext / SEO-Text in der aktiven Sprache aus dem Admin; leer = Standardtext der Seite. */
+export function siteMetni(alan: 'slogan' | 'seoBaslik' | 'seoAciklama', dil: string): string {
+  const o = alan === 'slogan' ? _genel.footer?.slogan : alan === 'seoBaslik' ? _genel.seo?.baslik : _genel.seo?.aciklama
+  return (o && typeof o[dil] === 'string' && o[dil]) || ''
+}

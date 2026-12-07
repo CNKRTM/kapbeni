@@ -1,0 +1,142 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Sistem Ayarları (P8, 08.12.2026): Firmendaten, Footer-Text, SEO, Stundenbremse.
+//  Gemeinsame Beschreibung der Schlüssel in site_ayarlari für
+//   - admin/server.js  (GET/PATCH /admin/api/site-ayarlari/sistem, Prüfung)
+//   - api/src/routes/site.js (öffentlich, nur freigegebene Schlüssel)
+//   - api/src/lib/dolandiricilik.js (Stundenbremse für neue Konten)
+//  Firmendaten werden NICHT erfunden: fehlt ein Wert, bleibt er leer und die Website
+//  blendet die Zeile aus (Rückfall für fehlende Schlüssel: Kapbeni_Prod/src/src/data/sirket.ts).
+// ════════════════════════════════════════════════════════════════════════════
+
+const DILLER = ['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az'];
+
+// Prüfungen je Feldart; Rückgabe: Fehlertext oder null
+const EPOSTA = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+const KONTROL = {
+  metin: () => null,
+  eposta: (v) => (EPOSTA.test(v) ? null : 'Geçerli bir e-posta adresi girin.'),
+  https: (v) => (/^https:\/\/[^\s<>"']+$/.test(v) ? null : 'Bağlantı https:// ile başlamalı.'),
+  telefon: (v) => (/^\+?[0-9 ()-]{7,20}$/.test(v) ? null : 'Telefon yalnızca rakam, boşluk, +, ( ) ve - içerebilir.'),
+  vkn: (v) => (/^\d{10}$/.test(v) ? null : 'VKN 10 haneli olmalı.'),
+  mersis: (v) => (/^\d{16}$/.test(v) ? null : 'MERSİS numarası 16 haneli olmalı.'),
+  nace: (v) => (/^\d{2}(\.?\d{1,2}){0,2}$/.test(v) ? null : 'NACE kodu rakamlardan oluşmalı (ör. 47.91.14 veya 479114).'),
+  postaKodu: (v) => (/^\d{5}$/.test(v) ? null : 'Posta kodu 5 haneli olmalı.'),
+  etbis: (v) => (/^[0-9a-fA-F-]{8,64}$/.test(v) ? null : 'ETBİS kayıt numarası (siteId) geçersiz.'),
+};
+
+// [alan, Admin-Bezeichnung, Art, max. Länge, Pflicht]
+// DB-Schlüssel = 'sirket_' + alan. Reihenfolge = Reihenfolge im Admin.
+const SIRKET_ALANLAR = [
+  ['unvan', 'Ticaret unvanı', 'metin', 200, true],
+  ['kisaUnvan', 'Kısa unvan', 'metin', 80, true],
+  ['adres', 'Adres (sokak, bina, kat, daire)', 'metin', 250, true],
+  ['ilce', 'İlçe', 'metin', 60, true],
+  ['il', 'İl', 'metin', 60, true],
+  ['postaKodu', 'Posta kodu', 'postaKodu', 5, false],
+  ['telefon', 'Telefon', 'telefon', 30, true],
+  ['eposta', 'Genel e-posta', 'eposta', 120, true],
+  ['destekEposta', 'Destek e-postası', 'eposta', 120, true],
+  ['web', 'Şirket web sitesi', 'https', 200, false],
+  ['kep', 'KEP adresi', 'eposta', 120, false],
+  ['vkn', 'Vergi kimlik no (VKN)', 'vkn', 10, false],
+  ['vergiDairesi', 'Vergi dairesi', 'metin', 80, false],
+  ['mersis', 'MERSİS no', 'mersis', 16, false],
+  ['ticaretSicilNo', 'Ticaret sicil no', 'metin', 40, false],
+  ['odaAdi', 'Bağlı olunan oda', 'metin', 120, false],
+  ['naceKodu', 'Faaliyet (NACE) kodu', 'nace', 10, false],
+  ['naceAciklama', 'Faaliyet açıklaması', 'metin', 160, false],
+  ['etbisKayitNo', 'ETBİS kayıt no (siteId)', 'etbis', 64, false],
+];
+const SIRKET_ANAHTAR = SIRKET_ALANLAR.map(([a]) => 'sirket_' + a);
+
+// Mehrsprachige Texte: JSON {tr,de,en,ar,ru,uk,az}; leere Sprache = Standardtext der Website
+const COK_DILLI = [
+  ['footer_slogan', 'Footer kısa metni (logo altı)', 200],
+  ['seo_baslik', 'Sayfa başlığı (title)', 70],
+  ['seo_aciklama', 'Meta açıklaması (description)', 170],
+];
+
+// Stundenbremse für neue Konten (lib/dolandiricilik.js); Standard = bisher fest im Code
+const LIMIT_ALANLAR = [
+  ['limit_yeni_gun', 'Yeni hesap sayılma süresi (gün)', 7, 1, 90],
+  ['limit_ilan_saat', 'İlan / saat', 3, 1, 1000],
+  ['limit_mesaj_saat', 'Mesaj / saat', 30, 1, 1000],
+  ['limit_konusma_saat', 'Yeni konuşma / saat', 10, 1, 1000],
+  ['limit_teklif_saat', 'Teklif / saat', 10, 1, 1000],
+];
+
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k)];
+
+function jsonOku(s) {
+  try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
+}
+
+/**
+ * Prüft einen PATCH-Body. Liefert { yeni: {anahtar: deger} } oder { hata, alan }.
+ * Nur bekannte Schlüssel; Steuerzeichen und spitze Klammern werden abgelehnt (Ausgabe im HTML).
+ */
+function dogrula(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const yeni = {};
+  for (const [alan, ad, tur, max, zorunlu] of SIRKET_ALANLAR) {
+    const k = 'sirket_' + alan;
+    if (!(k in b)) continue;
+    const v = String(b[k] ?? '').replace(/\s+/g, ' ').trim();
+    if (!v) { if (zorunlu) return { hata: `${ad} boş bırakılamaz.`, alan: k }; yeni[k] = ''; continue; }
+    if (v.length > max) return { hata: `${ad} en fazla ${max} karakter olabilir.`, alan: k };
+    if (/[<>]/.test(v)) return { hata: `${ad}: < ve > kullanılamaz.`, alan: k };
+    const h = KONTROL[tur](v);
+    if (h) return { hata: `${ad}: ${h}`, alan: k };
+    yeni[k] = v;
+  }
+  for (const [k, ad, max] of COK_DILLI) {
+    if (!(k in b)) continue;
+    const g = b[k] && typeof b[k] === 'object' ? b[k] : jsonOku(b[k]);
+    const o = {};
+    for (const d of DILLER) {
+      const v = String(g[d] ?? '').replace(/\s+/g, ' ').trim();
+      if (!v) continue;
+      if (v.length > max) return { hata: `${ad} (${d.toUpperCase()}) en fazla ${max} karakter olabilir.`, alan: k };
+      if (/[<>]/.test(v)) return { hata: `${ad} (${d.toUpperCase()}): < ve > kullanılamaz.`, alan: k };
+      o[d] = v;
+    }
+    yeni[k] = JSON.stringify(o);
+  }
+  for (const [k, ad, , min, mx] of LIMIT_ALANLAR) {
+    if (!(k in b)) continue;
+    const s = String(b[k] ?? '').trim();
+    const n = Number(s);
+    if (!/^\d+$/.test(s) || n < min || n > mx) return { hata: `${ad}: ${min}–${mx} arasında bir tam sayı girin.`, alan: k };
+    yeni[k] = String(n);
+  }
+  return { yeni };
+}
+
+// ── Lesen mit kurzem Zwischenspeicher (30 s) ─────────────────────────────────
+let _onbellek = null, _zaman = 0;
+async function oku(query) {
+  if (_onbellek && Date.now() - _zaman < 30000) return _onbellek;
+  const { rows } = await query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [TUM_ANAHTAR]);
+  const o = {}; for (const r of rows) o[r.anahtar] = r.deger;
+  _onbellek = o; _zaman = Date.now();
+  return o;
+}
+function onbellekSil() { _onbellek = null; }
+
+/** Öffentlicher Teil: nur vorhandene Firmendaten-Schlüssel (fehlend = Rückfall im Frontend), Footer, SEO. */
+function genel(o) {
+  const sirket = {};
+  for (const [alan] of SIRKET_ALANLAR) if (('sirket_' + alan) in o) sirket[alan] = o['sirket_' + alan];
+  const dilli = (k) => { const j = jsonOku(o[k]); const r = {}; for (const d of DILLER) if (typeof j[d] === 'string' && j[d]) r[d] = j[d]; return r; };
+  return { sirket, footer: { slogan: dilli('footer_slogan') }, seo: { baslik: dilli('seo_baslik'), aciklama: dilli('seo_aciklama') } };
+}
+
+/** Stundenbremse: { yeniGun, ilan, mesaj, konusma, teklif } mit Standardwerten. */
+async function limitler(query) {
+  let o = {};
+  try { o = await oku(query); } catch { /* Standard */ }
+  const w = (k) => { const L = LIMIT_ALANLAR.find((x) => x[0] === k); const n = parseInt(o[k], 10); return Number.isFinite(n) && n >= L[3] && n <= L[4] ? n : L[2]; };
+  return { yeniGun: w('limit_yeni_gun'), ilan: w('limit_ilan_saat'), mesaj: w('limit_mesaj_saat'), konusma: w('limit_konusma_saat'), teklif: w('limit_teklif_saat') };
+}
+
+module.exports = { DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

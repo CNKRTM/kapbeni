@@ -794,6 +794,45 @@ app.patch('/admin/api/site-ayarlari', adminAuth, async (req, res) => {
   } catch (e) { hataYanit(res, e); }
 });
 
+// ── SİSTEM AYARLARI (P8, 08.12.2026): Firmendaten, Footer-Text, SEO, Stundenbremse ──
+// Schlüssel und Prüfung in api/src/lib/siteAyar.js (gemeinsam mit der öffentlichen Route /api/site/genel).
+// Rechte: Modul „ayarlar“ (yetki.js: /site-ayarlari…), Schreiben nur mit ayarlar:duzenle.
+app.get('/admin/api/site-ayarlari/sistem', adminAuth, async (req, res) => {
+  try {
+    const SA = require('../api/src/lib/siteAyar');
+    const { rows } = await db.query('SELECT anahtar, deger, guncelleme FROM site_ayarlari WHERE anahtar = ANY($1)', [SA.TUM_ANAHTAR]);
+    const degerler = {}, zaman = {};
+    for (const r of rows) { degerler[r.anahtar] = r.deger; zaman[r.anahtar] = r.guncelleme; }
+    for (const [k] of SA.COK_DILLI) degerler[k] = SA.jsonOku(degerler[k]);
+    res.json({
+      degerler, zaman, diller: SA.DILLER,
+      sirket_alanlar: SA.SIRKET_ALANLAR.map(([alan, ad, tur, max, zorunlu]) => ({ anahtar: 'sirket_' + alan, ad, tur, max, zorunlu })),
+      cok_dilli: SA.COK_DILLI.map(([anahtar, ad, max]) => ({ anahtar, ad, max })),
+      limitler: SA.LIMIT_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
+      duzenleyebilir: Y.darf(req, 'ayarlar', 'duzenle'),
+    });
+  } catch (e) { hataYanit(res, e); }
+});
+app.patch('/admin/api/site-ayarlari/sistem', adminAuth, async (req, res) => {
+  try {
+    if (!Y.darf(req, 'ayarlar', 'duzenle')) return res.status(403).json({ hata: 'Bu ayarı değiştirme yetkiniz yok.' });
+    const SA = require('../api/src/lib/siteAyar');
+    const d = SA.dogrula(req.body);
+    if (d.hata) return res.status(400).json({ hata: d.hata, alan: d.alan });
+    const anahtarlar = Object.keys(d.yeni);
+    if (!anahtarlar.length) return res.json({ ok: true, degisen: [] });
+    const { rows } = await db.query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [anahtarlar]);
+    const once = Object.fromEntries(rows.map((r) => [r.anahtar, r.deger]));
+    const degisen = anahtarlar.filter((k) => once[k] !== d.yeni[k]);
+    for (const k of degisen)
+      await db.query('INSERT INTO site_ayarlari(anahtar,deger,guncelleme) VALUES($1,$2,now()) ON CONFLICT (anahtar) DO UPDATE SET deger=$2, guncelleme=now()', [k, d.yeni[k]]);
+    SA.onbellekSil();
+    if (degisen.length) await Y.adminLog(req, { olay: 'site.sistem_ayarlari', modul: 'ayarlar', aksiyon: 'duzenle', hedefTip: 'ayar',
+      onceki: Object.fromEntries(degisen.map((k) => [k, once[k] ?? null])), sonraki: Object.fromEntries(degisen.map((k) => [k, d.yeni[k]])) });
+    res.json({ ok: true, degisen });
+  } catch (e) { hataYanit(res, e); }
+});
+
 // ── KURUMSAL ONAY BEKLEYENLER ──────────────────────────────────────────
 app.get('/admin/api/kurumsal-bekleyenler', adminAuth, async (req, res) => {
   try {

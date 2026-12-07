@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.93.0 — 2026-12-07
+
+P8 Sistem Ayarları
+
 ## 1.92.0 — 2026-12-07
 
 P7 Paketler-Texte

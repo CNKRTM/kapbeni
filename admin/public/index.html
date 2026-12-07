@@ -791,7 +791,7 @@ const SIDEBAR=[
     {id:'waayar',icon:'📱',label:'WhatsApp Ayarları',modul:'ayarlar'},
     {id:'sosyal',icon:'🔗',label:'Sosyal Medya & Ödeme',modul:'ayarlar',yeni:'2026-12-06',
       aciklama:'Website-Fußzeile: Social-Media-Links und iyzico/Banka-Logoleiste.'},
-    {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları',modul:'ayarlar'},
+    {id:'ayarlar',icon:'⚙️',label:'Sistem Ayarları',modul:'ayarlar',yeni:'2026-12-08',aciklama:'Firma ve iletişim bilgileri, footer metni, SEO, yeni hesap sınırları.'},
     {id:'yedekleme',icon:'💾',label:'Yedekleme',modul:'yedekleme',
       aciklama:'Gece yedeği (veritabanı + yüklemeler + harici kopya), yedek geçmişi ve geri yükleme testi.'},
     {id:'deployyonetimi',icon:'🚀',label:'Deploy Yönetimi',hazirlaniyor:true,modul:'ayarlar',
@@ -4192,22 +4192,73 @@ async function entTest(k,btn){
 }
 
 // ═══════════════════════════════════════════════
-// AYARLAR (placeholder)
+// SİSTEM AYARLARI (P8, 08.12.2026): Firmendaten, Footer-Text, SEO, Stundenbremse
+// Daten: GET/PATCH /site-ayarlari/sistem (admin/server.js, Prüfung in api/src/lib/siteAyar.js).
+// Website liest über /api/site/genel; leere Felder blendet sie aus. Firmendaten nie erfinden.
 // ═══════════════════════════════════════════════
-function vAyarlar(){
-  V(`<div style="max-width:500px">
-    <div class="card">
-      <div class="card-body">
-        <p class="section-title">Sistem Ayarları</p>
-        <p style="color:#94a3b8;font-size:13.5px;line-height:1.6">Sistem konfigürasyonu, site başlığı, iletişim bilgileri ve gelişmiş ayarlar bu bölümde yönetilecektir.</p>
-        <div style="margin-top:20px;padding:16px;background:#f8fafc;border-radius:12px;font-size:13.5px;color:#64748b;line-height:1.8">
-          <div style="display:flex;justify-content:space-between"><span>Sunucu Adı</span><strong>KapBeni API</strong></div>
-          <div style="display:flex;justify-content:space-between"><span>Platform</span><strong>Node.js / PostgreSQL</strong></div>
-          <div style="display:flex;justify-content:space-between"><span>Ortam</span><strong>${el('ortam-banner')?'Staging (test)':'Prod'}</strong></div>
-        </div>
-      </div>
+const SA_DIL_AD={tr:'Türkçe',de:'Deutsch',en:'English',ar:'العربية',ru:'Русский',uk:'Українська',az:'Azərbaycanca'};
+const SA_BEKLENEN=new Set(['sirket_vkn','sirket_vergiDairesi','sirket_mersis','sirket_ticaretSicilNo','sirket_odaAdi','sirket_naceKodu','sirket_naceAciklama']);
+let _sis=null;
+async function vAyarlar(){
+  Vloading();
+  const d=await api('/site-ayarlari/sistem').catch(()=>null);
+  if(!d||!d.sirket_alanlar){ V(`<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Sistem ayarları alınamadı</div></div>`); return; }
+  _sis=d; const ro=d.duzenleyebilir?'':'disabled', g=d.degerler||{};
+  const bos=d.sirket_alanlar.filter(a=>!(g[a.anahtar]||'').trim());
+  const alan=a=>{ const v=g[a.anahtar]??''; const leer=!String(v).trim();
+    return `<div><label>${escH(a.ad)}${a.zorunlu?' <span style="color:#b91c1c">*</span>':''}</label>
+      <input id="sis-${a.anahtar}" value="${escH(v)}" maxlength="${a.max}" ${ro}/>
+      ${leer?`<p style="font-size:11.5px;color:#b45309;margin-top:3px">${SA_BEKLENEN.has(a.anahtar)?'Boş · Burak’tan bekleniyor – sitede bu satır gizlenir':'Boş – sitede gizlenir'}</p>`:''}</div>`; };
+  const grp=(baslik,alt,keys)=>`<div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">${baslik}</p><p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">${alt}</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${d.sirket_alanlar.filter(a=>keys.includes(a.anahtar.slice(7))).map(alan).join('')}</div></div></div>`;
+  const dilli=c=>{ const o=g[c.anahtar]||{};
+    return `<div style="margin-bottom:14px"><p style="font-weight:600;color:#1a2e4a;font-size:13.5px;margin-bottom:6px">${escH(c.ad)} <span style="font-weight:400;color:#94a3b8">· en fazla ${c.max} karakter, boş dil = sitenin standart metni</span></p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+      ${d.diller.map(l=>`<div><label style="font-size:12px">${SA_DIL_AD[l]||l} (${l.toUpperCase()})</label><input id="sis-${c.anahtar}-${l}" value="${escH(o[l]||'')}" maxlength="${c.max}" ${l==='ar'?'dir="rtl"':''} ${ro}/></div>`).join('')}
+      </div></div>`; };
+  V(`<div style="max-width:980px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div><p style="font-size:20px;font-weight:800;color:#1a2e4a">Sistem Ayarları</p>
+      <p style="font-size:13px;color:#64748b">Firma ve iletişim bilgileri, footer metni, SEO ve yeni hesap sınırları. Değişiklikler sitede en geç 1–2 dakika içinde görünür.</p></div>
+      <span class="badge ${el('ortam-banner')?'amber':'green'}">${el('ortam-banner')?'Staging (test)':'Prod'}</span>
     </div>
+    ${bos.length?`<div class="card" style="margin-bottom:16px;border-color:#fde68a;background:#fffbeb"><div class="card-body" style="font-size:13px;color:#92400e;padding:14px 18px">
+      <strong>${bos.length} alan boş:</strong> ${bos.map(a=>escH(a.ad)).join(', ')}. Değerler resmi belgelerden (vergi levhası, ticaret sicili) girilmeli; tahmini değer girmeyin.</div></div>`:''}
+    ${grp('Firma bilgileri','Footer, Künye, Hakkımızda ve hukuki metinlerde kullanılır.',['unvan','kisaUnvan','vkn','vergiDairesi','mersis','ticaretSicilNo','odaAdi','naceKodu','naceAciklama','etbisKayitNo'])}
+    ${grp('Adres ve iletişim','Footer “İletişim Bilgileri”, Destek ve hukuki metinler.',['adres','ilce','il','postaKodu','telefon','eposta','destekEposta','web','kep'])}
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">Footer ve SEO metinleri</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">7 dilde. Kullanıcıya görünen metinler; “güvence”, “güvenli ödeme” gibi ifadeler kullanmayın.</p>
+      ${d.cok_dilli.map(dilli).join('')}
+    </div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">Yeni hesap sınırları (saatlik)</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">Belirtilen günden genç hesaplar için saatlik üst sınır. Aşılınca işlem 429 ile durur ve hesap “Riskli Hesaplar”da işaretlenir.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+      ${d.limitler.map(l=>`<div><label>${escH(l.ad)}</label><input type="number" id="sis-${l.anahtar}" min="${l.min}" max="${l.max}" value="${escH(g[l.anahtar]??l.standart)}" ${ro}/>
+        <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
+      </div>
+    </div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-body" style="font-size:13px;color:#64748b;line-height:1.8">
+      <div style="display:flex;justify-content:space-between"><span>Sunucu</span><strong>KapBeni API · Node.js / PostgreSQL</strong></div>
+      <div style="display:flex;justify-content:space-between"><span>Sosyal medya ve ödeme logoları</span><a href="#/sosyal">Sosyal Medya & Ödeme →</a></div>
+    </div></div>
+    ${d.duzenleyebilir?`<button class="btn btn-primary" onclick="sisKaydet(this)" style="width:100%;justify-content:center;padding:13px">💾 Kaydet</button>`:'<p style="font-size:13px;color:#94a3b8;text-align:center">Görüntüleme yetkisi · değişiklik için ayarlar:düzenle gerekir</p>'}
   </div>`);
+}
+async function sisKaydet(btn){
+  const d=_sis; if(!d) return; const b={};
+  for(const a of d.sirket_alanlar) b[a.anahtar]=el('sis-'+a.anahtar).value.trim();
+  for(const c of d.cok_dilli){ const o={}; for(const l of d.diller){ const v=el('sis-'+c.anahtar+'-'+l).value.trim(); if(v) o[l]=v; } b[c.anahtar]=o; }
+  for(const l of d.limitler) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
+  btn.disabled=true;
+  const r=await fetch(API+'/site-ayarlari/sistem',{method:'PATCH',headers:H(),body:JSON.stringify(b)}).then(x=>x.json().then(j=>({st:x.status,j}))).catch(()=>({st:0,j:{}}));
+  btn.disabled=false;
+  if(r.st===401){ logout(); return; } if(r.st===423){ kilitEkrani(); return; }
+  if(r.st===200&&r.j.ok){ showToast(r.j.degisen.length?`Kaydedildi ✓ (${r.j.degisen.length} değişiklik)`:'Değişiklik yok'); vAyarlar(); return; }
+  showToast(r.j.hata||'Kaydedilemedi','err');
+  const f=r.j.alan&&(el('sis-'+r.j.alan)||el('sis-'+r.j.alan+'-tr')); if(f){ f.focus(); f.style.borderColor='#dc2626'; }
 }
 
 // ═══════════════════════════════════════════════

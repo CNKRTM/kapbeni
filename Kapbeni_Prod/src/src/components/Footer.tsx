@@ -5,11 +5,11 @@
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
-import { SIRKET, tamAdres } from '../data/sirket'
+import { SIRKET, tamAdres, sirketYukle, useSirketSurum, siteMetni } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
 import { IST_APP } from '../lib/app'
 import DilSecici from './kb/DilSecici'
-import { t } from '../lib/dil'
+import { t, aktifDil, DIL_DEGISTI } from '../lib/dil'
 
 const KURUMSAL_LINKS = [
   { label: 'Hakkımızda', href: '/#/hakkimizda' },
@@ -48,6 +48,21 @@ const SOSYAL: [string, string, JSX.Element][] = [
   ['x', 'X', <i className="ti ti-brand-x" />],
   ['nsosyal', 'NSosyal', <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M4 3h4.2l7.3 11.2V3H20v18h-4.2L8.5 9.8V21H4z" /></svg>],
 ]
+// P8: Seitentitel und Meta-Beschreibung aus Admin › Sistem Ayarları (je Sprache), sonst Standardtext.
+// Nur ueberschreiben, wenn der Titel noch der Standard bzw. unser letzter Wert ist (Rechtsseiten setzen eigene Titel).
+const STANDART_BASLIK = 'Kap Beni – İkinci El Alışveriş'
+const STANDART_ACIKLAMA = "Kap Beni – Türkiye'nin ikinci el alışveriş platformu"
+let sonBaslik = ''
+function seoUygula() {
+  try {
+    const dil = aktifDil()
+    const baslik = siteMetni('seoBaslik', dil) || t(STANDART_BASLIK)
+    if (!sonBaslik || document.title === sonBaslik || document.title === STANDART_BASLIK) { document.title = baslik; sonBaslik = baslik }
+    const m = document.querySelector('meta[name="description"]')
+    if (m) m.setAttribute('content', siteMetni('seoAciklama', dil) || t(STANDART_ACIKLAMA))
+  } catch { /* nie stoeren */ }
+}
+
 const BANKALAR: [string, string][] = [
   ['Akbank', 'Akbank'], ['Albaraka', 'Albaraka Türk'], ['DenizBank', 'DenizBank'], ['Garanti', 'Garanti BBVA'],
   ['Halkbank', 'Halkbank'], ['IsBankasi', 'İş Bankası'], ['Kuveyt', 'Kuveyt Türk'], ['Qnb', 'QNB Finansbank'],
@@ -59,6 +74,14 @@ export default function Footer() {
   // Sammelliste 2, Punkt 16: Zahlungsleiste erst, wenn iyzico (aus Cankartim umgeleitet) live ist
   const [odemeLogolar, setOdemeLogolar] = useState(false)
   const [sosyal, setSosyal] = useState<Record<string, string>>({})
+  // P8: Firmendaten/Footer-Text aus dem Admin; rendert neu, sobald sie da sind (Rueckfall data/sirket.ts)
+  const surum = useSirketSurum()
+  useEffect(() => { sirketYukle() }, [])
+  useEffect(() => {
+    seoUygula()
+    window.addEventListener(DIL_DEGISTI, seoUygula)
+    return () => window.removeEventListener(DIL_DEGISTI, seoUygula)
+  }, [surum])
   useEffect(() => {
     if (IST_APP) return
     ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string> }>('/auth/yapilandirma')
@@ -108,7 +131,7 @@ export default function Footer() {
           <div className="cols">
             <div className="brand">
               <img src="/logo-navbar.webp" alt="Kap Beni" />
-              <p>{t("Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.")}</p>
+              <p>{siteMetni('slogan', aktifDil()) || t("Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.")}</p>
               {/* Betreiber: Compendus */}
               <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1.5" title={SIRKET.unvan}>
                 <span className="text-xs text-kb-mute">{t('{marka} bir Compendus ürünüdür', { marka: SIRKET.marka })}</span>
