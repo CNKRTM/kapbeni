@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.84.1 — 2026-12-07
+
+Admin: Login-Seite nach Cankartim, Çıkış yap oben, KolayBi-Infokarte
+
 ## 1.84.0 — 2026-12-07
 
 İlan yayında e-postası, App ohne Web-Kaufhinweis

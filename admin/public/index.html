@@ -158,6 +158,8 @@ html:has(body > .modal-backdrop){overflow:hidden}
   .sb-hamburger{display:inline-flex;margin-right:10px;background:#f1f5f9;border:none;border-radius:9px;padding:7px 10px;font-size:16px;cursor:pointer}
   .sb-schleier.offen{display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:39}
   .topbar{padding:12px 14px}
+  /* schmal: Kilitle/Çıkış nur als Icon, Admin-Name aus – beide Knöpfe bleiben sichtbar */
+  .tb-lbl,#topbar-admin{display:none}
   .view-wrap{padding:14px}
 }
 .ent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;align-items:start}
@@ -165,7 +167,16 @@ html:has(body > .modal-backdrop){overflow:hidden}
 .ent-link{display:flex;align-items:center;gap:6px;background:none;border:none;cursor:pointer;font-size:12.5px;font-weight:600;color:#475569;padding:0;margin:10px 0}
 .ent-link:hover{color:#1a2e4a}
 .giris-wrap{display:flex;min-height:100vh;background:#f8fafc}
-.giris-sol{flex:0 0 44%;background:#1a2e4a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px}
+.giris-sol{flex:0 0 44%;background:linear-gradient(150deg,#E53935 0%,#c62828 55%,#B61722 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;position:relative;overflow:hidden;color:#fff}
+/* 07.12.2026: Login-Seite nach Cankartim-Admin (rote Fläche, dekorative Kreise, weißes Logo, Schild) */
+.giris-kreis{position:absolute;border-radius:50%;pointer-events:none;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
+.giris-sol>*:not(.giris-kreis){position:relative;z-index:1}
+.giris-sol-logo{width:100%;max-width:340px;height:auto;display:block}
+.giris-schild{width:46px;height:46px;margin-top:34px;opacity:.95}
+.giris-ortam{font-size:20px;font-weight:800;margin-top:14px;letter-spacing:.2px}
+.giris-pw{position:relative}.giris-pw input{padding-right:44px!important}
+.giris-auge{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;cursor:pointer;color:#94a3b8;display:grid;place-items:center;border-radius:8px}
+.giris-auge:hover{color:#1a2e4a;background:#f1f5f9}
 .giris-logo-karte{background:#fff;border-radius:18px;padding:36px 32px;width:100%;max-width:380px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center}
 .giris-sag{flex:1;display:flex;flex-direction:column;min-width:0}
 .giris-banner{background:#fffbeb;border-bottom:1px solid #fde68a;color:#92400e;text-align:center;font-size:11.5px;font-weight:700;padding:6px 12px}
@@ -174,7 +185,7 @@ html:has(body > .modal-backdrop){overflow:hidden}
 .giris-mobil-logo{display:none;height:40px;width:auto;margin:0 auto 12px}
 .ts-slot:empty{display:none}
 .ts-slot{display:flex;flex-direction:column;align-items:center;min-height:65px}
-@media(max-width:900px){.giris-sol{display:none}.giris-mobil-logo{display:block}}
+@media(max-width:900px){.giris-wrap{flex-direction:column}.giris-sol{flex:0 0 auto;padding:16px 20px;flex-direction:row;gap:12px}.giris-sol-logo{max-width:150px}.giris-schild,.giris-sol-text{display:none}.giris-ortam{font-size:13px;margin:0}.giris-kreis{display:none}}
 .kilit{position:fixed;inset:0;z-index:300;display:flex;background:rgba(15,23,42,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .kilit-sol{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:48px 6vw;color:#fff}
 .kilit-saat{font-size:88px;font-weight:800;line-height:1;letter-spacing:-2px}
@@ -464,20 +475,21 @@ function girisSayfasi(inner){
   document.getElementById('app').innerHTML=`
   <div class="giris-wrap">
     <div class="giris-sol">
-      <div class="giris-logo-karte">
-        <img src="img/kapbeni-logo.webp" alt="Kap Beni" style="width:100%;max-width:300px;height:auto"/>
-        <p style="font-size:17px;font-weight:800;color:#1a2e4a;margin-top:18px">Kap Beni – Yönetim Paneli</p>
-        ${staging?'<span class="badge amber" style="margin-top:10px">Test Staging Server</span>':''}
-      </div>
-      <p style="color:#94a3b8;font-size:12.5px;margin-top:22px;text-align:center;max-width:320px;line-height:1.6">İlanlar, müşteriler ve sistem ayarları için yetkili personel paneli.</p>
+      <span class="giris-kreis" style="width:420px;height:420px;top:-140px;left:-160px"></span>
+      <span class="giris-kreis" style="width:260px;height:260px;bottom:-90px;right:-70px"></span>
+      <span class="giris-kreis" style="width:120px;height:120px;top:58%;left:12%"></span>
+      <span class="giris-kreis" style="width:70px;height:70px;top:16%;right:16%"></span>
+      <img src="img/kapbeni-logo-beyaz.png" alt="Kap Beni – Beğen, kap, senin olsun!" class="giris-sol-logo"/>
+      <span class="giris-schild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></span>
+      ${staging?'<p class="giris-ortam">Test Staging Server</p>':''}
     </div>
     <div class="giris-sag">
       ${staging?'<div class="giris-banner">TEST SUNUCUSU (STAGING) · Burası canlı sistem değildir. Veriler test amaçlıdır.</div>':''}
       <div class="giris-mitte">
         <div style="width:100%;max-width:400px">
           <div style="text-align:center;margin-bottom:18px">
-            <img src="img/kapbeni-logo.webp" alt="Kap Beni" class="giris-mobil-logo"/>
-            <h1 id="giris-baslik" style="font-size:22px;font-weight:800;color:#1a2e4a">Yönetici Girişi</h1>
+            <h1 style="font-size:22px;font-weight:800;color:#1a2e4a;display:flex;align-items:center;justify-content:center;gap:8px"><span style="width:24px;height:24px;color:#E53935;display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></span><span id="giris-baslik">Yönetim Paneli</span></h1>
+            <p style="font-size:13px;color:#64748b;margin-top:2px">Güvenli yönetici erişimi</p>
           </div>
           ${inner}
           <div style="margin-top:18px;font-size:12px;color:#64748b;line-height:1.7;text-align:center">
@@ -489,7 +501,7 @@ function girisSayfasi(inner){
       <div class="giris-fuss">
         <span id="giris-version">Kap Beni v${escH(c.version||'__APP_VERSION__')}${c.commit?' · '+escH(c.commit):''}</span>
         <img src="img/compendus-logo.webp" alt="Compendus" style="height:22px;width:auto"/>
-        <span>© Compendus Ltd. Şti. — Kap Beni bir Compendus ürünüdür</span>
+        <span>© Compendus Ltd. Şti. — Kap Beni bir Compendus Ürünüdür</span>
       </div>
     </div>
   </div>`;
@@ -498,19 +510,22 @@ function girisSayfasi(inner){
 }
 function girisFehler(t){ const e=el('login-err'); if(!e) return; e.textContent=t; e.classList.remove('hidden'); const c=el('login-card'); c?._aufklappen?.(); kpSchuetteln(c); }
 function girisFormHtml(){
-  return `${glasAuf()}<div class="kp-inhalt">
+  return `${glasAuf(false)}<div class="kp-inhalt">
     <div id="login-err" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium"></div>
     <div id="login-info" class="hidden mb-4 p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm font-medium"></div>
     <div class="space-y-3">
       <div><label for="login-email">E-posta</label><input id="login-email" type="email" autocomplete="username" placeholder="ad@kapbeni.com" onkeydown="if(event.key==='Enter')doLogin()"/></div>
-      <div><label for="login-pw">Şifre</label><input id="login-pw" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+      <div><label for="login-pw">Şifre</label><div class="giris-pw"><input id="login-pw" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/><button type="button" class="giris-auge" id="login-pw-auge" title="Şifreyi göster" aria-label="Şifreyi göster" aria-pressed="false" onclick="girisAuge()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <div id="ts-giris" class="ts-slot"></div>
       <button id="login-btn" onclick="doLogin()" class="btn btn-primary" style="width:100%;justify-content:center;padding:13px">Giriş Yap</button>
-      <div style="text-align:right"><a href="#/sifremi-unuttum" id="sifre-unuttum-link" style="font-size:12.5px;font-weight:600;color:#475569">Şifremi unuttum</a></div>
+      <div style="text-align:center"><a href="#/sifremi-unuttum" id="sifre-unuttum-link" style="font-size:12.5px;font-weight:600;color:#E53935">Şifremi Unuttum</a></div>
     </div>
   </div></div>`;
 }
 async function renderLogin(){ await girisCfgLaden(); girisRoute(); }
+// Auge am Passwortfeld: Klartext an/aus
+function girisAuge(){ const i=el('login-pw'), b=el('login-pw-auge'); if(!i||!b) return; const an=i.type==='password'; i.type=an?'text':'password';
+  b.setAttribute('aria-pressed',String(an)); b.title=an?'Şifreyi gizle':'Şifreyi göster'; b.setAttribute('aria-label',b.title); }
 function girisRoute(){
   if(TOKEN&&el('view')) return;
   const {r,q}=aktuelleRoute();
@@ -518,9 +533,8 @@ function girisRoute(){
   if(r==='yeni-sifre') return yeniSifreSayfa(q.get('t')||'');
   girisSayfasi(girisFormHtml());
   tsRender('ts-giris');
-  const eingeklappt=kpEinklappen(el('login-card'),()=>!el('login-err')?.classList.contains('hidden'));
-  // Eingeklappt kein Autofokus: der Fokus wuerde die Karte sofort aufklappen (Tab/Klick oeffnet sie)
-  if(!eingeklappt) setTimeout(()=>el('login-email')?.focus(),50);
+  // 07.12.2026: Karte offen wie bei Cankartim (Felder sofort sichtbar); das Einklappen (v1.36) ist hier aus.
+  setTimeout(()=>el('login-email')?.focus(),50);
 }
 // ── Şifremi unuttum ──
 const mailHinweis=()=>((GIRIS_CFG||{}).mail_kanali==='log')
@@ -947,7 +961,9 @@ function renderApp(){
             <span id="topbar-badge-text"></span>
           </div>
           <div id="topbar-admin" style="font-size:13px;color:#64748b;font-weight:500">KapBeni Admin</div>
-          <button id="kilitle-btn" class="btn btn-secondary btn-sm" onclick="kilitle('manuel')" title="Ekranı kilitle">🔒 Kilitle</button>
+          <button id="kilitle-btn" class="btn btn-secondary btn-sm" onclick="kilitle('manuel')" title="Ekranı kilitle" aria-label="Kilitle">🔒<span class="tb-lbl"> Kilitle</span></button>
+          <!-- 07.12.2026 (Burak): Abmelden oben, gleiche Funktion wie „Çıkış Yap“ in der Seitenleiste -->
+          <button id="cikis-btn" class="btn btn-secondary btn-sm" onclick="logout()" title="Çıkış yap" aria-label="Çıkış yap">🚪<span class="tb-lbl"> Çıkış yap</span></button>
         </div>
       </div>
       <div style="flex:1;background:#f8fafc">

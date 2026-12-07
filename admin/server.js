@@ -149,7 +149,7 @@ app.post('/admin/api/giris', async (req, res) => {
     const sid = await oturumAc(rows[0], req);
     await db.query('UPDATE admin_users SET son_giris=NOW() WHERE id=$1', [rows[0].id]);
     await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,detay,ip_adresi) VALUES('admin.giris','admin',$1,$2,$3)`,
-      [rows[0].id, JSON.stringify({ yontem: 'sifre' }), ip]);
+      [rows[0].id, JSON.stringify({ yontem: 'sifre', email: email.slice(0, 120) }), ip]);   // 07.12.2026: E-Mail auch bei Erfolg
     res.json({ token: adminToken(rows[0], sid), admin: adminOzet(rows[0]) });
   } catch (e) { console.error('[admin/giris]', e.message); res.status(500).json({ hata: 'Giriş yapılamadı' }); }
 });
