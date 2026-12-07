@@ -27,10 +27,12 @@ test('gültiger Link → Link-Sitzung, nur erlaubte Routen', async () => {
   const ben = await api('GET', '/auth/ben', { token: t });
   assert.strictEqual(ben.status, 200);
   assert.strictEqual((ben.body.user || ben.body).oturum_kapsam, 'super_kasse');
-  assert.strictEqual((await api('GET', '/super/benim', { token: t })).status, 200);
+  const sb = await api('GET', '/super/benim', { token: t });
+  assert.strictEqual(sb.status, 200);
+  assert.strictEqual(sb.body.kontingent, null, 'Link-Sitzung: kein Kurumsal-Kontingent angeboten');
   assert.strictEqual((await api('GET', '/ilanlar/benim', { token: t })).status, 200);
-  // Gesperrt: Ayarlar, Passwort, T.C., Konto löschen, Mail-Anforderung
-  for (const [m, p] of [['GET', '/ayarlar'], ['PUT', '/auth/sifre'], ['PUT', '/auth/tc'], ['DELETE', '/users/me'], ['POST', '/super/baglanti-iste'], ['GET', '/mesajlar/konusmalar']]) {
+  // Gesperrt: Ayarlar, Passwort, T.C., Konto löschen, Mail-Anforderung, Kurumsal-Kontingent, Bestellübersicht
+  for (const [m, p] of [['GET', '/ayarlar'], ['PUT', '/auth/sifre'], ['PUT', '/auth/tc'], ['DELETE', '/users/me'], ['POST', '/super/baglanti-iste'], ['GET', '/mesajlar/konusmalar'], ['POST', '/super/kontingent-kullan'], ['GET', '/odeme/siparislerim']]) {
     const x = await api(m, p, { token: t, body: m === 'GET' ? undefined : {} });
     assert.strictEqual(x.status, 403, `${m} ${p} → ${x.status}`);
     assert.strictEqual(x.body.giris_gerekli, true);

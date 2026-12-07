@@ -131,5 +131,9 @@ const s: Record<string, string> = {
   "Bir ilan yalnız bir kez seçilebilir.": "Объявление можно выбрать только один раз.",
   "Bu ilan zaten Süper.": "Это объявление уже Супер.",
   "Çok fazla deneme. Lütfen daha sonra tekrar deneyin.": "Слишком много попыток. Попробуйте позже.",
+  // Nacharbeit Sammelkasse (07.12.2026): abgelaufener Login-Link → normale Anmeldung, danach İlanlarım
+  "Bağlantının süresi doldu (30 dakika geçerlidir). Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "Срок действия ссылки истёк (она действует 30 минут). После входа вы сразу попадёте в «Мои объявления» и к выбору Супер-объявления.",
+  "Bu bağlantı daha önce kullanıldı. Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "Эта ссылка уже была использована. После входа вы сразу попадёте в «Мои объявления» и к выбору Супер-объявления.",
+  "Bağlantı geçersiz. Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "Ссылка недействительна. После входа вы сразу попадёте в «Мои объявления» и к выбору Супер-объявления.",
 }
 export default s

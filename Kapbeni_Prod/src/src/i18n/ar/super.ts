@@ -131,5 +131,9 @@ const s: Record<string, string> = {
   "Bir ilan yalnız bir kez seçilebilir.": "يمكن اختيار الإعلان مرة واحدة فقط.",
   "Bu ilan zaten Süper.": "هذا الإعلان مميز بالفعل.",
   "Çok fazla deneme. Lütfen daha sonra tekrar deneyin.": "محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.",
+  // Nacharbeit Sammelkasse (07.12.2026): abgelaufener Login-Link → normale Anmeldung, danach İlanlarım
+  "Bağlantının süresi doldu (30 dakika geçerlidir). Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "انتهت صلاحية الرابط (صالح لمدة 30 دقيقة). بعد تسجيل الدخول ستنتقل مباشرة إلى إعلاناتي واختيار إعلان سوبر.",
+  "Bu bağlantı daha önce kullanıldı. Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "تم استخدام هذا الرابط من قبل. بعد تسجيل الدخول ستنتقل مباشرة إلى إعلاناتي واختيار إعلان سوبر.",
+  "Bağlantı geçersiz. Giriş yaptıktan sonra doğrudan İlanlarım’a ve Süper İlan seçimine dönersiniz.": "الرابط غير صالح. بعد تسجيل الدخول ستنتقل مباشرة إلى إعلاناتي واختيار إعلان سوبر.",
 }
 export default s

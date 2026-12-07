@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.88.1 — 2026-12-07
+
+Sammelkasse-Nacharbeit: Link-Sitzung ohne Kontingent/Bestellübersicht, abgelaufener Link führt zur Anmeldung und zurück zu İlanlarım (7 Sprachen), Süper-Bildirim ?tip=
+
 ## 1.88.0 — 2026-12-07
 
 Hero-Slider eine Quelle (hero_slider, 7 Sprachen, Admin Vitrin neu), Mini-Karte ohne Testinserate

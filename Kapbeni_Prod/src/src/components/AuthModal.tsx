@@ -15,6 +15,7 @@ import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
+import { gbHinweis } from '../lib/girisBaglantisi'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
 // nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
@@ -412,6 +413,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
             {error && <div className="kb-au-hata" role="alert">{error}</div>}
             {notice && <div className="kb-au-bilgi" role="status">{notice}</div>}
+            {/* Süper-Sammelkasse: Login-Link aus der Mail abgelaufen/benutzt → freundlicher Hinweis, nach der Anmeldung geht es zu İlanlarım */}
+            {istGiris && !notice && !error && gbHinweis() && <div className="kb-au-bilgi" role="status">{t(gbHinweis() as string)}</div>}
 
             {istGiris && (
               <form onSubmit={handleLogin} noValidate>

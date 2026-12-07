@@ -29,12 +29,15 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const kapsamSecret = () => crypto.createHmac('sha256', String(process.env.JWT_SECRET || '')).update('kapbeni-giris-baglantisi-super-kasse-v1').digest('hex');
 
 // Erlaubte Routen mit Link-Sitzung: [Methode, Pfad-Regex auf req.originalUrl ohne Query]
+// Nur İlanlarım-Ansicht, Süper-Auswahl und Kasse/Zahlung (Nacharbeit 07.12.2026): kein Kurumsal-Kontingent
+// (kontingent-kullan kostet ohne Zahlung), keine Bestellübersicht (siparislerim). GET /odeme/siparis/KB-…
+// bleibt für die Ergebnisanzeige nach der Zahlung.
 const IZINLI = [
   ['GET', /^\/api\/auth\/ben\/?$/],
   ['GET', /^\/api\/ilanlar\/benim(\/arsiv)?\/?$/],
   ['GET', /^\/api\/super\/(benim|onizleme)\/?$/],
-  ['POST', /^\/api\/super\/(sepet-onizleme|sepet-siparis|siparis|kontingent-kullan)\/?$/],
-  ['GET', /^\/api\/odeme\/(config|fatura-bilgisi|siparislerim)\/?$/],
+  ['POST', /^\/api\/super\/(sepet-onizleme|sepet-siparis|siparis)\/?$/],
+  ['GET', /^\/api\/odeme\/(config|fatura-bilgisi)\/?$/],
   ['GET', /^\/api\/odeme\/siparis\/KB-\d{6,}\/?$/],
 ];
 function izinliMi(method, url) {

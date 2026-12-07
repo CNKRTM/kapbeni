@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { pushCikis } from '../lib/push'
 import { authApi, User } from '../api'
-import { GB_TOKEN, girisBaglantisiKullan } from '../lib/girisBaglantisi'
+import { GB_TOKEN, girisBaglantisiKullan, gbHinweisSil } from '../lib/girisBaglantisi'
 
 interface AuthContextType {
   user: User | null
@@ -30,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   const [meBitti, setMeBitti] = useState(false)
+  // Normale Anmeldung da → Hinweis „Link abgelaufen“ aus der Mail entfernen
+  useEffect(() => { if (user && (user as any).oturum_kapsam !== 'super_kasse') gbHinweisSil() }, [user])
   useEffect(() => {
     let abgebrochen = false
     // Sitzung 24: Login-Link aus der Mail (#/panel/ilanlarim?…&gb=) – nur ohne bestehende Anmeldung einlösen.
