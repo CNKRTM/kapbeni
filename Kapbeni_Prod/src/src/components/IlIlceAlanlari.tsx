@@ -24,11 +24,18 @@ interface Props {
   inputStyle?: React.CSSProperties
   /** Ohne Beschriftung (z. B. im Filter, wo die Ueberschrift darueber steht). */
   ohneLabel?: boolean
+  /** Klassen der beiden Zellen (z. B. `kb-f` / `kb-f bad` in der Süper-Kasse). */
+  zelleCls?: { il?: string; ilce?: string }
+  /** Zusatz hinter der Beschriftung (z. B. Pflicht-Stern, „isteğe bağlı“). */
+  ilEk?: React.ReactNode
+  ilceEk?: React.ReactNode
+  /** id des İl-Eingabefelds (für Fokus bei Fehlern) */
+  ilId?: string
 }
 
 export default function IlIlceAlanlari({
   il, ilce, onIl, onIlce, inputCls, labelCls = 'block text-xs font-bold text-gray-700 mb-1.5',
-  ilLabel = t('İl'), ilceLabel = t('İlçe'), ilHata, inputStyle, ohneLabel,
+  ilLabel = t('İl'), ilceLabel = t('İlçe'), ilHata, inputStyle, ohneLabel, zelleCls, ilEk, ilceEk, ilId,
 }: Props) {
   const iller = useIller()
   const ilceler = useIlceler(il)
@@ -42,8 +49,8 @@ export default function IlIlceAlanlari({
 
   return (
     <>
-      <div>
-        {!ohneLabel && <label className={labelCls}>{ilLabel}</label>}
+      <div className={zelleCls?.il}>
+        {!ohneLabel && <label className={labelCls} htmlFor={ilId}>{ilLabel}{ilEk}</label>}
         <Combobox
           value={il}
           onChange={(v) => {
@@ -58,11 +65,12 @@ export default function IlIlceAlanlari({
           className={inputCls}
           style={inputStyle}
           ariaLabel={ilLabel}
+          id={ilId}
         />
         {ilHata && <span className="text-red-500 text-xs mt-1 block">{ilHata}</span>}
       </div>
-      <div>
-        {!ohneLabel && <label className={labelCls}>{ilceLabel}</label>}
+      <div className={zelleCls?.ilce}>
+        {!ohneLabel && <label className={labelCls}>{ilceLabel}{ilceEk}</label>}
         <Combobox
           value={ilce}
           onChange={(v) => {

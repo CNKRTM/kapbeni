@@ -29,6 +29,9 @@ export interface SuperIlan {
   yayinda?: boolean
   ana_kategori_slug?: string | null
   faktor?: number | null
+  /** Standort der İlan – Vorbelegung İl/İlçe der Rechnung, wenn das Profil keinen hat */
+  sehir?: string | null
+  ilce?: string | null
 }
 export interface SuperKontingent { birim_kalan: number; bitis: string | null; birim_toplam?: number }
 export interface SuperBenim { ilanlar: SuperIlan[]; kontingent: SuperKontingent | null }
@@ -72,6 +75,8 @@ export async function superBenim(): Promise<SuperBenim> {
       yayinda: typeof x.yayinda === 'boolean' ? x.yayinda : undefined,
       ana_kategori_slug: x.ana_kategori_slug || null,
       faktor: x.faktor != null ? sayi(x.faktor) : null,
+      sehir: x.sehir || null,
+      ilce: x.ilce || null,
     })),
     kontingent: k && sayi(k.birim_kalan) >= 0 ? { birim_kalan: sayi(k.birim_kalan), bitis: k.bitis || null, birim_toplam: k.birim_toplam != null ? sayi(k.birim_toplam) : undefined } : null,
   }

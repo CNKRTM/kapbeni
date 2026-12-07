@@ -97,5 +97,7 @@ const s: Record<string, string> = {
   "Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.": "Zu viele Zahlungsversuche. Bitte versuche es etwas später erneut.",
   "İşlem yapılamadı": "Aktion konnte nicht ausgeführt werden",
   "Paket satın alma web sitesinden yapılır.": "Pakete werden auf der Website gekauft.",
+  // İl-Auswahl in der Kasse (Dropdown, 07.12.2026)
+  "Lütfen listeden bir il seçin.": "Bitte wähle eine Provinz aus der Liste.",
 }
 export default s

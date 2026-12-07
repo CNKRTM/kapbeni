@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.5 — 2026-12-07
+
+Süper-Kasse: İl/İlçe als Auswahlfelder (81 İl, İlçe je İl), Vorbelegung aus Profil bzw. İlan-Standort
+
+- docs: Chronik Sitzung 23 (v1.83.0–v1.83.4, App 0.6.1/0.6.2, YZ-Test, E2E, Rechnung über Cankartim-Gateway)
+
 ## 1.83.4 — 2026-12-07
 
 E2E 23: EN-Text Süper-Kasse Başlangıç = Start

@@ -14,6 +14,8 @@ import { odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
+import IlIlceAlanlari from './IlIlceAlanlari'
+import { useIller, tuerkischGleich } from '../data/iller'
 import {
   superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
   SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan,
@@ -42,6 +44,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const [odemeAktif, setOdemeAktif] = useState<boolean | null>(null)
   const [hesapTipi, setHesapTipi] = useState<'bireysel' | 'kurumsal' | null>((user as any)?.hesap_tipi || null)
   const [fatura, setFatura] = useState<any>({})
+  const [faturaGeladen, setFaturaGeladen] = useState(false)
+  const iller = useIller()
   const [onayMs, setOnayMs] = useState(false)
   const [onayOb, setOnayOb] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
@@ -66,12 +70,18 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         if (i) { setIlan(i); setAdim(b.kontingent && b.kontingent.birim_kalan > 0 ? 'hak' : 'sure') }
       }
     }).catch(() => setBenim({ ilanlar: [], kontingent: null }))
-    if (!IST_APP) {
-      odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
-      odemeApi.faturaBilgisi().then((f: any) => { setFatura(f || {}); if (f?.hesap_tipi) setHesapTipi(f.hesap_tipi) }).catch(() => {})
-    }
+    if (!IST_APP) odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
+    // Vorbelegung (letzte Bestellung bzw. Profil) auch in der App, damit İl/İlçe nicht leer stehen
+    odemeApi.faturaBilgisi().then((f: any) => { setFatura((alt: any) => ({ ...(f || {}), ...alt })); if (f?.hesap_tipi) setHesapTipi(f.hesap_tipi) })
+      .catch(() => {}).finally(() => setFaturaGeladen(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn])
+
+  // Kein İl aus Profil/letzter Bestellung: Standort der gewählten İlan übernehmen
+  useEffect(() => {
+    if (!faturaGeladen || !ilan?.sehir) return
+    setFatura((f: any) => (f.il ? f : { ...f, il: ilan.sehir, ilce: f.ilce || ilan.ilce || '' }))
+  }, [faturaGeladen, ilan])
 
   // Vorbelegung der Stufe: Wahl von der Preisseite, sonst die mittlere (empfohlene)
   useEffect(() => {
@@ -120,12 +130,19 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     setHata(null); setHataAlan([])
     if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
     if (!kod) return
+    // İl muss aus der Liste der 81 Provinzen stammen (Schreibweise der DB)
+    let fb = fatura
+    if (iller.length) {
+      const bekannt = iller.find((x) => tuerkischGleich(x.ad, String(fatura.il || '').trim()))
+      if (!bekannt) { setHata(t('Lütfen listeden bir il seçin.')); setHataAlan(['il']); return }
+      if (bekannt.ad !== fatura.il) { fb = { ...fatura, il: bekannt.ad }; setFatura(fb) }
+    }
     setLaeuft(true)
     try {
       const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
       const r: any = kurumsalMod
-        ? await superApi.kurumsalSiparis({ kod, fatura, onaylar })
-        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod, fatura, onaylar })
+        ? await superApi.kurumsalSiparis({ kod, fatura: fb, onaylar })
+        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod, fatura: fb, onaylar })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
       setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
@@ -273,7 +290,17 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">{feld('vkn', t('Vergi no (VKN)'))}{feld('vergi_dairesi', t('Vergi dairesi'))}</div>
         </>) : feld('ad_soyad', t('Ad soyad'))}
         {feld('adres', t('Adres'))}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', t('İl'))}{feld('ilce', t('İlçe'), true)}{feld('posta_kodu', t('Posta kodu'), true)}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">
+          {/* İl/İlçe: dieselben Auswahlfelder wie in İlan ver (Daten aus /api/iller, 81 İl, İlçe je İl) */}
+          <IlIlceAlanlari il={fatura.il || ''} ilce={fatura.ilce || ''}
+            onIl={(v) => { setFatura((f: any) => ({ ...f, il: v })); setHataAlan((a) => a.filter((x) => x !== 'il')) }}
+            onIlce={(v) => setFatura((f: any) => ({ ...f, ilce: v }))}
+            inputCls="kb-inp" labelCls="" ilLabel={t('İl')} ilceLabel={t('İlçe')} ilId="sk-il"
+            inputStyle={hataAlan.includes('il') ? { borderColor: 'var(--red)' } : undefined}
+            zelleCls={{ il: `kb-f${hataAlan.includes('il') ? ' bad' : ''}`, ilce: 'kb-f' }}
+            ilEk={<span className="req">*</span>} ilceEk={<span className="opt">{t('isteğe bağlı')}</span>} />
+          {feld('posta_kodu', t('Posta kodu'), true)}
+        </div>
 
         <label className="kb-chk">
           <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />
