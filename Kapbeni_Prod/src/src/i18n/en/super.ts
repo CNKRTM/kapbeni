@@ -27,7 +27,7 @@ const s: Record<string, string> = {
   "Ana sayfadaki Süper İlanlar alanında diğer Süper ilanlarla dönüşümlü, Keşfet’te ve kategorinde üst sıralarda.": "In the Super listings area of the home page, in rotation with other Super listings, and near the top in Discover and in its category.",
   "Ana sayfadaki Süper İlanlar alanında dönüşümlü gösterilir": "Shown in rotation in the Super listings area of the home page",
   "Ayda {n} Süper hafta": "{n} Super weeks per month",
-  "Başlangıç": "Starter",
+  "Başlangıç": "Start",
   "Pro": "Pro",
   "Mağaza+": "Store+",
   "Bu ilan zaten Süper; yeni süre kalan süreye eklenir.": "This listing is already Super; the new period is added to the remaining time.",

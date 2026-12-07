@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.83.4 — 2026-12-07
+
+E2E 23: EN-Text Süper-Kasse Başlangıç = Start
+
 ## 1.83.3 — 2026-12-07
 
 E2E 23: Riskli Hesaplar zählt Moderations-Flags, API-Fehler in Süper-Kasse übersetzt (7 Sprachen)
