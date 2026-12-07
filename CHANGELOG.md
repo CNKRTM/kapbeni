@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.86.1 — 2026-12-07
+
+P4: öffentliche İlan-Feldliste (Whitelist), alte Admin-Routen 410, /agim/davet entfernt
+
 ## 1.86.0 — 2026-12-07
 
 P2: Destek-Verlauf (Ticket ansehen/antworten), FAQ in 7 Sprachen, Güvence-Altinhalte raus, Chatbot entfernt

@@ -20,5 +20,5 @@ router.delete('/takip/:userId', authMiddleware, async (req,res)=>{
   await query('DELETE FROM takipler WHERE takip_eden=$1 AND takip_edilen=$2',[req.user.id,req.params.userId]);
   res.json({ok:true});
 });
-router.post('/davet', authMiddleware, (req,res)=>res.json({link:`https://sattimgitti.transas24.com/giris?ref=${req.user.id}`}));
+// P4 (07.12.2026): POST /davet entfernt – niemand rief es auf, und der Link zeigte auf die alte Domain sattimgitti.transas24.com.
 module.exports=router;

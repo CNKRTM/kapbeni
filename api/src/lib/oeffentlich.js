@@ -20,4 +20,58 @@ function oeffentlichSql(a = 'i') {
     AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER})))`
 }
 
-module.exports = { oeffentlichSql }
+// ════════════════════════════════════════════════════════════════════════════
+//  P4 (07.12.2026): Feld-Whitelist für öffentliche İlan-Antworten.
+//  Vorher gingen /api/ilanlar und /api/ilanlar/:id mit `i.*` hinaus (~108 Felder,
+//  darunter ai_score, ai_not, ai_karar, sikayet_sayisi, admin_kontrol_*, gizli_*,
+//  alici_id). Jetzt geht nur hinaus, was SPA und App (Capacitor = dieselbe SPA) lesen
+//  (src/api/index.ts ilanZuListing, pages/Details.tsx, App.tsx). Neue Felder hier
+//  ergänzen, sonst kommen sie nicht beim Browser an.
+//  Eigentümer-Ansichten (/ilanlar/benim, Detail mit eigenem Token, Süper-Kasse)
+//  nutzen diese Liste nicht.
+//  test_verisi bleibt drin: Muster-İlanlar sind sichtbar und tragen das Etikett „Örnek“.
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Spalten aus ilanlar, die öffentlich sein dürfen (Karte + Detail). */
+const ILAN_FELDER = [
+  'id', 'uuid', 'user_id', 'kategori_id', 'baslik', 'aciklama', 'fiyat', 'durum', 'ilan_durum',
+  'sehir', 'ilce', 'il_id', 'ilce_id', 'kargo_var', 'elden_teslim', 'kargo_ucreti', 'kargo_ucreti_kime',
+  'teslimat_elden', 'teslimat_kargo', 'goruntulenme', 'favori_sayisi', 'created_at', 'updated_at',
+  'has_video', 'video_url', 'video_poster_url', 'video_durum', 'pazarlik', 'teklife_acik',
+  'ilan_no', 'ilan_numarasi', 'boost_type', 'boost_bitis', 'test_verisi',
+]
+/** Zusatzfelder der Listen-Abfrage (Joins/Unterabfragen). */
+const LISTE_EK = [
+  'super', 'kategori_ad', 'kategori_slug', 'ad', 'soyad', 'satici_puan_ort', 'satici_puan_say',
+  'ana_foto', 'ozellik_degerleri',
+]
+/** Zusatzfelder der Detail-Abfrage (Verkäuferkasten, Kategoriepfad, Medien).
+ *  satici_musteri_no bleibt öffentlich: Burak-Entscheidung F18 (Müşteri No in der Satıcı-Box, seit v1.11). */
+const DETAY_EK = [
+  ...LISTE_EK, 'satici_id', 'satici_uuid', 'avatar_url', 'hesap_tipi', 'firma_adi',
+  'satici_tc_dogrulandi', 'satici_tc_durumu', 'satici_tc_kayitli', 'satici_musteri_no', 'satici_kayit_tarihi',
+  'satici_telefon', 'satici_kayitli_satici', 'alici_puan_ort', 'alici_puan_say', 'satici_aktif_ilan',
+  'ana_kategori_slug', 'kategori_yolu', 'kiralik_arac', 'fotograflar', 'ozellikler', 'durum_etiket',
+]
+const FOTO_FELDER = ['id', 'url', 'sira', 'ana_foto']   // ohne sha256/dhash (interne Dublettenprüfung)
+
+function auswahl(row, felder) {
+  const o = {}
+  if (!row) return o
+  for (const f of felder) if (Object.prototype.hasOwnProperty.call(row, f)) o[f] = row[f]
+  return o
+}
+
+/** Eine İlan-Zeile für öffentliche Listen (Karte). */
+function oeffentlichListe(row) {
+  return auswahl(row, [...ILAN_FELDER, ...LISTE_EK])
+}
+
+/** Eine İlan-Zeile für die öffentliche Detailansicht (fremder Betrachter). */
+function oeffentlichDetay(row) {
+  const o = auswahl(row, [...ILAN_FELDER, ...DETAY_EK])
+  if (Array.isArray(o.fotograflar)) o.fotograflar = o.fotograflar.map((f) => auswahl(f, FOTO_FELDER))
+  return o
+}
+
+module.exports = { oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }

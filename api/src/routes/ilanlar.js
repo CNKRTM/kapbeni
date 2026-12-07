@@ -10,7 +10,8 @@ const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
 // Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
-const { oeffentlichSql } = require('../lib/oeffentlich');
+const { oeffentlichSql, oeffentlichListe, oeffentlichDetay } = require('../lib/oeffentlich');
+// P4: oeffentlichListe/oeffentlichDetay = Feld-Whitelist fuer fremde Betrachter (keine ai_*, gizli_*, admin_kontrol_*, alici_id …)
 const { superSql } = require('../lib/superIlan');   // Sitzung 21: Süper = boost_type='super' AND boost_bitis > now()
 // Zustand (4 Stufen) und Kategorie-Merkmale/Marke — Auftragssammlung M
 const ozellik = require('../lib/ozellik');
@@ -215,7 +216,7 @@ const ilanUpload = (req, res, next) => ilanFelder(req, res, (err) => {
 router.get('/', async (req, res) => {
   try {
     const { kategori, kategori_slug, alt_kategori, il, ilce, fiyat_min, fiyat_max, min_fiyat, max_fiyat,
-      q, kelime, ilan_tarihi, satici_puani, plus_ilan, videolu, cuzdan_guvende, ucretsiz_kargo,
+      q, kelime, ilan_tarihi, satici_puani, plus_ilan, videolu, ucretsiz_kargo,
       elden_al, kuponlu, durum, siralama='varsayilan', sayfa=1, sehir } = req.query;
     // Seitengroesse hoechstens 48; weitere Seiten ueber `sayfa` (Stufe B: kein festes Gesamtlimit mehr)
     const limit = Math.max(1, Math.min(+(req.query.limit||24) || 24, 48));
@@ -237,7 +238,7 @@ router.get('/', async (req, res) => {
     if (satici_puani){ where.push(`u.puan >= $${p}`); params.push(satici_puani); p++; }
     if (plus_ilan==='true') where.push(superSql('i'));   // alter Parametername, heute = nur Süper-İlanlar
     if (videolu==='true') where.push("i.has_video=true");
-    if (cuzdan_guvende==='true') where.push("i.cuzdan_guvende=true");
+    // P4: Filter cuzdan_guvende entfernt (Altlast, Kap Beni ist am Verkauf nicht beteiligt)
     if (ucretsiz_kargo==='true') where.push("i.ucretsiz_kargo=true");
     if (elden_al==='true') where.push("i.elden_al_kartla_ode=true");
     if (kuponlu==='true') where.push("i.kuponlu=true");
@@ -250,8 +251,7 @@ router.get('/', async (req, res) => {
       'en-cok-goruntulenen':'i.goruntulenme DESC',
     }[siralama] || `(${superSql('i')}) DESC, i.created_at DESC`;
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
-    const sel = `SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad, u.puan as satici_puan, u.toplam_satis,
-      u.musteri_no as satici_musteri_no, u.created_at as satici_kayit_tarihi,
+    const sel = `SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
       -- Kategorie-Merkmale je İlan (alan_adi -> Wert) fuer die Fachfilter der Ergebnisseite (UI A Stufe 2)
@@ -268,7 +268,7 @@ router.get('/', async (req, res) => {
       zirve = (await query(`${stripSel} ${stripFrom} AND ${superSql('i')} ORDER BY RANDOM() LIMIT 20`,[slug])).rows;
       plus  = zirve.slice(0, 10);
     }
-    res.json({ toplam: cnt[0].t, sayfa:+sayfa, limit, ilanlar: rows, zirve_ilanlar: zirve, plus_ilanlar: plus });
+    res.json({ toplam: cnt[0].t, sayfa:+sayfa, limit, ilanlar: rows.map(oeffentlichListe), zirve_ilanlar: zirve, plus_ilanlar: plus });
   } catch(e){ res.status(500).json({ hata: e.message }); }
 });
 
@@ -390,7 +390,8 @@ router.get('/:uuid', async (req, res) => {
     delete antwort.video_is_id;
     // G1: gewählter Käufer ist intern; Altwert users.puan (Standard 5.00) nie als Bewertung zeigen
     delete antwort.alici_id; delete antwort.satici_puan;
-    res.json(antwort);
+    // P4: Fremde Betrachter bekommen nur die öffentliche Feldliste; der Eigentümer weiter alles (Bearbeiten-Maske).
+    res.json(istEigentuemer ? antwort : oeffentlichDetay(antwort));
   } catch(e) { res.status(500).json({ hata: e.message }); }
 });
 
@@ -969,8 +970,7 @@ router.get('/ozellikler/:kategori_id', async (req, res) => {
   } catch(e){ res.status(500).json({ hata: e.message }); }
 });
 
-// ── Overnight: İlan Uzatma + Admin ──────────────────────────────
-const { requireAdmin: _reqAdmin } = require('../middleware/auth');
+// ── Overnight: İlan Uzatma ──────────────────────────────
 
 // POST /:uuid/uzat – İlan süresini 30 gün uzat
 router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
@@ -995,24 +995,10 @@ router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// PATCH /admin/:uuid/durum – yayın durumu değiştir
-router.patch('/admin/:uuid/durum', _reqAdmin, async (req, res) => {
-  try {
-    await query('UPDATE ilanlar SET yayin_durum=$1 WHERE uuid=$2', [req.body.durum, req.params.uuid]);
-    await meiliSync.syncListing(String(req.params.uuid));   // Ausblenden/Einblenden wirkt sofort in der Suche
-    res.json({ ok: true });
-  } catch (e) { console.error('[ilanlar/admin/durum]', e.message); res.status(400).json({ hata: 'Geçersiz istek' }); }
-});
-
-// GET /admin/all – tüm ilanlar (durum filtreli)
-router.get('/admin/all', _reqAdmin, async (req, res) => {
-  const { durum } = req.query;
-  const params = []; let where = '';
-  if (durum && durum !== 'all') { params.push(durum); where = 'WHERE i.yayin_durum = $1'; }
-  const r = await query(`SELECT i.uuid, i.ilan_no, i.baslik, i.fiyat, i.yayin_durum, i.sikayet_sayisi,
-     i.son_gecerlilik, i.created_at, k.ad as satici_ad FROM ilanlar i
-     LEFT JOIN users k ON k.id=i.user_id ${where} ORDER BY i.created_at DESC LIMIT 200`, params);
-  res.json(r.rows);
-});
+// P4 (07.12.2026): alte Admin-Routen /admin/:uuid/durum und /admin/all abgeschaltet.
+// Sie prüften nur users.rol='admin' und schrieben kein admin_log; aufgerufen hat sie niemand mehr.
+// Yayın-Steuerung läuft über den Admin (:3002, Rollen + admin_log).
+router.all(['/admin/:uuid/durum', '/admin/all'], (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
 
 module.exports = router;
