@@ -49,3 +49,31 @@ test('Versandregeln: Schalter, Testkonto, Tercih, Adresse', () => {
   assert.equal(m.atlamaSebebi({ ...ok, silindi_at: new Date() }, true), 'atlandi:silindi');
   assert.equal(m.atlamaSebebi({ ...ok, bildirim_email: null }, true), null);
 });
+
+test('Süper-Knopf: nur wenn verlangt, Link mit ilan=, kein Preis', () => {
+  const ohne = m.olustur({ ilan, dil: 'tr' });
+  assert.ok(!ohne.html.includes('ilan=637a9e50') && !/Süper İlan'a çevir/.test(ohne.html + ohne.text));
+  for (const d of DILLER) {
+    const mit = m.olustur({ ilan: { ...ilan, baslik: 'X' }, dil: d, superButon: true });
+    assert.match(mit.html, /href="https:\/\/kapbeni\.com\/#\/panel\/ilanlarim\?super=1&ilan=637a9e50-2d89-4040-a274-38e080fab704"/);
+    assert.ok(mit.html.includes(M.ilan_yayinda[d].superButon.replace("'", '&#39;')), d);
+    assert.match(mit.text, /ilanlarim\?super=1&ilan=/);
+    const sichtbar = mit.html.replace(/<[^>]+>/g, ' ').replace(/https?:\/\/\S+/g, ' ') + mit.text.replace(/https?:\/\/\S+/g, ' ');
+    assert.ok(!/fiyat|preis|price|₺|\bTL\b|\d+[.,]\d{2}/i.test(sichtbar), d);
+  }
+});
+
+test('Boost-Prüfung im Moment des Versands: aktiver Boost → kein Knopf, abgelaufen/keiner → Knopf', () => {
+  const jetzt = new Date('2026-12-07T12:00:00Z');
+  const aktiv = { boost_type: 'super', boost_bitis: '2026-12-14T10:00:00Z' };
+  const abgelaufen = { boost_type: 'super', boost_bitis: '2026-12-01T10:00:00Z' };
+  const keiner = { boost_type: null, boost_bitis: null };
+  assert.equal(m.boostAktif(aktiv, jetzt), true);
+  assert.equal(m.boostAktif(abgelaufen, jetzt), false);
+  assert.equal(m.boostAktif(keiner, jetzt), false);
+  assert.equal(m.superButonGoster(aktiv, true, jetzt), false);
+  assert.equal(m.superButonGoster(abgelaufen, true, jetzt), true);
+  assert.equal(m.superButonGoster(keiner, true, jetzt), true);
+  // Schalter aus (Code-Standard) → nie ein Knopf
+  assert.equal(m.superButonGoster(keiner, false, jetzt), false);
+});

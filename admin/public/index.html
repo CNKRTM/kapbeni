@@ -3867,12 +3867,13 @@ async function vEntegrasyonlar(){
   _ent={..._ent,liste:d.entegrasyonlar,duzenle:d.duzenleyebilir,mail:d.mail_kanali,ortam:d.ortam,sifreleme:d.sifreleme};
   // Schalter „İlan yayında e-postası“ (site_ayarlari, leer = an)
   const sa=await api('/site-ayarlari').catch(()=>null);
-  _ent.ilanYayinda=!(sa&&sa.ilan_yayinda_eposta==='0'); _ent.ayarDuzenle=sa?sa.duzenleyebilir!==false:false;
+  _ent.ilanYayinda=!(sa&&sa.ilan_yayinda_eposta==='0'); _ent.superButon=!!(sa&&sa.ilan_yayinda_super_buton==='1'); _ent.ayarDuzenle=sa?sa.duzenleyebilir!==false:false;
   entRender();
 }
-async function ilanYayindaKaydet(cb){
-  const r=await api('/site-ayarlari',{method:'PATCH',body:JSON.stringify({ilan_yayinda_eposta:cb.checked?'1':'0'})}).catch(e=>({hata:e.message}));
-  if(r&&r.ok){ _ent.ilanYayinda=cb.checked; showToast(cb.checked?'İlan yayında e-postası açık ✓':'İlan yayında e-postası kapalı'); }
+async function ilanYayindaKaydet(cb,anahtar){
+  const r=await api('/site-ayarlari',{method:'PATCH',body:JSON.stringify({[anahtar]:cb.checked?'1':'0'})}).catch(e=>({hata:e.message}));
+  const ad=anahtar==='ilan_yayinda_super_buton'?'Süper İlan butonu':'İlan yayında e-postası';
+  if(r&&r.ok){ if(anahtar==='ilan_yayinda_super_buton') _ent.superButon=cb.checked; else _ent.ilanYayinda=cb.checked; showToast(ad+(cb.checked?' açık ✓':' kapalı')); }
   else { cb.checked=!cb.checked; showToast((r&&r.hata)||'Kaydedilemedi'); }
 }
 function entRender(){
@@ -3900,7 +3901,12 @@ function entRender(){
   <div class="card" style="margin-bottom:16px"><div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px">
     <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">İlan yayında e-postası</p>
     <p style="font-size:12.5px;color:#64748b;margin-top:2px">İlan yayına girince sahibine bir kez bilgi e-postası gider (ilan başlığı, fotoğraf, bağlantılar). Reklam veya satış içermez. Kullanıcının „E-posta bildirimleri“ ayarı kapalıysa gönderilmez.</p></div>
-    <label class="toggle"><input type="checkbox" id="ent-ilan-yayinda" ${_ent.ilanYayinda!==false?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this)"><span class="slider"></span></label>
+    <label class="toggle"><input type="checkbox" id="ent-ilan-yayinda" ${_ent.ilanYayinda!==false?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this,'ilan_yayinda_eposta')"><span class="slider"></span></label>
+  </div>
+  <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-top:1px solid #f1f5f9">
+    <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">E-postada Süper İlan butonu (ticari ileti – İYS/onay gerekli)</p>
+    <p style="font-size:12.5px;color:#64748b;margin-top:2px">Açıkken e-postaya „Süper İlan'a çevir“ butonu eklenir (fiyat yok). Bu, e-postayı ticari elektronik ileti yapar: canlıda İYS kaydı ve alıcı onayı olmadan açmayın. İlan gönderim anında zaten Süper ise buton gösterilmez. Varsayılan: kapalı.</p></div>
+    <label class="toggle"><input type="checkbox" id="ent-super-buton" ${_ent.superButon?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this,'ilan_yayinda_super_buton')"><span class="slider"></span></label>
   </div></div>
   <div class="card" style="margin-bottom:16px;border-color:#e2e8f0;background:#f8fafc"><div class="card-body" style="display:flex;gap:12px;align-items:flex-start;padding:16px 20px">
     <div style="width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🧾</div>

@@ -22,6 +22,10 @@
 //   - Nutzer hat „E-posta bildirimleri“ aus (users.bildirim_email = false)
 //   - Testkonto (users.test_verisi), gelöschtes/gesperrtes Konto, keine/ungültige Adresse
 //
+//  Süper-Knopf (Burak 07.12.2026): „Süper İlan'a çevir“ → #/panel/ilanlarim?super=1&ilan=<uuid>, nur mit
+//  Admin-Schalter ilan_yayinda_super_buton='1' (Code-Standard aus, ticari ileti → İYS/onay) und nur ohne
+//  aktiven Boost im Moment des Versands. Ohne Knopf bleibt die Mail reine Information.
+//
 //  Sprache: users.dil (gespeichert aus der SPA/App, Header X-Kb-Dil) → Sprache des zuletzt
 //  gesehenen App-Geräts (push_cihazlari.dil) → Türkisch.
 // ════════════════════════════════════════════════════════════════════════════
@@ -33,7 +37,7 @@ const BEKLE_DAKIKA = 2;
 const PARTI = 20;
 
 // Farben/Schrift von kapbeni.com (Entwurf A „Pazar“, styles/kb.css) – in Mails nur inline
-const R = { red: '#E53935', red2: '#B61722', redsoft: '#FDECEC', bg: '#F6F7F9', ink: '#1A1D23', ink2: '#4B5260', mute: '#8A909C', line: '#E7E9EE' };
+const R = { gold: '#F2A900', red: '#E53935', red2: '#B61722', redsoft: '#FDECEC', bg: '#F6F7F9', ink: '#1A1D23', ink2: '#4B5260', mute: '#8A909C', line: '#E7E9EE' };
 const FONT = "'Plus Jakarta Sans',Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,9 +52,11 @@ function bildUrl(url) {
 
 /** Links der Mail (SPA-Hash-Routen, siehe Kapbeni_Prod/src/src/navigation.ts). */
 function linkler(uuid) {
+  // superIlan: İlanlarım mit vorausgewählter Anzeige (Auswahl-Ansicht baut ein anderer Agent)
   const s = SITE();
   return {
     ilanlarim: `${s}/#/panel/ilanlarim?super=1`,
+    superIlan: `${s}/#/panel/ilanlarim?super=1&ilan=${encodeURIComponent(uuid)}`,
     ilan: `${s}/#/ilan/${encodeURIComponent(uuid)}`,
     ayarlar: `${s}/#/ayarlar`,
     logo: `${s}/mail/kapbeni-logo-mail.png`,
@@ -62,7 +68,7 @@ function linkler(uuid) {
  * Mail bauen. ilan = { uuid, baslik, foto_url }, ad = Vorname (optional).
  * Rückgabe { konu, html, text, dil }.
  */
-function olustur({ ilan, ad, dil, konuOnEk = '' }) {
+function olustur({ ilan, ad, dil, konuOnEk = '', superButon = false }) {
   const d = dilKod(dil) || 'tr';
   const m = metinler('ilan_yayinda', d);
   const rtl = RTL.has(d);
@@ -119,7 +125,15 @@ a{color:${R.red}}
             </td></tr>
           </table>
         </td></tr>
-        <tr><td align="center" class="kb-p" style="padding:20px 36px 6px 36px;">
+        ${superButon ? `<tr><td align="center" class="kb-p" style="padding:20px 36px 0 36px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>
+            <td align="center" bgcolor="${R.gold}" style="background:${R.gold};border-radius:12px;">
+              <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${L.superIlan}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="25%" stroke="f" fillcolor="${R.gold}"><center style="color:${R.ink};font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">&#9733; ${esc(m.superButon)}</center></v:roundrect><![endif]-->
+              <!--[if !mso]><!--><a href="${L.superIlan}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:800;color:${R.ink};text-decoration:none;border-radius:12px;background:${R.gold};">&#9733; ${esc(m.superButon)}</a><!--<![endif]-->
+            </td>
+          </tr></table>
+        </td></tr>` : ''}
+        <tr><td align="center" class="kb-p" style="padding:${superButon ? '12px' : '20px'} 36px 6px 36px;">
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>
             <td align="center" bgcolor="${R.red}" style="background:${R.red};border-radius:12px;">
               <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${L.ilanlarim}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="25%" stroke="f" fillcolor="${R.red}"><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${esc(m.buton)}</center></v:roundrect><![endif]-->
@@ -151,6 +165,7 @@ a{color:${R.red}}
     m.baslik, '',
     selam, '',
     metin, '',
+    ...(superButon ? [`★ ${m.superButon}: ${L.superIlan}`] : []),
     `${m.buton}: ${L.ilanlarim}`,
     `${m.ilanLink}: ${L.ilan}`, '',
     m.not, '',
@@ -169,10 +184,24 @@ async function acikMi() {
   return rows[0]?.deger !== '0';
 }
 
+/** Admin-Schalter Süper-Knopf (ticari ileti, İYS/onay nötig). Code-Standard AUS: nur '1' schaltet ein. */
+async function superButonAcikMi() {
+  const { rows } = await query("SELECT deger FROM site_ayarlari WHERE anahtar='ilan_yayinda_super_buton'");
+  return rows[0]?.deger === '1';
+}
+
+/** Läuft für die Anzeige gerade ein Boost (Süper o. ä.), der noch nicht abgelaufen ist? */
+function boostAktif(r, simdi = new Date()) {
+  return !!(r && r.boost_type && r.boost_bitis && new Date(r.boost_bitis) > simdi);
+}
+
+/** Süper-Knopf zeigen? Schalter an UND kein aktiver Boost (geprüft im Moment des Versands). */
+const superButonGoster = (r, schalter, simdi) => !!schalter && !boostAktif(r, simdi);
+
 /** Daten einer Anzeige samt Eigentümer und Sprache. */
 async function ilanVerisi(ilanId) {
   const { rows } = await query(
-    `SELECT i.id, i.uuid, i.baslik, i.ilan_durum, i.yayin_durum,
+    `SELECT i.id, i.uuid, i.baslik, i.ilan_durum, i.yayin_durum, i.boost_type, i.boost_bitis,
             (SELECT url FROM ilan_fotograflar f WHERE f.ilan_id=i.id ORDER BY f.ana_foto DESC, f.sira ASC LIMIT 1) AS foto_url,
             u.id AS user_id, u.email, u.ad, u.hesap_tipi, u.firma_adi, u.durum AS user_durum, u.silindi_at,
             u.test_verisi, u.bildirim_email, u.dil,
@@ -204,10 +233,12 @@ async function isle(ilanId, schalter) {
     if (sebep) durum = sebep;
     else {
       const { sendMail } = require('../utils/mailer');
-      const mail = olustur({ ilan: r, ad: anredeAd(r), dil: r.dil || r.cihaz_dil });
+      // Süper-Knopf: Schalter und Boost-Status erst jetzt (Versandzeitpunkt) prüfen
+      const sb = superButonGoster(r, await superButonAcikMi().catch(() => false));
+      const mail = olustur({ ilan: r, ad: anredeAd(r), dil: r.dil || r.cihaz_dil, superButon: sb });
       const s = await sendMail({ to: r.email, subject: mail.konu, html: mail.html, text: mail.text });
       durum = s.gonderildi ? 'gonderildi' : (s.kanal === 'log' ? 'log' : 'hata');
-      console.log(`[ILAN-YAYINDA-MAIL] ilan ${ilanId} → ${durum} (${mail.dil})${s.id ? ' id=' + s.id : ''}`);
+      console.log(`[ILAN-YAYINDA-MAIL] ilan ${ilanId} → ${durum} (${mail.dil}${sb ? ', süper-buton' : ''})${s.id ? ' id=' + s.id : ''}`);
     }
   } catch (e) {
     console.error('[ILAN-YAYINDA-MAIL] ilan', ilanId, e.message);
@@ -246,4 +277,4 @@ async function dilKaydet(req) {
   } catch { /* egal */ }
 }
 
-module.exports = { olustur, bekleyenleriIsle, isle, ilanVerisi, anredeAd, acikMi, dilKaydet, linkler, atlamaSebebi };
+module.exports = { olustur, bekleyenleriIsle, isle, ilanVerisi, anredeAd, acikMi, superButonAcikMi, boostAktif, superButonGoster, dilKaydet, linkler, atlamaSebebi };

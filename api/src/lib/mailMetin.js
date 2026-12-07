@@ -6,6 +6,9 @@
 //  Werbung (Werbemails brauchen Einwilligung + İYS, Gesetz 6563). Nirgends güvence,
 //  güvenli ödeme, Treuhand, Kargo takibi oder „ilan incelenir“.
 //  Platzhalter {ad}, {baslik}; Nutzerinhalte werden nie übersetzt, nur eingesetzt.
+//  superButon (Burak 07.12.2026): Knopf „Süper İlan'a çevir“ – macht die Mail zur ticari elektronik
+//  ileti (İYS + Einwilligung nötig). Erscheint nur mit Admin-Schalter ilan_yayinda_super_buton = '1'
+//  und nur, wenn die Anzeige im Moment des Versands keinen aktiven Boost hat. Nie ein Preis.
 //  Neue Mails: weiteren Schlüssel unter M anlegen, immer alle 7 Sprachen.
 // ════════════════════════════════════════════════════════════════════════════
 const DILLER = ['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az'];
@@ -21,6 +24,7 @@ const M = {
       selamAdsiz: 'Merhaba,',
       metin: '„{baslik}“ başlıklı ilanınız kapbeni.com’da yayına girdi ve artık ziyaretçiler tarafından görülebilir.',
       buton: 'İlanlarım',
+      superButon: "Süper İlan'a çevir",
       ilanLink: 'İlanı görüntüle',
       not: 'İlanınızı istediğiniz zaman İlanlarım bölümünden düzenleyebilir veya yayından kaldırabilirsiniz.',
       altBilgi: 'Bu bilgilendirme e-postasını, kapbeni.com’da bir ilan yayınladığınız için aldınız.',
@@ -34,6 +38,7 @@ const M = {
       selamAdsiz: 'Hallo,',
       metin: 'Deine Anzeige „{baslik}“ ist jetzt auf kapbeni.com online und für Besucher sichtbar.',
       buton: 'Meine Anzeigen',
+      superButon: 'In Süper İlan umwandeln',
       ilanLink: 'Anzeige ansehen',
       not: 'Du kannst deine Anzeige jederzeit unter „Meine Anzeigen“ bearbeiten oder offline nehmen.',
       altBilgi: 'Du erhältst diese Info-Mail, weil du auf kapbeni.com eine Anzeige veröffentlicht hast.',
@@ -47,6 +52,7 @@ const M = {
       selamAdsiz: 'Hello,',
       metin: 'Your listing “{baslik}” is now live on kapbeni.com and visible to visitors.',
       buton: 'My listings',
+      superButon: 'Turn into Süper İlan',
       ilanLink: 'View listing',
       not: 'You can edit or unpublish your listing at any time under “My listings”.',
       altBilgi: 'You are receiving this information email because you published a listing on kapbeni.com.',
@@ -60,6 +66,7 @@ const M = {
       selamAdsiz: 'مرحبًا،',
       metin: 'تم نشر إعلانك „{baslik}“ على kapbeni.com وأصبح مرئيًا للزوار.',
       buton: 'إعلاناتي',
+      superButon: 'تحويل إلى Süper İlan',
       ilanLink: 'عرض الإعلان',
       not: 'يمكنك تعديل إعلانك أو إيقاف نشره في أي وقت من قسم «إعلاناتي».',
       altBilgi: 'تصلك رسالة المعلومات هذه لأنك نشرت إعلانًا على kapbeni.com.',
@@ -73,6 +80,7 @@ const M = {
       selamAdsiz: 'Здравствуйте!',
       metin: 'Ваше объявление «{baslik}» опубликовано на kapbeni.com и теперь доступно посетителям.',
       buton: 'Мои объявления',
+      superButon: 'Сделать Süper İlan',
       ilanLink: 'Открыть объявление',
       not: 'Вы можете в любой момент изменить объявление или снять его с публикации в разделе «Мои объявления».',
       altBilgi: 'Вы получили это информационное письмо, потому что опубликовали объявление на kapbeni.com.',
@@ -86,6 +94,7 @@ const M = {
       selamAdsiz: 'Вітаємо!',
       metin: 'Ваше оголошення «{baslik}» опубліковано на kapbeni.com і тепер доступне відвідувачам.',
       buton: 'Мої оголошення',
+      superButon: 'Зробити Süper İlan',
       ilanLink: 'Переглянути оголошення',
       not: 'Ви можете будь-коли змінити оголошення або зняти його з публікації в розділі «Мої оголошення».',
       altBilgi: 'Ви отримали цей інформаційний лист, тому що опублікували оголошення на kapbeni.com.',
@@ -99,6 +108,7 @@ const M = {
       selamAdsiz: 'Salam!',
       metin: '„{baslik}“ adlı elanınız kapbeni.com-da yayımlandı və artıq ziyarətçilər tərəfindən görünür.',
       buton: 'Elanlarım',
+      superButon: 'Süper İlan-a çevir',
       ilanLink: 'Elana bax',
       not: 'Elanınızı istənilən vaxt „Elanlarım“ bölməsində redaktə edə və ya yayımdan çıxara bilərsiniz.',
       altBilgi: 'Bu məlumat e-poçtunu kapbeni.com-da elan yerləşdirdiyiniz üçün aldınız.',

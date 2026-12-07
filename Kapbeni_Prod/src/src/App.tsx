@@ -46,11 +46,19 @@ const SIFRE_TOKEN: string | null = (() => {
 // Vor dem ersten Render lesen und die Adresse säubern; das Ergebnis zeigt OdemeSonucModal.
 // Info-Mail „İlanınız yayında“ (07.12.2026): Hauptknopf führt auf #/panel/ilanlarim?super=1.
 // Der Parameter wird für die Auswahl-Ansicht in İlanlarım gemerkt (sessionStorage 'kb_ilanlarim_super'),
-// weil die Navigation die Query beim Umschreiben des Hashs nicht mitführt.
+// weil die Navigation die Query beim Umschreiben des Hashs nicht mitführt. Mit ?ilan=<uuid> (Knopf
+// „Süper İlan'a çevir“) zusätzlich 'kb_ilanlarim_ilan' für die Vorauswahl.
 const ILANLARIM_SUPER: boolean = (() => {
   if (typeof window === 'undefined') return false
   const an = /^#\/panel\/ilanlarim\?(?:.*&)?super=1(?:&|$)/.test(window.location.hash)
-  if (an) { try { sessionStorage.setItem('kb_ilanlarim_super', '1') } catch { /* privat */ } }
+  if (an) {
+    try {
+      sessionStorage.setItem('kb_ilanlarim_super', '1')
+      // ?ilan=<uuid>: diese Anzeige in İlanlarım vorauswählen ('kb_ilanlarim_ilan')
+      const ilan = new URLSearchParams(window.location.hash.split('?')[1] || '').get('ilan')
+      if (ilan && /^[0-9a-f-]{36}$/i.test(ilan)) sessionStorage.setItem('kb_ilanlarim_ilan', ilan)
+    } catch { /* privat */ }
+  }
   return an
 })()
 void ILANLARIM_SUPER
