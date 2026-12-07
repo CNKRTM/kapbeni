@@ -3304,28 +3304,169 @@ async function medyaAyarKaydet(){
 }
 function katKopf(aktiv){ return `<nav class="akte-tabs" style="margin-bottom:16px">${[['kategoriler','Kategoriler','#/kategoriler'],['ozellikler','Özellikler (marka, seçenekler)','#/kategoriler/ozellikler']]
   .map(([k,l,h])=>`<a class="akte-tab${aktiv===k?' on':''}" href="${h}">${l}</a>`).join('')}</nav>`; }
+// P9 (08.12.2026): Kategorien vollständig pflegen – Baum mit allen Ebenen, Anlegen, Umbenennen,
+// Übersetzungen (6 Sprachen + TR), Sortieren, Umhängen, Ausblenden, İlanlar verschieben.
+// Kein endgültiges Löschen: ausblenden geht nur ohne İlanlar (Server prüft, 409 mit Hinweis).
+const KAT_DIL=[['de','Almanca'],['en','İngilizce'],['ar','Arapça'],['ru','Rusça'],['uk','Ukraynaca'],['az','Azerbaycanca']];
+const katCevSay=k=>KAT_DIL.filter(([d])=>k?.ceviriler&&String(k.ceviriler[d]||'').trim()).length;
+let KAT_OFFEN=new Set(JSON.parse(localStorage.getItem('kp_kat_acik')||'[]'));
+function katOffen(id){ KAT_OFFEN.has(id)?KAT_OFFEN.delete(id):KAT_OFFEN.add(id); localStorage.setItem('kp_kat_acik',JSON.stringify([...KAT_OFFEN])); vKategoriler(); }
+// Fenster, das bei Serverfehler offen bleibt (Eingaben gehen nicht verloren)
+function katModal(baslik,inhalt,btn,aktion){
+  const d=document.createElement('div'); d.className='modal-backdrop';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:600px;max-height:90vh;overflow:auto"><p class="section-title" style="margin-bottom:10px">${escH(baslik)}</p>
+    <div style="display:flex;flex-direction:column;gap:10px">${inhalt}</div><p id="km-hata" class="hidden" style="color:#b91c1c;font-size:12.5px;margin-top:8px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-secondary" data-x="0">Vazgeç</button><button class="btn btn-primary" data-x="1">${escH(btn)}</button></div></div>`;
+  const kapat=()=>{ d.remove(); document.removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') kapat(); };
+  document.addEventListener('keydown',esc);
+  d.addEventListener('click',e=>{ if(e.target===d) kapat(); });
+  document.body.appendChild(d);
+  d.querySelector('[data-x="0"]').onclick=kapat;
+  const ok=d.querySelector('[data-x="1"]');
+  ok.onclick=async()=>{ const p=el('km-hata'); p.classList.add('hidden'); ok.disabled=true;
+    try{ await aktion(); kapat(); }catch(e){ if(!['401','423'].includes(e.message)){ p.textContent=e.message||'İşlem yapılamadı'; p.classList.remove('hidden'); } }
+    finally{ ok.disabled=false; } };
+  setTimeout(()=>d.querySelector('input,textarea,select')?.focus(),30);
+  return d;
+}
+// Felder Name + 6 Übersetzungen (+ „YZ ile çevir“ füllt nur leere Felder)
+function katCevFelder(pre,trAd,cev,yol){
+  return `<div><label for="${pre}-ad">Türkçe ad (TR) *</label><input id="${pre}-ad" maxlength="100" value="${escH(trAd||'')}"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:12.5px;color:#64748b">Çeviriler (boş bırakılan dilde Türkçe gösterilir)</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="katYzCevir('${pre}',${escH(JSON.stringify(yol||''))})">YZ ile çevir</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${KAT_DIL.map(([d,l])=>`<div><label for="${pre}-${d}">${l} (${d.toUpperCase()})</label>
+      <input id="${pre}-${d}" maxlength="100" ${d==='ar'?'dir="rtl"':''} value="${escH(cev?.[d]||'')}"></div>`).join('')}</div>`;
+}
+const katCevLesen=pre=>Object.fromEntries(KAT_DIL.map(([d])=>[d,el(pre+'-'+d).value.trim()]));
+async function katYzCevir(pre,yol){
+  const ad=el(pre+'-ad').value.trim(); if(!ad) return showToast('Önce Türkçe adı girin','err');
+  const r=await apiOk('/kategoriler/cevir',{method:'POST',body:JSON.stringify({ad,yol})}).catch(()=>null); if(!r) return;
+  let n=0; for(const [d] of KAT_DIL){ const i=el(pre+'-'+d); if(i&&!i.value.trim()&&r.ceviriler[d]){ i.value=r.ceviriler[d]; n++; } }
+  showToast(n?`${n} dil dolduruldu, lütfen kontrol edip kaydedin`:'Boş alan yoktu, mevcut çeviriler korunur');
+}
+async function katAkt(fn){ try{ const r=await fn(); return r; }catch(e){ return null; } }
+const katYol=(d,id)=>{ const out=[]; let k=d.find(x=>x.id===id); while(k){ out.unshift(k.ad); k=d.find(x=>x.id===k.ust_id); } return out.join(' › '); };
+
 async function vKategoriler(){
   const {arg}=aktuelleRoute();
   if(arg==='ozellikler') return vOzellikler();
   Vloading();
   const d=await katLaden(true).catch(()=>[]);
-  const ana=d.filter(k=>!k.ust_id);
-  const kinder=id=>d.filter(k=>k.ust_id===id);
-  const alle=id=>{ const out=[]; const lauf=x=>kinder(x).forEach(c=>{ out.push(c); lauf(c.id); }); lauf(id); return out; };
-  V(katKopf('kategoriler')+`<p style="font-size:13.5px;color:#64748b;margin-bottom:16px">${ana.length} ana kategori · ${d.length} kategori toplam</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px" id="kat-grid">
-    ${ana.map(k=>{ const a=alle(k.id); const ilan=k.ilan+a.reduce((s,x)=>s+x.ilan,0);
-      const abgelaufen=k.yeni&&k.yeni_bitis&&k.yeni_bitis<new Date().toISOString().slice(0,10);
-      return `<div class="card"><div class="card-body" style="padding:16px">
-      <p style="font-weight:700;color:#1a2e4a;font-size:14px">${escH(k.ad)} ${k.yakinda?'<span class="badge gray" style="margin-left:4px">YAKINDA</span>':(k.yeni&&!abgelaufen?'<span class="badge red" style="margin-left:4px">YENİ</span>':'')}</p>
-      <p style="font-size:12px;color:#94a3b8;margin-top:2px">${kinder(k.id).length} alt kategori · ${a.length} toplam · ${ilan} ilan</p>
-      ${darf('kategoriler','duzenle')?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px">
-        <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> „Yeni“ etiketi</label>
+  const yaz=darf('kategoriler','duzenle');
+  const sirali=a=>[...a].sort((x,y)=>((x.sort_order??x.sira??0)-(y.sort_order??y.sira??0))||x.id-y.id);
+  const kinder=id=>sirali(d.filter(k=>k.ust_id===id));
+  const ana=sirali(d.filter(k=>!k.ust_id));
+  const summe=k=>k.ilan+kinder(k.id).reduce((s,c)=>s+summe(c),0);
+  const gizli=d.filter(k=>k.aktif===false).length, eksik=d.filter(k=>katCevSay(k)<6).length;
+  const zeile=(k,tiefe,geschw,i)=>{ const ki=kinder(k.id), offen=KAT_OFFEN.has(k.id), n=summe(k), cs=katCevSay(k);
+    return `<div class="kat-zeile" data-id="${k.id}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0 7px ${tiefe*22}px;border-top:1px solid #f1f5f9;${k.aktif===false?'opacity:.55':''}">
+      <span style="display:flex;flex-direction:column">${yaz?`<button class="sb-ikon-btn" style="color:#64748b;padding:0 4px;font-size:11px" title="Yukarı" ${i===0?'disabled':''} onclick="katSirala(${k.id},-1)">▲</button>
+        <button class="sb-ikon-btn" style="color:#64748b;padding:0 4px;font-size:11px" title="Aşağı" ${i===geschw-1?'disabled':''} onclick="katSirala(${k.id},1)">▼</button>`:''}</span>
+      ${ki.length?`<button class="sb-ikon-btn" style="color:#1a2e4a;width:22px" title="${offen?'Kapat':'Aç'}" onclick="katOffen(${k.id})">${offen?'▾':'▸'}</button>`:'<span style="width:22px"></span>'}
+      <span style="flex:1;min-width:180px"><b style="color:#1a2e4a">${escH(k.ad)}</b>
+        <span style="font-size:11.5px;color:#94a3b8"> · ${escH(k.slug)}</span>
+        ${k.aktif===false?' <span class="badge gray">GİZLİ</span>':''}${k.yz_olusturdu?' <span class="badge purple" title="YZ tarafından açıldı">YZ</span>':''}
+        <span class="badge ${cs===6?'green':'amber'}" title="Çeviri: ${cs}/6 dil">Çeviri ${cs}/6</span>
+        <span style="font-size:12px;color:#64748b"> · ${ki.length} alt · ${n} ilan${k.ilan&&k.ilan!==n?` (${k.ilan} doğrudan)`:''}</span></span>
+      ${yaz?`<span style="display:flex;gap:4px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" onclick="katDuzenle(${k.id})">Düzenle</button>
+        ${(k.level||tiefe+1)<3?`<button class="btn btn-secondary btn-sm" onclick="katYeniAc(${k.id})">+ Alt</button>`:''}
+        <button class="btn btn-secondary btn-sm" onclick="katTasiAc(${k.id})">Taşı</button>
+        ${k.ilan?`<button class="btn btn-secondary btn-sm" onclick="katIlanTasiAc(${k.id})">İlanları taşı (${k.ilan})</button>`:''}
+        <button class="btn btn-secondary btn-sm" ${k.aktif===false?'':'style="color:#b91c1c"'} onclick="katAktif(${k.id},${k.aktif===false})">${k.aktif===false?'Göster':'Gizle'}</button></span>`:''}
+      <a href="#/kategoriler/ozellikler?k=${k.id}" style="font-size:12px;color:#b61722;font-weight:700;text-decoration:none">Özellikler${k.ozellik?` (${k.ozellik})`:''} →</a>
+    </div>${offen?ki.map((c,j)=>zeile(c,tiefe+1,ki.length,j)).join(''):''}`; };
+  V(katKopf('kategoriler')+`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <p style="font-size:13.5px;color:#64748b;margin:0;flex:1;min-width:240px">${ana.length} ana kategori · ${d.length} kategori toplam${gizli?` · ${gizli} gizli`:''} · ${eksik} kategoride çeviri eksik</p>
+    ${yaz?`<button class="btn btn-primary btn-sm" onclick="katYeniAc(null)">+ Ana kategori</button>
+    <button class="btn btn-secondary btn-sm" onclick="katMeili()" title="Tüm yayındaki ilanları arama dizinine yeniden yazar">Arama dizinini yenile</button>`:''}</div>
+    <div class="card-body" style="padding-top:0;font-size:12px;color:#64748b;line-height:1.6">Ad değişince adres (slug) değişmez; bağlantılar ve vitrin geçerli kalır. Kategoriler silinmez: içinde ilan olmayan kategori <b>gizlenir</b>, ilanı olan kategoride önce ilanlar başka kategoriye taşınır. Ad, taşıma ve ilan taşıma sonrası arama dizini otomatik güncellenir. En fazla 3 seviye.</div></div>
+  <div style="display:grid;gap:12px" id="kat-grid">
+    ${ana.map((k,i)=>{ const abgelaufen=k.yeni&&k.yeni_bitis&&k.yeni_bitis<new Date().toISOString().slice(0,10);
+      return `<div class="card"><div class="card-body" style="padding:12px 16px">
+      ${zeile(k,0,ana.length,i).replace('border-top:1px solid #f1f5f9;','')}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding-left:54px">
+        ${k.yakinda?'<span class="badge gray">YAKINDA</span>':(k.yeni&&!abgelaufen?'<span class="badge red">YENİ</span>':'')}
+        ${yaz?`<label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> „Yeni“ etiketi</label>
         <label style="display:flex;gap:5px;align-items:center;margin:0">bitiş <input type="date" id="kat-yb-${k.id}" value="${escH(k.yeni_bitis||'')}" style="padding:3px 6px;font-size:12px" onchange="katYeni(${k.id})"></label>
         <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0" title="Sitede „Yeni“ yerine „Yakında“ gösterilir; kategori açık kalır"><input type="checkbox" class="kat-yakinda" data-id="${k.id}" ${k.yakinda?'checked':''} onchange="katYakinda(${k.id})"> „Yakında“ etiketi</label>
-      </div>${abgelaufen?'<p style="font-size:11px;color:#b45309;margin:4px 0 0">Süresi doldu, sitede gösterilmiyor</p>':''}`:''}
-      <a href="#/kategoriler/ozellikler?k=${k.id}" style="display:inline-block;font-size:12px;color:#b61722;font-weight:700;margin-top:8px;text-decoration:none">Özellikler →</a></div></div>`; }).join('')}
+        ${abgelaufen?'<span style="color:#b45309">Süresi doldu, sitede gösterilmiyor</span>':''}`:''}
+        <span style="color:#94a3b8">Simge: ${escH(k.icon||'—')}</span></div>
+      </div></div>`; }).join('')}
   </div>`);
+}
+function katYeniAc(ustId){
+  const d=KAT_LISTE||[]; const u=d.find(x=>x.id===ustId);
+  katModal(u?`Alt kategori: ${u.ad}`:'Yeni ana kategori',`${u?`<p style="font-size:12.5px;color:#64748b;margin:0">Üst: ${escH(katYol(d,u.id))}</p>`:''}
+    ${katCevFelder('kn','',null,u?katYol(d,u.id):'')}
+    ${u?'':`<div><label for="kn-icon">Simge (Tabler, ör. ti-car)</label><input id="kn-icon" maxlength="60" placeholder="ti-package"></div>`}
+    <p style="font-size:12px;color:#64748b;margin:0">Kategori hemen sitede görünür (${u?'üst kategorinin sonunda':'ana kategorilerin sonunda'}). Adres ad üzerinden otomatik oluşturulur.</p>`,
+    'Oluştur',async()=>{ const r=await apiOk('/kategoriler',{method:'POST',body:JSON.stringify({ad:el('kn-ad').value.trim(),ust_id:ustId,ceviriler:katCevLesen('kn'),icon:el('kn-icon')?.value.trim()||''})});
+      if(ustId){ KAT_OFFEN.add(ustId); localStorage.setItem('kp_kat_acik',JSON.stringify([...KAT_OFFEN])); }
+      showToast('Kategori oluşturuldu ✓ ('+r.slug+')'); vKategoriler(); });
+}
+function katDuzenle(id){
+  const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
+  katModal('Kategoriyi düzenle',`<p style="font-size:12.5px;color:#64748b;margin:0">${escH(katYol(d,id))} · adres: <span class="mono">${escH(k.slug)}</span> (değişmez)</p>
+    ${katCevFelder('ke',k.ad,k.ceviriler,katYol(d,k.ust_id)||'')}
+    ${k.ust_id?'':`<div><label for="ke-icon">Simge (Tabler, ör. ti-car)</label><input id="ke-icon" maxlength="60" value="${escH(String(k.icon||'').startsWith('ti-')?k.icon:'')}" placeholder="${escH(k.icon||'ti-package')}"></div>`}`,
+    'Kaydet',async()=>{ const body={ad:el('ke-ad').value.trim(),ceviriler:katCevLesen('ke')}; if(el('ke-icon')&&el('ke-icon').value.trim()) body.icon=el('ke-icon').value.trim();
+      const r=await apiOk('/kategoriler/'+id,{method:'PUT',body:JSON.stringify(body)});
+      showToast('Kaydedildi ✓'+(r.guncellenen_ilan?` · ${r.guncellenen_ilan} ilan arama dizininde güncellendi`:'')); vKategoriler(); });
+}
+async function katSirala(id,yon){ await apiOk('/kategoriler/'+id+'/sirala',{method:'POST',body:JSON.stringify({yon})}).catch(()=>null); vKategoriler(); }
+// Ziel-Auswahl: alle sichtbaren Kategorien als eingerückte Liste (optional ohne Teilbaum von ausserId)
+function katZielOptionen(d,{ausserId=null,maxLevel=3,leer=''}={}){
+  const verboten=new Set(); if(ausserId){ const lauf=id=>{ verboten.add(id); d.filter(x=>x.ust_id===id).forEach(c=>lauf(c.id)); }; lauf(ausserId); }
+  const sirali=a=>[...a].sort((x,y)=>((x.sort_order??x.sira??0)-(y.sort_order??y.sira??0))||x.id-y.id);
+  const opt=(k,t)=>verboten.has(k.id)||k.aktif===false?'':((k.level||t+1)<=maxLevel?`<option value="${k.id}">${'  '.repeat(t*2)}${escH(k.ad)}</option>`:'')+sirali(d.filter(x=>x.ust_id===k.id)).map(c=>opt(c,t+1)).join('');
+  return (leer?`<option value="">${escH(leer)}</option>`:'')+sirali(d.filter(x=>!x.ust_id)).map(k=>opt(k,0)).join('');
+}
+function katTasiAc(id){
+  const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
+  katModal('Kategoriyi taşı',`<p style="font-size:13px;color:#475569;margin:0">„${escH(katYol(d,id))}“ alt kategorileriyle birlikte yeni üst kategorinin sonuna taşınır. İlanlar kategorisinde kalır; arama dizini güncellenir. En fazla 3 seviye.</p>
+    <div><label for="kt-ust">Yeni üst kategori</label><select id="kt-ust">${katZielOptionen(d,{ausserId:id,maxLevel:2,leer:'— Ana kategori olarak —'})}</select></div>`,
+    'Taşı',async()=>{ const v=el('kt-ust').value; const r=await apiOk('/kategoriler/'+id+'/tasi',{method:'POST',body:JSON.stringify({ust_id:v?+v:null})});
+      showToast('Taşındı ✓'+(r.guncellenen_ilan?` · ${r.guncellenen_ilan} ilan güncellendi`:'')); vKategoriler(); });
+  el('kt-ust').value=k.ust_id||'';
+}
+function katIlanTasiAc(id){
+  const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
+  katModal('İlanları taşı',`<p style="font-size:13px;color:#475569;margin:0">Doğrudan „${escH(katYol(d,id))}“ kategorisindeki <b>${k.ilan}</b> ilan ve kayıtlı aramalar hedef kategoriye taşınır. İlanlar yayında kalır, arama dizini güncellenir. Kategoriye özel özellik değerleri hedefte görünmeyebilir.</p>
+    <div><label for="kit-h">Hedef kategori</label><select id="kit-h">${katZielOptionen(d,{leer:'— seçin —'})}</select></div>`,
+    'Taşı',async()=>{ const h=+el('kit-h').value; if(!h) throw new Error('Hedef kategori seçin'); if(h===id) throw new Error('Hedef aynı kategori');
+      const r=await apiOk('/kategoriler/'+id+'/ilanlari-tasi',{method:'POST',body:JSON.stringify({hedef_id:h})}); showToast(`${r.tasinan} ilan taşındı ✓`); vKategoriler(); });
+}
+async function katAktif(id,aktif){
+  const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
+  katModal(aktif?'Kategori gösterilsin mi?':'Kategori gizlensin mi?',`<p style="font-size:13px;color:#475569;margin:0">${aktif?`„${escH(katYol(d,id))}“ yeniden sitede ve ilan verme adımında görünür.`
+    :`„${escH(katYol(d,id))}“ ve alt kategorileri sitede ve ilan verme adımında gizlenir. Kategori silinmez, istediğiniz zaman yeniden gösterilebilir. İçinde ilan varsa önce ilanları taşıyın.`}</p>`,
+    aktif?'Göster':'Gizle',async()=>{ await apiOk('/kategoriler/'+id+'/aktif',{method:'PATCH',body:JSON.stringify({aktif})}); showToast(aktif?'Kategori gösteriliyor ✓':'Kategori gizlendi'); vKategoriler(); });
+}
+async function katMeili(){
+  katModal('Arama dizini yenilensin mi?','<p style="font-size:13px;color:#475569;margin:0">Yayındaki tüm ilanlar arama dizinine yeniden yazılır, görünmeyenler çıkarılır. Birkaç saniye sürebilir; site bu sırada çalışmaya devam eder.</p>',
+    'Yenile',async()=>{ const r=await apiOk('/kategoriler/meili-yenile',{method:'POST'}); showToast(`Arama dizini yenilendi ✓ (${r.sichtbar??'?'} ilan)`); });
+}
+// P9: Merkmalsfelder anlegen und Etikett/Pflicht/Übersetzungen ändern (Löschen gibt es nicht)
+let OZ_LISTE=[];
+function ozYeniAc(kid){
+  const d=KAT_LISTE||[];
+  katModal('Yeni özellik alanı',`<p style="font-size:12.5px;color:#64748b;margin:0">Kategori: ${escH(katYol(d,kid))}. Alan alt kategorilere de geçer ve ilan verme adımında görünür.</p>
+    ${katCevFelder('on','',null,katYol(d,kid)).replace('Türkçe ad (TR) *','Etiket, Türkçe (TR) *')}
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:160px"><label for="on-tip">Tür</label><select id="on-tip"><option value="secim">Seçim (liste)</option><option value="metin">Metin</option><option value="sayi">Sayı</option></select></div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:18px;font-weight:600"><input type="checkbox" id="on-zor"> Zorunlu</label></div>
+    <p style="font-size:12px;color:#64748b;margin:0">Seçimli alanlarda önce seçenekleri ekleyin, zorunluluğu sonra açın.</p>`,
+    'Oluştur',async()=>{ await apiOk('/kategoriler/'+kid+'/ozellik',{method:'POST',body:JSON.stringify({etiket:el('on-ad').value.trim(),tip:el('on-tip').value,zorunlu:el('on-zor').checked,ceviriler:katCevLesen('on')})});
+      showToast('Özellik alanı oluşturuldu ✓'); KAT_LISTE=null; vOzellikler(); });
+}
+function ozTanimDuzenle(tid){
+  const o=OZ_LISTE.find(x=>x.id===tid); if(!o) return;
+  katModal('Özellik alanını düzenle',`<p style="font-size:12.5px;color:#64748b;margin:0">Alan: <span class="mono">${escH(o.alan_adi)}</span> · ${escH(o.tip)} · ${escH(o.kategori_ad||'')}${o.miras?' (üst kategoriden; değişiklik tüm alt kategorileri etkiler)':''}</p>
+    ${katCevFelder('oe',o.etiket,o.ceviriler,o.kategori_ad||'').replace('Türkçe ad (TR) *','Etiket, Türkçe (TR) *')}
+    <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="oe-zor" ${o.zorunlu?'checked':''}> Zorunlu</label>`,
+    'Kaydet',async()=>{ await apiOk('/ozellik/'+tid,{method:'PUT',body:JSON.stringify({etiket:el('oe-ad').value.trim(),zorunlu:el('oe-zor').checked,ceviriler:katCevLesen('oe')})});
+      showToast('Kaydedildi ✓'); vOzellikler(); });
 }
 // Stufe C3: „Yeni“-Etikett einer Hauptkategorie mit Ablaufdatum (leer = unbegrenzt)
 async function katYeni(id){
@@ -3354,12 +3495,14 @@ async function vOzellikler(){
   const box=el('oz-liste');
   if(!kid){ box.innerHTML='<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:40px">Özelliklerini düzenlemek için bir kategori seçin.</div></div>'; return; }
   box.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8">Yükleniyor…</div>';
-  const t=await api('/kategoriler/'+kid+'/ozellikler').catch(()=>[]);
-  if(!t.length){ box.innerHTML='<div class="card"><div class="card-body" style="color:#94a3b8">Bu kategoride (ve üst kategorilerinde) tanımlı özellik yok.</div></div>'; return; }
-  box.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-items:start">${t.map(o=>`<div class="card" data-tanim="${o.id}"><div class="card-body">
+  const t=await api('/kategoriler/'+kid+'/ozellikler').catch(()=>[]); OZ_LISTE=t;
+  const yeniKnopf=darf('kategoriler','duzenle')?`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="ozYeniAc(${kid})">+ Yeni özellik alanı</button></div>`:'';
+  if(!t.length){ box.innerHTML=yeniKnopf+'<div class="card"><div class="card-body" style="color:#94a3b8">Bu kategoride (ve üst kategorilerinde) tanımlı özellik yok.</div></div>'; return; }
+  box.innerHTML=yeniKnopf+`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-items:start">${t.map(o=>`<div class="card" data-tanim="${o.id}"><div class="card-body">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px"><div><p class="section-title" style="margin:0">${escH(o.etiket||o.alan_adi)}</p>
       <p style="font-size:12px;color:#64748b;margin-top:2px">${escH(o.alan_adi)} · ${escH(o.tip)}${o.zorunlu?' · zorunlu':''}${o.serbest?' · serbest giriş':''}</p></div>
-      ${o.miras?`<span class="badge blue" title="Üst kategoriden devralındı">↑ ${escH(o.kategori_ad)}</span>`:'<span class="badge gray">bu kategori</span>'}</div>
+      <span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${o.miras?`<span class="badge blue" title="Üst kategoriden devralındı">↑ ${escH(o.kategori_ad)}</span>`:'<span class="badge gray">bu kategori</span>'}
+        <span class="badge ${katCevSay(o)===6?'green':'amber'}" title="Etiket çevirisi">Çeviri ${katCevSay(o)}/6</span>${darf('kategoriler','duzenle')?`<button class="btn btn-secondary btn-sm" onclick="ozTanimDuzenle(${o.id})">Düzenle</button>`:''}</span></div>
     ${o.tip!=='secim'?'<p style="font-size:13px;color:#94a3b8">Serbest metin / sayı — seçenek listesi yok.</p>':`
       <div style="display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto" class="oz-werte">${o.secenekler.map((s,i)=>`<div class="ozb-row" style="align-items:center;padding:5px 0" data-id="${s.id}">
         <span style="display:flex;gap:6px;align-items:center;min-width:0"><span style="display:flex;flex-direction:column">

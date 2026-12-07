@@ -102,7 +102,15 @@ export function t(tr: string, p?: Record<string, string | number>): string {
 
 /** Übersetzt einen Katalogtext aus der DB (Kategorie, Merkmal, Auswahlwert); Rückfall = Türkisch. */
 export function tk(tr: string): string {
-  return (aktif !== 'tr' && tr && katalog[tr]) || tr
+  if (aktif === 'tr' || !tr) return tr
+  return dbKatalog[tr]?.[aktif] || katalog[tr] || tr
+}
+
+// P9 (08.12.2026): Übersetzungen aus dem Admin (GET /api/kategoriler/katalog-ceviri) gehen den
+// statischen Sprachdateien vor. Geladen von data/kategoriAgac.ts zusammen mit dem Kategoriebaum.
+let dbKatalog: Record<string, Partial<Record<string, string>>> = {}
+export function katalogDbSetzen(m: Record<string, Partial<Record<string, string>>> | null | undefined): void {
+  dbKatalog = m && typeof m === 'object' ? m : {}
 }
 
 export const aktifDil = (): Dil => aktif

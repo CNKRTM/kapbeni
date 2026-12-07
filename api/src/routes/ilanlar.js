@@ -966,7 +966,7 @@ router.get('/ozellikler/:kategori_id', async (req, res) => {
     // tiefere Ebene gewinnt bei gleichem alan_adi. `serbest` = freie Eingabe (Marke).
     const tan = await ozellik.tanimlarGetir(req.params.kategori_id);
     res.json(tan.map(t => ({ id: t.id, kategori_id: t.kategori_id, alan_adi: t.alan_adi, etiket: t.etiket,
-      zorunlu: t.zorunlu, tip: t.tip, sira: t.sira, secenekler: t.secenekler, serbest: t.serbest })));
+      zorunlu: t.zorunlu, tip: t.tip, sira: t.sira, secenekler: t.secenekler, serbest: t.serbest, ceviriler: t.ceviriler || null })));
   } catch(e){ res.status(500).json({ hata: e.message }); }
 });
 

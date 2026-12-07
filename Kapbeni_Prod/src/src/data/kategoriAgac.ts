@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
-import { tk, aktifDil, DIL_DEGISTI } from '../lib/dil'
+import { tk, aktifDil, DIL_DEGISTI, katalogDbSetzen } from '../lib/dil'
 
 export interface SubCategory {
   id: string        // DB-Slug — identisch mit dem, was der Filter vergleicht
@@ -135,8 +135,11 @@ if (typeof window !== 'undefined') {
 
 async function laden(): Promise<Category[]> {
   if (inflight) return inflight
-  inflight = ve.get<ApiAna[]>('/kategoriler')
-    .then(res => {
+  // P9: Admin-Übersetzungen (Merkmale, Namen) parallel holen; Fehler dort blockieren den Baum nie
+  const ceviri = ve.get<Record<string, Partial<Record<string, string>>>>('/kategoriler/katalog-ceviri')
+    .then(m => katalogDbSetzen(m)).catch(() => { /* Rückfall: statische Sprachdateien */ })
+  inflight = Promise.all([ve.get<ApiAna[]>('/kategoriler'), ceviri])
+    .then(([res]) => {
       roh = res
       cache = adapt(res)
       abonnenten.forEach(fn => fn(cache!))

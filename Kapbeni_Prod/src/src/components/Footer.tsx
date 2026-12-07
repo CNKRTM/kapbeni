@@ -108,7 +108,7 @@ export default function Footer() {
             <summary>{t('İletişim')}<i className="ti ti-chevron-down" /></summary>
             <ul>
               <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
-              <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
+              <li><a href={SIRKET.telefonHref}><bdi dir="ltr">{SIRKET.telefon}</bdi></a></li>
               <li><button type="button" onClick={cerezTercihleriniAc}>{t('Çerez Tercihleri')}</button></li>
             </ul>
             <address className="not-italic text-sm space-y-1 text-kb-ink2 pb-3">
@@ -183,7 +183,7 @@ export default function Footer() {
                 {YARDIM_LINKS.map((l) => <li key={l.href}><a href={l.href}>{t(l.label)}</a></li>)}
                 <li><button type="button" onClick={cerezTercihleriniAc}>{t('Çerez Tercihleri')}</button></li>
                 <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
-                <li><a href={SIRKET.telefonHref}>{SIRKET.telefon}</a></li>
+                <li><a href={SIRKET.telefonHref}><bdi dir="ltr">{SIRKET.telefon}</bdi></a></li>
               </ul>
             </div>
 
@@ -202,11 +202,11 @@ export default function Footer() {
                 <address className="not-italic text-sm space-y-1 text-kb-ink2 mt-2">
                   <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
                   <p>{tamAdres()}</p>
-                  {SIRKET.vkn && <p className="pt-1">VKN: {SIRKET.vkn}</p>}
+                  {SIRKET.vkn && <p className="pt-1">VKN: <bdi dir="ltr">{SIRKET.vkn}</bdi></p>}
                   {SIRKET.vergiDairesi && <p>{SIRKET.vergiDairesi}</p>}
-                  {SIRKET.mersis && <p>MERSİS: {SIRKET.mersis}</p>}
+                  {SIRKET.mersis && <p>MERSİS: <bdi dir="ltr">{SIRKET.mersis}</bdi></p>}
                   <p className="pt-1"><a href={`mailto:${SIRKET.eposta}`} className="hover:text-kb-red">{SIRKET.eposta}</a></p>
-                  <p><a href={SIRKET.telefonHref} className="hover:text-kb-red">{SIRKET.telefon}</a></p>
+                  <p><a href={SIRKET.telefonHref} className="hover:text-kb-red"><bdi dir="ltr">{SIRKET.telefon}</bdi></a></p>
                 </address>
               )}
               {/* ETBİS-Siegel 1:1 wie auf cankartim.com: Logo, QR (zeigt auf die ETBİS-Seite von kapbeni.com),

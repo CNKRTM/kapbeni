@@ -20,7 +20,7 @@ async function tanimlarGetir(kategoriId, db = { query }) {
       SELECT id, ust_id, 0 AS tiefe FROM kategoriler WHERE id=$1
       UNION ALL SELECT k.id, k.ust_id, z.tiefe + 1 FROM kategoriler k JOIN zincir z ON k.id=z.ust_id
     )
-    SELECT t.id, t.kategori_id, t.alan_adi, t.etiket, t.zorunlu, t.tip, t.sira, z.tiefe,
+    SELECT t.id, t.kategori_id, t.alan_adi, t.etiket, t.zorunlu, t.tip, t.sira, z.tiefe, t.ceviriler,  -- P9: Etikett je Sprache
            COALESCE((SELECT json_agg(s.deger ORDER BY s.sira, s.id) FROM kategori_ozellik_secenekleri s WHERE s.tanim_id=t.id), '[]') AS secenekler
       FROM kategori_ozellik_tanimlari t JOIN zincir z ON z.id=t.kategori_id
      WHERE t.alan_adi <> 'durum'
@@ -95,7 +95,7 @@ async function ozellikleriYaz(db, ilanId, liste) {
 /** Werte eines Inserats fuer Anzeige/Bearbeiten. */
 async function ilanOzellikleri(ilanId, db = { query }) {
   const { rows } = await db.query(
-    `SELECT v.tanim_id, t.alan_adi, t.etiket, t.tip, v.deger
+    `SELECT v.tanim_id, t.alan_adi, t.etiket, t.tip, v.deger, t.ceviriler
        FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
       WHERE v.ilan_id=$1 ORDER BY (t.alan_adi='marka') DESC, t.sira, t.id`, [ilanId]);
   return rows;

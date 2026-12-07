@@ -99,6 +99,21 @@ router.get('/flat', async (req, res) => {
   } catch (e) { res.status(500).json({ hata: e.message }); }
 });
 
+// P9 (08.12.2026): Übersetzungen aus dem Admin für tk() der Website (lib/dil.ts).
+// Form { "<türkischer Text>": { de, en, ar, ru, uk, az } } für Merkmals-Etiketten und Kategorienamen.
+// Die DB-Werte gehen den statischen Sprachdateien (i18n/<dil>/katalog.ts) vor.
+router.get('/katalog-ceviri', async (req, res) => {
+  try {
+    const { rows } = await query(
+      `SELECT etiket AS tr, ceviriler FROM kategori_ozellik_tanimlari WHERE ceviriler IS NOT NULL
+       UNION ALL SELECT ad, ceviriler FROM kategoriler WHERE ceviriler IS NOT NULL AND aktif=true`);
+    const out = {};
+    for (const r of rows) if (r.tr && r.ceviriler && typeof r.ceviriler === 'object' && !out[r.tr]) out[r.tr] = r.ceviriler;
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(out);
+  } catch (e) { res.status(500).json({ hata: 'Çeviriler alınamadı' }); }
+});
+
 // e-Devlet Gate-Check
 router.get('/:slug/e-devlet-gerekli', async (req,res)=>{
   const { query } = require('../db/pool');

@@ -646,7 +646,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
           <div className="relative px-5 pb-6 mt-auto flex flex-col gap-1">
             <a href={SIRKET.telefonHref} className="flex items-center gap-2 text-xs font-semibold text-white/90 min-h-[36px]">
               <i className="ti ti-phone text-sm" />
-              {SIRKET.telefon}
+              <bdi dir="ltr">{SIRKET.telefon}</bdi>
             </a>
             <a href="mailto:destek@kapbeni.com" className="flex items-center gap-2 text-xs font-semibold text-white/90 min-h-[36px]">
               <i className="ti ti-mail text-sm" />
@@ -700,7 +700,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
           >
             <a href={SIRKET.telefonHref} className="kb-lnk" style={{ color: 'var(--ink2)', minHeight: 44, fontSize: 12.5 }}>
               <i className="ti ti-phone" />
-              {SIRKET.telefon}
+              <bdi dir="ltr">{SIRKET.telefon}</bdi>
             </a>
             <a href="mailto:destek@kapbeni.com" className="kb-lnk" style={{ color: 'var(--ink2)', minHeight: 44, fontSize: 12.5 }}>
               <i className="ti ti-mail" />

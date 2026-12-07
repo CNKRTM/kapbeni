@@ -17,9 +17,9 @@ export default function Hakkimizda() {
       </p>
       <div className="mt-6 kb-hs-not">
         <p><strong>{t('İşletmeci:')}</strong> {SIRKET.unvan}</p>
-        {SIRKET.vkn && <p><strong>VKN:</strong> {SIRKET.vkn}{SIRKET.vergiDairesi && <> | {SIRKET.vergiDairesi}</>}</p>}
+        {SIRKET.vkn && <p><strong>VKN:</strong> <bdi dir="ltr">{SIRKET.vkn}</bdi>{SIRKET.vergiDairesi && <> | {SIRKET.vergiDairesi}</>}</p>}
         <p><strong>{t('Adres:')}</strong> {tamAdres()}</p>
-        <p><strong>{t('İletişim:')}</strong> {SIRKET.eposta} | {SIRKET.telefon}</p>
+        <p><strong>{t('İletişim:')}</strong> <bdi dir="ltr">{SIRKET.eposta}</bdi> | <bdi dir="ltr">{SIRKET.telefon}</bdi></p>
       </div>
       </div>
     </div>

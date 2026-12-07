@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.94.0 — 2026-12-07
+
+P9 Kategorien
+
+- docs: Chronik P7 Paketler-Texte (v1.92.0) und P8 Sistem Ayarları (v1.93.0)
+
 ## 1.93.0 — 2026-12-07
 
 P8 Sistem Ayarları
