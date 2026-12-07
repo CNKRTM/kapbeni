@@ -2536,6 +2536,8 @@ Notizen: `kapbeni/uebergabe/19-e2e-runde1.md`, `19-paket-F.md`, `19-e2e-runde2.m
 - G1: `useScrollHint`/`KbMehrHinweis` mit `minRest`; AuthModal zeigt den Hinweis erst ab 160 px verborgenem Rest (`components/kb/KbScrollHint.tsx`, `AuthModal.tsx`).
 - G2: `navIdxRef` startet mit `history.state.idx` (Remount durch `DilKoku` setzte ihn auf 0), Startauswertung behält den Index (`App.tsx`). Am Handy geprüft: Detail → Sprache DE → Zurück landet in Keşfet.
 
+**v1.82.2 — Kimlik-Fix** (271678f, Burak „Bitte korrigieren, beheben“): App-Prüfung (`routes/kimlikApp.js` dogrula) vergleicht die T.C. aus dem Chip nicht mehr mit einer T.C. im Konto (seit P14 gibt der Kunde keine T.C. ein). Pflicht statt „T.C. hesapla eşleşiyor“: **„Ad soyad hesapla eşleşiyor“** (`adEslesir` gegen ad+soyad/yetkili_kisi, bireysel und kurumsal) und **„Kimlik başka hesapta kayıtlı değil“** (`dubletteVar` mit haricId, nur bireysel; kurumsal ok=null). Ohne T.C./MRZ im Chip → „Kimlikte bilgi okunamadı“. Bei Erfolg wird die T.C. aus dem Chip gespeichert (tc_hmac, tc_maske, tc_no_hash=null) und ersetzt eine alte, auch abweichende. Hash/SOD/CSCA/Klon/Canlılık/Yüz unverändert Pflicht. Demo-Zweig: „Kimlik okundu (demo)“. SPA (`KimlikMobil`, `KimlikDemo`) übersetzt Prüfnamen und Sätze per `t()`, Schlüssel alt+neu in `i18n/*/kimlik.ts` (7 Sprachen). Tests `zzzz_kimlik_app` 12/12 grün (Tests 9/10 waren vorher schon rot wegen alter Rozet-/nfc-Erwartung, neu geschrieben: fremde T.C.+Name passt → dogrulandi, falscher Name, Dublette, AA/Gesicht fehlt, erneute Versuche im selben Oturum, Sperre nach 5).
+
 **YZ-50-Bilder-Test (P18):** nicht gelaufen. İlan ver braucht eine Anmeldung in der App; der Agent gibt auf kapbeni.com keine Passwörter ein. 53 Bilder (50 JPG, 3 AVIF) liegen in `/sdcard/Pictures/KapBeniTest/` auf `innrdmf6e6f6fmfy`.
 
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
@@ -2546,6 +2548,7 @@ APK unter `/opt/kapbeni-indir/KapBeni-x-test.apk`, Symlink `KapBeni-test.apk`; d
 - **0.5.1 (vc 23)**, 07.12.2026, Web v1.81.0 (`app-v0.5.1`): YZ-Kategoriezuordnung über den Server, Cloud-Stufe vorbereitet (aus). SHA-256 `c4e81517…5463`.
 - **0.5.2 (vc 24)**, 07.12.2026, Web v1.82.0 (a265ea4, `app-v0.5.2`): Korrekturen E2E-Runde 1 (Vollbild-Chat mit Tastatur, Tippfläche über der unteren Leiste, Kimlik-Knopf/-Einladung, Kurzbeschriftungen). SHA-256 `375c4c59…e9cf`.
 - **0.5.3 (vc 25)**, 07.12.2026, Web v1.82.1 (`app-v0.5.3`): G1 Hinweis „Daha fazla“ verdeckt „Giriş yap“ nicht mehr, G2 Android-Zurück nach Sprachwechsel. SHA-256 `5b6427e1…dcde`, https://kapbeni.com/indir/KapBeni-0.5.3-test.apk, Sürüm Yönetimi android/test = 0.5.3 (25), per `adb install -r` auf `innrdmf6e6f6fmfy`.
+- **0.5.4 (vc 26)**, 07.12.2026, Web v1.82.2 (`app-v0.5.4`): Kimlik-Ergebnis „hatali“ → Knopf „Tekrar dene“ (neuer Versuch ab Adım 1 im selben Oturum/Nonce, Chip-/Gesichts-/MRZ-Daten vorher gelöscht; App zählt Fehlversuche und Zeit, ab 5 bzw. 15 Min Hinweis „Kimliğimi doğrula ile baştan başla“) + „Verileri sil ve kapat“; Netzfehler-„Tekrar dene“ nur noch bei Netz-/Serverfehler. Neue Texte über `kimlik/Dil.kt` in 7 Sprachen. SHA-256 `38376e26…72a8b`, https://kapbeni.com/indir/KapBeni-0.5.4-test.apk, Sürüm Yönetimi android/test = 0.5.4 (26), per `adb install -r` auf `innrdmf6e6f6fmfy`.
 
 ## 4. Offene Punkte / Backlog
 
