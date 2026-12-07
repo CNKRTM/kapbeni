@@ -218,6 +218,13 @@ plan('uygulama_temizlik', '20 4 * * *', async () => {
   } catch (err) { console.error('[CRON] Uygulama temizlik hatası:', err.message); }
 });
 
+// 07.12.2026: Info-Mail „İlanınız yayında“ – jede Minute neu aktive Anzeigen (je Anzeige einmal,
+// lib/ilanYayindaMail.js). Läuft getrennt vom Einstellen; ein Mailfehler blockiert nichts.
+plan('ilan_yayinda_mail', '* * * * *', async () => {
+  try { const s = await require('./ilanYayindaMail').bekleyenleriIsle(); if (Object.keys(s).length) console.log('[CRON] İlan yayında e-postası:', JSON.stringify(s)); }
+  catch (err) { console.error('[CRON] İlan yayında e-postası hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

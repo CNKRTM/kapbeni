@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { t } from '../lib/dil'
 import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI } from '../lib/super'
+import { IST_APP } from '../lib/app'
 
 export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; ilanNumId?: number | null }) {
   const [kalan, setKalan] = useState(0)
@@ -25,6 +26,8 @@ export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; 
     return () => { ok = false; window.removeEventListener(SUPER_DEGISTI, laden) }
   }, [ilanId, ilanNumId])
 
+  // App (Google Play, 07.12.2026): Süper wird nicht angeboten; eine laufende Süper-Anzeige zeigt nur ihren Status.
+  if (IST_APP && kalan <= 0) return null
   return (
     <div className="kb-spr-sahip">
       <div className="tx">
@@ -34,9 +37,9 @@ export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; 
           <><b>{t('İlanını öne çıkar.')}</b>{t('Ana sayfada ve kategorinde öne çıkan alanda gösterilsin.')}</>
         )}
       </div>
-      <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => superKasseAc({ mod: 'bireysel', ilanId })}>
+      {!IST_APP && <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => superKasseAc({ mod: 'bireysel', ilanId })}>
         ★ {hak > 0 ? t('Süper hakkı kullan ({n} kaldı)', { n: hak }) : kalan > 0 ? t('Uzat') : t('Süper yap')}
-      </button>
+      </button>}
     </div>
   )
 }

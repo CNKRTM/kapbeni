@@ -149,11 +149,8 @@ export default function PackagesModal({ onClose }: Props) {
   }
 
   const kauflBereich = () => {
-    if (IST_APP) return (
-      <div className="mt-5 pt-4 border-t border-[var(--line)]">
-        <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> {t('Paket satın alma web sitesinden yapılır: kapbeni.com')}</p>
-      </div>
-    )
+    // App (Google Play, 07.12.2026): kein Kauf und kein Hinweis auf einen anderen Zahlungsweg
+    if (IST_APP) return null
     const uygun = satinAlinabilir(selected)
     return (
       <div className="mt-5 pt-4 border-t border-[var(--line)]">

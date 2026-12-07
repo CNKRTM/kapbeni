@@ -3455,7 +3455,7 @@ async function mhPdf(yol,btn){
   }catch{ showToast('PDF alınamadı','err'); } finally{ if(btn) btn.disabled=false; }
 }
 const kbBanner=k=>k&&k.durum!=='hazir'?`<div class="card" style="margin-bottom:14px;background:#fffbeb;border-color:#fde68a"><div class="card-body" style="font-size:13px;color:#92400e">
-  <b>KolayBi bağlı değil.</b> Ödenen siparişler „Fatura bekliyor“ durumunda kalır, ödeme engellenmez. ${k.durum==='eksik'&&k.eksik?.length?'Eksik: '+escH(k.eksik.join(', '))+'. ':''}Anahtarlar: <a href="#/entegrasyonlar">Entegrasyonlar › KolayBi</a> · durum: <a href="#/kolaybi">KolayBi</a></div></div>`:'';
+  <b>KolayBi bağlı değil.</b> Ödenen siparişler „Fatura bekliyor“ durumunda kalır, ödeme engellenmez. ${k.durum==='eksik'&&k.eksik?.length?'Eksik: '+escH(k.eksik.join(', '))+'. ':''}Fatura Cankartim sunucusu üzerinden kesilir (KolayBi) · durum: <a href="#/kolaybi">KolayBi</a></div></div>`:'';
 
 async function vFinansOzet(){
   Vloading();
@@ -3637,7 +3637,6 @@ async function vKolaybi(){
       </tbody></table>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         ${d.test_yetkisi?`<button class="btn btn-primary" onclick="kbTest(this)">🔌 Bağlantı testi (yalnız token)</button>`:''}
-        <a class="btn btn-secondary" href="#/entegrasyonlar">Anahtarları gir (Entegrasyonlar › KolayBi)</a>
         <a class="btn btn-secondary" href="#/faturalar?belgesiz=1">Belgesiz faturalar</a>
       </div>
     </div></div>
@@ -3850,10 +3849,20 @@ async function vEntegrasyonlar(){
   const d=await api('/entegrasyonlar').catch(()=>null);
   if(!d||!d.entegrasyonlar){ V(`<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Entegrasyon verisi alınamadı</div></div>`); return; }
   _ent={..._ent,liste:d.entegrasyonlar,duzenle:d.duzenleyebilir,mail:d.mail_kanali,ortam:d.ortam,sifreleme:d.sifreleme};
+  // Schalter „İlan yayında e-postası“ (site_ayarlari, leer = an)
+  const sa=await api('/site-ayarlari').catch(()=>null);
+  _ent.ilanYayinda=!(sa&&sa.ilan_yayinda_eposta==='0'); _ent.ayarDuzenle=sa?sa.duzenleyebilir!==false:false;
   entRender();
 }
+async function ilanYayindaKaydet(cb){
+  const r=await api('/site-ayarlari',{method:'PATCH',body:JSON.stringify({ilan_yayinda_eposta:cb.checked?'1':'0'})}).catch(e=>({hata:e.message}));
+  if(r&&r.ok){ _ent.ilanYayinda=cb.checked; showToast(cb.checked?'İlan yayında e-postası açık ✓':'İlan yayında e-postası kapalı'); }
+  else { cb.checked=!cb.checked; showToast((r&&r.hata)||'Kaydedilemedi'); }
+}
 function entRender(){
-  const L=_ent.liste;
+  // KolayBi (07.12.2026, Burak): Rechnungen laufen über den Cankartim-Server. Keine Eingabefelder mehr,
+  // nur eine Info-Karte. Gespeicherte Werte in der DB und lib/kolaybi.js bleiben bis zum Gateway-Umbau.
+  const L=_ent.liste.filter(x=>x.key!=='kolaybi');
   const uyari=L.filter(x=>x.readiness.durum==='missing'||x.son_test_sonuc==='hata');
   V(`
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap">
@@ -3872,6 +3881,15 @@ function entRender(){
     <span class="badge ${uyari.length?'amber':'green'}">${uyari.length?'⚠ Uyarı':'✓ OK'}</span>
   </div></div>
   ${!_ent.duzenle?`<p style="font-size:12.5px;color:#64748b;margin-bottom:12px">Yalnız görüntüleme: kaydetme ve test süper admin yetkisi ister.</p>`:''}
+  <div class="card" style="margin-bottom:16px"><div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px">
+    <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">İlan yayında e-postası</p>
+    <p style="font-size:12.5px;color:#64748b;margin-top:2px">İlan yayına girince sahibine bir kez bilgi e-postası gider (ilan başlığı, fotoğraf, bağlantılar). Reklam veya satış içermez. Kullanıcının „E-posta bildirimleri“ ayarı kapalıysa gönderilmez.</p></div>
+    <label class="toggle"><input type="checkbox" id="ent-ilan-yayinda" ${_ent.ilanYayinda!==false?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this)"><span class="slider"></span></label>
+  </div></div>
+  <div class="card" style="margin-bottom:16px;border-color:#e2e8f0;background:#f8fafc"><div class="card-body" style="display:flex;gap:12px;align-items:flex-start;padding:16px 20px">
+    <div style="width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🧾</div>
+    <p style="font-size:13.5px;color:#334155;line-height:1.6"><b style="color:#1a2e4a">Fatura (e-Fatura / e-Arşiv):</b> Cankartim sunucusu ile paylaşılıyor. Faturalar Cankartim Muhasebe (KolayBi) üzerinden kesilir ve müşteriye e-posta ile gönderilir.</p>
+  </div></div>
   <div class="ent-grid">${L.map(entKarte).join('')}</div>`);
   L.forEach(x=>{ if(_ent.offen[x.key]) entModelleriLaden(x); });
 }

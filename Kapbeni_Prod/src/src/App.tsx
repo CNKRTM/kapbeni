@@ -44,6 +44,16 @@ const SIFRE_TOKEN: string | null = (() => {
 })()
 // Etappe 1 Zahlung (07.12.2026): Rückkehr von iyzico über den Server-Callback → #/odeme/sonuc?siparis=KB-…
 // Vor dem ersten Render lesen und die Adresse säubern; das Ergebnis zeigt OdemeSonucModal.
+// Info-Mail „İlanınız yayında“ (07.12.2026): Hauptknopf führt auf #/panel/ilanlarim?super=1.
+// Der Parameter wird für die Auswahl-Ansicht in İlanlarım gemerkt (sessionStorage 'kb_ilanlarim_super'),
+// weil die Navigation die Query beim Umschreiben des Hashs nicht mitführt.
+const ILANLARIM_SUPER: boolean = (() => {
+  if (typeof window === 'undefined') return false
+  const an = /^#\/panel\/ilanlarim\?(?:.*&)?super=1(?:&|$)/.test(window.location.hash)
+  if (an) { try { sessionStorage.setItem('kb_ilanlarim_super', '1') } catch { /* privat */ } }
+  return an
+})()
+void ILANLARIM_SUPER
 const ODEME_SONUC: { siparis: string | null } | null = (() => {
   if (typeof window === 'undefined') return null
   const m = window.location.hash.match(/^#\/odeme\/sonuc(?:\?(.*))?$/)
@@ -159,7 +169,15 @@ export default function App() {
   const setShowPackages = (an: boolean, tip?: PaketTip) => {
     if (an) { if (tip) setPaketTip(tip); setEkRoute('paketler') } else zurueck(() => setEkRoute(null))
   }
-  const { isLoggedIn, user } = useAuth()
+  const { isLoggedIn, user, oturumYukleniyor } = useAuth()
+  // Direkteinstieg ins Panel ohne Anmeldung (z. B. Link aus der Mail „İlanınız yayında“): einmal das
+  // Anmeldefenster öffnen. Die Route bleibt stehen, nach der Anmeldung zeigt das Panel den Reiter.
+  const panelGirisPruefen = useRef(initialNav?.tab === 'dashboard')
+  useEffect(() => {
+    if (!panelGirisPruefen.current || oturumYukleniyor) return
+    panelGirisPruefen.current = false
+    if (!isLoggedIn && activeTab === 'dashboard') setShowAuthModal(true)
+  }, [oturumYukleniyor, isLoggedIn, activeTab])
   // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
   const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn)
   const [demoAcik, setDemoAcik] = useState(false)

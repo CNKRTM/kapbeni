@@ -571,6 +571,8 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
       detay: { baslik: ilan.baslik, fiyat: ilan.fiyat, ilan_durum, ai_skor: ai_sonuc.skor ?? null } });
     // Suchindex sofort nachziehen (samt Marke/Zustand), nicht erst beim naechsten Neustart.
     if (ilan_durum === 'aktif') await meiliSync.syncListing(ilan.uuid);
+    // Sprache für die Info-Mail „İlanınız yayında“ merken (Versand später im Cron, lib/ilanYayindaMail.js)
+    require('../lib/ilanYayindaMail').dilKaydet(req);
     // G3: gleiche Fotos bei İlanlar anderer Konten → Risiko-Markierung (nur Admin)
     if (bilder.length) await dlLib.fotoTekrarKontrol({ query }, ilan.id, req.user.id);
     // Moderasyon: Fotos im Hintergrund durch Claude einstufen (Nacktheit/Sexartikel → 'moderasyonda')

@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import { formatFiyat } from '../components/ProductCard'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
+import { IST_APP } from '../lib/app'
 import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
@@ -99,7 +100,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
           {o.acik && <p className="acik">{o.acik}</p>}
           <ul>{LEISTUNG.map((x) => <li key={x}><i className="ti ti-check" aria-hidden="true" />{t(x)}</li>)}</ul>
           {o.extra}
-          <button type="button" className={`kb-btn ${o.hl ? 'kb-btn-red' : 'kb-btn-ghost'}`} onClick={o.onKnopf}>{o.knopf}</button>
+          {/* App (Google Play, 07.12.2026): kein Kaufknopf */}
+          {!IST_APP && <button type="button" className={`kb-btn ${o.hl ? 'kb-btn-red' : 'kb-btn-ghost'}`} onClick={o.onKnopf}>{o.knopf}</button>}
         </div>
       </div>
     )
@@ -129,7 +131,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
             })
           })}
         </div>
-        {kontingent && kontingent.birim_kalan > 0 && (
+        {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
             <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
         )}
@@ -153,7 +155,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         </div>
         <p className="kb-spr-hinweis">{t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi. Kullanılmayan haklar ay sonunda sona erer.')}</p>
         {isLoggedIn && !kurumsalKonto && <p className="kb-spr-hinweis">{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
-        {kontingent && kontingent.birim_kalan > 0 && (
+        {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
             <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
         )}

@@ -1478,8 +1478,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       <div className="row">
         {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
-        {/* Süper İlan direkt nach dem Veröffentlichen anbieten (nur bei aktivem İlan, nicht beim Bearbeiten) */}
-        {fertig?.aktif && !bearbeiten && <button type="button" className="kb-btn kb-btn-ghost" onClick={() => { const id = fertig.uuid; schliessen(); superKasseAc({ mod: 'bireysel', ilanId: id }) }}>★ {t('Süper yap')}</button>}
+        {/* Süper İlan direkt nach dem Veröffentlichen anbieten (nur bei aktivem İlan, nicht beim Bearbeiten, nie in der App) */}
+        {fertig?.aktif && !bearbeiten && !IST_APP && <button type="button" className="kb-btn kb-btn-ghost" onClick={() => { const id = fertig.uuid; schliessen(); superKasseAc({ mod: 'bireysel', ilanId: id }) }}>★ {t('Süper yap')}</button>}
         <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>{t('+ Yeni ilan ver')}</button>
         <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>{t('Kapat')}</button>
       </div>

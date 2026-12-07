@@ -8,6 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { ve } from '../api'
 import { t, yerel } from './dil'
+import { IST_APP } from './app'
 
 export interface SuperFiyat { kod: string; gun: number; fiyat: number; ad?: string }
 export interface KurumsalFiyat { kod: string; birim: number; gun: number; fiyat: number; ad?: string }
@@ -164,6 +165,9 @@ export function ilanFaktor(ilan: SuperIlan | null | undefined, kf: SuperFiyatlar
 export const SUPER_AC = 'kapbeni:super-ac'
 export interface SuperAcDetay { mod?: 'bireysel' | 'kurumsal'; ilanId?: string | number; kod?: string; vasitaEmlak?: boolean }
 export function superKasseAc(d: SuperAcDetay = {}): void {
+  // Google-Play-Regeln (07.12.2026): In der App wird Süper nicht verkauft und auf keinen anderen
+  // Zahlungsweg verwiesen. Die Kasse öffnet sich dort nie (Server sperrt App-Käufe zusätzlich mit 403).
+  if (IST_APP) return
   try { window.dispatchEvent(new CustomEvent<SuperAcDetay>(SUPER_AC, { detail: d })) } catch { /* alt */ }
 }
 /** Nach Kauf/Einlösung: Listen (İlanlarım, Detail) laden den Süper-Status neu */

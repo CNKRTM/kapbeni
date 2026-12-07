@@ -386,12 +386,14 @@ export default function Dashboard({
       {/* Sitzung 21: Süper-Zeile nur für yayındaki ilanlar; Restlaufzeit sieht nur der Besitzer */}
       {l.ilanDurum === 'aktif' && (() => {
         const kalan = superKalan(l)
+        // App (Google Play, 07.12.2026): kein Süper-Angebot, nur der Status einer laufenden Süper-Anzeige
+        if (IST_APP && kalan <= 0) return null
         return (
           <div className="alt">
             {kalan > 0 && <span className="kb-spr-etiket" style={{ flex: 'none' }}>★ {t('Süper · {n} gün kaldı', { n: kalan })}</span>}
-            <button onClick={() => superKasseAc({ mod: 'bireysel', ilanId: l.id })}>
+            {!IST_APP && <button onClick={() => superKasseAc({ mod: 'bireysel', ilanId: l.id })}>
               <i className="ti ti-star" /> {superHak > 0 ? t('Süper hakkı kullan ({n} kaldı)', { n: superHak }) : kalan > 0 ? t('Uzat') : t('Süper yap')}
-            </button>
+            </button>}
           </div>
         )
       })()}
@@ -670,7 +672,6 @@ export default function Dashboard({
               </div>
             ))}
             {onOpenPaketler && paketler.length > 0 && <button className="kb-btn kb-btn-red kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>{IST_APP ? t('Paket ayrıntıları') : t('Paket satın al')}</button>}
-            {IST_APP && <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Paket satın alma web sitesinden yapılır: kapbeni.com')}</p>}
           </div>
           {siparisler.length > 0 && (
             <div className="kb-hs-kart" style={{ marginTop: 12 }}>

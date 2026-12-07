@@ -274,7 +274,6 @@ const s: Record<string, string> = {
   "Ücretsiz": "Free",
   "Paket ayrıntıları": "Package details",
   "Paket satın al": "Buy package",
-  "Paket satın alma web sitesinden yapılır: kapbeni.com": "Packages are bought on the website: kapbeni.com",
   "Siparişlerim": "My orders",
   "Ödendi": "Paid",
   "Ödeme bekleniyor": "Awaiting payment",

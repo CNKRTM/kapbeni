@@ -59,7 +59,6 @@ const s: Record<string, string> = {
   "Süper {n} gün": "Супер {n} дн.",
   "Süper İlan için önce giriş yapmalısın.": "Щоб оформити Супер-оголошення, спершу увійдіть.",
   "Süper İlan nasıl görünür?": "Як виглядає Супер-оголошення?",
-  "Süper İlan satın alma web sitesinden yapılır: kapbeni.com": "Супер-оголошення купується на сайті: kapbeni.com",
   "Süper İlan yalnızca görünürlüğü artırır; satış, mesaj veya görüntülenme sayısı için bir söz verilmez.": "Супер-оголошення лише підвищує видимість; жодних обіцянок щодо продажів, повідомлень чи переглядів не дається.",
   "Süper İlan, ilanını ana sayfada, Keşfet’te ve kategorinde öne çıkan alanda gösterir.": "Супер-оголошення показує ваше оголошення у виділеній області на головній, в «Огляді» та у вашій категорії.",
   "Süper İlanlar alanında diğer Süper ilanlarla dönüşümlü gösterilir.": "Показується по черзі з іншими Супер-оголошеннями в розділі Супер-оголошень.",
@@ -96,7 +95,6 @@ const s: Record<string, string> = {
   "Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.": "Потрібно прийняти Договір дистанційного продажу та Форму попередньої інформації.",
   "Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.": "Забагато спроб оплати. Спробуйте трохи пізніше.",
   "İşlem yapılamadı": "Не вдалося виконати дію",
-  "Paket satın alma web sitesinden yapılır.": "Пакети купуються на сайті.",
   // İl-Auswahl in der Kasse (Dropdown, 07.12.2026)
   "Lütfen listeden bir il seçin.": "Будь ласка, виберіть провінцію зі списку.",
 }

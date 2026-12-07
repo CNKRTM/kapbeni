@@ -1,4 +1,4 @@
-import { t, tk, yerel } from '../lib/dil'
+import { t, tk, yerel, aktifDil } from '../lib/dil'
 
 const BASE = '/api'
 
@@ -14,6 +14,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    // Oberflächensprache für Mails (z. B. „İlanınız yayında“), API speichert sie in users.dil
+    'X-Kb-Dil': aktifDil(),
     ...opts.headers,
   }
   const res = await fetch(`${BASE}${path}`, {

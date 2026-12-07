@@ -721,7 +721,8 @@ app.patch('/admin/api/whatsapp-ayar', adminAuth, async (req, res) => {
 });
 
 // ── SOSYAL MEDYA & ÖDEME (Footer der Website, 06.12.2026) ─────────────────
-const SITE_ANAHTAR = ['sosyal_instagram','sosyal_tiktok','sosyal_facebook','sosyal_youtube','sosyal_x','sosyal_nsosyal','odeme_logolari'];
+// ilan_yayinda_eposta (07.12.2026): Info-Mail „İlanınız yayında“ an/aus; fehlt der Eintrag = an (lib/ilanYayindaMail.js)
+const SITE_ANAHTAR = ['sosyal_instagram','sosyal_tiktok','sosyal_facebook','sosyal_youtube','sosyal_x','sosyal_nsosyal','odeme_logolari','ilan_yayinda_eposta'];
 app.get('/admin/api/site-ayarlari', adminAuth, async (req, res) => {
   try {
     const { rows } = await db.query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [SITE_ANAHTAR]);
@@ -736,7 +737,7 @@ app.patch('/admin/api/site-ayarlari', adminAuth, async (req, res) => {
     for (const k of SITE_ANAHTAR) {
       if (!(k in (req.body || {}))) continue;
       let v = String(req.body[k] ?? '').trim().slice(0, 300);
-      if (k === 'odeme_logolari') v = (v === '1' || v === 'true') ? '1' : '0';
+      if (k === 'odeme_logolari' || k === 'ilan_yayinda_eposta') v = (v === '1' || v === 'true') ? '1' : '0';
       else if (v && !/^https:\/\/[^\s<>"']+$/.test(v)) return res.status(400).json({ hata: 'Bağlantı https:// ile başlamalı.', alan: k });
       yeni[k] = v;
     }

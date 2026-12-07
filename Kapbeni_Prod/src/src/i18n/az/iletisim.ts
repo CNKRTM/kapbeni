@@ -228,7 +228,6 @@ const s: Record<string, string> = {
   'Ödeme başlatılamadı.': 'Ödəniş başladıla bilmədi.',
   '{n} ilan hakkı': '{n} elan hüququ',
   '{n} gün': '{n} gün',
-  'Paket satın alma web sitesinden yapılır: kapbeni.com': 'Paket alışı veb saytda edilir: kapbeni.com',
   'Devam et': 'Davam et',
   'Paket seç': 'Paket seç',
   'Ödeme şu an kullanılamıyor.': 'Ödəniş hazırda mümkün deyil.',

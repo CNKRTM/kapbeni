@@ -4,7 +4,7 @@
 //  SMTP/nodemailer ist am 03.12.2026 entfallen (war nie eingerichtet; Mails laufen über Resend).
 //  Ohne Zugangsdaten wird nicht gesendet, sondern ins Log (pm2) geschrieben.
 //  `logIcerik` (z. B. ein Reset-Link) erscheint dort nur ausserhalb von prod.
-//  Rueckgabe: { gonderildi, kanal, hata? } — bestehende Aufrufer ignorieren sie.
+//  Rueckgabe: { gonderildi, kanal, id?, status?, hata? } — bestehende Aufrufer ignorieren sie.
 // ════════════════════════════════════════════════════════════════════════════
 const entegrasyon = require('../lib/entegrasyon');
 
@@ -22,8 +22,10 @@ async function sendMail({ to, subject, html, text, logIcerik, attachments }) {
           ...(Array.isArray(attachments) && attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })) } : {}) }),
       });
       if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 160));
-      console.log('[MAIL] Resend an:', to);
-      return { gonderildi: true, kanal: 'resend' };
+      // 07.12.2026: Resend-ID und HTTP-Status mitgeben (Nachweis im Log, z. B. Info-Mail „İlanınız yayında“)
+      const j = await r.json().catch(() => ({}));
+      console.log('[MAIL] Resend an:', to, j.id ? '| id ' + j.id : '');
+      return { gonderildi: true, kanal: 'resend', id: j.id || null, status: r.status };
     }
   } catch (err) {
     console.error('[MAIL] Fehler (' + k.kanal + '):', err.message);

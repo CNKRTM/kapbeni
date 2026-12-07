@@ -312,9 +312,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         </label>
 
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
-          {IST_APP ? (
-            <p className="kb-f-hint text-center" style={{ fontSize: 13 }}><i className="ti ti-world" /> {t('Süper İlan satın alma web sitesinden yapılır: kapbeni.com')}</p>
-          ) : (<>
+          {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026) */}
+          {IST_APP ? null : (<>
             <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || odemeAktif === false}
               className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
               {laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}

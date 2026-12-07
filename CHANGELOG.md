@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.84.0 — 2026-12-07
+
+İlan yayında e-postası, App ohne Web-Kaufhinweis
+
+- docs: Chronik v1.83.5/v1.83.6, App 0.6.3 (Süper-Kasse İl/İlçe, Kaufknopf App/Play-Richtlinie)
+
 ## 1.83.6 — 2026-12-07
 
 İl-Auswahl zeigt alle 81 İl (Combobox-Limit 80), Kassen-Meldung ohne doppelte Feldangabe
