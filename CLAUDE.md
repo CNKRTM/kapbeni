@@ -2648,6 +2648,24 @@ Auftrag Burak (über 25-Kapbeni.com> Agent). Nur Staging, **noch keine Test-SMS 
   Test-Knopf → „NetGSM bilgileri eksik: Kullanıcı Adı (Abone No), Şifre“; OTP-Logik (falsch/richtig/zweimal/abgelaufen/gesperrt) mit
   Platzhalternummer; Testzeilen wieder entfernt. Screenshots `uebergabe/25-netgsm-*.png`.
 
+### 2026-12-08 — P5 Admin-Schnellfixes (v1.90.0)
+GO Burak (Audit `uebergabe/24-audit-verdrahtung.md`, Paket P5), Bericht `uebergabe/25-P5-ergebnis.md` (Hauptordner). Freeze `kapbeni-freeze-20261207-230832`,
+Migration `api/migrations/20261208_05_p5_admin_schnellfixes.sql`. Commit a2c7980.
+- `kbTest` doppelt: Kimlik-Test-Knopf → `kimlikTestDogrula()`, KolayBi-Bağlantı testi → `kolaybiTest()`.
+- Neu `api/src/lib/bilgiMail.js`: Info-Mail + Bildirim-Texte in 7 Sprachen (Vorlagen `destek_yanit`, `admin_mesaj`, `ilan_durum`),
+  Sprache `users.dil` → `push_cihazlari.dil` → TR, alles escaped, nie an `test_verisi`/Testadressen. Admin-Texte werden nicht übersetzt.
+- Kundenakte: „Mesaj gönder“ (`POST /musteriler/:no/mesaj`, Konu + Metin → Bildirim + Mail, Verlauf `kullanici_uyarilar` tip `mesaj`).
+  „Hesabı sil“ zweistufig (Sebep, dann Müşteri No tippen; `DELETE /musteriler/:no` prüft beides, Recht `musteriler:sil`) über
+  `hesapSilme.silmeTalebi` (30 Tage `silme_bekliyor`, nichts sofort gelöscht), „Silme talebini geri al“ (`POST …/silme-iptal`).
+  Geschützt: users.id 1/547/548 und `rol='admin'`.
+- Ticket-Antwort-Mail escaped (vorher HTML-Injection) + Bildirim `destek`; Admin-Destek-Liste zeigt den Verlauf aus `ticket_yanıtlar`
+  (Kunde/Admin), neue Kundennachrichten markiert (`support_tickets.admin_okundu_at`, `POST /support-tickets/:id/okundu`, Antwort = gelesen),
+  Filter Yanıt bekliyor/Okunmamış/…; die Liste war vorher auch im Admin ungeescaped.
+- Yayın Yönetimi: Statuswechsel fragt Gerekçe (Askıda Pflicht) und benachrichtigt den Verkäufer (Bildirim `ilan_yayin` + Mail).
+- Muhasebe: neues Modul `musteri_detay` (Zeitleiste, IP & Cihaz, Belgeler, Notlar, Uyarılar, Favoriler, Engeller, Şikayetler, Dışa aktar);
+  admin/moderator oku+duzenle, destek oku, muhasebe nichts → sieht nur Kopf, Özet, İlanlar, Teklifler.
+- Test: API über den echten Admin-Code (Testkontext, Testkonto 576, danach entfernt) 14/14; Browser-Klicktest mit Login steht aus (Burak).
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
