@@ -25,6 +25,8 @@ import { t, tk, yerel } from '../lib/dil'
 import { eksikAlanaGit } from '../lib/ileri'
 // Sitzung 21: „Süper yap“ für den Besitzer
 import SuperSahipKutu from '../components/SuperSahipKutu'
+// Paket P3: Nicht-gefunden-Fall (İlan gelöscht/abgelaufen, während die Seite offen ist oder aus einer Liste)
+import BulunamadiSayfa from '../components/kb/BulunamadiSayfa'
 
 interface Props {
   listing: Listing
@@ -40,6 +42,9 @@ interface Props {
   onEdit?: (ilanId: string) => void
   /** Nach erfolgreichem Loeschen: Liste bereinigen und Ansicht verlassen. */
   onDeleted?: (ilanId: string) => void
+  /** Paket P3: Knöpfe der „İlan bulunamadı“-Ansicht */
+  onAnasayfa?: () => void
+  onKesfet?: () => void
 }
 
 // Gleiche Status-Farben und Etiketten wie im Panel (pages/Dashboard.tsx),
@@ -62,8 +67,10 @@ const REPORT_TYPES = [
   { v: 'diger', l: 'Diğer' },
 ]
 
-export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted }: Props) {
+export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted, onAnasayfa, onKesfet }: Props) {
   const [showPhone, setShowPhone] = useState(false)
+  // Paket P3: die Detail-API kennt das İlan nicht (mehr) → „İlan bulunamadı“
+  const [yok, setYok] = useState(false)
   const { user } = useAuth()
   const [isOwner, setIsOwner] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -205,6 +212,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     setEk(null)
     setMedien({ fotos: [], video: null })
     setAktiv(0)
+    setYok(false)
     if (!listing?.id) return
     // Ueber den Client `ve`, NICHT ueber rohes fetch: die API kennt keinen
     // Cookie-Pfad, `credentials:'include'` schickt also keinen Token mit. Ohne
@@ -252,7 +260,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           isleniyor: data.video_durum === 'isleniyor', hata: data.video_durum === 'hata' ? (data.video_hata || 'Video işlenemedi.') : null })
         if (user) setIsOwner(data.satici_id === user.id || data.user_id === user.id)
       })
-      .catch(() => {})
+      // Paket P3: Antwort der API mit Fehler (404 u. a.) → nicht gefunden; Netzfehler (TypeError) und
+      // abgelaufene Sitzung ändern nichts an der Ansicht.
+      .catch((e: unknown) => { if (active && !(e instanceof TypeError) && (e as Error)?.message !== 'Unauthorized') setYok(true) })
     return () => { active = false }
   }, [user, listing?.id])
 
@@ -392,6 +402,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     : ''
   const digerIlan = ek ? Math.max(0, ek.aktifIlan - (ek.ilanDurum === 'aktif' ? 1 : 0)) : 0
   const saticiAdi = (kurumsalMi && kurumsal?.firma_adi) || listing.sellerName
+
+  if (yok) return <BulunamadiSayfa tur="ilan" onAnasayfa={onAnasayfa || onBack} onKesfet={onKesfet || onBack} />
 
   return (
     <div className="kb-det">

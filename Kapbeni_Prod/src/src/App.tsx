@@ -23,7 +23,9 @@ import Messages from './pages/Messages'
 import Details from './pages/Details'
 import SellerProfile from './pages/SellerProfile'
 import Dashboard from './pages/Dashboard'
-import AdminPanel from './pages/AdminPanel'
+// Paket P3: altes SPA-AdminPanel entfernt (Admin nur unter /kapbeniadmin/admin); 404-/Nicht-gefunden-Ansicht
+import BulunamadiSayfa from './components/kb/BulunamadiSayfa'
+import FehlerGrenze from './components/FehlerGrenze'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Favoriler from './pages/Favoriler'
@@ -162,6 +164,9 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(!!SIFRE_TOKEN || !!GOOGLE_DONUS.hata)
   // Destek Merkezi und Paketler haben seit v1.30 eine eigene Route (#/destek, #/paketler)
   const [ekRoute, setEkRoute] = useState<'destek' | 'paketler' | null>(initialNav?.ek ?? null)
+  // Paket P3: Adresse der unbekannten Route (tab 'bulunamadi') und İlan-ID, die die API nicht kennt
+  const [bulunamadiYol, setBulunamadiYol] = useState<string | null>(initialNav?.yol ?? null)
+  const [ilanYokId, setIlanYokId] = useState<string | null>(null)
   const destekOpen = ekRoute === 'destek'
   const setDestekOpen = (an: boolean) => { if (an) setEkRoute('destek'); else zurueck(() => setEkRoute(null)) }
   const [destekTab, setDestekTab] = useState<'taleplerim' | 'yeni' | 'oneriler'>('taleplerim')
@@ -373,6 +378,7 @@ export default function App() {
     q: activeTab === 'discover' ? (searchTerm || null) : null,
     ek: ekRoute,
     paketTip: ekRoute === 'paketler' ? paketTip : null,
+    yol: activeTab === 'bulunamadi' ? bulunamadiYol : null,
   }
   // Sitzung 21: Die Preisseite liegt als eigene Seite über der Ansicht. Wechselt man von dort
   // irgendwohin (Tab, İlan, Suche, Kategorie …), wird sie verlassen. Nur wenn ek gleich blieb –
@@ -414,6 +420,7 @@ export default function App() {
     typeof window !== 'undefined' && typeof window.history.state?.idx === 'number' ? window.history.state.idx as number : 0,
   )
   const ladeZielRef = useRef<string | null>(null)
+  const showToastRef = useRef<(m: string) => void>(() => {})
   const listingsRef = useRef(listings)
   listingsRef.current = listings
 
@@ -427,6 +434,7 @@ export default function App() {
     setSearchTerm(z.q ?? '')
     setEkRoute(z.ek ?? null)
     setPaketTip(z.paketTip ?? null)
+    setBulunamadiYol(z.yol ?? null)
     if (z.tab === 'details' && z.ilanId) {
       const vorhanden = listingsRef.current.find((l) => l.id === z.ilanId)
       if (vorhanden) setSelectedListing(vorhanden)
@@ -449,12 +457,16 @@ export default function App() {
             // #/ilan/undefined.
             ladeZielRef.current = null
             if (d && !Array.isArray(d) && (d.uuid || d.id)) setSelectedListing(einzelnesIlanZuListing(d))
-            else { setActiveTab('home'); setSelectedListing(null) }
+            // Paket P3: Platzhalter bleibt stehen (Adresse #/ilan/<id> auch), die Ansicht zeigt „İlan bulunamadı“
+            else setIlanYokId(ziel)
           })
-          .catch(() => {
+          .catch((e) => {
             if (ladeZielRef.current !== ziel) return
             ladeZielRef.current = null
-            setActiveTab('home'); setSelectedListing(null)
+            // Netzfehler (fetch wirft TypeError): wie bisher zur Startseite mit Hinweis.
+            // Antwort der API (404 u. a.): „İlan bulunamadı“ statt still zur Startseite.
+            if (e instanceof TypeError) { setActiveTab('home'); setSelectedListing(null); showToastRef.current(t('İlan yüklenemedi.')); return }
+            setIlanYokId(ziel)
           })
       }
     } else if (z.tab !== 'details') {
@@ -534,7 +546,7 @@ export default function App() {
     // sonst haelt App.tsx weiter einen veralteten Wert (Legal-Seiten-Weiche).
     setHash(url)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedListing, selectedCategory, sellerProfileId, dashboardTab, selectedChatId, searchTerm, ekRoute, legalAktiv])
+  }, [activeTab, selectedListing, selectedCategory, sellerProfileId, dashboardTab, selectedChatId, searchTerm, ekRoute, bulunamadiYol, legalAktiv])
 
   // Sicherheitsnetz: 'details' ohne Listing rendert einen leeren Inhaltsbereich
   // (App.tsx-Renderweiche verlangt beides). Kann z.B. entstehen, wenn ein
@@ -619,6 +631,8 @@ export default function App() {
     setToast(msg)
     setTimeout(() => setToast(null), 3000)
   }
+  // Paket P3: für navAnwenden (useCallback ohne Abhängigkeiten)
+  showToastRef.current = showToast
   // E2E-1 F23: Komponenten können eine kurze Meldung anfordern (z. B. „Teklifin iletildi“ nach dem Schließen des Sheets)
   const toastRef = useRef(showToast)
   toastRef.current = showToast
@@ -908,23 +922,44 @@ export default function App() {
     else if (HUKUK_SLUGS.includes(kanon)) legalInhalt = <HukukSayfasi slug={kanon} onBack={legalZurueck} />
   }
 
+  // Paket P3: vor der Rechtsseiten-Weiche, damit das Hesabım-Menü dort dieselbe Zuordnung nutzt
+  const panelAc = (t?: string) => { setDashboardTab(t || undefined); setActiveTab('dashboard'); window.scrollTo({ top: 0 }) }
+  // Paket P3: Knöpfe der Nicht-gefunden-Ansicht
+  const anasayfaAc = () => { setEkRoute(null); setSelectedListing(null); setActiveTab('home'); window.scrollTo({ top: 0 }) }
+  const kesfetAc = () => { setEkRoute(null); setSelectedListing(null); setSelectedCategory(null); setSearchTerm(''); setActiveTab('discover'); window.scrollTo({ top: 0 }) }
+  const handleProfileClick = (action?: string) => {
+    if (action === 'login') { setShowAuthModal(true); return }
+    if (!isLoggedIn) { setShowAuthModal(true); return }
+    if (action === 'gsm') { setShowGSMModal(true); return }
+    if (action === 'profil') { setShowEditProfile(true); return }
+    if (action === 'profilim') { setActiveTab('profile'); return }
+    if (action === 'ayarlar') { setAyarBereich(null); setActiveTab('ayarlar'); return }
+    if (action === 'kampanyalar' || action === 'paketler') { setShowPackages(true); return }
+    if (action === 'hesabim') { panelAc(); return }
+    // Paket P3: altes SPA-AdminPanel entfernt → echter Admin in neuem Tab
+    if (action === 'admin') { window.open('/kapbeniadmin/admin', '_blank', 'noopener'); return }
+    if (action === 'yardim') { setDestekOpen(true); return }
+    if (action === 'favoriler') { setActiveTab('favorites'); return }
+    if (action === 'mesajlar') { setActiveTab('messages'); return }
+    // UI A Stufe 4: Selfie-KYC/„Satıcı Doğrulama“ entfallen → Kimlik (T.C.) im Panel
+    if (action === 'kimlik' || action === 'kyc') { panelAc('kimlik'); return }
+    const dashMap: Record<string, string> = {
+      ilanlarim: 'ilanlarim', tekliflerim: 'tekliflerim', degerlendirmeler: 'degerlendirmeler', aramalar: 'aramalar',
+    }
+    if (dashMap[action ?? '']) { panelAc(dashMap[action as string]); return }
+    setActiveTab('profile')
+  }
+
   if (legalInhalt) {
     const handleTabFromLegal = (tab: string) => {
       window.location.hash = ''
       setActiveTab(tab)
     }
+    // Paket P3: jeder Hesabım-Eintrag geht an sein Ziel (vorher landete alles außer Favoriler/Mesajlar/GSM/Profil
+    // auf dem Profil). Login-Fenster und andere Fenster öffnen über der App, nicht über der Rechtsseite.
     const handleProfileClickFromLegal = (action?: string) => {
       window.location.hash = ''
-      if (action === 'login' || !isLoggedIn) {
-        setShowAuthModal(true)
-        return
-      }
-      if (action === 'gsm') { setShowGSMModal(true); return }
-      if (action === 'profil') { setShowEditProfile(true); return }
-      setActiveTab(
-        ({ favoriler: 'favorites', mesajlar: 'messages' } as Record<string, string>)[action ?? ''] ||
-          'profile',
-      )
+      handleProfileClick(action)
     }
     return (
       <div className="min-h-screen bg-kb-bg flex flex-col">
@@ -949,29 +984,6 @@ export default function App() {
         <Footer />
       </div>
     )
-  }
-
-  const panelAc = (t?: string) => { setDashboardTab(t || undefined); setActiveTab('dashboard'); window.scrollTo({ top: 0 }) }
-  const handleProfileClick = (action?: string) => {
-    if (action === 'login') { setShowAuthModal(true); return }
-    if (!isLoggedIn) { setShowAuthModal(true); return }
-    if (action === 'gsm') { setShowGSMModal(true); return }
-    if (action === 'profil') { setShowEditProfile(true); return }
-    if (action === 'profilim') { setActiveTab('profile'); return }
-    if (action === 'ayarlar') { setAyarBereich(null); setActiveTab('ayarlar'); return }
-    if (action === 'kampanyalar' || action === 'paketler') { setShowPackages(true); return }
-    if (action === 'hesabim') { panelAc(); return }
-    if (action === 'admin') { setActiveTab('admin'); return }
-    if (action === 'yardim') { setDestekOpen(true); return }
-    if (action === 'favoriler') { setActiveTab('favorites'); return }
-    if (action === 'mesajlar') { setActiveTab('messages'); return }
-    // UI A Stufe 4: Selfie-KYC/„Satıcı Doğrulama“ entfallen → Kimlik (T.C.) im Panel
-    if (action === 'kimlik' || action === 'kyc') { panelAc('kimlik'); return }
-    const dashMap: Record<string, string> = {
-      ilanlarim: 'ilanlarim', tekliflerim: 'tekliflerim', degerlendirmeler: 'degerlendirmeler', aramalar: 'aramalar',
-    }
-    if (dashMap[action ?? '']) { panelAc(dashMap[action as string]); return }
-    setActiveTab('profile')
   }
 
   return (
@@ -1002,7 +1014,7 @@ export default function App() {
 
       {/* Kategorie-Leiste (Entwurf A) auf Startseite und Keşfet */}
       {!showPackages && (activeTab === 'home' || activeTab === 'discover') ? (
-        <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} />
+        <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} onKategori={kategoriSec} />
       ) : null}
 
       {/* Startseite läuft volle Breite mit eigenem .kb-wrap; die übrigen Ansichten wie bisher */}
@@ -1045,6 +1057,7 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
+              <FehlerGrenze schluessel={`kesfet|${selectedCategory || ''}`}>
               <Discover
                 favIds={favIds}
                 vorgabe={aramaVorgabe}
@@ -1055,6 +1068,7 @@ export default function App() {
                 searchTerm={searchTerm}
                 onClearSearch={() => setSearchTerm('')}
               />
+              </FehlerGrenze>
             </motion.div>
           )}
 
@@ -1095,8 +1109,14 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
+              <FehlerGrenze schluessel={`ilan|${selectedListing.id}`}>
+              {ilanYokId === selectedListing.id ? (
+                <BulunamadiSayfa tur="ilan" onAnasayfa={anasayfaAc} onKesfet={kesfetAc} />
+              ) : (
               <Details
                 listing={selectedListing}
+                onAnasayfa={anasayfaAc}
+                onKesfet={kesfetAc}
                 onBack={() => zurueck(() => { setActiveTab('home'); setSelectedListing(null) })}
                 onToggleFavorite={toggleFavorite}
                 onStartChat={startChat}
@@ -1116,11 +1136,14 @@ export default function App() {
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }}
               />
+              )}
+              </FehlerGrenze>
             </motion.div>
           )}
 
           {activeTab === 'satici' && sellerProfileId && (
             <motion.div key="satici" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <FehlerGrenze schluessel={`satici|${sellerProfileId}`}>
               <SellerProfile
                 sellerId={sellerProfileId}
                 onBack={() => zurueck(() => setActiveTab(selectedListing ? 'details' : 'home'))}
@@ -1128,6 +1151,7 @@ export default function App() {
                 onToggleFavorite={toggleFavorite}
                 favIds={favIds}
               />
+              </FehlerGrenze>
             </motion.div>
           )}
 
@@ -1151,9 +1175,10 @@ export default function App() {
             </motion.div>
           )}
 
-          {activeTab === 'admin' && (
-            <motion.div key="admin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <AdminPanel />
+          {/* Paket P3: unbekannte Route → 404 */}
+          {activeTab === 'bulunamadi' && (
+            <motion.div key="bulunamadi" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <BulunamadiSayfa tur="sayfa" onAnasayfa={anasayfaAc} onKesfet={kesfetAc} />
             </motion.div>
           )}
 
@@ -1164,7 +1189,9 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
+              <FehlerGrenze schluessel="profil">
               <Profile
+                onGiris={() => setShowAuthModal(true)}
                 onOpenGsm={() => setShowGSMModal(true)}
                 onEditProfile={() => setShowEditProfile(true)}
                 onSelectProduct={selectProduct}
@@ -1173,6 +1200,7 @@ export default function App() {
                 onSatici={(id) => { setSellerProfileId(id); setActiveTab('satici') }}
                 onOpenSell={openSell}
               />
+              </FehlerGrenze>
             </motion.div>
           )}
 
@@ -1184,7 +1212,9 @@ export default function App() {
               exit={{ opacity: 0 }}
               className="pb-12"
             >
-              <Settings key={ayarBereich || 'ayar'} initialSection={ayarBereich} onOpenGsm={() => setShowGSMModal(true)} onBack={() => zurueck(() => setActiveTab('profile'))} />
+              <FehlerGrenze schluessel={`ayar|${ayarBereich || ''}`}>
+                <Settings key={ayarBereich || 'ayar'} initialSection={ayarBereich} onOpenGsm={() => setShowGSMModal(true)} onBack={() => zurueck(() => setActiveTab('profile'))} />
+              </FehlerGrenze>
             </motion.div>
           )}
         </AnimatePresence>

@@ -22,9 +22,11 @@ interface Props {
   /** öffentliches Profil (#/satici/<uuid>) */
   onSatici: (id: string) => void
   onOpenSell?: () => void
+  /** Paket P3: ohne Anmeldung Login-Knopf wie bei Panel/Mesajlar/Favoriler */
+  onGiris?: () => void
 }
 
-export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onPanel, onAyarlar, onSatici, onOpenSell }: Props) {
+export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onPanel, onAyarlar, onSatici, onOpenSell, onGiris }: Props) {
   const { user, oturumYukleniyor } = useAuth()
   const u = user as any
   const [ilanlar, setIlanlar] = useState<Listing[]>([])
@@ -42,7 +44,13 @@ export default function Profile({ onOpenGsm, onEditProfile, onSelectProduct, onP
   }, [user])
 
   if (!user && oturumYukleniyor) return <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>{t('Yükleniyor…')}</div>
-  if (!user) return <div className="kb-bos" style={{ marginBlock: 24 }}>{t('Profilinizi görmek için giriş yapın.')}</div>
+  if (!user) return (
+    <div className="kb-bos" style={{ marginBlock: 24, padding: 36 }}>
+      <i className="ti ti-user-circle" style={{ fontSize: 40, display: 'block', marginBottom: 8, color: 'var(--red)' }} />
+      <p>{t('Profilinizi görmek için giriş yapın.')}</p>
+      {onGiris && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={onGiris}>{t('Giriş yap')}</button>}
+    </div>
+  )
 
   const kurumsal = u.hesap_tipi === 'kurumsal'
   const ad = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || t('Kullanıcı')

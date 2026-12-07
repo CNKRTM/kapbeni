@@ -1,6 +1,7 @@
 // Kategorie-Leiste unter dem Kopf (Entwurf A): „Tüm kategoriler“ öffnet den Gezgin,
 // danach alle Hauptkategorien als wischbare Chips mit Linien-Icon, ohne Zähler.
-// Ein Chip öffnet den Gezgin an dieser Kategorie (wie im Entwurf).
+// Paket P3 (Audit 24): ein Chip springt direkt in die Kategorie (#/kategori/<slug>); nur „Tüm kategoriler“
+// öffnet den Gezgin.
 import { useKategoriAgac, hauptKategorie } from '../../data/kategoriAgac'
 import KatIcon, { KatEtiket } from './KatIcon'
 import KbSlider from './KbSlider'
@@ -9,9 +10,11 @@ import { t } from '../../lib/dil'
 interface Props {
   aktiverSlug: string | null
   onGezgin: (id: string | null) => void
+  /** Direkter Sprung in die Kategorie (Slug = id der Hauptkategorie) */
+  onKategori: (slug: string) => void
 }
 
-export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
+export default function KategoriLeiste({ aktiverSlug, onGezgin, onKategori }: Props) {
   const { kategoriler } = useKategoriAgac()
   const aktivHaupt = hauptKategorie(kategoriler, aktiverSlug)?.id
   return (
@@ -26,7 +29,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin }: Props) {
               key={k.id}
               type="button"
               className={`kb-kchip${aktivHaupt === k.id ? ' on' : ''}`}
-              onClick={() => onGezgin(k.id)}
+              onClick={() => onKategori(k.id)}
             >
               <KatIcon icon={k.icon} />{k.label}<KatEtiket kat={k} />
             </button>

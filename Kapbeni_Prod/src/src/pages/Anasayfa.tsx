@@ -239,7 +239,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           </div>
           <KbSlider min={[100, 150]} label={t('Trend kategoriler')}>
             {trend.map((k) => (
-              <button type="button" key={k.id} className="kb-tcat" onClick={() => onGezgin(k.id)}>
+              // Paket P3: Trend-Kachel springt direkt in die Kategorie
+              <button type="button" key={k.id} className="kb-tcat" onClick={() => onKategori(k.id)}>
                 <div className="im">
                   <img loading="lazy" src={KATEGORI_FOTO[k.id]} alt="" />
                   <KatIcon icon={k.icon} />
@@ -380,7 +381,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
             {kategoriler.map((k) => {
               const g = k.gruppen.map((x) => x.label)
               return (
-                <button type="button" key={k.id} onClick={() => onGezgin(k.id)}>
+                // Paket P3: direkter Sprung in die Kategorie, der Gezgin bleibt über „Gezgini aç →“ erreichbar
+                <button type="button" key={k.id} onClick={() => onKategori(k.id)}>
                   <KatIcon icon={k.icon} gross />
                   <KatEtiket kat={k} />
                   <b>{k.label}</b>

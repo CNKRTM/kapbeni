@@ -24,7 +24,14 @@ export interface NavState {
   ek?: 'destek' | 'paketler' | null
   /** Reiter der Preisseite #/paketler?tip=bireysel|kurumsal (Sitzung 21); null = Standard */
   paketTip?: 'bireysel' | 'kurumsal' | null
+  /** Paket P3: Originaladresse einer unbekannten Route (tab 'bulunamadi'), bleibt in der Adresszeile stehen */
+  yol?: string | null
 }
+
+// Paket P3: Sonderadressen, die beim Laden von App.tsx/AuthContext/girisBaglantisi selbst ausgewertet
+// und gesäubert werden. Für sie bleibt hashZuNav() bei null (nicht zuständig), sonst zeigte die
+// 404-Seite kurz auf, bevor die Adresse ersetzt ist.
+const SONDER_ADRESSEN = ['yeni-sifre', 'google-giris', 'odeme']
 
 // Hash-Adressen der Legal-Seiten. Diese verwaltet App.tsx weiterhin selbst;
 // hashZuNav() gibt für sie null zurück, damit sich beide nicht ins Gehege kommen.
@@ -45,7 +52,8 @@ export function legalSlug(hash: string): string | null {
 
 const TAB_ZU_PFAD: Record<string, string> = {
   home: '/', discover: '/kesfet', messages: '/mesajlar', favorites: '/favoriler',
-  dashboard: '/panel', admin: '/admin', profile: '/profil', ayarlar: '/ayarlar',
+  // Paket P3: '/admin' entfällt mit dem alten SPA-AdminPanel (Admin nur noch unter /kapbeniadmin/admin)
+  dashboard: '/panel', profile: '/profil', ayarlar: '/ayarlar',
 }
 const PFAD_ZU_TAB: Record<string, string> = Object.fromEntries(
   Object.entries(TAB_ZU_PFAD).map(([t, p]) => [p, t])
@@ -53,6 +61,8 @@ const PFAD_ZU_TAB: Record<string, string> = Object.fromEntries(
 
 /** Sichtbarer Zustand → Hash. Reihenfolge = Spezifität: das Konkreteste gewinnt. */
 export function navZuHash(s: NavState): string {
+  // Paket P3: 404 behält die aufgerufene Adresse
+  if (s.tab === 'bulunamadi') return s.yol || '#/'
   if (s.ek === 'destek') return '#/destek'
   if (s.ek === 'paketler') return s.paketTip ? `#/paketler?tip=${s.paketTip}` : '#/paketler'
   if (s.tab === 'details' && s.ilanId) return `#/ilan/${encodeURIComponent(s.ilanId)}`
@@ -107,11 +117,14 @@ export function hashZuNav(hash: string): NavState | null {
     }
     default: {
       const tab = PFAD_ZU_TAB['/' + kopf]
-      return tab ? { tab } : null
+      if (tab) return { tab }
+      if (SONDER_ADRESSEN.includes(kopf)) return null
+      // Paket P3: unbekannte Route → 404-Seite (vorher blieb still die vorige Ansicht stehen)
+      return { tab: 'bulunamadi', yol: h }
     }
   }
 }
 
 /** Vergleichsschlüssel — verhindert doppelte History-Einträge für denselben Zustand. */
 export const navSchluessel = (s: NavState) =>
-  [s.tab, s.ilanId || '', s.kategori || '', s.saticiId || '', s.panelTab || '', s.sohbetId || '', s.q || '', s.ek || '', s.paketTip || ''].join('|')
+  [s.tab, s.ilanId || '', s.kategori || '', s.saticiId || '', s.panelTab || '', s.sohbetId || '', s.q || '', s.ek || '', s.paketTip || '', s.yol || ''].join('|')
