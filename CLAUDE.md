@@ -2609,6 +2609,20 @@ GO Burak, Plan `uebergabe/24-super-sammelkasse-plan.md`, Prüfung `24-sammelkass
   (254 + 50,80 KDV), Bestellung KB-000057 `super_sepet/web_baglanti`, iyzico-Sandbox öffnet; Link zweites Mal 410 + Log `tekrar`.
   Kartenzahlung/Callback/Boost offen (Testkarte gibt Burak selbst ein, siehe Notiz).
 
+### 2026-12-08 — P3-Folgefix: Adresse beim Verlassen der Rechtsseiten (v1.90.1)
+GO Burak (Audit-Pakete), Bericht `uebergabe/25-P3fix-ergebnis.md` (Hauptordner).
+- **Fehler:** Auf `#/kvkk` und allen anderen Rechts-/Infoseiten öffneten Hesabım-Menü, Navbar-Reiter (z. B. Keşfet), Bildirim und
+  Such-Vorschlag zwar ihr Ziel, die Adresse blieb aber `#/`. Ursache: `window.location.hash = ''` löste ein popstate ohne nav-State aus,
+  der Handler schrieb `#/` in den Eintrag und setzte `vonPopstate` – der Push-Effect übersprang danach die Zielroute.
+- **Fix `App.tsx`:** `legalVerlassen()` legt synchron einen eigenen Eintrag für die Ansicht hinter der Rechtsseite an
+  (`legalAusgangRef`), leert den Hash-State selbst; ändert das Ziel die Ansicht, ersetzt der Push-Effect den Eintrag durch die
+  Zielroute. Fenster (Login, GSM, Destek …) hängen sich danach an. Zurück → wieder Rechtsseite, Vor/Neuladen → Ziel.
+- **`Profile.tsx`:** „Yayındaki ilanlarım“ filtert wie `lib/oeffentlich.js` (zusätzlich `yayin_durum` askida/sona_erdi/kaldirildi
+  und `parked` raus).
+- Geprüft ohne Anmeldung (Direkteinstieg `#/kvkk` → Keşfet `#/kesfet`, Zurück `#/kvkk`, Vor; Login-Fenster aus Hesabım, X, Zurück → `#/kvkk`).
+  **Offen:** Klicktest der 13 Hesabım-Einträge sowie `#/profil`/`#/ayarlar` mit Anmeldung (Testsitzung durfte der Agent nicht erzeugen).
+- Versehen: deploy.sh (`git add -A`) nahm in v1.90.1 das P5-Testharness `admin/_p5_harness.js` mit; im Docs-Commit wieder entfernt.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
