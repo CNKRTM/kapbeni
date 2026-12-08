@@ -2732,6 +2732,34 @@ Tag `v1.94.0`. Freeze `/opt/_archiv/kapbeni-freeze-20261207-235251` vor der Migr
   Screenshots `uebergabe/25-p9-*.png` (Admin ohne Login, API abgefangen, Banner ÖRNEK OTURUM).
 - Offen: Doppel 21/510 (nur auf Buraks Wort), Klicktest mit echtem Admin-Login, YZ-Taksonomie-Cache der API (5 min).
 
+### 2026-12-08 — P10 Duyurular, Laufband, „Nasıl çalışır?“, FAQ-Pflege im Admin (v1.95.0)
+Audit-Paket P10 (`uebergabe/24-audit-verdrahtung.md`, GO Burak). Release `872ad9e` (Co-Authored-By), über Bundle nach GitHub,
+Tag `v1.95.0`. Freeze `/opt/_archiv/kapbeni-freeze-20261208-001819` vor der Migration. Bericht `uebergabe/25-P10-ergebnis.md`.
+- Migration `api/migrations/20261220_01_p10_duyurular_icerik.sql`: Tabellen `duyurular` (tur bilgi/uyari/kampanya, hedef
+  hepsi/web/app, baslik/metin/link_metin jsonb je Sprache, link, baslangic/bitis, kapatilabilir, aktif, sira, **ornek**) und
+  `duyuru_gonderimler` (Protokoll Test/Toplu); `site_ayarlari` `icerik_laufband` / `icerik_nasil_calisir` (JSON, Start =
+  bisherige feste Texte samt Übersetzungen aus `i18n/<dil>/anasayfa.ts`); 1 Örnek-Duyuru (aus); GRANTs inkl. Sequenzen.
+- Neu `api/src/lib/icerik.js` (Prüfung für Admin und API): TR Pflicht, 7 Sprachen, kein `<`/`>`; Duyurular/Laufband mit der
+  vollen Verbotsliste (`yasakliIfadeler.js`), FAQ/Nasıl mit enger Liste (güvence, güvenli ödeme, Treuhand/emanet/escrow,
+  kargo takibi, incelen, Sattım Gitti, Käuferschutz) – „Ödeme ve teslimatı alıcı ile satıcı belirler“ bleibt erlaubt.
+- API: öffentlich **`GET /api/duyurular?hedef=web|app`** (`routes/duyurular.js`) → `{duyurular, laufband, nasil}`, alle Sprachen,
+  Cache 30 s Prozess + 60 s HTTP; `laufband`/`nasil` null → Website nutzt ihre festen Texte. `ai.service.icerikCevir()`.
+- Admin `admin/icerik.js` + neue Sidebar-Gruppe **İçerik** (Modul `icerik`, Rechte gab es schon): **Duyurular** (Liste mit
+  Durum Yayında/Planlı/Süresi doldu/Kapalı, ▲▼, Aç/Kapat – **kein Löschen**, Form mit 7 Sprachen + „YZ ile çevir“ nur für
+  leere Felder; 🔔 Bildirim: Test nur an `test_verisi`-Konto per Müşteri No, Toplu einmal je Duyuru mit „GÖNDER“, auf
+  Staging nur `test_verisi`-Konten, Tür `kampanya` nur an `bildirim_promosyon=true` (İYS), nie users 1/547/548/`rol=admin`,
+  nur Bildirim im Konto, **kein Push, keine Mail**), **Ana Sayfa Metinleri** (Kayan bant max. 12, „Göster“ statt Löschen;
+  Nasıl çalışır 2–6 Schritte, Tabler-Icons `ti-*`), **SSS** (yardim_makaleleri: Anlegen mit Slug aus TR, Düzenle je Sprache
+  in Reitern, leere Sprache → Zeile aus + geleert, ▲▼, Aç/Kapat). Jede Änderung `admin_log` (`icerik.*`).
+- Website: neu `components/kb/DuyuruBandi.tsx` (oben auf der Startseite, Farbe je Tür, Etikett „Örnek“, ✕ merkt sich id+Stand
+  in `localStorage kb_duyuru_kapali`), `lib/icerik.ts` (ein Abruf, `metin()` aktive Sprache → TR), Laufband in `Anasayfa.tsx`
+  und `NasilCalisirAkis.tsx` aus der DB mit festem Rückfall; Bildirim-Icon `duyuru`; neue Texte `i18n/<dil>/icerik.ts`.
+- Test: Harness mit echtem Routen-Code in einer Transaktion mit ROLLBACK (50/50, Reste 0, inkl. Toplu nur an Testkonten,
+  İYS-Filter, YZ-Übersetzung). Website im eingebauten Browser (DE-Band, ✕, keine Konsolenfehler). Örnek-Duyuru nur für die
+  Screenshots kurz per SQL an und wieder aus. Screenshots `uebergabe/25-p10-*.png` (Admin ohne Login, Banner ÖRNEK OTURUM).
+- Offen: Klicktest mit echtem Admin-Login; echte Duyuru-Inhalte (Burak); Push/Mail für Duyurular bewusst nicht gebaut;
+  Toplu > 5000 Empfänger nicht unterstützt (Schleife im Admin-Prozess); bei 3/5/6 Schritten bricht das 4er-Raster um.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
@@ -2794,6 +2822,8 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
 - Seed-Fotos (`api/scripts/seed-fotos/`, Wikimedia Commons) ohne Urheber/Lizenz je Foto → `HERKUNFT.md` ergänzen oder
   ersetzen; einige zeigen Markenlogos (JBL, DeWalt, Rombat, FedEx).
 - Vor Prod Örnek-İlanlar (`ornek-ilanlar.js --sil`) und Örnek-Slides (`seed-vitrin-ornek.js --sil`) entfernen.
+  Örnek-Duyuru (`duyurular.ornek`, v1.95.0) ist aus; vor Prod ausgeschaltet lassen oder durch echte Duyuru ersetzen.
+  Duyuru-Bildirim (P10) schickt nur Bildirim im Konto; Push/Mail für Duyurular und Toplu > 5000 bei Bedarf nachbauen.
   Örnek-İlanlar laufen nach normaler Frist aus (neu: `node api/scripts/ornek-ilanlar.js /tmp/kp-ornek`).
   Örnek-Slide-Fotos nur 900 px (weich), Vitrin-Slide 12 enthält „uygun fiyat“.
 
