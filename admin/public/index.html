@@ -2334,7 +2334,7 @@ async function vKimlik(){
   Vloading();
   const f=aktuelleRoute().q.get('durum')||'hepsi';
   const d=await api('/kimlik?durum='+encodeURIComponent(f)).catch(()=>null); if(!d) return;
-  // Sitzung 26: unterstützte Staaten aus der CSCA-Masterliste (nur lesen)
+  // Sitzung 26/27: unterstützte Staaten aus der CSCA-Masterliste (aktiv/kapalı schaltbar)
   const ul=await api('/kimlik/ulkeler').catch(()=>null);
   const o=d.ozet;
   V(`<div style="display:flex;flex-direction:column;gap:12px">
@@ -2356,17 +2356,58 @@ async function vKimlik(){
     </tbody></table></div></div>
   </div>`);
 }
-// Sitzung 26: Karte „Desteklenen ülkeler“ – Staaten, deren Ausweise/Pässe per NFC geprüft werden können (nur lesen)
+// Sitzung 26/27: Karte „Desteklenen ülkeler“ – Staaten, deren Ausweise/Pässe per NFC geprüft werden können.
+// Sitzung 27: je Staat aktiv/kapalı schaltbar (Klick auf das Abzeichen), Suche, Filter. Kapalı = „desteklenmiyor“ in der App.
+let _ulKart=null;
 function kimlikUlkeKart(ul){
+  _ulKart=ul;
   const m=ul.masterliste;
-  const kopf=m?`Kaynak: <a href="https://www.bsi.bund.de/" target="_blank" rel="noopener">BSI CSCA ana listesi</a> · dosya <code>${escH(m.dosya||'')}</code> · indirildi ${fmtDateTime(m.indirme)} · imza ${m.imza_gecerli?'<span class="badge green">geçerli</span>':'<span class="badge red">geçersiz</span>'} · ${fmt(m.sertifika_adedi)} kök sertifikası`
+  const kopf=m?`Kaynak: <a href="https://www.bsi.bund.de/" target="_blank" rel="noopener">BSI CSCA ana listesi</a> · dosya <code style="overflow-wrap:anywhere">${escH(m.dosya||'')}</code> · indirildi ${fmtDateTime(m.indirme)} · imza ${m.imza_gecerli?'<span class="badge green">geçerli</span>':'<span class="badge red">geçersiz</span>'} · ${fmt(m.sertifika_adedi)} kök sertifikası`
     :'<span style="color:#b45309">Ana liste yüklü değil – yalnızca Türkiye kimlikleri kontrol edilir.</span>';
+  const ak=ul.aktif_adedi!=null?ul.aktif_adedi:ul.ulkeler.length, kp=ul.kapali_adedi||0;
   return `<div class="card"><div class="card-body">
     <p class="section-title" style="margin-bottom:4px">Desteklenen ülkeler (NFC kimlik / pasaport) · ${fmt(ul.ulkeler.length)}</p>
-    <p style="font-size:12px;color:#64748b;margin-bottom:10px">${kopf}. Çipli kimlik kartı ve pasaportlar (ICAO 9303) bu ülkelerin kök sertifikasıyla otomatik doğrulanır. Liste yalnızca okunur; güncelleme sunucuda <code>api/scripts/csca-masterliste.js</code> ile yapılır.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto">
-      ${ul.ulkeler.map(x=>`<span class="badge${x.gecerli?'':' amber'}" title="${escH(x.kod)} · ${x.adet} sertifika, ${x.gecerli} şu an geçerli · en geç ${x.en_gec?fmtDate(x.en_gec):'—'}">${escH(x.ad)} <span style="opacity:.6">${escH(x.kod)}</span></span>`).join('')}
-    </div></div></div>`;
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px">${kopf}. Çipli kimlik kartı ve pasaportlar (ICAO 9303) bu ülkelerin kök sertifikasıyla otomatik doğrulanır. Bir ülkeyi kapatmak için üzerine tıklayın; kapalı ülkelerin belgeleri uygulamada „desteklenmiyor“ olarak reddedilir (en geç 1 dakika içinde geçerli). Liste güncellemesi sunucuda <code>api/scripts/csca-masterliste.js</code> ile yapılır.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
+      <input id="ulAra" class="input" placeholder="Ülke ara…" oninput="ulFiltre()" style="flex:1 1 160px;min-width:0;max-width:260px">
+      <div class="gun-sec" id="ulSec" style="margin:0">${[['hepsi','Tümü · '+fmt(ul.ulkeler.length)],['aktif','Aktif · '+fmt(ak)],['kapali','Kapalı · '+fmt(kp)]].map(([v,l])=>`<button data-v="${v}" class="${v==='hepsi'?'on':''}" onclick="ulSecim('${v}')">${l}</button>`).join('')}</div>
+    </div>
+    <div id="ulListe" style="display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto">${ulRozetler(ul.ulkeler)}</div>
+    <p style="font-size:11.5px;color:#94a3b8;margin-top:8px"><span class="badge green">aktif</span> doğrulanır · <span class="badge amber">aktif</span> şu an geçerli kök sertifikası yok · <span class="badge gray" style="text-decoration:line-through">kapalı</span> kapatıldı</p>
+  </div></div>`;
+}
+function ulRozetler(liste){
+  return liste.map(x=>{
+    const ak=x.aktif!==false;
+    const cls=!ak?'gray':(x.gecerli?'green':'amber');
+    return `<button type="button" class="badge ${cls}" style="border:0;cursor:pointer;font-family:inherit;${ak?'':'text-decoration:line-through;'}" onclick="ulDegistir('${escH(x.kod)}')" title="${escH(x.kod)} · ${x.adet} sertifika, ${x.gecerli} şu an geçerli · en geç ${x.en_gec?fmtDate(x.en_gec):'—'} · ${ak?'aktif (kapatmak için tıklayın)':'kapalı (açmak için tıklayın)'}">${escH(x.ad)} <span style="opacity:.6">${escH(x.kod)}</span></button>`;
+  }).join('')||'<span style="color:#94a3b8;font-size:12.5px">Eşleşen ülke yok</span>';
+}
+let _ulSecim='hepsi';
+function ulSecim(v){_ulSecim=v;document.querySelectorAll('#ulSec button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));ulFiltre();}
+function ulFiltre(){
+  if(!_ulKart) return;
+  const t=(document.getElementById('ulAra')?.value||'').trim().toLocaleLowerCase('tr');
+  const l=_ulKart.ulkeler.filter(x=>(_ulSecim==='hepsi'||(_ulSecim==='aktif')===(x.aktif!==false))
+    &&(!t||x.ad.toLocaleLowerCase('tr').includes(t)||x.kod.toLowerCase()===t));
+  document.getElementById('ulListe').innerHTML=ulRozetler(l);
+}
+async function ulDegistir(kod){
+  const x=_ulKart&&_ulKart.ulkeler.find(u=>u.kod===kod); if(!x) return;
+  const yeni=x.aktif===false;
+  const soru=yeni?`${x.ad} (${kod}) yeniden açılsın mı? Bu ülkenin çipli belgeleri tekrar doğrulanır.`
+    :`${x.ad} (${kod}) kapatılsın mı? Bu ülkenin kimlik kartı ve pasaportları uygulamada „desteklenmiyor“ olarak reddedilir. Mevcut doğrulamalar değişmez.`;
+  if(!confirm(soru)) return;
+  try{
+    const r=await api('/kimlik/ulkeler/'+encodeURIComponent(kod),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({aktif:yeni})});
+    if(!r||!r.ok){showToast((r&&r.hata)||'Kaydedilemedi','err');return;}
+    x.aktif=yeni;
+    _ulKart.aktif_adedi=_ulKart.ulkeler.filter(u=>u.aktif!==false).length;
+    _ulKart.kapali_adedi=_ulKart.ulkeler.length-_ulKart.aktif_adedi;
+    document.querySelectorAll('#ulSec button').forEach(b=>{const v=b.dataset.v;b.textContent=(v==='hepsi'?'Tümü · '+fmt(_ulKart.ulkeler.length):v==='aktif'?'Aktif · '+fmt(_ulKart.aktif_adedi):'Kapalı · '+fmt(_ulKart.kapali_adedi));});
+    ulFiltre();
+    showToast(`${x.ad}: ${yeni?'açıldı':'kapatıldı'}`);
+  }catch(e){}
 }
 // Paket A (P15): Verkäufer mit wartenden İlanlar (Kimlik nicht geprüft) + Test-Schalter (nur test_verisi)
 const KB_ISLEM={kayit:'Kayıt',hatirlatma1:'1. hatırlatma',hatirlatma3:'2. hatırlatma (silme uyarısı)',silindi:'İlanlar silindi (süre doldu)',admin_sil:'İlanlar silindi (admin)',yayinlandi:'Yayınlandı',uzatildi:'Süre uzatıldı',test_dogrulandi:'Test: doğrulandı',test_geri_alindi:'Test: geri alındı',temizlendi:'Temizlendi',gunluk:'Günlük iş'};

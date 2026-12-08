@@ -502,3 +502,31 @@ test('Sitzung 26 – Ablauf mit deutschem Muster-Ausweis (ohne TCKN, mit YKN) �
   assert.strictEqual(r.body.durum, 'hatali'); assert.ok(r.body.kontroller.some((k) => k.ad === 'Doğum yılı hesapla eşleşiyor' && k.ok === false));
   fs.rmSync(path.join(tmpMl, 'DE_test.der')); P.depoYenile();
 });
+
+test('Sitzung 27 – im Admin abgeschalteter Staat → desteklenmiyor; andere Staaten unberührt; Tabelle + Cache', async () => {
+  const mrz = 'IDD<<T220001293<<<<<<<<<<<<<<<' + '6408125<2702283D<<<<<<<<<<<<<4' + 'MUSTERMANN<<ERIKA<<<<<<<<<<<<<';
+  const de = T.szenario({ art: 'ec', aaArt: 'ec', land: 'DE', mrz });
+  const nonce = crypto.randomBytes(8);
+  const ein = (kapali) => D.cipPruefen({ sod: de.sod, dg1: de.dg1, dg14: de.dg14, dg15: de.dg15, aa_imza: de.aaImza(nonce) }, { nonce, depo: depoMit(de.cscaZ), kapali });
+  assert.strictEqual(ein(null).kontroller.csca.ok, true);
+  assert.strictEqual(ein(new Set(['FR'])).kontroller.csca.ok, true);
+  const r = ein(new Set(['DE']));
+  assert.strictEqual(r.kontroller.csca.ok, false); assert.strictEqual(r.desteklenmiyor, true);
+  assert.match(r.kontroller.csca.aciklama, /yönetici tarafından kapatıldı/);
+  const { sadeAciklama } = require('../src/routes/kimlikApp')._test;
+  assert.strictEqual(sadeAciklama({ ad: 'Ülke kök sertifikası', ok: false, detay: r.kontroller.csca.aciklama }),
+    'Bu belge desteklenmiyor, çipli bir kimlik kartı veya pasaport kullanın.');
+  // Tabelle (Migration 20261224_01) mit einem Testcode, der in keiner Masterliste vorkommt
+  const A = require('../src/lib/kimlikCip/ulkeAyar');
+  await q("INSERT INTO kimlik_ulke_ayarlari(kod, aktif) VALUES('QQ', false) ON CONFLICT (kod) DO UPDATE SET aktif=false");
+  try {
+    A.cacheLeeren();
+    assert.ok((await A.kapaliUlkeler(q)).has('QQ'));
+    await q("UPDATE kimlik_ulke_ayarlari SET aktif=true WHERE kod='QQ'");
+    assert.ok((await A.kapaliUlkeler(q)).has('QQ'), 'Cache hält 60 s');
+    A.cacheLeeren();
+    assert.ok(!(await A.kapaliUlkeler(q)).has('QQ'));
+  } finally {
+    await q("DELETE FROM kimlik_ulke_ayarlari WHERE kod='QQ'"); A.cacheLeeren();
+  }
+});

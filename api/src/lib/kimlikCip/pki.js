@@ -398,7 +398,7 @@ function depoYenile() { _depo = depoBirlestir(); return _depo; }
  * CSCA zum Ausstellungszeitpunkt des DSC gültig), Land, CRL wenn vorhanden.
  * Rückgabe { ok, grund, csca, crl: 'yok'|'temiz'|'iptal' }.
  */
-function zincirPruefen(dsc, d = depo(), simdi = new Date(), { ulke = null } = {}) {
+function zincirPruefen(dsc, d = depo(), simdi = new Date(), { ulke = null, kapali = null } = {}) {
   if (!d.zertifikate.length) return { ok: false, grund: 'Ülke kök sertifikası yüklü değil' };
   // Sitzung 26: jeder Staat, dessen CSCA im Speicher liegt. Der DSC-Staat muss zum Ausstellerstaat
   // der MRZ passen (sonst könnte ein fremder Staat ein Dokument „für“ einen anderen signieren).
@@ -407,6 +407,8 @@ function zincirPruefen(dsc, d = depo(), simdi = new Date(), { ulke = null } = {}
   const mrzLand = ulke ? U.a2(ulke) : null;
   if (mrzLand && mrzLand !== land) return { ok: false, grund: `Belge sertifikasının ülkesi (${land}) belgedeki ülkeyle (${ulke}) uyuşmuyor` };
   if (!d.zertifikate.some((c) => c.subject.land === land)) return { ok: false, grund: `Bu ülkenin kök sertifikası (CSCA ${land}) listede yok`, desteklenmiyor: true, land };
+  // Sitzung 27: Staat im Admin (Kimlik › Desteklenen ülkeler) abgeschaltet → wie „nicht unterstützt“
+  if (kapali && kapali.has && kapali.has(land)) return { ok: false, grund: `Bu ülkenin kimlikleri yönetici tarafından kapatıldı (CSCA ${land})`, desteklenmiyor: true, kapali: true, land };
   const adaylar = d.zertifikate.filter((c) => signiertVon(dsc, c));
   if (!adaylar.length) return { ok: false, grund: 'Belge sertifikası yüklü kök sertifikalarından birine bağlanamadı' };
   const csca = adaylar.find((c) => (c.ca !== false) && c.notBefore <= dsc.notBefore && dsc.notBefore <= c.notAfter) || null;

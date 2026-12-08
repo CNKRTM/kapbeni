@@ -249,8 +249,35 @@ module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
           hatalar: d.hatalar.slice(0, 20),
         } };
       }
-      res.json(_ulkeCache.veri);
+      // Sitzung 27: aktiv/kapalı je Staat frisch aus der DB (Cache gilt nur für die Zertifikate)
+      let kapali = new Set();
+      try { kapali = new Set((await q('SELECT kod FROM kimlik_ulke_ayarlari WHERE aktif=false')).rows.map((r) => r.kod)); } catch { kapali = new Set(); }
+      const v = _ulkeCache.veri;
+      const ulkeler = v.ulkeler.map((u) => ({ ...u, aktif: !kapali.has(u.kod) }));
+      res.json({ ...v, ulkeler, aktif_adedi: ulkeler.filter((u) => u.aktif).length, kapali_adedi: ulkeler.filter((u) => !u.aktif).length });
     } catch (e) { hataYanit(res, e, 'kimlik-ulkeler'); }
+  });
+
+  // Sitzung 27: Staat ein-/ausschalten. Abgeschaltet → Ausweise/Pässe dieses Staates gelten als
+  // „desteklenmiyor“ (pki.zincirPruefen). Wirkt in der API nach ≤ 60 s (Cache in ulkeAyar.js).
+  app.put('/admin/api/kimlik/ulkeler/:kod', adminAuth, async (req, res) => {
+    try {
+      const kod = String(req.params.kod || '').toUpperCase();
+      if (!/^[A-Z]{2}$/.test(kod)) return res.status(400).json({ hata: 'Geçersiz ülke kodu' });
+      if (typeof (req.body || {}).aktif !== 'boolean') return res.status(400).json({ hata: 'aktif alanı true/false olmalı' });
+      const aktif = req.body.aktif;
+      const P = require('../api/src/lib/kimlikCip/pki');
+      const U = require('../api/src/lib/kimlikCip/ulkeler');
+      if (!P.depo().zertifikate.some((z) => z.subject.land === kod)) return res.status(404).json({ hata: 'Bu ülkenin kök sertifikası listede yok' });
+      const onceki = (await q('SELECT aktif FROM kimlik_ulke_ayarlari WHERE kod=$1', [kod])).rows[0];
+      await q(`INSERT INTO kimlik_ulke_ayarlari(kod, aktif, guncelleyen, guncelleme) VALUES($1,$2,$3,NOW())
+               ON CONFLICT (kod) DO UPDATE SET aktif=EXCLUDED.aktif, guncelleyen=EXCLUDED.guncelleyen, guncelleme=NOW()`,
+        [kod, aktif, req.admin.id]);
+      require('../api/src/lib/kimlikCip/ulkeAyar').cacheLeeren();
+      await Y.adminLog(req, { olay: 'kimlik.ulke', hedefTip: 'ulke', hedefId: kod, hedefOzet: U.ulkeAdi(kod),
+        onceki: { aktif: onceki ? onceki.aktif : true }, sonraki: { aktif } });
+      res.json({ ok: true, kod, aktif });
+    } catch (e) { hataYanit(res, e, 'kimlik-ulke-ayar'); }
   });
 
   return { RISKLI_SQL };

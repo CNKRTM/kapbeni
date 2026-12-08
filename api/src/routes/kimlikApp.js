@@ -18,6 +18,7 @@ const { authMiddleware } = require('../middleware/auth');
 const tcModul = require('../services/tcDogrulama');
 const D = require('../lib/kimlikCip/dogrulayici');
 const P = require('../lib/kimlikCip/pki');
+const ulkeAyar = require('../lib/kimlikCip/ulkeAyar'); // Sitzung 27: Staaten im Admin abschaltbar
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 
 const KOD_DK = 10;       // Code gültig (Minuten)
@@ -76,7 +77,7 @@ const SADE = {
 // Diese Zustände liegen nicht am Ausweis, sondern an fehlender Server-Ausstattung → eigener Satz
 const SUNUCU_EKSIK = /kök sertifikası yüklü değil/i;
 // Staat nicht in der Masterliste → „nicht unterstützt“ (Sitzung 26)
-const DESTEKLENMIYOR = /listede yok/i;
+const DESTEKLENMIYOR = /listede yok|yönetici tarafından kapatıldı/i; // Sitzung 27: auch im Admin abgeschaltete Staaten
 const DESTEKLENMIYOR_METIN = 'Bu belge desteklenmiyor, çipli bir kimlik kartı veya pasaport kullanın.';
 // Wörter, die nie nach außen gehen dürfen (Fachbegriffe); greift als letzte Sicherung bei Freitext
 const FACH_RE = /\b(DG\d+|SHA-?\d+|SOD|DSC|CSCA|CRL|AA|CA|PACE|BAC|MRZ|LDS|OID|ECDSA|RSA|PSS)\b/i;
@@ -258,7 +259,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const d = demoOturum.get(oturum);
     if (d.son < Date.now() || d.hata >= MAX_HATA) { demoOturum.delete(oturum); return res.status(404).json({ hata: 'Demo oturumu geçersiz. Yeniden başlatın.' }); }
     try {
-      const c = D.cipPruefen(girdi, { nonce: d.nonce, ca_sonuc: caSonuc });
+      const c = D.cipPruefen(girdi, { nonce: d.nonce, ca_sonuc: caSonuc, kapali: await ulkeAyar.kapaliUlkeler(query) });
       const kk = c.kontroller;
       // Demo ohne Konto: kein Namens-/Dublettenabgleich, nur „Kimlik okundu“ (wie der echte Weg ohne T.C.-Vergleich)
       // Sitzung 26: auch fremde Dokumente ohne TCKN (Name aus der MRZ gelesen)
@@ -308,7 +309,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     }
 
     // Chip prüfen (CPU, ohne DB)
-    const c = D.cipPruefen(girdi, { nonce: ot.nonce, ca_sonuc: caSonuc });
+    const c = D.cipPruefen(girdi, { nonce: ot.nonce, ca_sonuc: caSonuc, kapali: await ulkeAyar.kapaliUlkeler(query) });
     const kk = c.kontroller;
 
     // Fix 07.12.2026 (Burak): Seit P14 gibt der Kunde keine T.C. mehr ein, die Karte reicht. Eine im

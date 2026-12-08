@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.101.0 — 2026-12-08
+
+Kimlik NFC: Staaten im Admin ein-/ausschaltbar (Desteklenen ülkeler, Suche/Filter, kapalı = desteklenmiyor), Tabelle kimlik_ulke_ayarlari
+
 ## 1.100.1 — 2026-12-08
 
 Admin Desteklenen ülkeler: Kosovo (KS) mit Ländernamen

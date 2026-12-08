@@ -263,7 +263,7 @@ function cipPruefen(g, o = {}) {
   if (!s.dsc) {
     k.csca = { ok: false, aciklama: 'Belge sertifikası (DSC) bulunamadı' };
   } else {
-    const z = P.zincirPruefen(s.dsc, o.depo || P.depo(), o.simdi || new Date(), { ulke: sonuc.mrz && sonuc.mrz.ulke });
+    const z = P.zincirPruefen(s.dsc, o.depo || P.depo(), o.simdi || new Date(), { ulke: sonuc.mrz && sonuc.mrz.ulke, kapali: o.kapali || null });
     sonuc.csca = z.csca || null;
     sonuc.land = z.land || (s.dsc.issuer && s.dsc.issuer.land) || null;
     sonuc.desteklenmiyor = !!z.desteklenmiyor;
