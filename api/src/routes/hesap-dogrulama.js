@@ -36,34 +36,14 @@ router.get('/email/dogrula', async (req, res) => {
   }
 });
 
-// POST /api/dogrulama/gsm/gonder
-router.post('/gsm/gonder', authMiddleware, async (req, res) => {
-  try {
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = new Date(Date.now() + 10 * 60 * 1000);
-    await pool.query(`UPDATE users SET telefon_otp=$1, otp_expires_at=$2 WHERE id=$3`, [otp, expires, req.user.id]);
-    console.log(`[SMS-OTP] ${req.user.phone || 'no-phone'} → ${otp}`);
-    res.json({ ok: true, message: 'OTP gönderildi (10 dakika geçerli)' });
-  } catch (err) {
-    console.error('[dogrulama/gsm]', err.message);
-    res.status(500).json({ error: 'Sunucu hatası' });
-  }
-});
-
-// POST /api/dogrulama/gsm/dogrula
-router.post('/gsm/dogrula', authMiddleware, async (req, res) => {
-  const { otp } = req.body;
-  try {
-    const { rows: [u] } = await pool.query(`SELECT telefon_otp, otp_expires_at FROM users WHERE id=$1`, [req.user.id]);
-    if (!u || u.telefon_otp !== otp) return res.status(400).json({ error: 'Hatalı OTP kodu' });
-    if (new Date() > new Date(u.otp_expires_at)) return res.status(400).json({ error: 'OTP süresi dolmuş' });
-    await pool.query(`UPDATE users SET telefon_dogrulandi=TRUE, telefon_otp=NULL, otp_expires_at=NULL WHERE id=$1`, [req.user.id]);
-    res.json({ ok: true, message: 'Telefon numaranız doğrulandı!' });
-  } catch (err) {
-    console.error('[dogrulama/gsm/dogrula]', err.message);
-    res.status(500).json({ error: 'Sunucu hatası' });
-  }
-});
+// /api/dogrulama/gsm/* — abgeschaltet (NetGSM OTP Stufe 2, 08.12.2026): schrieb den Code ins Log und
+// nutzte Math.random. Kein Frontend ruft sie auf. Einziger Weg ist /api/gsm (lib/sms/otp.js).
+const gsmKapali = (req, res) => {
+  console.warn(`[dogrulama/gsm] abgeschaltete Route ${req.method} ${req.originalUrl} aufgerufen`);
+  res.status(410).json({ hata: 'Bu doğrulama yolu kullanılmıyor. Telefon doğrulaması /api/gsm üzerinden yapılır.' });
+};
+router.post('/gsm/gonder', gsmKapali);
+router.post('/gsm/dogrula', gsmKapali);
 
 // POST /api/dogrulama/kyc
 router.post('/kyc', authMiddleware, async (req, res) => {

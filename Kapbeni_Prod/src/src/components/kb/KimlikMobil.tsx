@@ -12,6 +12,8 @@ import { ve } from '../../api'
 import { useAuth } from '../../context/AuthContext'
 import { IST_APP, API_BASE, KapBeniKimlik, iptalMi, type KimlikSonuc } from '../../lib/app'
 import { t, yerel } from '../../lib/dil'
+import { kimlikKodAl } from '../../lib/kimlikAkis'
+import { telefonDogrulaIste } from '../../lib/telefonDogrula'
 
 interface Kontrol { ad: string; ok: boolean | null; aciklama: string }
 interface Durum {
@@ -19,6 +21,9 @@ interface Durum {
   kimlik_kontrol: { yontem: 'nfc' | 'nfc_yuz'; zaman: string; rozet: string } | null
   kod: { durum: 'acik' | 'baslatildi'; son: string; olusturma: string } | null
   son_deneme: { durum: 'dogrulandi' | 'hatali'; rozet: string | null; zaman: string; kontroller: Kontrol[] } | null
+  /** NetGSM OTP Stufe 2: Handynummer per SMS-Code bestätigt (Pflicht vor dem Kod) */
+  telefon_dogrulandi?: boolean
+  telefon_dogrulama_zamani?: string | null
 }
 
 const tarih = (z?: string | null) => {
@@ -79,19 +84,19 @@ export default function KimlikMobil() {
   const olustur = async () => {
     setHata(null); setLaeuft(true)
     try {
-      const r = await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+      const r = await kimlikKodAl()
       setKod({ ...r, zaman: Date.now() }); setSimdi(Date.now())
       await yukle()
     } catch (e: any) {
-      setHata(e?.message || t('Kod oluşturulamadı. Lütfen tekrar deneyin.'))
-    } finally { setLaeuft(false) }
+      if (!iptalMi(e)) setHata(e?.message || t('Kod oluşturulamadı. Lütfen tekrar deneyin.'))
+    } finally { setLaeuft(false); yukle() }
   }
 
   // App: Code holen und direkt an das native Plugin geben (kein Abtippen)
   const appDogrula = async () => {
     setHata(null); setAppSonuc(null); setLaeuft(true)
     try {
-      const r = await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+      const r = await kimlikKodAl()
       const s = await KapBeniKimlik.baslat({ kod: r.kod, apiBase: API_BASE })
       setAppSonuc(s)
     } catch (e: any) {
@@ -101,6 +106,13 @@ export default function KimlikMobil() {
       refreshUser().catch(() => {})
       yukle()
     }
+  }
+
+  // Schritt 1: Handynummer per SMS-Code bestätigen (öffnet das GSM-Fenster aus App.tsx)
+  const telefonDogrula = async () => {
+    setHata(null)
+    await telefonDogrulaIste()
+    await yukle()
   }
 
   const geriAl = async () => {
@@ -124,6 +136,21 @@ export default function KimlikMobil() {
 
   return (
     <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }} data-testid="kimlik-mobil">
+      {/* NetGSM OTP Stufe 2: zusätzliche Doğrulama der Handynummer vor der Kimlik-Prüfung */}
+      {durum && !kk && (
+        <div className="kb-hs-row" style={{ borderTop: 0, paddingTop: 0, marginBottom: 10 }} data-testid="kimlik-telefon">
+          <span className="ic"><i className="ti ti-device-mobile-message" /></span>
+          <div className="tx">
+            <b>{t('Cep telefonu doğrulaması')}</b>
+            <small>{durum.telefon_dogrulandi
+              ? t('SMS koduyla doğrulandı · {tarih}', { tarih: tarih(durum.telefon_dogrulama_zamani) })
+              : t('Kimlik kontrolünden önce numarana SMS ile 6 haneli bir kod gönderilir.')}</small>
+          </div>
+          {durum.telefon_dogrulandi
+            ? <span className="kb-hs-tag ok"><i className="ti ti-check" /> {t('Doğrulandı')}</span>
+            : <button className="kb-btn kb-btn-red kb-btn-sm" onClick={telefonDogrula} disabled={laeuft} data-testid="telefon-dogrula">{t('Telefonu doğrula')}</button>}
+        </div>
+      )}
       <div className="kb-hs-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <span className="ic"><i className="ti ti-nfc" /></span>
         <div className="tx">

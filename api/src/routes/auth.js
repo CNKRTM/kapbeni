@@ -197,6 +197,8 @@ router.get('/ben', require('../middleware/auth').authMiddleware, async (req, res
   u.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu);
   u.tc_dogrulandi = u.tc_dogrulama_durumu === 'dogrulandi';
   u.tc_zorunlu = tcModul.zorunlu();
+  // NetGSM OTP Stufe 2: aktuelle Nummer per SMS-Code bestätigt (Pflicht vor der Kimlik-Prüfung)
+  u.telefon_sms_dogrulandi = !!(u.phone && u.telefon_dogrulanan === u.phone && u.telefon_dogrulama_zamani);
   for (const k of ['tc_no_hash', 'tc_hmac', 'tc_maske', 'tc_dogrulama_referans', 'telefon_otp', 'email_dogrulama_token', 'reset_token', 'reset_token_exp']) delete u[k];
   // Sitzung 24: Link-Sitzung aus der Mail (nur İlanlarım und Kasse) – die SPA zeigt dann einen Hinweis
   u.oturum_kapsam = req.girisKapsam || null;
@@ -454,26 +456,106 @@ const SIFIRLAMA_ANTWORT = 'Bu e-posta adresi kayıtlıysa şifre yenileme bağla
 const sifreLimit = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, max: 10,
   keyGenerator: (req) => olay.istemciIp(req) || 'unbekannt', message: { hata: 'Çok fazla istek. Lütfen daha sonra tekrar deneyin.' } });
 
+// NetGSM OTP Stufe 2 (08.12.2026): Şifremi unuttum per SMS-Code.
+//  Eingabe: E-Mail ODER Handynummer. Konto mit TR-Handynummer (+90 5xx) → 6-stelliger Code per SMS
+//  (lib/sms/otp.js, amac 'sifre_sifirlama'), sonst wie bisher Link per Mail. Mit kanal:'eposta' wird
+//  immer der Mail-Link geschickt (Rückfall „Kod gelmedi“).
+//  Keine Konto-Erkundung: Die Antwort hängt NUR von der Eingabe ab, nie vom Konto (gleicher Text, gleiche
+//  Felder, bei Telefoneingabe die Maske der eingegebenen Nummer). Versand läuft nach der Antwort
+//  (gleiche Antwortzeit). Fehler beim Code prüfen sind alle gleich formuliert.
+const otp = require('../lib/sms/otp');
+const netgsm = require('../lib/sms/netgsm');
+const SIFRE_AMAC = 'sifre_sifirlama';
+const KOD_ANTWORT = 'Hesap kayıtlıysa doğrulama kodu hesaptaki cep telefonuna, cep telefonu yoksa şifre yenileme bağlantısı e-posta adresine gönderildi.';
+const KOD_ANTWORT_TEL = 'Bu numara kayıtlıysa 6 haneli doğrulama kodu SMS ile gönderildi.';
+const KOD_HATA = 'Kod hatalı veya süresi dolmuş. 5 hatalı denemeden sonra yeni kod istemelisin.';
+const kodLimit = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, max: 20,
+  keyGenerator: (req) => olay.istemciIp(req) || 'unbekannt', message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' } });
+
+/** Konto zur Eingabe (E-Mail oder Telefon) suchen; nur aktive bzw. in Löschfrist. */
+async function sifreKonto({ mail, tel }) {
+  const { rows } = mail
+    ? await query("SELECT id, email, ad, phone, dil FROM users WHERE lower(email)=$1 AND durum IN ('aktif','silme_bekliyor')", [mail])
+    : await query("SELECT id, email, ad, phone, dil FROM users WHERE phone=$1 AND durum IN ('aktif','silme_bekliyor')", [tel]);
+  return rows[0] || null;
+}
+
+async function sifreLinkGonder(req, u) {
+  const t = crypto.randomBytes(32).toString('base64url');
+  await query('UPDATE kullanici_sifre_sifirlama SET expires_at=NOW() WHERE user_id=$1 AND kullanildi_at IS NULL AND expires_at>NOW()', [u.id]);
+  await query(`INSERT INTO kullanici_sifre_sifirlama(user_id, token_hash, expires_at, ip) VALUES($1,$2,NOW()+interval '30 minutes',$3)`,
+    [u.id, sha256(t), olay.istemciIp(req) || null]);
+  const link = `${process.env.APP_PUBLIC_URL || 'https://kapbeni.com'}/#/yeni-sifre?t=${t}`;
+  await sendMail({ to: u.email, subject: 'Kap Beni – Şifre yenileme',
+    text: `Merhaba ${u.ad || ''},\n\nŞifreni yenilemek için bağlantıyı 30 dakika içinde aç:\n${link}\n\nBu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`,
+    logIcerik: link });
+}
+
 router.post('/sifre-unuttum', sifreLimit, async (req, res) => {
   try {
     if (!await turnstileKontrol(req, res)) return;
-    const mail = String(req.body?.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi gir.', alan: 'email' });
-    const { rows } = await query("SELECT id, email, ad FROM users WHERE lower(email)=$1 AND durum IN ('aktif','silme_bekliyor')", [mail]);
-    if (rows[0]) {
-      const t = crypto.randomBytes(32).toString('base64url');
-      await query('UPDATE kullanici_sifre_sifirlama SET expires_at=NOW() WHERE user_id=$1 AND kullanildi_at IS NULL AND expires_at>NOW()', [rows[0].id]);
-      await query(`INSERT INTO kullanici_sifre_sifirlama(user_id, token_hash, expires_at, ip) VALUES($1,$2,NOW()+interval '30 minutes',$3)`,
-        [rows[0].id, sha256(t), olay.istemciIp(req) || null]);
-      const link = `${process.env.APP_PUBLIC_URL || 'https://kapbeni.com'}/#/yeni-sifre?t=${t}`;
-      await sendMail({ to: rows[0].email, subject: 'Kap Beni – Şifre yenileme',
-        text: `Merhaba ${rows[0].ad || ''},\n\nŞifreni yenilemek için bağlantıyı 30 dakika içinde aç:\n${link}\n\nBu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`,
-        logIcerik: link });
-      olay.kaydet(req, { userId: rows[0].id, olay: 'sifre_sifirlama_talebi' });
+    const roh = String(req.body?.email || req.body?.telefon || '').trim();
+    const mail = roh.includes('@') ? roh.toLowerCase() : null;
+    const tel = mail ? null : telefonNormalize(roh);
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi gir.', alan: 'email' });
+    if (!mail && !tel) return res.status(400).json({ hata: 'Geçerli bir e-posta adresi veya cep telefonu numarası gir.', alan: 'email' });
+    const nurMail = req.body?.kanal === 'eposta';
+    const telTr = tel ? netgsm.trNummer(tel) : null;
+    // Antwort nur aus der Eingabe abgeleitet (keine Konto-Erkundung)
+    const antwort = nurMail
+      ? { ok: true, adim: 'eposta', mesaj: SIFIRLAMA_ANTWORT }
+      : tel
+        ? { ok: true, adim: telTr ? 'kod' : 'eposta', mesaj: telTr ? KOD_ANTWORT_TEL : SIFIRLAMA_ANTWORT, maske: telTr ? '+90 ' + netgsm.maske(telTr) : null, sure: otp.GUELTIG_SN }
+        : { ok: true, adim: 'kod', mesaj: KOD_ANTWORT, maske: null, sure: otp.GUELTIG_SN };
+    res.json(antwort);
+    // ── Versand nach der Antwort ──
+    const ip = olay.istemciIp(req) || null;
+    let kanal = null;
+    try {
+      const u = await sifreKonto({ mail, tel });
+      if (u) {
+        const uTel = netgsm.trNummer(u.phone);
+        if (!nurMail && uTel) {
+          const r = await otp.olustur({ telefon: u.phone, amac: SIFRE_AMAC, dil: otp.dilSec(req, u.dil), ip, userId: u.id });
+          kanal = r.ok ? 'sms' : 'sms_hata:' + r.kod;
+        } else if (u.email && !String(u.email).endsWith('.invalid')) {
+          await sifreLinkGonder(req, u);
+          kanal = 'eposta';
+        }
+        olay.kaydet(req, { userId: u.id, olay: 'sifre_sifirlama_talebi', detay: { kanal } });
+      }
+      await auditLog('user.sifre_unuttum', 'api', { userId: u?.id || null, ip: req.ip, detay: { bulundu: !!u, giris: mail ? 'eposta' : 'telefon', kanal } });
+    } catch (e) { console.error('[auth/sifre-unuttum] versand', e.message); }
+  } catch (e) {
+    console.error('[auth/sifre-unuttum]', e.message);
+    if (!res.headersSent) res.status(500).json({ hata: 'İstek alınamadı. Lütfen tekrar deneyin.' });
+  }
+});
+
+// Code aus der SMS prüfen → kurzlebiges Reset-Token (10 min) für POST /sifre-yenile
+router.post('/sifre-kod-dogrula', kodLimit, async (req, res) => {
+  try {
+    const roh = String(req.body?.email || req.body?.telefon || '').trim();
+    const kod = String(req.body?.kod || '').trim();
+    const mail = roh.includes('@') ? roh.toLowerCase() : null;
+    const tel = mail ? null : telefonNormalize(roh);
+    if ((!mail && !tel) || !/^\d{6}$/.test(kod)) return res.status(400).json({ hata: KOD_HATA });
+    const u = await sifreKonto({ mail, tel });
+    const r = u && netgsm.trNummer(u.phone)
+      ? await otp.dogrula({ telefon: u.phone, amac: SIFRE_AMAC, kod, userId: u.id })
+      : { ok: false };
+    if (!r.ok) {
+      await auditLog('user.sifre_kod_hatali', 'api', { userId: u?.id || null, ip: req.ip, detay: { bulundu: !!u } }).catch(() => {});
+      return res.status(400).json({ hata: KOD_HATA });
     }
-    await auditLog('user.sifre_unuttum', 'api', { userId: rows[0]?.id || null, ip: req.ip, detay: { bulundu: !!rows[0] } });
-    res.json({ ok: true, mesaj: SIFIRLAMA_ANTWORT });
-  } catch (e) { console.error('[auth/sifre-unuttum]', e.message); res.status(500).json({ hata: 'İstek alınamadı. Lütfen tekrar deneyin.' }); }
+    const t = crypto.randomBytes(32).toString('base64url');
+    await query('UPDATE kullanici_sifre_sifirlama SET expires_at=NOW() WHERE user_id=$1 AND kullanildi_at IS NULL AND expires_at>NOW()', [u.id]);
+    await query(`INSERT INTO kullanici_sifre_sifirlama(user_id, token_hash, expires_at, ip) VALUES($1,$2,NOW()+interval '10 minutes',$3)`,
+      [u.id, sha256(t), olay.istemciIp(req) || null]);
+    olay.kaydet(req, { userId: u.id, olay: 'sifre_kod_dogrulandi' });
+    await auditLog('user.sifre_kod_dogrulandi', 'api', { userId: u.id, ip: req.ip });
+    res.json({ ok: true, t });
+  } catch (e) { console.error('[auth/sifre-kod-dogrula]', e.message); res.status(500).json({ hata: 'Kod doğrulanamadı. Lütfen tekrar deneyin.' }); }
 });
 
 router.get('/sifre-yenile/kontrol', sifreLimit, async (req, res) => {

@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.97.0 — 2026-12-08
+
+NetGSM OTP Stufe 2
+
+- docs: Chronik P4-Nebenbefunde favoriler/requireAdmin (v1.96.3)
+
 ## 1.96.3 — 2026-12-08
 
 P4-Nebenbefunde favoriler/requireAdmin

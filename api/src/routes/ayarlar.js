@@ -81,7 +81,7 @@ router.patch('/', authenticateToken, async (req, res) => {
     telefonNeu = !!rows[0] && rows[0].phone !== body.phone;
   }
   const sets = fields.map((f, i) => `${f}=$${i + 1}`);
-  if (telefonNeu) sets.push('phone_verified=false');
+  if (telefonNeu) sets.push('phone_verified=false', 'telefon_dogrulandi=false'); // SMS-Bestätigung gilt nur für die alte Nummer
   // P6 (İYS-Nachweis): Zeitpunkt nur setzen, wenn sich die Zustimmung wirklich ändert (im SET gilt der alte Spaltenwert)
   const pi = fields.indexOf('bildirim_promosyon');
   if (pi >= 0) sets.push(`bildirim_promosyon_at = CASE WHEN bildirim_promosyon IS DISTINCT FROM $${pi + 1} THEN now() ELSE bildirim_promosyon_at END`);

@@ -16,6 +16,7 @@ import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
 import { gbHinweis } from '../lib/girisBaglantisi'
+import OtpGiris from './kb/OtpGiris'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
 // nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
@@ -114,20 +115,55 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const [yeniSifre, setYeniSifre] = useState('')
   const [yeniSifre2, setYeniSifre2] = useState('')
   const [yeniBitti, setYeniBitti] = useState(false)
+  // NetGSM OTP Stufe 2: Şifremi unuttum per SMS-Code (Eingabe E-Mail oder Handynummer)
+  const [kodAdim, setKodAdim] = useState<{ maske: string | null; sure: number; giris: string } | null>(null)
+  const [kodAnahtar, setKodAnahtar] = useState(0)
+  const [kodToken, setKodToken] = useState<string | null>(null)
+  const resetToken = sifirlamaToken || kodToken
 
   if (!isOpen) return null
 
-  const switchTab = (x: Tab) => { setTab(x); setError(''); setNotice(''); setTsToken(null); setBad([]); setFh({}) }
+  const switchTab = (x: Tab) => { setTab(x); setError(''); setNotice(''); setTsToken(null); setBad([]); setFh({}); if (x === 'sifre') setKodAdim(null) }
 
+  /** Şifremi unuttum: E-Mail oder TR-Handynummer. Antwort hängt nur von der Eingabe ab (keine Konto-Erkundung). */
+  const sifreIste = async (giris: string, kanal?: 'eposta') => {
+    const d = await ve.post<{ mesaj: string; adim: 'kod' | 'eposta'; maske?: string | null; sure?: number }>('/auth/sifre-unuttum',
+      { email: giris, turnstile: tsToken, ...(kanal ? { kanal } : {}) })
+    tsYenile()
+    return d
+  }
   const handleSifreUnuttum = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(''); setNotice('')
-    if (!pruefe([['s_mail', EPOSTA_OK(sifreMail), t('Geçerli bir e-posta adresi gir.')]])) return
+    const giris = sifreMail.trim()
+    const tel = giris.includes('@') ? null : telefonNormalize(giris)
+    if (!pruefe([['s_mail', EPOSTA_OK(giris) || !!tel, t('Geçerli bir e-posta adresi veya cep telefonu numarası gir.')]])) return
     setLoading(true)
     try {
-      const d = await ve.post<{ mesaj: string }>('/auth/sifre-unuttum', { email: sifreMail.trim(), turnstile: tsToken })
-      setNotice(d?.mesaj || t('Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi.'))
+      const d = await sifreIste(tel || giris)
+      if (d?.adim === 'kod') { setKodAdim({ maske: d.maske || null, sure: d.sure || 180, giris: tel || giris }); setKodAnahtar((n) => n + 1) }
+      else setNotice(t(d?.mesaj || 'Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi.'))
     } catch (err: any) { setError(err.message || t('İstek gönderilemedi.')); tsYenile() }
+    finally { setLoading(false) }
+  }
+  const sifreKodDogrula = async (kod: string) => {
+    if (!kodAdim) return
+    const d = await ve.post<{ t: string }>('/auth/sifre-kod-dogrula', { email: kodAdim.giris, kod })
+    setKodToken(d.t); setKodAdim(null); setYeniBitti(false)
+    setTab('yeni'); setError(''); setNotice(t('Kod doğrulandı. Şimdi yeni şifreni belirle.'))
+  }
+  const sifreKodTekrar = async () => {
+    if (!kodAdim) return
+    const d = await sifreIste(kodAdim.giris)
+    setKodAdim({ ...kodAdim, maske: d.maske ?? kodAdim.maske, sure: d.sure || 180 }); setKodAnahtar((n) => n + 1)
+  }
+  const sifreEpostaIle = async () => {
+    if (!kodAdim) return
+    setError(''); setLoading(true)
+    try {
+      const d = await sifreIste(kodAdim.giris, 'eposta')
+      setKodAdim(null); setNotice(t(d?.mesaj || 'Bu e-posta adresi kayıtlıysa şifre yenileme bağlantısı gönderildi. Bağlantı 30 dakika geçerlidir.'))
+    } catch (err: any) { setError(err.message || t('İstek gönderilemedi.')) }
     finally { setLoading(false) }
   }
 
@@ -140,8 +176,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
     ])) return
     setLoading(true)
     try {
-      const d = await ve.post<{ mesaj: string }>('/auth/sifre-yenile', { t: sifirlamaToken, password: yeniSifre })
-      setYeniBitti(true); setNotice(d?.mesaj || t('Şifren yenilendi.'))
+      const d = await ve.post<{ mesaj: string }>('/auth/sifre-yenile', { t: resetToken, password: yeniSifre })
+      setYeniBitti(true); setNotice(d?.mesaj ? t(d.mesaj) : t('Şifren yenilendi.'))
       setYeniSifre(''); setYeniSifre2('')
     } catch (err: any) { setError(err.message || t('Şifre yenilenemedi.')) }
     finally { setLoading(false) }
@@ -407,8 +443,8 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
           <div ref={bodyRef} className="kb-au-body">
             {istGiris && <><h2 className="kb-au-t">{t('Tekrar hoş geldin')}</h2><p className="kb-au-sub">{IST_APP ? t('Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.') : t('E-posta adresin ve şifrenle giriş yap.')}</p></>}
             {tab === 'kayit' && <><h2 className="kb-au-t">{t('Bireysel hesap')}</h2><p className="kb-au-sub">{t('Evdeki fazlalığı sat, ikinci el al. Ücretsiz.')}</p></>}
-            {tab === 'sifre' && <><h2 className="kb-au-t">{t('Şifremi unuttum')}</h2><p className="kb-au-sub">{t('Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.')}</p></>}
-            {tab === 'yeni' && <><h2 className="kb-au-t">{t('Yeni şifre belirle')}</h2><p className="kb-au-sub">{t('Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.')}</p></>}
+            {tab === 'sifre' && <><h2 className="kb-au-t">{kodAdim ? t('Doğrulama kodu') : t('Şifremi unuttum')}</h2><p className="kb-au-sub">{kodAdim ? t('Şifreni yenilemek için SMS ile gelen kodu gir.') : t('E-posta adresini veya cep telefonu numaranı gir. Türkiye cep numarası kayıtlıysa SMS ile kod, değilse e-postayla bağlantı gönderiyoruz.')}</p></>}
+            {tab === 'yeni' && <><h2 className="kb-au-t">{t('Yeni şifre belirle')}</h2><p className="kb-au-sub">{kodToken && !sifirlamaToken ? t('10 dakika içinde yeni şifreni kaydet.') : t('Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.')}</p></>}
             {tab === 'kurumsal' && <><h2 className="kb-au-t">{t('Kurumsal hesap')}</h2><p className="kb-au-sub">{t('Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.')}</p></>}
 
             {error && <div className="kb-au-hata" role="alert">{error}</div>}
@@ -432,19 +468,30 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
               </form>
             )}
 
-            {tab === 'sifre' && (
+            {tab === 'sifre' && kodAdim && (
+              <div>
+                <OtpGiris maske={kodAdim.maske} sure={kodAdim.sure} anahtar={kodAnahtar}
+                  aciklama={t('Hesabına kayıtlı Türkiye cep telefonu varsa 6 haneli kodu SMS ile gönderdik. Cep telefonu kayıtlı değilse şifre yenileme bağlantısı e-postana gönderildi.')}
+                  onDogrula={sifreKodDogrula} onTekrar={sifreKodTekrar}
+                  alt={<p className="kb-au-not" style={{ textAlign: 'center' }}>{t('Kod gelmedi mi?')} <button type="button" className="kb-lnk" disabled={loading} onClick={sifreEpostaIle}>{t('Bağlantıyı e-postayla gönder')}</button></p>} />
+                {/* Turnstile-Token für „Tekrar Gönder“ und den Mail-Rückfall */}
+                <Turnstile key={'kod' + kodAnahtar} onToken={setTsToken} sifirla={tsSifirla} />
+                <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('sifre')}>‹ {t('Farklı e-posta veya numara gir')}</button></p>
+              </div>
+            )}
+            {tab === 'sifre' && !kodAdim && (
               <form onSubmit={handleSifreUnuttum} noValidate>
-                {feld('s_mail', t('E-posta'), true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'email', im: 'email', ac: 'username', ph: 'ornek@mail.com' }))}
+                {feld('s_mail', t('E-posta veya cep telefonu'), true, eingabe('s_mail', sifreMail, setSifreMail, { type: 'text', im: 'email', ac: 'username', ph: t('ornek@mail.com veya 05XX XXX XX XX') }))}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
-                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Gönderiliyor…') : t('Bağlantı gönder')}</button>
+                <button type="submit" disabled={loading} className="kb-btn kb-btn-red kb-ileri kb-au-go">{loading ? t('Gönderiliyor…') : t('Devam et')}</button>
                 <p className="kb-au-not"><button type="button" className="kb-lnk" onClick={() => switchTab('giris')}>‹ {t('Girişe dön')}</button></p>
               </form>
             )}
 
             {tab === 'yeni' && (
-              yeniBitti || !sifirlamaToken ? (
+              yeniBitti || !resetToken ? (
                 <div>
-                  {!sifirlamaToken && !yeniBitti && <div className="kb-au-hata" role="alert">{t('Bağlantı eksik. Lütfen yeni bağlantı iste.')}</div>}
+                  {!resetToken && !yeniBitti && <div className="kb-au-hata" role="alert">{t('Bağlantı eksik. Lütfen yeni bağlantı iste.')}</div>}
                   <button type="button" className="kb-btn kb-btn-red kb-ileri kb-au-go" onClick={() => switchTab(yeniBitti ? 'giris' : 'sifre')}>{yeniBitti ? t('Giriş yap') : t('Yeni bağlantı iste')}</button>
                 </div>
               ) : (

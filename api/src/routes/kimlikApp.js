@@ -122,6 +122,13 @@ function adEslesir(mrz, adaylar) {
 router.post('/kod', kodSinir, authMiddleware, async (req, res) => {
   try {
     const uid = req.user.id;
+    // NetGSM OTP Stufe 2 (08.12.2026): Vor der Kimlik-Prüfung muss die Handynummer per SMS-Code bestätigt
+    // sein (routes/gsm.js). Das ist nur eine Bestätigung der Nummer, keine weitere Verkäuferprüfung –
+    // die einzige Prüfung bleibt die T.C. kimlik no aus dem Chip.
+    const tel = (await query('SELECT phone, telefon_dogrulanan, telefon_dogrulama_zamani FROM users WHERE id=$1', [uid])).rows[0];
+    if (!require('./gsm').smsDogrulandi(tel)) {
+      return res.status(409).json({ hata: 'Kimlik kontrolünden önce cep telefonu numaranı SMS koduyla doğrulaman gerekiyor.', kod: 'TELEFON_DOGRULAMA' });
+    }
     // alte offene Codes/Oturums dieses Nutzers werden ungültig; Altlasten > 30 Tage weg
     await query(`UPDATE kimlik_app_kodlari SET durum='iptal' WHERE user_id=$1 AND durum IN ('acik','baslatildi')`, [uid]);
     await query(`DELETE FROM kimlik_app_kodlari WHERE created_at < NOW() - INTERVAL '30 days'`).catch(() => {});
@@ -384,7 +391,9 @@ router.get('/durum', authMiddleware, async (req, res) => {
   try {
     const uid = req.user.id;
     const u = (await query(
-      `SELECT tc_no_hash, tc_hmac, tc_dogrulama_durumu, kimlik_kontrol_yontemi, kimlik_kontrol_zamani FROM users WHERE id=$1`, [uid])).rows[0] || {};
+      `SELECT tc_no_hash, tc_hmac, tc_dogrulama_durumu, kimlik_kontrol_yontemi, kimlik_kontrol_zamani,
+              phone, telefon_dogrulanan, telefon_dogrulama_zamani FROM users WHERE id=$1`, [uid])).rows[0] || {};
+    const telOk = require('./gsm').smsDogrulandi(u);
     const kod = (await query(
       `SELECT durum, CASE WHEN durum='acik' THEN kod_son ELSE oturum_son END AS son, created_at FROM kimlik_app_kodlari
         WHERE user_id=$1 AND ((durum='acik' AND kod_son>NOW()) OR (durum='baslatildi' AND oturum_son>NOW()))
@@ -399,6 +408,9 @@ router.get('/durum', authMiddleware, async (req, res) => {
       kod: kod ? { durum: kod.durum, son: kod.son, olusturma: kod.created_at } : null,
       son_deneme: son ? { durum: son.durum, rozet: son.yontem ? ROZET[son.yontem] : null, zaman: son.created_at, kontroller: sadeKontroller(son.kontroller) } : null,
       kok_sertifikasi_yuklu: P.depo().zertifikate.length > 0,
+      // Stufe 2: Handynummer per SMS-Code bestätigt? (Pflicht vor POST /kod)
+      telefon_dogrulandi: telOk,
+      telefon_dogrulama_zamani: telOk ? u.telefon_dogrulama_zamani : null,
     });
   } catch (e) {
     console.error('[kimlik/app/durum]', e.message);

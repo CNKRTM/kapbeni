@@ -96,6 +96,7 @@ const GOOGLE_DONUS: { hata: string | null; yeni: boolean } = (() => {
 })()
 import DestekMerkezi from './components/DestekMerkezi'
 import GSMModal from './modals/GSMModal'
+import { TELEFON_DOGRULA_OLAY, type TelefonDogrulaIstek } from './lib/telefonDogrula'
 import EditProfileModal from './modals/EditProfileModal'
 import PackagesModal from './modals/PackagesModal'
 import OdemeSonucModal from './modals/OdemeSonucModal'
@@ -171,6 +172,16 @@ export default function App() {
   const setDestekOpen = (an: boolean) => { if (an) setEkRoute('destek'); else zurueck(() => setEkRoute(null)) }
   const [destekTab, setDestekTab] = useState<'taleplerim' | 'yeni' | 'oneriler'>('taleplerim')
   const [showGSMModal, setShowGSMModal] = useState(false)
+  // NetGSM OTP Stufe 2: Kimlik-Ablauf verlangt zuerst die SMS-Bestätigung der Nummer (lib/telefonDogrula.ts)
+  const [gsmIstek, setGsmIstek] = useState<TelefonDogrulaIstek | null>(null)
+  useEffect(() => {
+    const f = (e: Event) => {
+      const d = (e as CustomEvent<TelefonDogrulaIstek>).detail
+      setGsmIstek((alt) => { alt?.bitti(false); return d })
+    }
+    window.addEventListener(TELEFON_DOGRULA_OLAY, f)
+    return () => window.removeEventListener(TELEFON_DOGRULA_OLAY, f)
+  }, [])
   const [showEditProfile, setShowEditProfile] = useState(false)
   const showPackages = ekRoute === 'paketler'
   const [odemeSonuc, setOdemeSonuc] = useState(ODEME_SONUC)
@@ -1290,7 +1301,8 @@ export default function App() {
       )}
       <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} />
       <AuthModal key={authSchluessel} isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
-      {showGSMModal && <GSMModal onClose={() => setShowGSMModal(false)} />}
+      {showGSMModal && !gsmIstek && <GSMModal onClose={() => setShowGSMModal(false)} />}
+      {gsmIstek && <GSMModal kimlik onClose={(ok) => { const i = gsmIstek; setGsmIstek(null); i.bitti(!!ok) }} />}
       {showEditProfile && (
         <EditProfileModal
           onClose={() => setShowEditProfile(false)}

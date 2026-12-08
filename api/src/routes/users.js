@@ -45,6 +45,7 @@ router.put('/profil', authMiddleware, async (req,res)=>{
        phone=COALESCE($4,phone), sehir=COALESCE($5,sehir), ilce=COALESCE($6,ilce),
        takma_ad=COALESCE($7,takma_ad), takma_ad_aktif=COALESCE($8,takma_ad_aktif),
        phone_verified = CASE WHEN $9 THEN false ELSE phone_verified END,
+       telefon_dogrulandi = CASE WHEN $9 THEN false ELSE telefon_dogrulandi END,
        telefon_aranabilir=COALESCE($11,telefon_aranabilir)
        WHERE id=$10`,
        [ad, soyad, hakkinda, np, sehir, ilce, takma_ad,

@@ -9,13 +9,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ve } from '../api'
 import { API_BASE, KapBeniKimlik, type KimlikSonuc } from './app'
+import { telefonDogrulaIste, telefonGerekli } from './telefonDogrula'
 
 export const KIMLIK_OLAY = 'kb-kimlik-degisti'
 const olay = () => window.dispatchEvent(new Event(KIMLIK_OLAY))
 
+/**
+ * Code für die Kimlik-Prüfung holen. NetGSM OTP Stufe 2: Ist die Handynummer noch nicht per SMS-Code
+ * bestätigt (409 TELEFON_DOGRULAMA), öffnet sich zuerst das GSM-Fenster; danach wird es einmal neu versucht.
+ * Schließt der Nutzer das Fenster, endet der Ablauf still (Fehler mit code 'iptal', wie der native Abbruch).
+ */
+export async function kimlikKodAl(): Promise<{ kod: string; son: string }> {
+  try {
+    return await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+  } catch (e) {
+    if (!telefonGerekli(e)) throw e
+    const ok = await telefonDogrulaIste()
+    if (!ok) throw Object.assign(new Error('iptal'), { code: 'iptal' })
+    return await ve.post<{ kod: string; son: string }>('/kimlik/app/kod')
+  }
+}
+
 export async function kimlikAppBaslat(): Promise<KimlikSonuc> {
   try {
-    const r = await ve.post<{ kod: string }>('/kimlik/app/kod')
+    const r = await kimlikKodAl()
     return await KapBeniKimlik.baslat({ kod: r.kod, apiBase: API_BASE })
   } finally { olay() }
 }
