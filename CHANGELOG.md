@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.95.0 — 2026-12-08
+
+P10 Duyurular/FAQ
+
+- docs: Chronik P9 Kategorien (v1.94.0)
+
 ## 1.94.0 — 2026-12-07
 
 P9 Kategorien

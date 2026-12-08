@@ -771,6 +771,12 @@ const SIDEBAR=[
     {id:'yztaksonomi',icon:'🧠',label:'YZ Taksonomi',modul:'kategoriler',yeni:'2026-12-07',aciklama:'Fotoğraftan kategori tanıma için referans ağaç, eş anlamlılar ve canlı kategori eşlemesi.'},
     {id:'yzoneriler',icon:'🪄',label:'YZ Kategori Önerileri',modul:'kategoriler',yeni:'2026-12-07',aciklama:'YZ’nin açtığı alt kategoriler, ana kategori önerileri ve bulut tanıma ayarları.'},
   ]},
+  // P10 (08.12.2026): pflegbare Inhalte der Website/App
+  {id:'icerik',label:'İçerik',items:[
+    {id:'duyurular',icon:'📢',label:'Duyurular',modul:'icerik',yeni:'2026-12-08',aciklama:'Ana sayfa duyuru bandı (web/uygulama, 7 dil, zaman aralığı) ve bildirim gönderimi.'},
+    {id:'anasayfametin',icon:'🏠',label:'Ana Sayfa Metinleri',modul:'icerik',yeni:'2026-12-08',aciklama:'Kayan bant ve “Nasıl çalışır?” adımları (7 dil).'},
+    {id:'sss',icon:'❓',label:'SSS (Yardım)',modul:'icerik',yeni:'2026-12-08',aciklama:'Destek Merkezi › Sık sorulan sorular (7 dil).'},
+  ]},
   {id:'finans',label:'Muhasebe',items:[
     {id:'finansozet',icon:'📈',label:'Finans Özeti',modul:'finans',yeni:'2026-12-08',aciklama:'Aylık net/KDV/brüt, ödeme sayısı, faturası bekleyenler ve iadeler (yalnız veritabanı değerleri).'},
     {id:'siparisler',icon:'🧾',label:'Paket Siparişleri',modul:'finans',yeni:'2026-12-07',aciklama:'Paket ve kredi siparişleri, durum, fatura bilgileri ve olaylar.'},
@@ -940,6 +946,7 @@ const PAGE_TITLES={
   destektickets:'Destek Talepleri',oneriler:'Öneriler & Geri Bildirim',
   abonelikler:'Abonelikler',paketler:'Paketler',kuponlar:'Kuponlar',siparisler:'Paket Siparişleri',odemeler:'Ödemeler',iyzico:'iyzico Ödeme',finansozet:'Finans Özeti',faturalar:'Faturalar',iadeler:'İadeler',kolaybi:'KolayBi',pdfmotoru:'PDF Motoru',
   superilan:'Süper İlan',vitrin:'Vitrin / Slider',kategoriler:'Kategoriler & Özellikler',yztaksonomi:'YZ Taksonomi',yzoneriler:'YZ Kategori Önerileri',
+  duyurular:'Duyurular',anasayfametin:'Ana Sayfa Metinleri',sss:'SSS (Sık sorulan sorular)',
   waayar:'WhatsApp Ayarları',sosyal:'Sosyal Medya & Ödeme',entegrasyonlar:'Entegrasyonlar',ayarlar:'Sistem Ayarları',
   personel:'Personel & Roller',roller:'Personel & Roller',log:'İşlem Günlüğü',yedekleme:'Yedekleme',
   surumyonetimi:'Versiyon Yönetimi',uygulamahatalari:'Uygulama hataları',uygulamaistatistik:'Uygulama İstatistikleri',aktifcihazlar:'Aktif Cihazlar',pushtanilama:'Push tanılama'
@@ -1009,6 +1016,7 @@ function routeAnwenden(){
     destektickets:vDestekTickets,oneriler:vOneriler,
     abonelikler:vAbonelikler,paketler:vPaketler,kuponlar:vKuponlar,siparisler:vSiparisler,odemeler:vOdemeler,iyzico:vIyzico,finansozet:vFinansOzet,faturalar:vFaturalar,iadeler:vIadeler,kolaybi:vKolaybi,pdfmotoru:vPdfMotoru,
     superilan:vSuperIlan,vitrin:vVitrin,kategoriler:vKategoriler,yztaksonomi:vYzTaksonomi,yzoneriler:vYzOneriler,
+    duyurular:vDuyurular,anasayfametin:vAnasayfaMetin,sss:vSss,
     waayar:vWaAyar,sosyal:vSosyal,entegrasyonlar:vEntegrasyonlar,ayarlar:vAyarlar,medya:vMedya,yedekleme:vYedekleme,
     personel:vPersonel,roller:vRoller,log:vLog,
     surumyonetimi:vSurumYonetimi,uygulamahatalari:vUygulamaHatalari,uygulamaistatistik:vUygulamaIstatistik,aktifcihazlar:vAktifCihazlar,pushtanilama:vPushTanilama
@@ -4403,6 +4411,311 @@ async function sisKaydet(btn){
   showToast(r.j.hata||'Kaydedilemedi','err');
   const f=r.j.alan&&(el('sis-'+r.j.alan)||el('sis-'+r.j.alan+'-tr')); if(f){ f.focus(); f.style.borderColor='#dc2626'; }
 }
+
+// ═══════════════════════════════════════════════
+// İÇERİK (P10, 08.12.2026): Duyurular, Ana Sayfa Metinleri (Kayan bant + Nasıl çalışır), SSS
+// Daten: admin/icerik.js (/admin/api/icerik/*), Prüfung in api/src/lib/icerik.js.
+// Website: GET /api/duyurular (Band, Laufband, Nasıl çalışır), GET /api/yardim (SSS). Nichts wird gelöscht.
+// ═══════════════════════════════════════════════
+const IC_DILLER=['tr','de','en','ar','ru','uk','az'];
+const IC_DIL_AD={tr:'Türkçe',de:'Deutsch',en:'English',ar:'العربية',ru:'Русский',uk:'Українська',az:'Azərbaycanca'};
+const IC_TUR={bilgi:['Bilgi','blue'],uyari:['Uyarı','amber'],kampanya:['Kampanya (tanıtım)','purple']};
+const IC_HEDEF={hepsi:'Web + Uygulama',web:'Yalnız web',app:'Yalnız uygulama'};
+const icBadge=(t,c)=>`<span class="badge ${c}"><div class="dot ${c}"></div>${escH(t)}</span>`;
+const icCeviri=o=>IC_DILLER.slice(1).filter(d=>String(o?.[d]||'').trim()).length;
+const icCevBadge=n=>`<span class="badge ${n===6?'green':n?'amber':'gray'}">Çeviri ${n}/6</span>`;
+const icDir=d=>d==='ar'?' dir="rtl"':'';
+// datetime-local <-> ISO (lokale Zeit des Browsers, Türkei = UTC+3)
+const icLokal=v=>{ if(!v) return ''; const d=new Date(v); if(isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const icVal=id=>(el(id)?.value||'').trim();
+// Fenster: liefert {d, kapat}; Escape/Klick daneben schließt
+function icModal(baslik,inhalt,{breite=720}={}){
+  const d=document.createElement('div'); d.className='modal-backdrop';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:${breite}px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px"><p class="section-title" style="margin:0">${escH(baslik)}</p><button class="btn btn-secondary btn-sm" data-x="0" aria-label="Kapat">✕</button></div>${inhalt}</div>`;
+  const kapat=()=>{ d.remove(); document.removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') kapat(); };
+  document.addEventListener('keydown',esc);
+  d.addEventListener('click',e=>{ if(e.target===d||e.target.closest('[data-x="0"]')) kapat(); });
+  document.body.appendChild(d);
+  return {d,kapat};
+}
+// Fehlerfeld des Servers markieren (alan → id ic-<alan>)
+let _icAlan=null;
+function icAlanMarkiere(alan){ _icAlan=alan||null; const f=alan&&el('ic-'+alan); if(f){ f.focus(); f.style.borderColor='#dc2626'; } }
+async function icSende(pfad,method,body){
+  const r=await fetch(API+pfad,{method,headers:H(),body:body?JSON.stringify(body):undefined}).then(x=>x.json().then(j=>({st:x.status,j})).catch(()=>({st:x.status,j:{}}))).catch(()=>({st:0,j:{}}));
+  if(r.st===401){ logout(); return null; } if(r.st===423){ kilitEkrani(); return null; }
+  if(r.st!==200){ showToast(r.j.hata||'İşlem yapılamadı','err'); _icAlan=r.j.alan||null; if(!/^sss-/.test(_icAlan||'')) icAlanMarkiere(_icAlan); return null; }
+  return r.j;
+}
+// „YZ ile çevir“: füllt NUR leere Fremdsprachen-Felder aus dem Türkischen.
+// felder = [[schlüssel, idPräfix (id = präfix-dil) oder Funktion dil→id, max]]
+const icFeldId=(pre,dl)=>typeof pre==='function'?pre(dl):pre+'-'+dl;
+async function icYzCevir(btn,felder){
+  const alanlar={}, maxlar={};
+  for(const [k,pre,max] of felder){ const v=icVal(icFeldId(pre,'tr')); if(v){ alanlar[k]=v; maxlar[k]=max; } }
+  if(!Object.keys(alanlar).length){ showToast('Önce Türkçe metni girin','err'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Çevriliyor…';
+  const r=await icSende('/icerik/cevir','POST',{alanlar,maxlar});
+  btn.disabled=false; btn.textContent=t;
+  if(!r) return;
+  let n=0;
+  for(const [k,pre] of felder) for(const dl of IC_DILLER.slice(1)){
+    const f=el(icFeldId(pre,dl)), v=r.ceviriler?.[dl]?.[k];
+    if(f&&v&&!f.value.trim()){ f.value=v; f.style.background='#fffbeb'; n++; }
+  }
+  showToast(n?`${n} alan dolduruldu – lütfen kontrol edin`:'Boş alan yoktu');
+}
+
+// ── DUYURULAR ──────────────────────────────────
+let _duy=null;
+function duyDurum(x){
+  const now=Date.now();
+  if(!x.aktif) return icBadge('Kapalı','gray');
+  if(x.bitis&&new Date(x.bitis).getTime()<=now) return icBadge('Süresi doldu','gray');
+  if(x.baslangic&&new Date(x.baslangic).getTime()>now) return icBadge('Planlı','amber');
+  return icBadge('Yayında','green');
+}
+async function vDuyurular(){
+  Vloading();
+  const d=await api('/icerik/duyurular').catch(()=>null);
+  if(!d){ V('<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Duyurular alınamadı</div></div>'); return; }
+  _duy=d; const duz=d.duzenleyebilir;
+  const zeile=(x,i)=>`<tr>
+    <td style="white-space:nowrap">${duz?`<button class="btn btn-secondary btn-sm" ${i===0?'disabled':''} onclick="duySirala(${x.id},-1)" title="Yukarı">▲</button> <button class="btn btn-secondary btn-sm" ${i===d.liste.length-1?'disabled':''} onclick="duySirala(${x.id},1)" title="Aşağı">▼</button>`:''}</td>
+    <td>${duyDurum(x)}${x.ornek?' <span class="badge amber">ÖRNEK</span>':''}</td>
+    <td>${icBadge(...IC_TUR[x.tur]||['?','gray'])}<div style="font-size:11.5px;color:#64748b;margin-top:4px">${escH(IC_HEDEF[x.hedef]||x.hedef)}</div></td>
+    <td style="max-width:380px">${x.baslik?.tr?`<strong>${escH(x.baslik.tr)}</strong> · `:''}${escH(x.metin?.tr||'')}${x.link?`<div style="font-size:11.5px;color:#64748b;margin-top:3px">🔗 ${escH(x.link_metin?.tr||'')} → ${escH(x.link)}</div>`:''}</td>
+    <td>${icCevBadge(icCeviri(x.metin))}</td>
+    <td style="font-size:12px;color:#475569;white-space:nowrap">${x.baslangic?fmtDateTime(x.baslangic):'hemen'}<br>${x.bitis?'→ '+fmtDateTime(x.bitis):'→ süresiz'}</td>
+    <td style="font-size:12px;color:#475569">${x.toplu_sayisi?'<span class="badge blue">Toplu gönderildi</span>':''}${x.son_gonderim?`<div style="margin-top:3px">son: ${fmtDateTime(x.son_gonderim)}</div>`:''}</td>
+    <td style="white-space:nowrap;text-align:right">${duz?`<button class="btn btn-secondary btn-sm" onclick="duyForm(${x.id})">Düzenle</button>
+      <button class="btn ${x.aktif?'btn-danger':'btn-primary'} btn-sm" onclick="duyAktif(${x.id},${!x.aktif})">${x.aktif?'Kapat':'Aç'}</button>
+      <button class="btn btn-secondary btn-sm" onclick="duyGonderForm(${x.id})" title="Bildirim olarak gönder">🔔</button>`:''}</td></tr>`;
+  V(`<div style="max-width:1200px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+      <div><p style="font-size:20px;font-weight:800;color:#1a2e4a">Duyurular</p>
+      <p style="font-size:13px;color:#64748b">Ana sayfanın üstünde görünen duyuru bandı (web ve/veya uygulama). Metinler 7 dilde; boş dil Türkçe gösterilir. Sitede en geç 1–2 dakikada görünür.</p></div>
+      ${duz?'<button class="btn btn-primary" onclick="duyForm(null)">+ Yeni duyuru</button>':''}
+    </div>
+    <div class="card" style="margin-bottom:14px;border-color:#fde68a;background:#fffbeb"><div class="card-body" style="font-size:12.5px;color:#92400e;padding:12px 16px;line-height:1.7">
+      Kap Beni yalnızca platformdur: “güvence”, “güvenli ödeme”, “emanet”, “kargo takibi”, “ilan incelenir” gibi ifadeler kabul edilmez. Uydurma duyuru yayınlamayın; deneme kayıtları <strong>ÖRNEK</strong> olarak işaretlidir.
+      Silme yoktur, duyuru yalnızca kapatılır. 🔔 Bildirim: test yalnızca test hesabına; toplu gönderim ${d.ortam==='prod'?'tüm hesaplara':'<strong>staging’de yalnızca test hesaplarına</strong>'}, “Kampanya” türü yalnızca tanıtım iznini (İYS) veren hesaplara gider. E-posta ve push gönderilmez.</div></div>
+    <div class="card" style="overflow-x:auto;margin-bottom:16px"><table style="min-width:980px"><thead><tr><th>Sıra</th><th>Durum</th><th>Tür / hedef</th><th>Metin (TR)</th><th>Çeviri</th><th>Zaman</th><th>Bildirim</th><th></th></tr></thead><tbody>
+      ${d.liste.length?d.liste.map(zeile).join(''):'<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:28px">Henüz duyuru yok</td></tr>'}
+    </tbody></table></div>
+    <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Son bildirim gönderimleri</p>
+      ${d.gonderimler.length?`<div style="overflow-x:auto"><table style="min-width:640px"><thead><tr><th>Zaman</th><th>Duyuru</th><th>Tür</th><th>Alıcı</th><th>Kısıt</th><th>Yönetici</th></tr></thead><tbody>
+      ${d.gonderimler.map(g=>`<tr><td>${fmtDateTime(g.olusturma)}</td><td>#${g.duyuru_id}</td><td>${g.mod==='toplu'?'Toplu':'Test'}</td><td>${fmt(g.alici_sayisi)}</td><td style="font-size:12px">${[g.sadece_test?'yalnız test hesapları':'',g.sadece_izinli?'yalnız İYS izni':''].filter(Boolean).join(', ')||'—'}</td><td>${escH(g.admin||'—')}</td></tr>`).join('')}
+      </tbody></table></div>`:'<p style="font-size:13px;color:#94a3b8">Henüz gönderim yok.</p>'}
+    </div></div>
+  </div>`);
+}
+function duyForm(id){
+  const x=id?_duy.liste.find(y=>y.id===id):{tur:'bilgi',hedef:'hepsi',baslik:{},metin:{},link_metin:{},kapatilabilir:true};
+  if(!x) return;
+  const sel=(idn,map,v)=>`<select id="${idn}">${Object.entries(map).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${escH(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
+  const dilBlok=dl=>`<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px">
+    <p style="font-size:12px;font-weight:700;color:#1a2e4a;margin-bottom:6px">${IC_DIL_AD[dl]} (${dl.toUpperCase()})${dl==='tr'?' <span style="color:#b91c1c">*</span>':''}</p>
+    <input id="ic-baslik-${dl}" placeholder="Başlık (isteğe bağlı)" maxlength="80" value="${escH(x.baslik?.[dl]||'')}"${icDir(dl)} style="margin-bottom:6px"/>
+    <input id="ic-metin-${dl}" placeholder="Metin" maxlength="240" value="${escH(x.metin?.[dl]||'')}"${icDir(dl)} style="margin-bottom:6px"/>
+    <input id="ic-link_metin-${dl}" placeholder="Bağlantı metni" maxlength="40" value="${escH(x.link_metin?.[dl]||'')}"${icDir(dl)}/></div>`;
+  const m=icModal(id?`Duyuru #${id} düzenle`:'Yeni duyuru',`
+    ${x.ornek?'<p style="font-size:12.5px;color:#b45309;margin-bottom:10px">Bu kayıt <strong>ÖRNEK</strong> olarak işaretli (sitede “Örnek” etiketiyle görünür).</p>':''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:12px">
+      <div><label>Tür</label>${sel('ic-tur',IC_TUR,x.tur)}</div>
+      <div><label>Hedef</label>${sel('ic-hedef',IC_HEDEF,x.hedef)}</div>
+      <div><label>Başlangıç (boş = hemen)</label><input type="datetime-local" id="ic-baslangic" value="${icLokal(x.baslangic)}"/></div>
+      <div><label>Bitiş (boş = süresiz)</label><input type="datetime-local" id="ic-bitis" value="${icLokal(x.bitis)}"/></div>
+      <div style="grid-column:1/-1"><label>Bağlantı (isteğe bağlı: #/paketler, /… veya https://…)</label><input id="ic-link" maxlength="300" value="${escH(x.link||'')}" placeholder="#/destek"/></div>
+      <label style="display:flex;align-items:center;gap:8px;grid-column:1/-1;margin:0"><input type="checkbox" id="ic-kapatilabilir" ${x.kapatilabilir!==false?'checked':''}/> Ziyaretçi kapatabilir (✕)</label>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap"><p style="font-size:13px;font-weight:700;color:#1a2e4a">Metinler</p>
+      <button class="btn btn-secondary btn-sm" id="ic-yz">YZ ile çevir (boş alanlar)</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">${IC_DILLER.map(dilBlok).join('')}</div>
+    <p style="font-size:11.5px;color:#94a3b8;margin-top:8px">Metin en fazla 240, başlık 80, bağlantı metni 40 karakter. Yeni duyuru kapalı kaydedilir; listeden “Aç” ile yayına alınır.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-secondary" data-x="0">Vazgeç</button><button class="btn btn-primary" id="ic-kaydet">💾 Kaydet</button></div>`,{breite:920});
+  m.d.querySelector('#ic-yz').onclick=e=>icYzCevir(e.currentTarget,[['baslik','ic-baslik',80],['metin','ic-metin',240],['link_metin','ic-link_metin',40]]);
+  m.d.querySelector('#ic-kaydet').onclick=async e=>{
+    const b={tur:icVal('ic-tur'),hedef:icVal('ic-hedef'),link:icVal('ic-link'),kapatilabilir:el('ic-kapatilabilir').checked,baslik:{},metin:{},link_metin:{}};
+    const z=v=>v?new Date(v).toISOString():null; b.baslangic=z(icVal('ic-baslangic')); b.bitis=z(icVal('ic-bitis'));
+    for(const dl of IC_DILLER) for(const k of ['baslik','metin','link_metin']){ const v=icVal(`ic-${k}-${dl}`); if(v) b[k][dl]=v; }
+    e.currentTarget.disabled=true;
+    const r=await icSende(id?'/icerik/duyurular/'+id:'/icerik/duyurular',id?'PUT':'POST',b);
+    e.currentTarget.disabled=false;
+    if(r){ m.kapat(); showToast(id?'Kaydedildi ✓':'Duyuru kaydedildi (kapalı) ✓'); vDuyurular(); }
+  };
+}
+async function duyAktif(id,aktif){
+  if(!aktif&&!confirm('Duyuru kapatılsın mı? (silinmez, tekrar açılabilir)')) return;
+  if(await icSende(`/icerik/duyurular/${id}/aktif`,'PATCH',{aktif})){ showToast(aktif?'Yayında ✓':'Kapatıldı ✓'); vDuyurular(); }
+}
+async function duySirala(id,yon){ if(await icSende(`/icerik/duyurular/${id}/sirala`,'POST',{yon})) vDuyurular(); }
+async function duyGonderForm(id){
+  const x=_duy.liste.find(y=>y.id===id); if(!x) return;
+  const a=await api(`/icerik/duyurular/${id}/alicilar`).catch(()=>null); if(!a) return;
+  const kis=[a.sadece_test?'staging: yalnız test hesapları':'',a.sadece_izinli?'Kampanya: yalnız tanıtım izni (İYS) verenler':''].filter(Boolean).join(' · ');
+  const engel=a.zaten_gonderildi?'Bu duyuru zaten toplu gönderildi.':!a.aktif?'Toplu gönderim için önce duyuruyu açın.':a.sayi===0?'Uygun alıcı yok.':'';
+  const m=icModal(`Duyuru #${id} · bildirim gönder`,`
+    <p style="font-size:13px;color:#475569;margin-bottom:12px">Hesaptaki “Bildirimler” listesine düşer (kullanıcının dilinde, yoksa Türkçe). E-posta ve push gönderilmez.</p>
+    <div class="card" style="margin-bottom:12px"><div class="card-body" style="padding:14px">
+      <p style="font-weight:700;color:#1a2e4a;font-size:13.5px;margin-bottom:6px">1 · Test gönderimi</p>
+      <p style="font-size:12px;color:#64748b;margin-bottom:8px">Yalnızca test hesabına (test verisi işaretli). ${x.tur==='kampanya'?'Kampanya: hesabın tanıtım izni açık olmalı.':''}</p>
+      <div style="display:flex;gap:8px"><input id="ic-test-no" placeholder="Müşteri No" maxlength="30"/><button class="btn btn-secondary" id="ic-test">Test gönder</button></div>
+    </div></div>
+    <div class="card"><div class="card-body" style="padding:14px">
+      <p style="font-weight:700;color:#1a2e4a;font-size:13.5px;margin-bottom:6px">2 · Toplu gönderim</p>
+      <p style="font-size:13px;color:#334155">Alıcı: <strong>${fmt(a.sayi)}</strong> hesap${kis?` <span style="font-size:12px;color:#64748b">(${escH(kis)})</span>`:''}</p>
+      ${engel?`<p style="font-size:12.5px;color:#b45309;margin-top:6px">${escH(engel)}</p>`:`<p style="font-size:12px;color:#64748b;margin:6px 0 8px">Her duyuru en fazla bir kez toplu gönderilir. Onay için <strong>GÖNDER</strong> yazın.</p>
+      <div style="display:flex;gap:8px"><input id="ic-onay" placeholder="GÖNDER" maxlength="10"/><button class="btn btn-danger" id="ic-toplu">Toplu gönder</button></div>`}
+    </div></div>`,{breite:560});
+  m.d.querySelector('#ic-test').onclick=async e=>{
+    const no=icVal('ic-test-no'); if(!no){ showToast('Müşteri No girin','err'); return; }
+    e.currentTarget.disabled=true; const r=await icSende(`/icerik/duyurular/${id}/gonder`,'POST',{mod:'test',musteri_no:no}); e.currentTarget.disabled=false;
+    if(r){ showToast(r.gonderilen?'Test bildirimi gönderildi ✓':'Gönderilmedi (hesap bildirimi kapalı olabilir)',r.gonderilen?'ok':'err'); m.kapat(); vDuyurular(); }
+  };
+  const tb=m.d.querySelector('#ic-toplu');
+  if(tb) tb.onclick=async e=>{
+    if(icVal('ic-onay')!=='GÖNDER'){ showToast('Onay için GÖNDER yazın','err'); return; }
+    if(!confirm(`${a.sayi} hesaba bildirim gönderilsin mi? Bu işlem geri alınamaz.`)) return;
+    e.currentTarget.disabled=true; const r=await icSende(`/icerik/duyurular/${id}/gonder`,'POST',{mod:'toplu',onay:'GÖNDER'});
+    if(r){ showToast(`${r.gonderilen} hesaba gönderildi ✓`); m.kapat(); vDuyurular(); } else e.currentTarget.disabled=false;
+  };
+}
+
+// ── ANA SAYFA METİNLERİ: Kayan bant + Nasıl çalışır ─────────────
+let _ana=null;
+async function vAnasayfaMetin(){
+  Vloading();
+  const d=await api('/icerik/anasayfa').catch(()=>null);
+  if(!d){ V('<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">Metinler alınamadı</div></div>'); return; }
+  _ana={laufband:JSON.parse(JSON.stringify(d.laufband||[])),nasil:JSON.parse(JSON.stringify(d.nasil||[])),duz:d.duzenleyebilir,guncelleme:d.guncelleme};
+  anaRender();
+}
+// Eingaben in _ana übernehmen (vor jedem Neuzeichnen, damit nichts verloren geht)
+function anaLesen(){
+  if(!_ana) return;
+  _ana.laufband.forEach((x,i)=>{ if(!el(`ic-lb-${i}-ikon`)) return; x.ikon=icVal(`ic-lb-${i}-ikon`); x.aktif=el(`ic-lb-${i}-aktif`).checked; x.metin={}; IC_DILLER.forEach(dl=>{ const v=icVal(`ic-lb-${i}-metin-${dl}`); if(v) x.metin[dl]=v; }); });
+  _ana.nasil.forEach((x,i)=>{ if(!el(`ic-ns-${i}-ikon`)) return; x.ikon=icVal(`ic-ns-${i}-ikon`); x.baslik={}; x.metin={}; IC_DILLER.forEach(dl=>{ const b=icVal(`ic-ns-${i}-baslik-${dl}`), t=icVal(`ic-ns-${i}-metin-${dl}`); if(b) x.baslik[dl]=b; if(t) x.metin[dl]=t; }); });
+}
+function anaRender(){
+  const a=_ana, ro=a.duz?'':'disabled';
+  const kn=(art,i,len)=>a.duz?`<button class="btn btn-secondary btn-sm" ${i===0?'disabled':''} onclick="anaSchieb('${art}',${i},-1)">▲</button> <button class="btn btn-secondary btn-sm" ${i===len-1?'disabled':''} onclick="anaSchieb('${art}',${i},1)">▼</button>`:'';
+  const lb=a.laufband.map((x,i)=>`<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;${x.aktif===false?'opacity:.6':''}">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <strong style="color:#1a2e4a;font-size:13px">Öğe ${i+1}</strong>
+      <input id="ic-lb-${i}-ikon" value="${escH(x.ikon||'')}" maxlength="44" style="width:200px" placeholder="ti-message-circle" ${ro}/>
+      <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="ic-lb-${i}-aktif" ${x.aktif!==false?'checked':''} ${ro}/> Göster</label>
+      <span style="flex:1"></span>${icCevBadge(icCeviri(x.metin))} ${kn('laufband',i,a.laufband.length)}
+      ${a.duz?`<button class="btn btn-secondary btn-sm" onclick="icYzCevir(this,[['metin','ic-lb-${i}-metin',60]])">YZ ile çevir</button>`:''}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">
+      ${IC_DILLER.map(dl=>`<div><label style="font-size:11.5px">${IC_DIL_AD[dl]} (${dl.toUpperCase()})</label><input id="ic-lb-${i}-metin-${dl}" maxlength="60" value="${escH(x.metin?.[dl]||'')}"${icDir(dl)} ${ro}/></div>`).join('')}
+    </div></div>`).join('');
+  const ns=a.nasil.map((x,i)=>`<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <strong style="color:#1a2e4a;font-size:13px">Adım ${i+1}</strong>
+      <input id="ic-ns-${i}-ikon" value="${escH(x.ikon||'')}" maxlength="44" style="width:200px" placeholder="ti-user-plus" ${ro}/>
+      <span style="flex:1"></span>${icCevBadge(Math.min(icCeviri(x.baslik),icCeviri(x.metin)))} ${kn('nasil',i,a.nasil.length)}
+      ${a.duz?`<button class="btn btn-secondary btn-sm" onclick="icYzCevir(this,[['baslik','ic-ns-${i}-baslik',50],['metin','ic-ns-${i}-metin',160]])">YZ ile çevir</button>
+      ${a.nasil.length>2?`<button class="btn btn-danger btn-sm" onclick="anaKaldir(${i})" title="Adımı kaldır (kaydedince)">Kaldır</button>`:''}`:''}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+      ${IC_DILLER.map(dl=>`<div style="border:1px solid #f1f5f9;border-radius:9px;padding:8px"><label style="font-size:11.5px">${IC_DIL_AD[dl]} (${dl.toUpperCase()})</label>
+        <input id="ic-ns-${i}-baslik-${dl}" maxlength="50" placeholder="Başlık" value="${escH(x.baslik?.[dl]||'')}"${icDir(dl)} style="margin-bottom:5px" ${ro}/>
+        <textarea id="ic-ns-${i}-metin-${dl}" maxlength="160" rows="2" placeholder="Metin"${icDir(dl)} ${ro}>${escH(x.metin?.[dl]||'')}</textarea></div>`).join('')}
+    </div></div>`).join('');
+  V(`<div style="max-width:1100px">
+    <div style="margin-bottom:14px"><p style="font-size:20px;font-weight:800;color:#1a2e4a">Ana Sayfa Metinleri</p>
+    <p style="font-size:13px;color:#64748b">Slider altındaki kayan bant ve “Nasıl çalışır?” adımları. 7 dilde; boş dil Türkçe gösterilir. Simgeler Tabler adlarıdır (ti-…, <a href="https://tabler.io/icons" target="_blank" rel="noopener">liste</a>).${a.guncelleme?' Son değişiklik: '+fmtDateTime(a.guncelleme):''}</p></div>
+    <div class="card" style="margin-bottom:14px;border-color:#fde68a;background:#fffbeb"><div class="card-body" style="font-size:12.5px;color:#92400e;padding:12px 16px">Sayı, rekor veya kontrol vaadi yazmayın (“milyon”, “en büyük”, “güvence”, “ilan incelenir” …). Kap Beni satışa, ödemeye ve teslimata taraf değildir.</div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><p class="section-title" style="margin:0">Kayan bant (${a.laufband.length}/12)</p>
+      ${a.duz&&a.laufband.length<12?'<button class="btn btn-secondary btn-sm" onclick="anaEkle(\'laufband\')">+ Öğe ekle</button>':''}</div>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">Öğe silinmez; “Göster” kapatılınca bantta görünmez. En fazla 60 karakter.</p>${lb}
+    </div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><p class="section-title" style="margin:0">Nasıl çalışır? (${a.nasil.length} adım, 2–6)</p>
+      ${a.duz&&a.nasil.length<6?'<button class="btn btn-secondary btn-sm" onclick="anaEkle(\'nasil\')">+ Adım ekle</button>':''}</div>${ns}
+    </div></div>
+    ${a.duz?'<button class="btn btn-primary" onclick="anaKaydet(this)" style="width:100%;justify-content:center;padding:13px">💾 Kaydet</button>':'<p style="font-size:13px;color:#94a3b8;text-align:center">Görüntüleme yetkisi · değişiklik için icerik:düzenle gerekir</p>'}
+  </div>`);
+}
+function anaSchieb(art,i,yon){ anaLesen(); const l=_ana[art], j=i+yon; if(j<0||j>=l.length) return; [l[i],l[j]]=[l[j],l[i]]; anaRender(); }
+function anaEkle(art){ anaLesen(); if(art==='laufband') _ana.laufband.push({ikon:'ti-info-circle',metin:{},aktif:true}); else _ana.nasil.push({ikon:'ti-circle-check',baslik:{},metin:{}}); anaRender(); }
+function anaKaldir(i){ if(!confirm(`Adım ${i+1} kaldırılsın mı? (Kaydet ile geçerli olur, eski hali işlem günlüğünde kalır)`)) return; anaLesen(); _ana.nasil.splice(i,1); anaRender(); }
+async function anaKaydet(btn){
+  anaLesen(); btn.disabled=true;
+  const r=await icSende('/icerik/anasayfa','PUT',{laufband:_ana.laufband,nasil:_ana.nasil});
+  btn.disabled=false;
+  if(r){ showToast(r.degisen.length?'Kaydedildi ✓':'Değişiklik yok'); vAnasayfaMetin(); }
+}
+
+// ── SSS (Destek › Sık sorulan sorular) ─────────────
+let _sss=null;
+async function vSss(){
+  Vloading();
+  const d=await api('/icerik/sss').catch(()=>null);
+  if(!d){ V('<div class="card"><div class="card-body" style="text-align:center;color:#94a3b8;padding:48px">SSS alınamadı</div></div>'); return; }
+  _sss=d; const duz=d.duzenleyebilir;
+  const cev=x=>IC_DILLER.slice(1).filter(dl=>x.diller[dl]&&x.diller[dl].aktif!==false&&x.diller[dl].baslik).length;
+  const zeile=(x,i)=>`<tr${x.aktif?'':' style="opacity:.6"'}>
+    <td style="white-space:nowrap">${duz?`<button class="btn btn-secondary btn-sm" ${i===0?'disabled':''} onclick="sssSirala('${escH(x.slug)}',-1)">▲</button> <button class="btn btn-secondary btn-sm" ${i===d.liste.length-1?'disabled':''} onclick="sssSirala('${escH(x.slug)}',1)">▼</button>`:''}</td>
+    <td>${x.aktif?icBadge('Yayında','green'):icBadge('Kapalı','gray')}</td>
+    <td style="font-size:12.5px;color:#475569">${escH(x.diller.tr?.kategori||'—')}</td>
+    <td style="max-width:420px"><strong style="color:#1a2e4a">${escH(x.diller.tr?.baslik||x.slug)}</strong><div style="font-size:11.5px;color:#94a3b8">${escH(x.slug)}</div></td>
+    <td>${icCevBadge(cev(x))}</td>
+    <td style="font-size:12px;color:#475569;white-space:nowrap">${x.guncelleme?fmtDateTime(x.guncelleme):'—'}</td>
+    <td style="white-space:nowrap;text-align:right">${duz?`<button class="btn btn-secondary btn-sm" onclick="sssForm('${escH(x.slug)}')">Düzenle</button>
+      <button class="btn ${x.aktif?'btn-danger':'btn-primary'} btn-sm" onclick="sssAktif('${escH(x.slug)}',${!x.aktif})">${x.aktif?'Kapat':'Aç'}</button>`:''}</td></tr>`;
+  V(`<div style="max-width:1100px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+      <div><p style="font-size:20px;font-weight:800;color:#1a2e4a">SSS (Sık sorulan sorular)</p>
+      <p style="font-size:13px;color:#64748b">Destek Merkezi › “Sık sorulan sorular” sekmesi. 7 dilde; eksik dilde Türkçe gösterilir. Sıra burada belirlenir, kategori başlıkları soru metniyle birlikte girilir.</p></div>
+      ${duz?'<button class="btn btn-primary" onclick="sssForm(null)">+ Yeni soru</button>':''}
+    </div>
+    <div class="card" style="margin-bottom:14px;border-color:#fde68a;background:#fffbeb"><div class="card-body" style="font-size:12.5px;color:#92400e;padding:12px 16px">Cevaplar sade ve doğru olmalı: tek kontrol satıcının T.C. kimlik numarasıdır; ödeme ve teslimatı alıcı ile satıcı belirler. “Güvence”, “güvenli ödeme”, “emanet”, “kargo takibi”, “ilan incelenir” kullanılamaz. Silme yoktur, soru kapatılır.</div></div>
+    <div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Sıra</th><th>Durum</th><th>Kategori</th><th>Soru (TR)</th><th>Çeviri</th><th>Güncelleme</th><th></th></tr></thead><tbody>
+      ${d.liste.length?d.liste.map(zeile).join(''):'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:28px">Henüz soru yok</td></tr>'}
+    </tbody></table></div>
+  </div>`);
+}
+function sssForm(slug){
+  const x=slug?_sss.liste.find(y=>y.slug===slug):{diller:{},sira:''};
+  if(!x) return;
+  const pane=dl=>{ const v=x.diller[dl]||{}; return `<div class="ic-pane" data-dil="${dl}" style="${dl==='tr'?'':'display:none'}">
+    ${v.aktif===false&&v.baslik?'<p style="font-size:12px;color:#b45309;margin-bottom:6px">Bu dil şu an kapalı (Türkçe gösteriliyor).</p>':''}
+    <label>Kategori (${dl.toUpperCase()})</label><input id="ic-sss-${dl}-kategori" maxlength="100" value="${escH(v.kategori||'')}"${icDir(dl)} style="margin-bottom:8px" placeholder="${dl==='tr'?'Genel':''}"/>
+    <label>Soru (${dl.toUpperCase()})</label><input id="ic-sss-${dl}-baslik" maxlength="255" value="${escH(v.baslik||'')}"${icDir(dl)} style="margin-bottom:8px"/>
+    <label>Cevap (${dl.toUpperCase()})</label><textarea id="ic-sss-${dl}-icerik" maxlength="4000" rows="8"${icDir(dl)}>${escH(v.icerik||'')}</textarea></div>`; };
+  const m=icModal(slug?'Soruyu düzenle':'Yeni soru',`
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="ic-sekme">${IC_DILLER.map(dl=>`<button type="button" class="akte-tab${dl==='tr'?' on':''}" data-dil="${dl}">${dl.toUpperCase()}${dl==='tr'?' *':(x.diller[dl]?.baslik?' ✓':'')}</button>`).join('')}</div>
+    ${IC_DILLER.map(pane).join('')}
+    <div style="display:flex;gap:10px;align-items:flex-end;margin-top:12px;flex-wrap:wrap">
+      <div style="width:140px"><label>Sıra</label><input type="number" id="ic-sss-sira" min="0" max="9999" value="${escH(x.sira??'')}" placeholder="sona"/></div>
+      <span style="flex:1"></span><button class="btn btn-secondary btn-sm" id="ic-yz">YZ ile çevir (boş diller)</button></div>
+    <p style="font-size:11.5px;color:#94a3b8;margin-top:8px">Bir dilde üç alan birlikte doldurulur; boş bırakılan dil kapanır ve Türkçe gösterilir (silinmez).</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-secondary" data-x="0">Vazgeç</button><button class="btn btn-primary" id="ic-kaydet">💾 Kaydet</button></div>`,{breite:760});
+  m.d.querySelectorAll('#ic-sekme [data-dil]').forEach(b=>b.onclick=()=>{
+    m.d.querySelectorAll('#ic-sekme [data-dil]').forEach(y=>y.classList.toggle('on',y===b));
+    m.d.querySelectorAll('.ic-pane').forEach(p=>p.style.display=p.dataset.dil===b.dataset.dil?'':'none');
+  });
+  m.d.querySelector('#ic-yz').onclick=e=>icYzCevir(e.currentTarget,[['kategori',100],['baslik',255],['icerik',4000]].map(([k,mx])=>[k,dl=>`ic-sss-${dl}-${k}`,mx]));
+  m.d.querySelector('#ic-kaydet').onclick=async e=>{
+    const b={diller:{},sira:icVal('ic-sss-sira')===''?null:Number(icVal('ic-sss-sira'))};
+    for(const dl of IC_DILLER){ const o={kategori:icVal(`ic-sss-${dl}-kategori`),baslik:icVal(`ic-sss-${dl}-baslik`),icerik:icVal(`ic-sss-${dl}-icerik`)}; if(o.kategori||o.baslik||o.icerik) b.diller[dl]=o; }
+    e.currentTarget.disabled=true;
+    const r=await icSende(slug?'/icerik/sss/'+encodeURIComponent(slug):'/icerik/sss',slug?'PUT':'POST',b);
+    e.currentTarget.disabled=false;
+    if(r){ m.kapat(); showToast('Kaydedildi ✓'); vSss(); }
+    else { const t=/^sss-([a-z]{2})-/.exec(_icAlan||''); if(t){ m.d.querySelector(`#ic-sekme [data-dil="${t[1]}"]`)?.click(); icAlanMarkiere(_icAlan); } }
+  };
+}
+async function sssAktif(slug,aktif){
+  if(!aktif&&!confirm('Soru kapatılsın mı? (silinmez, tekrar açılabilir)')) return;
+  if(await icSende(`/icerik/sss/${encodeURIComponent(slug)}/aktif`,'PATCH',{aktif})){ showToast(aktif?'Yayında ✓':'Kapatıldı ✓'); vSss(); }
+}
+async function sssSirala(slug,yon){ if(await icSende(`/icerik/sss/${encodeURIComponent(slug)}/sirala`,'POST',{yon})) vSss(); }
 
 // ═══════════════════════════════════════════════
 // YÖNETİM: Personel & Roller, İşlem Günlüğü (Stufe C1, 07, 02.12.2026)

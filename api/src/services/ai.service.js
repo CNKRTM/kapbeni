@@ -206,3 +206,33 @@ exports.kategoriCevir = async (ad, yol) => {
     return Object.keys(out).length ? out : null;
   }, null);
 };
+
+// P10 (08.12.2026): Übersetzungsvorschlag für Admin › İçerik (Duyuru, Kayan bant, Nasıl çalışır, SSS).
+// alanlar = { schlüssel: türkischer Text } (max. 8 Felder); Rückgabe { de: { schlüssel: … }, en: …, … } oder null.
+// Schreibt nichts – der Admin prüft und speichert. maxlar = { schlüssel: Höchstlänge } kürzt die Antwort.
+exports.icerikCevir = async (alanlar, maxlar = {}) => {
+  return guvenli(async () => {
+    const keys = Object.keys(alanlar || {}).filter((k) => /^[a-z0-9_]{1,30}$/.test(k) && String(alanlar[k] || '').trim()).slice(0, 8);
+    if (!keys.length) return null;
+    const DIL = ['de', 'en', 'ar', 'ru', 'uk', 'az'];
+    const alt = { type: 'object', properties: Object.fromEntries(keys.map((k) => [k, { type: 'string' }])), required: keys, additionalProperties: false };
+    const r = await claudeJSON(
+      `Bir Türk ilan platformunun (Kap Beni) arayüz metinlerini çevir. Anlamı birebir koru, yeni vaat veya bilgi ekleme; marka adı "Kap Beni" aynen kalır.
+Kap Beni yalnızca platformdur, satışa, ödemeye ve teslimata taraf değildir; "güvence", "güvenli ödeme", "emanet", "kargo takibi" gibi ifadeler EKLEME.
+Arapça için Arap alfabesi, Rusça ve Ukraynaca için Kiril, Azerbaycan Türkçesi için Latin alfabesi. Satır sonlarını koru.`,
+      keys.map((k) => `[${k}]\n${String(alanlar[k]).slice(0, 2000)}`).join('\n\n'),
+      { type: 'object', properties: Object.fromEntries(DIL.map((d) => [d, alt])), required: DIL, additionalProperties: false },
+      { timeout: 60_000, maxTokens: 8000 },
+    );
+    const out = {};
+    for (const d of DIL) {
+      const o = {};
+      for (const k of keys) {
+        const v = r?.[d]?.[k];
+        if (typeof v === 'string' && v.trim()) o[k] = v.trim().replace(/[<>]/g, '').slice(0, Number(maxlar[k]) || 4000);
+      }
+      if (Object.keys(o).length) out[d] = o;
+    }
+    return Object.keys(out).length ? out : null;
+  }, null);
+};

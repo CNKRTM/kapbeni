@@ -26,6 +26,7 @@ const IKON: Record<string, string> = {
   mesaj: 'ti-message-circle', teklif_yeni: 'ti-tag', teklif_kabul: 'ti-circle-check', teklif_red: 'ti-circle-x',
   ilan_onay: 'ti-rosette-discount-check', ilan_red: 'ti-alert-circle', medya: 'ti-video-off', degerlendirme: 'ti-star',
   admin_uyari: 'ti-info-circle',   // Stufe C2: Hinweis vom Kap-Beni-Team
+  duyuru: 'ti-speakerphone',       // P10: Duyuru aus Admin › İçerik
 }
 
 export function zamanOnce(iso: string, simdi = Date.now()): string {

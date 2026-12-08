@@ -1,7 +1,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Startseite nach Entwurf A „Pazar“ (UI A Stufe 1, 02.12.2026). Nur echte Daten:
 //   1. Hero-Slider            GET /api/slider                     (components/kb/KbHero)
-//   2. Laufband               feste Aussagen ohne Zahlen
+//   0. Duyuru-Band            GET /api/duyurular (Admin › İçerik › Duyurular, P10)  (components/kb/DuyuruBandi)
+//   2. Laufband               Admin › İçerik › Ana Sayfa Metinleri (P10), Rückfall = feste Aussagen ohne Zahlen
 //   3. Trend Kategoriler      /api/kategoriler, nur mit Foto      (Tap öffnet den Gezgin)
 //   4. Süper İlanlar          GET /api/ilanlar/boosted; solange weniger als 8 hervorgehoben sind,
 //                             mit den neuesten online İlanlar aufgefüllt (nur echte tragen „Süper“)
@@ -23,6 +24,8 @@ import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
 import KimlikBand from '../components/kb/KimlikBand'
+import DuyuruBandi from '../components/kb/DuyuruBandi'
+import { useIcerik, metin } from '../lib/icerik'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
 import { t, yerel } from '../lib/dil'
@@ -213,9 +216,13 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
   const supers = boosted || []
   const trendRef = useRef<HTMLElement>(null)
   useTrendFuellen(trendRef, trend.length)
+  // P10: Laufband aus dem Admin (alle Sprachen), sonst die feste Liste
+  const { laufband: lbDb } = useIcerik()
+  const laufband: [string, string][] = lbDb ? lbDb.map((x) => [x.ikon, metin(x.metin)]) : LAUFBAND.map(([ic, tx]) => [ic, t(tx)])
 
   return (
     <div className="kb-anim pb-6">
+      <DuyuruBandi />
       <section className="kb-hero kb-wrap">
         <KbHero
           listings={listings}
@@ -226,7 +233,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         />
         <div className="kb-marq" aria-hidden="true">
           <div className="tr">
-            {[...LAUFBAND, ...LAUFBAND].map(([ic, tx], k) => <span key={k}><i className={`ti ${ic}`} />{t(tx)}</span>)}
+            {[...laufband, ...laufband].map(([ic, tx], k) => <span key={k}><i className={`ti ${ic}`} />{tx}</span>)}
           </div>
         </div>
       </section>
