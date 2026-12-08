@@ -2758,7 +2758,45 @@ Tag `v1.95.0`. Freeze `/opt/_archiv/kapbeni-freeze-20261208-001819` vor der Migr
   İYS-Filter, YZ-Übersetzung). Website im eingebauten Browser (DE-Band, ✕, keine Konsolenfehler). Örnek-Duyuru nur für die
   Screenshots kurz per SQL an und wieder aus. Screenshots `uebergabe/25-p10-*.png` (Admin ohne Login, Banner ÖRNEK OTURUM).
 - Offen: Klicktest mit echtem Admin-Login; echte Duyuru-Inhalte (Burak); Push/Mail für Duyurular bewusst nicht gebaut;
-  Toplu > 5000 Empfänger nicht unterstützt (Schleife im Admin-Prozess); bei 3/5/6 Schritten bricht das 4er-Raster um.
+  Toplu > 5000 Empfänger nicht unterstützt (Schleife im Admin-Prozess); bei 3/5/6 Schritten bricht das 4er-Raster um (behoben in v1.96.0).
+
+### 2026-12-08 — Kupon-System (v1.96.0, v1.96.1)
+Audit-Paket Kupon (`uebergabe/24-audit-kupon-cankartim.md` + Nachtrag Belegrabatt, GO Burak). Releases `7c911c1` (v1.96.0) und
+`877ce30` (v1.96.1, RTL-Betrag + Testkupons ausblenden), beide mit Co-Authored-By, per Bundle nach GitHub. Freeze
+`/opt/_archiv/kapbeni-freeze-20261208-004811` vor der Migration. Bericht `uebergabe/25-kupon-ergebnis.md`.
+- **Rechnung:** Preise sind netto + 20 % KDV, der Kupon ist ein **Belegrabatt auf die Netto-Summe**. Positionen bleiben beim vollen
+  Listenpreis; Kopf `indirim_netto`, `matrah = Σ netto − indirim_netto`, `kdv = matrah × 20 %` (gerundet), `toplam = matrah + kdv`
+  = iyzico-Betrag (`lib/kdv.js` `kopfAusZeilen`). Beispiel 49/149/349 netto, 10 %: 54,70 / 492,30 / 98,46 / 590,76.
+  Festbetrag, Höchstrabatt und Mindestbetrag sind netto; nach Rabatt bleibt mindestens 1,00 TL netto.
+- Migration `api/migrations/20261221_01_kupon.sql`: `paket_kuponlari` erweitert (aciklama, baslangic, `gecerlilik_bitis`
+  timestamptz in İstanbul-Zeit, max_indirim, min_tutar, kisi_basi_limit, `kapsam` super|super_kurumsal|paket, `urun_kodlari`
+  = super_fiyatlar.kod bzw. `paket_<id>`, test_verisi, CHECKs, eindeutig `upper(kod)`), neu `kupon_kullanimlari`
+  (rezerve → kullanildi | iptal | iade, je Bestellung eine Zeile, CASCADE mit der Bestellung) und `kupon_denemeleri`
+  (Rate-Limit); GRANTs inkl. Sequenzen.
+- Neu `api/src/lib/kupon.js`: Prüfung (kod_gerekli, gecersiz = unbekannt **und** inaktiv, henuz_baslamadi, suresi_doldu,
+  uygulanamaz, limit_doldu, kisi_limiti, min_tutar), Fehler als `kupon_hata` (Text in 7 Sprachen im Frontend). Reservierung in der
+  Bestell-Transaktion mit `FOR UPDATE` (kein Wettlauf), Limits zählen bezahlt + gültig reserviert; Zahlung → kullanildi
+  (`odendiIsaretle`), Fehlschlag/Ablauf → iptal, İade → iade (Nutzung zurück, `lib/iade.js`). Rate-Limit: 10 Prüfungen/min je
+  Konto/IP, 5 falsche Codes in 15 min → 429 `cok_deneme`. Alte Route `/abonelik/kupon-kontrol` → 410 (verriet Werte ohne Limit).
+- Kassen: Süper (einzeln, Kurumsal, Sammelkasse) und Paketler nehmen `kupon_kodu` (Vorschau + Bestellung, Server rechnet immer
+  selbst); Kredi-Pakete nehmen keinen Kupon. KolayBi: Zeilen zum vollen Netto-Preis (Sammelkasse je İlan aus
+  `siparis_kalemleri`), Rabatt als `subtotal_discount_amount`; Probe Σ Zeilen − Rabatt = Matrah, sonst keine Rechnung.
+  Beleg-HTML und Admin-Bestelldetail zeigen Liste netto / Kupon-İskonto / Matrah / KDV / Toplam.
+- Website: `components/KuponAlani.tsx` (Feld + Uygula, grüner Kasten mit ×), `lib/kupon.ts`, Texte `i18n/<dil>/kupon.ts`
+  (7 Sprachen, AR mit isoliertem Betrag), eingebaut in SuperKasse (nicht in der App-Kasse) und PackagesModal (alte Kuponliste
+  entfernt), OdemeSonucModal zeigt den Rabatt. `request()` hängt Fehlerkörper (`.daten`) und Status an.
+- Admin `admin/kupon.js` (ersetzt den alten Block in `server.js`): Liste mit Kennzahlen und Auswertung je Kupon (nur bezahlte,
+  nicht erstattete Bestellungen: Kullanım, Müşteri, Ciro, İndirim; offene Reservierungen, İade), Anlegen/Bearbeiten mit
+  Serverprüfung (Dublette 400, Prozent ≤ 100, Produkte nur aus dem Katalog, Code nach erster Nutzung fest), Aktif-Schalter,
+  **kein Löschen**; `admin_log` `kupon.*`. Seite Muhasebe › Kuponlar neu (TEST-Abzeichen, pasive Testkupons ausgeblendet).
+- „Nasıl çalışır?“: Desktop-Spalten nach Schrittzahl (1–5 eine Reihe, 6 → 3×2), Handy 2 Spalten, einzelner letzter Schritt
+  volle Breite (`--kb-flow-n` in `NasilCalisirAkis.tsx`, `kb.css`).
+- Tests `api/tests/zzzzzz_kupon.test.js` (7: Rechnung, Prüfungen, API-Vorschau, Rate-Limit, Reservierung/Zahlung/İade mit
+  KolayBi-/iyzico-Mock, Wettlauf Limit 1, Admin) grün; `zzzzz_odeme` 8, `zzzzzz_muhasebe` 5, `zzzzzz_giris_baglantisi` 4,
+  `kdv_birim` 3 grün. Testkupons `TESTKUPON…` bleiben deaktiviert stehen (kein Löschen).
+- Browser (eingebaut, Zeynep 74 per Login-Link): Fehlercode, TEST10 −25,40 netto → 274,32 statt 304,80, iyzico-Sandbox zeigt
+  274,32 (keine Karte eingegeben), AR/RTL. Bestellung KB-000077 danach als fehlgeschlagen markiert (Reservierung iptal),
+  TEST10 deaktiviert. Admin-Fotos über headless Chromium mit Test-Admin-Sitzung (ohne Passwort), danach Test-Admins aus.
 
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
