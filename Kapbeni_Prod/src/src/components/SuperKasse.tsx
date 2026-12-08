@@ -335,7 +335,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
             </>)}
             <tr><td>{kuponIndirim > 0 ? t('Ara toplam (KDV hariç)') : t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
-            {kuponIndirim > 0 && <tr><td>{kuponBilgi?.kod ? t('Kupon indirimi ({kod})', { kod: kuponBilgi.kod }) : t('Kupon indirimi')}</td><td>−{para(kuponIndirim)}</td></tr>}
+            {kuponIndirim > 0 && <tr><td>{kuponBilgi?.kod ? t('Kupon indirimi ({kod})', { kod: kuponBilgi.kod }) : t('Kupon indirimi')}</td><td><bdi dir="ltr">−{para(kuponIndirim)}</bdi></td></tr>}
             <tr><td>{t('KDV %{n}', { n: 20 })}</td><td>{para(kdvTutar)}</td></tr>
             <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Toplam')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
           </tbody></table>

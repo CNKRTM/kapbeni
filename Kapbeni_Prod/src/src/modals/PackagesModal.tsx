@@ -170,7 +170,7 @@ export default function PackagesModal({ onClose }: Props) {
           <p className="text-xs text-[var(--ink2)] mt-1 mb-2">{t('{n} ilan hakkı', { n: selected?.ilan_hakki })} · {t('{n} gün', { n: selected?.sure_gun })} · {t('tek seferlik ödeme')}</p>
           <table className="w-full text-sm"><tbody>
             <tr><td className="text-[var(--ink2)]">{t('Ara toplam (KDV hariç)')}</td><td className="text-right">{tl(ozet?.netto_toplam ?? ozet?.ara_toplam)}</td></tr>
-            {ozet?.indirim_netto > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: ozet.kupon_kodu })}</td><td className="text-right">−{tl(ozet.indirim_netto)}</td></tr>}
+            {ozet?.indirim_netto > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: ozet.kupon_kodu })}</td><td className="text-right"><bdi dir="ltr">−{tl(ozet.indirim_netto)}</bdi></td></tr>}
             <tr><td className="text-[var(--ink2)]">{t('KDV (%{oran})', { oran: ozet?.kdv_orani })}</td><td className="text-right">{tl(ozet?.kdv_tutari)}</td></tr>
             <tr><td className="font-extrabold text-[var(--ink)] pt-1">{t('Toplam')}</td><td className="text-right font-extrabold text-[var(--ink)] pt-1">{tl(ozet?.toplam)}</td></tr>
           </tbody></table>

@@ -2815,7 +2815,7 @@ async function paketToggle(id){ const p=_paketList.find(x=>x.id===id); if(!p)ret
 // KUPONLAR (Muhasebe › Kuponlar) – Kupon-System 08.12.2026, Backend admin/kupon.js
 // Rabatt = Belegrabatt auf die Netto-Summe (KDV hariç). Kein Löschen, nur Pasif.
 // ═══════════════════════════════════════════════
-let _kpData=null, _kpUrun=[], _kpEdit=null;
+let _kpData=null, _kpUrun=[], _kpEdit=null, _kpTestGoster=false;   // pasive Testkupons (automatische Tests) standardmäßig ausgeblendet
 const KP_KAPSAM=[['super','Süper İlan (bireysel)'],['super_kurumsal','Kurumsal Süper'],['paket','Paketler']];
 function kuponGen(){ return 'KB'+Math.random().toString(36).substring(2,8).toUpperCase(); }
 const kpTL=n=>n==null||n===''?'—':Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺';
@@ -2834,7 +2834,8 @@ async function vKuponlar(){
   Vloading();
   try{ [_kpData,_kpUrun]=await Promise.all([apiOk('/paket-kuponlari'),apiOk('/paket-kuponlari/urunler').catch(()=>[])]); }
   catch(e){ V('<div class="card"><div class="card-body">Kuponlar yüklenemedi.</div></div>'); return; }
-  const o=_kpData.ozet||{}, d=_kpData.kuponlar||[];
+  const o=_kpData.ozet||{}, alle=_kpData.kuponlar||[];
+  const gizli=alle.filter(k=>k.test_verisi&&!k.aktif).length, d=_kpTestGoster?alle:alle.filter(k=>!(k.test_verisi&&!k.aktif));
   const kart=(t,v,c)=>`<div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">${t}</p><div class="val" style="color:${c||'#1a2e4a'}">${v}</div></div>`;
   V(`
   <div class="kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin-bottom:16px">
@@ -2846,7 +2847,8 @@ async function vKuponlar(){
   <div class="card">
     <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <p class="section-title" style="margin:0">Kuponlar</p>
-      <button class="btn btn-primary" onclick="kuponFormu()">+ Yeni kupon</button>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${gizli?`<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;font-weight:500;cursor:pointer"><input type="checkbox" ${_kpTestGoster?'checked':''} onchange="_kpTestGoster=this.checked;vKuponlar()" style="width:16px;height:16px"/>Pasif test kuponlarını göster (${gizli})</label>`:''}
+      <button class="btn btn-primary" onclick="kuponFormu()">+ Yeni kupon</button></div>
     </div>
     <div style="overflow-x:auto">
       <table>

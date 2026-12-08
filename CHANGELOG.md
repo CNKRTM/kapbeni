@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.96.1 — 2026-12-08
+
+Kupon: Betrag in RTL isoliert, pasive Testkupons im Admin ausgeblendet
+
 ## 1.96.0 — 2026-12-08
 
 Kupon

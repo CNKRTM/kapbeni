@@ -37,7 +37,7 @@ export default function KuponAlani({ aktif, onUygula, onKaldir, para, id = 'kupo
           <i className="ti ti-discount-check text-xl" style={{ color: 'var(--green)' }} aria-hidden="true" />
           <span className="flex-1 min-w-0 text-sm">
             <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{aktif.kod}</b> <span className="text-[var(--ink2)]">({kuponDeger(aktif, para)})</span><br />
-            <small className="text-[var(--ink2)]">{t('Kupon uygulandı: −{tutar} (KDV hariç)', { tutar: para(aktif.indirim_netto) })}</small>
+            <small className="text-[var(--ink2)]">{t('Kupon uygulandı: −{tutar} (KDV hariç)', { tutar: '⁦' + para(aktif.indirim_netto) + '⁩' })}</small>
           </span>
           <button type="button" className="kb-x kb-x-sm" style={{ position: 'static' }} aria-label={t('Kuponu kaldır')} onClick={() => { onKaldir(); setHata(null) }}>
             <i className="ti ti-x" />

@@ -63,7 +63,7 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
             <table className="w-full text-sm"><tbody>
               <tr><td className="text-[var(--ink2)]">{t('Sipariş no')}</td><td className="text-right font-extrabold text-[var(--ink)]">{s.siparis_no}</td></tr>
               <tr><td className="text-[var(--ink2)]">{t('Ürün')}</td><td className="text-right">{s.urun_adi}</td></tr>
-              {Number(s.indirim_netto) > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: s.kupon_kodu || '' })}</td><td className="text-right">−{tl(Number(s.indirim_netto))} <small className="text-[var(--mute)]">{t('KDV hariç')}</small></td></tr>}
+              {Number(s.indirim_netto) > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: s.kupon_kodu || '' })}</td><td className="text-right"><bdi dir="ltr">−{tl(Number(s.indirim_netto))}</bdi> <small className="text-[var(--mute)]">{t('KDV hariç')}</small></td></tr>}
               <tr><td className="text-[var(--ink2)]">{t('Tutar (KDV dahil)')}</td><td className="text-right font-extrabold text-[var(--ink)]">{tl(s.toplam)}</td></tr>
             </tbody></table>
             {s.sandbox && <p className="kb-f-hint mt-2 mb-0">{t('Test ortamı (iyzico Sandbox): gerçek ödeme alınmaz.')}</p>}
