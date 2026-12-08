@@ -5,11 +5,14 @@
 //  - 6 einzelne Ziffernfelder: Auto-Weiter, Rücktaste springt zurück, Einfügen eines 6er-Codes,
 //    Android-/iOS-SMS-Autofill über autocomplete="one-time-code" (erstes Feld nimmt den ganzen Code)
 //  - Knopf „Doğrula“; bei 6 Ziffern wird automatisch geprüft
+//  - Automatische Übernahme (App 0.7.1 / v1.98): App = SMS Retriever bzw. „İzin ver“ (lib/smsOtomatik),
+//    Browser = WebOTP; der Code wird eingesetzt und sofort geprüft.
 //  Benutzt in: AuthModal (Şifremi unuttum), modals/GSMModal (Handynummer vor der Kimlik-Prüfung).
 //  Die Felder stehen immer links→rechts (dir="ltr"), auch in Arabisch. Gleiche Seite in der App (WebView).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lib/dil'
+import { smsKodBekle } from '../../lib/smsOtomatik'
 
 const LAENGE = 6
 
@@ -38,6 +41,8 @@ export default function OtpGiris({ maske, sure = 180, anahtar, aciklama, onDogru
   const [laeuft, setLaeuft] = useState(false)
   const felder = useRef<(HTMLInputElement | null)[]>([])
   const letzterVersuch = useRef('')
+  // immer die aktuelle setzen()-Funktion (für den Rückruf der automatischen Code-Übernahme)
+  const setzenRef = useRef<(i: number, roh: string) => void>(() => {})
 
   // Neuer Code → alles zurück, Fokus aufs erste Feld
   useEffect(() => {
@@ -84,6 +89,11 @@ export default function OtpGiris({ maske, sure = 180, anahtar, aciklama, onDogru
     const kod = z.join('')
     if (kod.length === LAENGE && !z.includes('') && kod !== letzterVersuch.current) pruefen(kod)
   }
+
+  setzenRef.current = setzen
+
+  // Automatisch: Code aus der SMS (App: Retriever/İzin ver, Browser: WebOTP) → einsetzen und prüfen
+  useEffect(() => smsKodBekle((kod) => setzenRef.current(0, kod)), [anahtar])
 
   const taste = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !ziffern[i] && i > 0) {

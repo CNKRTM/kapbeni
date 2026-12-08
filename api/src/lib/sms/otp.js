@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const { Pool } = require('pg');
 const netgsm = require('./netgsm');
+const entegrasyon = require('../entegrasyon');
 
 let _pool = null;
 const pool = () => (_pool ||= new Pool({ connectionString: process.env.DATABASE_URL, max: 2 }));
@@ -40,6 +41,34 @@ const SMS_METIN = {
   ar: null, ru: null, uk: null,   // nicht in ASCII darstellbar → en
 };
 const metinFuer = (dil, kod) => (SMS_METIN[dil] || SMS_METIN.en).replace('{kod}', kod);
+
+// ── Automatische Code-Übernahme (App 0.7.1 / v1.98, 08.12.2026) ──────────────
+// Letzte Zeile der SMS: „@kapbeni.com #123456 DHhGDVkw55o“
+//  - „@<alan> #<kod>“ = WebOTP (Chrome Android, navigator.credentials.get({otp}))
+//  - 11-stelliger App-Hash = Android SMS Retriever (vollautomatisch, ohne Berechtigung)
+//  - der Grundtext enthält „kod“/„code“ (iOS-Tastatur schlägt den Code vor)
+// Konfiguration: Admin › Entegrasyonlar › NetGSM (otpOtomatik, appHashTest, appHashPlay, webotpAlan).
+const HASH_RE = /^[A-Za-z0-9+/]{11}$/;
+const hashListe = (v) => String(v || '').split(/[\s,;]+/).filter((h) => HASH_RE.test(h));
+
+/** SMS-Text samt Erkennungszeile. Liefert { metin, tekSatir } (tekSatir = ohne Zeilenumbruch, Rückfall). */
+async function smsMetni(dil, kod) {
+  const temel = metinFuer(dil, kod);
+  let a = {};
+  try { a = (await entegrasyon.ayar('netgsm')).degerler || {}; } catch { a = {}; }
+  if (String(a.otpOtomatik || 'evet') === 'hayir') return { metin: temel, tekSatir: temel };
+  const alan = String(a.webotpAlan || '').trim().toLowerCase();
+  const webotp = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(alan) ? `@${alan} #${kod}` : '';
+  const hashler = [...new Set([...hashListe(a.appHashTest), ...hashListe(a.appHashPlay)])];
+  // Längenbremse: 1 SMS-Boy (155). Erst überzählige Hashes, zuletzt die WebOTP-Zeile weglassen.
+  const max = netgsm.MAX_ZEICHEN;
+  const zeile = () => [webotp, ...hashler].filter(Boolean).join(' ');
+  while (hashler.length > 1 && temel.length + 1 + zeile().length > max) hashler.pop();
+  let son = zeile();
+  if (son && temel.length + 1 + son.length > max) son = hashler.join(' ');
+  if (!son || temel.length + 1 + son.length > max) return { metin: temel, tekSatir: temel };
+  return { metin: `${temel}\n${son}`, tekSatir: `${temel} ${son}` };
+}
 
 function kodHash(telHash, amac, kod) {
   const hex = process.env.INTEGRATION_ENCRYPTION_KEY || '';
@@ -75,7 +104,13 @@ async function olustur({ telefon, amac, dil = 'tr', ip = null, userId = null }) 
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
 
-  const s = await netgsm.gonder({ telefon: '+90' + no, metin: metinFuer(dil, kod), amac: 'otp_' + amac, ip, userId });
+  const m = await smsMetni(dil, kod);
+  let s = await netgsm.gonder({ telefon: '+90' + no, metin: m.metin, amac: 'otp_' + amac, ip, userId, satirlar: true });
+  // Lehnt NetGSM den Zeilenumbruch ab (Fehler 20 = Metin hatalı), einmal einzeilig senden (Hash + WebOTP-Muster bleiben)
+  if (!s.ok && s.kod === '20' && m.metin !== m.tekSatir) {
+    console.warn(`[otp] ${amac} no=${netgsm.maske(no)} NetGSM 20 mit Zeilenumbruch – einzeilig wiederholt`);
+    s = await netgsm.gonder({ telefon: '+90' + no, metin: m.tekSatir, amac: 'otp_' + amac, ip, userId });
+  }
   await pool().query(`UPDATE sms_otp SET gonderim_id=$2, durum=CASE WHEN $3 THEN durum ELSE 'gonderilemedi' END WHERE id=$1`,
     [otpId, s.gonderimId || null, !!s.ok]);
   if (!s.ok) {
@@ -113,4 +148,4 @@ async function dogrula({ telefon, amac, kod, userId = null }) {
   return { ok: false, sebep: 'hatali', kalan: r.max_deneme - r.deneme };
 }
 
-module.exports = { olustur, dogrula, metinFuer, dilSec, SMS_METIN, GUELTIG_SN, MAX_DENEME, SPERRE_KILITLI_24H };
+module.exports = { olustur, dogrula, metinFuer, smsMetni, hashListe, dilSec, SMS_METIN, GUELTIG_SN, MAX_DENEME, SPERRE_KILITLI_24H };

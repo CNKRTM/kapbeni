@@ -54,15 +54,17 @@ const hataMetni = (kod) => HATA[String(kod)] || (kod ? `NetGSM hata kodu ${kod}`
 
 // ── Hilfen ──────────────────────────────────────────────────────────────────
 /** Türkische (und sonstige) Sonderzeichen → ASCII; nur GSM-7-sichere Zeichen bleiben. */
-function transliterate(metin) {
+function transliterate(metin, { satirlar = false } = {}) {
   const map = { ğ: 'g', Ğ: 'G', ş: 's', Ş: 'S', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ü: 'u', Ü: 'U', ç: 'c', Ç: 'C',
     â: 'a', Â: 'A', î: 'i', Î: 'I', û: 'u', Û: 'U', ä: 'ae', Ä: 'Ae', ß: 'ss', ə: 'e', Ə: 'E' };
   let s = String(metin || '').replace(/[ğĞşŞıİöÖüÜçÇâÂîÎûÛäÄßəƏ]/g, (c) => map[c]);
   s = s.normalize('NFKD').replace(/[̀-ͯ]/g, '');
-  s = s.replace(/[\r\n\t]+/g, ' ');
+  // satirlar=true (OTP mit WebOTP-Zeile, App 0.7.1): Zeilenumbruch LF bleibt (GSM-7-Grundzeichen), sonst Leerzeichen.
+  // Vorher wurden Umbrüche immer entfernt – deshalb ging WebOTP („@kapbeni.com #123456“ als letzte Zeile) nicht.
+  s = satirlar ? s.replace(/\r\n?/g, '\n').replace(/\t+/g, ' ') : s.replace(/[\r\n\t]+/g, ' ');
   // Nur Zeichen aus dem GSM-7-Grundzeichensatz, die in ASCII liegen (ohne Erweiterungszeichen [ ] { } \ ~ ^ | )
-  s = s.replace(/[^A-Za-z0-9 .,:;!?'"()+\-=/%&*#@_<>$]/g, '');
-  return s.replace(/ {2,}/g, ' ').trim();
+  s = s.replace(/[^A-Za-z0-9 .,:;!?'"()+\-=/%&*#@_<>$\n]/g, '');
+  return s.replace(/ {2,}/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** Nur türkische Mobilnummern → '5XXXXXXXXX' (NetGSM-Format) bzw. null. */
@@ -132,10 +134,10 @@ function antwortLesen(text) {
  * Eine SMS über die NetGSM-OTP-API senden (nur Einzelversand).
  * @returns {Promise<{ok, kod, aciklama, jobid?, maske?, gonderimId?}>} — wirft nicht.
  */
-async function gonder({ telefon, metin, amac = 'test', ip = null, adminId = null, userId = null } = {}) {
+async function gonder({ telefon, metin, amac = 'test', ip = null, adminId = null, userId = null, satirlar = false } = {}) {
   const no = trNummer(telefon);
   if (!no) return { ok: false, kod: 'NUMARA', aciklama: 'Yalnız Türkiye cep telefonu numarası (+90 5xx xxx xx xx) kabul edilir' };
-  const msg = transliterate(metin);
+  const msg = transliterate(metin, { satirlar });
   if (!msg) return { ok: false, kod: 'METIN', aciklama: 'Mesaj metni boş' };
   if (msg.length > MAX_ZEICHEN) return { ok: false, kod: 'METIN', aciklama: `Mesaj en fazla ${MAX_ZEICHEN} karakter olabilir (${msg.length})` };
 

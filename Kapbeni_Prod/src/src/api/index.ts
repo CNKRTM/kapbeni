@@ -1,4 +1,5 @@
 import { t, tk, yerel, aktifDil } from '../lib/dil'
+import { smsOtomatikHazirla } from '../lib/smsOtomatik'
 
 const BASE = '/api'
 
@@ -211,7 +212,8 @@ export const ayarlarApi = {
 
 // ---- GSM ----
 export const gsmApi = {
-  gonder: (phone?: string) => ve.post<any>('/gsm/gonder', phone ? { phone } : undefined),
+  // smsOtomatikHazirla: Autoerkennung lauscht schon, bevor die SMS kommt (App 0.7.1)
+  gonder: (phone?: string) => { smsOtomatikHazirla(); return ve.post<any>('/gsm/gonder', phone ? { phone } : undefined) },
   // Die API liest `kod` (vorher sendete das Frontend `code` → immer „Kod hatalı“)
   dogrula: (code: string) => ve.post<any>('/gsm/dogrula', { kod: code }),
 }

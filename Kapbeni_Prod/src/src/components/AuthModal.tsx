@@ -17,6 +17,7 @@ import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
 import { gbHinweis } from '../lib/girisBaglantisi'
 import OtpGiris from './kb/OtpGiris'
+import { smsOtomatikHazirla } from '../lib/smsOtomatik'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
 // nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
@@ -127,6 +128,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
   /** Şifremi unuttum: E-Mail oder TR-Handynummer. Antwort hängt nur von der Eingabe ab (keine Konto-Erkundung). */
   const sifreIste = async (giris: string, kanal?: 'eposta') => {
+    if (kanal !== 'eposta') smsOtomatikHazirla()
     const d = await ve.post<{ mesaj: string; adim: 'kod' | 'eposta'; maske?: string | null; sure?: number }>('/auth/sifre-unuttum',
       { email: giris, turnstile: tsToken, ...(kanal ? { kanal } : {}) })
     tsYenile()

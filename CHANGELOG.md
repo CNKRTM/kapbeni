@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.98.0 — 2026-12-08
+
+OTP-Autoerkennung
+
+- docs: Chronik NetGSM SMS-OTP Stufe 2 (v1.97.0)
+
 ## 1.97.0 — 2026-12-08
 
 NetGSM OTP Stufe 2

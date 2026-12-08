@@ -105,6 +105,12 @@ const SAGLAYICILAR = [
       { key: 'usercode', label: 'Kullanıcı Adı (Abone No)', zorunlu: true, placeholder: '850xxxxxxx' },
       { key: 'password', label: 'Şifre (API Kullanıcısı alt kullanıcı şifresi)', secret: true, tamGizli: true, zorunlu: true },
       { key: 'msgheader', label: 'Başlık (Gönderici Adı)', zorunlu: true, varsayilan: 'COMPENDSBIL', placeholder: 'COMPENDSBIL' },
+      // App 0.7.1: automatische Code-Übernahme (lib/sms/otp.js smsMetni). Kein Geheimnis: der App-Hash steht in jeder SMS.
+      // Test-Hash = Test-Keystore (android-kyc/keystore, Zertifikat-SHA-256 05cfdb25…). Play-Hash erst nach Play App Signing.
+      { key: 'otpOtomatik', label: 'Kodu otomatik okuma satırı (SMS sonuna @alan #kod + uygulama hash)', tip: 'select', secenekler: ['evet', 'hayir'], varsayilan: 'evet' },
+      { key: 'appHashTest', label: 'Android uygulama hash – test APK (11 karakter; birden fazla: boşlukla)', varsayilan: 'DHhGDVkw55o', placeholder: 'DHhGDVkw55o' },
+      { key: 'appHashPlay', label: 'Android uygulama hash – Google Play imza anahtarı (yayından sonra)', placeholder: 'Play uygulama imzalama sertifikasından hesaplanır' },
+      { key: 'webotpAlan', label: 'WebOTP alan adı (tarayıcıda otomatik kod)', varsayilan: 'kapbeni.com', placeholder: 'kapbeni.com' },
     ] },
   // v1.64: aktiv (lib/medyaDepo.js). Öffentliche Medien gehen zusätzlich nach R2, Löschen löscht auch dort.
   { key: 'r2', ad: 'Cloudflare R2', aciklama: 'Görseller ve videolar R2’ye de yüklenir; silinen dosya R2’den de silinir', kategori: 'depolama', ikon: '☁️',
