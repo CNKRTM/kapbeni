@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db/pool');
-const { authMiddleware: authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authMiddleware: authenticateToken } = require('../middleware/auth');
 
 // P7 (08.12.2026): Übersetzungen der Paketnamen aus paketler.ceviri. Nur ausliefern, wenn sie sich
 // auf den aktuellen türkischen Namen beziehen ("_tr"); sonst {} → die Oberfläche zeigt den türkischen Namen.
@@ -59,9 +59,10 @@ const _altSatinAl = (async (req, res) => {
     res.json({ ok: true, odeme_tutari: fiyat });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
-router.get('/admin', requireAdmin, async (req, res) => {
-  const r = await pool.query(`SELECT a.*, k.ad as kullanici_ad, k.email, p.isim as paket_isim
-     FROM abonelikler a JOIN users k ON k.id=a.kullanici_id JOIN paketler p ON p.id=a.paket_id ORDER BY a.created_at DESC`);
-  res.json(r.rows);
-});
+// P4-Nebenbefund (08.12.2026): alte Admin-Routen mit requireAdmin (nur users.rol='admin',
+// ohne admin_roller und admin_log) abgeschaltet -> 410. Kein Aufrufer in SPA/App/Admin;
+// die Verwaltung läuft über den Admin (admin/server.js, :3002) mit Rollen und admin_log.
+// Früher: GET /admin (alle Abonelikler mit E-Mail) -> Admin › /admin/api/abonelikler.
+router.all('/admin', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
 module.exports = router;

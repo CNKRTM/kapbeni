@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.96.3 — 2026-12-08
+
+P4-Nebenbefunde favoriler/requireAdmin
+
+- docs: Chronik App 0.7.0 (Süper-Frage nach dem Einstellen, Web v1.96.2)
+
 ## 1.96.2 — 2026-12-08
 
 App 0.7.0: Süper-Frage nach dem Einstellen (Direkt-APK, Mail mit Login-Link)

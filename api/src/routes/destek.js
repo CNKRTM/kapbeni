@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db/pool');
-const { authMiddleware: authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authMiddleware: authenticateToken } = require('../middleware/auth');
 const { sendMail } = require('../utils/mailer');
 const { sendWhatsApp } = require('../utils/whatsapp');
 
@@ -116,20 +116,14 @@ router.post('/tickets/:id/mesaj', authenticateToken, async (req, res) => {
   } catch (e) { console.error('destek mesaj:', e.message); res.status(500).json({ hata: 'Mesaj gönderilemedi.' }); }
 });
 
-router.get('/ticket/admin', requireAdmin, async (req, res) => {
-  const r = await pool.query('SELECT * FROM support_tickets ORDER BY created_at DESC');
-  res.json(r.rows);
-});
-router.patch('/ticket/:id', requireAdmin, async (req, res) => {
-  const { admin_cevap, durum } = req.body;
-  await pool.query('UPDATE support_tickets SET admin_cevap=$1, durum=$2, updated_at=NOW() WHERE id=$3', [admin_cevap, durum, req.params.id]);
-  if (admin_cevap) {
-    const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1', [req.params.id]);
-    if (t.rows[0]?.email) await sendMail({ to: t.rows[0].email, subject: `Destek Talebiniz Yanıtlandı – ${t.rows[0].ticket_no}`,
-      html: `<p>Merhaba,</p><p>Talebiniz (${t.rows[0].ticket_no}) yanıtlandı:</p><p><em>${admin_cevap}</em></p><p>Kap Beni Destek</p>` });
-  }
-  res.json({ ok: true });
-});
+// P4-Nebenbefund (08.12.2026): alte Admin-Routen mit requireAdmin (nur users.rol='admin',
+// ohne admin_roller und admin_log) abgeschaltet -> 410. Kein Aufrufer in SPA/App/Admin;
+// die Verwaltung läuft über den Admin (admin/server.js, :3002) mit Rollen und admin_log.
+// Früher: GET /ticket/admin (alle Tickets), PATCH /ticket/:id (Antwort + Mail) -> Admin › Destek Talepleri.
+router.all('/ticket/admin', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
+router.patch('/ticket/:id', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
 
 router.post('/oneri', async (req, res) => {
   const { konu, mesaj, kullanici_id } = req.body;
@@ -137,8 +131,7 @@ router.post('/oneri', async (req, res) => {
   await pool.query('INSERT INTO oneriler (kullanici_id,konu,mesaj) VALUES ($1,$2,$3)', [kullanici_id || null, konu, mesaj]);
   res.json({ ok: true });
 });
-router.get('/oneri/admin', requireAdmin, async (req, res) => {
-  const r = await pool.query(`SELECT o.*, k.ad as kullanici_ad FROM oneriler o LEFT JOIN users k ON k.id=o.kullanici_id ORDER BY o.created_at DESC`);
-  res.json(r.rows);
-});
+// Früher: GET /oneri/admin -> Admin › Öneriler & Geri Bildirim (P4-Nebenbefund 08.12.2026).
+router.all('/oneri/admin', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
 module.exports = router;

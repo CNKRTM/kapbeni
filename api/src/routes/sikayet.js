@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db/pool');
-const { authMiddleware: authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authMiddleware: authenticateToken } = require('../middleware/auth');
 const { sendMail } = require('../utils/mailer');
 const { sendWhatsApp } = require('../utils/whatsapp');
 
@@ -48,22 +48,14 @@ router.post('/', authenticateToken, async (req, res) => {
   } catch (err) { console.error('[sikayet]', err.message); res.status(500).json({ hata: 'Şikayet kaydedilemedi.' }); }
 });
 
-router.get('/admin', requireAdmin, async (req, res) => {
-  try {
-    const r = await pool.query(`SELECT s.*, k.ad as sikayet_eden_ad, i.baslik as ilan_baslik, i.ilan_no
-      FROM sikayet s LEFT JOIN users k ON k.id=s.sikayet_eden
-      LEFT JOIN ilanlar i ON i.uuid=s.ilan_uuid ORDER BY s.created_at DESC`);
-    res.json(r.rows);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-router.patch('/:id', requireAdmin, async (req, res) => {
-  try {
-    if (!['beklemede', 'incelendi', 'kapatildi'].includes(req.body.durum)) return res.status(400).json({ hata: 'Geçersiz durum' });
-    if (!/^d+$/.test(req.params.id)) return res.status(400).json({ hata: 'Geçersiz id' });
-    await pool.query('UPDATE sikayet SET durum=$1 WHERE id=$2', [req.body.durum, req.params.id]); res.json({ ok: true });
-  } catch (err) { console.error('[sikayet/patch]', err.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
-});
+// P4-Nebenbefund (08.12.2026): alte Admin-Routen mit requireAdmin (nur users.rol='admin',
+// ohne admin_roller und admin_log) abgeschaltet -> 410. Kein Aufrufer in SPA/App/Admin;
+// die Verwaltung läuft über den Admin (admin/server.js, :3002) mit Rollen und admin_log.
+// Früher: GET /admin (alle Şikayetler), PATCH /:id (Status) -> Admin › Şikayetler (kontrol.js, ilan-sikayet).
+router.all('/admin', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
+router.patch('/:id', (req, res) =>
+  res.status(410).json({ hata: 'Bu uç nokta kaldırıldı. Yönetim paneli kullanılıyor.' }));
 
 // GET /api/sikayet/benim — eigene Beschwerden des eingeloggten Nutzers
 // (an echtes Schema angepasst: Tabelle `sikayet`, Spalten sikayet_eden/sikayet_tipi/ilan_uuid/created_at)
