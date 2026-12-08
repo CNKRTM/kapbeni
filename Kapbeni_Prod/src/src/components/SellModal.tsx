@@ -35,7 +35,8 @@ import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
 import { t, tk } from '../lib/dil'
-import { superKasseAc } from '../lib/super'
+import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
+import SuperMailSor from './SuperMailSor'
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
@@ -1476,6 +1477,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       {!fertig?.aktif && kimlikOk && <p className="iv-note">{t('Kimliğin doğrulandı ✓')} {t('İlanın yayına alınıyor.')}</p>}
       {kimlikHata && <div className="iv-err" role="alert">{kimlikHata}</div>}
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
+      {/* App 0.7.0 (Direkt-APK): statt der Kasse die Frage „Süper İlan'a çevirmek ister misiniz?“ –
+          Mail mit Login-Link (einmal, 30 min) in İlanlarım/Kasse. Play-Variante (KAPBENI_PLAY=1) blendet aus. */}
+      {fertig?.aktif && !bearbeiten && SUPER_MAIL_APP && (
+        <div style={{ maxWidth: 420, margin: '0 auto 18px', textAlign: 'left' }}><SuperMailSor ilanId={fertig.uuid} /></div>
+      )}
       <div className="row">
         {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
         {/* Süper İlan direkt nach dem Veröffentlichen anbieten (nur bei aktivem İlan, nicht beim Bearbeiten, nie in der App) */}

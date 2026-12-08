@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.96.2 — 2026-12-08
+
+App 0.7.0: Süper-Frage nach dem Einstellen (Direkt-APK, Mail mit Login-Link)
+
+- docs: Chronik Kupon-System (v1.96.0, v1.96.1)
+
 ## 1.96.1 — 2026-12-08
 
 Kupon: Betrag in RTL isoliert, pasive Testkupons im Admin ausgeblendet
