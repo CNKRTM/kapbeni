@@ -2704,6 +2704,34 @@ Bericht `uebergabe/25-P8-ergebnis.md`. Freeze `/opt/_archiv/kapbeni-freeze-20261
 - Offen (Burak): VKN, Vergi dairesi, MERSİS, Ticaret sicil no, Oda, NACE-Kodu/Açıklama. Statisches `index.html`
   (Crawler ohne JS) behält den festen TR-Titel.
 
+### 2026-12-08 — P9 Kategorien vollständig pflegbar + AR-Telefonnummer (v1.94.0)
+Audit-Paket P9 (`uebergabe/24-audit-verdrahtung.md`, GO Burak). Release `16455a9` (Co-Authored-By), über Bundle nach GitHub,
+Tag `v1.94.0`. Freeze `/opt/_archiv/kapbeni-freeze-20261207-235251` vor der Migration. Bericht `uebergabe/25-P9-ergebnis.md`.
+- Migration `api/migrations/20261219_01_p9_kategoriler.sql`: `kategori_ozellik_tanimlari.ceviriler jsonb`,
+  `kategoriler.guncelleme`, GRANTs (Tabellen + Sequenzen) für `sattigitti`.
+- **DB ist jetzt die eine Quelle der Katalog-Übersetzungen:** Skript `api/scripts/kategori-ceviri-aktar.js`
+  (Trockenlauf / `--uygula` / `--yz`) übernahm `i18n/<dil>/katalog.ts` nach `kategoriler.ceviriler` und
+  `kategori_ozellik_tanimlari.ceviriler` (nur Lücken), Rest per Claude (`ai.kategoriCevir`, 55 Kategorien,
+  27 Etiketten, Prüfung danach). Stand: 460/461 Kategorien und 213/213 Etiketten in 6 Sprachen; offen nur id 165
+  „Kuba“. Die Sprachdateien bleiben Rückfall.
+- Admin `admin/kategori.js` + Abschnitt Kategoriler in `admin/public/index.html`: Baum über alle 3 Ebenen
+  (aufklappbar, `localStorage kp_kat_acik`), Abzeichen GİZLİ/YZ/Çeviri x/6, Anlegen (Haupt/Alt, Slug automatisch
+  `<eltern-slug>-<name>`, Simge `ti-*`), Düzenle (TR + 6 Sprachen, „YZ ile çevir“ füllt leere Felder, **Slug bleibt**),
+  ▲▼ Sortieren, Taşı (Elternwechsel, max. 3 Ebenen, Ebenen des Teilbaums neu), İlanları taşı (direkte İlanlar +
+  kayitli_aramalar), Gizle/Göster (`aktif`; **Gizle nur ohne İlanlar im Teilbaum**, 409; Göster nicht unter gizli
+  Eltern), „Arama dizinini yenile“ (`reindexAll`). **Kein endgültiges Löschen.** Özellikler: „+ Yeni özellik alanı“
+  (Etikett + 6 Sprachen, Tür seçim/metin/sayı, `alan_adi` aus dem Etikett, Dublette in Kette/Teilbaum 409, seçim erst
+  ohne Pflicht) und „Düzenle“ (Etikett, Pflicht, Übersetzungen). Routen `POST /admin/api/kategoriler`,
+  `PUT …/:id`, `POST …/:id/sirala|tasi|ilanlari-tasi|ozellik`, `PATCH …/:id/aktif`, `POST …/cevir`, `POST …/meili-yenile`,
+  `PUT /admin/api/ozellik/:tid`; Rechte Modul `kategoriler` (yetki.js), jede Änderung `auditAdmin` (`kategori.*`, `ozellik.*`).
+  Meili: Umbenennen/Taşı/İlanları taşı ziehen die betroffenen İlanlar sofort nach.
+- API: neu `GET /api/kategoriler/katalog-ceviri` (Cache 60 s), `ozellikler/:id` und Detail-`ozellikler` mit `ceviriler`.
+  Website: `lib/dil.ts` `tk()` bevorzugt DB-Übersetzungen (`katalogDbSetzen`), geladen in `data/kategoriAgac.ts`.
+- AR (RTL): Telefon (Footer 3×, Destek 2×, Hakkımızda), VKN/MERSİS/E-Posta in `<bdi dir="ltr">` → „+90 324 60 60 523“.
+- Test: Harness mit dem echten Routen-Code in einer Transaktion mit ROLLBACK (28/28, Reste 0), Meili 57 = DB 57.
+  Screenshots `uebergabe/25-p9-*.png` (Admin ohne Login, API abgefangen, Banner ÖRNEK OTURUM).
+- Offen: Doppel 21/510 (nur auf Buraks Wort), Klicktest mit echtem Admin-Login, YZ-Taksonomie-Cache der API (5 min).
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
@@ -2737,7 +2765,7 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
 - `BANKA_ENCRYPTION_KEY` in `/etc/kapbeni.env` setzen (`openssl rand -hex 32`); IBANs mit Rückfallschlüssel müssen danach neu gespeichert werden (heute keine).
 - YZ-Cloud-Stufe an/aus: Kosten (Opus je Foto, Limit 5/Tag, 500/Monat), KVKK-Text/VERBİS, Übermittlung USA, ggf. Anwalt.
 - 7 neue Ebene-1-Bereiche aus `uebergabe/19-taxonomie-notiz.md` live anlegen? (heute nur „ana_oneri“-Vorschläge).
-- Doppelte Kategorie „Kiralık Araçlar“ (21) / „Araç Kiralama“ (510) zusammenlegen.
+- Doppelte Kategorie „Kiralık Araçlar“ (21) / „Araç Kiralama“ (510) zusammenlegen. Admin kann seit v1.94.0 „İlanları taşı“ + „Gizle“ (Kategorie-CRUD P9 erledigt), Entscheidung Burak.
 - Rechtstexte durch TR-Anwalt (inkl. T.C.-Erwähnungen in Üyelik/Gizlilik/Kurumsal/İlan verme kuralları, KVKK v2.2).
 - Store-Konten (Play/App Store); Store-Build mit `-Pkanal=store`, `REQUEST_INSTALL_PACKAGES`/Akku-Berechtigung entfernen.
 - Kimlik-/NFC-Test mit echter Karte (Countdown, Wiederauflegen) und App-Installation auf dem Redmi Note 14 Pro (HyperOS-USB-Dialog).
