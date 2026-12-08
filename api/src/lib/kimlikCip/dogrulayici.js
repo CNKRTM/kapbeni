@@ -1,7 +1,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Prüfer für die Kimlik-Kontrolle aus der Android-App (Vertrag Sitzung 17, 04.12.2026).
 //  Eingang: SOD, DG1, DG14, DG15, AA-Signatur, CA-Ergebnis der App, Gesichtsergebnis.
-//  Prüft: DG-Hashes gegen das LDSSecurityObject, CMS-Signatur (DSC), Kette DSC → CSCA (TR),
+//  Prüft: DG-Hashes gegen das LDSSecurityObject, CMS-Signatur (DSC), Kette DSC → CSCA des
+//  Ausstellerstaats (seit Sitzung 26 alle Staaten der BSI-Masterliste, TR aus api/data/csca),
 //  Active Authentication über den Server-Nonce (RSA ISO 9796-2 Schema 1 / ECDSA plain).
 //  Der T.C.-Abgleich mit dem Konto passiert in der Route (braucht die DB).
 //  Hier wird nichts gespeichert; Name/Geburtsdatum aus DG1 verlassen diese Datei nur als
@@ -38,12 +39,16 @@ function tcknSuche(feld) {
 }
 
 /**
- * MRZ zerlegen. TD1 (Kimlik kartı, 3×30): TCKN im optionalen Feld Zeile 1 (Stellen 16–30),
- * Rückfall optionales Feld Zeile 2. TD3 (Pasaport, 2×44): Personennummer Zeile 2 (29–42).
+ * MRZ zerlegen (ICAO 9303 Teil 4–6). TD1 (Karte, 3×30): TCKN im optionalen Feld Zeile 1 (Stellen 16–30),
+ * Rückfall optionales Feld Zeile 2. TD3 (Pass, 2×44): Personennummer Zeile 2 (29–42). TD2 (2×36).
+ * Sitzung 26: zusätzlich Dokumentart (kod), Dokumentnummer (TD1 auch verlängert über das optionale
+ * Feld), Geburtsdatum/Ablauf (JJMMTT) und Staatsangehörigkeit. TCKN/YKN nur bei türkischen Dokumenten.
  */
 function mrzZerlege(mrz) {
   const s = mrz.replace(/[\r\n]/g, '');
   let tc = null, soyad = '', adlar = '', ulke = null, tur = null;
+  let kod = null, belgeNo = null, dogum = null, son = null, uyruk = null;
+  const temiz = (x) => String(x || '').replace(/</g, '');
   const isim = (z) => {
     const [sy, ad] = z.split('<<');
     return { soyad: (sy || '').replace(/</g, ' ').trim(), adlar: (ad || '').replace(/</g, ' ').trim() };
@@ -54,22 +59,33 @@ function mrzZerlege(mrz) {
     ulke = z1.slice(2, 5).replace(/</g, '');
     tc = tcknSuche(z1.slice(15, 30)) || tcknSuche(z2.slice(18, 29));
     ({ soyad, adlar } = isim(z3));
+    kod = temiz(z1.slice(0, 2));
+    belgeNo = temiz(z1.slice(5, 14));
+    // verlängerte Dokumentnummer: Prüfziffer „<“, Rest im optionalen Feld bis zum ersten „<“ (letztes Zeichen = Prüfziffer)
+    if (z1[14] === '<') { const ek = z1.slice(15, 30).split('<')[0]; if (ek.length > 1) belgeNo += ek.slice(0, -1); }
+    dogum = z2.slice(0, 6); son = z2.slice(8, 14); uyruk = temiz(z2.slice(15, 18));
   } else if (s.length === 88) {
     tur = 'TD3';
     const z1 = s.slice(0, 44), z2 = s.slice(44, 88);
     ulke = z1.slice(2, 5).replace(/</g, '');
     tc = tcknSuche(z2.slice(28, 42));
     ({ soyad, adlar } = isim(z1.slice(5)));
+    kod = temiz(z1.slice(0, 2)); belgeNo = temiz(z2.slice(0, 9));
+    uyruk = temiz(z2.slice(10, 13)); dogum = z2.slice(13, 19); son = z2.slice(21, 27);
   } else if (s.length === 72) {
     tur = 'TD2';
     const z1 = s.slice(0, 36), z2 = s.slice(36, 72);
     ulke = z1.slice(2, 5).replace(/</g, '');
     tc = tcknSuche(z2.slice(28, 35));
     ({ soyad, adlar } = isim(z1.slice(5)));
+    kod = temiz(z1.slice(0, 2)); belgeNo = temiz(z2.slice(0, 9));
+    uyruk = temiz(z2.slice(10, 13)); dogum = z2.slice(13, 19); son = z2.slice(21, 27);
   } else {
     throw new Error('DG1: MRZ-Länge unbekannt');
   }
-  return { tur, ulke, tc, soyad, adlar };
+  // TCKN/YKN nur aus türkischen Dokumenten (fremde Personennummern können zufällig die Prüfziffern treffen)
+  if (ulke !== 'TUR') tc = null;
+  return { tur, ulke, tc, soyad, adlar, kod, belgeNo, dogum, son, uyruk };
 }
 
 // ── LDSSecurityObject ─────────────────────────────────────────────────────────
@@ -247,8 +263,10 @@ function cipPruefen(g, o = {}) {
   if (!s.dsc) {
     k.csca = { ok: false, aciklama: 'Belge sertifikası (DSC) bulunamadı' };
   } else {
-    const z = P.zincirPruefen(s.dsc, o.depo || P.depo(), o.simdi || new Date());
+    const z = P.zincirPruefen(s.dsc, o.depo || P.depo(), o.simdi || new Date(), { ulke: sonuc.mrz && sonuc.mrz.ulke });
     sonuc.csca = z.csca || null;
+    sonuc.land = z.land || (s.dsc.issuer && s.dsc.issuer.land) || null;
+    sonuc.desteklenmiyor = !!z.desteklenmiyor;
     // Diagnose (04.12.2026): öffentliche DSC-Daten loggen und DSC ablegen, wenn die Kette scheitert (keine Personendaten)
     if (!z.ok) {
       try {
@@ -259,7 +277,7 @@ function cipPruefen(g, o = {}) {
       } catch (e) { console.warn('[kimlik-app] Diagnose fehlgeschlagen', e.message); }
     }
     const crlMetin = z.crl === 'temiz' ? ' · iptal listesinde (CRL) değil' : z.crl === 'yok' ? ' · iptal listesi (CRL) yüklü değil' : '';
-    k.csca = z.ok ? { ok: true, aciklama: `Türkiye kök sertifikasına (CSCA) bağlı, süresi geçerli${crlMetin}` } : { ok: false, aciklama: z.grund };
+    k.csca = z.ok ? { ok: true, aciklama: `${z.land} kök sertifikasına (CSCA) bağlı, süresi geçerli${crlMetin}` } : { ok: false, aciklama: z.grund };
   }
 
   // 4) Klonschutz: AA mit Server-Nonce, sonst CA-Ergebnis der App („cihazda“)

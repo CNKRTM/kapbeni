@@ -69,11 +69,15 @@ function demoAufraeumen() {
 const SADE = {
   'Çip verisi değişmemiş': { true: 'Kimlikteki bilgiler değiştirilmemiş.', false: 'Kimlikteki bilgiler doğrulanamadı.' },
   'Çip imzası': { true: 'Kimlik çipi geçerli.', false: 'Kimlik çipi doğrulanamadı.' },
-  'Ülke kök sertifikası': { true: 'Kimlik Türkiye tarafından verilmiş.', false: 'Kimliğin Türkiye tarafından verildiği doğrulanamadı.' },
+  // Sitzung 26: alle Staaten der CSCA-Masterliste, nicht mehr nur die Türkei
+  'Ülke kök sertifikası': { true: 'Kimliği veren ülkenin imzası doğrulandı.', false: 'Kimliği veren ülkenin imzası doğrulanamadı.' },
   'Klon koruması': { true: 'Kart kopya değil.', false: 'Kartın kopya olmadığı doğrulanamadı.', null: '' },
 };
 // Diese Zustände liegen nicht am Ausweis, sondern an fehlender Server-Ausstattung → eigener Satz
 const SUNUCU_EKSIK = /kök sertifikası yüklü değil/i;
+// Staat nicht in der Masterliste → „nicht unterstützt“ (Sitzung 26)
+const DESTEKLENMIYOR = /listede yok/i;
+const DESTEKLENMIYOR_METIN = 'Bu belge desteklenmiyor, çipli bir kimlik kartı veya pasaport kullanın.';
 // Wörter, die nie nach außen gehen dürfen (Fachbegriffe); greift als letzte Sicherung bei Freitext
 const FACH_RE = /\b(DG\d+|SHA-?\d+|SOD|DSC|CSCA|CRL|AA|CA|PACE|BAC|MRZ|LDS|OID|ECDSA|RSA|PSS)\b/i;
 function sadeAciklama(k) {
@@ -81,6 +85,8 @@ function sadeAciklama(k) {
   if (tab) {
     if (k.ad === 'Ülke kök sertifikası' && k.ok === false && SUNUCU_EKSIK.test(k.detay || k.aciklama || ''))
       return 'Şu an kontrol edilemedi. Lütfen daha sonra tekrar deneyin.';
+    if (k.ad === 'Ülke kök sertifikası' && k.ok === false && DESTEKLENMIYOR.test(k.detay || k.aciklama || ''))
+      return DESTEKLENMIYOR_METIN;
     const t = tab[String(k.ok)];
     return t === undefined ? '' : t;
   }
@@ -112,10 +118,38 @@ function adEslesir(mrz, adaylar) {
   const soyad = normal(mrz.soyad), adlar = normal(mrz.adlar);
   if (!soyad.length || !adlar.length) return false;
   const passt = (w, liste) => liste.some((x) => x === w || (w.length >= 3 && x.startsWith(w)) || (x.length >= 3 && w.startsWith(x)));
-  return adaylar.some((ad) => {
+  // Sitzung 26: fremde MRZ schreiben Umlaute aus (ICAO 9303 Teil 3: Ä→AE, Ö→OE, Ü→UE, ß→SS, Å→AA, Ø→OE, Æ→AE)
+  const varyantlar = (ad) => {
+    const s = String(ad || '');
+    const aus = s.replace(/[Ää]/g, 'AE').replace(/[Öö]/g, 'OE').replace(/[Üü]/g, 'UE').replace(/ß/g, 'SS')
+      .replace(/[Åå]/g, 'AA').replace(/[Øø]/g, 'OE').replace(/[Ææ]/g, 'AE').replace(/[Þþ]/g, 'TH');
+    return aus === s ? [s] : [s, aus];
+  };
+  return adaylar.flatMap(varyantlar).some((ad) => {
     const w = normal(ad);
     return w.length >= 2 && soyad.every((s) => passt(s, w)) && passt(adlar[0], w);
   });
+}
+
+/** YKN (Yabancı Kimlik Numarası): 11 Ziffern, beginnt mit 99, Prüfziffern wie die TCKN. */
+const yknGecerli = (n) => /^99\d{9}$/.test(String(n || '')) && require('../lib/dogrula').tcknGecerli(String(n));
+
+/** Geburtsjahr aus der MRZ (JJMMTT) gegen users.dogum_yili; null = nicht prüfbar (kein Jahr im Konto). */
+function dogumYiliEslesir(mrzDogum, dogumYili) {
+  const yy = /^\d{6}$/.test(String(mrzDogum || '')) ? Number(String(mrzDogum).slice(0, 2)) : null;
+  if (yy === null || !dogumYili) return null;
+  return Number(dogumYili) % 100 === yy;
+}
+
+// Dubletten fremder Dokumente: HMAC über Staat + Dokumentnummer (kein Klartext gespeichert)
+let _belgeAnahtar = null;
+function belgeHmac(ulke, belgeNo) {
+  if (!ulke || !belgeNo) return null;
+  if (!_belgeAnahtar) {
+    if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET fehlt');
+    _belgeAnahtar = crypto.createHmac('sha256', process.env.JWT_SECRET).update('kapbeni:kimlik-belge:v1').digest();
+  }
+  return crypto.createHmac('sha256', _belgeAnahtar).update(`${String(ulke).toUpperCase()}:${String(belgeNo).toUpperCase()}`).digest('hex');
 }
 
 /**
@@ -227,7 +261,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       const c = D.cipPruefen(girdi, { nonce: d.nonce, ca_sonuc: caSonuc });
       const kk = c.kontroller;
       // Demo ohne Konto: kein Namens-/Dublettenabgleich, nur „Kimlik okundu“ (wie der echte Weg ohne T.C.-Vergleich)
-      const tc = c.mrz && c.mrz.tc;
+      // Sitzung 26: auch fremde Dokumente ohne TCKN (Name aus der MRZ gelesen)
+      const tc = c.mrz && (c.mrz.tc || c.mrz.soyad);
       const tcK = tc ? { ok: true, aciklama: 'Demo: kimlik bilgileri okundu (hesapla karşılaştırılmadı)' }
         : { ok: false, aciklama: 'Kimlikte bilgi okunamadı' };
       const canK = !yuz ? { ok: false, aciklama: 'Yüz kontrolü yapılmadı' }
@@ -247,8 +282,10 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       if (ok) demoOturum.delete(oturum); else d.hata++;
       console.log('[kimlik/app/demo] dogrula', JSON.stringify({ durum: ok ? 'dogrulandi' : 'hatali', yontem, uygulama,
         fehler: ok ? [] : tam.filter((k) => k.ok === false).map((k) => `${k.ad}: ${k.aciklama}`) }));
-      const out = { durum: ok ? 'dogrulandi' : 'hatali', rozet: ok ? ROZET[yontem] : null, kontroller, demo: true };
-      if (!ok) out.hata = 'Demo: kimlik kontrolü tamamlanamadı';
+      const out = { durum: ok ? 'dogrulandi' : 'hatali', rozet: ok ? ROZET[yontem] : null, kontroller, demo: true,
+        belge: c.mrz ? { tur: c.mrz.tur, ulke: c.mrz.ulke } : null };
+      if (!ok) out.hata = c.desteklenmiyor ? DESTEKLENMIYOR_METIN : 'Demo: kimlik kontrolü tamamlanamadı';
+      if (c.desteklenmiyor) out.desteklenmiyor = true;
       return res.json(out);
     } catch (e) {
       console.error('[kimlik/app/demo/dogrula]', e.message);
@@ -261,7 +298,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     await istemci.query('BEGIN');
     const ot = (await istemci.query(
       `SELECT k.id, k.user_id, k.nonce, k.hata_sayisi, u.ad, u.soyad, u.yetkili_kisi, u.hesap_tipi, u.durum AS hesap_durum,
-              u.tc_hmac, u.tc_no_hash, u.tc_dogrulama_durumu
+              u.tc_hmac, u.tc_no_hash, u.tc_dogrulama_durumu, u.dogum_yili
          FROM kimlik_app_kodlari k JOIN users u ON u.id=k.user_id
         WHERE k.oturum=$1 AND k.durum='baslatildi' AND k.oturum_son>NOW() AND k.hata_sayisi<$2
         FOR UPDATE OF k`, [oturum, MAX_HATA])).rows[0];
@@ -282,20 +319,41 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const okunamadi = { ok: false, aciklama: 'Kimlikte bilgi okunamadı' };
     let adK = okunamadi;
     let dubK = kurumsal ? { ok: null, aciklama: '' } : okunamadi; // kurumsal: keine Dublettenprüfung (wie bisher)
-    let tcYeni = null; // Spalten für die T.C. aus dem Chip (nur bei Erfolg geschrieben)
-    const tc = c.mrz && c.mrz.tc;
-    if (tc && c.mrz) {
-      const hmac = tcModul.hmac(tc);
+    let tcYeni = null; // Spalten aus dem Chip (nur bei Erfolg geschrieben)
+    // Sitzung 26: jedes eMRTD nach ICAO 9303. Türkische Dokumente liefern die TCKN/YKN aus der MRZ;
+    // bei fremden Dokumenten kann die App zusätzlich die YKN senden (in der Türkei Lebende, Prüfziffer).
+    const yabanci = !!(c.mrz && c.mrz.ulke && c.mrz.ulke !== 'TUR');
+    const yknGirdi = String(b.ykn || '').replace(/\D/g, '');
+    let yknK = null;
+    if (yabanci && yknGirdi) {
+      yknK = yknGecerli(yknGirdi)
+        ? { ok: true, aciklama: 'Yabancı kimlik numarası kontrol haneleri geçerli' }
+        : { ok: false, aciklama: 'Yabancı kimlik numarası geçersiz' };
+    }
+    const tc = (c.mrz && c.mrz.tc) || (yknK && yknK.ok ? yknGirdi : null);
+    let dogK = null;
+    if (c.mrz) {
       adK = adEslesir(c.mrz, [[ot.ad, ot.soyad].filter(Boolean).join(' '), ot.yetkili_kisi])
         ? { ok: true, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşiyor' }
         : { ok: false, aciklama: 'Hesaptaki ad soyad kimlikteki bilgilerle eşleşmiyor' };
+      const dy = dogumYiliEslesir(c.mrz.dogum, ot.dogum_yili);
+      if (dy !== null) dogK = dy ? { ok: true, aciklama: 'Hesaptaki doğum yılı kimlikle eşleşiyor' } : { ok: false, aciklama: 'Hesaptaki doğum yılı kimlikle eşleşmiyor' };
+      const bHmac = belgeHmac(c.mrz.ulke, c.mrz.belgeNo);
       if (!kurumsal) {
-        const sonucTc = { kayit: { tc_hmac: hmac }, eski_hash: tcModul.eskiHash(tc) };
-        dubK = await tcModul.dubletteVar((s, p) => istemci.query(s, p), sonucTc, { haricId: ot.user_id })
-          ? { ok: false, aciklama: 'Bu kimlik başka bir hesapta kayıtlı' }
-          : { ok: true, aciklama: 'Kimlik başka bir hesapta kayıtlı değil' };
+        let dub = false;
+        if (tc) {
+          const sonucTc = { kayit: { tc_hmac: tcModul.hmac(tc) }, eski_hash: tcModul.eskiHash(tc) };
+          dub = await tcModul.dubletteVar((s, p) => istemci.query(s, p), sonucTc, { haricId: ot.user_id });
+        }
+        // Dokumentnummer nur ohne TCKN/YKN: mit Nummer zählt die Person (neue Karte = neue Belegnummer)
+        if (!dub && !tc && bHmac) {
+          dub = !!(await istemci.query('SELECT 1 FROM users WHERE kimlik_belge_hmac=$1 AND id<>$2 LIMIT 1', [bHmac, ot.user_id])).rows[0];
+        }
+        dubK = dub ? { ok: false, aciklama: 'Bu kimlik başka bir hesapta kayıtlı' } : { ok: true, aciklama: 'Kimlik başka bir hesapta kayıtlı değil' };
       }
-      tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc), ...belgeBilgisi(c.mrz, tc) };
+      tcYeni = { kimlik_belge_hmac: bHmac, ...belgeBilgisi(c.mrz, tc) };
+      if (tc) Object.assign(tcYeni, { tc_hmac: tcModul.hmac(tc), tc_maske: tcModul.maske(tc) });
+      else tcYeni.kimlik_no_turu = null;
     }
 
     // Gesicht (nur Ergebnis der App, auf dem Gerät gerechnet)
@@ -309,7 +367,9 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     const klonOk = kk.klon.ok === true || (kk.klon.ok === null && !c.klonZorunlu);
     // Sammelliste 2, Punkt 6: zusätzlich Pflicht sind Canlılık und Yüz eşleşmesi
     const yuzOk = !!(yuz && yuz.canlilik === true && yuz.eslesme === true);
-    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && adK.ok === true && dubK.ok !== false && klonOk && yuzOk;
+    // Sitzung 26: Geburtsjahr (wenn im Konto) und eine eingegebene YKN dürfen nicht fehlschlagen
+    const dogrulandi = kk.hash.ok && kk.sod.ok && kk.csca.ok && adK.ok === true && dubK.ok !== false && klonOk && yuzOk
+      && (!dogK || dogK.ok === true) && (!yknK || yknK.ok === true);
     const yontem = dogrulandi ? 'nfc_yuz' : null;
     // Technische Begründung als `detay` (nur DB/Admin/Log), nach außen der einfache Satz (Punkt 9)
     const tam = [
@@ -319,6 +379,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       { ad: 'Klon koruması', ...kk.klon },
       { ad: 'Ad soyad hesapla eşleşiyor', ...adK },
       { ad: 'Kimlik başka hesapta kayıtlı değil', ...dubK },
+      ...(dogK ? [{ ad: 'Doğum yılı hesapla eşleşiyor', ...dogK }] : []),
+      ...(yknK ? [{ ad: 'Yabancı kimlik numarası (YKN)', ...yknK }] : []),
       { ad: 'Canlılık', ...canK },
       { ad: 'Yüz eşleşmesi', ...yuzK },
     ].map((k) => ({ ad: k.ad, ok: k.ok, aciklama: sadeAciklama({ ...k, detay: k.aciklama }), detay: k.aciklama || '' }));
@@ -334,7 +396,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
       const sp = {
         tc_dogrulama_durumu: 'dogrulandi', tc_dogrulandi: true, tc_dogrulama_yontemi: yontem,
         tc_dogrulama_referans: `app:${sonucId}`, kimlik_kontrol_yontemi: yontem,
-        ...tcYeni, tc_no_hash: null, // T.C. aus dem Chip, ersetzt eine alte (auch abweichende)
+        ...tcYeni, // T.C./YKN aus dem Chip bzw. der App ersetzt eine alte (auch abweichende); ohne Nummer bleibt die alte
+        ...(tcYeni && tcYeni.tc_hmac ? { tc_no_hash: null } : {}),
       };
       const keys = Object.keys(sp);
       await istemci.query(
@@ -355,6 +418,8 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
     if (!dogrulandi) {
       const fehl = kontroller.filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => k.ad);
       out.hata = `Kimlik kontrolü tamamlanamadı: ${fehl.join(', ') || 'bilinmeyen hata'}`;
+      // Sitzung 26: Staat ohne CSCA in der Masterliste → klarer Hinweis statt Prüfliste
+      if (c.desteklenmiyor) { out.desteklenmiyor = true; out.hata = DESTEKLENMIYOR_METIN; }
       // Technische Gründe nur ins Log (keine personenbezogenen Daten: nur Prüfname + Begründung)
       console.warn('[kimlik/app/dogrula] hatali', JSON.stringify({ sonuc: sonucId, uygulama,
         fehler: tam.filter((k) => k.ok === false || (k.ad === 'Klon koruması' && !klonOk)).map((k) => `${k.ad}: ${k.detay}`) }));
@@ -436,10 +501,10 @@ router.get('/durum', authMiddleware, async (req, res) => {
 // CSCA-Speicher beim Start laden und protokollieren (nur Fingerprints, keine Inhalte)
 try {
   const d = P.depo();
-  console.log(`[kimlik/app] CSCA-Speicher ${d.dizin}: ${d.zertifikate.length} TR-Zertifikat(e), ${d.crls.length} CRL(s)`
-    + (d.zertifikate.length ? ' · ' + d.zertifikate.map((z) => z.fingerprint.slice(0, 16)).join(', ') : ''));
+  console.log(`[kimlik/app] CSCA-Speicher ${d.dizin} + Masterliste ${d.mlDizin}: ${d.zertifikate.length} Zertifikat(e) (${d.mlAdet || 0} aus der Masterliste, ${(d.ulkeler || []).length} Länder), ${d.crls.length} CRL(s)`
+    + (d.zertifikate.length ? ' · TR: ' + d.zertifikate.filter((z) => z.subject.land === 'TR').map((z) => z.fingerprint.slice(0, 16)).join(', ') : ''));
   if (d.hatalar.length) console.warn('[kimlik/app] CSCA-Dateien nicht lesbar:', d.hatalar.join(' | '));
 } catch (e) { console.error('[kimlik/app] CSCA-Speicher:', e.message); }
 
 module.exports = router;
-module.exports._test = { adEslesir, adMaske, normal, sadeAciklama, sadeKontroller, FACH_RE, belgeBilgisi };
+module.exports._test = { adEslesir, adMaske, normal, sadeAciklama, sadeKontroller, FACH_RE, belgeBilgisi, yknGecerli, dogumYiliEslesir, belgeHmac };

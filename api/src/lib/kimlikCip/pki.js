@@ -2,12 +2,14 @@
 //  PKI-Bausteine für die Kimlik-Kontrolle (ICAO 9303 Teil 11/12):
 //  X.509 lesen, öffentliche Schlüssel (RSA, RSA-PSS, ECDSA inkl. Brainpool und
 //  expliziter Kurvenparameter), Signaturen prüfen, CMS SignedData (SOD), CRL,
-//  CSCA-Speicher (Verzeichnis api/data/csca, nur Land TR).
+//  CSCA-Speicher (Verzeichnis api/data/csca = TR, dazu die geprüfte BSI-CSCA-Masterliste
+//  unter KIMLIK_ML_DIZIN für alle übrigen Staaten, Sitzung 26).
 // ════════════════════════════════════════════════════════════════════════════
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const A = require('./asn1');
+const U = require('./ulkeler');
 
 const OID = {
   rsa: '1.2.840.113549.1.1.1',
@@ -338,10 +340,13 @@ function signedDataPruefen(sd, weitere = []) {
 
 // ── CSCA-Speicher ─────────────────────────────────────────────────────────────
 const CSCA_DIZIN = process.env.KIMLIK_CSCA_DIZIN || path.join(__dirname, '..', '..', '..', 'data', 'csca');
+// Sitzung 26: aus der BSI-Masterliste extrahierte CSCA aller Staaten (außerhalb des Repos, Skript
+// api/scripts/csca-masterliste.js). Leerer/fehlender Ordner = nur TR wie bisher.
+const ML_DIZIN = process.env.KIMLIK_ML_DIZIN || '/var/lib/kapbeni/csca-ml/aktiv';
 
 /**
  * Lädt alle Zertifikate (DER/PEM/CER/CRT) und CRLs (*.crl) aus dem Verzeichnis.
- * Nur Zertifikate mit Land TR im Subject werden übernommen.
+ * Nur Zertifikate mit Land `land` im Subject werden übernommen (null = alle Länder, für die Masterliste).
  */
 function cscaYukle(dizin = CSCA_DIZIN, { land = 'TR' } = {}) {
   const depo = { dizin, zertifikate: [], crls: [], hatalar: [] };
@@ -360,7 +365,7 @@ function cscaYukle(dizin = CSCA_DIZIN, { land = 'TR' } = {}) {
       } else if (['.der', '.pem', '.cer', '.crt'].includes(ext)) {
         for (const d of pemOderDer(buf)) {
           const z = zertifikatLies(d);
-          if (z.subject.land !== land) continue;
+          if (land && z.subject.land !== land) continue;
           if (!depo.zertifikate.some((x) => x.fingerprint === z.fingerprint)) depo.zertifikate.push(z);
         }
       }
@@ -371,18 +376,37 @@ function cscaYukle(dizin = CSCA_DIZIN, { land = 'TR' } = {}) {
   return depo;
 }
 
+/** TR-Ordner (nur TR) + Masterliste (alle Länder) zu einem Speicher zusammenführen. */
+function depoBirlestir(tr = CSCA_DIZIN, ml = ML_DIZIN) {
+  const d = cscaYukle(tr, { land: 'TR' });
+  const m = cscaYukle(ml, { land: null });
+  for (const z of m.zertifikate) if (!d.zertifikate.some((x) => x.fingerprint === z.fingerprint)) d.zertifikate.push(z);
+  d.crls.push(...m.crls);
+  d.hatalar.push(...m.hatalar.map((h) => `masterliste/${h}`));
+  d.mlDizin = ml;
+  d.mlAdet = m.zertifikate.length;
+  d.ulkeler = [...new Set(d.zertifikate.map((z) => z.subject.land).filter(Boolean))].sort();
+  return d;
+}
+
 let _depo = null;
-function depo() { if (!_depo) _depo = cscaYukle(); return _depo; }
-function depoYenile() { _depo = cscaYukle(); return _depo; }
+function depo() { if (!_depo) _depo = depoBirlestir(); return _depo; }
+function depoYenile() { _depo = depoBirlestir(); return _depo; }
 
 /**
  * DSC gegen den CSCA-Speicher prüfen: Aussteller-Signatur, Gültigkeit (DSC heute gültig,
  * CSCA zum Ausstellungszeitpunkt des DSC gültig), Land, CRL wenn vorhanden.
  * Rückgabe { ok, grund, csca, crl: 'yok'|'temiz'|'iptal' }.
  */
-function zincirPruefen(dsc, d = depo(), simdi = new Date()) {
+function zincirPruefen(dsc, d = depo(), simdi = new Date(), { ulke = null } = {}) {
   if (!d.zertifikate.length) return { ok: false, grund: 'Ülke kök sertifikası yüklü değil' };
-  if (dsc.issuer.land !== 'TR') return { ok: false, grund: 'Belge sertifikası Türkiye tarafından verilmemiş' };
+  // Sitzung 26: jeder Staat, dessen CSCA im Speicher liegt. Der DSC-Staat muss zum Ausstellerstaat
+  // der MRZ passen (sonst könnte ein fremder Staat ein Dokument „für“ einen anderen signieren).
+  const land = dsc.issuer.land;
+  if (!land) return { ok: false, grund: 'Belge sertifikasında ülke bilgisi yok' };
+  const mrzLand = ulke ? U.a2(ulke) : null;
+  if (mrzLand && mrzLand !== land) return { ok: false, grund: `Belge sertifikasının ülkesi (${land}) belgedeki ülkeyle (${ulke}) uyuşmuyor` };
+  if (!d.zertifikate.some((c) => c.subject.land === land)) return { ok: false, grund: `Bu ülkenin kök sertifikası (CSCA ${land}) listede yok`, desteklenmiyor: true, land };
   const adaylar = d.zertifikate.filter((c) => signiertVon(dsc, c));
   if (!adaylar.length) return { ok: false, grund: 'Belge sertifikası yüklü kök sertifikalarından birine bağlanamadı' };
   const csca = adaylar.find((c) => (c.ca !== false) && c.notBefore <= dsc.notBefore && dsc.notBefore <= c.notAfter) || null;
@@ -398,11 +422,55 @@ function zincirPruefen(dsc, d = depo(), simdi = new Date()) {
     if (c.gesperrt.has(dsc.serial.toString('hex'))) return { ok: false, grund: 'Belge sertifikası iptal listesinde (CRL)', csca, crl: 'iptal' };
     crl = 'temiz';
   }
-  return { ok: true, csca, crl };
+  return { ok: true, csca, crl, land };
+}
+
+// ── CSCA-Masterliste (ICAO 9303 Teil 12, z. B. BSI „German Master List“) ─────────
+/**
+ * Masterliste lesen und prüfen. Die Datei ist CMS SignedData mit eContentType id-icao-cscaMasterList
+ * und Inhalt CscaMasterList ::= SEQUENCE { version INTEGER, certList SET OF Certificate }.
+ * Prüfung: (1) CMS-Signatur durch das Master-List-Signer-Zertifikat, (2) dieses ist von einer CSCA
+ * des Herausgeberstaats signiert, (3) diese CSCA ist per SHA-256-Fingerprint gepinnt (vom
+ * Herausgeber veröffentlicht, z. B. bsi.bund.de). Ohne Pin-Treffer gilt die Liste als ungeprüft.
+ * Rückgabe { ok, grund, imzaci, imzaciCsca, zertifikate[], ulkeler{land: anzahl}, hatalar[] }.
+ */
+function masterlisteLies(der, { pinler = [], herausgeber = 'DE', simdi = new Date() } = {}) {
+  const out = { ok: false, grund: '', imzaci: null, imzaciCsca: null, zertifikate: [], ulkeler: {}, hatalar: [] };
+  let sd;
+  try { sd = signedDataLies(der); } catch (e) { out.grund = `CMS okunamadı: ${e.message}`; return out; }
+  if (sd.eContentType !== OID.cscaMasterList) { out.grund = `Masterliste değil (${sd.eContentType})`; return out; }
+  // Inhalt zerlegen (auch wenn die Signatur scheitert, für die Diagnose)
+  try {
+    const k = A.liesGanz(sd.eContent).kinder();
+    for (const c of k[1].kinder()) {
+      try {
+        const z = zertifikatLies(c.raw);
+        if (out.zertifikate.some((x) => x.fingerprint === z.fingerprint)) continue;
+        out.zertifikate.push(z);
+        const l = z.subject.land || '??';
+        out.ulkeler[l] = (out.ulkeler[l] || 0) + 1;
+      } catch (e) { out.hatalar.push(`Zertifikat: ${e.message}`); }
+    }
+  } catch (e) { out.grund = `Liste okunamadı: ${e.message}`; return out; }
+  const s = signedDataPruefen(sd);
+  out.imzaci = s.dsc || null;
+  if (!s.ok) { out.grund = `İmza geçersiz: ${s.grund}`; return out; }
+  if (s.dsc.issuer.land !== herausgeber) { out.grund = `İmzacı ${herausgeber} tarafından verilmemiş`; return out; }
+  // Aussteller des Signers: aus der Liste selbst oder aus den Zertifikaten des CMS
+  const kandidaten = [...out.zertifikate, ...sd.zertifikate].filter((c) => c.subject.land === herausgeber && signiertVon(s.dsc, c));
+  if (!kandidaten.length) { out.grund = 'İmzacı sertifikası bir kök sertifikasına bağlanamadı'; return out; }
+  const pin = pinler.map((p) => String(p).replace(/[^0-9a-f]/gi, '').toLowerCase());
+  const csca = kandidaten.find((c) => pin.includes(c.fingerprint));
+  if (!csca) { out.grund = 'İmzacının kök sertifikası yayımlanan parmak izleriyle eşleşmiyor'; out.imzaciCsca = kandidaten[0]; return out; }
+  out.imzaciCsca = csca;
+  if (simdi < s.dsc.notBefore || simdi > s.dsc.notAfter) { out.grund = 'İmzacı sertifikasının süresi geçerli değil'; return out; }
+  out.ok = true;
+  return out;
 }
 
 module.exports = {
   OID, HASH, HASH_OID, SIG, sha256Hex, algId, nameLies, nameSchluessel,
   zertifikatLies, pemOderDer, oeffentlicherSchluessel, signaturPruefen, signiertVon, crlLies,
-  signedDataLies, signedDataPruefen, cscaYukle, depo, depoYenile, zincirPruefen, CSCA_DIZIN,
+  signedDataLies, signedDataPruefen, cscaYukle, depoBirlestir, depo, depoYenile, zincirPruefen, masterlisteLies,
+  CSCA_DIZIN, ML_DIZIN,
 };

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.100.0 — 2026-12-08
+
+NFC-Kimlik für alle eMRTD (ICAO 9303): Passive Authentication für alle Staaten über die BSI-CSCA-Masterliste, TD1/TD2/TD3, YKN, Namens- und Geburtsjahrabgleich, Dokument-Dublette, Admin „Desteklenen ülkeler“, Texte in 7 Sprachen
+
 ## 1.99.2 — 2026-12-08
 
 VKN: nur Prüfziffer schaltet Kurumsal frei (Entscheidung Burak)

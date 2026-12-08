@@ -314,7 +314,7 @@ const s: Record<string, string> = {
   'Yüzüm veya kimlik fotoğrafım Kap Beni’ye gönderiliyor mu?': 'Чи надсилаються моє обличчя або фото документа до Kap Beni?',
   'Hayır. Yüz taraması ve çipteki fotoğraf telefonunda karşılaştırılır. Kap Beni yalnızca doğrulama sonucunu ve T.C. kimlik numaranı alır.': 'Ні. Скан обличчя та фото з чипа порівнюються на вашому телефоні. Kap Beni отримує лише результат перевірки та ваш турецький ідентифікаційний номер.',
   'Hangi telefonlarla doğrulama yapılır?': 'З якими телефонами працює перевірка?',
-  'NFC’si olan bir telefon ve çipli yeni T.C. kimlik kartı gerekir. Doğrulama Kap Beni uygulamasında yapılır.': 'Потрібен телефон з NFC і нове турецьке посвідчення особи з чипом. Перевірка відбувається в застосунку Kap Beni.',
+  'NFC’si olan bir telefon ve çipli bir kimlik belgesi gerekir: çipli yeni T.C. kimlik kartı ya da başka bir ülkenin çipli kimlik kartı veya pasaportu. Doğrulama Kap Beni uygulamasında yapılır.': "Потрібен телефон з NFC і документ із чипом: нове турецьке посвідчення особи з чипом або посвідчення особи чи паспорт із чипом іншої країни. Перевірка відбувається в застосунку Kap Beni.",
   'Bir adım olmazsa ne olur?': 'Що буде, якщо крок не вдасться?',
   'Uygulama hangi adımın olmadığını sesli söyler ve tekrar etmeni ister. Bir hareket üç kez olmazsa doğrulama biter; istediğin zaman baştan başlayabilirsin.': 'Застосунок голосом повідомить, який крок не вдався, і попросить повторити. Якщо рух не вдасться тричі, перевірка завершиться; почати знову можна будь-коли.',
   'Onayımı nasıl geri alırım?': 'Як відкликати згоду?',

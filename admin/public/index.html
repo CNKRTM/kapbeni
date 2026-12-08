@@ -2334,6 +2334,8 @@ async function vKimlik(){
   Vloading();
   const f=aktuelleRoute().q.get('durum')||'hepsi';
   const d=await api('/kimlik?durum='+encodeURIComponent(f)).catch(()=>null); if(!d) return;
+  // Sitzung 26: unterstützte Staaten aus der CSCA-Masterliste (nur lesen)
+  const ul=await api('/kimlik/ulkeler').catch(()=>null);
   const o=d.ozet;
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="kpi-grid" style="margin:0">
@@ -2343,6 +2345,7 @@ async function vKimlik(){
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
     </div>
     <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Doğrulama yöntemi: <strong>${escH(d.modu||'algoritma')}</strong>. „algoritma“ = yalnızca T.C. kontrol haneleri; NVİ/KPS veya KYC sağlayıcısı bağlı olmadığı için durum „doğrulama bekliyor“ kalır. T.C. numarası saklanmaz; yalnızca HMAC özeti (görünmez) ve son iki hane (maske) tutulur. Durum elle „doğrulandı“ yapılamaz.</div></div>
+    ${ul?kimlikUlkeKart(ul):''}
     <div class="gun-sec">${[['hepsi','Tümü'],['kayitli','Kayıtlı'],['bekliyor','Bekliyor'],['dogrulandi','Doğrulandı'],['yok','Kayıtlı değil']].map(([v,l])=>`<button class="${v===f?'on':''}" onclick="location.hash='#/kimlik?durum=${v}'">${l}</button>`).join('')}</div>
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>T.C. durumu</th><th>Yöntem</th><th>Hesap</th><th>Kayıt</th></tr></thead><tbody>
       ${d.kullanicilar.map(x=>`<tr><td>${noRozet(x.musteri_no,x.cinsiyet,x.hesap_tipi)}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
@@ -2352,6 +2355,18 @@ async function vKimlik(){
         <td>${escH(x.durum)}</td><td style="white-space:nowrap">${fmtDate(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}
     </tbody></table></div></div>
   </div>`);
+}
+// Sitzung 26: Karte „Desteklenen ülkeler“ – Staaten, deren Ausweise/Pässe per NFC geprüft werden können (nur lesen)
+function kimlikUlkeKart(ul){
+  const m=ul.masterliste;
+  const kopf=m?`Kaynak: <a href="https://www.bsi.bund.de/" target="_blank" rel="noopener">BSI CSCA ana listesi</a> · dosya <code>${escH(m.dosya||'')}</code> · indirildi ${fmtDateTime(m.indirme)} · imza ${m.imza_gecerli?'<span class="badge green">geçerli</span>':'<span class="badge red">geçersiz</span>'} · ${fmt(m.sertifika_adedi)} kök sertifikası`
+    :'<span style="color:#b45309">Ana liste yüklü değil – yalnızca Türkiye kimlikleri kontrol edilir.</span>';
+  return `<div class="card"><div class="card-body">
+    <p class="section-title" style="margin-bottom:4px">Desteklenen ülkeler (NFC kimlik / pasaport) · ${fmt(ul.ulkeler.length)}</p>
+    <p style="font-size:12px;color:#64748b;margin-bottom:10px">${kopf}. Çipli kimlik kartı ve pasaportlar (ICAO 9303) bu ülkelerin kök sertifikasıyla otomatik doğrulanır. Liste yalnızca okunur; güncelleme sunucuda <code>api/scripts/csca-masterliste.js</code> ile yapılır.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto">
+      ${ul.ulkeler.map(x=>`<span class="badge${x.gecerli?'':' amber'}" title="${escH(x.kod)} · ${x.adet} sertifika, ${x.gecerli} şu an geçerli · en geç ${x.en_gec?fmtDate(x.en_gec):'—'}">${escH(x.ad)} <span style="opacity:.6">${escH(x.kod)}</span></span>`).join('')}
+    </div></div></div>`;
 }
 // Paket A (P15): Verkäufer mit wartenden İlanlar (Kimlik nicht geprüft) + Test-Schalter (nur test_verisi)
 const KB_ISLEM={kayit:'Kayıt',hatirlatma1:'1. hatırlatma',hatirlatma3:'2. hatırlatma (silme uyarısı)',silindi:'İlanlar silindi (süre doldu)',admin_sil:'İlanlar silindi (admin)',yayinlandi:'Yayınlandı',uzatildi:'Süre uzatıldı',test_dogrulandi:'Test: doğrulandı',test_geri_alindi:'Test: geri alındı',temizlendi:'Temizlendi',gunluk:'Günlük iş'};

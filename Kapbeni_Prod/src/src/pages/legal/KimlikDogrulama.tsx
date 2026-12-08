@@ -89,7 +89,7 @@ const IPUCLARI: [string, string, string][] = [
 const SSS: [string, string][] = [
   ['Kimliği Doğrulanmış Satıcı ne demek?', 'Bu satıcı kimlik kartının çipini Kap Beni uygulamasıyla okuttu ve yüzünü çipteki fotoğrafla eşleştirdi. Rozet yalnızca satıcının kim olduğunu gösterir; ürün, ilan veya satış hakkında bir şey söylemez.'],
   ['Yüzüm veya kimlik fotoğrafım Kap Beni’ye gönderiliyor mu?', 'Hayır. Yüz taraması ve çipteki fotoğraf telefonunda karşılaştırılır. Kap Beni yalnızca doğrulama sonucunu ve T.C. kimlik numaranı alır.'],
-  ['Hangi telefonlarla doğrulama yapılır?', 'NFC’si olan bir telefon ve çipli yeni T.C. kimlik kartı gerekir. Doğrulama Kap Beni uygulamasında yapılır.'],
+  ['Hangi telefonlarla doğrulama yapılır?', 'NFC’si olan bir telefon ve çipli bir kimlik belgesi gerekir: çipli yeni T.C. kimlik kartı ya da başka bir ülkenin çipli kimlik kartı veya pasaportu. Doğrulama Kap Beni uygulamasında yapılır.'],
   ['Bir adım olmazsa ne olur?', 'Uygulama hangi adımın olmadığını sesli söyler ve tekrar etmeni ister. Bir hareket üç kez olmazsa doğrulama biter; istediğin zaman baştan başlayabilirsin.'],
   ['Onayımı nasıl geri alırım?', 'Hesabım › Kimlik doğrulama › “Onayımı geri al”. Rozet hemen profilinden ve ilanlarından kalkar, kontrol sonucu silinir. İstersen daha sonra doğrulamayı baştan yaparsın.'],
   ['Kap Beni satışa taraf mı?', 'Hayır. Kap Beni yalnızca kimliği doğrular. Fiyat, ödeme ve teslimatı alıcı ile satıcı kendi aralarında belirler.'],

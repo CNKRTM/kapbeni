@@ -9,6 +9,9 @@ const path = require('path');
 const crypto = require('crypto');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-csca-test-'));
 process.env.KIMLIK_CSCA_DIZIN = tmp; // vor dem Laden von pki.js setzen
+// Sitzung 26: eigener Masterlisten-Ordner (die echte BSI-Liste unter /var/lib bleibt unberührt)
+const tmpMl = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-csca-ml-test-'));
+process.env.KIMLIK_ML_DIZIN = tmpMl;
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -34,6 +37,7 @@ test.after(async () => {
   }
   server && server.close();
   fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(tmpMl, { recursive: true, force: true });
   await require('../src/db/pool').pool.end().catch(() => {});
   await pool.end();
 });
@@ -164,6 +168,9 @@ async function hesap({ tc = null, ad = 'Ayşe', soyad = 'Testoğlu' } = {}) {
   const { rows } = await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi) VALUES($1,'!',$2,$3,true) RETURNING id`,
     [`kimlik-app-${z}@test.kapbeni.com`, ad, soyad]);
   const id = rows[0].id; angelegt.push(id);
+  // seit 08.12.2026 (NetGSM Stufe 2) verlangt POST /kod eine per SMS bestätigte Nummer → Testnummer als bestätigt markieren
+  const tel = '+90559' + String(z).slice(-7);
+  await q('UPDATE users SET phone=$2, telefon_dogrulanan=$2, telefon_dogrulama_zamani=NOW() WHERE id=$1', [id, tel]);
   if (tc) {
     const m = require('../src/services/tcDogrulama');
     await q(`UPDATE users SET tc_hmac=$2, tc_maske=$3, tc_dogrulama_durumu='bekliyor', tc_dogrulama_yontemi='algoritma' WHERE id=$1`, [id, m.hmac(tc), m.maske(tc)]);
@@ -329,4 +336,169 @@ test('Laufende API: Routen erreichbar, ohne CSCA-Test-Zertifikat ehrlich hatali'
   r = await api('GET', '/kimlik/app/durum', { token: h.token });
   assert.strictEqual(r.status, 200); assert.strictEqual(r.body.son_deneme.durum, 'hatali');
   assert.strictEqual((await q('SELECT tc_dogrulama_durumu FROM users WHERE id=$1', [h.id])).rows[0].tc_dogrulama_durumu, 'yok');
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Sitzung 26: alle eMRTD nach ICAO 9303 (TD1/TD2/TD3), Masterliste, fremde Staaten
+//  MRZ-Beispiele aus ICAO Doc 9303 Teil 4–6 (Musterperson ERIKSSON ANNA MARIA, Staat UTO) – keine echten Daten.
+// ════════════════════════════════════════════════════════════════════════════
+const ICAO = {
+  td1: 'I<UTOD231458907<<<<<<<<<<<<<<<' + '7408122F1204159UTO<<<<<<<<<<<6' + 'ERIKSSON<<ANNA<MARIA<<<<<<<<<<',
+  td2: 'I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<' + 'D231458907UTO7408122F1204159<<<<<<<6',
+  td3: 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<' + 'L898902C36UTO7408122F1204159ZE184226B<<<<<10',
+};
+
+test('Sitzung 26 – MRZ TD1/TD2/TD3 (ICAO-Beispiele): Typ, Staat, Nummer, Daten, Name; keine TCKN bei fremden Dokumenten', () => {
+  const m1 = D.mrzZerlege(ICAO.td1);
+  assert.deepStrictEqual([m1.tur, m1.ulke, m1.kod, m1.belgeNo, m1.dogum, m1.son, m1.uyruk, m1.soyad, m1.adlar, m1.tc],
+    ['TD1', 'UTO', 'I', 'D23145890', '740812', '120415', 'UTO', 'ERIKSSON', 'ANNA MARIA', null]);
+  const m2 = D.mrzZerlege(ICAO.td2);
+  assert.deepStrictEqual([m2.tur, m2.ulke, m2.belgeNo, m2.dogum, m2.son, m2.soyad], ['TD2', 'UTO', 'D23145890', '740812', '120415', 'ERIKSSON']);
+  const m3 = D.mrzZerlege(ICAO.td3);
+  assert.deepStrictEqual([m3.tur, m3.ulke, m3.kod, m3.belgeNo, m3.dogum, m3.son, m3.adlar, m3.tc], ['TD3', 'UTO', 'P', 'L898902C3', '740812', '120415', 'ANNA MARIA', null]);
+  // verlängerte Dokumentnummer (TD1, ICAO Teil 5 Anm.): Prüfziffer „<“, Fortsetzung im optionalen Feld
+  const lang = 'I<UTOD23145890<7349<<<<<<<<<<<' + ICAO.td1.slice(30);
+  assert.strictEqual(D.mrzZerlege(lang).belgeNo, 'D23145890734');
+  // fremde Personennummer mit zufällig gültiger TCKN-Prüfziffer wird nicht als TCKN genommen
+  const tc = testTc(Date.now() + 801);
+  const fremd = ('P<D<<MUSTERMANN<<ERIKA' + '<'.repeat(44)).slice(0, 44) + ('C01X00T478D<<6408125F2702283' + tc + '<<<40').slice(0, 44);
+  assert.strictEqual(D.mrzZerlege(fremd).tc, null);
+  assert.strictEqual(D.mrzZerlege(fremd).ulke, 'D');
+  // türkischer Pass: TCKN aus der Personennummer
+  const tr = ('P<TURTESTOGLU<<AYSE' + '<'.repeat(44)).slice(0, 44) + ('U000000000TUR9001011F3501012' + tc + '<<<00').slice(0, 44);
+  assert.strictEqual(D.mrzZerlege(tr).tc, tc);
+});
+
+test('Sitzung 26 – Ländercodes MRZ → Zertifikat', () => {
+  const U = require('../src/lib/kimlikCip/ulkeler');
+  assert.strictEqual(U.a2('D<<'), 'DE'); assert.strictEqual(U.a2('DEU'), 'DE'); assert.strictEqual(U.a2('TUR'), 'TR');
+  assert.strictEqual(U.a2('GBR'), 'GB'); assert.strictEqual(U.a2('RKS'), 'KS'); assert.strictEqual(U.a2('UTO'), null);
+  assert.strictEqual(U.ulkeAdi('DE'), 'Almanya');
+});
+
+test('Sitzung 26 – Kette für fremde Staaten: DE-Ausweis mit DE-CSCA ok, falscher Staat, Staat fehlt → desteklenmiyor', () => {
+  const mrz = 'IDD<<T220001293<<<<<<<<<<<<<<<' + '6408125<2702283D<<<<<<<<<<<<<4' + 'MUSTERMANN<<ERIKA<<<<<<<<<<<<<';
+  const de = T.szenario({ art: 'ec', aaArt: 'ec', land: 'DE', mrz });
+  const nonce = crypto.randomBytes(8);
+  const ein = (depo, extra = {}) => D.cipPruefen({ sod: de.sod, dg1: de.dg1, dg14: de.dg14, dg15: de.dg15, aa_imza: de.aaImza(nonce), ...extra }, { nonce, depo });
+  let r = ein(depoMit(de.cscaZ));
+  assert.strictEqual(r.kontroller.hash.ok, true, r.kontroller.hash.aciklama);
+  assert.strictEqual(r.kontroller.csca.ok, true, r.kontroller.csca.aciklama);
+  assert.match(r.kontroller.csca.aciklama, /^DE kök sertifikasına/);
+  assert.strictEqual(r.land, 'DE'); assert.strictEqual(r.mrz.ulke, 'D'); assert.strictEqual(r.mrz.tc, null);
+  assert.strictEqual(r.kontroller.klon.ok, true);
+  // nur TR im Speicher → Staat nicht unterstützt
+  const tr = T.szenario({ art: 'ec', aaArt: null, tc: testTc(Date.now() + 803) });
+  r = ein(depoMit(tr.cscaZ));
+  assert.strictEqual(r.kontroller.csca.ok, false); assert.strictEqual(r.desteklenmiyor, true); assert.match(r.kontroller.csca.aciklama, /listede yok/);
+  // DE-signiertes Dokument, das in der MRZ „TUR“ als Aussteller nennt → abgelehnt
+  const falsch = T.szenario({ art: 'ec', aaArt: null, land: 'DE', tc: testTc(Date.now() + 805) });
+  r = D.cipPruefen({ sod: falsch.sod, dg1: falsch.dg1 }, { depo: depoMit(falsch.cscaZ) });
+  assert.strictEqual(r.kontroller.csca.ok, false); assert.match(r.kontroller.csca.aciklama, /uyuşmuyor/);
+  // Nutzertext für „nicht unterstützt“
+  const { sadeAciklama } = require('../src/routes/kimlikApp')._test;
+  assert.strictEqual(sadeAciklama({ ad: 'Ülke kök sertifikası', ok: false, detay: 'Bu ülkenin kök sertifikası (CSCA XX) listede yok' }),
+    'Bu belge desteklenmiyor, çipli bir kimlik kartı veya pasaport kullanın.');
+  assert.strictEqual(sadeAciklama({ ad: 'Ülke kök sertifikası', ok: true }), 'Kimliği veren ülkenin imzası doğrulandı.');
+});
+
+test('Sitzung 26 – Masterliste: Signatur + Pin ok, falscher Pin, manipuliert, Loader übernimmt alle Länder', () => {
+  const a = T.szenario({ art: 'ec', aaArt: null, land: 'FR', tc: testTc(Date.now() + 807) });
+  const b = T.szenario({ art: 'rsa', aaArt: null, land: 'AT', tc: testTc(Date.now() + 809) });
+  const ml = T.masterliste({ zertifikate: [a.cscaZ.der, b.cscaZ.der] });
+  let r = P.masterlisteLies(ml.der, { pinler: [ml.cscaFp] });
+  assert.strictEqual(r.ok, true, r.grund);
+  assert.strictEqual(r.zertifikate.length, 3);
+  assert.deepStrictEqual(r.ulkeler, { DE: 1, FR: 1, AT: 1 });
+  r = P.masterlisteLies(ml.der, { pinler: ['00'.repeat(32)] });
+  assert.strictEqual(r.ok, false); assert.match(r.grund, /parmak izleriyle eşleşmiyor/);
+  const kaputt = Buffer.from(ml.der); kaputt[kaputt.length - 3] ^= 0x01;
+  assert.strictEqual(P.masterlisteLies(kaputt, { pinler: [ml.cscaFp] }).ok, false);
+  assert.strictEqual(P.masterlisteLies(Buffer.from('kein cms'), { pinler: [ml.cscaFp] }).ok, false);
+  // Loader: Masterlisten-Ordner nimmt alle Länder, TR-Ordner bleibt nur TR
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-ml-lader-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'FR_x.der'), a.cscaZ.der); fs.writeFileSync(path.join(dir, 'AT_x.der'), b.cscaZ.der);
+    const d = P.depoBirlestir(path.join(dir, 'gibt-es-nicht'), dir);
+    assert.deepStrictEqual(d.ulkeler, ['AT', 'FR']); assert.strictEqual(d.mlAdet, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Sitzung 26 – echte BSI-Masterliste (falls auf dem Server aktiviert): Prüfung und Umfang', { skip: !fs.existsSync('/var/lib/kapbeni/csca-ml/aktiv/masterliste.json') }, () => {
+  const meta = JSON.parse(fs.readFileSync('/var/lib/kapbeni/csca-ml/aktiv/masterliste.json', 'utf8'));
+  assert.strictEqual(meta.imza_gecerli, true);
+  const d = P.cscaYukle('/var/lib/kapbeni/csca-ml/aktiv', { land: null });
+  assert.strictEqual(d.zertifikate.length, meta.sertifika_adedi);
+  const laender = new Set(d.zertifikate.map((z) => z.subject.land));
+  for (const l of ['DE', 'TR', 'FR', 'AT', 'NL', 'GB', 'UA', 'AZ']) assert.ok(laender.has(l), `${l} fehlt`);
+  // Rohdatei erneut prüfen (Signatur + BSI-Pin)
+  const roh = fs.readdirSync('/var/lib/kapbeni/csca-ml/indir').sort().reverse()
+    .map((t) => path.join('/var/lib/kapbeni/csca-ml/indir', t)).flatMap((t) => fs.readdirSync(t).filter((f) => f.endsWith('.ml')).map((f) => path.join(t, f)))[0];
+  if (roh) {
+    const r = P.masterlisteLies(fs.readFileSync(roh), { pinler: ['2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8', '5f28cb692fb346ba2d23674c8778f2810c24a35869e5b517de3abd67d5db20bd'] });
+    assert.strictEqual(r.ok, true, r.grund);
+  }
+});
+
+test('Sitzung 26 – Namensabgleich mit ausgeschriebenen Umlauten, YKN, Geburtsjahr', () => {
+  const { adEslesir, yknGecerli, dogumYiliEslesir, belgeHmac, belgeBilgisi } = require('../src/routes/kimlikApp')._test;
+  assert.ok(adEslesir({ soyad: 'MUELLER', adlar: 'JOERG' }, ['Jörg Müller']));
+  assert.ok(adEslesir({ soyad: 'MULLER', adlar: 'JORG' }, ['Jörg Müller']));
+  assert.ok(adEslesir({ soyad: 'STRASSE', adlar: 'ANNA' }, ['Anna Straße']));
+  assert.ok(!adEslesir({ soyad: 'MUELLER', adlar: 'JOERG' }, ['Jörg Meier']));
+  // YKN: beginnt mit 99, TCKN-Prüfziffern (aus testTc abgeleitet: Stellen 1–9 setzen, Prüfziffern rechnen)
+  const pz = (n9) => { const d = n9.split('').map(Number); const t = (d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7]);
+    const d10 = ((t % 10) + 10) % 10; const d11 = (d.reduce((x, y) => x + y, 0) + d10) % 10; return n9 + d10 + d11; };
+  const ykn = pz('991234567');
+  assert.ok(yknGecerli(ykn)); assert.ok(!yknGecerli(ykn.slice(0, 10) + ((Number(ykn[10]) + 1) % 10)));
+  assert.ok(!yknGecerli(testTc(Date.now() + 811)), 'TCKN ohne 99 ist keine YKN');
+  assert.strictEqual(dogumYiliEslesir('740812', 1974), true); assert.strictEqual(dogumYiliEslesir('740812', 1975), false);
+  assert.strictEqual(dogumYiliEslesir('740812', null), null);
+  assert.match(belgeHmac('D', 'T22000129'), /^[0-9a-f]{64}$/); assert.strictEqual(belgeHmac('D', null), null);
+  assert.deepStrictEqual(belgeBilgisi({ tur: 'TD3', ulke: 'D' }, ykn), { kimlik_belge_turu: 'pasaport', kimlik_belge_ulke: 'D', kimlik_no_turu: 'ykn' });
+  assert.strictEqual(belgeBilgisi({ tur: 'TD1', ulke: 'D' }, null).kimlik_belge_turu, 'kimlik_karti');
+});
+
+test('Sitzung 26 – Ablauf mit deutschem Muster-Ausweis (ohne TCKN, mit YKN) → dogrulandi; Dublette über Dokument; ungültige YKN → hatali', async () => {
+  const mrz = 'IDD<<T220001293<<<<<<<<<<<<<<<' + '6408125<2702283D<<<<<<<<<<<<<4' + 'MUSTERMANN<<ERIKA<<<<<<<<<<<<<';
+  const de = T.szenario({ art: 'ec', aaArt: 'ec', land: 'DE', mrz });
+  fs.writeFileSync(path.join(tmpMl, 'DE_test.der'), de.cscaZ.der);
+  P.depoYenile();
+  const pz = (n9) => { const d = n9.split('').map(Number); const t = (d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7]);
+    const d10 = ((t % 10) + 10) % 10; const d11 = (d.reduce((x, y) => x + y, 0) + d10) % 10; return n9 + d10 + d11; };
+  const ykn = pz('99' + String(Date.now()).slice(-7));
+  const lauf = async (h, extra = {}) => {
+    neueIp();
+    let r = await yerel('POST', '/kimlik/app/kod', { token: h.token });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    r = await yerel('POST', '/kimlik/app/baslat', { body: { kod: r.body.kod } });
+    const nonce = Buffer.from(r.body.nonce, 'base64');
+    return yerel('POST', '/kimlik/app/dogrula', { body: { oturum: r.body.oturum, sod: b64(de.sod), dg1: b64(de.dg1), dg14: b64(de.dg14), dg15: b64(de.dg15),
+      aa_imza: b64(de.aaImza(nonce)), yuz: { canlilik: true, eslesme: true, skor: 0.5, esik: 0.363 }, uygulama: '0.8.1', ...extra } });
+  };
+  // ungültige YKN → hatali
+  const h0 = await hesap({ ad: 'Erika', soyad: 'Mustermann' });
+  let r = await lauf(h0, { ykn: '99000000000' });
+  assert.strictEqual(r.body.durum, 'hatali'); assert.ok(r.body.kontroller.some((k) => k.ad === 'Yabancı kimlik numarası (YKN)' && k.ok === false));
+  // gültig mit YKN
+  const h = await hesap({ ad: 'Erika', soyad: 'Mustermann' });
+  await q('UPDATE users SET dogum_yili=1964 WHERE id=$1', [h.id]);
+  r = await lauf(h, { ykn });
+  assert.strictEqual(r.body.durum, 'dogrulandi', JSON.stringify(r.body.kontroller));
+  assert.ok(r.body.kontroller.some((k) => k.ad === 'Doğum yılı hesapla eşleşiyor' && k.ok === true));
+  assert.ok(!JSON.stringify(r.body).includes(ykn));
+  const u = (await q('SELECT kimlik_belge_turu, kimlik_belge_ulke, kimlik_no_turu, kimlik_belge_hmac, tc_maske FROM users WHERE id=$1', [h.id])).rows[0];
+  assert.deepStrictEqual([u.kimlik_belge_turu, u.kimlik_belge_ulke, u.kimlik_no_turu], ['kimlik_karti', 'D', 'ykn']);
+  assert.match(u.kimlik_belge_hmac, /^[0-9a-f]{64}$/); assert.strictEqual(u.tc_maske, '*********' + ykn.slice(-2));
+  // gleiches Dokument in einem zweiten Bireysel-Konto ohne YKN → Dublette
+  const h2 = await hesap({ ad: 'Erika', soyad: 'Mustermann' });
+  r = await lauf(h2);
+  assert.strictEqual(r.body.durum, 'hatali'); assert.ok(r.body.kontroller.some((k) => k.ad === 'Kimlik başka hesapta kayıtlı değil' && k.ok === false));
+  // falsches Geburtsjahr im Konto → hatali
+  const h3 = await hesap({ ad: 'Erika', soyad: 'Mustermann' });
+  await q('UPDATE users SET dogum_yili=1990 WHERE id=$1', [h3.id]);
+  await q('UPDATE users SET kimlik_belge_hmac=NULL WHERE id=$1', [h.id]);
+  r = await lauf(h3);
+  assert.strictEqual(r.body.durum, 'hatali'); assert.ok(r.body.kontroller.some((k) => k.ad === 'Doğum yılı hesapla eşleşiyor' && k.ok === false));
+  fs.rmSync(path.join(tmpMl, 'DE_test.der')); P.depoYenile();
 });

@@ -88,5 +88,15 @@ const s: Record<string, string> = {
   "Daha sonra": "Позже",
   "Zorunlu": "Обязательно",
   "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Для функций для компаний сначала укажите действительный налоговый номер (VKN) (Hesabım › Satıcı bilgileri).",
+  // Sitzung 26 (08.12.2026): NFC für alle eMRTD nach ICAO 9303 (fremde Ausweise/Pässe)
+  "Kimliği veren ülkenin imzası doğrulandı.": "Подпись государства, выдавшего документ, подтверждена.",
+  "Kimliği veren ülkenin imzası doğrulanamadı.": "Не удалось подтвердить подпись государства, выдавшего документ.",
+  "Bu belge desteklenmiyor, çipli bir kimlik kartı veya pasaport kullanın.": "Этот документ не поддерживается. Используйте удостоверение личности или паспорт с чипом.",
+  "Doğum yılı hesapla eşleşiyor": "Год рождения совпадает с аккаунтом",
+  "Yabancı kimlik numarası (YKN)": "Номер иностранца (YKN)",
+  "Hesaptaki doğum yılı kimlikle eşleşiyor": "Год рождения в аккаунте совпадает с документом",
+  "Hesaptaki doğum yılı kimlikle eşleşmiyor": "Год рождения в аккаунте не совпадает с документом",
+  "Yabancı kimlik numarası kontrol haneleri geçerli": "Контрольные цифры номера иностранца верны",
+  "Yabancı kimlik numarası geçersiz": "Номер иностранца недействителен",
 }
 export default s

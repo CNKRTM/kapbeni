@@ -105,17 +105,17 @@ const schluessel = (art) => (art === 'ec'
 /**
  * Komplettes Testszenario: CSCA + DSC (art 'rsa' | 'pss' | 'ec'), AA-Schlüssel (aaArt 'rsa'|'ec'|null).
  */
-function szenario({ art = 'rsa', aaArt = 'rsa', tc, dscAbgelaufen = false, soyad, ad, ca = false } = {}) {
+function szenario({ art = 'rsa', aaArt = 'rsa', tc, dscAbgelaufen = false, soyad, ad, ca = false, land = 'TR', mrz = null } = {}) {
   const tag = 86400000, jetzt = Date.now();
   const kArt = art === 'pss' ? 'rsa' : art;
   const csca = schluessel(kArt), dsc = schluessel(kArt);
-  const cscaZ = zertifikat({ cn: 'Test CSCA Turkey (MUSTER)', art, pub: csca.publicKey, ausstellerPriv: csca.privateKey, ca: true,
+  const cscaZ = zertifikat({ cn: `Test CSCA ${land} (MUSTER)`, land, art, pub: csca.publicKey, ausstellerPriv: csca.privateKey, ca: true,
     nb: new Date(jetzt - 3000 * tag), na: new Date(jetzt + 5000 * tag) });
-  const dscZ = zertifikat({ cn: 'Test DSC Turkey (MUSTER)', art, pub: dsc.publicKey, ausstellerName: cscaZ.subject, ausstellerPriv: csca.privateKey,
+  const dscZ = zertifikat({ cn: `Test DSC ${land} (MUSTER)`, land, art, pub: dsc.publicKey, ausstellerName: cscaZ.subject, ausstellerPriv: csca.privateKey,
     ausstellerPub: csca.publicKey,
     nb: new Date(jetzt - (dscAbgelaufen ? 2000 : 100) * tag), na: new Date(jetzt + (dscAbgelaufen ? -10 : 3000) * tag) });
   const aa = aaArt ? schluessel(aaArt) : null;
-  const dg1 = dg1Von(mrzTd1(tc, soyad, ad));
+  const dg1 = dg1Von(mrz || mrzTd1(tc, soyad, ad));
   const dg14 = aaArt === 'ec' || ca ? dg14Von({ aaSig: aaArt === 'ec' ? O.ecdsaSha256 : null, ca }) : null;
   const dg15 = aa ? dg15Von(aa.publicKey) : null;
   const dgs = { 1: dg1 };
@@ -127,4 +127,28 @@ function szenario({ art = 'rsa', aaArt = 'rsa', tc, dscAbgelaufen = false, soyad
     crl: (gesperrt) => crl({ ausstellerName: cscaZ.subject, ausstellerPriv: csca.privateKey, art, gesperrt }) };
 }
 
-module.exports = { szenario, zertifikat, sod, dg1Von, dg14Von, dg15Von, mrzTd1, aaRsaImza, aaEcImza, crl, name, O };
+/**
+ * Sitzung 26: Test-CSCA-Masterliste (ICAO 9303 Teil 12) – CMS SignedData mit eContentType
+ * id-icao-cscaMasterList über CscaMasterList { version 0, certList }, signiert von einem
+ * Master-List-Signer, den eine Test-CSCA des Herausgebers ausgestellt hat. Alles Musterdaten.
+ */
+function masterliste({ zertifikate, herausgeber = 'DE', art = 'ec' } = {}) {
+  const tag = 86400000, jetzt = Date.now();
+  const kArt = art === 'pss' ? 'rsa' : art;
+  const csca = schluessel(kArt), signer = schluessel(kArt);
+  const cscaZ = zertifikat({ cn: 'Test CSCA Herausgeber (MUSTER)', land: herausgeber, art, pub: csca.publicKey, ausstellerPriv: csca.privateKey, ca: true,
+    nb: new Date(jetzt - 1000 * tag), na: new Date(jetzt + 3000 * tag) });
+  const sigZ = zertifikat({ cn: 'Test Master List Signer (MUSTER)', land: herausgeber, art, pub: signer.publicKey, ausstellerName: cscaZ.subject,
+    ausstellerPriv: csca.privateKey, ausstellerPub: csca.publicKey, nb: new Date(jetzt - 10 * tag), na: new Date(jetzt + 1000 * tag) });
+  const OML = '2.23.136.1.1.2';
+  const inhalt = A.seq(A.int(0), A.set(cscaZ.der, ...zertifikate));
+  const a1 = A.seq(A.oid(O.contentType), A.set(A.oid(OML)));
+  const a2 = A.seq(A.oid(O.messageDigest), A.set(A.oktet(crypto.createHash('sha256').update(inhalt).digest())));
+  const sig = imzala(art, signer.privateKey, A.set(a1, a2));
+  const si = A.seq(A.int(1), A.seq(cscaZ.subject, A.int(sigZ.serial)), A.seq(A.oid(O.sha256), A.nul()), A.ctx(0, [a1, a2]), algDer(art), A.oktet(sig));
+  const sd = A.seq(A.int(3), A.set(A.seq(A.oid(O.sha256), A.nul())), A.seq(A.oid(OML), A.ctx(0, A.oktet(inhalt))), A.ctx(0, [sigZ.der]), A.set(si));
+  const der = A.seq(A.oid(O.signedData), A.ctx(0, sd));
+  return { der, cscaZ, sigZ, cscaFp: crypto.createHash('sha256').update(cscaZ.der).digest('hex') };
+}
+
+module.exports = { masterliste, szenario, zertifikat, sod, dg1Von, dg14Von, dg15Von, mrzTd1, aaRsaImza, aaEcImza, crl, name, O };

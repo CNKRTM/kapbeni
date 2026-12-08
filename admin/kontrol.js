@@ -221,6 +221,38 @@ module.exports = function kontrolKur(app, { db, adminAuth, Y, hataYanit }) {
     } catch (e) { hataYanit(res, e, 'kimlik'); }
   });
 
+  // ── Sitzung 26: unterstützte Staaten (CSCA-Masterliste + TR-Ordner), nur lesen ─────────
+  let _ulkeCache = null;
+  app.get('/admin/api/kimlik/ulkeler', adminAuth, async (req, res) => {
+    try {
+      if (!_ulkeCache || Date.now() - _ulkeCache.t > 5 * 60 * 1000) {
+        const P = require('../api/src/lib/kimlikCip/pki');
+        const U = require('../api/src/lib/kimlikCip/ulkeler');
+        const fs = require('fs'), path = require('path');
+        const d = P.depoBirlestir();
+        let ml = null;
+        try { ml = JSON.parse(fs.readFileSync(path.join(d.mlDizin, 'masterliste.json'), 'utf8')); } catch { ml = null; }
+        const simdi = new Date();
+        const je = {};
+        for (const z of d.zertifikate) {
+          const l = z.subject.land || '??';
+          const e = je[l] || (je[l] = { kod: l, ad: U.ulkeAdi(l), adet: 0, gecerli: 0, en_gec: null });
+          e.adet++;
+          if (z.notBefore <= simdi && simdi <= z.notAfter) e.gecerli++;
+          if (!e.en_gec || z.notAfter > new Date(e.en_gec)) e.en_gec = z.notAfter.toISOString();
+        }
+        _ulkeCache = { t: Date.now(), veri: {
+          masterliste: ml ? { kaynak: ml.kaynak, indirme: ml.indirme, dosya: ml.dosya, ml_sha256: ml.ml_sha256, imza_gecerli: ml.imza_gecerli,
+            imzaci: ml.imzaci && ml.imzaci.konu, imzaci_csca_sha256: ml.imzaci_csca_sha256, sertifika_adedi: ml.sertifika_adedi, ulke_adedi: ml.ulke_adedi } : null,
+          toplam: d.zertifikate.length,
+          ulkeler: Object.values(je).sort((a, b) => a.ad.localeCompare(b.ad, 'tr')),
+          hatalar: d.hatalar.slice(0, 20),
+        } };
+      }
+      res.json(_ulkeCache.veri);
+    } catch (e) { hataYanit(res, e, 'kimlik-ulkeler'); }
+  });
+
   return { RISKLI_SQL };
 };
 module.exports.RISKLI_SQL = RISKLI_SQL;
