@@ -43,7 +43,7 @@ export async function kimlikDemoBaslat(): Promise<KimlikSonuc> {
 }
 
 /** true = geprüft, false = nicht geprüft, null = unbekannt/nicht angemeldet */
-export function useKimlikKontrol(angemeldet: boolean): { kontrolEdildi: boolean | null; yenile: () => void } {
+export function useKimlikKontrol(angemeldet: boolean, kontoId: string = ''): { kontrolEdildi: boolean | null; yenile: () => void } {
   const [kontrolEdildi, setK] = useState<boolean | null>(null)
   const yenile = useCallback(() => {
     if (!angemeldet) { setK(null); return }
@@ -51,7 +51,9 @@ export function useKimlikKontrol(angemeldet: boolean): { kontrolEdildi: boolean 
     ve.get<{ kimlik_kontrol: unknown | null; tc_dogrulama_durumu?: string }>('/kimlik/app/durum')
       .then((d) => setK(!!d?.kimlik_kontrol || d?.tc_dogrulama_durumu === 'dogrulandi'))
       .catch(() => {})
-  }, [angemeldet])
+  }, [angemeldet, kontoId])
+  // E2E 26 F1: beim Kontowechsel das Ergebnis des vorherigen Kontos sofort verwerfen
+  useEffect(() => { setK(null) }, [kontoId])
   useEffect(() => {
     yenile()
     window.addEventListener(KIMLIK_OLAY, yenile)

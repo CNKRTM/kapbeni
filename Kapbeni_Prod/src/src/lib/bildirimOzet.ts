@@ -20,7 +20,8 @@ export const bildirimYenile = () => { try { window.dispatchEvent(new Event(BILDI
 const LEER: BildirimOzet = { bildirim: 0, mesaj: 0 }
 const TOKEN = 'sg_token'
 
-export function useBildirimOzet(angemeldet: boolean) {
+/** kontoId (E2E 26 F1): beim Kontowechsel Zähler leeren und Socket mit dem neuen Token neu verbinden. */
+export function useBildirimOzet(angemeldet: boolean, kontoId: string = '') {
   const [ozet, setOzet] = useState<BildirimOzet>(LEER)
   const sonRef = useRef<BildirimOzet>(LEER)
   const uebernehmen = useCallback((d: Partial<BildirimOzet> | null | undefined) => {
@@ -36,9 +37,12 @@ export function useBildirimOzet(angemeldet: boolean) {
   const yenile = useCallback(async () => {
     if (!angemeldet) { sonRef.current = LEER; setOzet(LEER); return }
     try { uebernehmen(await bildirimlerApi.ozet()) } catch { /* offline/abgemeldet: alten Stand behalten */ }
-  }, [angemeldet, uebernehmen])
+  }, [angemeldet, kontoId, uebernehmen])
 
   useEffect(() => {
+    // F1: Stand des vorherigen Kontos nie stehen lassen
+    sonRef.current = LEER
+    setOzet(LEER)
     yenile()
     if (!angemeldet) return
     let aktiv = true
@@ -77,7 +81,7 @@ export function useBildirimOzet(angemeldet: boolean) {
       resumeAbo?.remove()
       sock?.disconnect()
     }
-  }, [angemeldet, yenile, uebernehmen])
+  }, [angemeldet, kontoId, yenile, uebernehmen])
 
   return { ...ozet, yenile }
 }

@@ -59,5 +59,7 @@ const s: Record<string, string> = {
   "Çok fazla deneme. Lütfen daha sonra tekrar deneyin.": "Zu viele Versuche. Bitte versuche es später erneut.",
   "Kod doğrulanamadı. Lütfen tekrar deneyin.": "Code konnte nicht geprüft werden. Bitte versuche es erneut.",
   "Doğrulama kodu telefonuna gönderildi.": "Der Bestätigungscode wurde an dein Telefon gesendet.",
+  // E2E 26 F2: Telefon-Doğrulama ist vor der Kimlik Pflicht
+  "(zorunlu)": "(Pflicht)",
 }
 export default s

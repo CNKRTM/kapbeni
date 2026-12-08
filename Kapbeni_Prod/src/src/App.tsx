@@ -194,6 +194,10 @@ export default function App() {
     if (an) { if (tip) setPaketTip(tip); setEkRoute('paketler') } else zurueck(() => setEkRoute(null))
   }
   const { isLoggedIn, user, oturumYukleniyor } = useAuth()
+  // E2E 26 F1 (Datenschutz): Schlüssel des angemeldeten Kontos. Alle Seiten mit Kontodaten (Hesabım,
+  // Mesajlar, Favoriler, Profil, Ayarlar) werden beim Kontowechsel damit neu eingehängt, damit kein
+  // Zustand (Zahlen, „Son ilanlarım“, Chats …) des vorherigen Kontos stehen bleibt.
+  const kontoSchluessel = user?.id != null ? String(user.id) : 'gast'
   // Direkteinstieg ins Panel ohne Anmeldung (z. B. Link aus der Mail „İlanınız yayında“): einmal das
   // Anmeldefenster öffnen. Die Route bleibt stehen, nach der Anmeldung zeigt das Panel den Reiter.
   const panelGirisPruefen = useRef(initialNav?.tab === 'dashboard')
@@ -203,7 +207,7 @@ export default function App() {
     if (!isLoggedIn && activeTab === 'dashboard') setShowAuthModal(true)
   }, [oturumYukleniyor, isLoggedIn, activeTab])
   // ── Kimlik in der App (Burak 04.12.2026): Knopf unten, Einladung nach der Anmeldung, Demo ──
-  const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn)
+  const { kontrolEdildi } = useKimlikKontrol(!!isLoggedIn, kontoSchluessel)
   const [demoAcik, setDemoAcik] = useState(false)
   // E2E-1 F6: nach dem Abmelden das Anmelde-/Registrierungsfenster frisch einhängen (keine Werte des vorigen Kontos)
   const [authSchluessel, setAuthSchluessel] = useState(0)
@@ -216,6 +220,8 @@ export default function App() {
   const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
   const kimlikBekliyor = useRef(false)
   const davetGosterildi = useRef(false)
+  // F1: Einladung je Konto – beim Kontowechsel den Merker der App-Sitzung zurücksetzen
+  useEffect(() => { davetGosterildi.current = false; setKimlikDavet(false) }, [kontoSchluessel])
   useEffect(() => {
     if (!IST_APP_K) return
     const f = () => setDemoAcik(true)
@@ -289,6 +295,13 @@ export default function App() {
     setShowSellModal(true)
   }
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialNav?.sohbetId ?? null)
+  // F1: Beim Abmelden/Kontowechsel offene Unterhaltung des vorherigen Kontos vergessen.
+  // Nur wenn vorher ein Konto angemeldet war – der Start (gast → Konto) behält Direktlinks #/mesajlar/<id>.
+  const vorherigesKonto = useRef(kontoSchluessel)
+  useEffect(() => {
+    if (vorherigesKonto.current !== 'gast' && vorherigesKonto.current !== kontoSchluessel) setSelectedChatId(null)
+    vorherigesKonto.current = kontoSchluessel
+  }, [kontoSchluessel])
   // Startbereich der Ayarlar (z. B. 'kimlik'), UI A Stufe 4
   const [ayarBereich, setAyarBereich] = useState<string | null>(null)
   // Kategori gezgini (Entwurf A): offen + Hauptkategorie, an der er öffnet
@@ -335,9 +348,13 @@ export default function App() {
   // und nach jedem Neuladen leer.
   const [favIds, setFavIds] = useState<Set<string>>(new Set())
   useEffect(() => {
-    if (!isLoggedIn) { setFavIds(new Set()); return }
-    favorilerApi.getAll().then((d) => setFavIds(new Set((Array.isArray(d) ? d : []).map((l) => l.id)))).catch(() => {})
-  }, [isLoggedIn])
+    // F1: Herzen des vorherigen Kontos sofort leeren, dann die des neuen Kontos laden
+    setFavIds(new Set())
+    if (!isLoggedIn) return
+    let aktiv = true
+    favorilerApi.getAll().then((d) => { if (aktiv) setFavIds(new Set((Array.isArray(d) ? d : []).map((l) => l.id))) }).catch(() => {})
+    return () => { aktiv = false }
+  }, [isLoggedIn, kontoSchluessel])
   useEffect(() => {
     setListings((prev) => prev.some((l) => !!l.isFavorite !== favIds.has(l.id)) ? prev.map((l) => ({ ...l, isFavorite: favIds.has(l.id) })) : prev)
     setSelectedListing((prev) => (prev && !!prev.isFavorite !== favIds.has(prev.id) ? { ...prev, isFavorite: favIds.has(prev.id) } : prev))
@@ -903,7 +920,7 @@ export default function App() {
   }
 
   // Mesajlar-Abzeichen = echte ungelesene Chat-Nachrichten (v1.35; vorher Mock-Daten aus `chats`)
-  const bildirimOzet = useBildirimOzet(!!isLoggedIn)
+  const bildirimOzet = useBildirimOzet(!!isLoggedIn, kontoSchluessel)
   const unreadCount = bildirimOzet.mesaj
   // Klick auf eine Benachrichtigung: Link ('/#/mesajlar/14') in einen Ansichtszustand uebersetzen
   const bildirimGit = (link: string) => {
@@ -1113,6 +1130,7 @@ export default function App() {
               exit={{ opacity: 0 }}
             >
               <Messages
+                key={kontoSchluessel}
                 initialChatId={selectedChatId}
                 onChatChange={(id, opt) => { if (opt?.ersetzen) naechsteErsetzenRef.current = true; setSelectedChatId(id) }}
                 onCloseChat={() => zurueck(() => setSelectedChatId(null))}
@@ -1126,6 +1144,7 @@ export default function App() {
           {activeTab === 'favorites' && (
             <motion.div key="favorites" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <Favoriler
+                key={kontoSchluessel}
                 angemeldet={!!isLoggedIn}
                 onSelectProduct={selectProduct}
                 onEntfernt={(id) => setFavIds((prev) => { const n = new Set(prev); n.delete(id); return n })}
@@ -1191,6 +1210,7 @@ export default function App() {
           {activeTab === 'dashboard' && (
             <motion.div key="dashboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <Dashboard
+                key={kontoSchluessel}
                 onOpenSell={openSell}
                 onSelectProduct={selectProduct}
                 onOpenGsm={() => setShowGSMModal(true)}
@@ -1224,6 +1244,7 @@ export default function App() {
             >
               <FehlerGrenze schluessel="profil">
               <Profile
+                key={kontoSchluessel}
                 onGiris={() => setShowAuthModal(true)}
                 onOpenGsm={() => setShowGSMModal(true)}
                 onEditProfile={() => setShowEditProfile(true)}
@@ -1246,7 +1267,7 @@ export default function App() {
               className="pb-12"
             >
               <FehlerGrenze schluessel={`ayar|${ayarBereich || ''}`}>
-                <Settings key={ayarBereich || 'ayar'} initialSection={ayarBereich} onOpenGsm={() => setShowGSMModal(true)} onBack={() => zurueck(() => setActiveTab('profile'))} />
+                <Settings key={`${kontoSchluessel}|${ayarBereich || 'ayar'}`} initialSection={ayarBereich} onOpenGsm={() => setShowGSMModal(true)} onBack={() => zurueck(() => setActiveTab('profile'))} />
               </FehlerGrenze>
             </motion.div>
           )}

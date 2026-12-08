@@ -116,6 +116,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Paket D1: Gerät für Push abmelden – VOR dem Entfernen des Tokens (ve liest ihn sofort)
     pushCikis()
     localStorage.removeItem('sg_token')
+    // E2E 26 F1 (Datenschutz): kontobezogene Reste im Browser entfernen, damit das nächste Konto
+    // auf demselben Gerät nichts davon sieht (letzte Suchen, Sprungziele aus Login-Link/Kurulum).
+    try {
+      localStorage.removeItem('kapbeni_son_aramalar')
+      for (const k of ['kb_ilanlarim_super', 'kb_ilanlarim_ilan', 'kb_kurulum_ac']) sessionStorage.removeItem(k)
+    } catch { /* Speicher gesperrt */ }
     setToken(null)
     setUser(null)
   }

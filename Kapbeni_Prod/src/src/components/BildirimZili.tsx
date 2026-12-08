@@ -12,6 +12,7 @@ import { bildirimlerApi, type Bildirim } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { IST_APP } from '../lib/app'
 import { t, yerel } from '../lib/dil'
+import { useAuth } from '../context/AuthContext'
 
 interface Props {
   sayi: number
@@ -49,6 +50,10 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   // Android-App: Zurück-Taste schließt das Fenster (Web unverändert)
   useGeriKapat(IST_APP && acik, () => setAcik(false))
+  // E2E 26 F1: beim Kontowechsel Liste des vorherigen Kontos verwerfen und Fenster schließen
+  const { user } = useAuth()
+  const kontoId = user?.id != null ? String(user.id) : ''
+  useEffect(() => { setListe(null); setAcik(false); setHata(false) }, [kontoId])
 
   // Lage des Fensters (Desktop: rechtsbuendig unter der Glocke)
   useEffect(() => {

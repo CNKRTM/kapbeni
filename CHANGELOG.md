@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.98.1 — 2026-12-08
+
+F1 Kontowechsel: keine Daten des vorherigen Kontos (Hesabım, Mesajlar, Favoriler, Bildirimler); F2 Kimlik: Telefon-Doğrulama als Pflicht, alte Zeile entfernt
+
+- docs: Chronik OTP-Autoerkennung (v1.98.0, App 0.7.1)
+
 ## 1.98.0 — 2026-12-08
 
 OTP-Autoerkennung
