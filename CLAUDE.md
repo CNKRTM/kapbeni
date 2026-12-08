@@ -2841,6 +2841,24 @@ GO Burak nach erfolgreicher Test-SMS (Stufe 1, v1.91.0). Bericht `uebergabe/25-n
   SMS), 30 Prüfungen grün, räumt Konten/Zeilen ab. Eine echte OTP-SMS an Buraks Nummer (Code 00). Browser: Turnstile ist live –
   OTP-Maske für Screenshots mit Fetch-Stub im Tab.
 
+### 2026-12-08 — OTP-Autoerkennung: SMS Retriever, User Consent, WebOTP (v1.98.0, App 0.7.1)
+Auftrag Burak (App 0.7.1 mit automatischer Code-Übernahme). Bericht `uebergabe/25-app071-ergebnis.md`. Keine Migration.
+- **SMS-Text** (`lib/sms/otp.js` `smsMetni`): Grundtext unverändert (enthält „kod“/„code“ → iOS-Vorschlag) + **letzte Zeile
+  `@kapbeni.com #123456 DHhGDVkw55o`** = WebOTP-Muster + 11-stelliger App-Hash (SMS Retriever). TR 120 Zeichen, DE 132, alle ≤155,
+  ASCII. Längenbremse: überzählige Hashes, dann WebOTP-Zeile fallen weg. NetGSM-Fehler 20 mit Zeilenumbruch → einmal einzeilig.
+- **Ursache „WebOTP geht nicht“ (Stufe 2):** unser eigenes `netgsm.transliterate()` ersetzte jeden Zeilenumbruch durch ein
+  Leerzeichen. Jetzt Option `satirlar` (LF bleibt, nur für OTP). Die Android-WebView der App kann kein WebOTP → dort natives Plugin.
+- **Konfiguration** Admin › Entegrasyonlar › NetGSM (`lib/entegrasyon.js`, keine Geheimnisse): `otpOtomatik` evet/hayir,
+  `appHashTest` (Standard `DHhGDVkw55o` = Test-Keystore, Zertifikat-SHA-256 05cfdb25…), `appHashPlay` (leer, nach Play App Signing
+  eintragen), `webotpAlan` (Standard `kapbeni.com`; www leitet per 301 um). Mehrere Hashes je Feld mit Leerzeichen.
+- **SPA:** `lib/smsOtomatik.ts` – App: Plugin `KapBeniSms` (nur wenn vorhanden, App ≤0.7.0 unverändert), Browser: WebOTP
+  `navigator.credentials.get({otp})` mit AbortController. `OtpGiris` übernimmt den Code und prüft automatisch;
+  `gsmApi.gonder` und Şifremi unuttum starten das Lauschen schon vor dem Versand. Keine neuen Oberflächentexte.
+- **App 0.7.1:** `mobil/…/KapBeniSmsPlugin.kt` (SMS Retriever + Rückfall SMS User Consent „İzin ver“, `play-services-auth-api-phone`
+  18.2.0), **kein READ_SMS/RECEIVE_SMS** (aapt geprüft). Nur der 6-stellige Code geht an JS. Push: NetGSM sendet nur SMS, kein Push gebaut.
+- Tests: `/root/kp-otp071-zusatz.js` (Fetch-Stub, keine SMS: 7 Sprachen, Varianten, Fehler-20-Rückfall, Code der Zeile gültig,
+  räumt Testnummer ab) und `/root/kp-otp071-test.js` (= Stufe-2-Test, ASCII-Prüfung lässt LF zu) – beide grün.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
@@ -2856,6 +2874,7 @@ APK unter `/opt/kapbeni-indir/KapBeni-x-test.apk`, Symlink `KapBeni-test.apk`; d
 - **0.6.3 (vc 30)**, 07.12.2026, Web v1.83.6 (0f85d15, `app-v0.6.3`, App-Commit 387efe0): nur SPA neu gebündelt – Süper-Kasse İl/İlçe als Auswahlfelder. SHA-256 `fd935bdf…91d4`, https://kapbeni.com/indir/KapBeni-0.6.3-test.apk, Symlink `KapBeni-test.apk` → 0.6.3, Sürüm Yönetimi android/test = 0.6.3 (30) mit „Yeni neler var“ in 7 Sprachen. Nicht installiert (Handy nicht angeschlossen).
 - **0.6.4 (vc 31)**, 07.12.2026, Web v1.84.2 (2c6e904, `app-v0.6.4`, App-Commit 0f6d7e0): nur SPA neu gebündelt – kein Süper-Angebot und keine Web-Kaufhinweise in der App (Google Play). SHA-256 `c4459361…ca924`, https://kapbeni.com/indir/KapBeni-0.6.4-test.apk, Symlink `KapBeni-test.apk` → 0.6.4, Sürüm Yönetimi android/test = 0.6.4 (31) mit „Yeni neler var“ in 7 Sprachen. Nicht installiert (Handy nicht angeschlossen).
 - **0.7.0 (vc 32)**, 08.12.2026, Web v1.96.2 (911d858, `app-v0.7.0`): SPA neu gebündelt (Stand v1.85–v1.96: Sammelkasse/Login-Link, P1–P10, Kupon) + neu: Erfolgsseite nach dem Einstellen (`SellModal`, nur aktive İlan, nicht beim Bearbeiten) fragt in der Direkt-APK „Süper İlan'a çevirmek ister misiniz?“ (`SuperMailSor` → `POST /api/super/baglanti-iste`, Mail mit Login-Link 30 min; Play-Bau `KAPBENI_PLAY=1` blendet aus). Kein nativer Code geändert, gleiche Signatur wie 0.6.4. SHA-256 `782eec7d…e5637`, https://kapbeni.com/indir/KapBeni-0.7.0-test.apk, Symlink `KapBeni-test.apk` → 0.7.0, Sürüm Yönetimi android/test = 0.7.0 (32) mit „Yeni neler var“ in 7 Sprachen (per SQL). Nicht installiert (kein Gerät an adb). Bericht `uebergabe/25-apk-ergebnis.md`.
+- **0.7.1 (vc 33)**, 08.12.2026, Web v1.98.0 (3f4554a, `app-v0.7.1`): SPA v1.98.0 (neue OtpGiris-Maske im Kimlik-Ablauf und bei Şifremi unuttum, keine 409-Sackgasse mehr) + natives Plugin `KapBeniSms` (SMS Retriever, Rückfall User Consent, ohne SMS-Berechtigung). App-Hash Test-Keystore `DHhGDVkw55o`. Gleiche Signatur. SHA-256 `e23a5582…9388f`, https://kapbeni.com/indir/KapBeni-0.7.1-test.apk, Symlink `KapBeni-test.apk` → 0.7.1, Sürüm Yönetimi android/test = 0.7.1 (33) mit „Yeni neler var“ in 7 Sprachen (per SQL, Admin-Login scheitert an Turnstile live). Per `adb install -r` auf `innrdmf6e6f6fmfy` installiert (vorher 0.6.2); Handy war gesperrt → keine Screenshots, keine echte SMS. Bericht `uebergabe/25-app071-ergebnis.md`.
 
 ## 4. Offene Punkte / Backlog
 
@@ -2865,6 +2884,7 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
 
 **Offen Test (Stand v1.82.1 / App 0.5.3, 07.12.2026)**
 - Angemeldete Gerätefälle aus E2E-Runde 2 (F2-Sicht, F3, F5, F6, F10, F11, F14, F15, F16-Chat, F17, F19, F20, F22, F23, F24-Kachel, F26, Marke aus Foto): Burak meldet ein Testkonto in der App an, dann prüft der Agent.
+- OTP-Autoerkennung App 0.7.1 (v1.98.0) am Gerät: Handy entsperrt + Testkonto angemeldet → eine echte OTP-SMS (GSM-Fenster), prüfen, ob der Code ohne Tippen übernommen wird (Retriever) bzw. „İzin ver“ erscheint. NetGSM-Annahme des Zeilenumbruchs bisher nur im Code abgesichert (Fehler 20 → einzeilig). Play-Hash nach Play App Signing in `appHashPlay` eintragen.
 - YZ-50-Bilder-Test (P18) braucht dieselbe Anmeldung (Bilder liegen auf dem Handy); Web-Fälle mit Anmeldung brauchen einen Weg ohne Turnstile.
 - Zweites Handy (Redmi Note 14 Pro): App über https://kapbeni.com/indir/KapBeni-test.apk installieren; Dreiertest mit zwei Handys.
 
