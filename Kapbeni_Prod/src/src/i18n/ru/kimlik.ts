@@ -10,7 +10,6 @@ const s: Record<string, string> = {
   "Bekliyor": "Ожидается",
   "Doğrula": "Подтвердить",
   "Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan verenin kimliğidir{ek}. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.": "Kap Beni — только площадка объявлений и не участвует в продаже. Единственная проверка — личность автора объявления{ek}. Ваша личность считывается с чипа удостоверения и сверяется с вашим лицом; ваш номер никому не показывается.",
-  "Satın almak ve mesaj yazmak için kimlik gerekmez. İlanların, kimliğin doğrulanınca yayına girer.": "Для покупок и сообщений проверка личности не нужна. Ваши объявления опубликуются после подтверждения личности.",
   "Kimlik doğrulama Kap Beni uygulamasında yapılır.": "Проверка личности проходит в приложении Kap Beni.",
   "Uygulamayı indir": "Скачать приложение",
   "Adım ve soyadım diğer kullanıcılara tam görünsün": "Показывать другим пользователям моё полное имя и фамилию",
@@ -33,7 +32,6 @@ const s: Record<string, string> = {
   "Kimlik doğrulanmadı": "Личность не подтверждена",
   "Kimliğini doğrula": "Подтвердите личность",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "Объявлений, ожидающих проверки личности: {n}. После подтверждения они опубликуются; без подтверждения в течение 7 дней будут удалены.",
-  "İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.": "Это единственная проверка для размещения объявлений. Для покупок и сообщений она не нужна.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Проверка личности, видимость имени, подтверждение телефона (по желанию)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.": "Как ваше имя видят другие (полностью или сокращённо, напр. B*** Ö***), можно выбрать в разделе «Kimlik» (Личность).",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.": "Личность подтверждается в приложении Kap Beni; статус и отображение имени — в разделе «Kimlik» (Личность).",
@@ -81,5 +79,14 @@ const s: Record<string, string> = {
   "T.C. KİMLİK NO": "НОМЕР T.C.",
   "SOYADI / ADI": "ФАМИЛИЯ / ИМЯ",
   "SOYAD / AD": "ФАМИЛИЯ / ИМЯ",
+  // Paket 26-K (08.12.2026): Kimlik-Pflicht für alle, VKN für Kurumsal
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir: ilan vermek, fotoğraf yüklemek, mesaj yazmak, favorilere eklemek ve ödemeler. Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Для действий на Kap Beni требуется подтверждение личности: размещение объявлений, загрузка фото, сообщения, избранное и оплата. Просмотр, поиск и поддержка доступны без подтверждения.",
+  "İlan vermek, mesaj yazmak, favoriler ve ödemeler için kimlik doğrulaması gereklidir.": "Подтверждение личности требуется для объявлений, сообщений, избранного и оплаты.",
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir. Kimliğini doğruladıktan sonra devam edebilirsin.": "Для действий на Kap Beni требуется подтверждение личности. После подтверждения вы сможете продолжить.",
+  "Kimlik doğrulaması gerekli": "Требуется подтверждение личности",
+  "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Просмотр, поиск и поддержка доступны без подтверждения личности.",
+  "Daha sonra": "Позже",
+  "Zorunlu": "Обязательно",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Для функций для компаний сначала укажите действительный налоговый номер (VKN) (Hesabım › Satıcı bilgileri).",
 }
 export default s

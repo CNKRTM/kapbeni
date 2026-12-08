@@ -209,5 +209,28 @@ function formatKontrol(u) {
   return out;
 }
 
-module.exports = { ALANLAR, ETIKET, TUR_ETIKET, pflicht, dogrula, eksikler, kayitliMi, durumGuncelle, kaydet, kunye,
+/**
+ * Paket 26-K: VKN-Status für die Kurumsal-Freigabe (Kurumsal-Pakete, Kontingent, Rozet).
+ * Geprüft wird die Prüfziffer (GİB-Algorithmus); bei Şahıs şirketi (11 Ziffern = TCKN) muss die
+ * Nummer zur geprüften Kimlik des Kontos passen (HMAC-Vergleich, kein Klartext).
+ * Ein automatischer Abgleich mit der GİB gibt es nicht (kein freier offizieller Dienst, s. genehmigungen.md).
+ * Rückgabe { gerekli, ok, durum: 'yok'|'gecersiz'|'kimlik_bekliyor'|'kimlik_uyusmuyor'|'tamam', yontem }.
+ */
+function vknDurumu(u) {
+  if (!u || u.hesap_tipi !== 'kurumsal') return { gerekli: false, ok: true, durum: 'gerekmez', yontem: null };
+  const v = String(u.vkn || '').replace(/\D/g, '');
+  if (!v) return { gerekli: true, ok: false, durum: 'yok', yontem: null };
+  if (!vergiNoGecerli(v) || (u.isletme_turu === 'sirket' && !vknGecerli(v))) return { gerekli: true, ok: false, durum: 'gecersiz', yontem: 'prufziffer' };
+  if (v.length === 11) {
+    if (u.tc_dogrulama_durumu !== 'dogrulandi') return { gerekli: true, ok: false, durum: 'kimlik_bekliyor', yontem: 'prufziffer' };
+    let gleich = false;
+    try { gleich = !!u.tc_hmac && require('../services/tcDogrulama').hmac(v) === u.tc_hmac; } catch { gleich = false; }
+    if (!gleich) return { gerekli: true, ok: false, durum: 'kimlik_uyusmuyor', yontem: 'prufziffer+kimlik' };
+    return { gerekli: true, ok: true, durum: 'tamam', yontem: 'prufziffer+kimlik' };
+  }
+  return { gerekli: true, ok: true, durum: 'tamam', yontem: 'prufziffer' };
+}
+const VKN_MESAJ = 'Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).';
+
+module.exports = { vknDurumu, VKN_MESAJ, ALANLAR, ETIKET, TUR_ETIKET, pflicht, dogrula, eksikler, kayitliMi, durumGuncelle, kaydet, kunye,
   formatKontrol, isletmeTelefon, telefonGoster, vergiNoGoster, tcKayitli };

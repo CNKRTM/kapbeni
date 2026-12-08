@@ -10,7 +10,6 @@ const s: Record<string, string> = {
   "Bekliyor": "Pending",
   "Doğrula": "Verify",
   "Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan verenin kimliğidir{ek}. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.": "Kap Beni is only a listing platform and is not a party to any sale. The only check is the identity of the person posting the listing{ek}. Your identity is read from the chip of your ID card and matched with your face; your number is never shown to anyone.",
-  "Satın almak ve mesaj yazmak için kimlik gerekmez. İlanların, kimliğin doğrulanınca yayına girer.": "You don't need identity verification to buy or send messages. Your listings go live once your identity is verified.",
   "Kimlik doğrulama Kap Beni uygulamasında yapılır.": "Identity verification is done in the Kap Beni app.",
   "Uygulamayı indir": "Download the app",
   "Adım ve soyadım diğer kullanıcılara tam görünsün": "Show my full first and last name to other users",
@@ -33,7 +32,6 @@ const s: Record<string, string> = {
   "Kimlik doğrulanmadı": "Identity not verified",
   "Kimliğini doğrula": "Verify your identity",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "{n} of your listings are awaiting identity verification. They go live once verified; if not verified within 7 days they are deleted.",
-  "İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.": "This is the only check needed to post listings. It is not needed to buy or send messages.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Identity verification, name visibility, phone confirmation (optional)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.": "You can choose how your name appears to other users (full or abbreviated, e.g. B*** Ö***) in the “Kimlik” (Identity) section.",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.": "You verify your identity in the Kap Beni app; you can see the status and how your name is shown in the “Kimlik” (Identity) section.",
@@ -81,5 +79,14 @@ const s: Record<string, string> = {
   "T.C. KİMLİK NO": "T.C. IDENTITY NO",
   "SOYADI / ADI": "SURNAME / NAME",
   "SOYAD / AD": "SURNAME / NAME",
+  // Paket 26-K (08.12.2026): Kimlik-Pflicht für alle, VKN für Kurumsal
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir: ilan vermek, fotoğraf yüklemek, mesaj yazmak, favorilere eklemek ve ödemeler. Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Identity verification is required to take actions on Kap Beni: posting listings, uploading photos, writing messages, saving favourites and payments. Browsing, searching and Support work without verification.",
+  "İlan vermek, mesaj yazmak, favoriler ve ödemeler için kimlik doğrulaması gereklidir.": "Identity verification is required for listings, messages, favourites and payments.",
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir. Kimliğini doğruladıktan sonra devam edebilirsin.": "Identity verification is required to take actions on Kap Beni. Once your identity is verified, you can continue.",
+  "Kimlik doğrulaması gerekli": "Identity verification required",
+  "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Browsing, searching and Support work without identity verification.",
+  "Daha sonra": "Later",
+  "Zorunlu": "Required",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "For business features, first add a valid tax ID (VKN) (Hesabım › Satıcı bilgileri).",
 }
 export default s

@@ -28,7 +28,7 @@ const tl = (n: number) => `${Number(n).toLocaleString(yerel(), { minimumFraction
 const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
 
 export default function PackagesModal({ onClose }: Props) {
-  const { isLoggedIn } = useAuth()
+  const { isLoggedIn, user } = useAuth()
   const [packages, setPackages] = useState<any[]>([])
   const [yukleniyor, setYukleniyor] = useState(false)
   const [kuponKod, setKuponKod] = useState<string | null>(null)
@@ -72,8 +72,11 @@ export default function PackagesModal({ onClose }: Props) {
     if (selected) { try { setOzet(await odemeApi.onizleme(selected.id)) } catch (e: any) { setHata(e?.message || t('Özet alınamadı.')) } }
   }
 
-  const bireysel = packages.filter((p) => p.hesap_tipi === 'bireysel')
-  const kurumsal = packages.filter((p) => p.hesap_tipi === 'kurumsal')
+  // E2E 26 F8: angemeldete Konten sehen nur die Pakete ihres Kontotyps (App kennt fatura/hesap_tipi nicht → aus /auth/ben)
+  const kontoTip: 'bireysel' | 'kurumsal' | null = hesapTipi
+    || (isLoggedIn ? ((user as any)?.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel') : null)
+  const bireysel = packages.filter((p) => p.hesap_tipi === 'bireysel' && kontoTip !== 'kurumsal')
+  const kurumsal = packages.filter((p) => p.hesap_tipi === 'kurumsal' && kontoTip !== 'bireysel')
   const satinAlinabilir = (p: any) => !!p && Number(p.fiyat) > 0 && (!hesapTipi || p.hesap_tipi === hesapTipi)
 
   const devam = async () => {

@@ -8,6 +8,7 @@
 //
 //  Täglicher Job (lib/cron.js, 'kimlik_bekleme'):
 //   - nach 1 Tag Erinnerung, nach 3 Tagen Erinnerung mit Ankündigung der Löschung,
+//     2 Tage vor dem Löschdatum letzte Erinnerung in der Sprache des Kontos (Paket 26-K),
 //   - am Löschdatum (Beginn + 7 Tage, Admin kann verlängern) werden NUR die wartenden
 //     İlanlar gelöscht (inkl. Fotos/Video), NICHT das Konto (Käufer brauchen keine Prüfung),
 //   - Einträge ohne wartende İlanlar werden entfernt.
@@ -54,8 +55,10 @@ async function yayinla(userId, { kaynak = 'kimlik', adminId = null } = {}) {
       `UPDATE ilanlar SET ilan_durum='aktif', created_at=now(), updated_at=now()
         WHERE user_id=$1 AND ilan_durum='kimlik_bekliyor' RETURNING uuid, baslik`, [userId]);
     await query('DELETE FROM kimlik_bekleme WHERE user_id=$1', [userId]);
-    if (!rows.length) return 0;
     const meili = require('./meiliSync');
+    // Paket 26-K: auch die schon aktiven İlanlar des Kontos werden mit der Kimlik wieder öffentlich (lib/oeffentlich.js)
+    await meili.syncNutzer(userId).catch(() => {});
+    if (!rows.length) return 0;
     for (const r of rows) await meili.syncListing(String(r.uuid)).catch(() => {});
     await log(userId, 'yayinlandi', { kaynak, adet: rows.length, ilanlar: rows.map((r) => r.uuid) }, adminId);
     const bir = rows.length === 1;
@@ -100,10 +103,25 @@ async function uzat(userId, gun, adminId) {
   const g = Math.min(Math.max(parseInt(gun, 10) || 7, 1), 60);
   const { rows } = await query(
     `UPDATE kimlik_bekleme SET silme_tarihi=GREATEST(silme_tarihi, now()) + ($2 || ' days')::interval,
-            uzatma_sayisi=uzatma_sayisi+1, son_uzatan=$3, guncelleme=now(), hatirlatma3_at=NULL
+            uzatma_sayisi=uzatma_sayisi+1, son_uzatan=$3, guncelleme=now(), hatirlatma3_at=NULL, hatirlatma_son_at=NULL
       WHERE user_id=$1 RETURNING silme_tarihi`, [userId, String(g), adminId]);
   if (rows[0]) await log(userId, 'uzatildi', { gun: g, yeni_tarih: rows[0].silme_tarihi }, adminId);
   return rows[0] || null;
+}
+
+// Texte der 2-Tage-Erinnerung (7 Sprachen, Rückfall TR). Sachlich, ohne Versprechen.
+const SON_HATIRLATMA = {
+  tr: ['Bekleyen ilanların 2 gün içinde silinecek', '{n} ilanın kimlik doğrulaması bekliyor. 2 gün içinde kimliğini doğrulamazsan bu ilanlar silinir; hesabın kalır.'],
+  de: ['Deine wartenden Anzeigen werden in 2 Tagen gelöscht', '{n} deiner Anzeigen warten auf die Identitätsprüfung. Ohne Prüfung innerhalb von 2 Tagen werden sie gelöscht; dein Konto bleibt.'],
+  en: ['Your pending listings will be deleted in 2 days', '{n} of your listings are waiting for identity verification. If you do not verify within 2 days, they will be deleted; your account stays.'],
+  ar: ['سيتم حذف إعلاناتك المعلّقة خلال يومين', '{n} من إعلاناتك بانتظار التحقق من الهوية. إذا لم تتحقق خلال يومين فستُحذف هذه الإعلانات، ويبقى حسابك.'],
+  ru: ['Ваши ожидающие объявления будут удалены через 2 дня', '{n} ваших объявлений ожидают подтверждения личности. Если не подтвердить её в течение 2 дней, они будут удалены; аккаунт сохранится.'],
+  uk: ['Ваші оголошення, що очікують, буде видалено за 2 дні', '{n} ваших оголошень очікують підтвердження особи. Якщо не підтвердити її протягом 2 днів, їх буде видалено; акаунт залишиться.'],
+  az: ['Gözləyən elanların 2 gün ərzində silinəcək', '{n} elanın şəxsiyyət təsdiqini gözləyir. 2 gün ərzində şəxsiyyətini təsdiqləməsən, bu elanlar silinəcək; hesabın qalır.'],
+};
+function sonHatirlatmaMetni(dil, adet) {
+  const t = SON_HATIRLATMA[String(dil || '').slice(0, 2)] || SON_HATIRLATMA.tr;
+  return { baslik: t[0], icerik: t[1].replace('{n}', String(adet)) };
 }
 
 /** Täglicher Lauf: Erinnerungen, Löschungen, Aufräumen. Liefert eine Zusammenfassung. */
@@ -119,7 +137,7 @@ async function gunluk() {
     await query(`INSERT INTO kimlik_bekleme(user_id, baslangic, silme_tarihi)
       SELECT i.user_id, min(i.created_at), min(i.created_at) + ($1 || ' days')::interval FROM ilanlar i
        WHERE i.ilan_durum='kimlik_bekliyor' GROUP BY i.user_id ON CONFLICT (user_id) DO NOTHING`, [String(SILME_GUN)]);
-    const { rows } = await query(`SELECT b.*, u.tc_dogrulama_durumu,
+    const { rows } = await query(`SELECT b.*, u.tc_dogrulama_durumu, u.dil,
         (SELECT count(*)::int FROM ilanlar i WHERE i.user_id=b.user_id AND i.ilan_durum='kimlik_bekliyor') AS adet
       FROM kimlik_bekleme b JOIN users u ON u.id=b.user_id`);
     const simdi = Date.now();
@@ -133,6 +151,16 @@ async function gunluk() {
       }
       const gun = (simdi - new Date(b.baslangic).getTime()) / 864e5;
       const kalan = Math.max(1, Math.ceil((new Date(b.silme_tarihi).getTime() - simdi) / 864e5));
+      // Paket 26-K: Erinnerung 2 Tage vor der Löschung (Bildirim + Push in der Sprache des Kontos; keine SMS)
+      const kalanMs = new Date(b.silme_tarihi).getTime() - simdi;
+      if (kalanMs <= 2 * 864e5 && !b.hatirlatma_son_at) {
+        const m = sonHatirlatmaMetni(b.dil, b.adet);
+        await haberVer(b.user_id, { baslik: m.baslik, icerik: m.icerik });
+        await query('UPDATE kimlik_bekleme SET hatirlatma_son_at=now(), hatirlatma3_at=COALESCE(hatirlatma3_at, now()), hatirlatma1_at=COALESCE(hatirlatma1_at, now()) WHERE user_id=$1', [b.user_id]);
+        await log(b.user_id, 'hatirlatma_son', { adet: b.adet, kalan_saat: Math.round(kalanMs / 36e5), dil: b.dil || 'tr' });
+        ozet.hatirlatma_son = (ozet.hatirlatma_son || 0) + 1;
+        continue;
+      }
       if (gun >= 3 && !b.hatirlatma3_at) {
         await haberVer(b.user_id, {
           baslik: 'İlanların silinecek: kimliğini doğrula',
@@ -156,4 +184,4 @@ async function gunluk() {
   return ozet;
 }
 
-module.exports = { kaydet, yayinla, ilanlariSil, uzat, gunluk, dogrulandiMi, log, SILME_GUN };
+module.exports = { kaydet, yayinla, ilanlariSil, uzat, gunluk, dogrulandiMi, log, SILME_GUN, sonHatirlatmaMetni };

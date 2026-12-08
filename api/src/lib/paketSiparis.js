@@ -75,6 +75,8 @@ async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }, opt =
   if (!(Number(p.fiyat) > 0)) throw new SiparisHata('Bu paket ücretsizdir, ödeme gerekmez.');
   if ((p.hesap_tipi || 'bireysel') !== tur)
     throw new SiparisHata(p.hesap_tipi === 'kurumsal' ? 'Kurumsal paketler yalnız kurumsal hesaplar içindir.' : 'Bu paket bireysel hesaplar içindir.', 403);
+  // Paket 26-K: Kurumsal-Pakete erst nach gültiger VKN
+  if (tur === 'kurumsal' && !require('./kurumsal').vknDurumu(user).ok) throw new SiparisHata(require('./kurumsal').VKN_MESAJ, 403);
   // Netto-Preise (fiyat_kdv_dahil=false) werden auf Brutto hochgerechnet
   const listeBrutto = p.fiyat_kdv_dahil === false ? r2(Number(p.fiyat) * (1 + Number(p.kdv_orani) / 100)) : Number(p.fiyat);
   // Kupon (08.12.2026, lib/kupon.js): Belegrabatt auf den NETTO-Listenpreis wie bei Süper.

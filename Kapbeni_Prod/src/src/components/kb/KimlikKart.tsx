@@ -72,7 +72,7 @@ export default function KimlikKart({ kompakt = false }: Props) {
       </p>
       {!dogrulandi && (
         <p className="kb-hs-not" style={{ marginTop: 6 }}>
-          {t('Satın almak ve mesaj yazmak için kimlik gerekmez. İlanların, kimliğin doğrulanınca yayına girer.')}
+          {t("Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir: ilan vermek, fotoğraf yüklemek, mesaj yazmak, favorilere eklemek ve ödemeler. Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.")}
         </p>
       )}
       {!dogrulandi && !IST_APP && (

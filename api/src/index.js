@@ -74,6 +74,8 @@ app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: ipSchlu
 // Paket D1 (P20/P23): App-Endpunkte, öffentlich, eng begrenzt (Absturzmeldungen 60/h, Ping 30/min je IP)
 app.use('/api/mobile/crash', rateLimit({ windowMs: 60*60*1000, max: 60, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } }));
 app.use('/api/mobile/ping', rateLimit({ windowMs: 60*1000, max: 30, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } }));
+// Paket 26-K (08.12.2026): Kimlik-Pflicht zentral für schreibende Aktionen (lib/kimlikZorunlu.js)
+app.use('/api', require('./lib/kimlikZorunlu').kapi);
 app.use('/api/mobile',     require('./routes/mobile'));
 app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/ilanlar',    require('./routes/ilanlar-ekstra')); // overnight5: /boosted,/:id/takip,/:id/fiyat,/:id/view (VOR ilanlar.js)

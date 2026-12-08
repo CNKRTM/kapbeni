@@ -10,7 +10,6 @@ const s: Record<string, string> = {
   "Bekliyor": "Ausstehend",
   "Doğrula": "Bestätigen",
   "Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan verenin kimliğidir{ek}. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.": "Kap Beni ist nur eine Anzeigenplattform und am Verkauf nicht beteiligt. Die einzige Prüfung ist die Identität der inserierenden Person{ek}. Deine Identität wird aus dem Chip deines Ausweises gelesen und mit deinem Gesicht abgeglichen; deine Nummer wird niemandem angezeigt.",
-  "Satın almak ve mesaj yazmak için kimlik gerekmez. İlanların, kimliğin doğrulanınca yayına girer.": "Zum Kaufen und Nachrichtenschreiben brauchst du keine Identitätsprüfung. Deine Anzeigen gehen online, sobald deine Identität bestätigt ist.",
   "Kimlik doğrulama Kap Beni uygulamasında yapılır.": "Die Identitätsprüfung erfolgt in der Kap-Beni-App.",
   "Uygulamayı indir": "App herunterladen",
   "Adım ve soyadım diğer kullanıcılara tam görünsün": "Meinen Vor- und Nachnamen anderen Nutzern vollständig zeigen",
@@ -33,7 +32,6 @@ const s: Record<string, string> = {
   "Kimlik doğrulanmadı": "Identität nicht bestätigt",
   "Kimliğini doğrula": "Identität bestätigen",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "{n} deiner Anzeigen warten auf die Identitätsprüfung. Nach der Bestätigung gehen sie online; ohne Bestätigung innerhalb von 7 Tagen werden sie gelöscht.",
-  "İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.": "Das ist die einzige Prüfung, um Anzeigen aufzugeben. Zum Kaufen und Nachrichtenschreiben ist sie nicht nötig.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Identitätsprüfung, Sichtbarkeit des Namens, Telefonbestätigung (optional)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.": "Wie dein Name für andere Nutzer erscheint (vollständig oder abgekürzt, z. B. B*** Ö***), stellst du im Bereich „Kimlik“ ein.",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.": "Deine Identität bestätigst du in der Kap-Beni-App; den Status und wie dein Name angezeigt wird, siehst du im Bereich „Kimlik“.",
@@ -81,5 +79,14 @@ const s: Record<string, string> = {
   "T.C. KİMLİK NO": "T.C.-IDENTITÄTSNR.",
   "SOYADI / ADI": "NACHNAME / VORNAME",
   "SOYAD / AD": "NACHNAME / VORNAME",
+  // Paket 26-K (08.12.2026): Kimlik-Pflicht für alle, VKN für Kurumsal
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir: ilan vermek, fotoğraf yüklemek, mesaj yazmak, favorilere eklemek ve ödemeler. Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Für Aktionen bei Kap Beni ist eine Identitätsprüfung erforderlich: Anzeigen aufgeben, Fotos hochladen, Nachrichten schreiben, Favoriten speichern und Zahlungen. Stöbern, Suchen und der Support funktionieren auch ohne Prüfung.",
+  "İlan vermek, mesaj yazmak, favoriler ve ödemeler için kimlik doğrulaması gereklidir.": "Für Anzeigen, Nachrichten, Favoriten und Zahlungen ist eine Identitätsprüfung erforderlich.",
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir. Kimliğini doğruladıktan sonra devam edebilirsin.": "Für Aktionen bei Kap Beni ist eine Identitätsprüfung erforderlich. Nach der Prüfung kannst du fortfahren.",
+  "Kimlik doğrulaması gerekli": "Identitätsprüfung erforderlich",
+  "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Stöbern, Suchen und der Support funktionieren auch ohne Identitätsprüfung.",
+  "Daha sonra": "Später",
+  "Zorunlu": "Pflicht",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Für Firmenfunktionen trage zuerst eine gültige Steuernummer (VKN) ein (Hesabım › Satıcı bilgileri).",
 }
 export default s

@@ -49,6 +49,10 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     // Fehlercode (z. B. 'kufur', 'yasakli_urun') mitgeben, damit Masken gezielt reagieren können.
     const fehler: Error & { kod?: string } = new Error(e.hata ? t(e.hata) : (e.message || e.error || t('Hata oluştu')))
     fehler.kod = (err as { kod?: string }).kod
+    // Paket 26-K: Kimlik-Sperre des Servers → Hinweis mit Knopf „Kimliğini doğrula“ (components/kb/KimlikGerekliModal)
+    if (res.status === 403 && fehler.kod === 'KIMLIK_GEREKLI') {
+      window.dispatchEvent(new CustomEvent('kb-kimlik-gerekli', { detail: { mesaj: (err as { mesaj?: string }).mesaj } }))
+    }
     // Kupon (08.12.2026): ganze Antwort mitgeben (kupon_hata + Parameter für die Übersetzung)
     ;(fehler as Error & { daten?: unknown; status?: number }).daten = err
     ;(fehler as Error & { status?: number }).status = res.status

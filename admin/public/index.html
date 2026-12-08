@@ -1396,7 +1396,7 @@ async function vMusteriler(sabitTip){
   if(!el('m-tbody')) V(`<div id="m-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px"></div>
     <div class="card"><div class="card-body" style="padding-bottom:12px"><div class="mf-bar">
       <div style="flex:1;min-width:220px"><label for="mf-q">Ara</label><input id="mf-q" placeholder="Müşteri no, ad, e-posta, telefon, VKN, IP…" onkeydown="if(event.key==='Enter')mFiltre()"/></div>
-      ${sabitTip?'':`<div><label for="mf-tip">Tip</label><select id="mf-tip" onchange="mFiltre()"><option value="">Tümü</option><option value="bireysel">Bireysel</option><option value="kurumsal">Kurumsal</option><option value="kurumsal_onay">Kurumsal · kayıtlı satıcı değil</option></select></div>`}
+      ${sabitTip?'':`<div><label for="mf-tip">Tip</label><select id="mf-tip" onchange="mFiltre()"><option value="">Tümü</option><option value="bireysel">Bireysel</option><option value="kurumsal">Kurumsal</option><option value="kurumsal_onay">Kurumsal · kayıtlı satıcı değil</option><option value="vkn_bekliyor">Kurumsal · VKN bekliyor</option></select></div>`}
       <div><label for="mf-durum">Durum</label><select id="mf-durum" onchange="mFiltre()">${M_DURUM.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
       <div><label for="mf-bas">Kayıt (başlangıç)</label><input id="mf-bas" type="date" onchange="mFiltre()"/></div>
       <div><label for="mf-bit">Kayıt (bitiş)</label><input id="mf-bit" type="date" onchange="mFiltre()"/></div>
@@ -1471,6 +1471,19 @@ async function vMusteri(no,reiter){
   const fn={ozet:aOzet,zaman:aZaman,ilanlar:aIlanlar,mesajlar:aMesajlar,teklifler:aTeklifler,favoriler:aFavoriler,degerlendirmeler:aDegerlendirmeler,sikayetler:aSikayetler,engeller:aEngeller,ip:aIp,belgeler:aBelgeler,izinler:aIzinler,notlar:aNotlar}[reiter];
   try{ await fn(no,box,d); }catch(e){ if(!/^(401|423)$/.test(e.message)) box.innerHTML='<div class="card"><div class="card-body" style="color:#b91c1c">Bu bölüm yüklenemedi.</div></div>'; }
 }
+// Paket 26-K: drei Häkchen Kimlik / GSM / VKN (VKN nur Kurumsal) mit Dokumenttyp und Prüfweg
+function dogrulamaHaken(g,kur){
+  if(!g) return '';
+  const h=(ok,ad,ek,title)=>`<span title="${escH(title||'')}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:${ok?'#dcfce7':'#fee2e2'};color:${ok?'#166534':'#991b1b'}">${ok?'✓':'✗'} ${escH(ad)}${ek?` <span style="font-weight:500">· ${escH(ek)}</span>`:''}</span>`;
+  const k=g.kimlik||{}, m=g.gsm||{}, v=g.vkn||{};
+  const kEk=k.ok?[k.belge_etiket,k.belge_ulke,k.no_turu?k.no_turu.toUpperCase():null].filter(Boolean).join(' · '):({yok:'yok',bekliyor:'bekliyor',hatali:'hatalı'}[k.durum]||k.durum);
+  const vEk={tamam:'geçerli',yok:'girilmedi',gecersiz:'geçersiz',kimlik_bekliyor:'kimlik bekliyor',kimlik_uyusmuyor:'kimlikle uyuşmuyor'}[v.durum]||v.durum;
+  return `<div id="akte-dogrulama" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    ${h(k.ok,'Kimlik',kEk,k.yontem_etiket?'Doğrulama yolu: '+k.yontem_etiket+(k.zaman?' · '+fmtDate(k.zaman):''):'')}
+    ${h(m.ok,'GSM',m.ok?'SMS kodu':'doğrulanmadı',m.zaman?fmtDate(m.zaman):'')}
+    ${kur?h(v.ok,'VKN',vEk,'Kontrol: '+(v.yontem==='prufziffer+kimlik'?'Kontrol hanesi + kimlik (şahıs, T.C.)':v.yontem==='prufziffer'?'Kontrol hanesi (GİB algoritması), GİB sorgusu yok':'—')):''}
+  </div>`;
+}
 function akteRahmen(d){
   const u=d.musteri, kur=u.hesap_tipi==='kurumsal', k=noKlasse(u.cinsiyet,u.hesap_tipi);
   const farbe={k:['#dc2626','#fff'],e:['#2563eb','#fff'],kur:['#facc15','#422006'],n:['#64748b','#fff']}[k];
@@ -1503,6 +1516,7 @@ function akteRahmen(d){
           </div>
           <div class="akte-meta"><span>${typ}</span>${kur&&u.yetkili_kisi?`<span>Yetkili: ${escH(u.yetkili_kisi)}</span>`:''}<span>Üyelik: ${fmtDate(u.created_at)}</span>
             <span>${escH([u.sehir,u.ilce].filter(Boolean).join(' / ')||'—')}</span><span>${escH(telGoster(u.phone))}</span><span>${escH(u.email||'')}</span><span>KYC: ${escH(kyc)}</span><span title="Yalnızca maske gösterilir">T.C.: ${u.tc_kayitli?escH(u.tc_maske||'kayıtlı')+(u.tc_dogrulama_durumu==='dogrulandi'?' · doğrulandı':' · doğrulama bekliyor'):'kayıtlı değil'}</span></div>
+          ${dogrulamaHaken(d.dogrulama,kur)}
           <div style="margin-top:6px;font-size:11.5px;color:#93c5fd">${hinweis}${askida&&u.ban_sebebi?` · <span style="color:#fdba74">Askı sebebi: ${escH(u.ban_sebebi)}</span>`:''}</div>
         </div>
       </div>

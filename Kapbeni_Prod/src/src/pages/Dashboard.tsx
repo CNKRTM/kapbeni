@@ -446,7 +446,7 @@ export default function Dashboard({
                 <span className="ic"><i className="ti ti-id" /></span>
                 <div className="tx"><b>{t('Kimliğini doğrula')}</b><small>{bekleyen.length
                   ? t('{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.', { n: bekleyen.length })
-                  : t('İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.')}</small></div>
+                  : t("İlan vermek, mesaj yazmak, favoriler ve ödemeler için kimlik doğrulaması gereklidir.")}</small></div>
                 <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => gehe('kimlik')}>{t('Doğrula')}</button>
               </div>
             </div>

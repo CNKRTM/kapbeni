@@ -118,6 +118,19 @@ function adEslesir(mrz, adaylar) {
   });
 }
 
+/**
+ * Paket 26-K: Dokumenttyp aus der MRZ. TD1 = Karte, TD3 = Pass; Kennnummer 99… = YKN (Yabancı Kimlik
+ * Numarası, gleiche Prüfziffern wie die TCKN). Nur Typ/Staat werden gespeichert, keine Personendaten.
+ */
+function belgeBilgisi(mrz, tc) {
+  const ykn = /^99/.test(String(tc || ''));
+  const ulke = String(mrz.ulke || '').replace(/[^A-Z]/g, '').slice(0, 3) || null;
+  let tur = 'kimlik_karti';
+  if (mrz.tur === 'TD3') tur = 'pasaport';
+  else if (ulke === 'TUR') tur = ykn ? 'yabanci_kimlik' : 'tc_kimlik';
+  return { kimlik_belge_turu: tur, kimlik_belge_ulke: ulke, kimlik_no_turu: ykn ? 'ykn' : 'tckn' };
+}
+
 // ── POST /kod (Website, angemeldet) ───────────────────────────────────────────
 router.post('/kod', kodSinir, authMiddleware, async (req, res) => {
   try {
@@ -282,7 +295,7 @@ router.post('/dogrula', dogrulaSinir, async (req, res) => {
           ? { ok: false, aciklama: 'Bu kimlik başka bir hesapta kayıtlı' }
           : { ok: true, aciklama: 'Kimlik başka bir hesapta kayıtlı değil' };
       }
-      tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc) };
+      tcYeni = { tc_hmac: hmac, tc_maske: tcModul.maske(tc), ...belgeBilgisi(c.mrz, tc) };
     }
 
     // Gesicht (nur Ergebnis der App, auf dem Gerät gerechnet)
@@ -376,6 +389,8 @@ router.post('/geri-al', authMiddleware, async (req, res) => {
     await istemci.query("UPDATE kimlik_app_kodlari SET durum='iptal' WHERE user_id=$1 AND durum IN ('acik','baslatildi')", [uid]);
     await istemci.query('COMMIT');
     await auditLog('kimlik.app_geri_al', 'api', { userId: uid, detay: { silinen_sonuc: sil.rowCount } }).catch(() => {});
+    // Paket 26-K: ohne geprüfte Kimlik sind die İlanlar nicht mehr öffentlich → Suchindex nachziehen
+    require('../lib/meiliSync').syncNutzer(uid).catch(() => {});
     res.json({ tamam: true });
   } catch (e) {
     await istemci.query('ROLLBACK').catch(() => {});
@@ -427,4 +442,4 @@ try {
 } catch (e) { console.error('[kimlik/app] CSCA-Speicher:', e.message); }
 
 module.exports = router;
-module.exports._test = { adEslesir, adMaske, normal, sadeAciklama, sadeKontroller, FACH_RE };
+module.exports._test = { adEslesir, adMaske, normal, sadeAciklama, sadeKontroller, FACH_RE, belgeBilgisi };

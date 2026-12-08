@@ -141,8 +141,9 @@ export default function KimlikMobil() {
         <div className="kb-hs-row" style={{ borderTop: 0, paddingTop: 0, marginBottom: 10 }} data-testid="kimlik-telefon">
           <span className="ic"><i className="ti ti-device-mobile-message" /></span>
           <div className="tx">
-            <b>{t('Cep telefonu doğrulaması')} <span style={{ color: 'var(--mute)', fontWeight: 600, fontSize: 12 }}>{t('(zorunlu)')}</span></b>
-            <small>{durum.telefon_dogrulandi
+            {/* E2E 26 F2: „zorunlu“ in der kleinen Zeile, damit es am Handy nicht mit der Überschrift abgeschnitten wird */}
+            <b>{t('Cep telefonu doğrulaması')}</b>
+            <small><span style={{ fontWeight: 700 }}>{t('Zorunlu')}</span> · {durum.telefon_dogrulandi
               ? t('SMS koduyla doğrulandı · {tarih}', { tarih: tarih(durum.telefon_dogrulama_zamani) })
               : t('Kimlik kontrolünden önce numarana SMS ile 6 haneli bir kod gönderilir.')}</small>
           </div>

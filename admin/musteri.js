@@ -58,6 +58,7 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
   const LISTE_BASIS = `
     SELECT u.id, u.musteri_no, u.ad, u.soyad, u.email, u.phone, u.hesap_tipi, u.firma_adi, u.vkn, u.cinsiyet, u.durum, u.ban_sebebi,
            u.test_verisi, u.created_at, u.silinme_istegi, u.silindi_at, u.kurumsal_onaylandi, u.kayitli_satici, u.sehir, u.ilce,
+           u.tc_dogrulama_durumu, u.kimlik_belge_turu, (u.telefon_dogrulanan IS NOT NULL AND u.telefon_dogrulanan = u.phone) AS gsm_dogrulandi,
            GREATEST((SELECT max(created_at) FROM ilanlar WHERE user_id=u.id), (SELECT max(ilan_created_at) FROM ilan_arsiv WHERE user_id=u.id)) AS son_ilan,
            (SELECT count(*) FROM ilanlar WHERE user_id=u.id)::int AS ilan_sayisi,
            COALESCE((SELECT max(created_at) FROM musteri_olaylari WHERE user_id=u.id AND olay='giris'),
@@ -85,7 +86,12 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
       const tip = String(req.query.tip || '');
       if (tip === 'bireysel') w.push("COALESCE(hesap_tipi,'bireysel') <> 'kurumsal'");
       if (tip === 'kurumsal') w.push("hesap_tipi = 'kurumsal'");
-      if (tip === 'kurumsal_onay') w.push("hesap_tipi = 'kurumsal' AND kayitli_satici IS NOT TRUE");   // E2E2: keine Freigabe mehr, nur Kayıtlı ja/nein
+      if (tip === 'kurumsal_onay') w.push("hesap_tipi = 'kurumsal' AND kayitli_satici IS NOT TRUE");
+      // Paket 26-K: Kurumsal ohne gültige VKN (leer oder falsche Länge; Prüfziffer prüft die Akte) und Kimlik-Filter
+      if (tip === 'vkn_bekliyor') w.push("hesap_tipi = 'kurumsal' AND (vkn IS NULL OR vkn !~ '^([0-9]{10}|[0-9]{11})$')");
+      const kd = String(req.query.kimlik || '');
+      if (kd === 'dogrulandi') w.push("tc_dogrulama_durumu = 'dogrulandi'");
+      if (kd === 'bekliyor') w.push("tc_dogrulama_durumu IS DISTINCT FROM 'dogrulandi'");   // E2E2: keine Freigabe mehr, nur Kayıtlı ja/nein
       const d = String(req.query.durum || '');
       if (d === 'aktif') w.push("durum='aktif' AND son_ilan > NOW() - interval '28 days'");
       if (d === 'aktif_degil') w.push("durum='aktif' AND (son_ilan IS NULL OR son_ilan <= NOW() - interval '28 days')");
@@ -158,6 +164,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     res.json({
       musteri: temizle(u), hesap_durum: hesapDurum(u), aktif: gun != null && gun <= 28, son_ilan: sonIlan, son_ilan_gun: gun,
       silme_kalan_gun: silmeKalan, vkn_gecerli: u.vkn ? vknGecerli(u.vkn) : null,
+      // Paket 26-K: drei Häkchen Kimlik / GSM / VKN mit Dokumenttyp und Prüfweg
+      dogrulama: require('../api/src/lib/kimlikZorunlu').dogrulamaOzeti(u),
       kpi: { ilan: il, arsiv: ar.n, mesaj: mes, teklif: tek, sikayet: sik, giris },
       kyc: kyc || null, paket: abo || null, kategoriler: kat,
     });

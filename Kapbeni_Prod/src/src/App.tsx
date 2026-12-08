@@ -1,3 +1,5 @@
+import { kimlikTamamMi } from './lib/tcDurum'
+import KimlikGerekliModal, { kimlikGerekliGoster } from './components/kb/KimlikGerekliModal'
 import { useFabAusweichen } from './lib/fabAusweichen'
 import { t } from './lib/dil'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -291,6 +293,8 @@ export default function App() {
   const [sellVorwahl, setSellVorwahl] = useState<string | null>(null)
   const openSell = (k?: unknown) => {
     if (!isLoggedIn) { setShowAuthModal(true); return }
+    // Paket 26-K: ohne geprüfte Kimlik kein İlan ver (Server sperrt ebenfalls) – Hinweis statt halb ausgefüllter Maske
+    if (user && !kimlikTamamMi(user)) { kimlikGerekliGoster(); return }
     setSellVorwahl(typeof k === 'string' ? k : (activeTab === 'discover' ? selectedCategory : null))
     setShowSellModal(true)
   }
@@ -1334,6 +1338,8 @@ export default function App() {
         />
       )}
       {ilanHakkiAcik && <PackagesModal onClose={() => setIlanHakkiAcik(false)} />}
+      {/* Paket 26-K: Hinweis „Kimlik doğrulaması gerekli“ (403 KIMLIK_GEREKLI oder Vorabprüfung) */}
+      <KimlikGerekliModal onKimlikSayfasi={() => panelAc('kimlik')} />
       {superKasse && <SuperKasse detay={superKasse} onClose={() => setSuperKasse(null)} onGiris={() => setShowAuthModal(true)} />}
       {odemeSonuc && (
         <OdemeSonucModal

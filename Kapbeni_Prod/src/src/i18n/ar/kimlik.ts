@@ -10,7 +10,6 @@ const s: Record<string, string> = {
   "Bekliyor": "قيد الانتظار",
   "Doğrula": "تحقّق",
   "Kap Beni yalnızca ilan platformudur ve satışa taraf değildir. Tek kontrol, ilan verenin kimliğidir{ek}. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.": "Kap Beni منصة إعلانات فقط وليست طرفًا في البيع. الفحص الوحيد هو هوية صاحب الإعلان{ek}. تُقرأ هويتك من شريحة بطاقتك وتُطابَق مع وجهك؛ ولا يُعرض رقمك لأي أحد.",
-  "Satın almak ve mesaj yazmak için kimlik gerekmez. İlanların, kimliğin doğrulanınca yayına girer.": "لا تحتاج إلى التحقق من الهوية للشراء أو كتابة الرسائل. تُنشر إعلاناتك بعد التحقق من هويتك.",
   "Kimlik doğrulama Kap Beni uygulamasında yapılır.": "يتم التحقق من الهوية في تطبيق Kap Beni.",
   "Uygulamayı indir": "حمّل التطبيق",
   "Adım ve soyadım diğer kullanıcılara tam görünsün": "إظهار اسمي ولقبي كاملين للمستخدمين الآخرين",
@@ -33,7 +32,6 @@ const s: Record<string, string> = {
   "Kimlik doğrulanmadı": "لم يتم التحقق من الهوية",
   "Kimliğini doğrula": "تحقّق من هويتك",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "{n} من إعلاناتك بانتظار التحقق من الهوية. تُنشر بعد التحقق؛ وإذا لم يتم التحقق خلال 7 أيام تُحذف.",
-  "İlan vermek için tek gereken kontrol budur. Satın almak ve mesaj yazmak için gerekmez.": "هذا هو الفحص الوحيد المطلوب لنشر الإعلانات. ولا يلزم للشراء أو كتابة الرسائل.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "التحقق من الهوية، ظهور الاسم، تأكيد الهاتف (اختياري)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.": "يمكنك اختيار كيف يظهر اسمك للمستخدمين الآخرين (كاملًا أو مختصرًا، مثل B*** Ö***) من قسم „Kimlik“ (الهوية).",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.": "تتحقق من هويتك في تطبيق Kap Beni؛ ويمكنك رؤية الحالة وكيف يظهر اسمك في قسم „Kimlik“ (الهوية).",
@@ -81,5 +79,14 @@ const s: Record<string, string> = {
   "T.C. KİMLİK NO": "رقم الهوية التركية",
   "SOYADI / ADI": "اللقب / الاسم",
   "SOYAD / AD": "اللقب / الاسم",
+  // Paket 26-K (08.12.2026): Kimlik-Pflicht für alle, VKN für Kurumsal
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir: ilan vermek, fotoğraf yüklemek, mesaj yazmak, favorilere eklemek ve ödemeler. Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "يلزم التحقق من الهوية لإجراء العمليات على Kap Beni: نشر الإعلانات، رفع الصور، كتابة الرسائل، الإضافة إلى المفضلة والمدفوعات. التصفح والبحث والدعم متاحة دون تحقق.",
+  "İlan vermek, mesaj yazmak, favoriler ve ödemeler için kimlik doğrulaması gereklidir.": "يلزم التحقق من الهوية للإعلانات والرسائل والمفضلة والمدفوعات.",
+  "Kap Beni'de işlem yapmak için kimlik doğrulaması gereklidir. Kimliğini doğruladıktan sonra devam edebilirsin.": "يلزم التحقق من الهوية لإجراء العمليات على Kap Beni. بعد التحقق من هويتك يمكنك المتابعة.",
+  "Kimlik doğrulaması gerekli": "التحقق من الهوية مطلوب",
+  "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "التصفح والبحث والدعم متاحة دون التحقق من الهوية.",
+  "Daha sonra": "لاحقًا",
+  "Zorunlu": "إلزامي",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "لاستخدام ميزات الشركات أضف أولاً رقمًا ضريبيًا صالحًا (VKN) (Hesabım › Satıcı bilgileri).",
 }
 export default s

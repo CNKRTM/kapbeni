@@ -13,11 +13,20 @@
 const GESPERRTE_NUTZER = `'banlı','banli','askida','parked'`
 
 /** SQL-Bedingung für die Tabelle ilanlar mit dem Alias `a` (Standard i). */
+// Paket 26-K (Burak 08.12.2026): İlanlar von Konten ohne geprüfte Kimlik sind unsichtbar, bis die Kimlik
+// geprüft ist. Reine Abfragebedingung – an den İlanlar selbst wird nichts geändert (Bestand bleibt, wie er ist).
+// Notschalter TC_DOGRULAMA_MODU=kapali hebt die Bedingung auf.
+function kimlikSql(a) {
+  if (!require('../services/tcDogrulama').zorunlu()) return ''
+  return `
+    AND EXISTS (SELECT 1 FROM users kdu WHERE kdu.id=${a}.user_id AND kdu.tc_dogrulama_durumu='dogrulandi')`
+}
+
 function oeffentlichSql(a = 'i') {
   return `(${a}.ilan_durum='aktif'
     AND COALESCE(${a}.yayin_durum,'canli') NOT IN ('askida','sona_erdi','kaldirildi')
     AND COALESCE(${a}.parked,false)=false
-    AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER})))`
+    AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER}))${kimlikSql(a)})`
 }
 
 // ════════════════════════════════════════════════════════════════════════════

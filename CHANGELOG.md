@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.99.0 — 2026-12-08
+
+Kimlik-Pflicht für alle (26-K), VKN für Kurumsal, F8/F9/F2, kein horizontales Verschieben
+
 ## 1.98.1 — 2026-12-08
 
 F1 Kontowechsel: keine Daten des vorherigen Kontos (Hesabım, Mesajlar, Favoriler, Bildirimler); F2 Kimlik: Telefon-Doğrulama als Pflicht, alte Zeile entfernt

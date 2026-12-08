@@ -100,6 +100,12 @@ html[dir="rtl"] .kb-spr-kasse .ti-chevron-right,html[dir="rtl"] .kb-spr-kasse .t
 .kb-spr-sahip{margin-top:14px;padding:14px;border-radius:var(--r);background:var(--redsoft);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .kb-spr-sahip .tx{flex:1 1 200px;min-width:0;font-size:13.5px;color:var(--ink2);line-height:1.45}
 .kb-spr-sahip .tx b{display:block;color:var(--ink);font-size:14.5px}
+/* E2E 26 F9: in der İlanlarım-Karte (2 Spalten am Handy) darf der Kasten nicht über die Karte ragen */
+.kb-hs-ilan .alt .kb-spr-sahip{min-width:0;max-width:100%;padding:10px;gap:8px;box-sizing:border-box}
+.kb-hs-ilan .alt{flex-wrap:wrap;min-width:0}
+.kb-hs-ilan .alt .kb-spr-sahip .tx{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+.kb-hs-ilan .alt .kb-spr-sahip .tx b{font-size:13px;overflow-wrap:anywhere}
+.kb-hs-ilan .alt .kb-spr-sahip .kb-btn{width:100%;min-width:0;white-space:normal;height:auto;min-height:38px;justify-content:center;text-align:center}
 .kb-spr-etiket{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#7A5600;white-space:nowrap}
 
 /* Kasse */

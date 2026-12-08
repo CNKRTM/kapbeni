@@ -107,6 +107,7 @@ async function hesaplaSuper(db, user, { ilan_id, kod, kupon_kodu }, opt = {}) {
 /** Preis für ein Kurumsal-Kontingent. Nur kurumsal Konten (users.hesap_tipi, wie beim Paketkauf). */
 async function hesaplaKurumsal(db, user, { kod, kupon_kodu }, opt = {}) {
   if (tur(user) !== 'kurumsal') throw new SuperHata('Kurumsal paketler yalnız kurumsal hesaplar içindir.', 403);
+  if (!require('./kurumsal').vknDurumu(user).ok) throw new SuperHata(require('./kurumsal').VKN_MESAJ, 403);   // Paket 26-K
   const f = (await db.query(`SELECT * FROM super_fiyatlar WHERE kod=$1 AND aktif AND tur='kurumsal'`, [String(kod || '').slice(0, 40)])).rows[0];
   if (!f) throw new SuperHata('Kurumsal Süper paketi bulunamadı.', 404);
   const k = await kuponUygula(db, user, kupon_kodu, 'super_kurumsal', [{ netto_kurus: KDV.kurus(f.fiyat), urun_kodu: f.kod }], opt);

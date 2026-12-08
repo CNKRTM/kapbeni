@@ -377,6 +377,9 @@ router.get('/:uuid', async (req, res) => {
     const istEigentuemer = betrachter != null && betrachter === rows[0].user_id;
     if (VERBORGEN.includes(rows[0].ilan_durum) && !istEigentuemer)
       return res.status(404).json({ hata: 'İlan bulunamadı' });
+    // Paket 26-K: İlanlar von Konten ohne geprüfte Kimlik sind öffentlich unsichtbar (lib/oeffentlich.js), auch per Direktlink
+    if (!istEigentuemer && rows[0].satici_tc_durumu !== 'dogrulandi' && require('../services/tcDogrulama').zorunlu())
+      return res.status(404).json({ hata: 'İlan bulunamadı' });
 
     const { rows: foto } = await query('SELECT * FROM ilan_fotograflar WHERE ilan_id=$1 ORDER BY sira', [rows[0].id]);
     const ozellikler = await ozellik.ilanOzellikleri(rows[0].id);
