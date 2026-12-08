@@ -10,6 +10,9 @@
 //  POST /iyzico-callback      (öffentlich, urlencoded) Token bei iyzico prüfen, verbuchen, 303
 //  GET  /siparis/:no          (auth, eigene Bestellung)
 //  GET  /siparislerim         (auth) letzte Bestellungen
+//  GET  /donus                Rücksprung vom CNKRT-Gateway (Paket 26-G) → #/odeme/sonuc
+//  Seit Paket 26-G (08.12.2026): Ist die Integration „cankartim_gateway“ aktiv, läuft die Zahlung über das
+//  Gateway (lib/gateway.js, Webhook routes/gatewayWebhook.js); sonst wie bisher direkt über iyzico.
 // ════════════════════════════════════════════════════════════════════════════
 const express = require('express');
 const router = express.Router();
@@ -18,6 +21,8 @@ const { authMiddleware } = require('../middleware/auth');
 const iyzico = require('../lib/iyzico');
 const PS = require('../lib/paketSiparis');
 const { istemciIp } = require('../lib/olay');
+const GW = require('../lib/gateway');
+const SA = require('../lib/siteAyar');
 
 const SONUC_URL = (no) => `https://kapbeni.com/#/odeme/sonuc${no ? `?siparis=${encodeURIComponent(no)}` : ''}`;
 const KULLANILAMIYOR = 'Ödeme şu an kullanılamıyor.';
@@ -28,8 +33,17 @@ router.post(['/vitamin-baslat', '/param-webhook'], (req, res) =>
   res.status(410).json({ hata: 'Bu ödeme yolu kaldırıldı. Paket satın alma: kapbeni.com → Paketler.' }));
 
 router.get('/config', async (req, res) => {
-  const cfg = await iyzico.ayar().catch(() => null);
-  res.json({ aktif: !!cfg, saglayici: 'iyzico', mod: cfg ? cfg.mod : 'disabled', sandbox: cfg ? cfg.sandbox : null });
+  const gw = await GW.ayar().catch(() => null);
+  const cfg = gw ? null : await iyzico.ayar().catch(() => null);
+  const grenze = await SA.faturaAyar(query).then((f) => f.tcknGrenze).catch(() => SA.TCKN_GRENZE_STANDART);
+  if (gw) return res.json({ aktif: true, saglayici: GW.SAGLAYICI, mod: gw.mod, sandbox: gw.mod !== 'live', tckn_grenze: grenze });
+  res.json({ aktif: !!cfg, saglayici: 'iyzico', mod: cfg ? cfg.mod : 'disabled', sandbox: cfg ? cfg.sandbox : null, tckn_grenze: grenze });
+});
+
+// Rücksprung vom Gateway (donus_url). Kein Status aus der Adresse: maßgeblich ist der Webhook bzw. der Abgleich.
+router.get('/donus', (req, res) => {
+  const no = String(req.query.siparis || '');
+  res.redirect(303, SONUC_URL(/^KB-\d{6,}$/.test(no) ? no : null));
 });
 
 router.get('/fatura-bilgisi', authMiddleware, async (req, res) => {
@@ -46,6 +60,8 @@ router.get('/fatura-bilgisi', authMiddleware, async (req, res) => {
     adres: son.fatura_adres || (kurumsal ? u.ticari_adres || '' : ''),
     il: son.fatura_il || u.sehir || '', ilce: son.fatura_ilce || u.ilce || '',
     posta_kodu: son.fatura_posta_kodu || '', telefon: son.fatura_telefon || u.phone || '', eposta: u.email || '',
+    // K4: nur die Maske aus der Kimlik-Prüfung (Klartext wird nie gespeichert)
+    tckn_maske: kurumsal ? null : (u.tc_maske || null),
   });
 });
 
@@ -71,16 +87,21 @@ async function odemeBaslat(req, res, hesaplaFn) {
     if (b.onaylar?.mesafeli_satis !== true || b.onaylar?.on_bilgilendirme !== true)
       return res.status(400).json({ hata: 'Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.', alan: 'onaylar' });
     // Erst prüfen, ob überhaupt bezahlt werden kann — sonst wird nichts angelegt
-    const cfg = await iyzico.ayar().catch(() => null);
-    if (!cfg) return res.status(503).json({ hata: KULLANILAMIYOR });
+    const gw = await GW.ayar().catch(() => null);
+    const cfg = gw ? null : await iyzico.ayar().catch(() => null);
+    if (!gw && !cfg) return res.status(503).json({ hata: KULLANILAMIYOR });
     await PS.suresiDolanlar().catch(() => {});
     const acik = (await query(`SELECT count(*)::int n FROM paket_siparisleri WHERE user_id=$1 AND created_at > now() - interval '30 minutes'`, [req.user.id])).rows[0].n;
     if (acik >= 5) return res.status(429).json({ hata: 'Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.' });
     const h = await hesaplaFn(pool, req.user, b);
     const fatura = PS.faturaKontrol(req.user, b.fatura || {});
+    // K4: T.C./YKN ab Betrag nach Kupon ≥ Grenze (Sistem Ayarları), sonst null
+    const tk = await PS.tcknKontrol(req.user, b.fatura || {}, h.toplam);
     const ip = istemciIp(req);
-    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: cfg.mod });
+    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: gw ? gw.mod : cfg.mod });
+    if (tk) await query('UPDATE paket_siparisleri SET fatura_tckn_maske=$2 WHERE id=$1', [s.id, tk.maske]);
     if (Array.isArray(h.kalemler)) s.kalemler = h.kalemler;   // Sammelkasse: basketItems je İlan
+    if (gw) return gatewayBaslat(req, res, gw, s, h, { ip, tckn: tk?.tckn || null });
     let r;
     try {
       r = await iyzico.checkoutFormBaslat(cfg, s, { id: req.user.musteri_no || `U${req.user.id}`, ad: req.user.ad, soyad: req.user.soyad,
@@ -98,6 +119,24 @@ async function odemeBaslat(req, res, hesaplaFn) {
     console.error('[odeme] baslat', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' });
   }
 }
+// Paket 26-G: Zahlung beim Gateway anlegen. Fehler des Gateways zur T.C. gehen als Feldfehler an die Kasse.
+async function gatewayBaslat(req, res, gw, s, h, opt) {
+  await query(`UPDATE paket_siparisleri SET saglayici=$2, updated_at=now() WHERE id=$1`, [s.id, GW.SAGLAYICI]);
+  s.saglayici = GW.SAGLAYICI;
+  const user = (await query('SELECT id, efatura_mukellef FROM users WHERE id=$1', [req.user.id])).rows[0] || req.user;
+  const r = await GW.odemeBaslat(gw, s, h, user, opt);
+  if (!r.ok) {
+    await PS.basarisizIsaretle(s.id, 'gateway_baslatilamadi', { kod: r.kod || null, status: r.status || null, alan: r.alan || null });
+    const tcknHata = r.alan === 'tckn' || r.alan === 'alici.tckn' || /tckn/.test(String(r.kod || ''));
+    if (tcknHata) return res.status(400).json({ hata: r.kod === 'earsiv_grenze_tckn' ? PS.TCKN_ZORUNLU : PS.TCKN_GECERSIZ, alanlar: ['tckn'], siparis_no: s.siparis_no });
+    console.error('[odeme] gateway baslat', s.siparis_no, r.status, r.kod);
+    return res.status(502).json({ hata: 'Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.', siparis_no: s.siparis_no });
+  }
+  await query(`UPDATE paket_siparisleri SET gateway_odeme_id=$2, updated_at=now() WHERE id=$1`, [s.id, r.odeme_id]);
+  await PS.olay(pool, s.id, 'gateway_baslatildi', { mod: gw.mod, odeme_id: r.odeme_id, token_bitis: r.token_bitis, tekrar: r.tekrar, tckn: !!opt.tckn });
+  res.status(201).json({ siparis_no: s.siparis_no, odeme_url: r.odeme_url, toplam: Number(s.toplam), sandbox: gw.mod !== 'live' });
+}
+
 router.post('/paket/baslat', authMiddleware, (req, res) => odemeBaslat(req, res, PS.hesapla));
 
 // iyzico schickt den Käufer per POST (application/x-www-form-urlencoded, Feld token) hierher.
@@ -149,12 +188,19 @@ const SIPARIS_SQL = `SELECT s.*,
     (SELECT k.bitis FROM super_kontingent k WHERE k.siparis_id=s.id AND k.iptal_at IS NULL) AS super_kontingent_bitis
   FROM paket_siparisleri s`;
 
+const _sonSorgu = new Map();
 router.get('/siparis/:no', authMiddleware, async (req, res) => {
   const no = String(req.params.no || '');
   if (!/^KB-\d{6,}$/.test(no)) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
   await PS.suresiDolanlar().catch(() => {});
-  const s = (await query(`${SIPARIS_SQL} WHERE s.siparis_no=$1 AND s.user_id=$2`, [no, req.user.id])).rows[0];
+  let s = (await query(`${SIPARIS_SQL} WHERE s.siparis_no=$1 AND s.user_id=$2`, [no, req.user.id])).rows[0];
   if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+  // Paket 26-G: Webhook noch nicht da → einmal beim Gateway nachfragen (höchstens alle 3 s je Bestellung)
+  if (s.durum === 'beklemede' && s.gateway_odeme_id && Date.now() - (_sonSorgu.get(s.id) || 0) > 3000) {
+    _sonSorgu.set(s.id, Date.now()); if (_sonSorgu.size > 500) _sonSorgu.clear();
+    await GW.esitle(s);
+    s = (await query(`${SIPARIS_SQL} WHERE s.id=$1`, [s.id])).rows[0];
+  }
   if (s.kalem_tipi === 'super_sepet') s.kalemler = (await query('SELECT * FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira', [s.id])).rows;
   res.json(PS.kundeGorunum(s));
 });

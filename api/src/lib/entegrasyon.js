@@ -58,6 +58,19 @@ const SAGLAYICILAR = [
       { key: 'sandboxUrl', label: 'Sandbox URL (Test)', varsayilan: 'https://ofis-sandbox-api.kolaybi.com' },
       { key: 'otomatik', label: 'Ödeme sonrası otomatik fatura', tip: 'select', secenekler: ['evet', 'hayir'], varsayilan: 'evet' },
     ] },
+  // Paket 26-G (08.12.2026): Zahlung + Rechnung über das CNKRT-Gateway (lib/gateway.js). Schlüssel nur aus
+  // /etc/kapbeni.env (KAPBENI_GATEWAY_*, trägt Burak ein), im Admin nur „tanımlı / değil“. Modus-Standard aus
+  // KAPBENI_GATEWAY_MOD. Aktiv = Kasse läuft über das Gateway statt direkt über iyzico.
+  { key: 'cankartim_gateway', ad: 'Cankartim Ödeme Gateway', aciklama: 'Paket/kredi/Süper ödemeleri ve faturalar Cankartim sunucusu üzerinden (iyzico + KolayBi). Webhook: https://kapbeni.com/api/odeme/gateway-webhook', kategori: 'odeme', ikon: '🏦',
+    modlar: ['disabled', 'test', 'live'], varsayilanMod: ['disabled', 'test', 'live'].includes(process.env.KAPBENI_GATEWAY_MOD) ? process.env.KAPBENI_GATEWAY_MOD : 'disabled',
+    alanlar: [
+      { key: 'baseUrl', label: 'Gateway Base URL', zorunlu: true, env: 'KAPBENI_GATEWAY_BASE_URL', varsayilan: 'https://test.cankartim.com/api/odeme-gateway/kapbeni/v1' },
+      { key: 'keyId', label: 'Key-Id (KAPBENI_GATEWAY_KEY_ID, .env)', secret: true, zorunlu: true, env: 'KAPBENI_GATEWAY_KEY_ID', envSadece: true },
+      { key: 'secret', label: 'Secret (KAPBENI_GATEWAY_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_SECRET', envSadece: true },
+      { key: 'webhookSecret', label: 'Webhook-Secret (KAPBENI_GATEWAY_WEBHOOK_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_WEBHOOK_SECRET', envSadece: true },
+      { key: 'webhookUrl', label: 'Webhook URL (Gateway’e bildirilen)', varsayilan: 'https://kapbeni.com/api/odeme/gateway-webhook' },
+      { key: 'returnOrigin', label: 'Return-Origin', varsayilan: 'https://kapbeni.com' },
+    ] },
   // Sammelliste 2, Punkt 19: Push an die App. Service-Account-JSON trägt Burak selbst ein (Firebase-Konsole).
   { key: 'fcm', ad: 'Firebase Push (FCM)', aciklama: 'Uygulamaya anlık bildirim: yeni mesaj', kategori: 'bildirim', ikon: '🔔',
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
@@ -246,6 +259,7 @@ async function listeMaskeli() {
 async function kaydet(key, { mod, degerler = {} }, adminId) {
   const t = tanim(key); if (!t) { const e = new Error('Bilinmeyen sağlayıcı'); e.status = 404; throw e; }
   if (mod && !t.modlar.includes(mod)) { const e = new Error('Geçersiz mod: ' + mod); e.status = 400; throw e; }
+  if (key === 'cankartim_gateway' && mod === 'live' && ORTAM !== 'prod') { const e = new Error('Staging sunucusunda gateway canlı moda alınamaz (yalnız test).'); e.status = 400; throw e; }
   if (key === 'iyzico' && mod === 'live' && ORTAM !== 'prod') { const e = new Error('Staging sunucusunda iyzico canlı moda alınamaz (yalnız test/sandbox).'); e.status = 400; throw e; }
   const satir = await satirOku(key);
   let gizli = {}; if (satir?.credentials) { try { gizli = coz(satir.credentials); } catch { gizli = {}; } }
@@ -339,6 +353,13 @@ const TESTLER = {
   async nas_yedek(a) { return require('./nasYedek').yoklama(a.degerler); },
   // Nur Token holen – es wird nichts angelegt (kein Cari, kein Beleg)
   async kolaybi(a) { return require('./kolaybi').baglantiTesti(a.degerler, a.mod); },
+  // Paket 26-G: signierter GET /odeme/ping (keine Zahlung, kein Beleg)
+  async cankartim_gateway(a) {
+    const G = require('./gateway');
+    const cfg = G.cfgAus(a);
+    if (!cfg) throw new Error('Gateway yapılandırması eksik veya Base URL geçersiz (https gerekli)');
+    return G.ping(cfg);
+  },
 };
 async function googleTest(a) {
   // Unbrauchbarer Code: invalid_grant = Client-ID/Secret stimmen, invalid_client = falsch.

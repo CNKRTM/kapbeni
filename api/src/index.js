@@ -22,6 +22,8 @@ const APP_ORIGINS = ['https://localhost'];
 const corsWeb = { origin: '*', methods: ['GET','POST','PUT','DELETE','PATCH'] };
 const corsApp = { origin: true, credentials: true, methods: ['GET','POST','PUT','DELETE','PATCH'], maxAge: 600 };
 app.use(cors((req, cb) => cb(null, APP_ORIGINS.includes(req.headers.origin) ? corsApp : corsWeb)));
+// Paket 26-G: Gateway-Webhook braucht den Rohkörper für die HMAC-Prüfung → vor express.json()
+app.post('/api/odeme/gateway-webhook', express.raw({ type: () => true, limit: '256kb' }), require('./routes/gatewayWebhook'));
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('combined'));
 // Archiv beendeter Inserate (Auftragssammlung G) ist NIE oeffentlich — der Admin

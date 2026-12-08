@@ -1,0 +1,484 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Paket 26-G (08.12.2026): Anbindung an das CNKRT-Zahlungs-Gateway (Cankartim-Server v4.8.x).
+//  Schnittstelle: docs/KAPBENI_GATEWAY.md auf dem Cankartim-Server, Zusammenfassung in
+//  uebergabe/27-gateway-bau-cnkrt.md. Basis https://test.cankartim.com/api/odeme-gateway/kapbeni/v1.
+//
+//  Kap Beni ist nur Plattform: über das Gateway laufen ausschließlich Kap-Beni-eigene Leistungen
+//  (İlan-Pakete, Kredi, Süper İlan). Kein Kauf zwischen Nutzern, kein Geldfluss zwischen Nutzern über Kap Beni.
+//
+//  Ablauf:
+//   1. routes/odeme.js odemeBaslat → odemeBaslat() hier: POST /odeme (signiert) → odeme_url
+//   2. Käufer zahlt auf der iyzico-Seite; iyzico ruft den Callback des GATEWAYS, das Gateway leitet
+//      auf donus_url (= https://kapbeni.com/api/odeme/donus?siparis=…) zurück.
+//   3. Das Gateway schickt signierte Webhooks an POST /api/odeme/gateway-webhook (routes/gatewayWebhook.js)
+//      → olayIsle(): odeme.basarili → paketSiparis.odendiIsaretle (genau einmal), fatura.hazir →
+//      PDF holen (GET /odeme/:id/fatura.pdf) und selbst per Mail schicken (kein receiver_email, K5).
+//   4. İade aus dem Admin: lib/iade.js → iadeBaslat() hier (POST /odeme/:id/iade), Rest per Webhook.
+//   Rückfall ohne Webhook: esitle() fragt GET /odeme/:id (Cron gateway_esitle, Abruf der Bestellung).
+//
+//  Signatur (beide Richtungen): X-KB-Key-Id, X-KB-Timestamp (±300 s), X-KB-Nonce (UUID v4),
+//  X-KB-Signature = hex(HMAC-SHA256(secret, ts\nnonce\nMETHOD\npath\nsha256hex(body))), path mit /api-Präfix.
+//  Schlüssel nur aus Admin › Entegrasyonlar „cankartim_gateway“ bzw. ENV (KAPBENI_GATEWAY_*).
+//  Nie Schlüssel loggen oder ausgeben.
+// ════════════════════════════════════════════════════════════════════════════
+const crypto = require('crypto');
+const fs = require('fs');
+const { pool } = require('../db/pool');
+const entegrasyon = require('./entegrasyon');
+
+const SAGLAYICI = 'cankartim_gateway';
+const WEBHOOK_YOL = '/api/odeme/gateway-webhook';
+const ZAMAN_PENCERE_S = 300;
+const ZAMAN_ASIMI_MS = 15000;
+
+const sha256 = (b) => crypto.createHash('sha256').update(b || '').digest('hex');
+const iki = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
+const kisalt = (v, n) => (v == null ? null : String(v).slice(0, n));
+
+// Austauschbar für Tests (Mail-Attrappe)
+const B = { mail: (...a) => require('../utils/mailer').sendMail(...a) };
+
+/** Signatur wie docs/KAPBENI_GATEWAY.md. */
+function imza(secret, ts, nonce, method, yol, govde) {
+  return crypto.createHmac('sha256', secret).update(`${ts}\n${nonce}\n${String(method).toUpperCase()}\n${yol}\n${sha256(govde)}`).digest('hex');
+}
+
+/** Konfiguration aus einem entegrasyon.ayar()-Objekt (auch für den Verbindungstest). null = nicht nutzbar. */
+function cfgAus(a) {
+  if (!a || a.mod === 'disabled') return null;
+  const d = a.degerler || {};
+  if (!d.baseUrl || !d.keyId || !d.secret || !d.webhookSecret) return null;
+  let u; try { u = new URL(d.baseUrl); } catch { return null; }
+  // https Pflicht; http nur für die lokale Test-Attrappe (Loopback)
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname))) return null;
+  // Staging schickt nie „live“ (Gateway antwortet sonst 409 mod_uyusmuyor)
+  const mod = a.mod === 'live' && entegrasyon.ORTAM === 'prod' ? 'live' : 'test';
+  return { mod, basis: d.baseUrl.replace(/\/+$/, ''), keyId: d.keyId, secret: d.secret, webhookSecret: d.webhookSecret,
+    webhookUrl: d.webhookUrl || 'https://kapbeni.com' + WEBHOOK_YOL, returnOrigin: (d.returnOrigin || 'https://kapbeni.com').replace(/\/+$/, '') };
+}
+
+/** Nutzbare Einstellung oder null (disabled oder unvollständig). */
+async function ayar() {
+  return cfgAus(await entegrasyon.ayar(SAGLAYICI).catch(() => null));
+}
+
+async function cagriKaydet(method, yol, status, ms, hata) {
+  try {
+    await pool.query('INSERT INTO gateway_cagrilari (method, yol, status, sure_ms, hata) VALUES ($1,$2,$3,$4,$5)',
+      [method, kisalt(yol, 200), status || null, ms, kisalt(hata, 300)]);
+  } catch { /* Protokoll darf nie stören */ }
+}
+
+/**
+ * Signierter Aufruf. alt = Pfad unterhalb der Basis (z. B. '/odeme/ping').
+ * Rückgabe { ok, status, json, buf, hata, kod } – wirft nur bei Programmierfehlern.
+ */
+async function istek(cfg, method, alt, govde, { pdf = false } = {}) {
+  const url = cfg.basis + alt;
+  const yol = new URL(url).pathname;
+  const body = govde === undefined ? '' : JSON.stringify(govde);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const nonce = crypto.randomUUID();
+  const headers = {
+    'X-KB-Key-Id': cfg.keyId, 'X-KB-Timestamp': ts, 'X-KB-Nonce': nonce,
+    'X-KB-Signature': imza(cfg.secret, ts, nonce, method, yol, body),
+    Accept: pdf ? 'application/pdf' : 'application/json',
+    ...(body ? { 'Content-Type': 'application/json' } : {}),
+  };
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, { method, headers, body: body || undefined, signal: AbortSignal.timeout(ZAMAN_ASIMI_MS), redirect: 'manual' });
+    const ct = r.headers.get('content-type') || '';
+    let json = null; let buf = null;
+    if (pdf && r.ok && ct.includes('pdf')) buf = Buffer.from(await r.arrayBuffer());
+    else { const txt = await r.text(); try { json = JSON.parse(txt); } catch { json = null; } }
+    const kod = json && typeof json.hata === 'string' ? json.hata : null;
+    await cagriKaydet(method, yol, r.status, Date.now() - t0, r.ok ? null : kod || `HTTP ${r.status}`);
+    return { ok: r.ok, status: r.status, json, buf, kod, hata: r.ok ? null : (json?.mesaj?.tr || kod || `HTTP ${r.status}`) };
+  } catch (e) {
+    const m = e.name === 'TimeoutError' ? 'zaman aşımı' : e.message;
+    await cagriKaydet(method, yol, null, Date.now() - t0, m);
+    return { ok: false, status: 0, json: null, buf: null, kod: 'ag_hatasi', hata: m };
+  }
+}
+
+/** Verbindungstest: signierter Ping. Wirft bei Fehler (entegrasyon.test schreibt das Ergebnis). */
+async function ping(cfg) {
+  const r = await istek(cfg, 'GET', '/odeme/ping');
+  if (!r.ok || !r.json?.ok) throw new Error(`Ping başarısız (${r.status || 'ağ'}): ${r.hata || 'yanıt ok değil'}`);
+  const uyari = r.json.mod && r.json.mod !== cfg.mod ? ` · UYARI: gateway modu ${r.json.mod}, Kap Beni ${cfg.mod}` : '';
+  return `Ping başarılı · gateway modu ${r.json.mod || '?'} · aktif ${r.json.aktif === false ? 'hayır' : 'evet'}${uyari}`;
+}
+
+// ── POST /odeme ──────────────────────────────────────────────────────────────
+
+/** Telefon als +90… (Gateway-Beispiel); sonst null. */
+function telefonE164(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (!d) return null;
+  if (d.length === 10 && d.startsWith('5')) d = '90' + d;
+  else if (d.length === 11 && d.startsWith('0')) d = '9' + d;
+  return d.length >= 11 && d.length <= 15 ? '+' + d : null;
+}
+
+/** Produktcode je Bestellart (Großbuchstaben, wie das Gateway verlangt). */
+function kalemKod(s) {
+  const gun = Number(s.urun_snapshot?.gun || 0);
+  if (s.kalem_tipi === 'paket') return `PAKET_${s.paket_id}`;
+  if (s.kalem_tipi === 'kredi') return `KREDI_${s.kredi_paket_id}`;
+  if (s.kalem_tipi === 'super') return { 1: 'SUPER_ILAN_1GUN', 7: 'SUPER_ILAN_7GUN', 30: 'SUPER_ILAN_1AY' }[gun] || `SUPER_ILAN_${gun}GUN`;
+  if (s.kalem_tipi === 'super_kurumsal') return `SUPER_KURUMSAL_${s.super_fiyat_id}`;
+  return 'KAPBENI';
+}
+
+/**
+ * Rumpf für POST /odeme aus der frisch angelegten Bestellung (Beträge nur aus der DB-Rechnung).
+ * Zeilen: netto vor Kupon, tutar = brutto vor Kupon; Kupon als indirim_netto; odenen_tutar = toplam nach Kupon.
+ */
+function odemePayload(cfg, s, h, user, { ip, tckn }) {
+  // PS.olustur liefert die INSERT-Zeile (netto_toplam/indirim_netto werden erst danach gesetzt) → Werte aus der Rechnung h
+  const netto = h?.netto_toplam ?? s.netto_toplam ?? s.ara_toplam;
+  const indirimNetto = Number(h?.indirim_netto ?? s.indirim_netto ?? 0);
+  let kalem;
+  if (Array.isArray(h?.kalemler) && h.kalemler.length) {
+    kalem = h.kalemler.map((k) => ({ kod: String(k.kod || 'KAPBENI').toUpperCase().slice(0, 40), ad: String(k.ad).slice(0, 120), adet: 1,
+      netto: iki(k.netto_kurus / 100), tutar: iki(k.tutar_kurus / 100), kdv: Number(k.kdv_orani), aciklama: k.aciklama ? String(k.aciklama).slice(0, 200) : null }));
+  } else {
+    kalem = [{ kod: kalemKod(s), ad: String(s.urun_adi).slice(0, 120), adet: 1, netto: iki(netto),
+      tutar: iki(s.liste_fiyati), kdv: Number(s.kdv_orani), aciklama: null }];
+  }
+  const kurumsal = s.tur === 'kurumsal';
+  const alici = {
+    tur: kurumsal ? 'kurumsal' : 'bireysel',
+    ad_soyad: s.fatura_ad_soyad || null,
+    ...(kurumsal ? { unvan: s.fatura_unvan, vkn: s.fatura_vkn, vergi_dairesi: s.fatura_vergi_dairesi,
+      efatura_mukellef: user?.efatura_mukellef === true ? true : user?.efatura_mukellef === false ? false : null } : { tckn: tckn || null }),
+    eposta: s.fatura_eposta, telefon: telefonE164(s.fatura_telefon), adres: s.fatura_adres, il: s.fatura_il,
+    ilce: s.fatura_ilce || null, posta_kodu: s.fatura_posta_kodu || null,
+  };
+  return {
+    siparis_no: s.siparis_no, mod: cfg.mod, kalem,
+    kupon: s.kupon_kodu && indirimNetto > 0 ? { kod: s.kupon_kodu, indirim_netto: iki(indirimNetto) } : null,
+    odenen_tutar: iki(s.toplam), para_birimi: 'TRY', alici,
+    musteri_ref: `u_${s.user_id}`, ip: ip || null,
+    donus_url: `${cfg.returnOrigin}/api/odeme/donus?siparis=${encodeURIComponent(s.siparis_no)}`,
+  };
+}
+
+/** Zahlung beim Gateway anlegen. → { ok, odeme_id, odeme_url, status, kod, hata, alan } */
+async function odemeBaslat(cfg, s, h, user, opt) {
+  const r = await istek(cfg, 'POST', '/odeme', odemePayload(cfg, s, h, user, opt));
+  if (r.ok && r.json?.odeme_id && r.json?.odeme_url) return { ok: true, odeme_id: String(r.json.odeme_id), odeme_url: r.json.odeme_url, token_bitis: r.json.token_bitis || null, tekrar: !!r.json.tekrar };
+  return { ok: false, status: r.status, kod: r.kod, hata: r.hata, alan: r.json?.alan || null };
+}
+
+// ── Webhook ──────────────────────────────────────────────────────────────────
+
+/**
+ * Eingehenden Webhook prüfen (Rohkörper als Buffer/String). → { ok, status, hata }
+ * Nonce wird erst nach gültiger Signatur verbraucht (gateway_nonce, Wiederholung → 409).
+ */
+async function webhookPruefen(cfg, headers, roh) {
+  const h = (k) => String(headers[k.toLowerCase()] || '');
+  const ts = h('x-kb-timestamp'), nonce = h('x-kb-nonce'), sig = h('x-kb-signature'), kid = h('x-kb-key-id');
+  if (!ts || !nonce || !sig) return { ok: false, status: 401, hata: 'imza_eksik' };
+  if (!/^\d{9,11}$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > ZAMAN_PENCERE_S) return { ok: false, status: 401, hata: 'zaman_asimi' };
+  if (!/^[0-9a-f-]{36}$/i.test(nonce)) return { ok: false, status: 401, hata: 'nonce_gecersiz' };
+  if (kid && kid !== cfg.keyId) return { ok: false, status: 401, hata: 'anahtar_bilinmiyor' };
+  const beklenen = imza(cfg.webhookSecret, ts, nonce, 'POST', WEBHOOK_YOL, roh);
+  const a = Buffer.from(beklenen, 'hex'), b = Buffer.from(/^[0-9a-f]{64}$/i.test(sig) ? sig : '', 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, status: 401, hata: 'imza_gecersiz' };
+  const { rowCount } = await pool.query('INSERT INTO gateway_nonce (nonce) VALUES ($1) ON CONFLICT DO NOTHING', [nonce.toLowerCase()]);
+  if (!rowCount) return { ok: false, status: 409, hata: 'nonce_tekrar' };
+  return { ok: true };
+}
+
+/** Felder eines Ereignisses tolerant lesen (Feldnamen laut Gateway-Doku, mit Rückfall). */
+function olayAlanlari(g) {
+  const veri = g && typeof g.veri === 'object' && g.veri ? g.veri : g && typeof g.data === 'object' && g.data ? g.data : (g || {});
+  return {
+    olayId: kisalt(g?.olay_id ?? g?.id ?? null, 100),
+    tip: String(g?.olay || g?.tip || g?.event || g?.type || '').slice(0, 60),
+    odemeId: kisalt(g?.odeme_id ?? veri.odeme_id ?? null, 64),
+    siparisNo: kisalt(g?.siparis_no ?? veri.siparis_no ?? null, 40),
+    veri,
+  };
+}
+
+async function siparisBul(odemeId, siparisNo) {
+  if (odemeId) {
+    const r = (await pool.query('SELECT * FROM paket_siparisleri WHERE gateway_odeme_id=$1', [odemeId])).rows[0];
+    if (r) return r;
+  }
+  if (siparisNo) return (await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1 AND saglayici=$2', [siparisNo, SAGLAYICI])).rows[0] || null;
+  return null;
+}
+
+const ODENDI = new Set(['odendi', 'basarili', 'paid', 'success', 'tamamlandi']);
+const BASARISIZ = new Set(['basarisiz', 'failed', 'failure', 'iptal', 'suresi_doldu', 'tutar_hatali']);
+const tipNorm = (v) => {
+  const s = String(v || '').toLowerCase();
+  return s.includes('fatura') || s === 'temelfatura' || s === 'e_fatura' ? 'e_fatura' : s ? 'e_arsiv' : null;
+};
+const tipAus = (v) => {
+  const s = String(v || '').toLowerCase();
+  if (!s) return null;
+  return s.includes('arsiv') || s.includes('arşiv') || s === 'earsivfatura' ? 'e_arsiv' : tipNorm(s);
+};
+
+async function siparisOlay(id, ad, detay) { return require('./paketSiparis').olay(pool, id, ad, detay); }
+
+/** Zahlung verbuchen (Webhook oder Abgleich). Prüft den Betrag gegen die Bestellung. */
+async function odemeBasarili(s, v, kaynak) {
+  const PS = require('./paketSiparis');
+  const tutar = v.odenen_tutar ?? v.tutar ?? null;
+  if (tutar != null && Math.abs(Number(tutar) - Number(s.toplam)) > 0.009) {
+    await siparisOlay(s.id, 'uyusmazlik', { kaynak, fehler: ['tutar'], gateway_tutar: Number(tutar), toplam: Number(s.toplam), not: 'Gateway başarılı diyor ama tutar eşleşmiyor — manuel kontrol' });
+    return { sonuc: 'hata', mesaj: 'tutar_uyusmuyor' };
+  }
+  const v2 = await PS.odendiIsaretle(s.id, { paymentId: String(v.iyzico_payment_id || v.payment_id || s.gateway_odeme_id || ''), paymentTxId: v.iyzico_payment_tx_id ? String(v.iyzico_payment_tx_id) : null,
+    paidPrice: tutar != null ? Number(tutar) : Number(s.toplam), taksit: v.taksit || null, paymentStatus: 'SUCCESS' });
+  if (v2.art === 'verbucht') console.log(`[gateway] ${s.siparis_no} bezahlt (${kaynak})`);
+  return { sonuc: 'islendi', mesaj: v2.art };
+}
+
+/** Rechnungsdaten aus fatura.hazir bzw. GET /odeme/:id übernehmen. */
+async function faturaYaz(s, f) {
+  const PS = require('./paketSiparis');
+  const tip = tipAus(f.tip);
+  await pool.query(`UPDATE paket_siparisleri SET fatura_no=COALESCE($2, fatura_no), fatura_uuid=COALESCE($3, fatura_uuid), fatura_tipi=COALESCE($4, fatura_tipi),
+      fatura_senaryo=COALESCE($5, fatura_senaryo), fatura_tarihi=COALESCE($6::timestamptz, fatura_tarihi, now()),
+      fatura_durum=CASE WHEN fatura_durum IN ('gonderildi','iptal') THEN fatura_durum ELSE 'olusturuldu' END,
+      fatura_hata=NULL, fatura_url=$7, updated_at=now() WHERE id=$1`,
+  [s.id, kisalt(f.no, 32), kisalt(f.ettn, 64), tip, tip === 'e_fatura' ? 'TEMELFATURA' : tip === 'e_arsiv' ? 'EARSIVFATURA' : null,
+    f.tarih && !Number.isNaN(Date.parse(f.tarih)) ? f.tarih : null, `/api/odeme/siparis/${s.siparis_no}/fatura`]);
+  await PS.olay(pool, s.id, 'fatura_olusturuldu', { kaynak: 'gateway', no: f.no || null, ettn: f.ettn || null, tip, simulasyon: f.simulasyon ?? null,
+    matrah: f.matrah ?? null, kdv: f.kdv ?? null, toplam: f.toplam ?? null });
+}
+
+/**
+ * PDF vom Gateway holen, ablegen und dem Käufer schicken (7 Sprachen, Anhang). Wirft nie.
+ * Mail nur an echte Adressen (keine Testkonten/Testadressen, wie lib/bilgiMail.js).
+ */
+async function faturaPdfVeMail(siparisId) {
+  const F = require('./fatura');
+  const PS = require('./paketSiparis');
+  let s = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [siparisId])).rows[0];
+  if (!s || s.saglayici !== SAGLAYICI || !s.gateway_odeme_id) return { sonuc: 'atlandi', mesaj: 'gateway siparişi değil' };
+  if (!['olusturuldu', 'gonderildi'].includes(s.fatura_durum)) return { sonuc: 'atlandi', mesaj: 'fatura durumu ' + s.fatura_durum };
+  const cfg = await ayar();
+  if (!s.fatura_pdf_yol || !fs.existsSync(s.fatura_pdf_yol)) {
+    if (!cfg) return { sonuc: 'bekliyor', mesaj: 'Gateway bağlı değil' };
+    const r = await istek(cfg, 'GET', `/odeme/${encodeURIComponent(s.gateway_odeme_id)}/fatura.pdf`, undefined, { pdf: true });
+    if (!r.ok || !r.buf || r.buf.subarray(0, 4).toString() !== '%PDF') {
+      await pool.query(`UPDATE paket_siparisleri SET fatura_hata=$2, fatura_sonraki_deneme=now() + interval '10 minutes', updated_at=now() WHERE id=$1`,
+        [s.id, ('PDF alınamadı: ' + (r.hata || 'PDF değil')).slice(0, 1000)]);
+      await PS.olay(pool, s.id, 'fatura_pdf_hata', { kaynak: 'gateway', status: r.status, kod: r.kod });
+      return { sonuc: 'hata', mesaj: 'PDF alınamadı' };
+    }
+    const yol = F.pdfKaydet(s, r.buf);
+    await pool.query('UPDATE paket_siparisleri SET fatura_pdf_yol=$2, fatura_hata=NULL, fatura_sonraki_deneme=NULL, updated_at=now() WHERE id=$1', [s.id, yol]);
+    await PS.olay(pool, s.id, 'fatura_pdf_alindi', { kaynak: 'gateway', bayt: r.buf.length });
+    s = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [siparisId])).rows[0];
+  }
+  if (s.fatura_mail_at) return { sonuc: 'gonderildi', mesaj: 'zaten gönderildi' };
+  const BM = require('./bilgiMail');
+  const u = await BM.alici(s.user_id);
+  const to = s.fatura_eposta || u?.email;
+  if (!BM.mailErlaubt(to, u ? u.test_verisi : s.test_verisi)) {
+    await PS.olay(pool, s.id, 'fatura_mail_atlandi', { sebep: 'test_hesabi_veya_adres_yok' });
+    return { sonuc: 'olusturuldu', mesaj: 'Test hesabı: e-posta gönderilmedi' };
+  }
+  const m = faturaMail(s, u?.dil || 'tr', u?.ad || null);
+  const r = await B.mail({ to, subject: m.konu, html: m.html, text: m.text,
+    attachments: [{ filename: `fatura-${s.siparis_no}.pdf`, content: fs.readFileSync(s.fatura_pdf_yol).toString('base64') }] })
+    .catch((e) => ({ gonderildi: false, hata: e.message }));
+  if (r && r.gonderildi) {
+    await pool.query(`UPDATE paket_siparisleri SET fatura_mail_at=now(), fatura_durum=CASE WHEN fatura_durum='iptal' THEN fatura_durum ELSE 'gonderildi' END,
+        fatura_hata=NULL, fatura_sonraki_deneme=NULL, updated_at=now() WHERE id=$1`, [s.id]);
+    await PS.olay(pool, s.id, 'fatura_gonderildi', { kanal: r.kanal, dil: m.dil });
+    return { sonuc: 'gonderildi', mesaj: 'Fatura e-postası gönderildi' };
+  }
+  await pool.query(`UPDATE paket_siparisleri SET fatura_hata=$2, fatura_sonraki_deneme=now() + interval '60 minutes', updated_at=now() WHERE id=$1`,
+    [s.id, ('E-posta gönderilemedi (' + (r?.kanal || '?') + (r?.hata ? ': ' + r.hata : '') + ')').slice(0, 1000)]);
+  await PS.olay(pool, s.id, 'fatura_mail_hata', { kanal: r?.kanal || null, hata: r?.hata || null });
+  return { sonuc: 'olusturuldu', mesaj: 'E-posta gönderilemedi' };
+}
+
+/** Rechnungsmail in der Sprache des Käufers (Vorlage fatura_hazir in lib/bilgiMail.js). */
+function faturaMail(s, dil, ad) {
+  const BM = require('./bilgiMail');
+  const tip = s.fatura_tipi === 'e_fatura' ? 'e-Fatura' : 'e-Arşiv';
+  return BM.olustur('fatura_hazir', dil, { ad, p: { no: s.siparis_no, urun: s.urun_adi, fatura_no: s.fatura_no || '—', tip }, link: '/#/panel' });
+}
+
+/**
+ * Ein geprüftes Ereignis verarbeiten. → { status, govde } für die HTTP-Antwort.
+ * Idempotent über olay_id (gateway_olaylari, eindeutig). Fehler beim Verarbeiten → 500, Gateway wiederholt.
+ */
+async function olayIsle(g) {
+  const { olayId, tip, odemeId, siparisNo, veri } = olayAlanlari(g);
+  if (!tip) return { status: 400, govde: { hata: 'olay_eksik' } };
+  let kayit;
+  if (olayId) {
+    kayit = (await pool.query(`INSERT INTO gateway_olaylari (olay_id, tip, odeme_id, siparis_no, govde) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (olay_id) WHERE olay_id IS NOT NULL DO NOTHING RETURNING *`, [olayId, tip, odemeId, siparisNo, g])).rows[0];
+    if (!kayit) {
+      const alt = (await pool.query('SELECT * FROM gateway_olaylari WHERE olay_id=$1', [olayId])).rows[0];
+      if (alt && ['islendi', 'yok_sayildi'].includes(alt.durum)) return { status: 200, govde: { ok: true, tekrar: true } };
+      kayit = alt;   // früher fehlgeschlagen → noch einmal verarbeiten
+    }
+  } else {
+    kayit = (await pool.query('INSERT INTO gateway_olaylari (tip, odeme_id, siparis_no, govde) VALUES ($1,$2,$3,$4) RETURNING *', [tip, odemeId, siparisNo, g])).rows[0];
+  }
+  const bitir = async (durum, hata, siparisId) => {
+    await pool.query('UPDATE gateway_olaylari SET durum=$2, hata=$3, siparis_id=COALESCE($4, siparis_id), islendi_at=now() WHERE id=$1',
+      [kayit.id, durum, kisalt(hata, 500), siparisId || null]);
+  };
+  try {
+    const s = await siparisBul(odemeId, siparisNo);
+    if (!s) {
+      await bitir('hata', 'sipariş bulunamadı', null);
+      console.warn('[gateway] Webhook ohne Bestellung:', tip, siparisNo || odemeId);
+      return { status: 200, govde: { ok: true, uyari: 'siparis_bulunamadi' } };
+    }
+    await siparisOlay(s.id, 'gateway_' + tip.replace(/[^a-z_.]/gi, '').slice(0, 40), { olay_id: olayId });
+    let r = { sonuc: 'islendi' };
+    switch (tip) {
+      case 'odeme.basarili': r = await odemeBasarili(s, veri, 'webhook'); break;
+      case 'odeme.basarisiz': {
+        if (s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_' + String(veri.sebep || veri.neden || 'odeme_basarisiz').slice(0, 40), { kaynak: 'gateway' });
+        break;
+      }
+      case 'fatura.hazir': {
+        await faturaYaz(s, veri);
+        r = await faturaPdfVeMail(s.id);
+        r = { sonuc: 'islendi', mesaj: r.mesaj };   // PDF/Mail-Fehler holt der Cron nach
+        break;
+      }
+      case 'fatura.hata': {
+        const m = `${veri.kod || 'fatura_hata'}: ${veri.mesaj?.tr || veri.mesaj || ''}`.slice(0, 1000);
+        await pool.query(`UPDATE paket_siparisleri SET fatura_durum=CASE WHEN fatura_durum IN ('gonderildi','iptal') THEN fatura_durum ELSE 'hata' END,
+            fatura_hata=$2, updated_at=now() WHERE id=$1`, [s.id, 'Gateway: ' + m]);
+        await siparisOlay(s.id, 'fatura_hata', { kaynak: 'gateway', kod: veri.kod || null, tekrar_denenecek: veri.tekrar_denenecek ?? null });
+        break;
+      }
+      case 'fatura.iptal': {
+        await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', updated_at=now() WHERE id=$1`, [s.id]);
+        await siparisOlay(s.id, 'fatura_iptal', { kaynak: 'gateway' });
+        const i = (await pool.query('SELECT id FROM siparis_iadeleri WHERE siparis_id=$1', [s.id])).rows[0];
+        if (i) await require('./iade').uygula(s.siparis_no, {});
+        break;
+      }
+      case 'iade.tamam': {
+        const i = (await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id])).rows[0];
+        if (!i) { r = { sonuc: 'hata', mesaj: 'iade kaydı yok' }; break; }
+        if (i.odeme_durum !== 'basarili') {
+          await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='basarili', odeme_hata=NULL, odeme_ref=COALESCE($2, odeme_ref), updated_at=now() WHERE id=$1`,
+            [i.id, kisalt(veri.iade_id || veri.iyzico_ref || null, 64)]);
+          await siparisOlay(s.id, 'iade_odeme_basarili', { kaynak: 'gateway', tutar: veri.tutar ?? null });
+        }
+        await require('./iade').uygula(s.siparis_no, {});
+        break;
+      }
+      case 'iade.hata': {
+        await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', updated_at=now() WHERE siparis_id=$1 AND odeme_durum<>'basarili'`,
+          [s.id, ('Gateway: ' + (veri.kod || '') + ' ' + (veri.mesaj?.tr || veri.mesaj || '')).trim().slice(0, 500)]);
+        await siparisOlay(s.id, 'iade_odeme_hata', { kaynak: 'gateway', kod: veri.kod || null });
+        break;
+      }
+      default:
+        await bitir('yok_sayildi', 'bilinmeyen olay', s.id);
+        return { status: 200, govde: { ok: true, yok_sayildi: true } };
+    }
+    await bitir(r.sonuc === 'hata' ? 'hata' : 'islendi', r.sonuc === 'hata' ? r.mesaj : null, s.id);
+    return { status: 200, govde: { ok: true } };
+  } catch (e) {
+    console.error('[gateway] olay', tip, e.message);
+    await bitir('hata', e.message, null).catch(() => {});
+    return { status: 500, govde: { hata: 'islenemedi' } };
+  }
+}
+
+// ── Abgleich ohne Webhook ────────────────────────────────────────────────────
+
+/** Stand einer Gateway-Bestellung abfragen und übernehmen. Wirft nie. */
+async function esitle(s, cfg) {
+  try {
+    cfg = cfg || await ayar();
+    if (!cfg || !s?.gateway_odeme_id) return { sonuc: 'atlandi' };
+    const r = await istek(cfg, 'GET', `/odeme/${encodeURIComponent(s.gateway_odeme_id)}`);
+    if (!r.ok || !r.json) return { sonuc: 'hata', mesaj: r.hata };
+    const d = r.json; const durum = String(d.durum || '').toLowerCase();
+    if (s.durum === 'beklemede' || (s.durum === 'basarisiz' && s.durum_sebebi === 'sure_doldu')) {
+      if (ODENDI.has(durum)) await odemeBasarili(s, { odenen_tutar: d.odenen_tutar, iyzico_payment_id: d.iyzico_payment_id }, 'esitle');
+      else if (BASARISIZ.has(durum) && s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_' + durum, { kaynak: 'esitle' });
+    }
+    const f = d.fatura || {};
+    const fd = String(f.durum || '').toLowerCase();
+    const yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
+    if (yeni.durum === 'odendi' && !yeni.fatura_uuid && (f.ettn || f.no) && ['hazir', 'olusturuldu', 'gonderildi', 'tamam', 'simuliert', 'simule'].some((x) => fd.includes(x))) {
+      await faturaYaz(yeni, f);
+      await faturaPdfVeMail(yeni.id);
+    }
+    return { sonuc: 'ok', durum };
+  } catch (e) { console.error('[gateway] esitle', e.message); return { sonuc: 'hata', mesaj: e.message }; }
+}
+
+/** Admin „Yeniden dene“ bzw. lib/fatura.isle für Gateway-Bestellungen. */
+async function faturaTakip(siparisId) {
+  const s = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [siparisId])).rows[0];
+  if (!s) return { sonuc: 'atlandi', mesaj: 'sipariş yok' };
+  if (!s.fatura_uuid && !s.fatura_no) { await esitle(s); return { sonuc: 'bekliyor', mesaj: 'Fatura gateway tarafında bekleniyor (fatura.hazir)' }; }
+  return faturaPdfVeMail(s.id);
+}
+
+/** Cron: verwaiste Zahlungen abgleichen, PDF/Mail nachholen, alte Nonces löschen. */
+async function cronLauf() {
+  const cfg = await ayar();
+  const o = { esitlenen: 0, pdf: 0 };
+  await pool.query("DELETE FROM gateway_nonce WHERE created_at < now() - interval '1 day'").catch(() => {});
+  if (!cfg) return o;
+  const { rows } = await pool.query(`SELECT * FROM paket_siparisleri WHERE saglayici=$1 AND gateway_odeme_id IS NOT NULL
+      AND ((durum='beklemede' AND created_at < now() - interval '3 minutes')
+        OR (durum='basarisiz' AND durum_sebebi='sure_doldu' AND basarisiz_at > now() - interval '2 hours')
+        OR (durum='odendi' AND fatura_uuid IS NULL AND odendi_at < now() - interval '10 minutes' AND odendi_at > now() - interval '7 days'))
+      AND created_at > now() - interval '7 days' ORDER BY id LIMIT 20`, [SAGLAYICI]);
+  for (const s of rows) { await esitle(s, cfg); o.esitlenen++; }
+  const { rows: f } = await pool.query(`SELECT id FROM paket_siparisleri WHERE saglayici=$1 AND fatura_durum='olusturuldu'
+      AND (fatura_pdf_yol IS NULL OR fatura_mail_at IS NULL) AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())
+      AND updated_at > now() - interval '7 days' ORDER BY id LIMIT 20`, [SAGLAYICI]);
+  for (const r of f) {
+    const x = await faturaPdfVeMail(r.id);
+    if (x.sonuc === 'olusturuldu') await pool.query(`UPDATE paket_siparisleri SET fatura_sonraki_deneme=now() + interval '1 day' WHERE id=$1 AND fatura_sonraki_deneme IS NULL`, [r.id]);
+    o.pdf++;
+  }
+  return o;
+}
+
+// ── İade ─────────────────────────────────────────────────────────────────────
+
+/** POST /odeme/:id/iade (iade_ref idempotent). → { ok, iade_id, durum, aksiyon, belge, hata } */
+async function iadeBaslat(cfg, s, i) {
+  const r = await istek(cfg, 'POST', `/odeme/${encodeURIComponent(s.gateway_odeme_id)}/iade`,
+    { tutar: iki(i.tutar), sebep: i.sebep, aciklama: i.aciklama || null, iade_ref: `KB-IADE-${i.id}` });
+  if (!r.ok || !r.json) return { ok: false, status: r.status, hata: `${r.kod || r.status} ${r.hata || ''}`.trim() };
+  return { ok: true, iade_id: r.json.iade_id ? String(r.json.iade_id) : null, durum: String(r.json.durum || '').toLowerCase(),
+    aksiyon: r.json.aksiyon || null, belge: r.json.belge || null };
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────────
+
+/** Für die Admin-Kachel: letzte Webhooks, letzte Aufrufe, Bestellungen (ohne Geheimnisse). */
+async function adminDurum(db = pool) {
+  const q = (sql, p) => db.query(sql, p).then((r) => r.rows).catch(() => []);
+  const [olaylar, cagrilar, ozet] = await Promise.all([
+    q(`SELECT id, olay_id, tip, odeme_id, siparis_no, durum, hata, created_at, islendi_at FROM gateway_olaylari ORDER BY id DESC LIMIT 15`),
+    q(`SELECT method, yol, status, sure_ms, hata, created_at FROM gateway_cagrilari ORDER BY id DESC LIMIT 10`),
+    q(`SELECT durum, count(*)::int n, max(created_at) son FROM paket_siparisleri WHERE saglayici=$1 GROUP BY durum`, [SAGLAYICI]),
+  ]);
+  return { webhook_url: 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet };
+}
+
+module.exports = { SAGLAYICI, WEBHOOK_YOL, B, imza, cfgAus, ayar, istek, ping, odemePayload, odemeBaslat, telefonE164, kalemKod,
+  webhookPruefen, olayAlanlari, olayIsle, esitle, faturaTakip, faturaPdfVeMail, faturaMail, cronLauf, iadeBaslat, adminDurum };

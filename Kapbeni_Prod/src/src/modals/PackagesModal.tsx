@@ -19,13 +19,14 @@ import { t, yerel } from '../lib/dil'
 import { paketAdi } from '../lib/paket'
 import KuponAlani from '../components/KuponAlani'
 import { kuponHataMetni } from '../lib/kupon'
+import FaturaTcknAlani, { tcknNoetig } from '../components/FaturaTcknAlani'
 
 interface Props {
   onClose: () => void
 }
 
 const tl = (n: number) => `${Number(n).toLocaleString(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
-const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
+const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl', tckn: 'T.C. kimlik no / YKN' }
 
 export default function PackagesModal({ onClose }: Props) {
   const { isLoggedIn, user } = useAuth()
@@ -44,6 +45,9 @@ export default function PackagesModal({ onClose }: Props) {
   const [hata, setHata] = useState<string | null>(null)
   const [hataAlan, setHataAlan] = useState<string[]>([])
   const [gonderiliyor, setGonderiliyor] = useState(false)
+  // K4: TCKN-Grenze aus /odeme/config, Eingabe nur im State (wird nicht gespeichert)
+  const [tcknGrenze, setTcknGrenze] = useState<number | null>(null)
+  const [tckn, setTckn] = useState('')
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -53,7 +57,7 @@ export default function PackagesModal({ onClose }: Props) {
         .catch(() => {})
         .finally(() => setYukleniyor(false))
       if (!IST_APP) {
-        odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
+        odemeApi.config().then((c: any) => { setOdemeAktif(!!c?.aktif); setTcknGrenze(Number(c?.tckn_grenze) || null) }).catch(() => setOdemeAktif(false))
         odemeApi.faturaBilgisi().then((f: any) => { setFatura(f || {}); setHesapTipi(f?.hesap_tipi || null) }).catch(() => {})
       }
     }
@@ -96,7 +100,7 @@ export default function PackagesModal({ onClose }: Props) {
       const r: any = await odemeApi.baslat({
         paket_id: selected.id,
         kupon_kodu: kuponKod || undefined,
-        fatura,
+        fatura: tcknNoetig(hesapTipi === 'kurumsal', Number(ozet?.toplam || 0), tcknGrenze) ? { ...fatura, tckn } : fatura,
         onaylar: { mesafeli_satis: true, on_bilgilendirme: true },
       })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
@@ -189,6 +193,9 @@ export default function PackagesModal({ onClose }: Props) {
         </>) : feld('ad_soyad', t('Ad soyad'))}
         {feld('adres', t('Adres'))}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">{feld('il', t('İl'))}{feld('ilce', t('İlçe'), true)}{feld('posta_kodu', t('Posta kodu'), true)}</div>
+        {tcknNoetig(kur, Number(ozet?.toplam || 0), tcknGrenze) && (
+          <FaturaTcknAlani wert={tckn} onChange={setTckn} grenze={tcknGrenze} maske={fatura.tckn_maske} fehler={hataAlan.includes('tckn')} para={tl} />
+        )}
         <p className="kb-f-hint">{fatura.eposta ? <>{t('Fatura şu adrese gönderilir:')} <b>{fatura.eposta}</b></> : t('Fatura e-posta adresine gönderilir.')}</p>
 
         <label className="kb-chk">

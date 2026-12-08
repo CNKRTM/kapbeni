@@ -556,6 +556,11 @@ app.get('/admin/api/entegrasyonlar/claude/modeller', adminAuth, async (req, res)
   try { res.json(await entegrasyon.claudeModeller()); }
   catch (e) { res.status(502).json({ hata: 'Model listesi alınamadı: ' + String(e.message).slice(0, 120) }); }
 });
+// Paket 26-G: Kachel „Cankartim Ödeme Gateway“ – letzte Webhooks, letzte Aufrufe, Bestellungen (ohne Geheimnisse)
+app.get('/admin/api/entegrasyonlar/cankartim_gateway/durum', adminAuth, async (req, res) => {
+  try { res.json(await require('../api/src/lib/gateway').adminDurum(db)); }
+  catch (e) { console.error('[gateway.durum]', e.message); res.status(500).json({ hata: 'Gateway durumu okunamadı' }); }
+});
 app.post('/admin/api/entegrasyonlar/:provider', adminAuth, nurSuperAdmin, async (req, res) => {
   try {
     const { mod, degerler } = req.body || {};
@@ -809,6 +814,7 @@ app.get('/admin/api/site-ayarlari/sistem', adminAuth, async (req, res) => {
       sirket_alanlar: SA.SIRKET_ALANLAR.map(([alan, ad, tur, max, zorunlu]) => ({ anahtar: 'sirket_' + alan, ad, tur, max, zorunlu })),
       cok_dilli: SA.COK_DILLI.map(([anahtar, ad, max]) => ({ anahtar, ad, max })),
       limitler: SA.LIMIT_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
+      fatura: SA.FATURA_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
       duzenleyebilir: Y.darf(req, 'ayarlar', 'duzenle'),
     });
   } catch (e) { hataYanit(res, e); }

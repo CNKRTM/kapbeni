@@ -65,7 +65,14 @@ const LIMIT_ALANLAR = [
   ['limit_teklif_saat', 'Teklif / saat', 10, 1, 1000],
 ];
 
-const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k)];
+// Rechnung (Paket 26-G, K4): ab diesem Betrag (TL, brutto nach Kupon) ist die T.C./YKN Pflicht.
+// Gleicher Wert wie beim Gateway (fatura.earsiv_tckn_grenze_tl). [anahtar, Bezeichnung, Standard, min, max]
+const TCKN_GRENZE_STANDART = 10000;
+const FATURA_ALANLAR = [
+  ['fatura_earsiv_tckn_grenze_tl', 'T.C. kimlik no zorunlu (TL, kupon sonrası KDV dahil, bu tutar ve üzeri)', TCKN_GRENZE_STANDART, 1, 1000000],
+];
+
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k)];
 
 function jsonOku(s) {
   try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
@@ -102,7 +109,7 @@ function dogrula(body) {
     }
     yeni[k] = JSON.stringify(o);
   }
-  for (const [k, ad, , min, mx] of LIMIT_ALANLAR) {
+  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR]) {
     if (!(k in b)) continue;
     const s = String(b[k] ?? '').trim();
     const n = Number(s);
@@ -139,4 +146,13 @@ async function limitler(query) {
   return { yeniGun: w('limit_yeni_gun'), ilan: w('limit_ilan_saat'), mesaj: w('limit_mesaj_saat'), konusma: w('limit_konusma_saat'), teklif: w('limit_teklif_saat') };
 }
 
-module.exports = { DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };
+/** Rechnungs-Einstellungen: { tcknGrenze } mit Standardwert. */
+async function faturaAyar(query) {
+  let o = {};
+  try { o = await oku(query); } catch { /* Standard */ }
+  const [, , std, min, mx] = FATURA_ALANLAR[0];
+  const n = parseInt(o.fatura_earsiv_tckn_grenze_tl, 10);
+  return { tcknGrenze: Number.isFinite(n) && n >= min && n <= mx ? n : std };
+}
+
+module.exports = { FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

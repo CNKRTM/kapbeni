@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.102.0 — 2026-12-08
+
+Paket 26-G: Cankartim-Ödeme-Gateway (signierter Client, Webhook, İade, Rechnung-PDF per Mail), K4 T.C./YKN ab 10.000 TL, Admin-Kachel cankartim_gateway
+
 ## 1.101.0 — 2026-12-08
 
 Kimlik NFC: Staaten im Admin ein-/ausschaltbar (Desteklenen ülkeler, Suche/Filter, kapalı = desteklenmiyor), Tabelle kimlik_ulke_ayarlari

@@ -13,6 +13,9 @@
 //   4. Bildirim: Mail an den Kunden (ohne erfundene Fristen).
 //  Gründe nur als Enum wie bei iyzico: double_payment | buyer_request | fraud | other.
 //  Keine Treuhand, kein Kargo: es geht nur um Kap-Beni-eigene Leistungen (Paket/Kredi).
+//  Paket 26-G: Bestellungen über das CNKRT-Gateway (saglayici='cankartim_gateway') erstatten über
+//  POST /odeme/:id/iade (iade_ref KB-IADE-<id>, idempotent); das Gateway storniert auch das e-Arşiv.
+//  Antwortet es noch nicht „tamam“, kommt der Rest per Webhook iade.tamam / fatura.iptal (lib/gateway.js).
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
 
@@ -54,7 +57,9 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
   if (!i) {
     if (s.durum !== 'odendi') throw new IadeHata('Yalnız ödenmiş siparişler iade edilebilir (durum: ' + s.durum + ')', 409);
     if (!SEBEPLER.includes(sebep)) throw new IadeHata('Geçersiz iade sebebi');
-    if (!s.iyzico_payment_id) throw new IadeHata('Siparişte iyzico ödeme numarası yok', 409);
+    const gw = s.saglayici === 'cankartim_gateway';
+    if (gw && !s.gateway_odeme_id) throw new IadeHata('Siparişte gateway ödeme numarası yok', 409);
+    if (!gw && !s.iyzico_payment_id) throw new IadeHata('Siparişte iyzico ödeme numarası yok', 409);
     const ayniGun = s.odendi_at && istanbulGun(s.odendi_at) === istanbulGun(new Date());
     try {
       i = (await pool.query(`INSERT INTO siparis_iadeleri (siparis_id, tutar, sebep, aciklama, odeme_aksiyon, admin_id, durum)
@@ -66,6 +71,25 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
   await pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [i.id]);
 
   // ── 1. Zahlung ──────────────────────────────────────────────────────────
+  if (i.odeme_durum !== 'basarili' && s.saglayici === 'cankartim_gateway') {
+    const G = require('./gateway');
+    const cfg = await G.ayar();
+    if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'Gateway bağlı değil (Admin › Entegrasyonlar › Cankartim Ödeme Gateway)' }); return i; }
+    const r = await G.iadeBaslat(cfg, s, i);
+    if (!r.ok) {
+      i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: ('Gateway: ' + r.hata).slice(0, 500) });
+      await olay(s.id, 'iade_odeme_hata', { kaynak: 'gateway', status: r.status, mesaj: r.hata });
+      return i;
+    }
+    const tamam = ['tamam', 'tamamlandi', 'basarili', 'success'].includes(r.durum);
+    const belge = r.belge === 'e_arsiv_iptal' ? { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'bekliyor' }
+      : r.belge === 'manuel' ? { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: belge elle işlenmeli (e-Fatura veya kısmi iade)' }
+      : { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez' };
+    i = await iadeGuncelle(i.id, { gateway_iade_id: r.iade_id, odeme_aksiyon: ['cancel', 'refund'].includes(r.aksiyon) ? r.aksiyon : i.odeme_aksiyon,
+      odeme_durum: tamam ? 'basarili' : 'bekliyor', odeme_hata: null, odeme_ref: r.iade_id ? String(r.iade_id).slice(0, 64) : i.odeme_ref, ...belge });
+    await olay(s.id, tamam ? 'iade_odeme_basarili' : 'iade_odeme_bekliyor', { kaynak: 'gateway', aksiyon: r.aksiyon, belge: r.belge, tutar: Number(i.tutar) });
+    if (!tamam) return i;   // Rest nach Webhook iade.tamam
+  }
   if (i.odeme_durum !== 'basarili') {
     const cfg = await B.iyzico.ayar();
     if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'iyzico bağlı değil veya anahtar eksik (Admin › Entegrasyonlar › iyzico)' }); return i; }
@@ -138,7 +162,14 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
   // ── 3. Beleg ───────────────────────────────────────────────────────────
   if (['bekliyor', 'hata'].includes(i.belge_durum)) {
     const sn = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
-    if (!sn.fatura_uuid) {
+    if (sn.saglayici === 'cankartim_gateway') {
+      // Storno macht das Gateway; erledigt, sobald fatura.iptal kam (fatura_durum='iptal') oder kein Beleg existiert
+      if (sn.fatura_durum === 'iptal' || (!sn.fatura_uuid && !sn.fatura_no)) {
+        if (sn.fatura_durum !== 'iptal') await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL WHERE id=$1`, [s.id]);
+        i = await iadeGuncelle(i.id, { belge_durum: i.belge_aksiyon === 'e_arsiv_iptal' && sn.fatura_uuid ? 'basarili' : 'gerekmez',
+          belge_aksiyon: i.belge_aksiyon || 'gerekmez', belge_hata: null });
+      }
+    } else if (!sn.fatura_uuid) {
       // Noch kein e-Beleg: Rechnung entfällt; ein bereits angelegter KolayBi-Entwurf ist kein GİB-Beleg
       await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL WHERE id=$1`, [s.id]);
       i = await iadeGuncelle(i.id, { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez', belge_hata: sn.kolaybi_belge_id ? `KolayBi taslağı ${sn.kolaybi_belge_id} GİB’e gönderilmemişti; KolayBi’de elle silinebilir` : null });

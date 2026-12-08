@@ -134,6 +134,25 @@ function faturaKontrol(user, f = {}) {
   return out;
 }
 
+// K4 (Paket 26-G, Burak 08.12.2026): T.C./YKN auf der Rechnung ab Betrag nach Kupon ≥ Grenze (Sistem Ayarları,
+// Standard 10.000 TL = Buraks „über 9.999“, gleiche Regel wie das Gateway: 422 earsiv_grenze_tckn). Nur Bireysel.
+// Prüfziffer; hat das Konto eine geprüfte Nummer (tc_hmac), muss sie dazu passen. Klartext geht nur an das Gateway,
+// gespeichert wird nur die Maske.
+const TCKN_ZORUNLU = 'Bu tutardaki faturalar için T.C. kimlik no / YKN gereklidir.';
+const TCKN_GECERSIZ = 'T.C. kimlik no / YKN geçerli değil.';
+const TCKN_FARKLI = 'Bu numara kimlik doğrulamandaki numarayla eşleşmiyor.';
+async function tcknKontrol(user, f = {}, toplam) {
+  if (user.hesap_tipi === 'kurumsal') return null;
+  const grenze = (await require('./siteAyar').faturaAyar(pool.query.bind(pool)).catch(() => null))?.tcknGrenze ?? require('./siteAyar').TCKN_GRENZE_STANDART;
+  if (!(Number(toplam) >= grenze)) return null;
+  const tc = String(f.tckn ?? '').replace(/\D/g, '');
+  if (!tc) throw new SiparisHata(TCKN_ZORUNLU, 400, { alanlar: ['tckn'] });
+  if (!require('./dogrula').tcknGecerli(tc) || tc === '11111111111') throw new SiparisHata(TCKN_GECERSIZ, 400, { alanlar: ['tckn'] });
+  const u = (await pool.query('SELECT tc_hmac FROM users WHERE id=$1', [user.id])).rows[0];
+  if (u?.tc_hmac && require('../services/tcDogrulama').hmac(tc) !== u.tc_hmac) throw new SiparisHata(TCKN_FARKLI, 400, { alanlar: ['tckn'] });
+  return { tckn: tc, maske: '*********' + tc.slice(-2) };
+}
+
 /** Bestellung + Einwilligungen in einer Transaktion. */
 async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
   const c = await pool.connect();
@@ -294,4 +313,4 @@ const kundeGorunum = (s) => ({
   sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
 });
 
-module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, belgeBilgi, tutarlar };
+module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, tcknKontrol, TCKN_ZORUNLU, TCKN_GECERSIZ, TCKN_FARKLI, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, belgeBilgi, tutarlar };

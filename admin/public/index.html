@@ -4387,7 +4387,34 @@ function entForm(x){
       <button class="btn btn-secondary" ${dis} onclick="entTest('${x.key}',this)">⚡ Bağlantı Testi</button>
     </div>
     ${x.key==='netgsm'?entSmsBlok(x,dis):''}
+    ${x.key==='cankartim_gateway'?entGatewayBlok(x):''}
   </div>`;
+}
+// Paket 26-G: Cankartim Ödeme Gateway – Modus, Webhook-Adresse, letzter Ping, letzte Webhooks/Aufrufe (ohne Geheimnisse)
+function entGatewayBlok(x){
+  const ping=x.son_test_at?`${x.son_test_sonuc==='ok'?'✓':'✕'} ${fmtDateTime(x.son_test_at)}`:'henüz yok';
+  return `<div style="margin-top:16px;padding-top:14px;border-top:1px dashed #e2e8f0">
+    <p style="font-weight:700;color:#1a2e4a;font-size:13.5px">🏦 Gateway durumu</p>
+    <p style="font-size:12px;color:#64748b;margin:2px 0 8px">Yalnız Kap Beni'nin kendi paket ve hizmet ücretleri bu yoldan tahsil edilir; kullanıcılar arası satışlar dahil değildir. Mod: <strong>${escH((ENT_MOD[x.mod]||[x.mod])[0])}</strong> · Son ping: <strong>${escH(ping)}</strong></p>
+    <button class="ent-link" onclick="entGatewayDurum()">▸ Son webhook'lar ve çağrılar</button>
+    <div id="ent-gw-durum"></div>
+  </div>`;
+}
+async function entGatewayDurum(){
+  const box=el('ent-gw-durum'); if(!box) return; box.innerHTML='<p style="font-size:12px;color:#94a3b8">Yükleniyor…</p>';
+  const r=await fetch(API+'/entegrasyonlar/cankartim_gateway/durum',{headers:H()}).catch(()=>null);
+  if(r&&r.status===401){ logout(); return; } if(r&&r.status===423){ kilitEkrani(); return; }
+  const d=r&&r.ok?await r.json().catch(()=>null):null;
+  if(!d){ box.innerHTML='<p style="font-size:12px;color:#b91c1c">Durum okunamadı</p>'; return; }
+  const renk={islendi:'#15803d',hata:'#b91c1c',alindi:'#a16207',yok_sayildi:'#64748b'};
+  const tab=(bas,satirlar)=>`<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr>${bas.map(h=>`<th style="text-align:left;padding:4px 6px;color:#64748b;border-bottom:1px solid #e2e8f0">${h}</th>`).join('')}</tr></thead><tbody>${satirlar||`<tr><td colspan="${bas.length}" style="padding:6px;color:#94a3b8">Kayıt yok</td></tr>`}</tbody></table></div>`;
+  const td=v=>`<td style="padding:4px 6px;border-bottom:1px solid #f1f5f9;white-space:nowrap">${v}</td>`;
+  box.innerHTML=`<p style="font-size:12px;color:#64748b;margin-top:8px">Webhook adresi: <code>${escH(d.webhook_url)}</code></p>
+    <p style="font-size:12px;color:#64748b">Siparişler: ${(d.siparisler||[]).map(s=>`${escH(s.durum)} <strong>${s.n}</strong>`).join(' · ')||'—'}</p>
+    <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son webhook'lar</p>
+    ${tab(['Zaman','Olay','Sipariş','Durum','Hata'],(d.olaylar||[]).map(o=>`<tr>${td(fmtDateTime(o.created_at))}${td(escH(o.tip||'—'))}${td(escH(o.siparis_no||'—'))}${td(`<span style="color:${renk[o.durum]||'#334155'}">${escH(o.durum)}</span>`)}${td(escH(o.hata||''))}</tr>`).join(''))}
+    <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son çağrılar</p>
+    ${tab(['Zaman','İstek','HTTP','Süre','Hata'],(d.cagrilar||[]).map(c=>`<tr>${td(fmtDateTime(c.created_at))}${td(escH(c.method+' '+c.yol))}${td(escH(String(c.status??'—')))}${td((c.sure_ms??'—')+' ms')}${td(escH(c.hata||''))}</tr>`).join(''))}`;
 }
 // NetGSM (08.12.2026): Test-SMS an eine Nummer + letzte Versände. Zugangsdaten bleiben auf dem Server.
 function entSmsBlok(x,dis){
@@ -4507,6 +4534,14 @@ async function vAyarlar(){
         <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
       </div>
     </div></div>
+    ${(d.fatura||[]).length?`<div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">Fatura</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">Bireysel alıcıda bu tutar ve üzerinde (kupon sonrası, KDV dahil) e-Arşiv faturası için T.C. kimlik no / YKN istenir.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+      ${d.fatura.map(l=>`<div><label>${escH(l.ad)}</label><input type="number" id="sis-${l.anahtar}" min="${l.min}" max="${l.max}" value="${escH(g[l.anahtar]??l.standart)}" ${ro}/>
+        <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
+      </div>
+    </div></div>`:''}
     <div class="card" style="margin-bottom:16px"><div class="card-body" style="font-size:13px;color:#64748b;line-height:1.8">
       <div style="display:flex;justify-content:space-between"><span>Sunucu</span><strong>KapBeni API · Node.js / PostgreSQL</strong></div>
       <div style="display:flex;justify-content:space-between"><span>Sosyal medya ve ödeme logoları</span><a href="#/sosyal">Sosyal Medya & Ödeme →</a></div>
@@ -4519,6 +4554,7 @@ async function sisKaydet(btn){
   for(const a of d.sirket_alanlar) b[a.anahtar]=el('sis-'+a.anahtar).value.trim();
   for(const c of d.cok_dilli){ const o={}; for(const l of d.diller){ const v=el('sis-'+c.anahtar+'-'+l).value.trim(); if(v) o[l]=v; } b[c.anahtar]=o; }
   for(const l of d.limitler) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
+  for(const l of (d.fatura||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
   btn.disabled=true;
   const r=await fetch(API+'/site-ayarlari/sistem',{method:'PATCH',headers:H(),body:JSON.stringify(b)}).then(x=>x.json().then(j=>({st:x.status,j}))).catch(()=>({st:0,j:{}}));
   btn.disabled=false;

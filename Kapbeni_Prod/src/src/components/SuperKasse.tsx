@@ -23,6 +23,7 @@ import { t } from '../lib/dil'
 import IlIlceAlanlari from './IlIlceAlanlari'
 import KuponAlani from './KuponAlani'
 import { kuponHataMetni } from '../lib/kupon'
+import FaturaTcknAlani, { tcknNoetig } from './FaturaTcknAlani'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
   superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
@@ -30,7 +31,7 @@ import {
   SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan, type SepetOzet,
 } from '../lib/super'
 
-const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl' }
+const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl', tckn: 'T.C. kimlik no / YKN' }
 type Adim = 'ilan' | 'hak' | 'sure' | 'paket' | 'odeme' | 'tamam'
 
 /** Gleiche İlan? ilan_id (Zahl oder UUID) bzw. uuid */
@@ -62,6 +63,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const [onayOb, setOnayOb] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [hataAlan, setHataAlan] = useState<string[]>([])
+  // K4: TCKN-Grenze aus /odeme/config, Eingabe nur im State (wird nicht gespeichert)
+  const [tcknGrenze, setTcknGrenze] = useState<number | null>(null)
+  const [tckn, setTckn] = useState('')
   const [laeuft, setLaeuft] = useState(false)
   const [sonucBitis, setSonucBitis] = useState<string | null>(null)
   // Server-Vorschau (GET /super/onizleme): Faktor der gewählten İlan und der endgültige Betrag
@@ -86,7 +90,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       }
     }).catch(() => setBenim({ ilanlar: [], kontingent: null }))
     if (sepetMod) superApi.sepetOnizleme(detay.sepet || []).then(setSepet).catch((e) => setOzetHata(e?.message || t('İşlem yapılamadı.')))
-    if (!IST_APP) odemeApi.config().then((c: any) => setOdemeAktif(!!c?.aktif)).catch(() => setOdemeAktif(false))
+    if (!IST_APP) odemeApi.config().then((c: any) => { setOdemeAktif(!!c?.aktif); setTcknGrenze(Number(c?.tckn_grenze) || null) }).catch(() => setOdemeAktif(false))
     // Vorbelegung (letzte Bestellung bzw. Profil) auch in der App, damit İl/İlçe nicht leer stehen
     odemeApi.faturaBilgisi().then((f: any) => { setFatura((alt: any) => ({ ...(f || {}), ...alt })); if (f?.hesap_tipi) setHesapTipi(f.hesap_tipi) })
       .catch(() => {}).finally(() => setFaturaGeladen(true))
@@ -179,6 +183,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       if (!bekannt) { setHata(t('Lütfen listeden bir il seçin.')); setHataAlan(['il']); return }
       if (bekannt.ad !== fatura.il) { fb = { ...fatura, il: bekannt.ad }; setFatura(fb) }
     }
+    if (tcknNoetig(hesapTipi === 'kurumsal', betrag, tcknGrenze)) fb = { ...fb, tckn }
     setLaeuft(true)
     try {
       const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
@@ -364,6 +369,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
             ilEk={<span className="req">*</span>} ilceEk={<span className="opt">{t('isteğe bağlı')}</span>} />
           {feld('posta_kodu', t('Posta kodu'), true)}
         </div>
+        {tcknNoetig(kur, betrag, tcknGrenze) && (
+          <FaturaTcknAlani id="sk-tckn" wert={tckn} onChange={setTckn} grenze={tcknGrenze} maske={fatura.tckn_maske} fehler={hataAlan.includes('tckn')} para={para} />
+        )}
 
         <label className="kb-chk">
           <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />

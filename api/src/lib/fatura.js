@@ -155,6 +155,8 @@ async function isleIc(siparisId, { zorla }) {
   let s = await yukle();
   if (!s) return { sonuc: 'atlandi', mesaj: 'sipariş yok' };
   if (s.durum !== 'odendi') return { sonuc: 'atlandi', mesaj: 'sipariş ödenmiş değil (' + s.durum + ')' };
+  // Paket 26-G: Rechnung kommt vom Gateway (fatura.hazir) – hier nur PDF/Mail nachholen bzw. Stand abfragen
+  if (s.saglayici === 'cankartim_gateway') return require('./gateway').faturaTakip(s.id);
   if (s.fatura_durum === 'gonderildi' || s.fatura_durum === 'iptal' || s.fatura_durum === 'yok') return { sonuc: 'atlandi', mesaj: 'fatura durumu ' + s.fatura_durum };
 
   const a = await B.kolaybi.ayar();
@@ -250,7 +252,7 @@ async function kuyruk() {
   const a = await B.kolaybi.ayar();
   if (a.durum !== 'hazir' || !a.otomatik) return { islenen: 0, durum: a.durum };
   const { rows } = await pool.query(`SELECT id FROM paket_siparisleri
-     WHERE durum='odendi' AND (
+     WHERE durum='odendi' AND COALESCE(saglayici,'iyzico') <> 'cankartim_gateway' AND (
        (fatura_durum='bekliyor' AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now()))
        OR (fatura_durum='hata' AND fatura_deneme < $1 AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now()))
        OR (fatura_durum='olusturuldu' AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())))
@@ -260,4 +262,4 @@ async function kuyruk() {
   return { islenen: n, durum: a.durum };
 }
 
-module.exports = { isle, kuyrugaAl, kuyruk, senaryoBelirle, B, PDF_KOK, AZAMI_DENEME, istanbulTarih };
+module.exports = { pdfKaydet, isle, kuyrugaAl, kuyruk, senaryoBelirle, B, PDF_KOK, AZAMI_DENEME, istanbulTarih };
