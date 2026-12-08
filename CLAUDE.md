@@ -2816,6 +2816,31 @@ Nachtrag zu P4 (v1.86.0/v1.86.1, Bericht `uebergabe/24-P4-ergebnis.md`: Feld-Whi
   `/kimlik/app/durum` 403; die Favoriler-Seite zeigt dann „Favoriler yüklenemedi.“ statt eines Login-Hinweises.
 - Push vom Server scheitert weiter (Host key) → GitHub per Bundle vom PC.
 
+### 2026-12-08 — NetGSM SMS-OTP Stufe 2: Şifremi unuttum per SMS, Telefon vor der Kimlik (v1.97.0)
+GO Burak nach erfolgreicher Test-SMS (Stufe 1, v1.91.0). Bericht `uebergabe/25-netgsm-stufe2.md`.
+- Migration `20261222_01_telefon_sms_dogrulama.sql` (Freeze `kapbeni-freeze-20261208-074156`): `users.telefon_dogrulanan`
+  (bestätigte E.164-Nummer) + `telefon_dogrulama_zamani`, Index `sms_otp_durum_idx`. **Bestätigt = `telefon_dogrulanan = phone`
+  und Zeitstempel** – jede Nummernänderung entwertet automatisch; alte `phone_verified`/`telefon_dogrulandi` (Festcode 123456)
+  zählen nicht. Helfer `routes/gsm.js` → `smsDogrulandi(u)`.
+- `routes/gsm.js` neu: echter Code über `lib/sms/otp.js` (amac `telefon_dogrulama`, userId-gebunden), Festcode 123456 weg.
+  `/api/dogrulama/gsm/*` (schrieb den Code ins Log) → 410. Ayarlar/Profil setzen bei Nummernwechsel auch `telefon_dogrulandi=false`.
+- `kimlikApp.js POST /kod`: ohne SMS-bestätigte Nummer **409 `kod:'TELEFON_DOGRULAMA'`**; `/durum` liefert `telefon_dogrulandi`.
+  Frontend: `lib/telefonDogrula.ts` (Ereignis → App.tsx öffnet `GSMModal kimlik`), `lib/kimlikAkis.kimlikKodAl()` versucht nach
+  Bestätigung erneut (alle drei Einstiege: KimlikMobil, Kimlik-Knopf App.tsx, SellModal). KimlikMobil zeigt Zeile „Cep telefonu
+  doğrulaması“. Nur Bestätigung der Nummer – keine weitere Verkäuferprüfung.
+- `auth.js`: `/sifre-unuttum` nimmt E-Mail **oder** Handynummer; Konto mit TR-Mobil → SMS-Code (amac `sifre_sifirlama`), sonst
+  Mail-Link; `kanal:'eposta'` erzwingt Mail. Antwort hängt nur von der Eingabe ab (Versand nach der Antwort). Neu
+  `POST /sifre-kod-dogrula` → Reset-Token 10 min → bestehendes `/sifre-yenile`. Fehlertext immer gleich. `/ben`: `telefon_sms_dogrulandi`.
+- `otp.js`: Sprache aus `X-Kb-Dil`, Missbrauchssperre (3 gesperrte Codes/24 h je Nummer → 24 h kein Code, `KILIT`), gescheiterter
+  Versand (z. B. LIMIT) lässt den vorigen gültigen Code offen. SMS-Text „…Kodu kimseyle paylasmayin.“ (87 Zeichen).
+- UI `components/kb/OtpGiris.tsx` (+ CSS `.kb-otp*` am Ende von kb.css): 6 Felder (`autocomplete="one-time-code"`, Einfügen,
+  Auto-Weiter, Auto-Prüfen), Countdown-Kreis 3:00, maskierte Nummer (`dir=ltr`), „Tekrar Gönder“ erst nach Ablauf. In AuthModal
+  (Şifremi unuttum) und `modals/GSMModal.tsx`. Texte `i18n/<dil>/otp.ts` (6 Sprachen, 57 Schlüssel inkl. API-Meldungen).
+- `scripts/netgsm-test-sms.js`: `--kontrol` an jeder Position → nie SMS; unbekannte Optionen → Abbruch.
+- Tests: `/root/kp-otp-test.js` (außerhalb Repo, `NODE_PATH=/opt/kapbeni/api/node_modules`), fängt `fetch` zu NetGSM ab (keine
+  SMS), 30 Prüfungen grün, räumt Konten/Zeilen ab. Eine echte OTP-SMS an Buraks Nummer (Code 00). Browser: Turnstile ist live –
+  OTP-Maske für Screenshots mit Fetch-Stub im Tab.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
@@ -2896,6 +2921,12 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
   (roter Kasten „Sadece test için“). **Burak trägt in Admin → Entegrasyonlar ein** (Schlüssel nie in Dateien/Chat):
   SMTP oder Resend, Turnstile Site-/Secret-Key + Modus live, iyzico Sandbox, NetGSM, R2, GeoLite2-ASN (MaxMind);
   Google-Login (Admin + Kunde) erst nach Prod-Start (Telefonabfrage nach erstem Login vorher klären).
+- SMS-OTP (v1.97.0): NetGSM-Antwort liefert beim OTP-Versand keine `jobid` (Spalte bleibt leer, Antwortfeld prüfen);
+  Başlık noch `COMPENDSBIL` (KapBeni nach Marken-Nachweis); WebOTP-Zeile `@kapbeni.com #code` geht nicht (Zeilenumbrüche werden
+  entfernt, WebView ohne WebOTP) – Autofill nur über `one-time-code`/Tastatur. Şifremi unuttum per E-Mail-Eingabe zeigt
+  bewusst keine maskierte Nummer (sonst Konto-Erkundung). Bestehende Kimlik-Verifizierte müssen bei „Yeniden kontrol et“ erst
+  die Nummer per SMS bestätigen. Kein nativer App-Code nötig, aber die App bündelt die SPA: **neuer App-Bau nötig** für die neue Maske (App 0.7.0 zeigt bei
+  der Kimlik die 409-Meldung; ihr altes GSM-Fenster sendet echte Codes und prüft sie mit einem Feld – funktioniert weiter).
 - Benachrichtigungen ohne Auslöser: gespeicherte Suchen (`kayitli_aramalar`, „Yakında“), Preissenkung bei Favoriten,
   Push. Kein Echtzeitkanal (Zähler alle 30 s). Yayın Yönetimi (Askıda/Süresi doldu) meldet dem Verkäufer nichts.
 - KI: `mesajKontrol`, `aciklamaOner`, `fiyatOner` hängen am toten NVIDIA-Endpunkt (scheitern still) → auf Claude umstellen
