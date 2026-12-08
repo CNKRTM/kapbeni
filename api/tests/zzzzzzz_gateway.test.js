@@ -1,14 +1,16 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Paket 26-G (08.12.2026): Anbindung an das CNKRT-Zahlungs-Gateway – gegen eine lokale Attrappe.
+//  v1.102.1: Attrappe nach den verbindlichen Antworten des Gateway-Betreibers (uebergabe/37-gateway-antworten.md):
+//  Webhook-Rumpf flach {olay_id, olay, odeme_id, siparis_no, zaman, …}, Signatur über die rohen Bytes mit dem Pfad
+//  der konfigurierten Webhook-URL, keine Ereignis-Id im Header; Zeilenregeln (ad/kod/aciklama, tutar je Zeile),
+//  Kupon-Rundung odenen_tutar = round((Σ netto×adet − indirim_netto)×1,2), 422 mit `hatalar`, durum-Werte
+//  beklemede|basarili|basarisiz|tutar_hatali|iade_kismi|iade, iadeler[] im GET.
 //  Läuft NUR gegen eine zweite API-Instanz mit Test-Schlüsseln (nie die echten):
 //    KAPBENI_TEST_INSTANZ=1 API_PORT=3911 KAPBENI_GATEWAY_MOD=test
 //    KAPBENI_GATEWAY_BASE_URL=http://127.0.0.1:3915/api/odeme-gateway/kapbeni/v1
 //    KAPBENI_GATEWAY_KEY_ID/SECRET/WEBHOOK_SECRET = Zufallswerte (gleiche Werte für diesen Test)
 //    TEST_API=http://127.0.0.1:3911/api  node --test tests/zzzzzzz_gateway.test.js
-//  Ohne diese Umgebung wird der Test übersprungen.
-//  Prüft: signierte Aufrufe (HMAC, Pfad mit /api), POST /odeme (349 TL netto, mit Kupon), K4 (TCKN ab Grenze),
-//  Webhooks (Signatur, Zeitfenster, Nonce-Wiederholung, doppelte olay_id, Betrag), fatura.hazir → PDF,
-//  İade → iade.tamam → fatura.iptal, odeme.basarisiz, Abgleich über GET /odeme/:id, Admin-Kachel.
+//  Ohne diese Umgebung wird der Test übersprungen (die reinen Rechen-/Namensprüfungen laufen immer).
 //  Nur Testkonten (Elif 78, Vergleich 15), nie users.id=1. Räumt alles ab, was er anlegt.
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
@@ -25,12 +27,14 @@ const U1 = 78, U2 = 15;
 const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
 const FATURA = { ad_soyad: 'Test Alıcı', adres: 'Test Mah. Deneme Sok. No:1', il: 'Eskişehir', ilce: 'Odunpazarı' };
 const YOL = '/api/odeme-gateway/kapbeni/v1';
-const WH = BASIS.replace(/\/api$/, '') + '/api/odeme/gateway-webhook';
+const WH_YOL = '/api/odeme/gateway-webhook';
+const WH = BASIS.replace(/\/api$/, '') + WH_YOL;
 const START = new Date();
 
-let t1, t2, p349, p12k, kuponId, tcVorher, kimlikVorher;
+let t1, t2, p349, p12k, pName, pKodListe, kuponId, tcVorher, kimlikVorher;
 const siparisler = [];   // eigene siparis_no
 const nonces = [];
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── TCKN-Hilfen (gültige Prüfziffer, erfunden) ───────────────────────────────
 function tcknBau(n9) {
@@ -44,6 +48,38 @@ const TC_OK = tcknBau('123456780');
 const TC_ANDERS = tcknBau('234567891');
 const TC_GW_ABLEHNUNG = tcknBau('345678912');   // die Attrappe lehnt diese Nummer ab (422)
 
+// ── Gateway-Regeln wie im Gateway-Code (PL:196-238, BE:347-406, geld.ts:305-332) ─────────────
+const VRE = /(\d{1,4}[./-]\d{1,2}[./-]\d{1,4})|(\d{5,})|(#\s*\d+)/;
+const kr = (v) => { const s = String(v).replace(',', '.'); if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN; return Math.round(Number(s) * 100); };
+const b20 = (n) => Math.floor((n * 12 + 5) / 10);
+function gwPruefe(body) {
+  const h = []; const e = (hata, alan) => h.push({ hata, alan, mesaj: { tr: hata, de: hata, en: hata } });
+  const k = Array.isArray(body.kalem) ? body.kalem : [];
+  if (!k.length) e('kalem_bos', 'kalem');
+  let netto = 0;
+  k.forEach((z, i) => {
+    const ad = typeof z.ad === 'string' ? z.ad.replace(/\s+/g, ' ').trim() : '';
+    const n = Array.from(ad).length;
+    if (n < 2 || n > 120) e('ad_uzunluk', `kalem[${i}].ad`); else if (VRE.test(ad)) e('ad_degisken', `kalem[${i}].ad`);
+    if (!/^[A-Z0-9_-]{2,40}$/.test(String(z.kod || '').trim())) e('kod_gecersiz', `kalem[${i}].kod`);
+    if (/KODLISTE/i.test(ad)) e('kod_izinsiz', `kalem[${i}].kod`);   // Attrappe: simulierte Kod-Liste
+    if (z.aciklama != null && Array.from(String(z.aciklama)).length > 200) e('aciklama_uzun', `kalem[${i}].aciklama`);
+    const adet = z.adet ?? 1; const nk = kr(z.netto);
+    if (!(nk > 0)) e('tutar_format', `kalem[${i}].netto`);
+    if (kr(z.tutar) !== b20(nk * adet)) e('tutar_uyusmuyor', `kalem[${i}].tutar`);
+    if ((z.kdv ?? 20) !== 20) e('kdv_gecersiz', `kalem[${i}].kdv`);
+    netto += nk * adet;
+  });
+  let ind = 0;
+  if (body.kupon) {
+    if (!String(body.kupon.kod || '').trim()) e('kupon_gecersiz', 'kupon.kod');
+    ind = kr(body.kupon.indirim_netto);
+    if (!(ind >= 0 && ind < netto)) e('kupon_gecersiz', 'odenen_tutar');
+  }
+  if (kr(body.odenen_tutar) !== b20(netto - ind)) e('tutar_uyusmuyor', 'odenen_tutar');
+  return h;
+}
+
 // ── Gateway-Attrappe ─────────────────────────────────────────────────────────
 const sha = (b) => crypto.createHash('sha256').update(b || '').digest('hex');
 const imza = (sec, ts, n, m, p, b) => crypto.createHmac('sha256', sec).update(`${ts}\n${n}\n${m}\n${p}\n${sha(b)}`).digest('hex');
@@ -56,7 +92,7 @@ function mockStart() {
     req.on('data', (c) => teile.push(c));
     req.on('end', () => {
       const roh = Buffer.concat(teile).toString('utf8');
-      const pfad = req.url.split('?')[0];
+      const pfad = req.url;   // wie das Gateway: req.url inkl. Query
       const h = req.headers;
       const ok = h['x-kb-key-id'] === process.env.KAPBENI_GATEWAY_KEY_ID
         && h['x-kb-signature'] === imza(process.env.KAPBENI_GATEWAY_SECRET, h['x-kb-timestamp'], h['x-kb-nonce'], req.method, pfad, roh)
@@ -69,45 +105,59 @@ function mockStart() {
       const alt = pfad.slice(YOL.length);
       if (req.method === 'GET' && alt === '/odeme/ping') return send(200, { ok: true, mod: 'test', aktif: true });
       if (req.method === 'POST' && alt === '/odeme') {
-        if (body.alici?.tckn === TC_GW_ABLEHNUNG) return send(422, { hata: 'tckn_gecersiz', alan: 'alici.tckn', mesaj: { tr: 'TCKN geçersiz' } });
+        if (body.alici?.tckn === TC_GW_ABLEHNUNG) return send(422, { hata: 'tckn_gecersiz', alan: 'alici.tckn', mesaj: { tr: 'TCKN geçersiz' }, hatalar: [{ hata: 'tckn_gecersiz', alan: 'alici.tckn' }] });
         if (body.alici?.tur === 'bireysel' && Number(body.odenen_tutar) >= 10000 && !body.alici.tckn)
           return send(422, { hata: 'earsiv_grenze_tckn', alan: 'alici.tckn', mesaj: { tr: 'TCKN gerekli' } });
+        const hatalar = gwPruefe(body);
+        if (hatalar.length) return send(422, { hata: hatalar[0].hata, alan: hatalar[0].alan, mesaj: hatalar[0].mesaj, hatalar });
         const id = 'gwtest_' + (++mock.n) + '_' + crypto.randomBytes(3).toString('hex');
-        mock.zahlungen.set(id, { durum: 'bekliyor', body });
+        mock.zahlungen.set(id, { durum: 'beklemede', body, iadeler: [], fatura: { durum: 'yok', no: null, ettn: null, tip: null, tarih: null, simulasyon: true, hata: null } });
         return send(201, { odeme_id: id, odeme_url: `https://sandbox-mock.invalid/odeme/${id}`, token_bitis: new Date(Date.now() + 1800e3).toISOString(), mod: 'test' });
       }
       let m = alt.match(/^\/odeme\/([^/]+)$/);
       if (req.method === 'GET' && m) {
-        const z = mock.zahlungen.get(m[1]); if (!z) return send(404, { hata: 'odeme_yok' });
-        return send(200, { durum: z.durum, odenen_tutar: z.body.odenen_tutar, iyzico_payment_id: 'pm_' + m[1], fatura: z.fatura || { durum: 'bekliyor' }, iadeler: [] });
+        const z = mock.zahlungen.get(m[1]); if (!z) return send(404, { hata: 'bulunamadi' });
+        return send(200, { odeme_id: m[1], siparis_no: z.body.siparis_no, mod: 'test', durum: z.durum, odenen_tutar: z.body.odenen_tutar,
+          iyzico_payment_id: z.durum === 'beklemede' ? null : 'pm_' + m[1], iade_tutar: z.iade_tutar || '0.00', fatura: z.fatura, iadeler: z.iadeler });
       }
       m = alt.match(/^\/odeme\/([^/]+)\/fatura\.pdf$/);
-      if (req.method === 'GET' && m) return mock.zahlungen.has(m[1]) ? send(200, PDF, 'application/pdf') : send(404, { hata: 'odeme_yok' });
+      if (req.method === 'GET' && m) return mock.zahlungen.has(m[1]) ? send(200, PDF, 'application/pdf') : send(404, { hata: 'bulunamadi' });
       m = alt.match(/^\/odeme\/([^/]+)\/iade$/);
-      if (req.method === 'POST' && m) return send(201, { iade_id: 'iade_' + m[1], durum: 'isleniyor', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+      if (req.method === 'POST' && m) {
+        const z = mock.zahlungen.get(m[1]); if (!z) return send(404, { hata: 'bulunamadi' });
+        const iade = { iade_id: 'iade_' + crypto.randomBytes(4).toString('hex'), iade_ref: body.iade_ref, tutar: body.tutar, aksiyon: 'cancel', belge: 'e_arsiv_iptal', durum: 'isleniyor', zaman: new Date().toISOString() };
+        z.iadeler.push(iade);
+        return send(201, { iade_id: iade.iade_id, durum: 'isleniyor', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+      }
       return send(404, { hata: 'yok' });
     });
   });
   return new Promise((r) => mock.server.listen(3915, '127.0.0.1', r));
 }
 
-// ── Webhook senden (signiert wie das Gateway) ───────────────────────────────
-async function webhook(g, { ts, nonce, secret, sig } = {}) {
-  const roh = JSON.stringify(g);
+// ── Webhook senden (signiert wie das Gateway: WH:22-47, HM:75-122) ──────────
+async function webhookRoh(roh, { ts, nonce, secret, sig, yol, keyId } = {}) {
   ts = ts || String(Math.floor(Date.now() / 1000));
   nonce = nonce || crypto.randomUUID();
   nonces.push(nonce);
-  const headers = { 'Content-Type': 'application/json', 'X-KB-Key-Id': process.env.KAPBENI_GATEWAY_KEY_ID, 'X-KB-Timestamp': ts, 'X-KB-Nonce': nonce,
-    'X-KB-Signature': sig || imza(secret || process.env.KAPBENI_GATEWAY_WEBHOOK_SECRET, ts, nonce, 'POST', '/api/odeme/gateway-webhook', roh) };
+  const headers = { 'Content-Type': 'application/json', 'X-KB-Timestamp': ts, 'X-KB-Nonce': nonce,
+    'X-KB-Signature': sig || imza(secret || process.env.KAPBENI_GATEWAY_WEBHOOK_SECRET, ts, nonce, 'POST', yol || WH_YOL, roh) };
+  if (keyId !== null) headers['X-KB-Key-Id'] = keyId || process.env.KAPBENI_GATEWAY_KEY_ID;
+  const t0 = Date.now();
   const r = await fetch(WH, { method: 'POST', headers, body: roh });
   let body; try { body = await r.json(); } catch { body = null; }
-  return { status: r.status, body, nonce };
+  return { status: r.status, body, nonce, ms: Date.now() - t0 };
 }
-const olayId = () => 'evt_test_' + crypto.randomBytes(6).toString('hex');
+/** Flacher Rumpf {olay_id, olay, odeme_id, siparis_no, zaman, …felder} wie WH:22. */
+const webhook = (olay, s, felder = {}, o = {}) => webhookRoh(JSON.stringify({ olay_id: o.olayId || crypto.randomUUID(), olay,
+  odeme_id: s?.gateway_odeme_id ?? o.odemeId, siparis_no: s?.siparis_no ?? o.siparisNo, zaman: new Date().toISOString(), ...felder }), o);
 const sip = async (no) => (await q('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [no])).rows[0];
 const letzteAnfrage = (alt) => [...mock.anfragen].reverse().find((a) => a.pfad === YOL + alt);
+const olaylar = async (sid) => (await q('SELECT olay, detay FROM siparis_olaylari WHERE siparis_id=$1 ORDER BY id', [sid])).rows;
 
 async function baslat(token, body) {
+  // Kassensperre „höchstens 5 Bestellungen je 30 min“: eigene Testbestellungen zählen dafür nicht mit
+  if (siparisler.length) await q("UPDATE paket_siparisleri SET created_at = created_at - interval '31 minutes' WHERE siparis_no = ANY($1) AND created_at > now() - interval '30 minutes'", [siparisler]);
   const r = await api('POST', '/odeme/paket/baslat', { token, body: { fatura: FATURA, onaylar: ONAY, ...body } });
   if (r.body?.siparis_no) siparisler.push(r.body.siparis_no);
   return r;
@@ -125,11 +175,11 @@ async function aufraeumen() {
     if (ab.length) await q('DELETE FROM abonelikler WHERE id = ANY($1)', [ab]);
     for (const r of ids) if (r.fatura_pdf_yol) try { fs.unlinkSync(r.fatura_pdf_yol); } catch { /* schon weg */ }
   }
-  await q("DELETE FROM gateway_olaylari WHERE olay_id LIKE 'evt_test_%'");
+  await q("DELETE FROM gateway_olaylari WHERE created_at >= $1 AND (odeme_id LIKE 'gwtest_%' OR odeme_id='gw_unbekannt' OR siparis_no='KB-999999999' OR odeme_id IS NULL)", [START]);
   await q('DELETE FROM gateway_cagrilari WHERE created_at >= $1', [START]);
   if (nonces.length) await q('DELETE FROM gateway_nonce WHERE nonce = ANY($1)', [nonces.map((n) => n.toLowerCase())]);
   if (kuponId) { await q('DELETE FROM kupon_kullanimlari WHERE kupon_id=$1', [kuponId]); await q('DELETE FROM paket_kuponlari WHERE id=$1', [kuponId]); }
-  for (const p of [p349, p12k]) if (p) await q('DELETE FROM paketler WHERE id=$1', [p]);
+  for (const p of [p349, p12k, pName, pKodListe]) if (p) await q('DELETE FROM paketler WHERE id=$1', [p]);
 }
 
 test.before(async () => {
@@ -138,17 +188,20 @@ test.before(async () => {
   t1 = await tokenFuer(U1); t2 = await tokenFuer(U2);
   tcVorher = (await q('SELECT tc_hmac FROM users WHERE id=$1', [U2])).rows[0].tc_hmac;
   // Kimlik-Pflicht (Paket 26-K): beide Testkonten für die Dauer des Tests als geprüft markieren, danach zurück
-  kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1)', [[U1, U2]])).rows;
+  kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[U1, U2]])).rows;
   await q("UPDATE users SET tc_dogrulama_durumu='dogrulandi' WHERE id = ANY($1) AND test_verisi", [[U1, U2]]);
-  p349 = (await q(`INSERT INTO paketler (isim, fiyat, ilan_hakki, sure_gun, hesap_tipi, aktif, kdv_orani, fiyat_kdv_dahil)
-    VALUES ('TEST 26-G netto', 349, 1, 30, 'bireysel', true, 20, false) RETURNING id`)).rows[0].id;
-  p12k = (await q(`INSERT INTO paketler (isim, fiyat, ilan_hakki, sure_gun, hesap_tipi, aktif, kdv_orani, fiyat_kdv_dahil)
-    VALUES ('TEST 26-G buyuk', 12000, 1, 30, 'bireysel', true, 20, true) RETURNING id`)).rows[0].id;
+  const paket = async (isim, fiyat, kdvDahil) => (await q(`INSERT INTO paketler (isim, fiyat, ilan_hakki, sure_gun, hesap_tipi, aktif, kdv_orani, fiyat_kdv_dahil)
+    VALUES ($1, $2, 1, 30, 'bireysel', true, 20, $3) RETURNING id`, [isim, fiyat, kdvDahil])).rows[0].id;
+  p349 = await paket('TEST 26-G netto', 349, false);
+  p12k = await paket('TEST 26-G buyuk', 12000, true);
+  pName = await paket('TEST 26-G  Süper 7-14-30 gün   #12 Paket 1234567', 349, false);
+  pKodListe = await paket('TEST 26-G KODLISTE', 349, false);
   kuponId = (await q(`INSERT INTO paket_kuponlari (kod, indirim_tipi, indirim_degeri, kullanim_limiti, aktif, kapsam, test_verisi)
     VALUES ('GW26GTEST10','yuzde',10,10,true,ARRAY['paket'],true) RETURNING id`)).rows[0].id;
 });
 test.after(async () => {
   if (AKTIV) {
+    await bekle(300);   // Hintergrund-PDF abwarten
     await aufraeumen();
     await q('UPDATE users SET tc_hmac=$2 WHERE id=$1', [U2, tcVorher]);
     for (const k of kimlikVorher || []) await q('UPDATE users SET tc_dogrulama_durumu=$2 WHERE id=$1', [k.id, k.tc_dogrulama_durumu]);
@@ -157,6 +210,70 @@ test.after(async () => {
   await pool.end();
 });
 
+// ── Reine Rechen- und Namensprüfungen (ohne Netz) ────────────────────────────
+test('Kupon-Rundung: 547,00 − 54,70 → 590,76 (Regel 1), Zeilen vor Kupon; Gegenbeispiel Summe gerundeter Bruttozeilen', async () => {
+  const GW = require('../src/lib/gateway');
+  const KDV = require('../src/lib/kdv');
+  const cfg = { mod: 'test', returnOrigin: 'https://kapbeni.com' };
+  const satirlar = [['VITRIN_7', 'Vitrin 7 gün', 4900], ['ONE_CIKAR', 'Öne çıkarma', 14900], ['ILAN_GOLD', 'İlan paketi Gold', 34900]]
+    .map(([kod, ad, n]) => ({ kod, ad, netto_kurus: n, kdv_orani: 20, ...KDV.satir(n / 100) }));
+  const b = KDV.belge(satirlar, { indirimNettoKurus: 5470 });
+  assert.deepStrictEqual([b.netto_toplam_kurus, b.matrah_kurus, b.kdv_kurus, b.toplam_kurus], [54700, 49230, 9846, 59076]);
+  const s = { siparis_no: 'KB-TEST-000001', kupon_kodu: ' KAPBENI10 ', toplam: KDV.tl(b.toplam_kurus), tur: 'bireysel', user_id: U2, fatura_ad_soyad: 'T', fatura_eposta: 't@test.kapbeni.com' };
+  const h = { kalemler: satirlar, indirim_netto: 54.70, netto_toplam: 547 };
+  const g = GW.odemePayload(cfg, s, h, null, { ip: '127.0.0.1' });
+  assert.deepStrictEqual(g.kalem.map((k) => [k.kod, k.netto, k.tutar]), [['VITRIN_7', '49.00', '58.80'], ['ONE_CIKAR', '149.00', '178.80'], ['ILAN_GOLD', '349.00', '418.80']]);
+  assert.deepStrictEqual(g.kupon, { kod: 'KAPBENI10', indirim_netto: '54.70' });
+  assert.strictEqual(g.odenen_tutar, '590.76');
+  assert.strictEqual(GW.odenenKurus(g.kalem, 5470), 59076);
+  assert.deepStrictEqual(gwPruefe(g), [], 'Attrappe (Gateway-Regeln) nimmt den Rumpf an');
+  // Gegenbeispiel: 10,02 + 10,02 netto, Rabatt 0,05 → Regel 1 = 23,99; Σ Bruttozeilen − Brutto-Rabatt wäre 23,98
+  const z = [KDV.satir(10.02), KDV.satir(10.02)];
+  assert.strictEqual(z.reduce((a, x) => a + x.tutar_kurus, 0) - Math.round(5 * 1.2), 2398);
+  assert.strictEqual(GW.odenenKurus([{ netto: '10.02' }, { netto: '10.02' }], 5), 2399);
+  assert.strictEqual(KDV.belge(z, { indirimNettoKurus: 5 }).toplam_kurus, 2399, 'Kap-Beni-Rechnung folgt Regel 1');
+  // Alle Listenpreise (brutto, ohne Kupon) erfüllen die Zeilenregel tutar = round(netto × 1,2)
+  for (const p of [50, 150, 380, 680, 1000, 475, 900, 2125, 4000, 7500, 418.8]) {
+    const n = KDV.kurus(Math.round((p / 1.2) * 100) / 100);
+    assert.strictEqual(GW.brutto20(n), KDV.kurus(p), `Preis ${p}`);
+  }
+});
+
+test('Paketnamen: ad 2–120 ohne Datumsmuster/≥5 Ziffern/#12, kod ^[A-Z0-9_-]{2,40}$, aciklama ≤ 200', async () => {
+  const GW = require('../src/lib/gateway');
+  const F = (v) => GW.kalemAd(v);
+  assert.deepStrictEqual(F('Süper 30 gün'), { ad: 'Süper 30 gün', ek: null });
+  assert.deepStrictEqual(F("Kap Beni 10'lu Paket"), { ad: "Kap Beni 10'lu Paket", ek: null });
+  assert.strictEqual(F('Süper 7-14-30 gün').ad, 'Süper 7 14 30 gün');
+  assert.strictEqual(F('Destek 24/7/365').ad, 'Destek 24 7 365');
+  assert.strictEqual(F('Tarih 12.05.2026 paketi').ad, 'Tarih 12 05 2026 paketi');
+  assert.strictEqual(F('Paket #12').ad, 'Paket No 12');
+  assert.deepStrictEqual(F('İlan 123456 Paket'), { ad: 'İlan Paket', ek: '123456' });
+  assert.strictEqual(F('  a\t\n b  ').ad, 'a b');
+  assert.strictEqual(F('x').ad, 'Kap Beni hizmeti');
+  assert.strictEqual(F('12345').ad, 'Kap Beni hizmeti');
+  const lang = F('Ä'.repeat(150) + ' 7-14').ad;
+  assert.strictEqual(Array.from(lang).length, 120);
+  assert.strictEqual(Array.from(F('😀'.repeat(130)).ad).length, 120, 'Codepoints, nicht UTF-16');
+  assert.strictEqual(F('7-14 ve 30/60').ad, '7-14 ve 30/60', 'zweiteilige Muster bleiben');
+  for (const v of ['Süper 7-14-30 gün', '24/7/365', '#  7 Paket', 'Nr 99999 x', '1.2.3.4.5.6']) assert.ok(!VRE.test(F(v).ad), v);
+  assert.strictEqual(GW.kalemKodTemiz('paket_ç 1'), 'PAKET_C_1');
+  assert.strictEqual(GW.kalemKodTemiz('süper-ilan.7gün'), 'SUPER-ILAN_7GUN');
+  assert.strictEqual(GW.kalemKodTemiz('x'), 'KAPBENI');
+  assert.strictEqual(GW.kalemKodTemiz('A'.repeat(50)).length, 40);
+  assert.strictEqual(Array.from(GW.kalemAciklama('ü'.repeat(250), '123456')).length, 200);
+  assert.strictEqual(GW.kalemAciklama(null, '123456'), 'Ref: 123456');
+  assert.strictEqual(GW.kalemAciklama(null, null), null);
+});
+
+test('Webhook-Pfad: pathname+search der konfigurierten URL bzw. Pfad wie angekommen', async () => {
+  const GW = require('../src/lib/gateway');
+  assert.deepStrictEqual(GW.webhookYollari({ webhookUrl: 'https://kapbeni.com/api/odeme/gateway-webhook' }, '/api/odeme/gateway-webhook'), ['/api/odeme/gateway-webhook']);
+  assert.deepStrictEqual(GW.webhookYollari({ webhookUrl: 'https://kapbeni.com/api/odeme/gateway-webhook?k=1' }, '/api/odeme/gateway-webhook?k=1'), ['/api/odeme/gateway-webhook?k=1']);
+  assert.deepStrictEqual(GW.webhookYollari({ webhookUrl: 'https://kapbeni.com/x/Gateway-Webhook/' }, '/api/odeme/gateway-webhook'), ['/x/Gateway-Webhook/', '/api/odeme/gateway-webhook']);
+});
+
+// ── Gegen Instanz + Attrappe ─────────────────────────────────────────────────
 test('config meldet Gateway + TCKN-Grenze; Ping signiert', opts, async () => {
   const c = await api('GET', '/odeme/config');
   assert.strictEqual(c.status, 200); assert.strictEqual(c.body.aktif, true);
@@ -169,7 +286,7 @@ test('config meldet Gateway + TCKN-Grenze; Ping signiert', opts, async () => {
 });
 
 let A, B;
-test('POST /odeme: 349 TL netto → Zeile netto 349.00 / brutto 418.80, ohne Kupon', opts, async () => {
+test('POST /odeme: Süper-30-Preis 349 TL netto → Zeile 349.00 / 418.80, ohne Kupon; Attrappe prüft alle Regeln', opts, async () => {
   const r = await baslat(t1, { paket_id: p349 });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   assert.match(r.body.odeme_url, /^https:\/\/sandbox-mock\.invalid\/odeme\//); assert.strictEqual(r.body.sandbox, true);
@@ -184,20 +301,40 @@ test('POST /odeme: 349 TL netto → Zeile netto 349.00 / brutto 418.80, ohne Kup
   assert.match(a.body.donus_url, new RegExp(`/api/odeme/donus\\?siparis=${A}$`));
   const s = await sip(A);
   assert.strictEqual(s.saglayici, 'cankartim_gateway'); assert.ok(s.gateway_odeme_id.startsWith('gwtest_')); assert.strictEqual(s.durum, 'beklemede');
-  // Rückkehr vom Gateway → Ergebnisseite
   const d = await fetch(`${BASIS}/odeme/donus?siparis=${A}`, { redirect: 'manual' });
   assert.strictEqual(d.status, 303);
 });
 
-test('POST /odeme mit Kupon: Zeile vor Kupon, kupon.indirim_netto, odenen_tutar nach Kupon', opts, async () => {
+test('POST /odeme mit Kupon: Zeile vor Kupon, kupon.indirim_netto, odenen_tutar = round((349 − 34,90) × 1,2)', opts, async () => {
   const r = await baslat(t1, { paket_id: p349, kupon_kodu: 'gw26gtest10' });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   B = r.body.siparis_no;
   const a = letzteAnfrage('/odeme');
   assert.deepStrictEqual(a.body.kalem.map((k) => [k.netto, k.tutar]), [['349.00', '418.80']]);
   assert.deepStrictEqual(a.body.kupon, { kod: 'GW26GTEST10', indirim_netto: '34.90' });
-  assert.strictEqual(a.body.odenen_tutar, '376.92');   // (349 − 34,90) × 1,20
+  assert.strictEqual(a.body.odenen_tutar, '376.92');
   assert.strictEqual(Number((await sip(B)).toplam), 376.92);
+});
+
+test('Paketname mit Datumsmuster, #12 und langer Nummer wird angepasst und angenommen', opts, async () => {
+  const r = await baslat(t1, { paket_id: pName });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  const k = letzteAnfrage('/odeme').body.kalem[0];
+  assert.ok(!VRE.test(k.ad), k.ad);
+  assert.match(k.ad, /Süper 7 14 30 gün No 12 Paket/);
+  assert.match(k.aciklama, /Ref: 1234567/);
+});
+
+test('422 mit hatalar: Bestellung basarisiz, alle Fehler in Verlauf und Aufrufprotokoll, Kunde bekommt die bekannte Meldung', opts, async () => {
+  const r = await baslat(t1, { paket_id: pKodListe });
+  assert.strictEqual(r.status, 502);
+  assert.strictEqual(r.body.hata, 'Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.');
+  const s = await sip(r.body.siparis_no);
+  assert.deepStrictEqual([s.durum, s.durum_sebebi], ['basarisiz', 'gateway_baslatilamadi']);
+  const o = (await olaylar(s.id)).find((x) => x.olay === 'basarisiz');
+  assert.deepStrictEqual(o.detay.hatalar, [{ hata: 'kod_izinsiz', alan: 'kalem[0].kod' }]);
+  const c = (await q("SELECT status, hata FROM gateway_cagrilari WHERE yol LIKE '%/odeme' AND created_at >= $1 ORDER BY id DESC LIMIT 1", [START])).rows[0];
+  assert.strictEqual(c.status, 422); assert.match(c.hata, /kod_izinsiz@kalem\[0\]\.kod/);
 });
 
 let C;
@@ -207,13 +344,11 @@ test('K4: ab 10.000 TL nach Kupon T.C./YKN Pflicht, Prüfziffer, Abgleich mit Ki
   assert.strictEqual(r.body.hata, 'Bu tutardaki faturalar için T.C. kimlik no / YKN gereklidir.');
   r = await baslat(t2, { paket_id: p12k, fatura: { ...FATURA, tckn: '12345678901' } });
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.hata, 'T.C. kimlik no / YKN geçerli değil.');
-  // Konto mit hinterlegter Kimlik: andere Nummer → abgelehnt
   const TD = require('../src/services/tcDogrulama');
   await q('UPDATE users SET tc_hmac=$2 WHERE id=$1', [U2, TD.hmac(TC_ANDERS)]);
   r = await baslat(t2, { paket_id: p12k, fatura: { ...FATURA, tckn: TC_OK } });
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.hata, 'Bu numara kimlik doğrulamandaki numarayla eşleşmiyor.');
   await q('UPDATE users SET tc_hmac=$2 WHERE id=$1', [U2, tcVorher]);
-  // gültig → an das Gateway, nur Maske gespeichert
   r = await baslat(t2, { paket_id: p12k, fatura: { ...FATURA, tckn: TC_OK } });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   C = r.body.siparis_no;
@@ -221,57 +356,67 @@ test('K4: ab 10.000 TL nach Kupon T.C./YKN Pflicht, Prüfziffer, Abgleich mit Ki
   const s = await sip(C);
   assert.strictEqual(s.fatura_tckn_maske, '*********' + TC_OK.slice(-2));
   assert.ok(!JSON.stringify(s).includes(TC_OK), 'TCKN darf nicht im Klartext gespeichert sein');
-  // Gateway lehnt die Nummer ab (422) → Feldfehler tckn, Bestellung basarisiz
   r = await baslat(t2, { paket_id: p12k, fatura: { ...FATURA, tckn: TC_GW_ABLEHNUNG } });
   assert.strictEqual(r.status, 400); assert.deepStrictEqual(r.body.alanlar, ['tckn']);
   assert.strictEqual((await sip(r.body.siparis_no)).durum, 'basarisiz');
-  // unter der Grenze kein Feld nötig (349-Paket)
   assert.strictEqual((await api('GET', `/odeme/paket/onizleme?paket_id=${p349}`, { token: t2 })).status, 200);
 });
 
-test('Webhook: Signatur, Zeitfenster, Schlüssel, Nonce-Wiederholung', opts, async () => {
+test('Webhook-Sicherheit: ohne Signatur/Key-Id, falsches Secret, Zeitfenster, falsche Signatur → 401; rohe Bytes; Nonce', opts, async () => {
   const s = await sip(A);
-  const g = { olay_id: olayId(), olay: 'odeme.basarili', odeme_id: s.gateway_odeme_id, siparis_no: A, veri: { odenen_tutar: '418.80', iyzico_payment_id: 'pm1' } };
-  assert.strictEqual((await fetch(WH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g) })).status, 401);
-  assert.strictEqual((await webhook(g, { secret: 'falsch' })).status, 401);
-  assert.strictEqual((await webhook(g, { ts: String(Math.floor(Date.now() / 1000) - 400) })).status, 401);
-  assert.strictEqual((await webhook(g, { sig: 'ab'.repeat(32) })).status, 401);
+  const roh = JSON.stringify({ olay_id: crypto.randomUUID(), olay: 'odeme.basarili', odeme_id: s.gateway_odeme_id, siparis_no: A, zaman: new Date().toISOString(), odenen_tutar: '418.80', iyzico_payment_id: 'pm1' });
+  assert.strictEqual((await fetch(WH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: roh })).status, 401);
+  assert.strictEqual((await webhookRoh(roh, { keyId: null })).status, 401, 'Key-Id fehlt');
+  assert.strictEqual((await webhookRoh(roh, { keyId: 'fremd' })).status, 401, 'fremde Key-Id');
+  assert.strictEqual((await webhookRoh(roh, { secret: 'falsch' })).status, 401);
+  assert.strictEqual((await webhookRoh(roh, { secret: process.env.KAPBENI_GATEWAY_SECRET })).status, 401, 'Secret der Gegenrichtung gilt nicht');
+  assert.strictEqual((await webhookRoh(roh, { ts: String(Math.floor(Date.now() / 1000) - 400) })).status, 401);
+  assert.strictEqual((await webhookRoh(roh, { sig: 'ab'.repeat(32) })).status, 401);
+  assert.strictEqual((await webhookRoh(roh, { yol: '/odeme/gateway-webhook' })).status, 401, 'Pfad ohne /api');
+  assert.strictEqual((await webhookRoh(roh, { nonce: 'kein-uuid' })).status, 401);
+  // Signatur über die Bytes, nicht über neu serialisiertes JSON: Leerraum und Schlüsselreihenfolge bleiben wie gesendet
+  const rohAnders = roh.replace('{', '{ ').replace(/,/g, ' ,\n ');
+  const ts0 = String(Math.floor(Date.now() / 1000)), n0 = crypto.randomUUID();
+  assert.strictEqual((await webhookRoh(rohAnders, { ts: ts0, nonce: n0, sig: imza(process.env.KAPBENI_GATEWAY_WEBHOOK_SECRET, ts0, n0, 'POST', WH_YOL, roh) })).status, 401,
+    'Signatur über umformatiertes JSON gilt nicht');
   assert.strictEqual((await sip(A)).durum, 'beklemede');
-  const ok = await webhook(g);
+  const ok = await webhookRoh(rohAnders);
   assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
-  assert.strictEqual((await webhook(g, { nonce: ok.nonce })).status, 409);   // gleicher Nonce
-  const nochmal = await webhook(g);                                          // gleiche olay_id, neuer Nonce
+  assert.ok(ok.ms < 5000, `Antwort in ${ok.ms} ms`);
+  assert.strictEqual((await webhookRoh(rohAnders, { nonce: ok.nonce })).status, 409);   // gleicher Nonce (Replay)
+  const nochmal = await webhookRoh(rohAnders);                                            // gleiche olay_id, neuer Nonce = Gateway-Wiederholung
   assert.strictEqual(nochmal.status, 200); assert.strictEqual(nochmal.body.tekrar, true);
   const n = await sip(A);
   assert.strictEqual(n.durum, 'odendi'); assert.ok(n.abonelik_id, 'Abo angelegt');
   assert.strictEqual((await q('SELECT count(*)::int n FROM abonelikler WHERE siparis_id=$1', [n.id])).rows[0].n, 1);
 });
 
-test('Webhook odeme.basarili mit falschem Betrag verbucht nicht; richtiger Betrag dann schon', opts, async () => {
+test('odeme.basarili mit falschem Betrag verbucht nicht; richtiger Betrag dann schon', opts, async () => {
   const s = await sip(B);
-  const r = await webhook({ olay_id: olayId(), olay: 'odeme.basarili', odeme_id: s.gateway_odeme_id, veri: { odenen_tutar: '418.80' } });
+  const r = await webhook('odeme.basarili', s, { odenen_tutar: '418.80', iyzico_payment_id: 'pmB' });
   assert.strictEqual(r.status, 200);
   assert.strictEqual((await sip(B)).durum, 'beklemede');
-  const e = (await q("SELECT durum, hata FROM gateway_olaylari WHERE odeme_id=$1 ORDER BY id DESC LIMIT 1", [s.gateway_odeme_id])).rows[0];
+  const e = (await q('SELECT durum, hata FROM gateway_olaylari WHERE odeme_id=$1 ORDER BY id DESC LIMIT 1', [s.gateway_odeme_id])).rows[0];
   assert.deepStrictEqual([e.durum, e.hata], ['hata', 'tutar_uyusmuyor']);
-  await webhook({ olay_id: olayId(), olay: 'odeme.basarili', odeme_id: s.gateway_odeme_id, veri: { odenen_tutar: '376.92' } });
+  await webhook('odeme.basarili', s, { odenen_tutar: '376.92', iyzico_payment_id: 'pmB' });
   const n = await sip(B);
   assert.strictEqual(n.durum, 'odendi');
   assert.strictEqual((await q('SELECT durum FROM kupon_kullanimlari WHERE siparis_id=$1', [n.id])).rows[0].durum, 'kullanildi');
 });
 
-test('fatura.hazir → Rechnungsdaten, PDF vom Gateway abgelegt, Mail an Testkonto übersprungen', opts, async () => {
+test('fatura.hazir: schnelle 2xx, Rechnungsdaten sofort, PDF im Hintergrund, Mail an Testkonto übersprungen', opts, async () => {
   const s = await sip(A);
-  const r = await webhook({ olay_id: olayId(), olay: 'fatura.hazir', odeme_id: s.gateway_odeme_id,
-    veri: { no: 'GIB2026000000001', ettn: crypto.randomUUID(), tip: 'e_arsiv', tarih: new Date().toISOString(), simulasyon: true } });
+  const r = await webhook('fatura.hazir', s, { no: 'KBT2026000000001', ettn: crypto.randomUUID(), tip: 'e_arsiv', tarih: '2026-12-08', simulasyon: true,
+    matrah: '349.00', kdv: '69.80', toplam: '418.80', indirim_netto: '0.00', zeilen: [] });
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
-  const n = await sip(A);
-  assert.strictEqual(n.fatura_no, 'GIB2026000000001'); assert.strictEqual(n.fatura_tipi, 'e_arsiv'); assert.strictEqual(n.fatura_durum, 'olusturuldu');
+  assert.ok(r.ms < 3000, `Antwort in ${r.ms} ms`);
+  let n = await sip(A);
+  assert.strictEqual(n.fatura_no, 'KBT2026000000001'); assert.strictEqual(n.fatura_tipi, 'e_arsiv'); assert.strictEqual(n.fatura_durum, 'olusturuldu');
+  for (let i = 0; i < 40 && !n.fatura_pdf_yol; i++) { await bekle(100); n = await sip(A); }
   assert.ok(n.fatura_pdf_yol && fs.readFileSync(n.fatura_pdf_yol).subarray(0, 4).toString() === '%PDF');
   assert.strictEqual(letzteAnfrage(`/odeme/${s.gateway_odeme_id}/fatura.pdf`).imzaOk, true);
-  const olaylar = (await q('SELECT olay FROM siparis_olaylari WHERE siparis_id=$1', [n.id])).rows.map((x) => x.olay);
-  assert.ok(olaylar.includes('fatura_pdf_alindi')); assert.ok(olaylar.includes('fatura_mail_atlandi'));
-  // Kunde lädt die Rechnung über die eigene Route
+  let ol = []; for (let i = 0; i < 20 && !ol.includes('fatura_mail_atlandi'); i++) { await bekle(100); ol = (await olaylar(n.id)).map((x) => x.olay); }
+  assert.ok(ol.includes('fatura_pdf_alindi')); assert.ok(ol.includes('fatura_mail_atlandi'));
   const pdf = await fetch(`${BASIS}/odeme/siparis/${A}/fatura`, { headers: { Authorization: `Bearer ${t1}` } });
   assert.strictEqual(pdf.status, 200);
 });
@@ -286,43 +431,104 @@ test('İade über das Gateway: bekliyor → iade.tamam (Abo beendet) → fatura.
   assert.deepStrictEqual([a.body.tutar, a.body.sebep, a.body.iade_ref], ['418.80', 'buyer_request', `KB-IADE-${i.id}`]);
   assert.deepStrictEqual([i.odeme_durum, i.odeme_aksiyon, i.belge_aksiyon, i.belge_durum], ['bekliyor', 'cancel', 'e_arsiv_iptal', 'bekliyor']);
   assert.strictEqual(s.durum, 'odendi');
-  assert.strictEqual((await webhook({ olay_id: olayId(), olay: 'iade.tamam', odeme_id: s.gateway_odeme_id, veri: { iade_id: i.gateway_iade_id, tutar: '418.80' } })).status, 200);
+  const w = await webhook('iade.tamam', s, { iade_id: i.gateway_iade_id, iade_ref: `KB-IADE-${i.id}`, tutar: '418.80', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+  assert.strictEqual(w.status, 200);
   i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
   assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.belge_durum, i.durum], ['basarili', 'basarili', 'bekliyor', 'isleniyor']);
   assert.strictEqual((await sip(A)).durum, 'iade');
   assert.strictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [s.abonelik_id])).rows[0].durum, 'iade');
-  assert.strictEqual((await webhook({ olay_id: olayId(), olay: 'fatura.iptal', odeme_id: s.gateway_odeme_id, veri: {} })).status, 200);
+  assert.strictEqual((await webhook('fatura.iptal', s, { no: 'KBT2026000000001', ettn: 'x' })).status, 200);
   i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
   assert.deepStrictEqual([i.belge_durum, i.durum], ['basarili', 'tamamlandi']);
   assert.strictEqual((await sip(A)).fatura_durum, 'iptal');
 });
 
-test('odeme.basarisiz, unbekannte Bestellung, unbekanntes Ereignis', opts, async () => {
+test('odeme.basarisiz (kod odeme_basarisiz), unbekannte Bestellung, unbekanntes Ereignis → je 2xx', opts, async () => {
   const s = await sip(C);
-  assert.strictEqual((await webhook({ olay_id: olayId(), olay: 'odeme.basarisiz', odeme_id: s.gateway_odeme_id, veri: { sebep: 'kart_reddedildi' } })).status, 200);
-  assert.strictEqual((await sip(C)).durum, 'basarisiz');
-  const u = await webhook({ olay_id: olayId(), olay: 'odeme.basarili', odeme_id: 'gw_unbekannt', siparis_no: 'KB-999999999', veri: {} });
+  assert.strictEqual((await webhook('odeme.basarisiz', s, { kod: 'odeme_basarisiz', mesaj: { tr: 'Ödeme başarısız.' }, iyzico_mesaj: 'Kart reddedildi' })).status, 200);
+  const n = await sip(C);
+  assert.deepStrictEqual([n.durum, n.durum_sebebi], ['basarisiz', 'gateway_odeme_basarisiz']);
+  const u = await webhook('odeme.basarili', null, { odenen_tutar: '1.00' }, { odemeId: 'gw_unbekannt', siparisNo: 'KB-999999999' });
   assert.strictEqual(u.status, 200); assert.strictEqual(u.body.uyari, 'siparis_bulunamadi');
-  const B2 = await sip(B);
-  const x = await webhook({ olay_id: olayId(), olay: 'baska.olay', odeme_id: B2.gateway_odeme_id, veri: {} });
+  const x = await webhook('baska.olay', await sip(B));
   assert.strictEqual(x.status, 200); assert.strictEqual(x.body.yok_sayildi, true);
 });
 
-test('Abgleich ohne Webhook: GET /odeme/siparis/:no fragt GET /odeme/:id und verbucht', opts, async () => {
+test('odeme.basarisiz mit kod tutar_uyusmuyor: nichts freischalten, Admin-Hinweis „manuelle Erstattung“', opts, async () => {
   const r = await baslat(t1, { paket_id: p349 });
   assert.strictEqual(r.status, 201);
   const s = await sip(r.body.siparis_no);
-  mock.zahlungen.get(s.gateway_odeme_id).durum = 'odendi';
+  const w = await webhook('odeme.basarisiz', s, { kod: 'tutar_uyusmuyor', mesaj: { tr: 'Tutarlar uyuşmuyor' }, iyzico_payment_id: '23456789' });
+  assert.strictEqual(w.status, 200);
+  const n = await sip(r.body.siparis_no);
+  assert.deepStrictEqual([n.durum, n.durum_sebebi, n.abonelik_id, n.iyzico_payment_id], ['basarisiz', 'gateway_tutar_uyusmuyor', null, '23456789']);
+  assert.ok((await olaylar(n.id)).some((x) => x.olay === 'manuel_iade_gerekli'));
+  // Danach eintreffendes odeme.basarili (darf es nicht geben) schaltet trotzdem nichts frei
+  await webhook('odeme.basarili', s, { odenen_tutar: '418.80', iyzico_payment_id: '23456789' });
+  assert.strictEqual((await sip(r.body.siparis_no)).abonelik_id, null);
+  const d = await require('../src/lib/gateway').adminDurum();
+  assert.ok(d.manuel_iade.some((m) => m.siparis_no === r.body.siparis_no));
+});
+
+test('Abgleich ohne Webhook: GET /odeme/siparis/:no fragt GET /odeme/:id (durum basarili) und verbucht', opts, async () => {
+  const r = await baslat(t1, { paket_id: p349 });
+  assert.strictEqual(r.status, 201);
+  const s = await sip(r.body.siparis_no);
+  mock.zahlungen.get(s.gateway_odeme_id).durum = 'basarili';
   const g = await api('GET', `/odeme/siparis/${r.body.siparis_no}`, { token: t1 });
   assert.strictEqual(g.status, 200);
   assert.strictEqual(letzteAnfrage(`/odeme/${s.gateway_odeme_id}`).imzaOk, true);
   assert.strictEqual((await sip(r.body.siparis_no)).durum, 'odendi');
 });
 
+test('Abgleich: tutar_hatali → nicht freigeschaltet; verfallene Bestellung mit spätem basarili → verbucht', opts, async () => {
+  const GW = require('../src/lib/gateway');
+  let r = await baslat(t1, { paket_id: p349 });
+  let s = await sip(r.body.siparis_no);
+  mock.zahlungen.get(s.gateway_odeme_id).durum = 'tutar_hatali';
+  await GW.esitle(s);
+  let n = await sip(r.body.siparis_no);
+  assert.deepStrictEqual([n.durum, n.durum_sebebi, n.abonelik_id], ['basarisiz', 'gateway_tutar_uyusmuyor', null]);
+  // Gateway kennt kein „abgelaufen“: lokale Frist hat die Bestellung beendet, Webhook kam nie an, Gateway sagt später basarili
+  r = await baslat(t1, { paket_id: p349 });
+  await q("UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi='sure_doldu', basarisiz_at=now() - interval '10 hours' WHERE siparis_no=$1", [r.body.siparis_no]);
+  s = await sip(r.body.siparis_no);
+  mock.zahlungen.get(s.gateway_odeme_id).durum = 'basarili';
+  const o = await GW.cronLauf();
+  assert.ok(o.esitlenen >= 1);
+  n = await sip(r.body.siparis_no);
+  assert.strictEqual(n.durum, 'odendi'); assert.ok(n.abonelik_id);
+  D = r.body.siparis_no;
+});
+
+let D;
+test('Rückfall İade: iade.tamam/fatura.iptal gingen verloren → Abgleich über iadeler[] und fatura.durum', opts, async () => {
+  const GW = require('../src/lib/gateway');
+  await q('UPDATE paket_siparisleri SET fatura_eposta=NULL WHERE siparis_no=$1', [D]);
+  let s = await sip(D);
+  // Rechnung liegt vor (über GET, ohne Webhook)
+  const z = mock.zahlungen.get(s.gateway_odeme_id);
+  z.fatura = { durum: 'hazir', no: 'KBT2026000000002', ettn: crypto.randomUUID(), tip: 'e_arsiv', tarih: '2026-12-08', simulasyon: true, hata: null };
+  await GW.esitle(s);
+  s = await sip(D);
+  assert.strictEqual(s.fatura_no, 'KBT2026000000002');
+  let i = await require('../src/lib/iade').uygula(D, { sebep: 'buyer_request', aciklama: 'Test Rückfall' });
+  assert.strictEqual(i.odeme_durum, 'bekliyor');
+  // Gateway hat erstattet und storniert, aber keine Webhooks zugestellt (Status alarm)
+  z.iadeler[0].durum = 'tamam'; z.durum = 'iade'; z.iade_tutar = z.body.odenen_tutar; z.fatura = { ...z.fatura, durum: 'iptal' };
+  await GW.esitle(await sip(D));
+  i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.belge_durum, i.durum], ['basarili', 'basarili', 'basarili', 'tamamlandi']);
+  const n = await sip(D);
+  assert.deepStrictEqual([n.durum, n.fatura_durum], ['iade', 'iptal']);
+  assert.strictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [n.abonelik_id])).rows[0].durum, 'iade');
+});
+
 test('Admin-Kachel: letzte Webhooks und Aufrufe ohne Geheimnisse', opts, async () => {
   const GW = require('../src/lib/gateway');
   const d = await GW.adminDurum();
   assert.ok(d.olaylar.length > 0); assert.ok(d.cagrilar.length > 0);
+  assert.match(d.webhook_url, /\/api\/odeme\/gateway-webhook/);
   const txt = JSON.stringify(d);
-  for (const k of ['KAPBENI_GATEWAY_SECRET', 'KAPBENI_GATEWAY_WEBHOOK_SECRET']) assert.ok(!txt.includes(process.env[k]), k + ' in der Ausgabe');
+  for (const k of ['KAPBENI_GATEWAY_SECRET', 'KAPBENI_GATEWAY_WEBHOOK_SECRET', 'KAPBENI_GATEWAY_KEY_ID']) assert.ok(!txt.includes(process.env[k]), k + ' in der Ausgabe');
 });

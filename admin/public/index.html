@@ -4411,6 +4411,8 @@ async function entGatewayDurum(){
   const td=v=>`<td style="padding:4px 6px;border-bottom:1px solid #f1f5f9;white-space:nowrap">${v}</td>`;
   box.innerHTML=`<p style="font-size:12px;color:#64748b;margin-top:8px">Webhook adresi: <code>${escH(d.webhook_url)}</code></p>
     <p style="font-size:12px;color:#64748b">Siparişler: ${(d.siparisler||[]).map(s=>`${escH(s.durum)} <strong>${s.n}</strong>`).join(' · ')||'—'}</p>
+    ${(d.manuel_iade||[]).length?`<div style="margin-top:10px;padding:10px 12px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px"><strong>⚠ Manuel iade gerekli (${d.manuel_iade.length})</strong> — Ödeme alındı ama tutar uyuşmuyor (tutar_uyusmuyor). Hiçbir hak verilmedi, fatura kesilmedi; tutarı iyzico panelinden elle iade edin.
+      ${tab(['Sipariş','Tutar','iyzico ödeme no','Zaman'],d.manuel_iade.map(m=>`<tr>${td(escH(m.siparis_no))}${td(escH(String(m.toplam))+' TL')}${td(escH(m.iyzico_payment_id||'—'))}${td(m.basarisiz_at?fmtDateTime(m.basarisiz_at):'—')}</tr>`).join(''))}</div>`:''}
     <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son webhook'lar</p>
     ${tab(['Zaman','Olay','Sipariş','Durum','Hata'],(d.olaylar||[]).map(o=>`<tr>${td(fmtDateTime(o.created_at))}${td(escH(o.tip||'—'))}${td(escH(o.siparis_no||'—'))}${td(`<span style="color:${renk[o.durum]||'#334155'}">${escH(o.durum)}</span>`)}${td(escH(o.hata||''))}</tr>`).join(''))}
     <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son çağrılar</p>

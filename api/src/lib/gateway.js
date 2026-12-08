@@ -18,6 +18,13 @@
 //
 //  Signatur (beide Richtungen): X-KB-Key-Id, X-KB-Timestamp (±300 s), X-KB-Nonce (UUID v4),
 //  X-KB-Signature = hex(HMAC-SHA256(secret, ts\nnonce\nMETHOD\npath\nsha256hex(body))), path mit /api-Präfix.
+//  v1.102.1 (Antworten Gateway-Betreiber, uebergabe/37-gateway-antworten.md): Webhook-Pfad = pathname+search der
+//  konfigurierten Webhook-URL, Prüfung über die rohen Body-Bytes, Ereignis-Id nur als olay_id im Body; nur 2xx gilt
+//  als zugestellt (6 Versuche über ~14,6 h, dann kein weiterer Versuch) → schnell antworten, PDF/Mail im Hintergrund,
+//  Rückfall-Abgleich per GET /odeme/:id auch für Erstattungen. durum: beklemede|basarili|basarisiz|tutar_hatali|
+//  iade_kismi|iade. odeme.basarisiz mit kod tutar_uyusmuyor = bezahlt, aber falscher Betrag → nichts freischalten,
+//  manuelle Erstattung. Beträge: kalem.tutar = round(netto×adet×1,2) vor Kupon, odenen_tutar =
+//  round((Σ netto×adet − indirim_netto)×1,2). Zeilen-ad/kod/aciklama werden vor dem Senden an die Regeln angepasst.
 //  Schlüssel nur aus Admin › Entegrasyonlar „cankartim_gateway“ bzw. ENV (KAPBENI_GATEWAY_*).
 //  Nie Schlüssel loggen oder ausgeben.
 // ════════════════════════════════════════════════════════════════════════════
@@ -34,6 +41,7 @@ const ZAMAN_ASIMI_MS = 15000;
 const sha256 = (b) => crypto.createHash('sha256').update(b || '').digest('hex');
 const iki = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 const kisalt = (v, n) => (v == null ? null : String(v).slice(0, n));
+const KDV = require('./kdv');
 
 // Austauschbar für Tests (Mail-Attrappe)
 const B = { mail: (...a) => require('../utils/mailer').sendMail(...a) };
@@ -93,13 +101,21 @@ async function istek(cfg, method, alt, govde, { pdf = false } = {}) {
     if (pdf && r.ok && ct.includes('pdf')) buf = Buffer.from(await r.arrayBuffer());
     else { const txt = await r.text(); try { json = JSON.parse(txt); } catch { json = null; } }
     const kod = json && typeof json.hata === 'string' ? json.hata : null;
-    await cagriKaydet(method, yol, r.status, Date.now() - t0, r.ok ? null : kod || `HTTP ${r.status}`);
-    return { ok: r.ok, status: r.status, json, buf, kod, hata: r.ok ? null : (json?.mesaj?.tr || kod || `HTTP ${r.status}`) };
+    const hatalar = hatalarAus(json);
+    const ozet = hatalar.length ? `${kod || r.status}: ${hatalar.map((x) => `${x.hata}@${x.alan || '-'}`).join(', ')}` : kod;
+    await cagriKaydet(method, yol, r.status, Date.now() - t0, r.ok ? null : ozet || `HTTP ${r.status}`);
+    return { ok: r.ok, status: r.status, json, buf, kod, hatalar, hata: r.ok ? null : (json?.mesaj?.tr || kod || `HTTP ${r.status}`) };
   } catch (e) {
     const m = e.name === 'TimeoutError' ? 'zaman aşımı' : e.message;
     await cagriKaydet(method, yol, null, Date.now() - t0, m);
     return { ok: false, status: 0, json: null, buf: null, kod: 'ag_hatasi', hata: m };
   }
+}
+
+/** 422-Fehlerliste des Gateways ({hatalar:[{hata, alan, mesaj}]}) → [{hata, alan}] ohne Texte. */
+function hatalarAus(json) {
+  const l = Array.isArray(json?.hatalar) ? json.hatalar : (json && typeof json.hata === 'string' && json.alan ? [json] : []);
+  return l.slice(0, 20).map((x) => ({ hata: kisalt(x?.hata, 40), alan: kisalt(x?.alan, 60) }));
 }
 
 /** Verbindungstest: signierter Ping. Wirft bei Fehler (entegrasyon.test schreibt das Ergebnis). */
@@ -131,21 +147,70 @@ function kalemKod(s) {
   return 'KAPBENI';
 }
 
+// ── Zeilenregeln des Gateways (PL:196-232, TY:18-21) ────────────────────────
+const AD_MIN = 2, AD_MAX = 120, ACIKLAMA_MAX = 200;
+const VARIABEL_RE = /(\d{1,4}[./-]\d{1,2}[./-]\d{1,4})|(\d{5,})|(#\s*\d+)/;
+const KOD_RE = /^[A-Z0-9_-]{2,40}$/;
+const bosluk = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+/** Auf n Unicode-Codepoints kürzen (das Gateway zählt mit Array.from). */
+const cpKes = (v, n) => { const a = Array.from(v); return a.length > n ? a.slice(0, n).join('').trim() : v; };
+
+/**
+ * Zeilenname so anpassen, dass ihn das Gateway annimmt (sonst 422 ad_uzunluk/ad_degisken):
+ * Leerraum glätten; Datumsmuster „7-14-30“, „24/7/365“ → „7 14 30“; „#12“ → „No 12“; ≥ 5 Ziffern am Stück
+ * wandern in aciklama; 2–120 Zeichen. → { ad, ek } (ek = in aciklama verschobener Text oder null)
+ */
+function kalemAd(ad, yedek = 'Kap Beni hizmeti') {
+  let s = bosluk(ad);
+  const ek = [];
+  for (let i = 0; i < 5 && /\d{1,4}[./-]\d{1,2}[./-]\d{1,4}/.test(s); i++) s = s.replace(/(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})/g, '$1 $2 $3');
+  s = s.replace(/#\s*(\d+)/g, 'No $1');
+  s = s.replace(/\d{5,}/g, (m) => { ek.push(m); return ' '; });
+  s = bosluk(s);
+  if (VARIABEL_RE.test(s)) s = bosluk(s.replace(/[0-9#]/g, ' '));   // letzte Sicherung, sollte nie greifen
+  s = cpKes(s, AD_MAX);
+  if (Array.from(s).length < AD_MIN) s = yedek;
+  return { ad: s, ek: ek.length ? ek.join(', ') : null };
+}
+/** Produktcode nach ^[A-Z0-9_-]{2,40}$ (Türkische Buchstaben → ASCII, alles andere → _). */
+function kalemKodTemiz(v) {
+  const tr = { ç: 'C', Ç: 'C', ğ: 'G', Ğ: 'G', ı: 'I', İ: 'I', i: 'I', ö: 'O', Ö: 'O', ş: 'S', Ş: 'S', ü: 'U', Ü: 'U' };
+  let k = String(v ?? '').trim().replace(/[çÇğĞıİiöÖşŞüÜ]/g, (c) => tr[c]).toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/_+/g, '_').slice(0, 40);
+  if (!KOD_RE.test(k)) k = 'KAPBENI';
+  return k;
+}
+/** aciklama ≤ 200 Zeichen (ek = aus dem Namen verschobene Nummer). */
+function kalemAciklama(v, ek) {
+  const s = bosluk([v, ek ? `Ref: ${ek}` : null].filter(Boolean).join(' · '));
+  return s ? cpKes(s, ACIKLAMA_MAX) : null;
+}
+/** Brutto 20 % wie das Gateway: floor((netto_kurus × 12 + 5) / 10) (geld.ts:329-332). */
+const brutto20 = (nettoKurus) => Math.floor((Math.round(nettoKurus) * 12 + 5) / 10);
+/** odenen_tutar nach der Gateway-Regel 1 (BE:402-406): round((Σ netto×adet − indirim_netto) × 1,2), in Kuruş. */
+function odenenKurus(kalem, indirimNettoKurus) {
+  const netto = kalem.reduce((a, k) => a + KDV.kurus(k.netto) * (k.adet || 1), 0);
+  return brutto20(netto - Math.round(indirimNettoKurus || 0));
+}
+
 /**
  * Rumpf für POST /odeme aus der frisch angelegten Bestellung (Beträge nur aus der DB-Rechnung).
- * Zeilen: netto vor Kupon, tutar = brutto vor Kupon; Kupon als indirim_netto; odenen_tutar = toplam nach Kupon.
+ * Zeilen: netto vor Kupon, tutar = round(netto × 1,2) vor Kupon; Kupon als indirim_netto; odenen_tutar = toplam nach Kupon.
  */
 function odemePayload(cfg, s, h, user, { ip, tckn }) {
   // PS.olustur liefert die INSERT-Zeile (netto_toplam/indirim_netto werden erst danach gesetzt) → Werte aus der Rechnung h
   const netto = h?.netto_toplam ?? s.netto_toplam ?? s.ara_toplam;
   const indirimNetto = Number(h?.indirim_netto ?? s.indirim_netto ?? 0);
+  const zeile = (kod, ad, nettoKurus, kdv, aciklama) => {
+    const a = kalemAd(ad);
+    // tutar immer aus dem Netto (Gateway prüft je Zeile round(adet × netto × 1,2), PL:238)
+    return { kod: kalemKodTemiz(kod), ad: a.ad, adet: 1, netto: KDV.tlStr(nettoKurus), tutar: KDV.tlStr(brutto20(nettoKurus)),
+      kdv: Number(kdv), aciklama: kalemAciklama(aciklama, a.ek) };
+  };
   let kalem;
   if (Array.isArray(h?.kalemler) && h.kalemler.length) {
-    kalem = h.kalemler.map((k) => ({ kod: String(k.kod || 'KAPBENI').toUpperCase().slice(0, 40), ad: String(k.ad).slice(0, 120), adet: 1,
-      netto: iki(k.netto_kurus / 100), tutar: iki(k.tutar_kurus / 100), kdv: Number(k.kdv_orani), aciklama: k.aciklama ? String(k.aciklama).slice(0, 200) : null }));
+    kalem = h.kalemler.map((k) => zeile(k.kod || 'KAPBENI', k.ad, k.netto_kurus, k.kdv_orani, k.aciklama));
   } else {
-    kalem = [{ kod: kalemKod(s), ad: String(s.urun_adi).slice(0, 120), adet: 1, netto: iki(netto),
-      tutar: iki(s.liste_fiyati), kdv: Number(s.kdv_orani), aciklama: null }];
+    kalem = [zeile(kalemKod(s), s.urun_adi, KDV.kurus(netto), s.kdv_orani, null)];
   }
   const kurumsal = s.tur === 'kurumsal';
   const alici = {
@@ -158,18 +223,27 @@ function odemePayload(cfg, s, h, user, { ip, tckn }) {
   };
   return {
     siparis_no: s.siparis_no, mod: cfg.mod, kalem,
-    kupon: s.kupon_kodu && indirimNetto > 0 ? { kod: s.kupon_kodu, indirim_netto: iki(indirimNetto) } : null,
+    kupon: s.kupon_kodu && indirimNetto > 0 ? { kod: String(s.kupon_kodu).trim().slice(0, 40), indirim_netto: iki(indirimNetto) } : null,
     odenen_tutar: iki(s.toplam), para_birimi: 'TRY', alici,
     musteri_ref: `u_${s.user_id}`, ip: ip || null,
     donus_url: `${cfg.returnOrigin}/api/odeme/donus?siparis=${encodeURIComponent(s.siparis_no)}`,
   };
 }
 
-/** Zahlung beim Gateway anlegen. → { ok, odeme_id, odeme_url, status, kod, hata, alan } */
+/** Zahlung beim Gateway anlegen. → { ok, odeme_id, odeme_url, status, kod, hata, alan, hatalar } */
 async function odemeBaslat(cfg, s, h, user, opt) {
-  const r = await istek(cfg, 'POST', '/odeme', odemePayload(cfg, s, h, user, opt));
+  const g = odemePayload(cfg, s, h, user, opt);
+  // Vorab: Betrag nach der Gateway-Regel muss exakt der Bestellung entsprechen, sonst käme 422 tutar_uyusmuyor.
+  // Nie still umrechnen – die Bestellung wird dann nicht gestartet (Admin sieht den Grund im Sipariş-Verlauf).
+  const soll = odenenKurus(g.kalem, KDV.kurus(g.kupon?.indirim_netto || 0));
+  if (soll !== KDV.kurus(g.odenen_tutar)) {
+    console.error('[gateway] Betragsregel', s.siparis_no, g.odenen_tutar, KDV.tlStr(soll));
+    await cagriKaydet('POST', '/odeme (yerel kontrol)', null, 0, `tutar_kurali: ${g.odenen_tutar} ≠ ${KDV.tlStr(soll)}`);
+    return { ok: false, status: 0, kod: 'tutar_kurali', hata: 'Tutar gateway kuralına uymuyor', alan: 'odenen_tutar', hatalar: [{ hata: 'tutar_kurali', alan: 'odenen_tutar' }] };
+  }
+  const r = await istek(cfg, 'POST', '/odeme', g);
   if (r.ok && r.json?.odeme_id && r.json?.odeme_url) return { ok: true, odeme_id: String(r.json.odeme_id), odeme_url: r.json.odeme_url, token_bitis: r.json.token_bitis || null, tekrar: !!r.json.tekrar };
-  return { ok: false, status: r.status, kod: r.kod, hata: r.hata, alan: r.json?.alan || null };
+  return { ok: false, status: r.status, kod: r.kod, hata: r.hata, alan: r.json?.alan || null, hatalar: r.hatalar || [] };
 }
 
 // ── Webhook ──────────────────────────────────────────────────────────────────
@@ -178,16 +252,30 @@ async function odemeBaslat(cfg, s, h, user, opt) {
  * Eingehenden Webhook prüfen (Rohkörper als Buffer/String). → { ok, status, hata }
  * Nonce wird erst nach gültiger Signatur verbraucht (gateway_nonce, Wiederholung → 409).
  */
-async function webhookPruefen(cfg, headers, roh) {
+/**
+ * Pfade, über die das Gateway signiert haben kann: pathname+search der konfigurierten Webhook-URL (WH:31-32,
+ * nicht normalisiert) und – falls ein Proxy etwas anderes ankommen lässt – der Pfad, wie er hier ankam (HM:80-81).
+ */
+function webhookYollari(cfg, gelenYol) {
+  const l = new Set();
+  try { const u = new URL(cfg.webhookUrl || ('https://kapbeni.com' + WEBHOOK_YOL)); l.add(u.pathname + u.search); } catch { l.add(WEBHOOK_YOL); }
+  if (gelenYol && String(gelenYol).startsWith('/')) l.add(String(gelenYol));
+  return [...l];
+}
+
+async function webhookPruefen(cfg, headers, roh, gelenYol) {
   const h = (k) => String(headers[k.toLowerCase()] || '');
   const ts = h('x-kb-timestamp'), nonce = h('x-kb-nonce'), sig = h('x-kb-signature'), kid = h('x-kb-key-id');
-  if (!ts || !nonce || !sig) return { ok: false, status: 401, hata: 'imza_eksik' };
+  // Reihenfolge wie beim Gateway (HM:154-168): Header → Key-Id → Zeitfenster → Nonce → Signaturformat → Signatur → Nonce merken
+  if (!ts || !nonce || !sig || !kid) return { ok: false, status: 401, hata: 'imza_eksik' };
+  if (kid !== cfg.keyId) return { ok: false, status: 401, hata: 'anahtar_bilinmiyor' };
   if (!/^\d{9,11}$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > ZAMAN_PENCERE_S) return { ok: false, status: 401, hata: 'zaman_asimi' };
-  if (!/^[0-9a-f-]{36}$/i.test(nonce)) return { ok: false, status: 401, hata: 'nonce_gecersiz' };
-  if (kid && kid !== cfg.keyId) return { ok: false, status: 401, hata: 'anahtar_bilinmiyor' };
-  const beklenen = imza(cfg.webhookSecret, ts, nonce, 'POST', WEBHOOK_YOL, roh);
-  const a = Buffer.from(beklenen, 'hex'), b = Buffer.from(/^[0-9a-f]{64}$/i.test(sig) ? sig : '', 'hex');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, status: 401, hata: 'imza_gecersiz' };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce)) return { ok: false, status: 401, hata: 'nonce_gecersiz' };
+  if (!/^[0-9a-f]{64}$/i.test(sig)) return { ok: false, status: 401, hata: 'imza_gecersiz' };
+  const b = Buffer.from(sig, 'hex');
+  // Signatur über die rohen Body-Bytes (Buffer), nie über neu serialisiertes JSON
+  const passt = webhookYollari(cfg, gelenYol).some((yol) => crypto.timingSafeEqual(Buffer.from(imza(cfg.webhookSecret, ts, nonce, 'POST', yol, roh), 'hex'), b));
+  if (!passt) return { ok: false, status: 401, hata: 'imza_gecersiz' };
   const { rowCount } = await pool.query('INSERT INTO gateway_nonce (nonce) VALUES ($1) ON CONFLICT DO NOTHING', [nonce.toLowerCase()]);
   if (!rowCount) return { ok: false, status: 409, hata: 'nonce_tekrar' };
   return { ok: true };
@@ -214,8 +302,9 @@ async function siparisBul(odemeId, siparisNo) {
   return null;
 }
 
-const ODENDI = new Set(['odendi', 'basarili', 'paid', 'success', 'tamamlandi']);
-const BASARISIZ = new Set(['basarisiz', 'failed', 'failure', 'iptal', 'suresi_doldu', 'tutar_hatali']);
+// durum von GET /odeme/:id, genau 6 Werte (TY:84): beklemede | basarili | basarisiz | tutar_hatali | iade_kismi | iade.
+// Einen Zustand „abgelaufen“ gibt es nicht (bleibt beklemede) → die lokale Frist PS.suresiDolanlar (30 min) entscheidet.
+const DURUMLAR = new Set(['beklemede', 'basarili', 'basarisiz', 'tutar_hatali', 'iade_kismi', 'iade']);
 const tipNorm = (v) => {
   const s = String(v || '').toLowerCase();
   return s.includes('fatura') || s === 'temelfatura' || s === 'e_fatura' ? 'e_fatura' : s ? 'e_arsiv' : null;
@@ -240,6 +329,76 @@ async function odemeBasarili(s, v, kaynak) {
     paidPrice: tutar != null ? Number(tutar) : Number(s.toplam), taksit: v.taksit || null, paymentStatus: 'SUCCESS' });
   if (v2.art === 'verbucht') console.log(`[gateway] ${s.siparis_no} bezahlt (${kaynak})`);
   return { sonuc: 'islendi', mesaj: v2.art };
+}
+
+/**
+ * Bezahlt, aber kassierter Betrag weicht ab (odeme.basarisiz mit kod tutar_uyusmuyor bzw. durum tutar_hatali, DI:130-140):
+ * nichts freischalten, keine Rechnung, Admin-Hinweis „manuelle Erstattung“. Idempotent.
+ */
+async function tutarHatali(s, v, kaynak) {
+  const PS = require('./paketSiparis');
+  if (s.durum === 'odendi' || s.durum === 'iade') {
+    await siparisOlay(s.id, 'manuel_kontrol', { kaynak, kod: 'tutar_uyusmuyor', not: 'Gateway tutar uyuşmazlığı bildiriyor ama sipariş yerelde ödendi — elle kontrol' });
+    return { sonuc: 'hata', mesaj: 'tutar_uyusmuyor_odendi' };
+  }
+  if (s.durum === 'beklemede') await PS.basarisizIsaretle(s.id, 'gateway_tutar_uyusmuyor', { kaynak });
+  const { rowCount } = await pool.query(`UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi='gateway_tutar_uyusmuyor', basarisiz_at=COALESCE(basarisiz_at, now()),
+      iyzico_payment_id=COALESCE($2, iyzico_payment_id), updated_at=now() WHERE id=$1 AND durum='basarisiz' AND durum_sebebi IS DISTINCT FROM 'gateway_tutar_uyusmuyor'`,
+  [s.id, kisalt(v.iyzico_payment_id || null, 64)]);
+  if (s.iyzico_payment_id == null && v.iyzico_payment_id) await pool.query('UPDATE paket_siparisleri SET iyzico_payment_id=COALESCE(iyzico_payment_id, $2) WHERE id=$1', [s.id, kisalt(v.iyzico_payment_id, 64)]);
+  if (rowCount || s.durum === 'beklemede') {
+    await siparisOlay(s.id, 'manuel_iade_gerekli', { kaynak, iyzico_payment_id: v.iyzico_payment_id || null,
+      not: 'Ödeme alındı ama tutar uyuşmuyor — hiçbir hak verilmedi, fatura yok. Manuel iade gerekli.' });
+    console.error(`[gateway] ALARM ${s.siparis_no}: tutar_uyusmuyor (${kaynak}) – manuelle Erstattung nötig`);
+  }
+  return { sonuc: 'islendi', mesaj: 'manuel_iade' };
+}
+
+/** İade-Zeile zur Bestellung (eine je Bestellung), bevorzugt über iade_ref KB-IADE-<id> bzw. gateway_iade_id. */
+async function iadeBul(s, v = {}) {
+  const ref = /^KB-IADE-(\d+)$/.exec(String(v.iade_ref || ''));
+  const { rows } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1 ORDER BY id', [s.id]);
+  return rows.find((i) => ref && String(i.id) === ref[1]) || rows.find((i) => v.iade_id && i.gateway_iade_id === String(v.iade_id)) || rows[0] || null;
+}
+
+/** iade.tamam (Webhook oder Abgleich): Zahlung erstattet → Rechte zurücknehmen (lib/iade.uygula). */
+async function iadeTamam(s, v, kaynak) {
+  const i = await iadeBul(s, v);
+  if (!i) {
+    await siparisOlay(s.id, 'manuel_kontrol', { kaynak, not: 'Gateway iade bildirdi ama Kap Beni’de iade kaydı yok — elle kontrol', tutar: v.tutar ?? null });
+    return { sonuc: 'hata', mesaj: 'iade kaydı yok' };
+  }
+  if (i.odeme_durum !== 'basarili') {
+    await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='basarili', odeme_hata=NULL, odeme_ref=COALESCE($2, odeme_ref), gateway_iade_id=COALESCE(gateway_iade_id, $2), updated_at=now() WHERE id=$1`,
+      [i.id, kisalt(v.iade_id || null, 64)]);
+    const kismi = v.tutar != null && Number(v.tutar) + 0.009 < Number(i.tutar);
+    await siparisOlay(s.id, 'iade_odeme_basarili', { kaynak, tutar: v.tutar ?? null, aksiyon: v.aksiyon || null, belge: v.belge || null, ...(kismi ? { not: 'Kısmi iade tutarı — elle kontrol' } : {}) });
+  }
+  await require('./iade').uygula(s.siparis_no, {});
+  return { sonuc: 'islendi' };
+}
+
+async function iadeHata(s, v, kaynak) {
+  const i = await iadeBul(s, v);
+  if (!i) return { sonuc: 'islendi' };
+  await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', updated_at=now() WHERE id=$1 AND odeme_durum<>'basarili'`,
+    [i.id, ('Gateway: ' + (v.kod || '') + ' ' + (v.mesaj?.tr || (typeof v.mesaj === 'string' ? v.mesaj : '') || '')).trim().slice(0, 500)]);
+  await siparisOlay(s.id, 'iade_odeme_hata', { kaynak, kod: v.kod || null });
+  return { sonuc: 'islendi' };
+}
+
+/** fatura.iptal: Beleg storniert. Weiter mit der İade nur, wenn die Zahlung schon erstattet ist (sonst kommt iade.tamam). */
+async function faturaIptal(s, kaynak) {
+  await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL, updated_at=now() WHERE id=$1`, [s.id]);
+  await siparisOlay(s.id, 'fatura_iptal', { kaynak });
+  const i = await iadeBul(s);
+  if (i && i.odeme_durum === 'basarili' && i.durum !== 'tamamlandi') await require('./iade').uygula(s.siparis_no, {});
+  return { sonuc: 'islendi' };
+}
+
+/** PDF holen und Mail schicken, ohne die Webhook-Antwort aufzuhalten (Gateway wartet höchstens 10 s). */
+function faturaArkaPlan(siparisId) {
+  setImmediate(() => { faturaPdfVeMail(siparisId).catch((e) => console.error('[gateway] fatura arka plan', e.message)); });
 }
 
 /** Rechnungsdaten aus fatura.hazir bzw. GET /odeme/:id übernehmen. */
@@ -347,13 +506,15 @@ async function olayIsle(g) {
     switch (tip) {
       case 'odeme.basarili': r = await odemeBasarili(s, veri, 'webhook'); break;
       case 'odeme.basarisiz': {
-        if (s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_' + String(veri.sebep || veri.neden || 'odeme_basarisiz').slice(0, 40), { kaynak: 'gateway' });
+        // kod tutar_uyusmuyor: bei iyzico bezahlt, Betrag falsch (DI:138) → nichts freischalten, manuelle Erstattung
+        const kod = String(veri.kod || veri.sebep || 'odeme_basarisiz').replace(/[^a-z0-9_]/gi, '').slice(0, 40) || 'odeme_basarisiz';
+        if (kod === 'tutar_uyusmuyor') r = await tutarHatali(s, veri, 'webhook');
+        else if (s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_' + kod, { kaynak: 'gateway', iyzico_mesaj: kisalt(veri.iyzico_mesaj, 200) });
         break;
       }
       case 'fatura.hazir': {
         await faturaYaz(s, veri);
-        r = await faturaPdfVeMail(s.id);
-        r = { sonuc: 'islendi', mesaj: r.mesaj };   // PDF/Mail-Fehler holt der Cron nach
+        faturaArkaPlan(s.id);   // PDF/Mail im Hintergrund; Fehler holt der Cron nach
         break;
       }
       case 'fatura.hata': {
@@ -363,30 +524,9 @@ async function olayIsle(g) {
         await siparisOlay(s.id, 'fatura_hata', { kaynak: 'gateway', kod: veri.kod || null, tekrar_denenecek: veri.tekrar_denenecek ?? null });
         break;
       }
-      case 'fatura.iptal': {
-        await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', updated_at=now() WHERE id=$1`, [s.id]);
-        await siparisOlay(s.id, 'fatura_iptal', { kaynak: 'gateway' });
-        const i = (await pool.query('SELECT id FROM siparis_iadeleri WHERE siparis_id=$1', [s.id])).rows[0];
-        if (i) await require('./iade').uygula(s.siparis_no, {});
-        break;
-      }
-      case 'iade.tamam': {
-        const i = (await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id])).rows[0];
-        if (!i) { r = { sonuc: 'hata', mesaj: 'iade kaydı yok' }; break; }
-        if (i.odeme_durum !== 'basarili') {
-          await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='basarili', odeme_hata=NULL, odeme_ref=COALESCE($2, odeme_ref), updated_at=now() WHERE id=$1`,
-            [i.id, kisalt(veri.iade_id || veri.iyzico_ref || null, 64)]);
-          await siparisOlay(s.id, 'iade_odeme_basarili', { kaynak: 'gateway', tutar: veri.tutar ?? null });
-        }
-        await require('./iade').uygula(s.siparis_no, {});
-        break;
-      }
-      case 'iade.hata': {
-        await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', updated_at=now() WHERE siparis_id=$1 AND odeme_durum<>'basarili'`,
-          [s.id, ('Gateway: ' + (veri.kod || '') + ' ' + (veri.mesaj?.tr || veri.mesaj || '')).trim().slice(0, 500)]);
-        await siparisOlay(s.id, 'iade_odeme_hata', { kaynak: 'gateway', kod: veri.kod || null });
-        break;
-      }
+      case 'fatura.iptal': r = await faturaIptal(s, 'webhook'); break;
+      case 'iade.tamam': r = await iadeTamam(s, veri, 'webhook'); break;
+      case 'iade.hata': r = await iadeHata(s, veri, 'webhook'); break;
       default:
         await bitir('yok_sayildi', 'bilinmeyen olay', s.id);
         return { status: 200, govde: { ok: true, yok_sayildi: true } };
@@ -410,16 +550,32 @@ async function esitle(s, cfg) {
     const r = await istek(cfg, 'GET', `/odeme/${encodeURIComponent(s.gateway_odeme_id)}`);
     if (!r.ok || !r.json) return { sonuc: 'hata', mesaj: r.hata };
     const d = r.json; const durum = String(d.durum || '').toLowerCase();
-    if (s.durum === 'beklemede' || (s.durum === 'basarisiz' && s.durum_sebebi === 'sure_doldu')) {
-      if (ODENDI.has(durum)) await odemeBasarili(s, { odenen_tutar: d.odenen_tutar, iyzico_payment_id: d.iyzico_payment_id }, 'esitle');
-      else if (BASARISIZ.has(durum) && s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_' + durum, { kaynak: 'esitle' });
+    if (!DURUMLAR.has(durum)) console.warn('[gateway] esitle: unbekannter durum', s.siparis_no, durum.slice(0, 30));
+    const acik = s.durum === 'beklemede' || (s.durum === 'basarisiz' && s.durum_sebebi === 'sure_doldu');
+    if (acik) {
+      if (durum === 'basarili') await odemeBasarili(s, { odenen_tutar: d.odenen_tutar, iyzico_payment_id: d.iyzico_payment_id }, 'esitle');
+      else if (durum === 'tutar_hatali') await tutarHatali(s, { iyzico_payment_id: d.iyzico_payment_id }, 'esitle');
+      else if (durum === 'basarisiz' && s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_basarisiz', { kaynak: 'esitle' });
+      else if (durum === 'iade' || durum === 'iade_kismi') {
+        await siparisOlay(s.id, 'manuel_kontrol', { kaynak: 'esitle', durum, not: 'Gateway iade gösteriyor ama sipariş yerelde ödenmedi — hak verilmedi, elle kontrol' });
+      }
+      // beklemede: kein eigener Zustand „abgelaufen“ beim Gateway → lokale Frist (PS.suresiDolanlar) entscheidet
     }
     const f = d.fatura || {};
     const fd = String(f.durum || '').toLowerCase();
-    const yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
-    if (yeni.durum === 'odendi' && !yeni.fatura_uuid && (f.ettn || f.no) && ['hazir', 'olusturuldu', 'gonderildi', 'tamam', 'simuliert', 'simule'].some((x) => fd.includes(x))) {
+    let yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
+    if (yeni.durum === 'odendi' && !yeni.fatura_uuid && !yeni.fatura_no && (f.ettn || f.no) && fd === 'hazir') {
       await faturaYaz(yeni, f);
       await faturaPdfVeMail(yeni.id);
+    }
+    // Erstattungen ohne Webhook (iade.tamam/iade.hata/fatura.iptal verloren, Gateway-Status „alarm“)
+    const i = await iadeBul(yeni);
+    if (i && i.durum !== 'tamamlandi') {
+      const g = (Array.isArray(d.iadeler) ? d.iadeler : []).find((x) => x.iade_ref === `KB-IADE-${i.id}` || (i.gateway_iade_id && String(x.iade_id) === i.gateway_iade_id));
+      if (g && String(g.durum).toLowerCase() === 'tamam' && i.odeme_durum !== 'basarili') await iadeTamam(yeni, g, 'esitle');
+      else if (g && String(g.durum).toLowerCase() === 'hata' && i.odeme_durum === 'bekliyor') await iadeHata(yeni, g, 'esitle');
+      yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
+      if (fd === 'iptal' && yeni.fatura_durum !== 'iptal') await faturaIptal(yeni, 'esitle');
     }
     return { sonuc: 'ok', durum };
   } catch (e) { console.error('[gateway] esitle', e.message); return { sonuc: 'hata', mesaj: e.message }; }
@@ -441,9 +597,13 @@ async function cronLauf() {
   if (!cfg) return o;
   const { rows } = await pool.query(`SELECT * FROM paket_siparisleri WHERE saglayici=$1 AND gateway_odeme_id IS NOT NULL
       AND ((durum='beklemede' AND created_at < now() - interval '3 minutes')
-        OR (durum='basarisiz' AND durum_sebebi='sure_doldu' AND basarisiz_at > now() - interval '2 hours')
-        OR (durum='odendi' AND fatura_uuid IS NULL AND odendi_at < now() - interval '10 minutes' AND odendi_at > now() - interval '7 days'))
-      AND created_at > now() - interval '7 days' ORDER BY id LIMIT 20`, [SAGLAYICI]);
+        -- Webhooks kommen bis ~14,6 h verspätet (6 Versuche) → verfallene Bestellungen 24 h lang nachfragen
+        OR (durum='basarisiz' AND durum_sebebi='sure_doldu' AND basarisiz_at > now() - interval '24 hours')
+        OR (durum='odendi' AND fatura_uuid IS NULL AND fatura_no IS NULL AND odendi_at < now() - interval '10 minutes' AND odendi_at > now() - interval '7 days')
+        OR EXISTS (SELECT 1 FROM siparis_iadeleri i WHERE i.siparis_id=paket_siparisleri.id AND i.durum NOT IN ('tamamlandi','manuel')
+                   AND (i.odeme_durum='bekliyor' OR i.belge_durum='bekliyor') AND i.updated_at < now() - interval '10 minutes'
+                   AND i.created_at > now() - interval '7 days'))
+      AND created_at > now() - interval '30 days' ORDER BY id LIMIT 50`, [SAGLAYICI]);
   for (const s of rows) { await esitle(s, cfg); o.esitlenen++; }
   const { rows: f } = await pool.query(`SELECT id FROM paket_siparisleri WHERE saglayici=$1 AND fatura_durum='olusturuldu'
       AND (fatura_pdf_yol IS NULL OR fatura_mail_at IS NULL) AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())
@@ -472,13 +632,18 @@ async function iadeBaslat(cfg, s, i) {
 /** Für die Admin-Kachel: letzte Webhooks, letzte Aufrufe, Bestellungen (ohne Geheimnisse). */
 async function adminDurum(db = pool) {
   const q = (sql, p) => db.query(sql, p).then((r) => r.rows).catch(() => []);
-  const [olaylar, cagrilar, ozet] = await Promise.all([
+  const cfg = await ayar().catch(() => null);
+  const [olaylar, cagrilar, ozet, manuel] = await Promise.all([
     q(`SELECT id, olay_id, tip, odeme_id, siparis_no, durum, hata, created_at, islendi_at FROM gateway_olaylari ORDER BY id DESC LIMIT 15`),
     q(`SELECT method, yol, status, sure_ms, hata, created_at FROM gateway_cagrilari ORDER BY id DESC LIMIT 10`),
     q(`SELECT durum, count(*)::int n, max(created_at) son FROM paket_siparisleri WHERE saglayici=$1 GROUP BY durum`, [SAGLAYICI]),
+    // Bezahlt, aber Betrag falsch (tutar_uyusmuyor/tutar_hatali): nichts freigeschaltet, manuelle Erstattung nötig
+    q(`SELECT siparis_no, user_id, toplam, iyzico_payment_id, basarisiz_at FROM paket_siparisleri
+        WHERE saglayici=$1 AND durum_sebebi='gateway_tutar_uyusmuyor' ORDER BY id DESC LIMIT 20`, [SAGLAYICI]),
   ]);
-  return { webhook_url: 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet };
+  return { webhook_url: cfg?.webhookUrl || 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet, manuel_iade: manuel };
 }
 
 module.exports = { SAGLAYICI, WEBHOOK_YOL, B, imza, cfgAus, ayar, istek, ping, odemePayload, odemeBaslat, telefonE164, kalemKod,
+  kalemAd, kalemKodTemiz, kalemAciklama, odenenKurus, brutto20, webhookYollari, tutarHatali,
   webhookPruefen, olayAlanlari, olayIsle, esitle, faturaTakip, faturaPdfVeMail, faturaMail, cronLauf, iadeBaslat, adminDurum };

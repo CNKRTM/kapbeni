@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.102.1 — 2026-12-08
+
+Gateway nach Betreiber-Antworten: Webhook-Pfad/rohe Bytes/Key-Id, schnelle 2xx (PDF im Hintergrund), Abgleich inkl. İade und 24 h, durum-Werte, tutar_uyusmuyor → manuelle Erstattung, Zeilenregeln ad/kod/aciklama, Kupon-Rundung Regel 1, 422 hatalar; ENV-Rückfall GATEWAY_KAPBENI_*, Standardmodus test
+
 ## 1.102.0 — 2026-12-08
 
 Paket 26-G: Cankartim-Ödeme-Gateway (signierter Client, Webhook, İade, Rechnung-PDF per Mail), K4 T.C./YKN ab 10.000 TL, Admin-Kachel cankartim_gateway

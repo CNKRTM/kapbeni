@@ -22,7 +22,7 @@ const ZEYNEP = 74, ELIF = 78;
 const FATURA_B = { adres: 'Test Cad. No:5 Daire 2', il: 'Eskişehir', ilce: 'Tepebaşı' };
 const ORIG = { kolaybi: F.B.kolaybi, mail: F.B.mail, iyzico: I.B.iyzico, ikolaybi: I.B.kolaybi, imail: I.B.mail };
 const PRAEFIX = 'TESTKUPON' + crypto.randomBytes(2).toString('hex').toUpperCase();
-let nr = 0; let MUH;
+let nr = 0; let MUH; let kimlikVorher;
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const user = async (id) => (await q('SELECT * FROM users WHERE id=$1', [id])).rows[0];
 
@@ -62,6 +62,9 @@ const kullanim = async (sid) => (await q('SELECT * FROM kupon_kullanimlari WHERE
 
 test.before(async () => {
   await aufraeumen();
+  // Kimlik-Pflicht (Paket 26-K): die Pflicht bleibt; nur die Testkonten gelten für die Dauer des Tests als geprüft, danach zurück
+  kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[ZEYNEP, ELIF]])).rows;
+  await q("UPDATE users SET tc_dogrulama_durumu='dogrulandi' WHERE id = ANY($1) AND test_verisi", [[ZEYNEP, ELIF]]);
   const a = (await q(`SELECT * FROM admin_users WHERE lower(email)='muhasebe-test@test.kapbeni.com' AND test_verisi`)).rows[0];
   if (a) {
     await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
@@ -74,6 +77,7 @@ test.after(async () => {
   Object.assign(F.B, { kolaybi: ORIG.kolaybi, mail: ORIG.mail });
   Object.assign(I.B, { iyzico: ORIG.iyzico, kolaybi: ORIG.ikolaybi, mail: ORIG.imail });
   await aufraeumen();
+  for (const k of kimlikVorher || []) await q('UPDATE users SET tc_dogrulama_durumu=$2 WHERE id=$1', [k.id, k.tc_dogrulama_durumu]);
   await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
   await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
   await pool.end();

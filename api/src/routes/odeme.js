@@ -126,10 +126,15 @@ async function gatewayBaslat(req, res, gw, s, h, opt) {
   const user = (await query('SELECT id, efatura_mukellef FROM users WHERE id=$1', [req.user.id])).rows[0] || req.user;
   const r = await GW.odemeBaslat(gw, s, h, user, opt);
   if (!r.ok) {
-    await PS.basarisizIsaretle(s.id, 'gateway_baslatilamadi', { kod: r.kod || null, status: r.status || null, alan: r.alan || null });
-    const tcknHata = r.alan === 'tckn' || r.alan === 'alici.tckn' || /tckn/.test(String(r.kod || ''));
-    if (tcknHata) return res.status(400).json({ hata: r.kod === 'earsiv_grenze_tckn' ? PS.TCKN_ZORUNLU : PS.TCKN_GECERSIZ, alanlar: ['tckn'], siparis_no: s.siparis_no });
-    console.error('[odeme] gateway baslat', s.siparis_no, r.status, r.kod);
+    // 422: alle Fehler des Gateways (hatalar: [{hata, alan}], ohne Texte/Personendaten) in den Sipariş-Verlauf und ins Log
+    const hatalar = Array.isArray(r.hatalar) ? r.hatalar : [];
+    await PS.basarisizIsaretle(s.id, 'gateway_baslatilamadi', { kod: r.kod || null, status: r.status || null, alan: r.alan || null, hatalar });
+    const tcknHata = [r, ...hatalar].some((x) => x.alan === 'tckn' || x.alan === 'alici.tckn' || /tckn/.test(String(x.kod || x.hata || '')));
+    if (tcknHata) {
+      const zorunlu = [r.kod, ...hatalar.map((x) => x.hata)].includes('earsiv_grenze_tckn');
+      return res.status(400).json({ hata: zorunlu ? PS.TCKN_ZORUNLU : PS.TCKN_GECERSIZ, alanlar: ['tckn'], siparis_no: s.siparis_no });
+    }
+    console.error('[odeme] gateway baslat', s.siparis_no, r.status, r.kod, hatalar.map((x) => `${x.hata}@${x.alan}`).join(',') || '');
     return res.status(502).json({ hata: 'Ödeme sayfası şu an açılamadı. Lütfen daha sonra tekrar deneyin.', siparis_no: s.siparis_no });
   }
   await query(`UPDATE paket_siparisleri SET gateway_odeme_id=$2, updated_at=now() WHERE id=$1`, [s.id, r.odeme_id]);

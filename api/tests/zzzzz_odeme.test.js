@@ -16,8 +16,10 @@ const { api, tokenFuer, q, pool, BASIS } = require('./_hilfe');
 const PS = require('../src/lib/paketSiparis');
 
 const KURUMSAL = 73, BIREYSEL = 78;
-let tK, tB, iyzicoZeileVorher, kuponId;
+let tK, tB, iyzicoZeileVorher, kuponId, kimlikVorher;
 const angelegt = new Set();
+// v1.102.1: Ist das Cankartim-Gateway eingerichtet, läuft die Kasse nicht über iyzico direkt → iyzico-Fälle überspringen
+const gatewayAktif = async () => !!(await require('../src/lib/gateway').ayar().catch(() => null));
 
 const FATURA_K = { unvan: 'Kaya Elektronik Tic. Ltd. Şti.', adres: 'Test Mah. Deneme Sok. No:1', il: 'Antalya', ilce: 'Muratpaşa' };
 const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
@@ -36,11 +38,15 @@ async function aufraeumen() {
 
 test.before(async () => {
   tK = await tokenFuer(KURUMSAL); tB = await tokenFuer(BIREYSEL);
+  // Kimlik-Pflicht (Paket 26-K): die Pflicht bleibt; nur die beiden Testkonten gelten für die Dauer des Tests als geprüft, danach zurück
+  kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[KURUMSAL, BIREYSEL]])).rows;
+  await q("UPDATE users SET tc_dogrulama_durumu='dogrulandi' WHERE id = ANY($1) AND test_verisi", [[KURUMSAL, BIREYSEL]]);
   iyzicoZeileVorher = (await q("SELECT * FROM entegrasyon_ayarlari WHERE provider='iyzico'")).rows[0] || null;
   kuponId = (await q("INSERT INTO paket_kuponlari (kod, indirim_tipi, indirim_degeri, kullanim_limiti, aktif) VALUES ('ODEMETEST10','yuzde',10,5,true) RETURNING id")).rows[0].id;
 });
 test.after(async () => {
   await aufraeumen();
+  for (const k of kimlikVorher || []) await q('UPDATE users SET tc_dogrulama_durumu=$2 WHERE id=$1', [k.id, k.tc_dogrulama_durumu]);
   // iyzico-Einstellung exakt wiederherstellen
   if (!iyzicoZeileVorher) await q("DELETE FROM entegrasyon_ayarlari WHERE provider='iyzico'");
   else await q('UPDATE entegrasyon_ayarlari SET mod=$1, aktif=$2 WHERE provider=$3', [iyzicoZeileVorher.mod, iyzicoZeileVorher.aktif, 'iyzico']);
@@ -76,7 +82,8 @@ test('baslat: Einwilligung Pflicht, App 403, Rechnungsfelder', async () => {
   assert.match((await app.json()).hata, /web sitesinden/);
 });
 
-test('iyzico disabled → 503 „Ödeme şu an kullanılamıyor“, keine Bestellung', async () => {
+test('iyzico disabled → 503 „Ödeme şu an kullanılamıyor“, keine Bestellung', async (t) => {
+  if (await gatewayAktif()) return t.skip('Gateway aktiv: Kasse läuft über das Gateway (geprüft in zzzzzzz_gateway)');
   await q(`INSERT INTO entegrasyon_ayarlari (provider, kategori, mod, aktif) VALUES ('iyzico','odeme','disabled',false)
            ON CONFLICT (provider) DO UPDATE SET mod='disabled', aktif=false`);
   await new Promise((r) => setTimeout(r, 11000));   // Cache der API (10 s)
@@ -90,7 +97,8 @@ test('iyzico disabled → 503 „Ödeme şu an kullanılamıyor“, keine Bestel
   await new Promise((r) => setTimeout(r, 11000));
 });
 
-test('baslat mit Testmodus: iyzico erreicht, Ergebnis ehrlich (ohne gültige Schlüssel 502, nichts gutgeschrieben)', async () => {
+test('baslat mit Testmodus: iyzico erreicht, Ergebnis ehrlich (ohne gültige Schlüssel 502, nichts gutgeschrieben)', async (t) => {
+  if (await gatewayAktif()) return t.skip('Gateway aktiv: Kasse läuft über das Gateway (geprüft in zzzzzzz_gateway)');
   const abVor = (await q('SELECT count(*)::int n FROM abonelikler WHERE kullanici_id=$1', [KURUMSAL])).rows[0].n;
   const r = await api('POST', '/odeme/paket/baslat', { token: tK, body: { paket_id: 3, fatura: FATURA_K, onaylar: ONAY } });
   assert.ok([201, 502].includes(r.status), JSON.stringify(r.body));

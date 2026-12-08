@@ -22,6 +22,16 @@ let _pool = null;
 const pool = () => (_pool ||= new Pool({ connectionString: process.env.DATABASE_URL, max: 3 }));
 
 const ORTAM = process.env.KAPBENI_ORTAM === 'prod' ? 'prod' : 'staging';
+
+/** Gateway-Modus ohne DB-Zeile: KAPBENI_GATEWAY_MOD bzw. GATEWAY_KAPBENI_MOD; fehlt er und sind die Schlüssel da → „test“ außerhalb prod. */
+function gatewayStandardMod() {
+  const m = process.env.KAPBENI_GATEWAY_MOD || process.env.GATEWAY_KAPBENI_MOD;
+  if (['disabled', 'test', 'live'].includes(m)) return m;
+  const da = (a, b) => String(process.env[a] || process.env[b] || '').trim() !== '';
+  const komplett = da('KAPBENI_GATEWAY_KEY_ID', 'GATEWAY_KAPBENI_KEY_ID') && da('KAPBENI_GATEWAY_SECRET', 'GATEWAY_KAPBENI_SECRET')
+    && da('KAPBENI_GATEWAY_WEBHOOK_SECRET', 'GATEWAY_KAPBENI_WEBHOOK_SECRET');
+  return komplett && ORTAM !== 'prod' ? 'test' : 'disabled';
+}
 const MASKE = '••••';
 
 // Offizielle Cloudflare-Testschluessel (bestehen immer) — https://developers.cloudflare.com/turnstile/troubleshooting/testing/
@@ -61,15 +71,17 @@ const SAGLAYICILAR = [
   // Paket 26-G (08.12.2026): Zahlung + Rechnung über das CNKRT-Gateway (lib/gateway.js). Schlüssel nur aus
   // /etc/kapbeni.env (KAPBENI_GATEWAY_*, trägt Burak ein), im Admin nur „tanımlı / değil“. Modus-Standard aus
   // KAPBENI_GATEWAY_MOD. Aktiv = Kasse läuft über das Gateway statt direkt über iyzico.
+  // v1.102.1: Rückfall auf die Namen des Gateway-Betreibers GATEWAY_KAPBENI_* (envYedek), KAPBENI_GATEWAY_* hat Vorrang.
+  // Ohne gesetzten Modus: sind die Schlüssel da, gilt „test“ (nur außerhalb prod); „live“ nie ohne ausdrücklichen Wert.
   { key: 'cankartim_gateway', ad: 'Cankartim Ödeme Gateway', aciklama: 'Paket/kredi/Süper ödemeleri ve faturalar Cankartim sunucusu üzerinden (iyzico + KolayBi). Webhook: https://kapbeni.com/api/odeme/gateway-webhook', kategori: 'odeme', ikon: '🏦',
-    modlar: ['disabled', 'test', 'live'], varsayilanMod: ['disabled', 'test', 'live'].includes(process.env.KAPBENI_GATEWAY_MOD) ? process.env.KAPBENI_GATEWAY_MOD : 'disabled',
+    modlar: ['disabled', 'test', 'live'], varsayilanMod: gatewayStandardMod(),
     alanlar: [
-      { key: 'baseUrl', label: 'Gateway Base URL', zorunlu: true, env: 'KAPBENI_GATEWAY_BASE_URL', varsayilan: 'https://test.cankartim.com/api/odeme-gateway/kapbeni/v1' },
-      { key: 'keyId', label: 'Key-Id (KAPBENI_GATEWAY_KEY_ID, .env)', secret: true, zorunlu: true, env: 'KAPBENI_GATEWAY_KEY_ID', envSadece: true },
-      { key: 'secret', label: 'Secret (KAPBENI_GATEWAY_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_SECRET', envSadece: true },
-      { key: 'webhookSecret', label: 'Webhook-Secret (KAPBENI_GATEWAY_WEBHOOK_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_WEBHOOK_SECRET', envSadece: true },
-      { key: 'webhookUrl', label: 'Webhook URL (Gateway’e bildirilen)', varsayilan: 'https://kapbeni.com/api/odeme/gateway-webhook' },
-      { key: 'returnOrigin', label: 'Return-Origin', varsayilan: 'https://kapbeni.com' },
+      { key: 'baseUrl', label: 'Gateway Base URL', zorunlu: true, env: 'KAPBENI_GATEWAY_BASE_URL', envYedek: 'GATEWAY_KAPBENI_BASE_URL', varsayilan: 'https://test.cankartim.com/api/odeme-gateway/kapbeni/v1' },
+      { key: 'keyId', label: 'Key-Id (KAPBENI_GATEWAY_KEY_ID, .env)', secret: true, zorunlu: true, env: 'KAPBENI_GATEWAY_KEY_ID', envYedek: 'GATEWAY_KAPBENI_KEY_ID', envSadece: true },
+      { key: 'secret', label: 'Secret (KAPBENI_GATEWAY_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_SECRET', envYedek: 'GATEWAY_KAPBENI_SECRET', envSadece: true },
+      { key: 'webhookSecret', label: 'Webhook-Secret (KAPBENI_GATEWAY_WEBHOOK_SECRET, .env)', secret: true, tamGizli: true, zorunlu: true, env: 'KAPBENI_GATEWAY_WEBHOOK_SECRET', envYedek: 'GATEWAY_KAPBENI_WEBHOOK_SECRET', envSadece: true },
+      { key: 'webhookUrl', label: 'Webhook URL (Gateway’e bildirilen)', env: 'KAPBENI_GATEWAY_WEBHOOK_URL', envYedek: 'GATEWAY_KAPBENI_WEBHOOK_URL', varsayilan: 'https://kapbeni.com/api/odeme/gateway-webhook' },
+      { key: 'returnOrigin', label: 'Return-Origin', env: 'KAPBENI_GATEWAY_RETURN_ORIGIN', envYedek: 'GATEWAY_KAPBENI_RETURN_ORIGIN', varsayilan: 'https://kapbeni.com' },
     ] },
   // Sammelliste 2, Punkt 19: Push an die App. Service-Account-JSON trägt Burak selbst ein (Firebase-Konsole).
   { key: 'fcm', ad: 'Firebase Push (FCM)', aciklama: 'Uygulamaya anlık bildirim: yeni mesaj', kategori: 'bildirim', ikon: '🔔',
@@ -206,6 +218,7 @@ async function ayar(key) {
     const dbWert = a.envSadece ? undefined : (a.secret ? db[a.key] : cfg[a.key]);
     if (dolu(dbWert)) { degerler[a.key] = String(dbWert); kaynak[a.key] = 'db'; }
     else if (a.env && dolu(process.env[a.env])) { degerler[a.key] = process.env[a.env]; kaynak[a.key] = 'env'; }
+    else if (a.envYedek && dolu(process.env[a.envYedek])) { degerler[a.key] = process.env[a.envYedek]; kaynak[a.key] = 'env'; }
     else if (dolu(a.varsayilan)) { degerler[a.key] = a.varsayilan; kaynak[a.key] = 'default'; }
     else { degerler[a.key] = ''; kaynak[a.key] = null; }
   }
@@ -244,7 +257,7 @@ async function listeMaskeli() {
       modlar: t.modlar, mod: a.mod, modKaynak: a.modKaynak, aktif: a.aktif, readiness: h,
       alanlar: t.alanlar.map((x) => ({ key: x.key, label: x.label, secret: !!x.secret, zorunlu: !!x.zorunlu,
         envSadece: !!x.envSadece, tip: x.tip || 'text', secenekler: x.secenekler || null, dinamik: x.dinamik || null, placeholder: x.placeholder || x.varsayilan || '',
-        env: x.env || null, kaynak: a.kaynak[x.key], dolu: dolu(a.degerler[x.key]),
+        env: x.env ? (x.envYedek ? `${x.env} / ${x.envYedek}` : x.env) : null, kaynak: a.kaynak[x.key], dolu: dolu(a.degerler[x.key]),
         deger: x.secret ? (x.tamGizli ? (dolu(a.degerler[x.key]) ? MASKE : '') : maskele(a.degerler[x.key])) : a.degerler[x.key] })),
       son_test_at: a.satir?.son_test_at || null, son_test_sonuc: a.satir?.son_test_sonuc || null,
       son_test_mesaj: a.satir?.son_test_mesaj || null, guncellendi_at: a.satir?.guncellendi_at || null,
