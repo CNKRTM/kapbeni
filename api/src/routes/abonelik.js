@@ -29,16 +29,10 @@ router.get('/benim', authenticateToken, async (req, res) => {
   if (z) z.paket_ceviri = gueltigeCeviri(z.paket_isim, z.paket_ceviri);
   res.json(z || null);
 });
-router.get('/kupon-kontrol', authenticateToken, async (req, res) => {
-  const { kod } = req.query;
-  try {
-    const r = await pool.query(`SELECT * FROM paket_kuponlari WHERE kod=$1 AND aktif=true AND (gecerlilik_bitis IS NULL OR gecerlilik_bitis > NOW())`, [kod]);
-    if (!r.rows.length) return res.json({ gecerli: false });
-    const k = r.rows[0];
-    if (k.kullanim_limiti && k.kullanim_sayisi >= k.kullanim_limiti) return res.json({ gecerli: false, mesaj: 'Kullanım limiti dolmuş.' });
-    res.json({ gecerli: true, indirim_tipi: k.indirim_tipi, indirim_degeri: k.indirim_degeri });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+// Kupon (08.12.2026): Prüfung nur noch über die Vorschau mit Paket (GET /odeme/paket/onizleme?kupon_kodu=),
+// dort mit Rate-Limit, Produktbindung und Limits je Kunde. Der alte Endpunkt verriet Rabattart/-wert ohne Grenze.
+router.get('/kupon-kontrol', authenticateToken, (req, res) =>
+  res.status(410).json({ hata: 'Kupon, ödeme özetinde kontrol edilir.', yeni: '/api/odeme/paket/onizleme?paket_id=&kupon_kodu=' }));
 // Etappe 1 Zahlung (07.12.2026): Abos entstehen nur noch nach bezahlter Bestellung
 // (POST /api/odeme/paket/baslat → iyzico → Callback). Der alte Weg legte ein aktives Abo OHNE Zahlung an.
 router.post('/satin-al', (req, res) => res.status(410).json({ hata: 'Paket satın alma artık ödeme sayfası üzerinden yapılır.', yeni: '/api/odeme/paket/baslat' }));

@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.96.0 — 2026-12-08
+
+Kupon
+
+- docs: Chronik P10 Duyurular/FAQ (v1.95.0)
+
 ## 1.95.0 — 2026-12-08
 
 P10 Duyurular/FAQ

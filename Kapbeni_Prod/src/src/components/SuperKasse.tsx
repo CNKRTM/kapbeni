@@ -8,7 +8,10 @@
 //  Start aus einer İlan heraus überspringt den Schritt İlan. Beträge setzt immer der Server.
 //  Sitzung 24: Modus 'sepet' (Sammelkasse aus İlanlarım): mehrere İlanlar, eine Bestellung, eine
 //  iyzico-Zahlung (POST /api/super/sepet-siparis). Preise netto + 20 % KDV: Übersicht mit Ara toplam,
-//  Kupon indirimi (Stelle für den späteren Kupon, ausgeblendet solange 0), KDV %20, Toplam.
+//  Kupon indirimi, KDV %20, Toplam.
+//  Kupon (08.12.2026): Feld KuponAlani im Schritt Ödeme (alle Modi). Prüfung = Server-Vorschau mit kupon_kodu
+//  (onizleme bzw. sepet-onizleme); Rabatt netto als Belegrabatt, Zeile „Kupon indirimi (KOD) −x“ vor der KDV.
+//  Bestellung schickt kupon_kodu mit, der Server rechnet neu; ungültig → Meldung, Kupon wird entfernt.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useState } from 'react'
@@ -18,6 +21,8 @@ import { IST_APP } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
 import IlIlceAlanlari from './IlIlceAlanlari'
+import KuponAlani from './KuponAlani'
+import { kuponHataMetni } from '../lib/kupon'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
   superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
@@ -62,6 +67,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   // Server-Vorschau (GET /super/onizleme): Faktor der gewählten İlan und der endgültige Betrag
   const [ozet, setOzet] = useState<any>(null)
   const [ozetHata, setOzetHata] = useState<string | null>(null)
+  // Kupon: angewandter Code (null = keiner); Beträge kommen aus sepet/ozet
+  const [kuponKod, setKuponKod] = useState<string | null>(null)
+  const [kuponHinweis, setKuponHinweis] = useState<string | null>(null)
 
   useEffect(() => {
     superFiyatlar().then(setFiyat).catch(() => setFiyatHata(true))
@@ -116,21 +124,40 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   // Maßgeblich ist der Serverbetrag; die lokale Rechnung nur, solange die Vorschau fehlt
   const ozetPasst = !!ozet && Number(ozet.toplam) > 0 && (kurumsalMod || ozet.gun === stufe?.gun)
   const betrag = sepetMod ? Number(sepet?.toplam || 0) : ozetPasst ? Number(ozet.toplam) : betragLokal
-  const araToplam = sepetMod ? Number(sepet?.ara_toplam || 0) : ozetPasst ? Number(ozet.ara_toplam) : nettoLokal
+  // Ara toplam = Netto-Summe VOR dem Kupon (Positionen zum Listenpreis), dann Kupon, dann KDV auf den Rest
+  const araToplam = sepetMod ? Number(sepet?.netto_toplam ?? sepet?.ara_toplam ?? 0) : ozetPasst ? Number(ozet.netto_toplam ?? ozet.ara_toplam) : nettoLokal
   const kdvTutar = sepetMod ? Number(sepet?.kdv_tutari || 0) : ozetPasst ? Number(ozet.kdv_tutari) : Math.round((betragLokal - nettoLokal) * 100) / 100
-  // Kupon (baut später ein anderer Agent): Belegrabatt netto; Zeile bleibt ausgeblendet, solange 0
-  const kuponIndirim = sepetMod ? Number(sepet?.indirim_netto || 0) : 0
+  const kuponIndirim = sepetMod ? Number(sepet?.indirim_netto || 0) : ozetPasst ? Number(ozet.indirim_netto || 0) : 0
+  const kuponBilgi = (sepetMod ? sepet?.kupon : ozetPasst ? ozet?.kupon : null) || null
+
+  // Kupon anwenden: Vorschau mit Code; Fehler wirft KuponAlani als Meldung aus
+  const kuponUygula = async (k: string) => {
+    setKuponHinweis(null)
+    if (sepetMod) { const o = await superApi.sepetOnizleme(detay.sepet || [], k); setSepet(o) }
+    else { if (!kod) return; const o = await superApi.onizleme(kod, kurumsalMod ? undefined : kennung(ilan as SuperIlan), k); setOzet(o) }
+    setKuponKod(k)
+  }
+  const kuponKaldir = () => {
+    setKuponKod(null); setKuponHinweis(null)
+    if (sepetMod) superApi.sepetOnizleme(detay.sepet || []).then(setSepet).catch((e) => setOzetHata(e?.message || t('İşlem yapılamadı.')))
+  }
 
   // Vorschau laden, sobald İlan + Stufe bzw. Kurumsal-Paket feststehen (liefert auch den Vasıta/Emlak-Faktor)
   useEffect(() => {
     if (!isLoggedIn || !kod || (!kurumsalMod && !ilan) || (kurumsalMod && hesapTipi !== 'kurumsal')) return
     let ok = true
     setOzetHata(null)
-    superApi.onizleme(kod, kurumsalMod ? undefined : kennung(ilan as SuperIlan))
+    superApi.onizleme(kod, kurumsalMod ? undefined : kennung(ilan as SuperIlan), kuponKod)
       .then((o) => { if (ok) setOzet(o) })
-      .catch((e) => { if (ok) { setOzet(null); setOzetHata(e?.message || null) } })
+      .catch((e) => {
+        if (!ok) return
+        // Kupon passt nach Wechsel der Stufe nicht mehr → Kupon entfernen, Hinweis zeigen, ohne Kupon neu laden
+        const km = kuponHataMetni(e, para)
+        if (km && kuponKod) { setKuponKod(null); setKuponHinweis(km); return }
+        setOzet(null); setOzetHata(e?.message || null)
+      })
     return () => { ok = false }
-  }, [isLoggedIn, kod, ilan, kurumsalMod, hesapTipi])
+  }, [isLoggedIn, kod, ilan, kurumsalMod, hesapTipi, kuponKod])
   // Bitiş: läuft Süper schon, wird verlängert
   const bitis = useMemo(() => {
     if (!stufe) return null
@@ -155,14 +182,18 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     setLaeuft(true)
     try {
       const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
+      const kp = kuponKod ? { kupon_kodu: kuponKod } : {}
       const r: any = sepetMod
-        ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar })
+        ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar, ...kp })
         : kurumsalMod
-        ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar })
-        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar })
+        ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar, ...kp })
+        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar, ...kp })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
       setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
+      // Kupon inzwischen ungültig (Limit, Ablauf): Kupon entfernen, Beträge ohne Kupon neu laden, nichts bezahlen
+      const km = kuponHataMetni(e, para)
+      if (km) { kuponKaldir(); setKuponHinweis(km); return }
       setHata(e?.message || t('Ödeme başlatılamadı.'))
       if (Array.isArray(e?.daten?.alanlar)) setHataAlan(e.daten.alanlar)
     } finally { setLaeuft(false) }
@@ -303,12 +334,18 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               <tr><td>{t('Başlangıç')}</td><td>{ilan?.boost_bitis && kalanGun(ilan.boost_bitis) > 0 ? t('mevcut süre bitince') : t('hemen')}</td></tr>
               {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
             </>)}
-            <tr><td>{t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
-            {kuponIndirim > 0 && <tr><td>{t('Kupon indirimi')}</td><td>−{para(kuponIndirim)}</td></tr>}
+            <tr><td>{kuponIndirim > 0 ? t('Ara toplam (KDV hariç)') : t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
+            {kuponIndirim > 0 && <tr><td>{kuponBilgi?.kod ? t('Kupon indirimi ({kod})', { kod: kuponBilgi.kod }) : t('Kupon indirimi')}</td><td>−{para(kuponIndirim)}</td></tr>}
             <tr><td>{t('KDV %{n}', { n: 20 })}</td><td>{para(kdvTutar)}</td></tr>
             <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Toplam')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
           </tbody></table>
         </div>
+
+        {!IST_APP && (<>
+          <KuponAlani id="sk-kupon" aktif={kuponKod ? kuponBilgi : null} onUygula={kuponUygula} onKaldir={kuponKaldir} para={para} />
+          {kuponHinweis && <p className="kb-f-err mt-1 mb-0" role="alert">{kuponHinweis}</p>}
+          {kuponIndirim > 0 && <p className="kb-f-hint mt-1 mb-0">{t('Kupon indirimi KDV hariç tutardan düşülür; KDV indirimli tutar üzerinden hesaplanır.')}</p>}
+        </>)}
 
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">{t('Fatura bilgileri')} · {kur ? t('Kurumsal') : t('Bireysel')}</p>
         {kur ? (<>

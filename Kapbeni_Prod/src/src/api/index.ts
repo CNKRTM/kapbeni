@@ -48,6 +48,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     // Fehlercode (z. B. 'kufur', 'yasakli_urun') mitgeben, damit Masken gezielt reagieren können.
     const fehler: Error & { kod?: string } = new Error(e.hata ? t(e.hata) : (e.message || e.error || t('Hata oluştu')))
     fehler.kod = (err as { kod?: string }).kod
+    // Kupon (08.12.2026): ganze Antwort mitgeben (kupon_hata + Parameter für die Übersetzung)
+    ;(fehler as Error & { daten?: unknown; status?: number }).daten = err
+    ;(fehler as Error & { status?: number }).status = res.status
     throw fehler
   }
   if (res.status === 204) return undefined as T
@@ -256,7 +259,6 @@ export const destekApi = {
 // ---- Abonelik ----
 export const abonelikApi = {
   getPaketler: () => ve.get<any>('/abonelik/paketler'),
-  checkKupon: (kod: string) => ve.get<any>(`/abonelik/kupon-kontrol?kod=${encodeURIComponent(kod)}`),
 }
 
 // ---- Ödeme (Etappe 1 Zahlung, 07.12.2026): Paketkauf über iyzico Checkout Form ----

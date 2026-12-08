@@ -119,6 +119,8 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
            RETURNING id, birim_toplam, birim_kalan`, [s.id]);
         if (k) Object.assign(detay, { kontingent_id: k.id, kontingent_iptal: true });
       }
+      // Kupon (08.12.2026): Nutzung zurückgeben
+      if (s.kupon_id) detay.kupon_geri = await require('./kupon').iadeEt(c, s.id);
       await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2, updated_at=now() WHERE id=$1`, [s.id, 'iade: ' + i.sebep]);
       await c.query('COMMIT');
       // Süper: Index nachziehen (läuft der Rest jetzt sofort ab, setzt der Cron boost_type zurück)

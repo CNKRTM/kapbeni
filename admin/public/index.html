@@ -2812,70 +2812,113 @@ function paketDuzenle(id){ _paketEdit=_paketList.find(x=>x.id===id)||null; vPake
 async function paketToggle(id){ const p=_paketList.find(x=>x.id===id); if(!p)return; await api('/paketler/'+id,{method:'PUT',body:JSON.stringify({aktif:!p.aktif})}); showToast('Güncellendi ✓'); vPaketler(); }
 
 // ═══════════════════════════════════════════════
-// KUPONLAR CRUD
+// KUPONLAR (Muhasebe › Kuponlar) – Kupon-System 08.12.2026, Backend admin/kupon.js
+// Rabatt = Belegrabatt auf die Netto-Summe (KDV hariç). Kein Löschen, nur Pasif.
 // ═══════════════════════════════════════════════
-function kuponGen(){ return Math.random().toString(36).substring(2,8).toUpperCase(); }
+let _kpData=null, _kpUrun=[], _kpEdit=null;
+const KP_KAPSAM=[['super','Süper İlan (bireysel)'],['super_kurumsal','Kurumsal Süper'],['paket','Paketler']];
+function kuponGen(){ return 'KB'+Math.random().toString(36).substring(2,8).toUpperCase(); }
+const kpTL=n=>n==null||n===''?'—':Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺';
+// ISO → Wert für datetime-local in Istanbul-Zeit (UTC+3)
+const kpYerel=iso=>iso?new Date(new Date(iso).getTime()+3*3600e3).toISOString().slice(0,16):'';
+const kpTarih=iso=>iso?new Date(iso).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+function kpDurum(k){
+  const s=Date.now();
+  if(!k.aktif) return '<span class="badge gray">Pasif</span>';
+  if(k.gecerlilik_bitis&&new Date(k.gecerlilik_bitis).getTime()<=s) return '<span class="badge red">Süresi dolmuş</span>';
+  if(k.baslangic&&new Date(k.baslangic).getTime()>s) return '<span class="badge amber">Başlamadı</span>';
+  if(k.kullanim_limiti&&k.kullanildi>=k.kullanim_limiti) return '<span class="badge red">Limit doldu</span>';
+  return '<span class="badge green">Aktif</span>';
+}
 async function vKuponlar(){
   Vloading();
-  const d=await api('/paket-kuponlari').catch(()=>[]);
+  try{ [_kpData,_kpUrun]=await Promise.all([apiOk('/paket-kuponlari'),apiOk('/paket-kuponlari/urunler').catch(()=>[])]); }
+  catch(e){ V('<div class="card"><div class="card-body">Kuponlar yüklenemedi.</div></div>'); return; }
+  const o=_kpData.ozet||{}, d=_kpData.kuponlar||[];
+  const kart=(t,v,c)=>`<div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">${t}</p><div class="val" style="color:${c||'#1a2e4a'}">${v}</div></div>`;
   V(`
-  <div class="card" style="margin-bottom:20px;max-width:640px">
-    <div class="card-body">
-      <p class="section-title">Yeni Kupon Oluştur</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px">
-        <div style="grid-column:1/-1;display:flex;gap:10px">
-          <input id="kp-kod" placeholder="Kupon kodu (boş = otomatik)" style="text-transform:uppercase;letter-spacing:.1em;font-weight:600"/>
-          <button class="btn btn-secondary" onclick="el('kp-kod').value=kuponGen()" style="white-space:nowrap">🎲 Oluştur</button>
-        </div>
-        <div>
-          <label>İndirim Türü</label>
-          <select id="kp-tip">
-            <option value="yuzde">Yüzde (%)</option>
-            <option value="sabit">Sabit (₺)</option>
-          </select>
-        </div>
-        <div><label>İndirim Değeri</label><input id="kp-deger" type="number" placeholder="örn. 20"/></div>
-        <div><label>Kullanım Limiti (opsiyonel)</label><input id="kp-limit" type="number" placeholder="Limitsiz"/></div>
-        <div><label>Bitiş Tarihi (opsiyonel)</label><input id="kp-bitis" type="date"/></div>
-        <div style="display:flex;align-items:center;gap:8px;padding-top:20px">
-          <input id="kp-aktif" type="checkbox" checked style="width:18px;height:18px;cursor:pointer"/>
-          <label style="margin:0;cursor:pointer">Aktif</label>
-        </div>
-      </div>
-      <button class="btn btn-primary" style="margin-top:16px" onclick="kuponKaydet()">🏷️ Kupon Oluştur</button>
-    </div>
+  <div class="kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin-bottom:16px">
+    ${kart('Toplam kupon',fmt(o.toplam||0))}${kart('Aktif',fmt(o.aktif||0),'#15803d')}${kart('Süresi dolmuş',fmt(o.suresi_dolmus||0),'#b91c1c')}
+    ${kart('Toplam kullanım',fmt(o.kullanim||0))}${kart('Verilen indirim (KDV hariç)',kpTL(o.indirim_netto||0),'#b45309')}
   </div>
-
+  <p style="font-size:12.5px;color:#64748b;margin:0 0 14px">İndirim, sepetin KDV hariç toplamından düşülür; KDV indirimli matrah üzerinden hesaplanır. Kullanım ve ciro yalnızca ödenmiş, iade edilmemiş siparişlerden sayılır. Kuponlar silinmez, pasife alınır.</p>
+  <div id="kp-form"></div>
   <div class="card">
+    <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <p class="section-title" style="margin:0">Kuponlar</p>
+      <button class="btn btn-primary" onclick="kuponFormu()">+ Yeni kupon</button>
+    </div>
     <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>Kod</th><th>Tür</th><th style="text-align:center">Değer</th><th style="text-align:center">Kullanım</th><th style="text-align:center">Bitiş</th><th style="text-align:center">Aktif</th></tr></thead>
+        <thead><tr><th>Kod</th><th>İndirim</th><th>Koşullar</th><th>Geçerlilik</th><th style="text-align:center">Kullanım</th><th style="text-align:right">Ciro / İndirim</th><th style="text-align:center">Durum</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
         <tbody>
-          ${(d||[]).length? (d||[]).map(k=>`<tr>
-            <td><code style="font-size:14px;font-weight:700;letter-spacing:.12em;color:#1a2e4a">${k.kod||''}</code></td>
-            <td style="text-transform:capitalize;color:#64748b">${k.indirim_tipi==='yuzde'?'Yüzde':'Sabit'}</td>
-            <td style="text-align:center;font-weight:700">${k.indirim_tipi==='yuzde'?'%'+k.indirim_degeri:fmt(k.indirim_degeri)+'₺'}</td>
-            <td style="text-align:center;color:#64748b">${k.kullanim_sayisi||0}${k.kullanim_limiti?'/'+k.kullanim_limiti:''}</td>
-            <td style="text-align:center;color:${k.gecerlilik_bitis&&new Date(k.gecerlilik_bitis)<new Date()?'#b91c1c':'#64748b'};font-size:13px">${fmtDate(k.gecerlilik_bitis)}</td>
-            <td style="text-align:center">
-              <label class="toggle"><input type="checkbox" ${k.aktif?'checked':''} onchange="kuponToggle(${k.id})"><span class="slider"></span></label>
-            </td>
+          ${d.length? d.map(k=>`<tr>
+            <td><code style="font-size:14px;font-weight:700;letter-spacing:.1em;color:#1a2e4a">${escH(k.kod)}</code>${k.test_verisi?' <span class="badge amber">TEST</span>':''}${k.aciklama?`<div style="font-size:12px;color:#64748b;margin-top:2px">${escH(k.aciklama)}</div>`:''}</td>
+            <td style="font-weight:700;white-space:nowrap">${k.indirim_tipi==='yuzde'?'%'+Number(k.indirim_degeri).toLocaleString('tr-TR'):kpTL(k.indirim_degeri)}<div style="font-size:11.5px;color:#94a3b8;font-weight:400">${k.indirim_tipi==='yuzde'?(k.max_indirim?'azami '+kpTL(k.max_indirim):''):'KDV hariç'}</div></td>
+            <td style="font-size:12.5px;color:#475569">${(k.kapsam||[]).map(x=>(KP_KAPSAM.find(y=>y[0]===x)||[x,x])[1]).join(', ')}${(k.urun_kodlari||[]).length?`<div>Ürün: ${k.urun_kodlari.map(u=>escH((_kpUrun.find(x=>x.kod===u)||{ad:u}).ad)).join(', ')}</div>`:''}${k.min_tutar?`<div>Asgari ${kpTL(k.min_tutar)} (KDV hariç)</div>`:''}${k.kisi_basi_limit?`<div>Kişi başı ${k.kisi_basi_limit}</div>`:''}</td>
+            <td style="font-size:12.5px;color:#64748b;white-space:nowrap">${k.baslangic?kpTarih(k.baslangic):'—'}<br>${k.gecerlilik_bitis?kpTarih(k.gecerlilik_bitis):'süresiz'}</td>
+            <td style="text-align:center">${fmt(k.kullanildi)}${k.kullanim_limiti?' / '+fmt(k.kullanim_limiti):''}${k.rezerve?`<div style="font-size:11.5px;color:#94a3b8">${k.rezerve} ödeme bekliyor</div>`:''}${k.iade?`<div style="font-size:11.5px;color:#94a3b8">${k.iade} iade</div>`:''}<div style="font-size:11.5px;color:#94a3b8">${fmt(k.musteri)} müşteri</div></td>
+            <td style="text-align:right;white-space:nowrap">${kpTL(k.ciro)}<div style="font-size:11.5px;color:#b45309">−${kpTL(k.indirim_netto_toplam)}</div></td>
+            <td style="text-align:center">${kpDurum(k)}</td>
+            <td style="text-align:center"><label class="toggle"><input type="checkbox" ${k.aktif?'checked':''} onchange="kuponToggle(${k.id})"><span class="slider"></span></label></td>
+            <td><button class="btn btn-secondary btn-sm" onclick="kuponFormu(${k.id})">Düzenle</button></td>
           </tr>`).join('')
-          :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Kupon bulunamadı</td></tr>`}
+          :`<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:32px">Henüz kupon yok</td></tr>`}
         </tbody>
       </table>
     </div>
   </div>`);
 }
-async function kuponKaydet(){
-  const body={kod:(el('kp-kod').value||kuponGen()).toUpperCase(),indirim_tipi:el('kp-tip').value,indirim_degeri:parseFloat(el('kp-deger').value),kullanim_limiti:el('kp-limit').value?parseInt(el('kp-limit').value):null,gecerlilik_bitis:el('kp-bitis').value||null,aktif:el('kp-aktif').checked};
-  if(isNaN(body.indirim_degeri)){showToast('İndirim değeri gerekli','err');return;}
-  const r=await api('/paket-kuponlari',{method:'POST',body:JSON.stringify(body)});
-  if(r&&r.hata){showToast(r.hata,'err');return;}
-  showToast('Kupon oluşturuldu ✓');
-  vKuponlar();
+function kuponFormu(id){
+  const k=id?(_kpData.kuponlar||[]).find(x=>x.id===id):null; _kpEdit=k?k.id:null;
+  const kullanildi=k&&(k.kullanildi||k.rezerve||k.iade);
+  const kap=k?k.kapsam||[]:KP_KAPSAM.map(x=>x[0]);
+  const urun=k?k.urun_kodlari||[]:[];
+  el('kp-form').innerHTML=`<div class="card" style="margin-bottom:16px;max-width:860px"><div class="card-body">
+    <p class="section-title">${k?'Kuponu düzenle: '+escH(k.kod):'Yeni kupon'}</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px">
+      <div style="grid-column:1/-1;display:flex;gap:10px;align-items:flex-end">
+        <div style="flex:1"><label>Kupon kodu</label><input id="kp-kod" value="${escH(k?k.kod:'')}" placeholder="örn. KB2027" maxlength="40" ${kullanildi?'disabled title="Kullanılmış kuponun kodu değiştirilemez"':''} style="text-transform:uppercase;letter-spacing:.1em;font-weight:600"/></div>
+        ${kullanildi?'':`<button class="btn btn-secondary" onclick="el('kp-kod').value=kuponGen()" style="white-space:nowrap">Kod üret</button>`}
+      </div>
+      <div style="grid-column:1/-1"><label>Açıklama (yalnızca yönetim)</label><input id="kp-aciklama" maxlength="200" value="${escH(k?.aciklama||'')}" placeholder="örn. Bahar kampanyası"/></div>
+      <div><label>İndirim türü</label><select id="kp-tip" onchange="el('kp-max-w').style.display=this.value==='yuzde'?'':'none'">
+        <option value="yuzde" ${k?.indirim_tipi!=='sabit'?'selected':''}>Yüzde (%)</option>
+        <option value="sabit" ${k?.indirim_tipi==='sabit'?'selected':''}>Sabit tutar (₺, KDV hariç)</option></select></div>
+      <div><label>İndirim değeri</label><input id="kp-deger" type="number" step="0.01" min="0.01" value="${k?k.indirim_degeri:''}" placeholder="örn. 10"/></div>
+      <div id="kp-max-w" style="${k?.indirim_tipi==='sabit'?'display:none':''}"><label>Azami indirim (₺, KDV hariç, opsiyonel)</label><input id="kp-max" type="number" step="0.01" min="0" value="${k?.max_indirim??''}" placeholder="Sınırsız"/></div>
+      <div><label>Asgari sepet (₺, KDV hariç, opsiyonel)</label><input id="kp-min" type="number" step="0.01" min="0" value="${k?.min_tutar??''}" placeholder="Yok"/></div>
+      <div><label>Toplam kullanım limiti (opsiyonel)</label><input id="kp-limit" type="number" min="1" step="1" value="${k?.kullanim_limiti??''}" placeholder="Limitsiz"/></div>
+      <div><label>Kişi başı limit (opsiyonel)</label><input id="kp-kisi" type="number" min="1" step="1" value="${k?.kisi_basi_limit??''}" placeholder="Limitsiz"/></div>
+      <div><label>Başlangıç (İstanbul saati, opsiyonel)</label><input id="kp-bas" type="datetime-local" value="${kpYerel(k?.baslangic)}"/></div>
+      <div><label>Bitiş (İstanbul saati, opsiyonel)</label><input id="kp-bitis" type="datetime-local" value="${kpYerel(k?.gecerlilik_bitis)}"/></div>
+      <div style="grid-column:1/-1"><label>Kapsam</label><div style="display:flex;gap:16px;flex-wrap:wrap">${KP_KAPSAM.map(([v,l])=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500;cursor:pointer"><input type="checkbox" class="kp-kapsam" value="${v}" ${kap.includes(v)?'checked':''} style="width:16px;height:16px"/>${l}</label>`).join('')}</div></div>
+      <div style="grid-column:1/-1"><label>Ürün kısıtı (opsiyonel – seçilmezse kapsamdaki tüm ürünler)</label>
+        <div style="display:flex;gap:6px 16px;flex-wrap:wrap;max-height:160px;overflow:auto;padding:8px;border:1px solid #e2e8f0;border-radius:10px">${_kpUrun.map(u=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500;font-size:13px;cursor:pointer"><input type="checkbox" class="kp-urun" value="${escH(u.kod)}" ${urun.includes(u.kod)?'checked':''} style="width:15px;height:15px"/>${escH(u.ad)}</label>`).join('')||'<span style="color:#94a3b8">Ürün bulunamadı</span>'}</div></div>
+      <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input id="kp-test" type="checkbox" ${k?.test_verisi?'checked':''} style="width:18px;height:18px"/>Test kuponu (listede „TEST“)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input id="kp-aktif" type="checkbox" ${!k||k.aktif?'checked':''} style="width:18px;height:18px"/>Aktif</label>
+    </div>
+    <p id="kp-hata" style="color:#b91c1c;font-size:13px;margin:12px 0 0;display:none"></p>
+    <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" onclick="kuponKaydet()">${k?'Kaydet':'Kupon oluştur'}</button><button class="btn btn-secondary" onclick="el('kp-form').innerHTML=''">Vazgeç</button></div>
+  </div></div>`;
+  el('kp-form').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function kuponToggle(id){ await api('/paket-kuponlari/'+id+'/toggle',{method:'PUT'}); showToast('Güncellendi ✓'); vKuponlar(); }
+async function kuponKaydet(){
+  const n=v=>v===''?null:v;
+  const body={indirim_tipi:el('kp-tip').value,indirim_degeri:el('kp-deger').value,max_indirim:el('kp-tip').value==='yuzde'?n(el('kp-max').value):null,
+    min_tutar:n(el('kp-min').value),kullanim_limiti:n(el('kp-limit').value),kisi_basi_limit:n(el('kp-kisi').value),
+    baslangic:n(el('kp-bas').value),gecerlilik_bitis:n(el('kp-bitis').value),aciklama:el('kp-aciklama').value,
+    kapsam:[...document.querySelectorAll('.kp-kapsam:checked')].map(x=>x.value),urun_kodlari:[...document.querySelectorAll('.kp-urun:checked')].map(x=>x.value),
+    test_verisi:el('kp-test').checked,aktif:el('kp-aktif').checked};
+  if(!el('kp-kod').disabled) body.kod=(el('kp-kod').value||'').trim().toUpperCase();
+  const h=el('kp-hata'); h.style.display='none';
+  if(!_kpEdit&&!body.kod){ h.textContent='Kupon kodu girin veya „Kod üret“e basın.'; h.style.display=''; return; }
+  try{
+    await apiOk('/paket-kuponlari'+(_kpEdit?'/'+_kpEdit:''),{method:_kpEdit?'PUT':'POST',body:JSON.stringify(body)});
+    showToast(_kpEdit?'Kupon güncellendi ✓':'Kupon oluşturuldu ✓'); vKuponlar();
+  }catch(e){ h.textContent=e.message||'İşlem yapılamadı'; h.style.display=''; }
+}
+async function kuponToggle(id){ try{ await apiOk('/paket-kuponlari/'+id+'/toggle',{method:'PUT'}); showToast('Güncellendi ✓'); }catch(e){} vKuponlar(); }
 
 // ═══════════════════════════════════════════════
 // SÜPER İLAN (Sitzung 21, 07.12.2026) – ersetzt die alte Vitamin-Liste
@@ -3624,8 +3667,9 @@ async function vSiparisDetay(no){
         <table style="font-size:13px"><tbody>
           ${satir('Müşteri',noRozet(s.musteri_no,null,s.tur))}${satir('Müşteri tipi',s.tur==='kurumsal'?'Kurumsal':'Bireysel')}
           ${satir('Ürün',escH(s.urun_adi))}${satir('Kupon',s.kupon_kodu?escH(s.kupon_kodu):'—')}
-          ${satir('Liste fiyatı',tlFmt(s.liste_fiyati))}${satir('İndirim',tlFmt(s.indirim))}
-          ${satir('Ara toplam (KDV hariç)',tlFmt(s.ara_toplam))}${satir('KDV %'+Number(s.kdv_orani),tlFmt(s.kdv_tutari))}
+          ${satir('Liste fiyatı (KDV dahil)',tlFmt(s.liste_fiyati))}${satir('Liste fiyatı (KDV hariç)',tlFmt(s.netto_toplam??s.ara_toplam))}
+          ${Number(s.indirim_netto)>0?satir('Kupon iskontosu (KDV hariç)',`−${tlFmt(s.indirim_netto)} <span style="color:#94a3b8;font-weight:400">(KDV dahil −${tlFmt(s.indirim)})</span>`):''}
+          ${satir('Matrah (KDV hariç)',tlFmt(s.matrah??s.ara_toplam))}${satir('KDV %'+Number(s.kdv_orani),tlFmt(s.kdv_tutari))}
           ${satir('Toplam',`<b>${tlFmt(s.toplam)}</b>`)}${satir('iyzico ödenen',tlFmt(s.odenen_tutar))}
           ${satir('Durum sebebi',escH(s.durum_sebebi||'—'))}
           ${satir('Oluşturuldu',fmtDateTime(s.created_at))}${satir('Ödeme son',fmtDateTime(s.odeme_son_tarih))}${satir('Ödendi',fmtDateTime(s.odendi_at))}

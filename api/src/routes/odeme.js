@@ -51,8 +51,9 @@ router.get('/fatura-bilgisi', authMiddleware, async (req, res) => {
 
 router.get('/paket/onizleme', authMiddleware, async (req, res) => {
   try {
-    const h = await PS.hesapla(pool, req.user, { paket_id: req.query.paket_id, kredi_paket_id: req.query.kredi_paket_id, kupon_kodu: req.query.kupon_kodu });
+    const h = await PS.hesapla(pool, req.user, { paket_id: req.query.paket_id, kredi_paket_id: req.query.kredi_paket_id, kupon_kodu: req.query.kupon_kodu }, { req });
     res.json({ urun_adi: h.urun_adi, kalem_tipi: h.kalem_tipi, liste_fiyati: h.liste_fiyati, indirim: h.indirim, ara_toplam: h.ara_toplam,
+      netto_toplam: h.netto_toplam ?? h.ara_toplam, indirim_netto: h.indirim_netto ?? 0, kupon: h.kupon_gorunum || null,
       kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam, kupon_kodu: h.kupon?.kod || null });
   } catch (e) {
     if (e instanceof PS.SiparisHata) return res.status(e.status).json({ hata: e.message, ...e.ek });

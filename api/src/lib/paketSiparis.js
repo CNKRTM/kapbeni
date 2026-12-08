@@ -9,7 +9,7 @@
 //
 //  Sitzung 24 (07.12.2026): kalem_tipi 'super_sepet' = Süper-Sammelkasse (mehrere İlanlar, eine Zahlung),
 //  Zeilen in siparis_kalemleri (netto/kdv/tutar in Kuruş). Kopf zusätzlich netto_toplam, indirim_netto
-//  (Belegrabatt/Kupon, heute 0), matrah, toplam_kurus. Verbuchung: alle Zeilen in EINER Transaktion.
+//  (Belegrabatt/Kupon, seit 08.12.2026 aus lib/kupon.js), matrah, toplam_kurus. Verbuchung: alle Zeilen in EINER Transaktion.
 //
 //  Ablauf: hesapla() rechnet Beträge NUR aus der DB (paketler / kredi_paketleri /
 //  paket_kuponlari) → olustur() legt Bestellung + Einwilligungen in einer Transaktion an →
@@ -45,6 +45,7 @@ async function suresiDolanlar(db = pool) {
   const { rows } = await db.query(`UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi='sure_doldu', basarisiz_at=now(), updated_at=now()
      WHERE durum='beklemede' AND odeme_son_tarih < now() RETURNING id`);
   for (const r of rows) await olay(db, r.id, 'sure_doldu', { dk: SURE_DK });
+  if (rows.length) await require('./kupon').serbestBirak(db, rows.map((r) => r.id)).catch((e) => console.error('[siparis] kupon', e.message));
   return rows.length;
 }
 
@@ -60,12 +61,12 @@ function tutarlar(listeBrutto, indirim, kdvOrani) {
  * Preis aus der DB. { kalem_tipi, paket|kredi, kupon, tutarlar, urun_adi, tur }
  * user = Zeile aus users. Wirft SiparisHata.
  */
-async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }) {
+async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }, opt = {}) {
   const tur = user.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel';
   if (kredi_paket_id) {
     const k = (await db.query('SELECT * FROM kredi_paketleri WHERE id=$1 AND aktif', [Number(kredi_paket_id) || 0])).rows[0];
     if (!k) throw new SiparisHata('Kredi paketi bulunamadı.', 404);
-    if (kupon_kodu) throw new SiparisHata('Kupon yalnız ilan paketlerinde geçerlidir.');
+    if (String(kupon_kodu || '').trim()) throw new (require('./kupon').KuponHata)('uygulanamaz');
     return { tur, kalem_tipi: 'kredi', kredi: k, kupon: null, urun_adi: `${Number(k.kredi_tutari).toLocaleString('tr-TR')} TL Kap Beni Kredi`,
       snapshot: { kredi_tutari: Number(k.kredi_tutari), fiyat: Number(k.fiyat) }, ...tutarlar(k.fiyat, 0, k.kdv_orani) };
   }
@@ -76,17 +77,26 @@ async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }) {
     throw new SiparisHata(p.hesap_tipi === 'kurumsal' ? 'Kurumsal paketler yalnız kurumsal hesaplar içindir.' : 'Bu paket bireysel hesaplar içindir.', 403);
   // Netto-Preise (fiyat_kdv_dahil=false) werden auf Brutto hochgerechnet
   const listeBrutto = p.fiyat_kdv_dahil === false ? r2(Number(p.fiyat) * (1 + Number(p.kdv_orani) / 100)) : Number(p.fiyat);
-  let kupon = null; let indirim = 0;
-  const kod = String(kupon_kodu || '').trim().toUpperCase().slice(0, 50);
-  if (kod) {
-    kupon = (await db.query(`SELECT * FROM paket_kuponlari WHERE upper(kod)=$1 AND aktif=true AND (gecerlilik_bitis IS NULL OR gecerlilik_bitis > NOW())`, [kod])).rows[0];
-    if (!kupon) throw new SiparisHata('Geçersiz veya süresi dolmuş kupon.');
-    if (kupon.kullanim_limiti && kupon.kullanim_sayisi >= kupon.kullanim_limiti) throw new SiparisHata('Kupon kullanım limiti dolmuş.');
-    indirim = kupon.indirim_tipi === 'yuzde' ? r2(listeBrutto * Number(kupon.indirim_degeri) / 100) : Math.min(Number(kupon.indirim_degeri), listeBrutto);
+  // Kupon (08.12.2026, lib/kupon.js): Belegrabatt auf den NETTO-Listenpreis wie bei Süper.
+  // Ohne Kupon bleibt der Brutto-Listenpreis der Anker (unverändert). Mit Kupon: matrah = netto − Rabatt,
+  // kdv = matrah × Satz, toplam = matrah + kdv.
+  let t = tutarlar(listeBrutto, 0, p.kdv_orani);
+  let kupon = null; let kuponGorunum = null;
+  const K = require('./kupon');
+  if (K.kodTemiz(kupon_kodu)) {
+    const KDV = require('./kdv');
+    const nettoK = KDV.kurus(t.ara_toplam);
+    const args = { kod: kupon_kodu, user, tur: 'paket', satirlar: [{ netto_kurus: nettoK, urun_kodu: `paket_${p.id}` }] };
+    const r = opt.req ? await K.onizlemeKontrol(db, opt.req, args) : await K.hesapla(db, args);
+    kupon = r.kupon; kuponGorunum = K.gorunum(r.kupon, r.indirimNettoKurus);
+    const b = KDV.belge([{ netto_kurus: nettoK, kdv_kurus: KDV.kurus(t.kdv_tutari), tutar_kurus: KDV.kurus(listeBrutto) }],
+      { indirimNettoKurus: r.indirimNettoKurus, oran: Number(p.kdv_orani) });
+    t = { liste_fiyati: r2(listeBrutto), indirim: KDV.tl(KDV.kurus(listeBrutto) - b.toplam_kurus), toplam: KDV.tl(b.toplam_kurus),
+      ara_toplam: KDV.tl(b.matrah_kurus), kdv_orani: Number(p.kdv_orani), kdv_tutari: KDV.tl(b.kdv_kurus),
+      netto_toplam: KDV.tl(b.netto_toplam_kurus), indirim_netto: KDV.tl(b.indirim_netto_kurus), matrah: KDV.tl(b.matrah_kurus), toplam_kurus: b.toplam_kurus };
   }
-  const t = tutarlar(listeBrutto, indirim, p.kdv_orani);
   if (!(t.toplam > 0)) throw new SiparisHata('Kupon sonrası tutar 0 olamaz.');
-  return { tur, kalem_tipi: 'paket', paket: p, kupon, urun_adi: `Kap Beni ${p.isim}`,
+  return { tur, kalem_tipi: 'paket', paket: p, kupon, kupon_gorunum: kuponGorunum, urun_adi: `Kap Beni ${p.isim}`,
     snapshot: { isim: p.isim, fiyat: Number(p.fiyat), fiyat_kdv_dahil: p.fiyat_kdv_dahil !== false, ilan_hakki: p.ilan_hakki, sure_gun: p.sure_gun, hesap_tipi: p.hesap_tipi }, ...t };
 }
 
@@ -159,7 +169,9 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       const sum = h.kalemler.reduce((a, k) => a + k.tutar_kurus, 0);
       if (!(Number(h.indirim_netto || 0) > 0) && sum !== h.toplam_kurus) throw new Error('kalem toplamı tutmuyor');
     }
-    await olay(c, s.id, 'olusturuldu', { toplam: Number(s.toplam), kupon: s.kupon_kodu || null, kaynak, mod, kalem: Array.isArray(h.kalemler) ? h.kalemler.length : 1 });
+    // Kupon: Reservierung in DIESER Transaktion (Limit ohne Wettlauf); scheitert sie, gibt es keine Bestellung
+    if (h.kupon) await require('./kupon').rezerveEt(c, s, h);
+    await olay(c, s.id, 'olusturuldu', { toplam: Number(s.toplam), kupon: s.kupon_kodu || null, indirim_netto: Number(h.indirim_netto || 0), kaynak, mod, kalem: Array.isArray(h.kalemler) ? h.kalemler.length : 1 });
     await c.query('COMMIT');
     return s;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
@@ -224,7 +236,6 @@ async function odendiIsaretle(siparisId, odeme) {
          VALUES ($1,$2, now() + ($3 || ' days')::interval, $4, $4, $5, $6, $7) RETURNING id`,
         [s.user_id, s.paket_id, String(sure), hak, s.kupon_kodu, Math.round(Number(s.toplam)), s.id]);
       abonelikId = a.id;
-      if (s.kupon_id) await c.query('UPDATE paket_kuponlari SET kullanim_sayisi=kullanim_sayisi+1 WHERE id=$1', [s.kupon_id]);
     } else {
       // wie früher /krediler/satin-al: Guthaben + Bewegung
       const kt = Number(s.urun_snapshot?.kredi_tutari || 0);
@@ -233,6 +244,8 @@ async function odendiIsaretle(siparisId, odeme) {
         [s.user_id, kt, `${kt} TL kredi (${Number(s.toplam)} TL ödeme, ${s.siparis_no})`]);
       krediHareketId = kh.id;
     }
+    // Kupon zählt erst jetzt (alle Kalem-Typen); auch bei verspäteter Zahlung nach Ablauf der Reservierung
+    if (s.kupon_id) superDetay.kupon_sayildi = await require('./kupon').kullanildi(c, s.id);
     const { rows: [yeni] } = await c.query(`UPDATE paket_siparisleri SET durum='odendi', durum_sebebi=$2, odendi_at=now(), updated_at=now(),
         iyzico_payment_id=$3, iyzico_payment_tx_id=$4, iyzico_odeme_durumu=$5, odenen_tutar=$6, taksit=$7,
         abonelik_id=$8, kredi_hareket_id=$9, fatura_durum='bekliyor'
@@ -256,6 +269,7 @@ async function basarisizIsaretle(siparisId, sebep, detay = {}) {
       iyzico_odeme_durumu=COALESCE($3, iyzico_odeme_durumu) WHERE id=$1 AND durum='beklemede' RETURNING id`,
     [siparisId, String(sebep || 'odeme_basarisiz').slice(0, 300), detay.paymentStatus || null]);
   await olay(pool, siparisId, 'basarisiz', { sebep: String(sebep || '').slice(0, 300), ...detay, guncellendi: rows.length });
+  if (rows.length) await require('./kupon').serbestBirak(pool, siparisId).catch((e) => console.error('[siparis] kupon', e.message));
 }
 
 /** Kundenansicht (ohne interne Kennungen). */

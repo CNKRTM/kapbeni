@@ -7,6 +7,8 @@
 //  iyzico-Zahlungsseite. Das Ergebnis zeigt #/odeme/sonuc (OdemeSonuc).
 //  Kap Beni verkauft hier nur eigene Leistungen (İlan-Pakete). Keine Wirkungs- oder Garantieversprechen.
 //  In der nativen App wird nicht verkauft (App-Store-Regeln für digitale Güter): nur Hinweis.
+//  Kupon (08.12.2026): Eingabe im Schritt „Sipariş özeti“ (KuponAlani), Prüfung über die Vorschau mit Paket
+//  (Produktbindung, Limits, Rate-Limit auf dem Server). Rabatt netto (KDV hariç), Beträge immer vom Server.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useState, useEffect } from 'react'
@@ -15,6 +17,8 @@ import { ve, odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
 import { t, yerel } from '../lib/dil'
 import { paketAdi } from '../lib/paket'
+import KuponAlani from '../components/KuponAlani'
+import { kuponHataMetni } from '../lib/kupon'
 
 interface Props {
   onClose: () => void
@@ -27,9 +31,7 @@ export default function PackagesModal({ onClose }: Props) {
   const { isLoggedIn } = useAuth()
   const [packages, setPackages] = useState<any[]>([])
   const [yukleniyor, setYukleniyor] = useState(false)
-  const [couponCode, setCouponCode] = useState('')
-  const [coupon, setCoupon] = useState<any>(null)
-  const [checkingCoupon, setCheckingCoupon] = useState(false)
+  const [kuponKod, setKuponKod] = useState<string | null>(null)
   const [selected, setSelected] = useState<any>(null)
   // Kauf
   const [adim, setAdim] = useState<'liste' | 'odeme'>('liste')
@@ -57,27 +59,17 @@ export default function PackagesModal({ onClose }: Props) {
     }
   }, [isLoggedIn])
 
-  const checkCoupon = async () => {
-    if (!couponCode.trim()) return
-    setCheckingCoupon(true)
-    try {
-      const res: any = await ve.get(`/abonelik/kupon-kontrol?kod=${encodeURIComponent(couponCode.trim())}`)
-      setCoupon(
-        res?.gecerli
-          ? res
-          : { gecerli: false, mesaj: res?.mesaj || t('Geçersiz veya süresi dolmuş kupon.') }
-      )
-    } catch {
-      setCoupon({ gecerli: false, mesaj: t('Bir hata oluştu.') })
-    } finally {
-      setCheckingCoupon(false)
-    }
-  }
+  const calcPrice = (pkg: any) => pkg.fiyat
 
-  const calcPrice = (pkg: any) => {
-    if (!coupon?.gecerli || coupon.indirim_degeri == null) return pkg.fiyat
-    if (coupon.indirim_tipi === 'yuzde') return Math.round(pkg.fiyat * (1 - coupon.indirim_degeri / 100) * 100) / 100
-    return Math.max(0, pkg.fiyat - coupon.indirim_degeri)
+  // Kupon im Özet: Vorschau mit Code (wirft bei ungültigem Kupon → Meldung in KuponAlani)
+  const kuponUygula = async (k: string) => {
+    if (!selected) return
+    const o = await odemeApi.onizleme(selected.id, k)
+    setOzet(o); setKuponKod(k)
+  }
+  const kuponKaldir = async () => {
+    setKuponKod(null)
+    if (selected) { try { setOzet(await odemeApi.onizleme(selected.id)) } catch (e: any) { setHata(e?.message || t('Özet alınamadı.')) } }
   }
 
   const bireysel = packages.filter((p) => p.hesap_tipi === 'bireysel')
@@ -88,9 +80,8 @@ export default function PackagesModal({ onClose }: Props) {
     if (!selected) return
     setHata(null); setHataAlan([])
     try {
-      const kupon = coupon?.gecerli ? couponCode.trim() : ''
-      const o = await odemeApi.onizleme(selected.id, kupon)
-      setOzet(o); setAdim('odeme')
+      const o = await odemeApi.onizleme(selected.id)
+      setOzet(o); setKuponKod(null); setAdim('odeme')
     } catch (e: any) { setHata(e?.message || t('Özet alınamadı.')) }
   }
 
@@ -101,13 +92,15 @@ export default function PackagesModal({ onClose }: Props) {
     try {
       const r: any = await odemeApi.baslat({
         paket_id: selected.id,
-        kupon_kodu: coupon?.gecerli ? couponCode.trim() : undefined,
+        kupon_kodu: kuponKod || undefined,
         fatura,
         onaylar: { mesafeli_satis: true, on_bilgilendirme: true },
       })
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
       setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
+      const km = kuponHataMetni(e, tl)
+      if (km) { await kuponKaldir(); setHata(km); return }
       setHata(e?.message || t('Ödeme başlatılamadı.'))
       if (Array.isArray(e?.daten?.alanlar)) setHataAlan(e.daten.alanlar)
     } finally { setGonderiliyor(false) }
@@ -137,10 +130,7 @@ export default function PackagesModal({ onClose }: Props) {
           {isSelected && <i className="ti ti-circle-check-filled text-xl text-[var(--red)] flex-none" />}
         </div>
         <p className="font-extrabold text-lg text-[var(--ink)] m-0">
-          {calcPrice(pkg)}₺{' '}
-          {coupon?.gecerli && (
-            <span className="text-sm font-semibold line-through text-[var(--mute)]">{pkg.fiyat}₺</span>
-          )}
+          {calcPrice(pkg)}₺
         </p>
         <p className="text-xs text-[var(--ink2)] mt-1 mb-0">
           {t('{n} ilan hakkı', { n: pkg.ilan_hakki })} · {t('{n} gün', { n: pkg.sure_gun })}
@@ -179,13 +169,15 @@ export default function PackagesModal({ onClose }: Props) {
           <p className="font-extrabold text-[var(--ink)] m-0">{ozet?.urun_adi}</p>
           <p className="text-xs text-[var(--ink2)] mt-1 mb-2">{t('{n} ilan hakkı', { n: selected?.ilan_hakki })} · {t('{n} gün', { n: selected?.sure_gun })} · {t('tek seferlik ödeme')}</p>
           <table className="w-full text-sm"><tbody>
-            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">{t('Liste fiyatı')}</td><td className="text-right">{tl(ozet.liste_fiyati)}</td></tr>}
-            {ozet?.indirim > 0 && <tr><td className="text-[var(--ink2)]">{t('İndirim ({kod})', { kod: ozet.kupon_kodu })}</td><td className="text-right">−{tl(ozet.indirim)}</td></tr>}
-            <tr><td className="text-[var(--ink2)]">{t('Ara toplam (KDV hariç)')}</td><td className="text-right">{tl(ozet?.ara_toplam)}</td></tr>
+            <tr><td className="text-[var(--ink2)]">{t('Ara toplam (KDV hariç)')}</td><td className="text-right">{tl(ozet?.netto_toplam ?? ozet?.ara_toplam)}</td></tr>
+            {ozet?.indirim_netto > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: ozet.kupon_kodu })}</td><td className="text-right">−{tl(ozet.indirim_netto)}</td></tr>}
             <tr><td className="text-[var(--ink2)]">{t('KDV (%{oran})', { oran: ozet?.kdv_orani })}</td><td className="text-right">{tl(ozet?.kdv_tutari)}</td></tr>
             <tr><td className="font-extrabold text-[var(--ink)] pt-1">{t('Toplam')}</td><td className="text-right font-extrabold text-[var(--ink)] pt-1">{tl(ozet?.toplam)}</td></tr>
           </tbody></table>
         </div>
+
+        <KuponAlani id="paket-kupon" aktif={kuponKod ? ozet?.kupon || null : null} onUygula={kuponUygula} onKaldir={kuponKaldir} para={tl} />
+        {ozet?.indirim_netto > 0 && <p className="kb-f-hint mt-1 mb-0">{t('Kupon indirimi KDV hariç tutardan düşülür; KDV indirimli tutar üzerinden hesaplanır.')}</p>}
 
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">{t('Fatura bilgileri')} · {kur ? t('Kurumsal') : t('Bireysel')}</p>
         {kur ? (<>
@@ -262,37 +254,6 @@ export default function PackagesModal({ onClose }: Props) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {kurumsal.map(PackageCard)}
                 </div>
-              </div>
-            )}
-
-            {packages.length > 0 && !IST_APP && (
-              <div className="kb-f">
-                <label htmlFor="paket-kupon">{t('Kupon kodu')} <span className="opt">{t('isteğe bağlı')}</span></label>
-                <div className="flex gap-2">
-                  <input
-                    id="paket-kupon"
-                    className="kb-inp flex-1 min-w-0"
-                    style={{ minHeight: 44 }}
-                    value={couponCode}
-                    onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCoupon(null) }}
-                    placeholder={t('Kupon kodu')}
-                  />
-                  <button
-                    type="button"
-                    onClick={checkCoupon}
-                    disabled={checkingCoupon || !couponCode.trim()}
-                    className="kb-btn kb-btn-ghost disabled:opacity-50"
-                  >
-                    {checkingCoupon ? '…' : t('Uygula')}
-                  </button>
-                </div>
-                {coupon && (
-                  <p className="text-xs font-semibold mt-1.5 mb-0" style={{ color: coupon.gecerli ? 'var(--green)' : 'var(--red2)' }}>
-                    {coupon.gecerli
-                      ? t('{deger} indirim uygulanır', { deger: coupon.indirim_tipi === 'yuzde' ? `%${coupon.indirim_degeri}` : `${coupon.indirim_degeri}₺` })
-                      : coupon.mesaj}
-                  </p>
-                )}
               </div>
             )}
 

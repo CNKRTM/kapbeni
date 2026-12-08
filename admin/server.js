@@ -887,34 +887,7 @@ app.put('/admin/api/paketler/:id', adminAuth, async (req, res) => {
   } catch (e) { hataYanit(res, e); }
 });
 
-// ── KUPONLAR CRUD (paket_kuponlari) ────────────────────────────────────
-app.get('/admin/api/paket-kuponlari', adminAuth, async (req, res) => {
-  try {
-    const { rows } = await db.query('SELECT * FROM paket_kuponlari ORDER BY id DESC');
-    res.json(rows);
-  } catch (e) { hataYanit(res, e); }
-});
-app.post('/admin/api/paket-kuponlari', adminAuth, async (req, res) => {
-  try {
-    const { kod, indirim_tipi, indirim_degeri, gecerlilik_bitis, kullanim_limiti, aktif } = req.body;
-    if (!kod || indirim_degeri == null) return res.status(400).json({ hata: 'Kod ve indirim değeri zorunlu' });
-    await db.query(
-      `INSERT INTO paket_kuponlari (kod,indirim_tipi,indirim_degeri,gecerlilik_bitis,kullanim_limiti,aktif)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
-      [kod, indirim_tipi||'yuzde', indirim_degeri, gecerlilik_bitis||null, kullanim_limiti||null, aktif!==false]);
-    await auditAdmin('kupon.ekle', req.admin.id, { hedefTip:'kupon', detay:{kod} });
-    res.json({ ok: true });
-  } catch (e) {
-    if (e.code === '23505') return res.status(400).json({ hata: 'Bu kod zaten kullanılıyor' });
-    hataYanit(res, e);
-  }
-});
-app.put('/admin/api/paket-kuponlari/:id/toggle', adminAuth, async (req, res) => {
-  try {
-    await db.query('UPDATE paket_kuponlari SET aktif = NOT aktif WHERE id=$1', [req.params.id]);
-    res.json({ ok: true });
-  } catch (e) { hataYanit(res, e); }
-});
+// ── KUPONLAR: seit 08.12.2026 in admin/kupon.js (Kupon-System, Auswertung, Bearbeiten) ──
 
 // ── ABONELİKLER (liste) ────────────────────────────────────────────────
 app.get('/admin/api/abonelikler', adminAuth, async (req, res) => {
@@ -942,6 +915,7 @@ require('./kimlikBekleme')(app, { db, adminAuth, Y, hataYanit });   // Paket A P
 require('./finans')(app, { db, adminAuth, Y, hataYanit });   // Etappe 1 Zahlung: Paket Siparişleri, Ödemeler, iyzico   // Stufe G: Değerlendirmeler, Kurumsal, Risk
 require('./muhasebe')(app, { db, adminAuth, Y, hataYanit });   // Etappe 2: Finans Özeti, Faturalar, İadeler, KolayBi, PDF Motoru
 require('./super')(app, { db, adminAuth, Y, hataYanit });   // Sitzung 21: Süper İlan (Preise, Faktor, aktive, Bestellungen, Kontingente)
+require('./kupon')(app, { db, adminAuth, Y, hataYanit });   // 08.12.2026: Kupon-System (Muhasebe › Kuponlar)
 require('./personel')(app, { db, adminAuth, Y, clientIp, sendResetLink: resetLinkErzeugen });
 // ── YEDEKLEME (Y0–Y8, admin/yedekleme.js) — ausgeliefert inaktiv ──
 require('./yedekleme')(app, { db, adminAuth, auditAdmin, Y, hataYanit });

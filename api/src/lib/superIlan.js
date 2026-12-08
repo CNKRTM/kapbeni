@@ -74,32 +74,46 @@ async function ilanKontrol(db, user, ilanId, { forUpdate = false } = {}) {
 const tur = (user) => (user.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel');
 
 /**
+ * Kupon anwenden (lib/kupon.js). Ohne Code: kein Rabatt. opt.req gesetzt = Vorschau aus der Oberfläche
+ * (Rate-Limit + Fehlversuche zählen); ohne req = Bestellung (Server prüft erneut, ungültig → Abbruch).
+ */
+async function kuponUygula(db, user, kod, kapsam, satirlar, opt = {}) {
+  const K = require('./kupon');
+  if (!K.kodTemiz(kod)) return { kupon: null, indirimNettoKurus: 0, gorunum: null };
+  const args = { kod, user, tur: kapsam, satirlar };
+  const r = opt.req ? await K.onizlemeKontrol(db, opt.req, args) : await K.hesapla(db, args);
+  return { ...r, gorunum: K.gorunum(r.kupon, r.indirimNettoKurus) };
+}
+
+/**
  * Preis für Süper auf ein eigenes İlan (bireysel-Stufe; auch kurumsal Konten dürfen einzeln kaufen).
  * Ergebnis passt zu paketSiparis.olustur(): { tur, kalem_tipi, super, ilan, kupon, urun_adi, snapshot, ...tutarlar }
  */
-async function hesaplaSuper(db, user, { ilan_id, kod }) {
+async function hesaplaSuper(db, user, { ilan_id, kod, kupon_kodu }, opt = {}) {
   const f = (await db.query(`SELECT * FROM super_fiyatlar WHERE kod=$1 AND aktif AND tur='bireysel'`, [String(kod || '').slice(0, 40)])).rows[0];
   if (!f) throw new SuperHata('Süper İlan seçeneği bulunamadı.', 404);
   const ilan = await ilanKontrol(db, user, ilan_id);
   const ana = await anaKategori(db, ilan.kategori_id);
   const netto = r2(Number(f.fiyat) * ana.faktor);   // Netto auf 2 Stellen (Faktor), brutto je Zeile in lib/kdv.js
   const no = ilan.ilan_numarasi || ilan.id;
-  return { tur: tur(user), kalem_tipi: 'super', super: f, ilan, kupon: null,
+  const k = await kuponUygula(db, user, kupon_kodu, 'super', [{ netto_kurus: KDV.kurus(netto), urun_kodu: f.kod }], opt);
+  return { tur: tur(user), kalem_tipi: 'super', super: f, ilan, kupon: k.kupon, kupon_gorunum: k.gorunum,
     urun_adi: `Kap Beni Süper İlan ${f.gun} gün (İlan No ${no})`,
     snapshot: { kod: f.kod, ad: f.ad, gun: f.gun, fiyat: Number(f.fiyat), netto, faktor: ana.faktor, ana_kategori: ana.slug,
       ilan_id: ilan.id, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, uzatma: !!ilan.super_aktif },
-    ...KDV.tutarlarNetto(netto, f.kdv_orani) };
+    ...KDV.tutarlarNetto(netto, f.kdv_orani, k.indirimNettoKurus) };
 }
 
 /** Preis für ein Kurumsal-Kontingent. Nur kurumsal Konten (users.hesap_tipi, wie beim Paketkauf). */
-async function hesaplaKurumsal(db, user, { kod }) {
+async function hesaplaKurumsal(db, user, { kod, kupon_kodu }, opt = {}) {
   if (tur(user) !== 'kurumsal') throw new SuperHata('Kurumsal paketler yalnız kurumsal hesaplar içindir.', 403);
   const f = (await db.query(`SELECT * FROM super_fiyatlar WHERE kod=$1 AND aktif AND tur='kurumsal'`, [String(kod || '').slice(0, 40)])).rows[0];
   if (!f) throw new SuperHata('Kurumsal Süper paketi bulunamadı.', 404);
-  return { tur: 'kurumsal', kalem_tipi: 'super_kurumsal', super: f, ilan: null, kupon: null,
+  const k = await kuponUygula(db, user, kupon_kodu, 'super_kurumsal', [{ netto_kurus: KDV.kurus(f.fiyat), urun_kodu: f.kod }], opt);
+  return { tur: 'kurumsal', kalem_tipi: 'super_kurumsal', super: f, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum,
     urun_adi: `Kap Beni ${f.ad} (${f.birim} × ${f.birim_gun} gün Süper İlan, ${f.gun} gün geçerli)`,
     snapshot: { kod: f.kod, ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, fiyat: Number(f.fiyat), netto: Number(f.fiyat) },
-    ...KDV.tutarlarNetto(Number(f.fiyat), f.kdv_orani) };
+    ...KDV.tutarlarNetto(Number(f.fiyat), f.kdv_orani, k.indirimNettoKurus) };
 }
 
 // Fester Rechnungstext je Laufzeit (D-1: gleicher Text = gleicher KolayBi-Artikel; ohne Datum/Nummer)
@@ -112,7 +126,7 @@ const SEPET_MAX = 20;
  * b.kalemler = [{ ilan_id, kod }] (1–20, je İlan einmal, nur yayında und ohne aktives Süper).
  * Positionen zum vollen Listenpreis (netto), brutto je Zeile; Kopf mit Belegrabatt-Stelle (Kupon später, heute 0).
  */
-async function hesaplaSepet(db, user, b = {}) {
+async function hesaplaSepet(db, user, b = {}, opt = {}) {
   const liste = Array.isArray(b.kalemler) ? b.kalemler : [];
   if (!liste.length) throw new SuperHata('En az bir ilan seçin.', 400);
   if (liste.length > SEPET_MAX) throw new SuperHata(`En fazla ${SEPET_MAX} ilan seçebilirsiniz.`, 400);
@@ -136,17 +150,12 @@ async function hesaplaSepet(db, user, b = {}) {
       faktor: ana.faktor, ...s,
       snapshot: { fiyat_kod: f.kod, liste_netto: Number(f.fiyat), netto, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, ana_kategori: ana.slug } });
   }
-  // Kupon: Stelle für den späteren Belegrabatt (indirim_netto). Heute immer 0 – der Kupon-Agent setzt hier ein.
-  const kupon = null; const indirimNettoKurus = 0;
-  const bel = KDV.belge(kalemler, { indirimNettoKurus });
-  const listeBrutto = kalemler.reduce((a, s) => a + s.tutar_kurus, 0);
-  return { tur: tur(user), kalem_tipi: 'super_sepet', super: null, ilan: null, kupon, kalemler,
+  // Kupon (08.12.2026): Belegrabatt netto auf den Kopf, Positionen bleiben beim vollen Listenpreis
+  const k = await kuponUygula(db, user, b.kupon_kodu, 'super', kalemler.map((s) => ({ netto_kurus: s.netto_kurus, urun_kodu: s.snapshot.fiyat_kod })), opt);
+  return { tur: tur(user), kalem_tipi: 'super_sepet', super: null, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kalemler,
     urun_adi: `Kap Beni Süper İlan (${kalemler.length} ilan)`,
     snapshot: { adet: kalemler.length, kalemler: kalemler.map((s) => ({ ilan_id: s.ilan_id, ilan_uuid: s.snapshot.ilan_uuid, gun: s.gun, kod: s.kod })) },
-    liste_fiyati: KDV.tl(listeBrutto), indirim: KDV.tl(listeBrutto - bel.toplam_kurus), ara_toplam: KDV.tl(bel.matrah_kurus),
-    kdv_orani: KDV.KDV_ORANI, kdv_tutari: KDV.tl(bel.kdv_kurus), toplam: KDV.tl(bel.toplam_kurus),
-    netto_toplam: KDV.tl(bel.netto_toplam_kurus), indirim_netto: KDV.tl(bel.indirim_netto_kurus), matrah: KDV.tl(bel.matrah_kurus),
-    toplam_kurus: bel.toplam_kurus };
+    ...KDV.kopfAusZeilen(kalemler, k.indirimNettoKurus) };
 }
 
 /**

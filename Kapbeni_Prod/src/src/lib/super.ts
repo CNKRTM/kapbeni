@@ -126,18 +126,19 @@ async function postMitDaten(pfad: string, body: unknown): Promise<any> {
 
 export const superApi = {
   /** Beträge vom Server (wie /odeme/paket/onizleme): toplam, faktor, uzatma, mevcut_bitis, gun, birim */
-  onizleme: (kod: string, ilanId?: string | number) =>
-    ve.get<any>(`/super/onizleme?kod=${encodeURIComponent(kod)}${ilanId != null ? `&ilan_id=${encodeURIComponent(String(ilanId))}` : ''}`),
+  onizleme: (kod: string, ilanId?: string | number, kupon?: string | null) =>
+    ve.get<any>(`/super/onizleme?kod=${encodeURIComponent(kod)}${ilanId != null ? `&ilan_id=${encodeURIComponent(String(ilanId))}` : ''}${kupon ? `&kupon_kodu=${encodeURIComponent(kupon)}` : ''}`),
   /** Bireysel: Süper für eine eigene İlan kaufen → { odeme_url } wie der Paketkauf */
-  siparis: (b: { ilan_id: string | number; kod: string; fatura: any; onaylar: any }) => postMitDaten('/super/siparis', b),
+  siparis: (b: { ilan_id: string | number; kod: string; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/siparis', b),
   /** Kurumsal: Kontingent-Paket kaufen */
-  kurumsalSiparis: (b: { kod: string; fatura: any; onaylar: any }) => postMitDaten('/super/kurumsal-siparis', b),
+  kurumsalSiparis: (b: { kod: string; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/kurumsal-siparis', b),
   /** 1 Einheit (Vasıta/Emlak ggf. 2) einlösen → 7 Tage Süper */
   kontingentKullan: (ilan_id: string | number) => postMitDaten('/super/kontingent-kullan', { ilan_id }),
   /** Sitzung 24 – Sammelkasse: Zeilen + Kopf (ara_toplam netto, kdv_tutari, toplam brutto) */
-  sepetOnizleme: (kalemler: SepetKalem[]) => postMitDaten('/super/sepet-onizleme', { kalemler }) as Promise<SepetOzet>,
+  sepetOnizleme: (kalemler: SepetKalem[], kupon?: string | null) =>
+    postMitDaten('/super/sepet-onizleme', kupon ? { kalemler, kupon_kodu: kupon } : { kalemler }) as Promise<SepetOzet>,
   /** Sammelkasse: eine Bestellung, eine iyzico-Zahlung → { odeme_url } */
-  sepetSiparis: (b: { kalemler: SepetKalem[]; fatura: any; onaylar: any }) => postMitDaten('/super/sepet-siparis', b),
+  sepetSiparis: (b: { kalemler: SepetKalem[]; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/sepet-siparis', b),
   /** App (Direkt-APK): Mail mit Login-Link an die Konto-E-Mail → { ok, eposta } */
   baglantiIste: (ilan_id: string | number) => ve.post<any>('/super/baglanti-iste', { ilan_id }),
 }
@@ -145,7 +146,7 @@ export const superApi = {
 export interface SepetKalem { ilan_id: string | number; kod: string }
 export interface SepetOzet {
   kalemler: { sira: number; ilan_id: number; ilan_uuid: string; baslik: string; kod: string; gun: number; ad: string; netto: number; kdv: number; tutar: number }[]
-  kupon_kodu: string | null; netto_toplam: number; indirim_netto: number; ara_toplam: number; kdv_orani: number; kdv_tutari: number; toplam: number
+  kupon_kodu: string | null; kupon?: import('./kupon').KuponBilgi | null; netto_toplam: number; indirim_netto: number; ara_toplam: number; kdv_orani: number; kdv_tutari: number; toplam: number
 }
 
 /** Läuft Süper an diesem Datensatz (API-Feld `super` oder boost_type+boost_bitis)? */

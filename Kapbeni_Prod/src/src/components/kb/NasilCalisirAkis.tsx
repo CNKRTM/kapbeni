@@ -23,6 +23,9 @@ export default function NasilCalisirAkis() {
     ? nasil.map((x) => [x.ikon, metin(x.baslik), metin(x.metin)])
     : SCHRITTE.map(([ic, h, p]) => [ic, t(h), t(p)])
   const anzahl = schritte.length
+  // Desktop-Spalten nach Schrittzahl (08.12.2026): 1–5 in einer Reihe, 6 → 3×2, sonst 4 bzw. 3,
+  // damit keine halb leere letzte Reihe entsteht. Handy: 2 Spalten, ein einzelner letzter Schritt volle Breite (kb.css).
+  const spalten = anzahl <= 5 ? Math.max(1, anzahl) : anzahl % 4 === 0 ? 4 : anzahl % 3 === 0 ? 3 : 4
 
   // Intervall liest die aktuelle Zahl der Schritte (kann sich nach dem Laden ändern)
   const anzRef = useRef(anzahl)
@@ -44,7 +47,7 @@ export default function NasilCalisirAkis() {
 
   return (
     <div ref={ref}>
-      <div className="kb-flow">
+      <div className="kb-flow" style={{ ['--kb-flow-n' as string]: spalten }}>
         {schritte.map(([ic, h, p], k) => (
           <div key={k} className={k === i % anzahl ? 'act' : ''}>
             <div className="ico"><i className={`ti ${ic}`} /></div>

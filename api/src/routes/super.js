@@ -8,7 +8,9 @@
 //  POST /kurumsal-siparis    (auth, nur kurumsal) {kod, onaylar, fatura} → wie oben
 //  POST /kontingent-kullan   (auth, nicht mit Link-Sitzung) {ilan_id} → 1 Einheit, 7 Tage Süper
 //  Sitzung 24 (Sammelkasse, KDV netto + 20 %, Login-Link):
-//  POST /sepet-onizleme      (auth, auch Link-Sitzung) {kalemler:[{ilan_id,kod}]} → Zeilen + Kopf (netto/KDV/brutto)
+//  POST /sepet-onizleme      (auth, auch Link-Sitzung) {kalemler:[{ilan_id,kod}], kupon_kodu?} → Zeilen + Kopf (netto/KDV/brutto)
+//  Kupon (08.12.2026): kupon_kodu in onizleme/sepet-onizleme (Rate-Limit) und in allen *siparis (Server prüft neu,
+//  ungültig → 400 mit kupon_hata, keine Bestellung).
 //  POST /sepet-siparis       (auth, auch Link-Sitzung) {kalemler, onaylar, fatura} → EINE iyzico-Zahlung
 //  POST /baglanti-iste       (auth, nur normale Anmeldung) {ilan_id} → Mail mit Login-Link an die Konto-E-Mail (3/h)
 // ════════════════════════════════════════════════════════════════════════════
@@ -42,9 +44,11 @@ router.get('/benim', authMiddleware, async (req, res) => {
 router.get('/onizleme', authMiddleware, async (req, res) => {
   try {
     const kurumsal = String(req.query.kod || '').startsWith('kurumsal_');
-    const h = kurumsal ? await SI.hesaplaKurumsal(pool, req.user, { kod: req.query.kod })
-      : await SI.hesaplaSuper(pool, req.user, { kod: req.query.kod, ilan_id: req.query.ilan_id });
+    const kupon_kodu = req.query.kupon_kodu;
+    const h = kurumsal ? await SI.hesaplaKurumsal(pool, req.user, { kod: req.query.kod, kupon_kodu }, { req })
+      : await SI.hesaplaSuper(pool, req.user, { kod: req.query.kod, ilan_id: req.query.ilan_id, kupon_kodu }, { req });
     res.json({ urun_adi: h.urun_adi, kalem_tipi: h.kalem_tipi, liste_fiyati: h.liste_fiyati, indirim: h.indirim, ara_toplam: h.ara_toplam,
+      netto_toplam: h.netto_toplam, indirim_netto: h.indirim_netto, kupon: h.kupon_gorunum || null,
       kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam, gun: h.snapshot.gun, birim: h.snapshot.birim ?? null,
       faktor: h.snapshot.faktor ?? 1, uzatma: !!h.snapshot.uzatma, mevcut_bitis: h.ilan?.super_aktif ? h.ilan.boost_bitis : null });
   } catch (e) { hataYanit(res, e, 'onizleme'); }
@@ -64,12 +68,12 @@ router.post('/kurumsal-siparis', authMiddleware, async (req, res) => {
 const sepetGorunum = (h) => ({
   kalemler: h.kalemler.map((k) => ({ sira: k.sira, ilan_id: k.ilan_id, ilan_uuid: k.snapshot.ilan_uuid, baslik: k.snapshot.baslik, kod: k.snapshot.fiyat_kod,
     gun: k.gun, ad: k.ad, netto: k.netto_kurus / 100, kdv: k.kdv_kurus / 100, tutar: k.tutar_kurus / 100 })),
-  kupon_kodu: h.kupon?.kod || null, netto_toplam: h.netto_toplam, indirim_netto: h.indirim_netto, ara_toplam: h.matrah,
+  kupon_kodu: h.kupon?.kod || null, kupon: h.kupon_gorunum || null, netto_toplam: h.netto_toplam, indirim_netto: h.indirim_netto, ara_toplam: h.matrah,
   kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam,
 });
 
 router.post('/sepet-onizleme', authMiddleware, async (req, res) => {
-  try { res.json(sepetGorunum(await SI.hesaplaSepet(pool, req.user, req.body || {}))); } catch (e) { hataYanit(res, e, 'sepet-onizleme'); }
+  try { res.json(sepetGorunum(await SI.hesaplaSepet(pool, req.user, req.body || {}, { req }))); } catch (e) { hataYanit(res, e, 'sepet-onizleme'); }
 });
 
 router.post('/sepet-siparis', authMiddleware, async (req, res) => {

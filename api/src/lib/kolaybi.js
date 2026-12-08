@@ -208,6 +208,9 @@ async function faturaOlustur(cfg, f, { siparisId } = {}) {
     g.append(`items[${i}][unit_price]`, Number(k.netFiyat).toFixed(2));
     g.append(`items[${i}][vat_rate]`, String(Number(k.kdv)));
   });
+  // Kupon (08.12.2026): Belegrabatt NETTO als „Toplam İskonto“ (wie Cankartim-Shop, GİB-konform ausgewiesen).
+  // Stückpreise bleiben der volle Netto-Listenpreis; 0 wird nie gesendet (würde einen Rabatt behaupten).
+  if (Number(f.indirimNetto) > 0) g.append('subtotal_discount_amount', Number(f.indirimNetto).toFixed(2));
   g.append('internet_sale[website_url]', 'https://kapbeni.com');
   if (f.odemeTarihi) g.append('internet_sale[payment_date]', f.odemeTarihi);
   const j = await senden(cfg, { pfad: 'fatura', yol: '/kolaybi/v1/invoices', govde: g, siparisId });

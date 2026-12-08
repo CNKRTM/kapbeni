@@ -226,7 +226,8 @@ html{overflow-x:clip}
 
 /* Nasıl çalışır (4 Schritte) */
 .kb-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;counter-reset:f}
-@media(min-width:800px){.kb-flow{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:799.98px){.kb-flow>div:last-child:nth-child(odd){grid-column:1/-1}}
+@media(min-width:800px){.kb-flow{grid-template-columns:repeat(var(--kb-flow-n,4),minmax(0,1fr))}}
 .kb-flow>div{position:relative;background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:16px;min-width:0}
 .kb-flow>div::before{counter-increment:f;content:counter(f);position:absolute;right:14px;top:10px;font-size:40px;font-weight:800;color:#F1F2F5}
 .kb-flow .ico{width:44px;height:44px;border-radius:12px;background:var(--redsoft);display:grid;place-items:center;margin-bottom:10px;transition:.3s;color:var(--red);position:relative}

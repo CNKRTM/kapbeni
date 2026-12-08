@@ -48,6 +48,46 @@ const katalog = (s) => (s.kalem_tipi === 'kredi' ? { tablo: 'kredi_paketleri', i
   : { tablo: 'paketler', id: s.paket_id, kod: `KB-PAKET-${s.paket_id}` });
 const urunKodu = (s) => katalog(s).kod;
 
+/** KolayBi-Artikel-ID je Katalogzeile (gefundene ID am Katalog merken, nur live). */
+async function urunIdAl(cfg, K, s, { tablo, id, kod, ad, netFiyat, kdv }) {
+  const kat = id ? (await pool.query(`SELECT kolaybi_urun_id FROM ${tablo} WHERE id=$1`, [id])).rows[0] : null;
+  let urunId = kat?.kolaybi_urun_id || null;
+  if (!urunId) {
+    urunId = await K.urunHazirla(cfg, { kod, ad, kdv, netFiyat }, { siparisId: s.id });
+    if (cfg.mod === 'live' && id) await pool.query(`UPDATE ${tablo} SET kolaybi_urun_id=$2 WHERE id=$1 AND kolaybi_urun_id IS NULL`, [id, urunId]);
+  }
+  return urunId;
+}
+
+/**
+ * Rechnungszeilen (netto, vor Kupon). Sammelkasse: je İlan eine Zeile aus siparis_kalemleri (Artikel je Süper-Stufe).
+ * Sonst eine Zeile mit netto_toplam (= Netto-Listenpreis; ältere Bestellungen ohne netto_toplam: ara_toplam).
+ * Probe: Σ Zeilen − indirim_netto = matrah, sonst Abbruch (lieber keine Rechnung als eine falsche).
+ */
+async function faturaKalemleri(s, cfg, K) {
+  const kdv = Number(s.kdv_orani);
+  let zeilen;
+  if (s.kalem_tipi === 'super_sepet') {
+    const { rows } = await pool.query('SELECT * FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira', [s.id]);
+    if (!rows.length) throw new Error('Sipariş kalemleri yok');
+    zeilen = [];
+    for (const k of rows) {
+      const urunId = await urunIdAl(cfg, K, s, { tablo: 'super_fiyatlar', id: k.super_fiyat_id, kod: `KB-SUPER-${k.super_fiyat_id}`, ad: k.ad, netFiyat: k.netto_kurus / 100, kdv: Number(k.kdv_orani) });
+      zeilen.push({ urunId, ad: `${k.ad}${k.aciklama ? ' (' + k.aciklama + ')' : ''}`.slice(0, 200), netFiyat: k.netto_kurus / 100, kdv: Number(k.kdv_orani), kurus: k.netto_kurus });
+    }
+  } else {
+    const kat = katalog(s);
+    const netto = Number(s.netto_toplam ?? s.ara_toplam);
+    const urunId = await urunIdAl(cfg, K, s, { tablo: kat.tablo, id: kat.id, kod: kat.kod, ad: s.urun_adi, netFiyat: netto, kdv });
+    zeilen = [{ urunId, ad: s.urun_adi, netFiyat: netto, kdv, kurus: Math.round(netto * 100) }];
+  }
+  const ind = Math.round(Number(s.indirim_netto || 0) * 100);
+  const matrah = Math.round(Number(s.matrah ?? s.ara_toplam) * 100);
+  const sum = zeilen.reduce((a, z) => a + z.kurus, 0);
+  if (sum - ind !== matrah) throw new Error(`Fatura tutarı tutmuyor (kalemler ${sum / 100} − iskonto ${ind / 100} ≠ matrah ${matrah / 100})`);
+  return zeilen.map(({ kurus, ...z }) => z);
+}
+
 /** Szenario bestimmen. → { ok, senaryo, tip, grund } */
 function senaryoBelirle(s, user) {
   if (s.tur !== 'kurumsal') return { ok: true, senaryo: 'EARSIVFATURA', tip: 'e_arsiv', grund: 'bireysel alıcı' };
@@ -152,19 +192,14 @@ async function isleIc(siparisId, { zorla }) {
       // ein bestehender Cari wird über „Kayıt zaten mevcut“ + Suche mit derselben Kennnummer gefunden.
       const cariId = await K.cariHazirla(cfg, alici, { siparisId: s.id });
       const adresId = await K.adresHazirla(cfg, cariId, { adres: s.fatura_adres, il: s.fatura_il, ilce: s.fatura_ilce }, { siparisId: s.id });
-      // Artikel je Paket/Kredi-Paket; gefundene ID am Katalog merken
-      const { tablo, id: refId } = katalog(s);
-      const kat = (await pool.query(`SELECT kolaybi_urun_id FROM ${tablo} WHERE id=$1`, [refId])).rows[0];
-      let urunId = kat?.kolaybi_urun_id || null;
-      if (!urunId) {
-        urunId = await K.urunHazirla(cfg, { kod: urunKodu(s), ad: s.urun_adi, kdv: Number(s.kdv_orani), netFiyat: Number(s.ara_toplam) }, { siparisId: s.id });
-        if (cfg.mod === 'live') await pool.query(`UPDATE ${tablo} SET kolaybi_urun_id=$2 WHERE id=$1 AND kolaybi_urun_id IS NULL`, [refId, urunId]);
-      }
+      // Kupon (08.12.2026): Positionen zum vollen Netto-Listenpreis, Rabatt als Belegrabatt (indirim_netto).
+      const kalemler = await faturaKalemleri(s, cfg, K);
+      const indirimNetto = Number(s.indirim_netto || 0);
       const f = await K.faturaOlustur(cfg, {
         cariId, adresId, tarih: istanbulTarih(), senaryo: sz.senaryo, email: s.fatura_eposta,
         aciklama: `Kap Beni sipariş ${s.siparis_no}${s.kupon_kodu ? ' · kupon ' + s.kupon_kodu : ''}`,
         odemeTarihi: s.odendi_at ? istanbulTarih(s.odendi_at) : null,
-        kalemler: [{ urunId, ad: s.urun_adi, netFiyat: Number(s.ara_toplam), kdv: Number(s.kdv_orani) }],
+        kalemler, indirimNetto,
       }, { siparisId: s.id });
       await guncelle(s.id, { kolaybi_belge_id: f.belgeId, kolaybi_cari_id: cariId, fatura_senaryo: sz.senaryo, fatura_tipi: sz.tip });
       if (kurumsal && s.user_id && cfg.mod === 'live') await pool.query('UPDATE users SET kolaybi_cari_id=$2 WHERE id=$1', [s.user_id, cariId]);

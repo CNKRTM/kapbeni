@@ -13,7 +13,7 @@
 //   - Kopf: kupon_kod, indirim_netto (Belegrabatt, heute immer 0), matrah = Σ netto − indirim_netto,
 //     kdv, toplam (= iyzico-Betrag = odenen_tutar).
 //   - Ohne Rabatt: toplam = Σ Zeilen-tutar, kdv = Σ Zeilen-KDV (= toplam − matrah).
-//   - Mit Rabatt (baut später der Kupon-Agent): kdv = matrah × 0,2 gerundet, toplam = matrah + kdv.
+//   - Mit Rabatt (Kupon, lib/kupon.js seit 08.12.2026): kdv = matrah × 0,2 gerundet, toplam = matrah + kdv.
 //     Beispiel 49/149/349 netto, 10 %: İskonto 54,70, Matrah 492,30, KDV 98,46, Toplam 590,76.
 // ════════════════════════════════════════════════════════════════════════════
 const KDV_ORANI = 20;
@@ -69,11 +69,21 @@ function belge(satirlar, { indirimNettoKurus = 0, oran = KDV_ORANI } = {}) {
  * Felder für paket_siparisleri einer Ein-Zeilen-Bestellung aus dem Netto-Listenpreis
  * (Ersatz für paketSiparis.tutarlar() bei Netto-Preisen). liste_fiyati/toplam brutto, ara_toplam netto.
  */
-function tutarlarNetto(nettoTl, oran = KDV_ORANI) {
+function tutarlarNetto(nettoTl, oran = KDV_ORANI, indirimNettoKurus = 0) {
   const s = satir(nettoTl, 1, oran);
-  const b = belge([s], { oran });
-  return { liste_fiyati: tl(s.tutar_kurus), indirim: 0, toplam: tl(b.toplam_kurus), ara_toplam: tl(b.matrah_kurus),
-    kdv_orani: Number(oran), kdv_tutari: tl(b.kdv_kurus), netto_toplam: tl(b.netto_toplam_kurus), indirim_netto: 0, matrah: tl(b.matrah_kurus) };
+  return kopfAusZeilen([s], indirimNettoKurus, oran);
 }
 
-module.exports = { KDV_ORANI, kurus, tl, tlStr, bruttoKurus, satir, bruttoTl, belge, tutarlarNetto };
+/**
+ * Kopf-Felder für paket_siparisleri aus Zeilen (Kuruş) + Belegrabatt (Kupon, netto).
+ * liste_fiyati = Brutto vor Rabatt, indirim = Brutto-Differenz (Anzeige), ara_toplam = matrah (netto nach Rabatt).
+ */
+function kopfAusZeilen(satirlar, indirimNettoKurus = 0, oran = KDV_ORANI) {
+  const b = belge(satirlar, { indirimNettoKurus, oran });
+  const listeBrutto = satirlar.reduce((a, s) => a + s.tutar_kurus, 0);
+  return { liste_fiyati: tl(listeBrutto), indirim: tl(listeBrutto - b.toplam_kurus), toplam: tl(b.toplam_kurus), ara_toplam: tl(b.matrah_kurus),
+    kdv_orani: Number(oran), kdv_tutari: tl(b.kdv_kurus), netto_toplam: tl(b.netto_toplam_kurus), indirim_netto: tl(b.indirim_netto_kurus),
+    matrah: tl(b.matrah_kurus), toplam_kurus: b.toplam_kurus };
+}
+
+module.exports = { KDV_ORANI, kurus, tl, tlStr, bruttoKurus, satir, bruttoTl, belge, tutarlarNetto, kopfAusZeilen };

@@ -62,9 +62,10 @@ const FATURA_DEGIL = 'Bu belge fatura değildir. Yasal fatura, Compendus tarafı
 const alici = (s) => `<div><b>Müşteri</b>${s.tur === 'kurumsal'
   ? `${kac(s.fatura_unvan)}<br>VKN ${kac(s.fatura_vkn || '—')} · ${kac(s.fatura_vergi_dairesi || '—')}`
   : kac(s.fatura_ad_soyad)}<br>${kac([s.fatura_adres, s.fatura_ilce, s.fatura_il, s.fatura_posta_kodu].filter(Boolean).join(', '))}<br>${kac(s.fatura_eposta || '')}${s.musteri_no ? `<br>Müşteri no ${kac(s.musteri_no)}` : ''}</div>`;
-const tutarTablosu = (s) => `<table><thead><tr><th>Hizmet</th><th class="r">Liste fiyatı</th><th class="r">İndirim</th><th class="r">Ara toplam (KDV hariç)</th><th class="r">KDV %${Number(s.kdv_orani)}</th><th class="r">Toplam</th></tr></thead>
-  <tbody><tr><td>${kac(s.urun_adi)}${s.kupon_kodu ? `<br><small>Kupon ${kac(s.kupon_kodu)}</small>` : ''}</td><td class="r">${tl(s.liste_fiyati)}</td><td class="r">${tl(s.indirim)}</td>
-  <td class="r">${tl(s.ara_toplam)}</td><td class="r">${tl(s.kdv_tutari)}</td><td class="r"><b>${tl(s.toplam)}</b></td></tr></tbody></table>`;
+// Kupon (08.12.2026): Netto-Sicht wie auf der Rechnung – Listenpreis netto, İskonto netto (Belegrabatt), Matrah, KDV, Toplam
+const tutarTablosu = (s) => `<table><thead><tr><th>Hizmet</th><th class="r">Liste fiyatı (KDV hariç)</th><th class="r">İskonto (KDV hariç)</th><th class="r">Matrah</th><th class="r">KDV %${Number(s.kdv_orani)}</th><th class="r">Toplam</th></tr></thead>
+  <tbody><tr><td>${kac(s.urun_adi)}${s.kupon_kodu ? `<br><small>Kupon ${kac(s.kupon_kodu)}</small>` : ''}</td><td class="r">${tl(s.netto_toplam ?? s.ara_toplam)}</td><td class="r">${tl(s.indirim_netto || 0)}</td>
+  <td class="r">${tl(s.matrah ?? s.ara_toplam)}</td><td class="r">${tl(s.kdv_tutari)}</td><td class="r"><b>${tl(s.toplam)}</b></td></tr></tbody></table>`;
 const DURUM = { beklemede: 'Ödeme bekleniyor', odendi: 'Ödendi', basarisiz: 'Başarısız', iptal: 'İptal', iade: 'İade edildi' };
 const FATURA = { yok: '—', bekliyor: 'Fatura bekliyor', olusturuldu: 'Fatura düzenlendi', gonderildi: 'Fatura düzenlendi ve gönderildi', hata: 'Fatura bekliyor', iptal: 'İptal' };
 
