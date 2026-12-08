@@ -15,6 +15,8 @@
 //  Keine Treuhand, kein Kargo: es geht nur um Kap-Beni-eigene Leistungen (Paket/Kredi).
 //  Paket 26-G: Bestellungen über das CNKRT-Gateway (saglayici='cankartim_gateway') erstatten über
 //  POST /odeme/:id/iade (iade_ref KB-IADE-<id>, idempotent); das Gateway storniert auch das e-Arşiv.
+//  v1.102.3: nach gescheiterter Erstattung neuer Versuch nur manuell mit neuer Referenz KB-IADE-<id>-2, -3 …
+//  (Admin „Tekrar dene“ + Bestätigung iyzico-Panel), jeder Aufruf steht in siparis_iade_denemeleri.
 //  Antwortet es noch nicht „tamam“, kommt der Rest per Webhook iade.tamam / fatura.iptal (lib/gateway.js).
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
@@ -61,6 +63,61 @@ function gatewayBelge(b) {
 }
 const KILIT = 727301;   // pg_advisory_lock-Namensraum „İade“ (zweiter Schlüssel = siparis_id)
 
+// ── v1.102.3: „Tekrar dene“ mit neuer iade_ref ──────────────────────────────
+// Das Gateway beantwortet eine schon bekannte iade_ref immer mit dem gespeicherten Ergebnis (200 {durum:"hata",
+// tekrar:true}) und ruft iyzico nicht erneut auf. Ein echter neuer Versuch braucht deshalb eine neue Referenz
+// KB-IADE-<id>-2, -3 … Er wird NUR von einem Menschen im Admin ausgelöst, nachdem er im iyzico-Panel geprüft hat, dass
+// die erste Erstattung nicht doch angekommen ist (Restrisiko Zeitüberschreitung bei iyzico → sonst Doppel-Erstattung).
+// Kein Cron, kein automatischer Neuversuch.
+const ONAY_METNI = 'iyzico panelinde kontrol ettim, iade yapılmamış';
+const MSG_YENI_DENEME = 'Ödeme adımı başarısız. Aynı iade numarası yeniden gönderilmez (ödeme sistemi kayıtlı “hata” sonucunu döndürür). '
+  + 'Yeni deneme yalnız İadeler › “Tekrar dene” penceresinde iyzico kontrolü onaylanarak başlatılabilir.';
+const MSG_IADE_TUTAR = 'Ödeme sistemi tutarı kabul etmedi (iade_tutar): istenen tutar, ödenen tutardan başarılı iadeler düşüldükten sonra kalan tutarı aşıyor. '
+  + 'Önceki bir deneme iyzico’da başarılı olmuş olabilir — iyzico panelini kontrol edin. Siparişte hiçbir değişiklik yapılmadı.';
+const MSG_ISLEM_SURUYOR = 'Bu iade için şu anda başka bir işlem sürüyor. Birkaç saniye sonra sayfayı yenileyin; çift gönderim yapılmadı.';
+const REF_RE = /^KB-IADE-(\d+)(?:-(\d+))?$/;
+
+/** Aktuelle iade_ref des Vorgangs (vor v1.102.3 und beim ersten Versuch: KB-IADE-<id>). */
+const aktuelleRef = (i) => i.iade_ref || `KB-IADE-${i.id}`;
+
+/** Versuch protokollieren, bevor das Gateway aufgerufen wird. Wirft nie (Protokoll darf die İade nicht blockieren). */
+async function denemeBasla(s, i, ref, adminId, onay) {
+  try {
+    const { rows: [d] } = await pool.query(`INSERT INTO siparis_iade_denemeleri (iade_id, siparis_id, sira, iade_ref, admin_id, onay_admin_id, onay_at, onay_metni)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [i.id, s.id, Number(i.deneme_sira || 1), ref, adminId || null, onay?.adminId || null, onay?.at || null, onay ? ONAY_METNI : null]);
+    return d;
+  } catch (e) { console.error('[iade] deneme kaydı', e.message); return null; }
+}
+async function denemeBitir(d, r) {
+  if (!d) return;
+  const sonuc = { tamam: 'tamam', hata: 'hata', belirsiz: 'belirsiz', reddedildi: 'reddedildi', tutar: 'tutar' }[r.sonuc] || 'hata';
+  await pool.query(`UPDATE siparis_iade_denemeleri SET sonuc=$2, http_status=$3, kod=$4, mesaj=$5, gateway_iade_id=$6, tekrar=$7, bitis_at=now() WHERE id=$1`,
+    [d.id, sonuc, r.status || null, r.kod ? String(r.kod).slice(0, 40) : null, r.hata ? String(r.hata).slice(0, 500) : null, r.iade_id || null, !!r.tekrar])
+    .catch((e) => console.error('[iade] deneme sonucu', e.message));
+}
+
+/**
+ * Neuer Versuch nach gescheiterter Gateway-Erstattung: prüft Bestätigung, Zustand und erwartete Referenz (gegen
+ * Doppelklick/zweiten Tab) und schaltet atomar auf die nächste Referenz KB-IADE-<id>-<n>. Rückgabe { i, onay }.
+ */
+async function yeniDenemeHazirla(s, i, yd) {
+  if (yd.onay !== true) throw new IadeHata(`“${ONAY_METNI}” kutusu işaretlenmeden yeni deneme başlatılamaz.`, 400);
+  if (s.saglayici !== 'cankartim_gateway') throw new IadeHata('Yeni iade numarasıyla deneme yalnız gateway ödemelerinde yapılır', 409);
+  if (i.odeme_durum !== 'hata') throw new IadeHata(`Yeniden denenecek başarısız ödeme adımı yok (ödeme durumu: ${i.odeme_durum}). Sayfayı yenileyin.`, 409);
+  const eski = aktuelleRef(i);
+  if (String(yd.beklenenRef || '') !== eski) throw new IadeHata(`Bu iade için yeni bir deneme zaten yapıldı (güncel numara ${eski}). Sayfayı yenileyin.`, 409);
+  const sira = Number(i.deneme_sira || 1) + 1;
+  const yeniRef = `KB-IADE-${i.id}-${sira}`;
+  const { rows: [j] } = await pool.query(`UPDATE siparis_iadeleri SET deneme_sira=$2, iade_ref=$3, updated_at=now()
+      WHERE id=$1 AND odeme_durum='hata' AND COALESCE(iade_ref, 'KB-IADE-' || id)=$4 RETURNING *`, [i.id, sira, yeniRef, eski]);
+  if (!j) throw new IadeHata(MSG_ISLEM_SURUYOR, 409);
+  const onay = { adminId: yd.adminId || null, at: new Date() };
+  await olay(s.id, 'iade_tekrar_onay', { admin_id: onay.adminId, onay_at: onay.at.toISOString(), onay_metni: ONAY_METNI, eski_ref: eski, yeni_ref: yeniRef, sira });
+  console.warn(`[iade] ${s.siparis_no}: neuer Versuch ${yeniRef} (vorher ${eski}), bestätigt von Admin ${onay.adminId || '—'}`);
+  return { i: j, onay };
+}
+
 /**
  * İade-Vorgang anlegen oder (bei Fehler/Teilschritten) fortsetzen. Rückgabe: Zeile aus siparis_iadeleri.
  * v1.102.2: je Bestellung nur ein Lauf zur Zeit (Advisory-Lock, auch über Prozesse) – die POST-Antwort „tamam“ und der
@@ -69,13 +126,20 @@ const KILIT = 727301;   // pg_advisory_lock-Namensraum „İade“ (zweiter Schl
 async function uygula(siparisNo, opt = {}) {
   const { rows: [s] } = await pool.query('SELECT id FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
   if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
+  // v1.102.3: Neuer Versuch – Bestätigung zuerst und serverseitig (auch ohne Admin-Oberfläche)
+  if (opt.yeniDeneme && opt.yeniDeneme.onay !== true) throw new IadeHata(`“${ONAY_METNI}” kutusu işaretlenmeden yeni deneme başlatılamaz.`, 400);
   const c = await pool.connect();
   let abgleich = false;
+  let gesperrt = false;
   try {
-    await c.query('SELECT pg_advisory_lock($1, $2)', [KILIT, s.id]);
+    if (opt.yeniDeneme) {
+      // Doppelklick/zweiter Tab: nicht warten und danach noch einmal senden, sondern sofort ablehnen
+      gesperrt = (await c.query('SELECT pg_try_advisory_lock($1, $2) AS ok', [KILIT, s.id])).rows[0].ok;
+      if (!gesperrt) throw new IadeHata(MSG_ISLEM_SURUYOR, 409);
+    } else { await c.query('SELECT pg_advisory_lock($1, $2)', [KILIT, s.id]); gesperrt = true; }
     try { return await uygulaIc(siparisNo, opt); } catch (e) { abgleich = !!e.abgleich; throw e; }
   } finally {
-    await c.query('SELECT pg_advisory_unlock($1, $2)', [KILIT, s.id]).catch(() => {});
+    if (gesperrt) await c.query('SELECT pg_advisory_unlock($1, $2)', [KILIT, s.id]).catch(() => {});
     c.release();
     // 409 iade_durum: vielleicht ist die Zahlung beim Gateway schon erstattet → nach dem Entsperren abgleichen
     // (esitle kann über iade.tamam selbst uygula aufrufen und bräuchte dieselbe Sperre)
@@ -86,11 +150,14 @@ async function uygula(siparisNo, opt = {}) {
   }
 }
 
-async function uygulaIc(siparisNo, { sebep, aciklama, adminId } = {}) {
+async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}) {
   const { rows: [s] } = await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
   if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
   let { rows: [i] } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]);
   let yeni = false;
+  if (yeniDeneme && !i) throw new IadeHata('Bu sipariş için iade kaydı yok', 404);
+  // v1.102.3: gescheiterte Gateway-Zahlung nie still mit derselben iade_ref wiederholen (Gateway antwortet nur „tekrar hata“)
+  if (i && !yeniDeneme && s.saglayici === 'cankartim_gateway' && i.odeme_durum === 'hata') throw new IadeHata(MSG_YENI_DENEME, 409);
   if (!i) {
     if (s.durum !== 'odendi') throw new IadeHata('Yalnız ödenmiş siparişler iade edilebilir (durum: ' + s.durum + ')', 409);
     if (!SEBEPLER.includes(sebep)) throw new IadeHata('Geçersiz iade sebebi');
@@ -105,7 +172,10 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId } = {}) {
     } catch (e) { if (e.code === '23505') throw new IadeHata('Bu sipariş için iade zaten başlatılmış', 409); throw e; }
     yeni = true;
     await olay(s.id, 'iade_baslatildi', { sebep, aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), admin_id: adminId || null });
-  } else if (i.durum === 'tamamlandi') return i;
+  } else if (i.durum === 'tamamlandi') {
+    if (yeniDeneme) throw new IadeHata('İade zaten tamamlanmış; yeni deneme yapılmadı.', 409);
+    return i;
+  }
   await pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [i.id]);
 
   // ── 1. Zahlung ──────────────────────────────────────────────────────────
@@ -113,21 +183,28 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId } = {}) {
     const G = require('./gateway');
     const cfg = await G.ayar();
     if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'Gateway bağlı değil (Admin › Entegrasyonlar › Cankartim Ödeme Gateway)' }); return i; }
-    // iade_ref = KB-IADE-<id>, stabil je Vorgang: „Tekrar dene“ schickt dieselbe Referenz, das Gateway bucht nie doppelt
-    const r = await G.iadeBaslat(cfg, s, i);
+    // iade_ref: KB-IADE-<id> bzw. nach bestätigtem neuem Versuch KB-IADE-<id>-<n>. Ohne neuen Versuch (Verbindungsabbruch,
+    // „bekliyor“) schickt eine Wiederholung dieselbe Referenz – das Gateway bucht nie doppelt.
+    let onay = null;
+    if (yeniDeneme) ({ i, onay } = await yeniDenemeHazirla(s, i, yeniDeneme));
     const ref = G.iadeRef(i);
+    const deneme = await denemeBasla(s, i, ref, adminId || yeniDeneme?.adminId, onay);
+    const r = await G.iadeBaslat(cfg, s, i);
+    await denemeBitir(deneme, r);
     const ortak = { gateway_iade_id: r.iade_id || i.gateway_iade_id || null, gateway_belge: r.belge || i.gateway_belge || null,
       odeme_aksiyon: r.aksiyon || i.odeme_aksiyon };
     const kayit = { kaynak: 'gateway', status: r.status, kod: r.kod || null, iade_id: r.iade_id, iade_ref: ref, tekrar: r.tekrar || undefined };
 
-    if (r.sonuc === 'reddedildi') {
-      // 409 iade_durum: nicht erstattbar → kein Statuswechsel. Ein eben erst angelegter Vorgang wird zurückgenommen
-      // (das Gateway hat dazu keinen Eintrag), ein bestehender behält seinen Stand und bekommt nur die Meldung.
+    if (r.sonuc === 'reddedildi' || r.sonuc === 'tutar') {
+      // 409 iade_durum (nicht erstattbar) bzw. 422 iade_tutar (Betrag > bezahlt − erfolgreiche İade): kein Statuswechsel.
+      // Ein eben erst angelegter Vorgang wird zurückgenommen (das Gateway hat dazu keinen Eintrag), ein bestehender
+      // behält seinen Stand und bekommt nur die Meldung. Danach Abgleich (vielleicht ist schon erstattet).
+      const msg = r.sonuc === 'tutar' ? MSG_IADE_TUTAR : MSG_IADE_DURUM;
       await olay(s.id, 'iade_reddedildi', { ...kayit, mesaj: r.hata || null });
       if (yeni) await pool.query('DELETE FROM siparis_iadeleri WHERE id=$1 AND odeme_durum<>$2', [i.id, 'basarili']);
-      else await pool.query('UPDATE siparis_iadeleri SET odeme_hata=$2, updated_at=now() WHERE id=$1', [i.id, MSG_IADE_DURUM]);
-      console.warn(`[iade] ${s.siparis_no} ${ref}: Gateway 409 iade_durum – nicht erstattbar, nichts geändert`);
-      const e = new IadeHata(MSG_IADE_DURUM, 409); e.abgleich = true; throw e;
+      else await pool.query('UPDATE siparis_iadeleri SET odeme_hata=$2, updated_at=now() WHERE id=$1', [i.id, msg]);
+      console.warn(`[iade] ${s.siparis_no} ${ref}: Gateway ${r.status} ${r.kod} – nichts geändert`);
+      const e = new IadeHata(msg, r.sonuc === 'tutar' ? 422 : 409); e.abgleich = true; throw e;
     }
     if (r.sonuc === 'hata') {
       // 502 iade_hata (iyzico lehnte ab, Gateway-Eintrag durum "hata") bzw. 200 tekrar mit gespeichertem "hata"
@@ -272,4 +349,4 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId } = {}) {
   return i;
 }
 
-module.exports = { uygula, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B };
+module.exports = { uygula, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B, ONAY_METNI, REF_RE, aktuelleRef };

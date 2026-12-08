@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.102.3 — 2026-12-08
+
+İade: Tekrar dene mit neuer iade_ref (KB-IADE-<id>-n), Pflicht-Häkchen iyzico-Kontrolle, Versuchsverlauf, 422 iade_tutar
+
 ## 1.102.2 — 2026-12-08
 
 Gateway-İade nach verbindlichen Antworten: 200 tamam/tekrar idempotent, 502 iade_hata als Fehler mit Tekrar dene, 409 iade_durum ohne Statuswechsel, Abgleich iade/iade_kismi; Test-Aufräumen nur eigene Bestellungen

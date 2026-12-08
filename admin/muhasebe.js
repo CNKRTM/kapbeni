@@ -148,8 +148,14 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
   // ── ↩️ İadeler ──────────────────────────────────────────────────────────
   app.get('/admin/api/iadeler', adminAuth, async (req, res) => {
     try {
-      const { rows } = await db.query(`SELECT i.*, s.siparis_no, s.musteri_no, s.tur, s.urun_adi, s.toplam, s.fatura_no, s.fatura_senaryo, s.saglayici_mod, s.test_verisi, s.saglayici,
-          COALESCE(NULLIF(s.fatura_unvan,''), s.fatura_ad_soyad) AS musteri, a.ad_soyad AS admin_ad
+      // v1.102.3: jeder Gateway-Aufruf als eigener Eintrag (ref, Zeit, Admin, Ergebnis, Bestätigung iyzico-Panel)
+      const { rows } = await db.query(`SELECT i.*, COALESCE(i.iade_ref, 'KB-IADE-' || i.id) AS guncel_ref,
+          s.siparis_no, s.musteri_no, s.tur, s.urun_adi, s.toplam, s.fatura_no, s.fatura_senaryo, s.saglayici_mod, s.test_verisi, s.saglayici,
+          COALESCE(NULLIF(s.fatura_unvan,''), s.fatura_ad_soyad) AS musteri, a.ad_soyad AS admin_ad,
+          (SELECT COALESCE(json_agg(json_build_object('id', d.id, 'sira', d.sira, 'iade_ref', d.iade_ref, 'zaman', d.created_at, 'bitis', d.bitis_at,
+              'admin_id', d.admin_id, 'admin_ad', da.ad_soyad, 'onay_admin_id', d.onay_admin_id, 'onay_at', d.onay_at, 'onay_metni', d.onay_metni,
+              'sonuc', d.sonuc, 'http', d.http_status, 'kod', d.kod, 'mesaj', d.mesaj, 'tekrar', d.tekrar) ORDER BY d.id), '[]'::json)
+             FROM siparis_iade_denemeleri d LEFT JOIN admin_users da ON da.id=COALESCE(d.onay_admin_id, d.admin_id) WHERE d.iade_id=i.id) AS denemeler
         FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id LEFT JOIN admin_users a ON a.id=i.admin_id
         ORDER BY i.id DESC LIMIT 200`);
       res.json({ satirlar: rows, sebepler: iade.SEBEP_AD, duzenle: Y.darf(req, 'finans', 'duzenle') });
@@ -166,6 +172,30 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
         sonraki: { durum: i.durum, odeme: i.odeme_durum, hak: i.hak_durum, belge: i.belge_durum, tutar: Number(i.tutar), aksiyon: i.odeme_aksiyon } });
       res.json({ ok: ['tamamlandi', 'manuel'].includes(i.durum), iade: i });
     } catch (e) { if (e instanceof iade.IadeHata) return res.status(e.status).json({ hata: e.message }); hataYanit(res, e, 'iade'); }
+  });
+
+  // v1.102.3: Gescheiterte Gateway-İade erneut senden – NUR mit Häkchen „iyzico panelinde kontrol ettim, iade yapılmamış“
+  // und mit der Referenz, die der Admin gesehen hat (verhindert Doppelklick/zweiten Tab). Neue Referenz KB-IADE-<id>-<n>.
+  app.post('/admin/api/iadeler/:no/tekrar', adminAuth, Y.yetki('finans', 'duzenle'), async (req, res) => {
+    const no = String(req.params.no || '').slice(0, 40);
+    try {
+      if (req.body?.iyzico_kontrol !== true) return res.status(400).json({ hata: `“${iade.ONAY_METNI}” kutusu işaretlenmeden yeni deneme başlatılamaz.` });
+      const beklenenRef = String(req.body?.iade_ref || '');
+      if (!iade.REF_RE.test(beklenenRef)) return res.status(400).json({ hata: 'Geçersiz iade numarası' });
+      const s = await siparis(no);
+      if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
+      const i = await iade.uygula(s.siparis_no, { adminId: req.admin.id, yeniDeneme: { onay: true, beklenenRef, adminId: req.admin.id } });
+      const { rows: [d] } = await db.query('SELECT * FROM siparis_iade_denemeleri WHERE iade_id=$1 ORDER BY id DESC LIMIT 1', [i.id]);
+      await Y.adminLog(req, { olay: 'iade.tekrar', hedefTip: 'siparis', hedefId: s.siparis_no, sebep: iade.ONAY_METNI,
+        onceki: { iade_ref: beklenenRef }, sonraki: { iade_ref: d?.iade_ref || null, sonuc: d?.sonuc || null, odeme: i.odeme_durum, durum: i.durum, onay_at: d?.onay_at ? new Date(d.onay_at).toISOString() : null } });
+      res.json({ ok: i.odeme_durum === 'basarili', iade: i, deneme: d || null });
+    } catch (e) {
+      if (e instanceof iade.IadeHata) {
+        await Y.adminLog(req, { olay: 'iade.tekrar_red', hedefTip: 'siparis', hedefId: no, sebep: e.message.slice(0, 300), sonraki: { status: e.status } }).catch(() => {});
+        return res.status(e.status).json({ hata: e.message });
+      }
+      hataYanit(res, e, 'iade/tekrar');
+    }
   });
 
   app.get('/admin/api/iadeler/:no/pdf', adminAuth, async (req, res) => {

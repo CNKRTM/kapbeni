@@ -202,6 +202,17 @@ test('Admin-Rechte: Routen-Zuordnung, muhasebe darf, destek nicht', async () => 
   // muhasebe ohne Bestätigungswort → 400, unbekannte Bestellung → 404
   assert.strictEqual((await adminApi('POST', '/iadeler/KB-000000', { token: MUH, body: { sebep: 'other' } })).status, 400);
   assert.strictEqual((await adminApi('POST', '/iadeler/KB-000000', { token: MUH, body: { onay: 'İADE', sebep: 'other' } })).status, 404);
+  // v1.102.3: „Tekrar dene“ mit neuer iade_ref – Häkchen serverseitig Pflicht (nur echtes true), Referenz geprüft
+  assert.deepStrictEqual(routeYetki('POST', '/admin/api/iadeler/KB-000001/tekrar'), { modul: 'finans', aksiyon: 'duzenle' });
+  const T = '/iadeler/KB-000000/tekrar';
+  assert.strictEqual((await adminApi('POST', T, { token: DES, body: { iyzico_kontrol: true, iade_ref: 'KB-IADE-1' } })).status, 403);
+  const ohne = await adminApi('POST', T, { token: MUH, body: { iade_ref: 'KB-IADE-1' } });
+  assert.strictEqual(ohne.status, 400); assert.match(ohne.body.hata, /iyzico panelinde kontrol ettim, iade yapılmamış/);
+  assert.strictEqual((await adminApi('POST', T, { token: MUH, body: { iyzico_kontrol: 'true', iade_ref: 'KB-IADE-1' } })).status, 400);
+  assert.strictEqual((await adminApi('POST', T, { token: MUH, body: { iyzico_kontrol: true, iade_ref: 'x; DROP' } })).status, 400);
+  assert.strictEqual((await adminApi('POST', T, { token: MUH, body: { iyzico_kontrol: true, iade_ref: 'KB-IADE-1-2' } })).status, 404);
+  const liste = await adminApi('GET', '/iadeler', { token: MUH });
+  assert.ok((liste.body.satirlar || []).every((r) => Array.isArray(r.denemeler) && /^KB-IADE-\d+(-\d+)?$/.test(r.guncel_ref)), 'Versuchsverlauf je İade');
   // KolayBi-Seite: Schlüssel nie im Klartext
   const k = await adminApi('GET', '/kolaybi-durum', { token: MUH });
   assert.ok(!/"apiKey"\s*:\s*"[^•*"]{6,}"/.test(JSON.stringify(k.body)));

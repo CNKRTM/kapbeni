@@ -364,11 +364,25 @@ async function tutarHatali(s, v, kaynak) {
   return { sonuc: 'islendi', mesaj: 'manuel_iade' };
 }
 
-/** İade-Zeile zur Bestellung (eine je Bestellung), bevorzugt über iade_ref KB-IADE-<id> bzw. gateway_iade_id. */
+/** İade-Zeile zur Bestellung (eine je Bestellung), bevorzugt über iade_ref KB-IADE-<id>[-n] bzw. gateway_iade_id. */
 async function iadeBul(s, v = {}) {
-  const ref = /^KB-IADE-(\d+)$/.exec(String(v.iade_ref || ''));
+  const ref = /^KB-IADE-(\d+)(?:-\d+)?$/.exec(String(v.iade_ref || ''));
   const { rows } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1 ORDER BY id', [s.id]);
   return rows.find((i) => ref && String(i.id) === ref[1]) || rows.find((i) => v.iade_id && i.gateway_iade_id === String(v.iade_id)) || rows[0] || null;
+}
+
+/** Gehört eine iade_ref zu diesem Vorgang (KB-IADE-<id> oder ein neuer Versuch KB-IADE-<id>-<n>)? */
+function refGehoert(i, ref) {
+  const m = /^KB-IADE-(\d+)(?:-\d+)?$/.exec(String(ref || ''));
+  return !!m && String(i.id) === m[1];
+}
+/** Versuchsprotokoll (siparis_iade_denemeleri) nach Webhook/Abgleich nachziehen. „tamam“ ist maßgeblich und
+ *  überschreibt auch „hata“; „hata“ nur offene Einträge. Wirft nie. */
+async function denemeGuncelle(i, ref, sonuc, iadeId) {
+  if (!ref) return;
+  const erlaubt = sonuc === 'tamam' ? ['gonderiliyor', 'belirsiz', 'hata'] : ['gonderiliyor', 'belirsiz'];
+  await pool.query(`UPDATE siparis_iade_denemeleri SET sonuc=$3, gateway_iade_id=COALESCE(gateway_iade_id, $4), bitis_at=COALESCE(bitis_at, now())
+      WHERE iade_id=$1 AND iade_ref=$2 AND sonuc = ANY($5)`, [i.id, String(ref).slice(0, 64), sonuc, kisalt(iadeId || null, 64), erlaubt]).catch(() => {});
 }
 
 /** iade.tamam (Webhook oder Abgleich): Zahlung erstattet → Rechte zurücknehmen (lib/iade.uygula). */
@@ -377,6 +391,12 @@ async function iadeTamam(s, v, kaynak) {
   if (!i) {
     await siparisOlay(s.id, 'manuel_kontrol', { kaynak, not: 'Gateway iade bildirdi ama Kap Beni’de iade kaydı yok — elle kontrol', tutar: v.tutar ?? null });
     return { sonuc: 'hata', mesaj: 'iade kaydı yok' };
+  }
+  await denemeGuncelle(i, v.iade_ref, 'tamam', v.iade_id);
+  // v1.102.3: „tamam“ für eine andere Referenz als die schon erfolgreiche → zwei Erstattungen möglich, Admin prüft
+  if (i.odeme_durum === 'basarili' && v.iade_ref && refGehoert(i, v.iade_ref) && v.iade_ref !== iadeRef(i)) {
+    await olayEinmal(s.id, 'manuel_kontrol', `iade_cift_tamam_${v.iade_ref}`, { kaynak, iade_ref: v.iade_ref, guncel_ref: iadeRef(i), tutar: v.tutar ?? null,
+      not: 'İki ayrı iade numarası için “tamam” bildirildi — çift iade olabilir, iyzico panelinde kontrol edin' });
   }
   // Idempotent: hat die POST-Antwort (200 tamam) die Erstattung schon verbucht, kommt kein zweites Ereignis
   if (i.odeme_durum !== 'basarili') {
@@ -394,6 +414,9 @@ async function iadeTamam(s, v, kaynak) {
 async function iadeHata(s, v, kaynak) {
   const i = await iadeBul(s, v);
   if (!i) return { sonuc: 'islendi' };
+  await denemeGuncelle(i, v.iade_ref, 'hata', v.iade_id);
+  // v1.102.3: „hata“ zu einem früheren Versuch (alte Referenz) ändert den laufenden Versuch nicht
+  if (v.iade_ref && refGehoert(i, v.iade_ref) && v.iade_ref !== iadeRef(i)) return { sonuc: 'islendi', mesaj: 'eski deneme' };
   const mesaj = v.mesaj?.tr || (typeof v.mesaj === 'string' ? v.mesaj : '') || 'İade ödeme sisteminde başarısız oldu.';
   const { rowCount } = await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', gateway_iade_id=COALESCE(gateway_iade_id, $3), updated_at=now()
       WHERE id=$1 AND odeme_durum='bekliyor'`,
@@ -593,9 +616,12 @@ async function esitle(s, cfg) {
     // Erstattungen ohne Webhook (iade.tamam/iade.hata/fatura.iptal verloren, Gateway-Status „alarm“)
     const i = await iadeBul(yeni);
     if (i && i.durum !== 'tamamlandi') {
-      // iadeler[].durum ist tamam|hata (Nachtrag 37). Gibt es zur selben iade_ref mehrere Einträge, zählt „tamam“.
-      const adaylar = (Array.isArray(d.iadeler) ? d.iadeler : []).filter((x) => x.iade_ref === iadeRef(i) || (i.gateway_iade_id && String(x.iade_id) === i.gateway_iade_id));
-      const g = adaylar.find((x) => String(x.durum).toLowerCase() === 'tamam') || adaylar[adaylar.length - 1];
+      // iadeler[].durum ist tamam|hata (Nachtrag 37). „tamam“ zählt für jede Referenz dieses Vorgangs (auch einen
+      // früheren Versuch – dann ist erstattet); „hata“ nur für die aktuelle Referenz (v1.102.3: KB-IADE-<id>-<n>).
+      const alle = (Array.isArray(d.iadeler) ? d.iadeler : []).filter((x) => refGehoert(i, x.iade_ref) || (i.gateway_iade_id && String(x.iade_id) === i.gateway_iade_id));
+      const tamam = alle.find((x) => String(x.durum).toLowerCase() === 'tamam');
+      const aktuell = alle.filter((x) => x.iade_ref === iadeRef(i));
+      const g = tamam || aktuell[aktuell.length - 1];
       if (g && String(g.durum).toLowerCase() === 'tamam' && i.odeme_durum !== 'basarili') await iadeTamam(yeni, g, 'esitle');
       else if (g && String(g.durum).toLowerCase() === 'hata' && i.odeme_durum === 'bekliyor') await iadeHata(yeni, g, 'esitle');
       yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
@@ -655,15 +681,17 @@ async function cronLauf() {
 
 // ── İade ─────────────────────────────────────────────────────────────────────
 
-/** iade_ref je Vorgang: eine Zeile siparis_iadeleri = ein Vorgang, jede Wiederholung schickt dieselbe Referenz. */
-const iadeRef = (i) => `KB-IADE-${i.id}`;
+/** iade_ref je Vorgang: KB-IADE-<id>; nach bestätigtem neuem Versuch (v1.102.3) KB-IADE-<id>-<n> (Spalte iade_ref).
+ *  Eine Wiederholung ohne neuen Versuch schickt dieselbe Referenz. */
+const iadeRef = (i) => i.iade_ref || `KB-IADE-${i.id}`;
 
 /**
  * POST /odeme/:id/iade (iade_ref idempotent). Antworten nach Nachtrag 37 (dienst.ts 222–284):
  *   200 {iade_id, durum:"tamam", aksiyon, belge}            → sonuc 'tamam'
  *   200 {…, tekrar:true}  (gleiche iade_ref, gespeicherter durum) → 'tamam' bzw. 'hata' je nach durum, tekrar=true
  *   502 iade_hata mit iade_id (Eintrag dort durum "hata")    → sonuc 'hata'
- *   409 iade_durum (nicht erstattbar)                        → sonuc 'reddedildi' (nichts ändern)
+ *   409 iade_durum (nicht erstattbar / parallel belegt)      → sonuc 'reddedildi' (nichts ändern)
+ *   422 iade_tutar (tutar > bezahlt − erfolgreiche İade)     → sonuc 'tutar' (nichts ändern)
  * Kein Ergebnis (Netz/Zeitüberschreitung, 500/504) oder unbekannter durum → 'belirsiz': nicht als erstattet und nicht
  * als gescheitert werten, sondern per GET /odeme/:id (iadeler[]) abgleichen.
  * → { sonuc, ok, status, kod, hata, iade_id, durum, aksiyon, belge, tekrar }
@@ -681,6 +709,7 @@ async function iadeBaslat(cfg, s, i) {
   }
   const kod = r.kod || (r.status ? `http_${r.status}` : 'ag_hatasi');
   if (r.status === 409 && kod === 'iade_durum') return { ...temel, sonuc: 'reddedildi', ok: false, kod, hata: r.hata };
+  if (r.status === 422 && kod === 'iade_tutar') return { ...temel, sonuc: 'tutar', ok: false, kod, hata: r.hata };
   if (r.status === 502 && kod === 'iade_hata') return { ...temel, sonuc: 'hata', ok: false, kod, hata: r.hata };
   // Ohne verwertbare Antwort weiß Kap Beni nicht, ob iyzico erstattet hat → abgleichen statt raten
   if (r.status === 0 || r.status === 500 || r.status === 504) return { ...temel, sonuc: 'belirsiz', ok: false, kod, hata: r.hata };
@@ -702,7 +731,7 @@ async function adminDurum(db = pool) {
     q(`SELECT siparis_no, user_id, toplam, iyzico_payment_id, basarisiz_at FROM paket_siparisleri
         WHERE saglayici=$1 AND durum_sebebi='gateway_tutar_uyusmuyor' ORDER BY id DESC LIMIT 20`, [SAGLAYICI]),
     // Gescheiterte Erstattungen (502 iade_hata / iade.hata): nichts erstattet, „Tekrar dene“ unter İadeler
-    q(`SELECT s.siparis_no, i.id, 'KB-IADE-' || i.id AS iade_ref, i.tutar, i.odeme_hata, i.gateway_iade_id, i.updated_at
+    q(`SELECT s.siparis_no, i.id, COALESCE(i.iade_ref, 'KB-IADE-' || i.id) AS iade_ref, i.tutar, i.odeme_hata, i.gateway_iade_id, i.updated_at
         FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id
         WHERE s.saglayici=$1 AND i.odeme_durum='hata' ORDER BY i.id DESC LIMIT 20`, [SAGLAYICI]),
   ]);

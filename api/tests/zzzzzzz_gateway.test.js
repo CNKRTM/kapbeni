@@ -127,14 +127,25 @@ function mockStart() {
         // v1.102.2: Antworten wie Nachtrag 37 (dienst.ts 222–284). mock.iadeModus: tamam (200) | hata (502 iade_hata,
         // Eintrag durum hata) | durum409 (409 iade_durum) | kopuk (Eintrag tamam, Verbindung bricht vor der Antwort ab)
         // | isleniyor (nur für den Rückfall-Abgleich). Gleiche iade_ref → 200 mit gespeichertem durum und tekrar:true.
+        // v1.102.3: tutar422 (422 iade_tutar), yavas (hata nach 400 ms, für den Parallel-Test); Betragsregel wie im Gateway:
+        // je Aufruf tutar ≤ bezahlt − Σ erfolgreiche İade, sonst 422; schon voll erstattet → 409.
         const z = mock.zahlungen.get(m[1]); if (!z) return send(404, { hata: 'bulunamadi' });
         const modus = mock.iadeModus;
         const r409 = () => send(409, { hata: 'iade_durum', mesaj: { tr: 'Bu ödeme iade edilemez.', de: '…', en: '…' } });
+        const r422 = () => send(422, { hata: 'iade_tutar', alan: 'tutar', mesaj: { tr: 'İade tutarı kalan tutarı aşıyor.', de: '…', en: '…' } });
         if (modus === 'durum409') return r409();
         // Wie im Gateway (27-gateway-bau-cnkrt.md): gleiche iade_ref liefert die gespeicherte Antwort, auch nach voller İade
         const vorher = body.iade_ref ? z.iadeler.find((x) => x.iade_ref === body.iade_ref) : null;
         if (vorher) return send(200, { iade_id: vorher.iade_id, durum: vorher.durum, aksiyon: vorher.aksiyon, belge: vorher.belge, tekrar: true });
         if (z.durum === 'iade') return r409();
+        if (modus === 'tutar422') return r422();
+        const tamamSum = z.iadeler.filter((x) => x.durum === 'tamam').reduce((a, x) => a + kr(x.tutar), 0);
+        if (kr(body.tutar) > kr(z.body.odenen_tutar) - tamamSum) return r422();
+        if (modus === 'yavas') {
+          const iade = { iade_id: 'iade_' + crypto.randomBytes(4).toString('hex'), iade_ref: body.iade_ref, tutar: body.tutar, aksiyon: 'cancel', belge: 'yok', durum: 'hata', zaman: new Date().toISOString() };
+          z.iadeler.push(iade);
+          return setTimeout(() => send(502, { hata: 'iade_hata', iade_id: iade.iade_id, mesaj: { tr: 'İade ödeme sisteminde başarısız oldu.' } }), 400);
+        }
         const durum = modus === 'hata' ? 'hata' : modus === 'isleniyor' ? 'isleniyor' : 'tamam';
         const iade = { iade_id: 'iade_' + crypto.randomBytes(4).toString('hex'), iade_ref: body.iade_ref, tutar: body.tutar, aksiyon: 'cancel', belge: 'e_arsiv_iptal', durum, zaman: new Date().toISOString() };
         z.iadeler.push(iade);
@@ -507,7 +518,7 @@ test('İade ohne Antwort (Verbindung weg) → bekliyor; Tekrar dene mit gleicher
 });
 
 let E;
-test('İade 502 iade_hata: als fehlgeschlagen gespeichert, nichts erstattet, Admin-Hinweis; iade.hata idempotent; Tekrar dene → tekrar hata', opts, async () => {
+test('İade 502 iade_hata: als fehlgeschlagen gespeichert, nichts erstattet, Admin-Hinweis; iade.hata idempotent; gleiche iade_ref → 200 tekrar hata; stilles Tekrar/ohne Häkchen abgelehnt', opts, async () => {
   mock.iadeModus = 'hata';
   const s = await bezahlt(); E = s.siparis_no;
   const IADE = require('../src/lib/iade');
@@ -527,12 +538,26 @@ test('İade 502 iade_hata: als fehlgeschlagen gespeichert, nichts erstattet, Adm
   const h = d.iade_hata.find((x) => x.siparis_no === E);
   assert.ok(h, 'Admin-Kachel listet die gescheiterte İade');
   assert.strictEqual(h.iade_ref, `KB-IADE-${i.id}`);
-  // Tekrar dene mit gleicher iade_ref: Gateway liefert den gespeicherten durum „hata“ mit tekrar:true
+  // v1.102.3: gleiche iade_ref → 200 {durum:"hata", tekrar:true} (Status 200!) wird als Fehler gewertet, nicht als Erfolg
   mock.iadeModus = 'tamam';
-  i = await IADE.uygula(E, {});
+  const GW = require('../src/lib/gateway');
+  const rt = await GW.iadeBaslat(await GW.ayar(), s, i);
+  assert.deepStrictEqual([rt.status, rt.sonuc, rt.ok, rt.tekrar, rt.durum], [200, 'hata', false, true, 'hata']);
   assert.strictEqual(letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`).body.iade_ref, `KB-IADE-${i.id}`);
-  assert.deepStrictEqual([i.odeme_durum, i.hak_durum], ['hata', 'bekliyor']);
-  assert.match(i.odeme_hata, /tekrar/);
+  assert.strictEqual(mock.zahlungen.get(s.gateway_odeme_id).iadeler.length, 1, 'gleiche ref → kein neuer Versuch beim Gateway');
+  // Stilles „Tekrar dene“ ohne neuen Versuch: abgelehnt, kein Gateway-Aufruf
+  let na = mock.anfragen.length;
+  await assert.rejects(IADE.uygula(E, {}), (e) => e.status === 409 && /iyzico kontrolü onaylanarak/.test(e.message));
+  assert.strictEqual(mock.anfragen.length, na);
+  // Ohne Häkchen (auch serverseitig) abgelehnt: 400, nichts gesendet, Referenz unverändert
+  await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: false, beklenenRef: `KB-IADE-${i.id}`, adminId: 3 } }), (e) => e.status === 400 && /iyzico panelinde kontrol ettim/.test(e.message));
+  await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: 'true', beklenenRef: `KB-IADE-${i.id}`, adminId: 3 } }), (e) => e.status === 400);
+  // Falsche erwartete Referenz (zweiter Tab/veraltete Seite): 409, nichts gesendet
+  await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${i.id}-2`, adminId: 3 } }), (e) => e.status === 409);
+  assert.strictEqual(mock.anfragen.length, na);
+  i = await iadeZeile(s.id);
+  assert.deepStrictEqual([i.odeme_durum, i.iade_ref, i.deneme_sira], ['hata', null, 1]);
+  assert.strictEqual(await zaehle(s.id, 'iade_tekrar_onay'), 0);
   n = await sip(E);
   assert.strictEqual(n.durum, 'odendi');
   // Abgleich ändert nichts (iadeler[].durum hata, hier schon hata)
@@ -550,13 +575,100 @@ test('İade 409 iade_durum: klare Meldung, kein Statuswechsel (neuer Vorgang zur
   const n = await sip(F);
   assert.deepStrictEqual([n.durum, n.durum_sebebi], ['odendi', s.durum_sebebi]);
   assert.strictEqual(await zaehle(s.id, 'iade_reddedildi'), 1);
-  // Bestehender (gescheiterter) Vorgang: Status bleibt hata, nur die Meldung wechselt
+  // Bestehender (gescheiterter) Vorgang, bestätigter neuer Versuch KB-IADE-<id>-2 → 409: Status bleibt hata, nur die Meldung wechselt
   const vorher = await iadeZeile((await sip(E)).id);
-  await assert.rejects(IADE.uygula(E, {}), (e) => e.status === 409);
+  await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${vorher.id}`, adminId: 3 } }),
+    (e) => e.status === 409 && /iade_durum/.test(e.message));
   const nachher = await iadeZeile((await sip(E)).id);
   assert.deepStrictEqual([nachher.odeme_durum, nachher.hak_durum, nachher.durum], [vorher.odeme_durum, vorher.hak_durum, vorher.durum]);
+  assert.strictEqual(nachher.iade_ref, `KB-IADE-${vorher.id}-2`);
   assert.match(nachher.odeme_hata, /iade_durum/);
   assert.strictEqual((await sip(E)).durum, 'odendi');
+  const d409 = (await q('SELECT * FROM siparis_iade_denemeleri WHERE iade_id=$1 ORDER BY id', [vorher.id])).rows;
+  assert.deepStrictEqual(d409.map((x) => [x.iade_ref, x.sonuc]), [[`KB-IADE-${vorher.id}`, 'hata'], [`KB-IADE-${vorher.id}-2`, 'reddedildi']]);
+  assert.strictEqual(d409[1].http_status, 409);
+  assert.strictEqual(d409[1].onay_admin_id, 3); assert.ok(d409[1].onay_at);
+  mock.iadeModus = 'tamam';
+});
+
+test('Tekrar dene (v1.102.3): 422 iade_tutar → klare Meldung, nichts geändert; Versuch mit eigener Referenz protokolliert', opts, async () => {
+  const IADE = require('../src/lib/iade');
+  const s = await sip(E);
+  const vorher = await iadeZeile(s.id);
+  assert.strictEqual(vorher.iade_ref, `KB-IADE-${vorher.id}-2`);
+  mock.iadeModus = 'tutar422';
+  await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${vorher.id}-2`, adminId: 3 } }),
+    (e) => e.status === 422 && /iade_tutar/.test(e.message) && /iyzico panelini kontrol edin/.test(e.message));
+  assert.strictEqual(letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`).body.iade_ref, `KB-IADE-${vorher.id}-3`);
+  const nachher = await iadeZeile(s.id);
+  assert.deepStrictEqual([nachher.odeme_durum, nachher.hak_durum, nachher.durum, nachher.iade_ref], ['hata', 'bekliyor', 'hata', `KB-IADE-${vorher.id}-3`]);
+  assert.strictEqual((await sip(E)).durum, 'odendi');
+  const d = (await q('SELECT sonuc, http_status, kod FROM siparis_iade_denemeleri WHERE iade_id=$1 ORDER BY id DESC LIMIT 1', [vorher.id])).rows[0];
+  assert.deepStrictEqual([d.sonuc, d.http_status, d.kod], ['tutar', 422, 'iade_tutar']);
+  mock.iadeModus = 'tamam';
+});
+
+test('Tekrar dene (v1.102.3): hata → neuer Versuch -2 → tamam; Häkchen mit Admin-Id/Zeit; Verlauf je Versuch; danach kein weiterer Versuch', opts, async () => {
+  const IADE = require('../src/lib/iade');
+  mock.iadeModus = 'hata';
+  const s = await bezahlt();
+  let i = await IADE.uygula(s.siparis_no, { sebep: 'buyer_request', aciklama: 'Test tekrar -2', adminId: 3 });
+  assert.deepStrictEqual([i.odeme_durum, i.durum], ['hata', 'hata']);
+  mock.iadeModus = 'tamam';
+  const t0 = new Date(Date.now() - 1000);
+  i = await IADE.uygula(s.siparis_no, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${i.id}`, adminId: 3 } });
+  const a = letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`);
+  assert.deepStrictEqual([a.body.iade_ref, a.body.tutar, a.imzaOk], [`KB-IADE-${i.id}-2`, '418.80', true]);
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.iade_ref, i.deneme_sira, i.odeme_hata], ['basarili', 'basarili', `KB-IADE-${i.id}-2`, 2, null]);
+  const n = await sip(s.siparis_no);
+  assert.strictEqual(n.durum, 'iade');
+  assert.strictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [n.abonelik_id])).rows[0].durum, 'iade');
+  const z = mock.zahlungen.get(s.gateway_odeme_id);
+  assert.deepStrictEqual(z.iadeler.map((x) => [x.iade_ref, x.durum]), [[`KB-IADE-${i.id}`, 'hata'], [`KB-IADE-${i.id}-2`, 'tamam']]);
+  const d = (await q('SELECT * FROM siparis_iade_denemeleri WHERE iade_id=$1 ORDER BY id', [i.id])).rows;
+  assert.deepStrictEqual(d.map((x) => [x.sira, x.iade_ref, x.sonuc, x.http_status]), [[1, `KB-IADE-${i.id}`, 'hata', 502], [2, `KB-IADE-${i.id}-2`, 'tamam', 200]]);
+  assert.deepStrictEqual([d[0].admin_id, d[0].onay_admin_id, d[0].onay_at], [3, null, null]);
+  assert.deepStrictEqual([d[1].admin_id, d[1].onay_admin_id], [3, 3]);
+  assert.ok(d[1].onay_at >= t0 && d[1].onay_metni === 'iyzico panelinde kontrol ettim, iade yapılmamış');
+  const ol = (await olaylar(s.id)).filter((x) => x.olay === 'iade_tekrar_onay');
+  assert.strictEqual(ol.length, 1);
+  assert.deepStrictEqual([ol[0].detay.admin_id, ol[0].detay.eski_ref, ol[0].detay.yeni_ref], [3, `KB-IADE-${i.id}`, `KB-IADE-${i.id}-2`]);
+  assert.strictEqual(await zaehle(s.id, 'iade_hak_geri_alindi'), 1);
+  // iade.tamam-Webhook zur neuen Referenz ist idempotent; Nachzügler iade.hata zur alten Referenz ändert nichts
+  await webhook('iade.tamam', s, { iade_id: i.gateway_iade_id, iade_ref: `KB-IADE-${i.id}-2`, tutar: '418.80', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+  await webhook('iade.hata', s, { iade_id: z.iadeler[0].iade_id, iade_ref: `KB-IADE-${i.id}`, kod: 'iade_hata' });
+  assert.strictEqual((await iadeZeile(s.id)).odeme_durum, 'basarili');
+  assert.strictEqual(await zaehle(s.id, 'iade_odeme_basarili'), 1);
+  // Kein weiterer Versuch möglich (nicht mehr hata)
+  const na = mock.anfragen.length;
+  await assert.rejects(IADE.uygula(s.siparis_no, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${i.id}-2`, adminId: 3 } }), (e) => e.status === 409);
+  assert.strictEqual(mock.anfragen.length, na);
+  // Abgleich: GET iadeler[] mit hata(-1) und tamam(-2) → bleibt erstattet
+  await require('../src/lib/gateway').esitle(await sip(s.siparis_no));
+  assert.strictEqual((await iadeZeile(s.id)).odeme_durum, 'basarili');
+});
+
+test('Tekrar dene (v1.102.3): Doppelklick/parallel → genau ein Gateway-Aufruf, der zweite 409', opts, async () => {
+  const IADE = require('../src/lib/iade');
+  mock.iadeModus = 'hata';
+  const s = await bezahlt();
+  const i = await IADE.uygula(s.siparis_no, { sebep: 'buyer_request', aciklama: 'Test parallel' });
+  assert.strictEqual(i.odeme_durum, 'hata');
+  mock.iadeModus = 'yavas';
+  const na = mock.anfragen.length;
+  const opt = { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${i.id}`, adminId: 3 } };
+  const r = await Promise.allSettled([IADE.uygula(s.siparis_no, opt), IADE.uygula(s.siparis_no, opt)]);
+  assert.strictEqual(r.filter((x) => x.status === 'fulfilled').length, 1, JSON.stringify(r.map((x) => x.status)));
+  const abgelehnt = r.find((x) => x.status === 'rejected');
+  assert.strictEqual(abgelehnt.reason.status, 409);
+  const gesendet = mock.anfragen.slice(na).filter((x) => x.pfad.endsWith('/iade'));
+  assert.deepStrictEqual(gesendet.map((x) => x.body.iade_ref), [`KB-IADE-${i.id}-2`]);
+  // Derselbe Klick nach dem Ende (veraltete Seite): Referenz passt nicht mehr → 409, nichts gesendet
+  await assert.rejects(IADE.uygula(s.siparis_no, opt), (e) => e.status === 409);
+  assert.strictEqual(mock.anfragen.slice(na).filter((x) => x.pfad.endsWith('/iade')).length, 1);
+  const z = await iadeZeile(s.id);
+  assert.deepStrictEqual([z.odeme_durum, z.iade_ref, z.deneme_sira], ['hata', `KB-IADE-${i.id}-2`, 2]);
+  assert.strictEqual(await zaehle(s.id, 'iade_tekrar_onay'), 1);
   mock.iadeModus = 'tamam';
 });
 
