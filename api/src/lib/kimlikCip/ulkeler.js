@@ -43,7 +43,9 @@ let _ad = null;
 function ulkeAdi(kod2, dil = 'tr') {
   try {
     if (!_ad || _ad.dil !== dil) _ad = { dil, f: new Intl.DisplayNames([dil], { type: 'region' }) };
-    const n = _ad.f.of(String(kod2 || '').toUpperCase());
+    // Kosovo führt in Zertifikaten C=KS, Intl kennt nur den Benutzercode XK
+    const k = String(kod2 || '').toUpperCase();
+    const n = _ad.f.of(k === 'KS' ? 'XK' : k);
     return n && n !== kod2 ? n : String(kod2 || '');
   } catch { return String(kod2 || ''); }
 }
