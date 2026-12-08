@@ -2798,6 +2798,24 @@ Audit-Paket Kupon (`uebergabe/24-audit-kupon-cankartim.md` + Nachtrag Belegrabat
   274,32 (keine Karte eingegeben), AR/RTL. Bestellung KB-000077 danach als fehlgeschlagen markiert (Reservierung iptal),
   TEST10 deaktiviert. Admin-Fotos über headless Chromium mit Test-Admin-Sitzung (ohne Passwort), danach Test-Admins aus.
 
+### 2026-12-08 — P4-Nebenbefunde: favoriler-Whitelist, tote requireAdmin-Routen (v1.96.3)
+Nachtrag zu P4 (v1.86.0/v1.86.1, Bericht `uebergabe/24-P4-ergebnis.md`: Feld-Whitelist `lib/oeffentlich.js`, alle
+`/api/admin/*` → 410). Bericht dieses Schritts: `uebergabe/25-nebenbefunde-ergebnis.md`.
+- `GET /api/favoriler`: vorher `i.*` (alle Spalten fremder İlanlar, u. a. `ai_*`, `sikayet_sayisi`, `gizli_*`, `admin_kontrol_*`,
+  `alici_id`, `parked`). Jetzt `oeffentlichListe()` (gleiche Whitelist wie die öffentliche Liste) plus `kategori_slug`.
+  Probe an Örnek-İlan 82: 83 → 37 Felder, keine internen Felder. Alles, was `ilanZuListing` (SPA = App 0.7.0) liest, bleibt.
+  Weiter kein Sichtbarkeitsfilter: eigene Favoriten bleiben in der Liste wie bisher.
+- `requireAdmin` aus den Kunden-Routen entfernt (prüfte nur `users.rol='admin'`, ohne `admin_roller`/`admin_log`; kein Aufrufer
+  in SPA, App, Admin oder Tests), jetzt **410**: `GET /api/abonelik/admin`, `GET /api/destek/ticket/admin`,
+  `PATCH /api/destek/ticket/:id`, `GET /api/destek/oneri/admin`, `GET /api/sikayet/admin`, `PATCH /api/sikayet/:id`
+  (letzteres war ohnehin kaputt: Regex `/^d+$/` lehnte jede Id ab). Ersatz im Admin :3002 (Abonelikler, Destek Talepleri,
+  Öneriler, Şikayetler/ilan-sikayet). `requireAdmin` bleibt nur noch in `middleware/auth.js` (exportiert, unbenutzt).
+  Kundenrouten unverändert: `/abonelik/paketler|benim|kupon-kontrol`, `/destek/ticket`, `/ticket/benim`, `/tickets/:id(/mesaj)`,
+  `/destek/oneri`, `POST /sikayet`, `/sikayet/benim`.
+- Auffällig (nicht geändert): Eine Login-Link-Sitzung (`kapsam: super_kasse`) bekommt auf `/favoriler`, `/bildirimler/ozet`,
+  `/kimlik/app/durum` 403; die Favoriler-Seite zeigt dann „Favoriler yüklenemedi.“ statt eines Login-Hinweises.
+- Push vom Server scheitert weiter (Host key) → GitHub per Bundle vom PC.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.
