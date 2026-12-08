@@ -83,7 +83,7 @@ function gwPruefe(body) {
 // ── Gateway-Attrappe ─────────────────────────────────────────────────────────
 const sha = (b) => crypto.createHash('sha256').update(b || '').digest('hex');
 const imza = (sec, ts, n, m, p, b) => crypto.createHmac('sha256', sec).update(`${ts}\n${n}\n${m}\n${p}\n${sha(b)}`).digest('hex');
-const mock = { anfragen: [], zahlungen: new Map(), n: 0, server: null };
+const mock = { anfragen: [], zahlungen: new Map(), n: 0, server: null, iadeModus: 'tamam' };
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 
 function mockStart() {
@@ -124,10 +124,24 @@ function mockStart() {
       if (req.method === 'GET' && m) return mock.zahlungen.has(m[1]) ? send(200, PDF, 'application/pdf') : send(404, { hata: 'bulunamadi' });
       m = alt.match(/^\/odeme\/([^/]+)\/iade$/);
       if (req.method === 'POST' && m) {
+        // v1.102.2: Antworten wie Nachtrag 37 (dienst.ts 222–284). mock.iadeModus: tamam (200) | hata (502 iade_hata,
+        // Eintrag durum hata) | durum409 (409 iade_durum) | kopuk (Eintrag tamam, Verbindung bricht vor der Antwort ab)
+        // | isleniyor (nur für den Rückfall-Abgleich). Gleiche iade_ref → 200 mit gespeichertem durum und tekrar:true.
         const z = mock.zahlungen.get(m[1]); if (!z) return send(404, { hata: 'bulunamadi' });
-        const iade = { iade_id: 'iade_' + crypto.randomBytes(4).toString('hex'), iade_ref: body.iade_ref, tutar: body.tutar, aksiyon: 'cancel', belge: 'e_arsiv_iptal', durum: 'isleniyor', zaman: new Date().toISOString() };
+        const modus = mock.iadeModus;
+        const r409 = () => send(409, { hata: 'iade_durum', mesaj: { tr: 'Bu ödeme iade edilemez.', de: '…', en: '…' } });
+        if (modus === 'durum409') return r409();
+        // Wie im Gateway (27-gateway-bau-cnkrt.md): gleiche iade_ref liefert die gespeicherte Antwort, auch nach voller İade
+        const vorher = body.iade_ref ? z.iadeler.find((x) => x.iade_ref === body.iade_ref) : null;
+        if (vorher) return send(200, { iade_id: vorher.iade_id, durum: vorher.durum, aksiyon: vorher.aksiyon, belge: vorher.belge, tekrar: true });
+        if (z.durum === 'iade') return r409();
+        const durum = modus === 'hata' ? 'hata' : modus === 'isleniyor' ? 'isleniyor' : 'tamam';
+        const iade = { iade_id: 'iade_' + crypto.randomBytes(4).toString('hex'), iade_ref: body.iade_ref, tutar: body.tutar, aksiyon: 'cancel', belge: 'e_arsiv_iptal', durum, zaman: new Date().toISOString() };
         z.iadeler.push(iade);
-        return send(201, { iade_id: iade.iade_id, durum: 'isleniyor', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+        if (durum === 'tamam') { z.durum = 'iade'; z.iade_tutar = body.tutar; }
+        if (modus === 'hata') return send(502, { hata: 'iade_hata', iade_id: iade.iade_id, mesaj: { tr: 'İade ödeme sisteminde başarısız oldu.', de: '…', en: '…' } });
+        if (modus === 'kopuk') { req.socket.destroy(); return; }
+        return send(200, { iade_id: iade.iade_id, durum, aksiyon: iade.aksiyon, belge: iade.belge });
       }
       return send(404, { hata: 'yok' });
     });
@@ -421,26 +435,162 @@ test('fatura.hazir: schnelle 2xx, Rechnungsdaten sofort, PDF im Hintergrund, Mai
   assert.strictEqual(pdf.status, 200);
 });
 
-test('İade über das Gateway: bekliyor → iade.tamam (Abo beendet) → fatura.iptal (fertig)', opts, async () => {
-  await q('UPDATE paket_siparisleri SET fatura_eposta=NULL WHERE siparis_no=$1', [A]);   // keine Mail an Testadresse
+// ── İade nach den verbindlichen Antworten (Nachtrag 37, v1.102.2) ────────────
+const zaehle = async (sid, ad) => (await olaylar(sid)).filter((x) => x.olay === ad).length;
+const iadeZeile = async (sid) => (await q('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [sid])).rows[0];
+/** Neue bezahlte Testbestellung (Süper-30-Preis 418,80) ohne Mail an die Testadresse. */
+async function bezahlt() {
+  const r = await baslat(t1, { paket_id: p349 });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  const s = await sip(r.body.siparis_no);
+  assert.strictEqual((await webhook('odeme.basarili', s, { odenen_tutar: '418.80', iyzico_payment_id: 'pm_' + s.id })).status, 200);
+  await q('UPDATE paket_siparisleri SET fatura_eposta=NULL WHERE id=$1', [s.id]);
+  const n = await sip(r.body.siparis_no);
+  assert.strictEqual(n.durum, 'odendi');
+  return n;
+}
+
+test('İade 200 tamam: sofort erstattet, aksiyon/belge abgelegt; iade.tamam danach idempotent; fatura.iptal schließt ab', opts, async () => {
+  mock.iadeModus = 'tamam';
+  await q('UPDATE paket_siparisleri SET fatura_eposta=NULL WHERE siparis_no=$1', [A]);
   const IADE = require('../src/lib/iade');
-  let i = await IADE.uygula(A, { sebep: 'buyer_request', aciklama: 'Test 26-G' });
+  let i = await IADE.uygula(A, { sebep: 'buyer_request', aciklama: 'Test 200 tamam' });
   const s = await sip(A);
   const a = letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`);
   assert.strictEqual(a.imzaOk, true);
   assert.deepStrictEqual([a.body.tutar, a.body.sebep, a.body.iade_ref], ['418.80', 'buyer_request', `KB-IADE-${i.id}`]);
-  assert.deepStrictEqual([i.odeme_durum, i.odeme_aksiyon, i.belge_aksiyon, i.belge_durum], ['bekliyor', 'cancel', 'e_arsiv_iptal', 'bekliyor']);
-  assert.strictEqual(s.durum, 'odendi');
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.odeme_aksiyon, i.belge_aksiyon, i.belge_durum, i.gateway_belge, i.odeme_hata],
+    ['basarili', 'basarili', 'cancel', 'e_arsiv_iptal', 'bekliyor', 'e_arsiv_iptal', null]);
+  assert.match(i.gateway_iade_id, /^iade_/);
+  assert.strictEqual(s.durum, 'iade');
+  assert.strictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [s.abonelik_id])).rows[0].durum, 'iade');
+  // Das Gateway schickt danach iade.tamam (DI:281) → keine zweite Buchung, kein zweites Ereignis
   const w = await webhook('iade.tamam', s, { iade_id: i.gateway_iade_id, iade_ref: `KB-IADE-${i.id}`, tutar: '418.80', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
   assert.strictEqual(w.status, 200);
-  i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
-  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.belge_durum, i.durum], ['basarili', 'basarili', 'bekliyor', 'isleniyor']);
-  assert.strictEqual((await sip(A)).durum, 'iade');
-  assert.strictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [s.abonelik_id])).rows[0].durum, 'iade');
+  assert.strictEqual(await zaehle(s.id, 'iade_odeme_basarili'), 1);
+  assert.strictEqual(await zaehle(s.id, 'iade_hak_geri_alindi'), 1);
   assert.strictEqual((await webhook('fatura.iptal', s, { no: 'KBT2026000000001', ettn: 'x' })).status, 200);
-  i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
+  i = await iadeZeile(s.id);
   assert.deepStrictEqual([i.belge_durum, i.durum], ['basarili', 'tamamlandi']);
   assert.strictEqual((await sip(A)).fatura_durum, 'iptal');
+  // Erneuter Aufruf (Admin klickt nochmals): fertig, kein Gateway-Aufruf
+  const n = mock.anfragen.length;
+  assert.strictEqual((await IADE.uygula(A, {})).durum, 'tamamlandi');
+  assert.strictEqual(mock.anfragen.length, n);
+});
+
+test('İade ohne Antwort (Verbindung weg) → bekliyor; Tekrar dene mit gleicher iade_ref → 200 tekrar:true tamam, genau eine Rücknahme', opts, async () => {
+  mock.iadeModus = 'kopuk';
+  await q('UPDATE paket_siparisleri SET fatura_eposta=NULL WHERE siparis_no=$1', [B]);
+  const IADE = require('../src/lib/iade');
+  let i = await IADE.uygula(B, { sebep: 'other', aciklama: 'Test tekrar' });
+  const s = await sip(B);
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.durum], ['bekliyor', 'bekliyor', 'isleniyor']);
+  assert.match(i.odeme_hata, new RegExp(`aynı iade_ref \\(KB-IADE-${i.id}\\)`));
+  assert.strictEqual(s.durum, 'odendi', 'nichts als erstattet markiert');
+  assert.strictEqual((await q('SELECT durum FROM kupon_kullanimlari WHERE siparis_id=$1', [s.id])).rows[0].durum, 'kullanildi');
+  mock.iadeModus = 'tamam';
+  i = await IADE.uygula(B, {});
+  const a = letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`);
+  assert.strictEqual(a.body.iade_ref, `KB-IADE-${i.id}`, 'gleiche iade_ref');
+  assert.strictEqual(mock.zahlungen.get(s.gateway_odeme_id).iadeler.length, 1, 'Gateway hat nur einen Eintrag');
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.durum], ['basarili', 'basarili', 'tamamlandi']);
+  assert.strictEqual((await sip(B)).durum, 'iade');
+  assert.strictEqual((await q('SELECT durum FROM kupon_kullanimlari WHERE siparis_id=$1', [s.id])).rows[0].durum, 'iade');
+  const ol = await olaylar(s.id);
+  assert.strictEqual(ol.filter((x) => x.olay === 'iade_odeme_basarili').length, 1);
+  assert.strictEqual(ol.find((x) => x.olay === 'iade_odeme_basarili').detay.tekrar, true);
+  assert.strictEqual(ol.filter((x) => x.olay === 'iade_hak_geri_alindi').length, 1);
+  // Nachzügler iade.tamam ändert nichts mehr
+  await webhook('iade.tamam', s, { iade_id: i.gateway_iade_id, iade_ref: `KB-IADE-${i.id}`, tutar: '376.92', aksiyon: 'cancel', belge: 'e_arsiv_iptal' });
+  assert.strictEqual(await zaehle(s.id, 'iade_odeme_basarili'), 1);
+});
+
+let E;
+test('İade 502 iade_hata: als fehlgeschlagen gespeichert, nichts erstattet, Admin-Hinweis; iade.hata idempotent; Tekrar dene → tekrar hata', opts, async () => {
+  mock.iadeModus = 'hata';
+  const s = await bezahlt(); E = s.siparis_no;
+  const IADE = require('../src/lib/iade');
+  let i = await IADE.uygula(E, { sebep: 'buyer_request', aciklama: 'Test 502' });
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.durum], ['hata', 'bekliyor', 'hata']);
+  assert.match(i.gateway_iade_id, /^iade_/, 'iade_id aus der 502-Antwort gespeichert');
+  assert.match(i.odeme_hata, /iade_hata — İade ödeme sisteminde başarısız oldu\. Hiçbir tutar iade edilmiş sayılmadı\./);
+  let n = await sip(E);
+  assert.strictEqual(n.durum, 'odendi');
+  assert.notStrictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [n.abonelik_id])).rows[0].durum, 'iade');
+  const c = (await q("SELECT status, hata FROM gateway_cagrilari WHERE yol LIKE '%/iade' AND created_at >= $1 ORDER BY id DESC LIMIT 1", [START])).rows[0];
+  assert.deepStrictEqual([c.status, c.hata], [502, 'iade_hata']);
+  // Webhook iade.hata kommt gleichzeitig → kein zweites Ereignis, nichts erstattet
+  assert.strictEqual((await webhook('iade.hata', s, { iade_id: i.gateway_iade_id, kod: 'iade_hata', mesaj: { tr: 'İade ödeme sisteminde başarısız oldu.' } })).status, 200);
+  assert.strictEqual(await zaehle(s.id, 'iade_odeme_hata'), 1);
+  const d = await require('../src/lib/gateway').adminDurum();
+  const h = d.iade_hata.find((x) => x.siparis_no === E);
+  assert.ok(h, 'Admin-Kachel listet die gescheiterte İade');
+  assert.strictEqual(h.iade_ref, `KB-IADE-${i.id}`);
+  // Tekrar dene mit gleicher iade_ref: Gateway liefert den gespeicherten durum „hata“ mit tekrar:true
+  mock.iadeModus = 'tamam';
+  i = await IADE.uygula(E, {});
+  assert.strictEqual(letzteAnfrage(`/odeme/${s.gateway_odeme_id}/iade`).body.iade_ref, `KB-IADE-${i.id}`);
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum], ['hata', 'bekliyor']);
+  assert.match(i.odeme_hata, /tekrar/);
+  n = await sip(E);
+  assert.strictEqual(n.durum, 'odendi');
+  // Abgleich ändert nichts (iadeler[].durum hata, hier schon hata)
+  await require('../src/lib/gateway').esitle(n);
+  assert.strictEqual((await iadeZeile(s.id)).odeme_durum, 'hata');
+});
+
+let F;
+test('İade 409 iade_durum: klare Meldung, kein Statuswechsel (neuer Vorgang zurückgenommen, bestehender unverändert)', opts, async () => {
+  mock.iadeModus = 'durum409';
+  const s = await bezahlt(); F = s.siparis_no;
+  const IADE = require('../src/lib/iade');
+  await assert.rejects(IADE.uygula(F, { sebep: 'buyer_request' }), (e) => e.status === 409 && /iade_durum/.test(e.message) && /hiçbir değişiklik yapılmadı/.test(e.message));
+  assert.strictEqual(await iadeZeile(s.id), undefined, 'kein İade-Vorgang bleibt stehen');
+  const n = await sip(F);
+  assert.deepStrictEqual([n.durum, n.durum_sebebi], ['odendi', s.durum_sebebi]);
+  assert.strictEqual(await zaehle(s.id, 'iade_reddedildi'), 1);
+  // Bestehender (gescheiterter) Vorgang: Status bleibt hata, nur die Meldung wechselt
+  const vorher = await iadeZeile((await sip(E)).id);
+  await assert.rejects(IADE.uygula(E, {}), (e) => e.status === 409);
+  const nachher = await iadeZeile((await sip(E)).id);
+  assert.deepStrictEqual([nachher.odeme_durum, nachher.hak_durum, nachher.durum], [vorher.odeme_durum, vorher.hak_durum, vorher.durum]);
+  assert.match(nachher.odeme_hata, /iade_durum/);
+  assert.strictEqual((await sip(E)).durum, 'odendi');
+  mock.iadeModus = 'tamam';
+});
+
+test('Abgleich (Cron): iadeler[].durum hata → fehlgeschlagen; Zahlung iade ohne Vorgang / iade_kismi → einmal „elle kontrol“, nichts zurückgenommen', opts, async () => {
+  const GW = require('../src/lib/gateway');
+  const IADE = require('../src/lib/iade');
+  // 1) Antwort unklar (isleniyor) → bekliyor; Gateway meldet später hata nur im GET → Cron übernimmt
+  mock.iadeModus = 'isleniyor';
+  const s = await bezahlt();
+  let i = await IADE.uygula(s.siparis_no, { sebep: 'buyer_request' });
+  assert.strictEqual(i.odeme_durum, 'bekliyor');
+  mock.zahlungen.get(s.gateway_odeme_id).iadeler[0].durum = 'hata';
+  await q("UPDATE siparis_iadeleri SET updated_at=now() - interval '11 minutes' WHERE id=$1", [i.id]);
+  const o = await GW.cronLauf();
+  assert.ok(o.esitlenen >= 1);
+  i = await iadeZeile(s.id);
+  assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.durum], ['hata', 'bekliyor', 'hata']);
+  assert.strictEqual((await sip(s.siparis_no)).durum, 'odendi');
+  // 2) Zahlung beim Gateway „iade“, hier kein Vorgang (F) → einmal manuel_kontrol, Bestellung bleibt bezahlt
+  const f = await sip(F);
+  const zf = mock.zahlungen.get(f.gateway_odeme_id); zf.durum = 'iade'; zf.iade_tutar = '418.80';
+  await GW.esitle(f); await GW.esitle(await sip(F));
+  const mk = (await olaylar(f.id)).filter((x) => x.olay === 'manuel_kontrol');
+  assert.strictEqual(mk.length, 1); assert.strictEqual(mk[0].detay.anahtar, 'esitle_iade_kayit_yok');
+  assert.strictEqual((await sip(F)).durum, 'odendi');
+  assert.notStrictEqual((await q('SELECT durum FROM abonelikler WHERE id=$1', [f.abonelik_id])).rows[0].durum, 'iade');
+  // 3) A ist voll erstattet (tamamlandi), Gateway zeigt iade_kismi → einmal manuel_kontrol
+  const a = await sip(A);
+  const za = mock.zahlungen.get(a.gateway_odeme_id); za.durum = 'iade_kismi'; za.iade_tutar = '100.00';
+  await GW.esitle(a); await GW.esitle(a);
+  const mka = (await olaylar(a.id)).filter((x) => x.olay === 'manuel_kontrol' && x.detay.anahtar === 'esitle_iade_kismi');
+  assert.strictEqual(mka.length, 1); assert.strictEqual(mka[0].detay.iade_tutar, '100.00');
+  assert.strictEqual((await iadeZeile(a.id)).durum, 'tamamlandi');
+  mock.iadeModus = 'tamam';
 });
 
 test('odeme.basarisiz (kod odeme_basarisiz), unbekannte Bestellung, unbekanntes Ereignis → je 2xx', opts, async () => {
@@ -512,10 +662,15 @@ test('Rückfall İade: iade.tamam/fatura.iptal gingen verloren → Abgleich übe
   await GW.esitle(s);
   s = await sip(D);
   assert.strictEqual(s.fatura_no, 'KBT2026000000002');
+  mock.iadeModus = 'isleniyor';
   let i = await require('../src/lib/iade').uygula(D, { sebep: 'buyer_request', aciklama: 'Test Rückfall' });
+  mock.iadeModus = 'tamam';
   assert.strictEqual(i.odeme_durum, 'bekliyor');
-  // Gateway hat erstattet und storniert, aber keine Webhooks zugestellt (Status alarm)
-  z.iadeler[0].durum = 'tamam'; z.durum = 'iade'; z.iade_tutar = z.body.odenen_tutar; z.fatura = { ...z.fatura, durum: 'iptal' };
+  // Gateway hat erstattet und storniert, aber keine Webhooks zugestellt (Status alarm). Zur selben iade_ref stehen
+  // ein gescheiterter und ein erfolgreicher Eintrag – „tamam“ zählt.
+  z.iadeler[0].durum = 'hata';
+  z.iadeler.push({ ...z.iadeler[0], iade_id: 'iade_zweit', durum: 'tamam' });
+  z.durum = 'iade'; z.iade_tutar = z.body.odenen_tutar; z.fatura = { ...z.fatura, durum: 'iptal' };
   await GW.esitle(await sip(D));
   i = (await q('SELECT * FROM siparis_iadeleri WHERE id=$1', [i.id])).rows[0];
   assert.deepStrictEqual([i.odeme_durum, i.hak_durum, i.belge_durum, i.durum], ['basarili', 'basarili', 'basarili', 'tamamlandi']);

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.102.2 — 2026-12-08
+
+Gateway-İade nach verbindlichen Antworten: 200 tamam/tekrar idempotent, 502 iade_hata als Fehler mit Tekrar dene, 409 iade_durum ohne Statuswechsel, Abgleich iade/iade_kismi; Test-Aufräumen nur eigene Bestellungen
+
 ## 1.102.1 — 2026-12-08
 
 Gateway nach Betreiber-Antworten: Webhook-Pfad/rohe Bytes/Key-Id, schnelle 2xx (PDF im Hintergrund), Abgleich inkl. İade und 24 h, durum-Werte, tutar_uyusmuyor → manuelle Erstattung, Zeilenregeln ad/kod/aciklama, Kupon-Rundung Regel 1, 422 hatalar; ENV-Rückfall GATEWAY_KAPBENI_*, Standardmodus test

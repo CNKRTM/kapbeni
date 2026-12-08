@@ -3724,7 +3724,8 @@ const OLAY_AD={olusturuldu:'Sipariş oluşturuldu',iyzico_baslatildi:'iyzico öd
   fatura_taslak:'KolayBi fatura taslağı',fatura_olusturuldu:'e-Belge oluşturuldu (GİB)',fatura_gonderildi:'Fatura müşteriye e-postalandı',fatura_hata:'Fatura hatası',
   fatura_bekliyor:'Fatura bekliyor',fatura_pdf_hata:'Fatura PDF alınamadı',fatura_mail_hata:'Fatura e-postası gönderilemedi',
   iade_baslatildi:'İade başlatıldı',iade_odeme_basarili:'iyzico iadesi başarılı',iade_odeme_hata:'iyzico iadesi başarısız',iade_hak_geri_alindi:'Paket/kredi geri alındı',
-  iade_hak_hata:'Paket/kredi geri alınamadı',iade_earsiv_iptal:'e-Arşiv iptal edildi',iade_belge_manuel:'e-Fatura: elle işlem gerekli',iade_belge_hata:'Fatura iptali başarısız'};
+  iade_hak_hata:'Paket/kredi geri alınamadı',iade_earsiv_iptal:'e-Arşiv iptal edildi',iade_belge_manuel:'e-Fatura: elle işlem gerekli',iade_belge_hata:'Fatura iptali başarısız',
+  iade_odeme_bekliyor:'İade: ödeme sistemi yanıtı bekleniyor',iade_reddedildi:'İade reddedildi (ödeme iade edilemez)',manuel_kontrol:'Elle kontrol gerekli',manuel_iade_gerekli:'Manuel iade gerekli'};
 async function vSiparisDetay(no){
   Vloading();
   const d=await api('/siparisler/'+encodeURIComponent(no)).catch(()=>null);
@@ -3990,7 +3991,17 @@ async function vIadeler(){
   const d=await api('/iadeler').catch(()=>null);
   if(!d||d.hata){ V('<div class="card"><div class="card-body">Yüklenemedi.</div></div>'); return; }
   const say=k=>(d.satirlar||[]).filter(x=>x.durum===k).length;
-  V(`<div class="kpi-grid">
+  // v1.102.2: gescheiterte Erstattungen (Gateway 502 iade_hata / iade.hata) als roter Hinweis oben, „Tekrar dene“ mit gleicher iade_ref
+  const gw=i=>i.saglayici==='cankartim_gateway', ref=i=>'KB-IADE-'+i.id;
+  const hatali=(d.satirlar||[]).filter(i=>i.odeme_durum==='hata');
+  const hataKutu=hatali.length?`<div class="card" style="margin-bottom:12px;border:1px solid #fecaca;background:#fef2f2"><div class="card-body" style="color:#b91c1c;font-size:13px">
+      <strong>⚠ Başarısız iade (${hatali.length})</strong> — Ödeme sistemi iadeyi gerçekleştirmedi. Hiçbir tutar iade edilmiş sayılmadı; paket/kredi müşteride duruyor.
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">${hatali.map(i=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border:1px solid #fecaca;border-radius:9px;padding:8px 10px">
+        <div style="flex:1 1 260px;min-width:0"><a href="#/siparisler/${encodeURIComponent(i.siparis_no)}"><b>${escH(i.siparis_no)}</b></a> · ${tlFmt(i.tutar)}${gw(i)?` · <code style="font-size:11.5px">${escH(ref(i))}</code>`:''}
+          <div style="font-size:12px;color:#b91c1c;overflow-wrap:anywhere">${escH(i.odeme_hata||'Hata')}</div></div>
+        ${d.duzenle?`<button class="btn btn-danger btn-sm" title="${gw(i)?'Aynı iade numarasıyla ('+escH(ref(i))+') yeniden gönderilir; çift iade olmaz':'Ödeme adımı yeniden denenir'}" onclick="iadeDialog('${escH(i.siparis_no)}',${Number(i.tutar)},true,${gw(i)?`'${ref(i)}'`:'null'})">↻ Tekrar dene</button>`:''}</div>`).join('')}</div>
+    </div></div>`:'';
+  V(`${hataKutu}<div class="kpi-grid">
       ${statCard('İade',(d.satirlar||[]).length,'toplam','#1a2e4a','↩️')}
       ${statCard('Tamamlandı',say('tamamlandi'),'','#15803d')}
       ${statCard('Elle işlem',say('manuel'),'e-Fatura iptali vb.',say('manuel')?'#7c3aed':'#1a2e4a')}
@@ -4006,21 +4017,21 @@ async function vIadeler(){
         <td>${noRozet(i.musteri_no,null,i.tur)}<div style="font-size:12px;color:#64748b">${escH(i.musteri||'')}</div></td>
         <td style="text-align:right;font-weight:700">${tlFmt(i.tutar)}</td>
         <td style="font-size:12.5px">${escH(IADE_SEBEP[i.sebep]||i.sebep)}${i.aciklama?`<div style="color:#94a3b8;font-size:11.5px">${escH(i.aciklama)}</div>`:''}</td>
-        <td style="text-align:center">${iadeRozet(i.odeme_durum)}<div style="font-size:11px;color:#94a3b8">${i.odeme_aksiyon==='cancel'?'iptal':'iade'}</div>${i.odeme_hata?`<div style="font-size:11px;color:#b91c1c">${escH(i.odeme_hata)}</div>`:''}</td>
+        <td style="text-align:center">${iadeRozet(i.odeme_durum)}<div style="font-size:11px;color:#94a3b8">${i.odeme_aksiyon==='cancel'?'iptal':'iade'}${gw(i)?` · ${escH(ref(i))}`:''}${i.gateway_belge?` · belge: ${escH(i.gateway_belge)}`:''}</div>${i.odeme_hata?`<div style="font-size:11px;color:${i.odeme_durum==='hata'?'#b91c1c':'#a16207'};max-width:240px;margin:0 auto">${escH(i.odeme_hata)}</div>`:''}</td>
         <td style="text-align:center">${iadeRozet(i.hak_durum)}</td>
         <td style="text-align:center">${iadeRozet(i.belge_durum)}${i.belge_hata?`<div style="font-size:11px;color:#64748b;max-width:220px">${escH(i.belge_hata)}</div>`:''}</td>
         <td style="text-align:center">${iadeRozet(i.durum)}</td>
         <td style="font-size:12px;color:#64748b">${fmtDateTime(i.created_at)}<div>${escH(i.admin_ad||'')}</div></td>
         <td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="mhPdf('/iadeler/${encodeURIComponent(i.siparis_no)}/pdf',this)">PDF</button>
-          ${d.duzenle&&['hata','isleniyor','bekliyor'].includes(i.durum)?`<button class="btn btn-primary btn-sm" onclick="iadeDialog('${escH(i.siparis_no)}',${Number(i.tutar)},true)">Yeniden dene</button>`:''}</td></tr>`).join('')
+          ${d.duzenle&&['hata','isleniyor','bekliyor'].includes(i.durum)?`<button class="btn ${i.odeme_durum==='hata'?'btn-danger':'btn-primary'} btn-sm" onclick="iadeDialog('${escH(i.siparis_no)}',${Number(i.tutar)},true,${gw(i)?`'${ref(i)}'`:'null'})">Tekrar dene</button>`:''}</td></tr>`).join('')
         :`<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:32px">Henüz iade yok</td></tr>`}</tbody>
     </table></div></div>`);
 }
 // Bestätigungsdialog: Grund, Notiz, Kontrollwort İADE
-function iadeDialog(no,tutar,devam){
+function iadeDialog(no,tutar,devam,iadeRef){
   const d=document.createElement('div'); d.className='modal-backdrop'; d.onclick=e=>{ if(e.target===d) d.remove(); };
-  d.innerHTML=`<div class="modal" style="max-width:520px" role="dialog" aria-modal="true"><p class="section-title" style="margin-bottom:8px">${devam?'İadeye devam et':'Siparişi iade et'} — ${escH(no)}</p>
-    <div style="font-size:13px;color:#334155;line-height:1.6;margin-bottom:10px"><b>${tlFmt(tutar)}</b> müşteriye iyzico üzerinden geri ödenir (aynı gün: iptal, sonra: iade). Paket/kredi hemen geri alınır, e-Arşiv fatura iptal edilir (e-Fatura: elle). <b>Geri alınamaz.</b>${devam?'<br>Tamamlanmış adımlar tekrarlanmaz.':''}</div>
+  d.innerHTML=`<div class="modal" style="max-width:520px" role="dialog" aria-modal="true"><p class="section-title" style="margin-bottom:8px">${devam?'İadeyi tekrar dene':'Siparişi iade et'} — ${escH(no)}</p>
+    <div style="font-size:13px;color:#334155;line-height:1.6;margin-bottom:10px"><b>${tlFmt(tutar)}</b> müşteriye iyzico üzerinden geri ödenir (aynı gün: iptal, sonra: iade). Paket/kredi ödeme sistemi iadeyi onayladıktan sonra geri alınır, e-Arşiv fatura iptal edilir (e-Fatura: elle). <b>Geri alınamaz.</b>${devam?'<br>Tamamlanmış adımlar tekrarlanmaz.':''}${devam&&iadeRef?`<br>Aynı iade numarası kullanılır: <code>${escH(iadeRef)}</code> — çift iade olmaz.`:''}</div>
     ${devam?'':`<label style="display:block;font-size:12.5px;color:#64748b">Sebep<select id="iade-sebep" style="margin-top:4px;width:100%">${Object.entries(IADE_SEBEP).map(([k,v])=>`<option value="${k}">${escH(v)}</option>`).join('')}</select></label>
     <label style="display:block;font-size:12.5px;color:#64748b;margin-top:8px">Açıklama (iç not)<textarea id="iade-not" rows="2" style="margin-top:4px"></textarea></label>`}
     <label style="display:block;font-size:12.5px;color:#64748b;margin-top:10px">Onaylamak için <b>İADE</b> yazın<input class="input" id="iade-kelime" autocomplete="off" style="margin-top:4px"></label>
@@ -4034,7 +4045,7 @@ function iadeDialog(no,tutar,devam){
     const body={onay:'İADE',sebep:el('iade-sebep')?.value,aciklama:el('iade-not')?.value||''};
     const r=await apiOk('/iadeler/'+encodeURIComponent(no),{method:'POST',body:JSON.stringify(body)}).catch(()=>null);
     d.remove();
-    if(r&&r.iade){ const i=r.iade; showToast(i.durum==='tamamlandi'?'İade tamamlandı ✓':i.durum==='manuel'?'İade yapıldı — fatura için elle işlem gerekli':'İade durumu: '+(IADE_DURUM[i.durum]||[i.durum])[0]+(i.odeme_hata?' · '+i.odeme_hata:''),i.durum==='hata'?'err':'ok'); }
+    if(r&&r.iade){ const i=r.iade; showToast(i.durum==='tamamlandi'?'İade tamamlandı ✓':i.durum==='manuel'?'İade yapıldı — fatura için elle işlem gerekli':i.odeme_durum==='hata'?'İade başarısız — hiçbir tutar iade edilmedi'+(i.odeme_hata?' · '+i.odeme_hata:''):'İade durumu: '+(IADE_DURUM[i.durum]||[i.durum])[0]+(i.odeme_hata?' · '+i.odeme_hata:''),i.durum==='hata'?'err':'ok'); }
     routeAnwenden();
   };
   setTimeout(()=>d.querySelector('#iade-kelime')?.focus(),30);
@@ -4413,6 +4424,8 @@ async function entGatewayDurum(){
     <p style="font-size:12px;color:#64748b">Siparişler: ${(d.siparisler||[]).map(s=>`${escH(s.durum)} <strong>${s.n}</strong>`).join(' · ')||'—'}</p>
     ${(d.manuel_iade||[]).length?`<div style="margin-top:10px;padding:10px 12px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px"><strong>⚠ Manuel iade gerekli (${d.manuel_iade.length})</strong> — Ödeme alındı ama tutar uyuşmuyor (tutar_uyusmuyor). Hiçbir hak verilmedi, fatura kesilmedi; tutarı iyzico panelinden elle iade edin.
       ${tab(['Sipariş','Tutar','iyzico ödeme no','Zaman'],d.manuel_iade.map(m=>`<tr>${td(escH(m.siparis_no))}${td(escH(String(m.toplam))+' TL')}${td(escH(m.iyzico_payment_id||'—'))}${td(m.basarisiz_at?fmtDateTime(m.basarisiz_at):'—')}</tr>`).join(''))}</div>`:''}
+    ${(d.iade_hata||[]).length?`<div style="margin-top:10px;padding:10px 12px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px"><strong>⚠ Başarısız iade (${d.iade_hata.length})</strong> — Gateway iadeyi reddetti (iade_hata). Hiçbir tutar iade edilmiş sayılmadı. <a href="#/iadeler">İadeler › Tekrar dene</a> (aynı iade_ref).
+      ${tab(['Sipariş','iade_ref','Tutar','Zaman'],d.iade_hata.map(m=>`<tr>${td(escH(m.siparis_no))}${td(escH(m.iade_ref))}${td(escH(String(m.tutar))+' TL')}${td(fmtDateTime(m.updated_at))}</tr>`).join(''))}</div>`:''}
     <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son webhook'lar</p>
     ${tab(['Zaman','Olay','Sipariş','Durum','Hata'],(d.olaylar||[]).map(o=>`<tr>${td(fmtDateTime(o.created_at))}${td(escH(o.tip||'—'))}${td(escH(o.siparis_no||'—'))}${td(`<span style="color:${renk[o.durum]||'#334155'}">${escH(o.durum)}</span>`)}${td(escH(o.hata||''))}</tr>`).join(''))}
     <p style="font-weight:600;font-size:12.5px;margin-top:10px">Son çağrılar</p>

@@ -128,7 +128,8 @@ async function gatewayBaslat(req, res, gw, s, h, opt) {
   if (!r.ok) {
     // 422: alle Fehler des Gateways (hatalar: [{hata, alan}], ohne Texte/Personendaten) in den Sipariş-Verlauf und ins Log
     const hatalar = Array.isArray(r.hatalar) ? r.hatalar : [];
-    await PS.basarisizIsaretle(s.id, 'gateway_baslatilamadi', { kod: r.kod || null, status: r.status || null, alan: r.alan || null, hatalar });
+    await PS.basarisizIsaretle(s.id, 'gateway_baslatilamadi', { kod: r.kod || null, status: r.status || null, alan: r.alan || null, hatalar,
+      ...(r.aciklama ? { aciklama: r.aciklama } : {}) });   // tutar_kurali: verständliche Erklärung für den Admin
     const tcknHata = [r, ...hatalar].some((x) => x.alan === 'tckn' || x.alan === 'alici.tckn' || /tckn/.test(String(x.kod || x.hata || '')));
     if (tcknHata) {
       const zorunlu = [r.kod, ...hatalar.map((x) => x.hata)].includes('earsiv_grenze_tckn');

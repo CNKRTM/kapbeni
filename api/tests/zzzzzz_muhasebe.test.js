@@ -22,6 +22,9 @@ const F = require('../src/lib/fatura');
 const I = require('../src/lib/iade');
 
 const KURUMSAL = 73, BIREYSEL = 78;
+// v1.102.2: Aufräumen nur für Bestellungen, die DIESER Lauf angelegt hat (created_at ≥ START). Vorher wurden alle
+// Bestellungen der Testkonten gelöscht – auch Nachweise echter Sandbox-Läufe (Vorfall 08.12.2026: KB-000142..144).
+const START = new Date(Date.now() - 2000);
 const FATURA_B = { adres: 'Test Cad. No:5 Daire 2', il: 'Eskişehir', ilce: 'Tepebaşı' };
 const ORIG = { kolaybi: F.B.kolaybi, mail: F.B.mail, iyzico: I.B.iyzico, ikolaybi: I.B.kolaybi, imail: I.B.mail };
 const pdfDateien = [];
@@ -38,7 +41,7 @@ async function sitzung(email) {
 }
 
 async function aufraeumen() {
-  const ids = (await q('SELECT id, abonelik_id, fatura_pdf_yol FROM paket_siparisleri WHERE user_id = ANY($1)', [[KURUMSAL, BIREYSEL]])).rows;
+  const ids = (await q('SELECT id, abonelik_id, fatura_pdf_yol FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2', [[KURUMSAL, BIREYSEL], START])).rows;
   for (const r of ids) if (r.fatura_pdf_yol) pdfDateien.push(r.fatura_pdf_yol);
   if (ids.length) {
     const sid = ids.map((r) => r.id);

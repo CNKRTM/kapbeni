@@ -16,6 +16,9 @@ const { api, tokenFuer, q, pool, BASIS } = require('./_hilfe');
 const PS = require('../src/lib/paketSiparis');
 
 const KURUMSAL = 73, BIREYSEL = 78;
+// v1.102.2: Aufräumen nur für Bestellungen, die DIESER Lauf angelegt hat (created_at ≥ START). Vorher wurden alle
+// Bestellungen der Testkonten gelöscht – auch Nachweise echter Sandbox-Läufe (Vorfall 08.12.2026: KB-000142..144).
+const START = new Date(Date.now() - 2000);
 let tK, tB, iyzicoZeileVorher, kuponId, kimlikVorher;
 const angelegt = new Set();
 // v1.102.1: Ist das Cankartim-Gateway eingerichtet, läuft die Kasse nicht über iyzico direkt → iyzico-Fälle überspringen
@@ -25,9 +28,10 @@ const FATURA_K = { unvan: 'Kaya Elektronik Tic. Ltd. Şti.', adres: 'Test Mah. D
 const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
 
 async function aufraeumen() {
-  const ids = (await q('SELECT id FROM paket_siparisleri WHERE user_id = ANY($1)', [[KURUMSAL, BIREYSEL]])).rows.map((r) => r.id);
+  const ids = (await q('SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2', [[KURUMSAL, BIREYSEL], START])).rows.map((r) => r.id);
   if (ids.length) {
     const ab = (await q('SELECT abonelik_id, kredi_hareket_id FROM paket_siparisleri WHERE id = ANY($1)', [ids])).rows;
+    await q('DELETE FROM siparis_iadeleri WHERE siparis_id = ANY($1)', [ids]);
     await q('UPDATE abonelikler SET siparis_id=NULL WHERE siparis_id = ANY($1)', [ids]);
     await q('DELETE FROM paket_siparisleri WHERE id = ANY($1)', [ids]);
     const abIds = ab.map((r) => r.abonelik_id).filter(Boolean);

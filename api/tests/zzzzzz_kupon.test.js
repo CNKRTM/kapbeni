@@ -19,6 +19,9 @@ const F = require('../src/lib/fatura');
 const I = require('../src/lib/iade');
 
 const ZEYNEP = 74, ELIF = 78;
+// v1.102.2: Aufräumen nur für Bestellungen, die DIESER Lauf angelegt hat (created_at ≥ START). Vorher wurden alle
+// Bestellungen der Testkonten gelöscht – auch Nachweise echter Sandbox-Läufe (Vorfall 08.12.2026: KB-000142..144).
+const START = new Date(Date.now() - 2000);
 const FATURA_B = { adres: 'Test Cad. No:5 Daire 2', il: 'Eskişehir', ilce: 'Tepebaşı' };
 const ORIG = { kolaybi: F.B.kolaybi, mail: F.B.mail, iyzico: I.B.iyzico, ikolaybi: I.B.kolaybi, imail: I.B.mail };
 const PRAEFIX = 'TESTKUPON' + crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -39,7 +42,7 @@ async function kupon(felder = {}) {
 
 async function aufraeumen() {
   const kids = (await q(`SELECT id FROM paket_kuponlari WHERE kod LIKE 'TESTKUPON%' AND test_verisi`)).rows.map((r) => r.id);
-  const sids = (await q(`SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND (kupon_id = ANY($2) OR kupon_kodu LIKE 'TESTKUPON%')`, [[ZEYNEP, ELIF], kids])).rows.map((r) => r.id);
+  const sids = (await q(`SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $3 AND (kupon_id = ANY($2) OR kupon_kodu LIKE 'TESTKUPON%')`, [[ZEYNEP, ELIF], kids, START])).rows.map((r) => r.id);
   if (sids.length) {
     const ab = (await q('SELECT abonelik_id FROM paket_siparisleri WHERE id = ANY($1) AND abonelik_id IS NOT NULL', [sids])).rows.map((r) => r.abonelik_id);
     await q('DELETE FROM siparis_iadeleri WHERE siparis_id = ANY($1)', [sids]);

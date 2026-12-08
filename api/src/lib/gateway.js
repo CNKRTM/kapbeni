@@ -237,9 +237,19 @@ async function odemeBaslat(cfg, s, h, user, opt) {
   // Nie still umrechnen – die Bestellung wird dann nicht gestartet (Admin sieht den Grund im Sipariş-Verlauf).
   const soll = odenenKurus(g.kalem, KDV.kurus(g.kupon?.indirim_netto || 0));
   if (soll !== KDV.kurus(g.odenen_tutar)) {
-    console.error('[gateway] Betragsregel', s.siparis_no, g.odenen_tutar, KDV.tlStr(soll));
-    await cagriKaydet('POST', '/odeme (yerel kontrol)', null, 0, `tutar_kurali: ${g.odenen_tutar} ≠ ${KDV.tlStr(soll)}`);
-    return { ok: false, status: 0, kod: 'tutar_kurali', hata: 'Tutar gateway kuralına uymuyor', alan: 'odenen_tutar', hatalar: [{ hata: 'tutar_kurali', alan: 'odenen_tutar' }] };
+    // Laut Gateway (Nachtrag 37) genau richtig: Regel 1 und Zeilenweg müssen beide aufgehen, sonst 422 tutar_uyusmuyor.
+    // Typischer Fall: mehrere Zeilen ohne Kupon mit krummen Kuruş (Σ round(netto×1,2) je Zeile ≠ round(Σ netto×1,2)).
+    // Preise werden nie still angepasst; der Admin sieht die Erklärung im Sipariş-Verlauf.
+    const zeilen = g.kalem.reduce((a, k) => a + KDV.kurus(k.tutar) * (k.adet || 1), 0);
+    const fark = KDV.kurus(g.odenen_tutar) - soll;
+    const aciklama = `Yerel tutar kontrolü — ödeme başlatılmadı, gateway çağrılmadı. Sipariş toplamı ${g.odenen_tutar} TL; gateway kuralı `
+      + `round((Σ net − indirim_net) × 1,2) = ${KDV.tlStr(soll)} TL; satır toplamı ${KDV.tlStr(zeilen)} TL; fark ${fark} kuruş. `
+      + 'Fiyatlar değiştirilmedi. Öneri: net fiyatlar 0,05 TL adımlarında olsun.';
+    console.error(`[gateway] tutar_kurali ${s.siparis_no}: odenen_tutar ${g.odenen_tutar} ≠ Regel ${KDV.tlStr(soll)} (Zeilensumme ${KDV.tlStr(zeilen)}, `
+      + `Differenz ${fark} Kuruş, ${g.kalem.length} Zeile(n)) – Gateway nicht aufgerufen, Bestellung nicht gestartet`);
+    await cagriKaydet('POST', '/odeme (yerel kontrol)', null, 0,
+      `tutar_kurali (gönderilmedi): sipariş ${g.odenen_tutar} ≠ kural ${KDV.tlStr(soll)} · satırlar ${KDV.tlStr(zeilen)} · fark ${fark} kr`);
+    return { ok: false, status: 0, kod: 'tutar_kurali', hata: 'Tutar gateway kuralına uymuyor', aciklama, alan: 'odenen_tutar', hatalar: [{ hata: 'tutar_kurali', alan: 'odenen_tutar' }] };
   }
   const r = await istek(cfg, 'POST', '/odeme', g);
   if (r.ok && r.json?.odeme_id && r.json?.odeme_url) return { ok: true, odeme_id: String(r.json.odeme_id), odeme_url: r.json.odeme_url, token_bitis: r.json.token_bitis || null, tekrar: !!r.json.tekrar };
@@ -368,23 +378,35 @@ async function iadeTamam(s, v, kaynak) {
     await siparisOlay(s.id, 'manuel_kontrol', { kaynak, not: 'Gateway iade bildirdi ama Kap Beni’de iade kaydı yok — elle kontrol', tutar: v.tutar ?? null });
     return { sonuc: 'hata', mesaj: 'iade kaydı yok' };
   }
+  // Idempotent: hat die POST-Antwort (200 tamam) die Erstattung schon verbucht, kommt kein zweites Ereignis
   if (i.odeme_durum !== 'basarili') {
-    await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='basarili', odeme_hata=NULL, odeme_ref=COALESCE($2, odeme_ref), gateway_iade_id=COALESCE(gateway_iade_id, $2), updated_at=now() WHERE id=$1`,
-      [i.id, kisalt(v.iade_id || null, 64)]);
+    await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='basarili', odeme_hata=NULL, odeme_ref=COALESCE($2, odeme_ref), gateway_iade_id=COALESCE(gateway_iade_id, $2),
+        gateway_belge=COALESCE($3, gateway_belge), odeme_aksiyon=COALESCE($4, odeme_aksiyon), updated_at=now() WHERE id=$1`,
+      [i.id, kisalt(v.iade_id || null, 64), kisalt(v.belge || null, 20), ['cancel', 'refund'].includes(v.aksiyon) ? v.aksiyon : null]);
     const kismi = v.tutar != null && Number(v.tutar) + 0.009 < Number(i.tutar);
-    await siparisOlay(s.id, 'iade_odeme_basarili', { kaynak, tutar: v.tutar ?? null, aksiyon: v.aksiyon || null, belge: v.belge || null, ...(kismi ? { not: 'Kısmi iade tutarı — elle kontrol' } : {}) });
+    await siparisOlay(s.id, 'iade_odeme_basarili', { kaynak, tutar: v.tutar ?? null, aksiyon: v.aksiyon || null, belge: v.belge || null, iade_ref: iadeRef(i), ...(kismi ? { not: 'Kısmi iade tutarı — elle kontrol' } : {}) });
   }
   await require('./iade').uygula(s.siparis_no, {});
   return { sonuc: 'islendi' };
 }
 
+/** iade.hata (Webhook) bzw. iadeler[].durum "hata" (Abgleich): nichts als erstattet markieren. Idempotent. */
 async function iadeHata(s, v, kaynak) {
   const i = await iadeBul(s, v);
   if (!i) return { sonuc: 'islendi' };
-  await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', updated_at=now() WHERE id=$1 AND odeme_durum<>'basarili'`,
-    [i.id, ('Gateway: ' + (v.kod || '') + ' ' + (v.mesaj?.tr || (typeof v.mesaj === 'string' ? v.mesaj : '') || '')).trim().slice(0, 500)]);
-  await siparisOlay(s.id, 'iade_odeme_hata', { kaynak, kod: v.kod || null });
+  const mesaj = v.mesaj?.tr || (typeof v.mesaj === 'string' ? v.mesaj : '') || 'İade ödeme sisteminde başarısız oldu.';
+  const { rowCount } = await pool.query(`UPDATE siparis_iadeleri SET odeme_durum='hata', odeme_hata=$2, durum='hata', gateway_iade_id=COALESCE(gateway_iade_id, $3), updated_at=now()
+      WHERE id=$1 AND odeme_durum='bekliyor'`,
+  [i.id, `Gateway: ${v.kod || 'iade_hata'} — ${mesaj} Hiçbir tutar iade edilmiş sayılmadı.`.slice(0, 500), kisalt(v.iade_id || null, 64)]);
+  // Schon durch die 502-Antwort als „hata“ gespeichert → kein zweites Ereignis
+  if (rowCount) await siparisOlay(s.id, 'iade_odeme_hata', { kaynak, kod: v.kod || null, iade_id: v.iade_id || null, iade_ref: iadeRef(i) });
   return { sonuc: 'islendi' };
+}
+
+/** Ereignis nur einmal je Bestellung und Schlüssel (Abgleich läuft wiederholt). */
+async function olayEinmal(sid, ad, anahtar, detay) {
+  const { rows } = await pool.query(`SELECT 1 FROM siparis_olaylari WHERE siparis_id=$1 AND olay=$2 AND detay->>'anahtar'=$3 LIMIT 1`, [sid, ad, anahtar]);
+  if (!rows.length) await siparisOlay(sid, ad, { ...detay, anahtar });
 }
 
 /** fatura.iptal: Beleg storniert. Weiter mit der İade nur, wenn die Zahlung schon erstattet ist (sonst kommt iade.tamam). */
@@ -557,7 +579,7 @@ async function esitle(s, cfg) {
       else if (durum === 'tutar_hatali') await tutarHatali(s, { iyzico_payment_id: d.iyzico_payment_id }, 'esitle');
       else if (durum === 'basarisiz' && s.durum === 'beklemede') await require('./paketSiparis').basarisizIsaretle(s.id, 'gateway_basarisiz', { kaynak: 'esitle' });
       else if (durum === 'iade' || durum === 'iade_kismi') {
-        await siparisOlay(s.id, 'manuel_kontrol', { kaynak: 'esitle', durum, not: 'Gateway iade gösteriyor ama sipariş yerelde ödenmedi — hak verilmedi, elle kontrol' });
+        await olayEinmal(s.id, 'manuel_kontrol', `esitle_${durum}_odenmedi`, { kaynak: 'esitle', durum, not: 'Gateway iade gösteriyor ama sipariş yerelde ödenmedi — hak verilmedi, elle kontrol' });
       }
       // beklemede: kein eigener Zustand „abgelaufen“ beim Gateway → lokale Frist (PS.suresiDolanlar) entscheidet
     }
@@ -571,11 +593,26 @@ async function esitle(s, cfg) {
     // Erstattungen ohne Webhook (iade.tamam/iade.hata/fatura.iptal verloren, Gateway-Status „alarm“)
     const i = await iadeBul(yeni);
     if (i && i.durum !== 'tamamlandi') {
-      const g = (Array.isArray(d.iadeler) ? d.iadeler : []).find((x) => x.iade_ref === `KB-IADE-${i.id}` || (i.gateway_iade_id && String(x.iade_id) === i.gateway_iade_id));
+      // iadeler[].durum ist tamam|hata (Nachtrag 37). Gibt es zur selben iade_ref mehrere Einträge, zählt „tamam“.
+      const adaylar = (Array.isArray(d.iadeler) ? d.iadeler : []).filter((x) => x.iade_ref === iadeRef(i) || (i.gateway_iade_id && String(x.iade_id) === i.gateway_iade_id));
+      const g = adaylar.find((x) => String(x.durum).toLowerCase() === 'tamam') || adaylar[adaylar.length - 1];
       if (g && String(g.durum).toLowerCase() === 'tamam' && i.odeme_durum !== 'basarili') await iadeTamam(yeni, g, 'esitle');
       else if (g && String(g.durum).toLowerCase() === 'hata' && i.odeme_durum === 'bekliyor') await iadeHata(yeni, g, 'esitle');
       yeni = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
       if (fd === 'iptal' && yeni.fatura_durum !== 'iptal') await faturaIptal(yeni, 'esitle');
+    }
+    // Zahlungs-durum iade (voll) / iade_kismi (teilweise) bei einer hier bezahlten Bestellung
+    if (!acik && (durum === 'iade' || durum === 'iade_kismi')) {
+      const j = await iadeBul(yeni);
+      if (!j) {
+        // Erstattung ohne Kap-Beni-Vorgang (z. B. direkt im Gateway): nichts automatisch zurücknehmen, Admin prüft
+        await olayEinmal(s.id, 'manuel_kontrol', `esitle_${durum}_kayit_yok`, { kaynak: 'esitle', durum, iade_tutar: d.iade_tutar ?? null,
+          not: 'Gateway ödemeyi iade edilmiş gösteriyor ama Kap Beni’de iade kaydı yok — paket/kredi geri alınmadı, elle kontrol' });
+      } else if (durum === 'iade_kismi' && j.odeme_durum === 'basarili') {
+        // Kap Beni erstattet immer voll; iade_kismi heißt: beim Gateway ist weniger angekommen
+        await olayEinmal(s.id, 'manuel_kontrol', 'esitle_iade_kismi', { kaynak: 'esitle', durum, iade_tutar: d.iade_tutar ?? null, tutar: Number(j.tutar),
+          not: 'Gateway kısmi iade gösteriyor (iade_kismi), Kap Beni tam iade bekliyordu — tutarı elle kontrol edin' });
+      }
     }
     return { sonuc: 'ok', durum };
   } catch (e) { console.error('[gateway] esitle', e.message); return { sonuc: 'hata', mesaj: e.message }; }
@@ -618,13 +655,37 @@ async function cronLauf() {
 
 // ── İade ─────────────────────────────────────────────────────────────────────
 
-/** POST /odeme/:id/iade (iade_ref idempotent). → { ok, iade_id, durum, aksiyon, belge, hata } */
+/** iade_ref je Vorgang: eine Zeile siparis_iadeleri = ein Vorgang, jede Wiederholung schickt dieselbe Referenz. */
+const iadeRef = (i) => `KB-IADE-${i.id}`;
+
+/**
+ * POST /odeme/:id/iade (iade_ref idempotent). Antworten nach Nachtrag 37 (dienst.ts 222–284):
+ *   200 {iade_id, durum:"tamam", aksiyon, belge}            → sonuc 'tamam'
+ *   200 {…, tekrar:true}  (gleiche iade_ref, gespeicherter durum) → 'tamam' bzw. 'hata' je nach durum, tekrar=true
+ *   502 iade_hata mit iade_id (Eintrag dort durum "hata")    → sonuc 'hata'
+ *   409 iade_durum (nicht erstattbar)                        → sonuc 'reddedildi' (nichts ändern)
+ * Kein Ergebnis (Netz/Zeitüberschreitung, 500/504) oder unbekannter durum → 'belirsiz': nicht als erstattet und nicht
+ * als gescheitert werten, sondern per GET /odeme/:id (iadeler[]) abgleichen.
+ * → { sonuc, ok, status, kod, hata, iade_id, durum, aksiyon, belge, tekrar }
+ */
 async function iadeBaslat(cfg, s, i) {
   const r = await istek(cfg, 'POST', `/odeme/${encodeURIComponent(s.gateway_odeme_id)}/iade`,
-    { tutar: iki(i.tutar), sebep: i.sebep, aciklama: i.aciklama || null, iade_ref: `KB-IADE-${i.id}` });
-  if (!r.ok || !r.json) return { ok: false, status: r.status, hata: `${r.kod || r.status} ${r.hata || ''}`.trim() };
-  return { ok: true, iade_id: r.json.iade_id ? String(r.json.iade_id) : null, durum: String(r.json.durum || '').toLowerCase(),
-    aksiyon: r.json.aksiyon || null, belge: r.json.belge || null };
+    { tutar: iki(i.tutar), sebep: i.sebep, aciklama: i.aciklama || null, iade_ref: iadeRef(i) });
+  const j = r.json || {};
+  const temel = { status: r.status, iade_id: j.iade_id ? kisalt(j.iade_id, 64) : null, durum: String(j.durum || '').toLowerCase(),
+    aksiyon: ['cancel', 'refund'].includes(j.aksiyon) ? j.aksiyon : null, belge: j.belge ? kisalt(j.belge, 20) : null, tekrar: j.tekrar === true };
+  if (r.ok && r.json) {
+    const sonuc = temel.durum === 'tamam' ? 'tamam' : temel.durum === 'hata' ? 'hata' : 'belirsiz';
+    return { ...temel, sonuc, ok: sonuc === 'tamam', kod: sonuc === 'hata' ? 'iade_hata' : null,
+      hata: sonuc === 'hata' ? 'İade ödeme sisteminde başarısız oldu.' : sonuc === 'belirsiz' ? `beklenmeyen durum: ${temel.durum || '—'}` : null };
+  }
+  const kod = r.kod || (r.status ? `http_${r.status}` : 'ag_hatasi');
+  if (r.status === 409 && kod === 'iade_durum') return { ...temel, sonuc: 'reddedildi', ok: false, kod, hata: r.hata };
+  if (r.status === 502 && kod === 'iade_hata') return { ...temel, sonuc: 'hata', ok: false, kod, hata: r.hata };
+  // Ohne verwertbare Antwort weiß Kap Beni nicht, ob iyzico erstattet hat → abgleichen statt raten
+  if (r.status === 0 || r.status === 500 || r.status === 504) return { ...temel, sonuc: 'belirsiz', ok: false, kod, hata: r.hata };
+  // Übrige Fehler (401/404/422/503 …): das Gateway hat nichts ausgeführt
+  return { ...temel, sonuc: 'hata', ok: false, kod, hata: r.hata };
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────
@@ -633,17 +694,21 @@ async function iadeBaslat(cfg, s, i) {
 async function adminDurum(db = pool) {
   const q = (sql, p) => db.query(sql, p).then((r) => r.rows).catch(() => []);
   const cfg = await ayar().catch(() => null);
-  const [olaylar, cagrilar, ozet, manuel] = await Promise.all([
+  const [olaylar, cagrilar, ozet, manuel, iadeHatalari] = await Promise.all([
     q(`SELECT id, olay_id, tip, odeme_id, siparis_no, durum, hata, created_at, islendi_at FROM gateway_olaylari ORDER BY id DESC LIMIT 15`),
     q(`SELECT method, yol, status, sure_ms, hata, created_at FROM gateway_cagrilari ORDER BY id DESC LIMIT 10`),
     q(`SELECT durum, count(*)::int n, max(created_at) son FROM paket_siparisleri WHERE saglayici=$1 GROUP BY durum`, [SAGLAYICI]),
     // Bezahlt, aber Betrag falsch (tutar_uyusmuyor/tutar_hatali): nichts freigeschaltet, manuelle Erstattung nötig
     q(`SELECT siparis_no, user_id, toplam, iyzico_payment_id, basarisiz_at FROM paket_siparisleri
         WHERE saglayici=$1 AND durum_sebebi='gateway_tutar_uyusmuyor' ORDER BY id DESC LIMIT 20`, [SAGLAYICI]),
+    // Gescheiterte Erstattungen (502 iade_hata / iade.hata): nichts erstattet, „Tekrar dene“ unter İadeler
+    q(`SELECT s.siparis_no, i.id, 'KB-IADE-' || i.id AS iade_ref, i.tutar, i.odeme_hata, i.gateway_iade_id, i.updated_at
+        FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id
+        WHERE s.saglayici=$1 AND i.odeme_durum='hata' ORDER BY i.id DESC LIMIT 20`, [SAGLAYICI]),
   ]);
-  return { webhook_url: cfg?.webhookUrl || 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet, manuel_iade: manuel };
+  return { webhook_url: cfg?.webhookUrl || 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet, manuel_iade: manuel, iade_hata: iadeHatalari };
 }
 
 module.exports = { SAGLAYICI, WEBHOOK_YOL, B, imza, cfgAus, ayar, istek, ping, odemePayload, odemeBaslat, telefonE164, kalemKod,
   kalemAd, kalemKodTemiz, kalemAciklama, odenenKurus, brutto20, webhookYollari, tutarHatali,
-  webhookPruefen, olayAlanlari, olayIsle, esitle, faturaTakip, faturaPdfVeMail, faturaMail, cronLauf, iadeBaslat, adminDurum };
+  webhookPruefen, olayAlanlari, olayIsle, esitle, faturaTakip, faturaPdfVeMail, faturaMail, cronLauf, iadeBaslat, iadeRef, adminDurum };

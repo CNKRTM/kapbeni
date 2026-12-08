@@ -148,7 +148,7 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
   // ── ↩️ İadeler ──────────────────────────────────────────────────────────
   app.get('/admin/api/iadeler', adminAuth, async (req, res) => {
     try {
-      const { rows } = await db.query(`SELECT i.*, s.siparis_no, s.musteri_no, s.tur, s.urun_adi, s.toplam, s.fatura_no, s.fatura_senaryo, s.saglayici_mod, s.test_verisi,
+      const { rows } = await db.query(`SELECT i.*, s.siparis_no, s.musteri_no, s.tur, s.urun_adi, s.toplam, s.fatura_no, s.fatura_senaryo, s.saglayici_mod, s.test_verisi, s.saglayici,
           COALESCE(NULLIF(s.fatura_unvan,''), s.fatura_ad_soyad) AS musteri, a.ad_soyad AS admin_ad
         FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id LEFT JOIN admin_users a ON a.id=i.admin_id
         ORDER BY i.id DESC LIMIT 200`);

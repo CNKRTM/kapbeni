@@ -49,11 +49,48 @@ async function iadeGuncelle(id, alanlar) {
   return i;
 }
 
-/** İade-Vorgang anlegen oder (bei Fehler/Teilschritten) fortsetzen. Rückgabe: Zeile aus siparis_iadeleri. */
-async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
+// Admin-Meldung bei 409 iade_durum (Gateway hält die Zahlung für nicht erstattbar)
+const MSG_IADE_DURUM = 'Ödeme sistemi bu ödemeyi iade edilebilir görmüyor (iade_durum): ödeme uygun durumda değil veya zaten tamamen iade edilmiş. '
+  + 'Siparişte hiçbir değişiklik yapılmadı; durumu Entegrasyonlar › Cankartim Ödeme Gateway üzerinden kontrol edin.';
+/** Gateway-„belge“ (e_arsiv_iptal | iade_faturasi | manuel | yok) → Teilaktion Beleg. e_arsiv_iptal wartet auf fatura.iptal. */
+function gatewayBelge(b) {
+  if (b === 'e_arsiv_iptal') return { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'bekliyor' };
+  if (b === 'manuel') return { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: belge elle işlenmeli (e-Fatura veya kısmi iade)' };
+  if (b === 'iade_faturasi') return { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: iade faturası gerekli — elle kontrol' };
+  return { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez' };
+}
+const KILIT = 727301;   // pg_advisory_lock-Namensraum „İade“ (zweiter Schlüssel = siparis_id)
+
+/**
+ * İade-Vorgang anlegen oder (bei Fehler/Teilschritten) fortsetzen. Rückgabe: Zeile aus siparis_iadeleri.
+ * v1.102.2: je Bestellung nur ein Lauf zur Zeit (Advisory-Lock, auch über Prozesse) – die POST-Antwort „tamam“ und der
+ * gleich danach eintreffende Webhook iade.tamam dürfen Paket/Kredi/Süper nicht doppelt zurücknehmen oder doppelt mailen.
+ */
+async function uygula(siparisNo, opt = {}) {
+  const { rows: [s] } = await pool.query('SELECT id FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
+  if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
+  const c = await pool.connect();
+  let abgleich = false;
+  try {
+    await c.query('SELECT pg_advisory_lock($1, $2)', [KILIT, s.id]);
+    try { return await uygulaIc(siparisNo, opt); } catch (e) { abgleich = !!e.abgleich; throw e; }
+  } finally {
+    await c.query('SELECT pg_advisory_unlock($1, $2)', [KILIT, s.id]).catch(() => {});
+    c.release();
+    // 409 iade_durum: vielleicht ist die Zahlung beim Gateway schon erstattet → nach dem Entsperren abgleichen
+    // (esitle kann über iade.tamam selbst uygula aufrufen und bräuchte dieselbe Sperre)
+    if (abgleich) {
+      const sn = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id]).catch(() => ({ rows: [] }))).rows[0];
+      if (sn) await require('./gateway').esitle(sn).catch(() => {});
+    }
+  }
+}
+
+async function uygulaIc(siparisNo, { sebep, aciklama, adminId } = {}) {
   const { rows: [s] } = await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
   if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
   let { rows: [i] } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]);
+  let yeni = false;
   if (!i) {
     if (s.durum !== 'odendi') throw new IadeHata('Yalnız ödenmiş siparişler iade edilebilir (durum: ' + s.durum + ')', 409);
     if (!SEBEPLER.includes(sebep)) throw new IadeHata('Geçersiz iade sebebi');
@@ -66,6 +103,7 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
         VALUES ($1,$2,$3,$4,$5,$6,'isleniyor') RETURNING *`,
       [s.id, Number(s.odenen_tutar || s.toplam), sebep, aciklama ? String(aciklama).slice(0, 1000) : null, ayniGun ? 'cancel' : 'refund', adminId || null])).rows[0];
     } catch (e) { if (e.code === '23505') throw new IadeHata('Bu sipariş için iade zaten başlatılmış', 409); throw e; }
+    yeni = true;
     await olay(s.id, 'iade_baslatildi', { sebep, aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), admin_id: adminId || null });
   } else if (i.durum === 'tamamlandi') return i;
   await pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [i.id]);
@@ -75,20 +113,46 @@ async function uygula(siparisNo, { sebep, aciklama, adminId } = {}) {
     const G = require('./gateway');
     const cfg = await G.ayar();
     if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'Gateway bağlı değil (Admin › Entegrasyonlar › Cankartim Ödeme Gateway)' }); return i; }
+    // iade_ref = KB-IADE-<id>, stabil je Vorgang: „Tekrar dene“ schickt dieselbe Referenz, das Gateway bucht nie doppelt
     const r = await G.iadeBaslat(cfg, s, i);
-    if (!r.ok) {
-      i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: ('Gateway: ' + r.hata).slice(0, 500) });
-      await olay(s.id, 'iade_odeme_hata', { kaynak: 'gateway', status: r.status, mesaj: r.hata });
+    const ref = G.iadeRef(i);
+    const ortak = { gateway_iade_id: r.iade_id || i.gateway_iade_id || null, gateway_belge: r.belge || i.gateway_belge || null,
+      odeme_aksiyon: r.aksiyon || i.odeme_aksiyon };
+    const kayit = { kaynak: 'gateway', status: r.status, kod: r.kod || null, iade_id: r.iade_id, iade_ref: ref, tekrar: r.tekrar || undefined };
+
+    if (r.sonuc === 'reddedildi') {
+      // 409 iade_durum: nicht erstattbar → kein Statuswechsel. Ein eben erst angelegter Vorgang wird zurückgenommen
+      // (das Gateway hat dazu keinen Eintrag), ein bestehender behält seinen Stand und bekommt nur die Meldung.
+      await olay(s.id, 'iade_reddedildi', { ...kayit, mesaj: r.hata || null });
+      if (yeni) await pool.query('DELETE FROM siparis_iadeleri WHERE id=$1 AND odeme_durum<>$2', [i.id, 'basarili']);
+      else await pool.query('UPDATE siparis_iadeleri SET odeme_hata=$2, updated_at=now() WHERE id=$1', [i.id, MSG_IADE_DURUM]);
+      console.warn(`[iade] ${s.siparis_no} ${ref}: Gateway 409 iade_durum – nicht erstattbar, nichts geändert`);
+      const e = new IadeHata(MSG_IADE_DURUM, 409); e.abgleich = true; throw e;
+    }
+    if (r.sonuc === 'hata') {
+      // 502 iade_hata (iyzico lehnte ab, Gateway-Eintrag durum "hata") bzw. 200 tekrar mit gespeichertem "hata"
+      const txt = `Gateway: ${r.kod || 'iade_hata'} — ${r.hata || 'İade ödeme sisteminde başarısız oldu.'}`
+        + `${r.tekrar ? ' (aynı iade_ref için kayıtlı sonuç, tekrar)' : ''} Hiçbir tutar iade edilmiş sayılmadı.`;
+      i = await iadeGuncelle(i.id, { ...ortak, odeme_durum: 'hata', odeme_hata: txt.slice(0, 500) });
+      await olay(s.id, 'iade_odeme_hata', { ...kayit, mesaj: r.hata || null });
+      console.error(`[iade] ${s.siparis_no} ${ref}: Gateway ${r.status} ${r.kod}${r.tekrar ? ' (tekrar)' : ''} – Erstattung fehlgeschlagen, nichts erstattet`);
       return i;
     }
-    const tamam = ['tamam', 'tamamlandi', 'basarili', 'success'].includes(r.durum);
-    const belge = r.belge === 'e_arsiv_iptal' ? { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'bekliyor' }
-      : r.belge === 'manuel' ? { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: belge elle işlenmeli (e-Fatura veya kısmi iade)' }
-      : { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez' };
-    i = await iadeGuncelle(i.id, { gateway_iade_id: r.iade_id, odeme_aksiyon: ['cancel', 'refund'].includes(r.aksiyon) ? r.aksiyon : i.odeme_aksiyon,
-      odeme_durum: tamam ? 'basarili' : 'bekliyor', odeme_hata: null, odeme_ref: r.iade_id ? String(r.iade_id).slice(0, 64) : i.odeme_ref, ...belge });
-    await olay(s.id, tamam ? 'iade_odeme_basarili' : 'iade_odeme_bekliyor', { kaynak: 'gateway', aksiyon: r.aksiyon, belge: r.belge, tutar: Number(i.tutar) });
-    if (!tamam) return i;   // Rest nach Webhook iade.tamam
+    if (r.sonuc === 'belirsiz') {
+      // Keine verwertbare Antwort: weder erstattet noch gescheitert → Cron gleicht über GET /odeme/:id (iadeler[]) ab
+      i = await iadeGuncelle(i.id, { ...ortak, odeme_durum: 'bekliyor',
+        odeme_hata: `Gateway yanıtı alınamadı (${r.kod || r.durum || '—'}); durum otomatik sorgulanacak. Tekrar denemede aynı iade_ref (${ref}) kullanılır.`.slice(0, 500) });
+      await olay(s.id, 'iade_odeme_bekliyor', { ...kayit, durum: r.durum || null });
+      return i;
+    }
+    // 200 durum "tamam" (auch tekrar:true): erstattet. aksiyon cancel|refund, belge e_arsiv_iptal|iade_faturasi|manuel|yok
+    i = await iadeGuncelle(i.id, { ...ortak, odeme_durum: 'basarili', odeme_hata: null, odeme_ref: r.iade_id ? String(r.iade_id).slice(0, 64) : i.odeme_ref,
+      ...(['bekliyor', 'hata'].includes(i.belge_durum) ? gatewayBelge(r.belge) : {}) });
+    await olay(s.id, 'iade_odeme_basarili', { ...kayit, aksiyon: r.aksiyon, belge: r.belge, tutar: Number(i.tutar) });
+  }
+  // Zahlung per Webhook/Abgleich bestätigt (iade.tamam bzw. iadeler[]): belge aus dem Gateway-Rohwert übernehmen
+  if (s.saglayici === 'cankartim_gateway' && i.odeme_durum === 'basarili' && !i.belge_aksiyon && i.gateway_belge && ['bekliyor', 'hata'].includes(i.belge_durum)) {
+    i = await iadeGuncelle(i.id, gatewayBelge(i.gateway_belge));
   }
   if (i.odeme_durum !== 'basarili') {
     const cfg = await B.iyzico.ayar();
