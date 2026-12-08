@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.99.2 — 2026-12-08
+
+VKN: nur Prüfziffer schaltet Kurumsal frei (Entscheidung Burak)
+
 ## 1.99.1 — 2026-12-08
 
 Kimlik-Hinweis ohne doppelten Fehlertoast, Footer/Rozet brechen bei 320 px um

@@ -1477,11 +1477,11 @@ function dogrulamaHaken(g,kur){
   const h=(ok,ad,ek,title)=>`<span title="${escH(title||'')}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:${ok?'#dcfce7':'#fee2e2'};color:${ok?'#166534':'#991b1b'}">${ok?'✓':'✗'} ${escH(ad)}${ek?` <span style="font-weight:500">· ${escH(ek)}</span>`:''}</span>`;
   const k=g.kimlik||{}, m=g.gsm||{}, v=g.vkn||{};
   const kEk=k.ok?[k.belge_etiket,k.belge_ulke,k.no_turu?k.no_turu.toUpperCase():null].filter(Boolean).join(' · '):({yok:'yok',bekliyor:'bekliyor',hatali:'hatalı'}[k.durum]||k.durum);
-  const vEk={tamam:'geçerli',yok:'girilmedi',gecersiz:'geçersiz',kimlik_bekliyor:'kimlik bekliyor',kimlik_uyusmuyor:'kimlikle uyuşmuyor'}[v.durum]||v.durum;
+  const vEk={tamam:'kontrol hanesi geçerli',yok:'girilmedi',gecersiz:'kontrol hanesi geçersiz'}[v.durum]||v.durum;
   return `<div id="akte-dogrulama" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
     ${h(k.ok,'Kimlik',kEk,k.yontem_etiket?'Doğrulama yolu: '+k.yontem_etiket+(k.zaman?' · '+fmtDate(k.zaman):''):'')}
     ${h(m.ok,'GSM',m.ok?'SMS kodu':'doğrulanmadı',m.zaman?fmtDate(m.zaman):'')}
-    ${kur?h(v.ok,'VKN',vEk,'Kontrol: '+(v.yontem==='prufziffer+kimlik'?'Kontrol hanesi + kimlik (şahıs, T.C.)':v.yontem==='prufziffer'?'Kontrol hanesi (GİB algoritması), GİB sorgusu yok':'—')):''}
+    ${kur?h(v.ok,'VKN',vEk,'Kontrol: '+(v.yontem==='prufziffer'?'Yalnız kontrol hanesi (GİB sorgusu yok, belge/levha istenmez)':'—')):''}
   </div>`;
 }
 function akteRahmen(d){

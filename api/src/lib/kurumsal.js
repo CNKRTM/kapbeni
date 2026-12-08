@@ -210,24 +210,17 @@ function formatKontrol(u) {
 }
 
 /**
- * Paket 26-K: VKN-Status für die Kurumsal-Freigabe (Kurumsal-Pakete, Kontingent, Rozet).
- * Geprüft wird die Prüfziffer (GİB-Algorithmus); bei Şahıs şirketi (11 Ziffern = TCKN) muss die
- * Nummer zur geprüften Kimlik des Kontos passen (HMAC-Vergleich, kein Klartext).
- * Ein automatischer Abgleich mit der GİB gibt es nicht (kein freier offizieller Dienst, s. genehmigungen.md).
- * Rückgabe { gerekli, ok, durum: 'yok'|'gecersiz'|'kimlik_bekliyor'|'kimlik_uyusmuyor'|'tamam', yontem }.
+ * VKN-Status für Kurumsal-Funktionen (Paket 26-K, Entscheidung Burak 08.12.2026):
+ * Es gibt keinen automatischen GİB-Abgleich, deshalb gilt NUR die Prüfziffer
+ * (10 Stellen VKN; Şahıs şirketi auch 11 Stellen = TCKN-Prüfziffer). Kein Levha-Upload, keine Admin-Prüfung.
+ * Gültige Prüfziffer schaltet die Kurumsal-Funktionen frei.
+ * Rückgabe { gerekli, ok, durum: 'gerekmez'|'yok'|'gecersiz'|'tamam', yontem: 'prufziffer'|null }.
  */
 function vknDurumu(u) {
   if (!u || u.hesap_tipi !== 'kurumsal') return { gerekli: false, ok: true, durum: 'gerekmez', yontem: null };
   const v = String(u.vkn || '').replace(/\D/g, '');
   if (!v) return { gerekli: true, ok: false, durum: 'yok', yontem: null };
   if (!vergiNoGecerli(v) || (u.isletme_turu === 'sirket' && !vknGecerli(v))) return { gerekli: true, ok: false, durum: 'gecersiz', yontem: 'prufziffer' };
-  if (v.length === 11) {
-    if (u.tc_dogrulama_durumu !== 'dogrulandi') return { gerekli: true, ok: false, durum: 'kimlik_bekliyor', yontem: 'prufziffer' };
-    let gleich = false;
-    try { gleich = !!u.tc_hmac && require('../services/tcDogrulama').hmac(v) === u.tc_hmac; } catch { gleich = false; }
-    if (!gleich) return { gerekli: true, ok: false, durum: 'kimlik_uyusmuyor', yontem: 'prufziffer+kimlik' };
-    return { gerekli: true, ok: true, durum: 'tamam', yontem: 'prufziffer+kimlik' };
-  }
   return { gerekli: true, ok: true, durum: 'tamam', yontem: 'prufziffer' };
 }
 const VKN_MESAJ = 'Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).';
