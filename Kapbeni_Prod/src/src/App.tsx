@@ -1,5 +1,5 @@
 import { kimlikTamamMi } from './lib/tcDurum'
-import KimlikGerekliModal, { kimlikGerekliGoster } from './components/kb/KimlikGerekliModal'
+import KimlikGerekliModal, { kimlikGerekliGoster, kimlikGerekliHatasi } from './components/kb/KimlikGerekliModal'
 import { useFabAusweichen } from './lib/fabAusweichen'
 import { t } from './lib/dil'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -885,9 +885,10 @@ export default function App() {
     try {
       newFav ? await favorilerApi.add(id) : await favorilerApi.remove(id)
       showToast(newFav ? t('Favorilere eklendi!') : t('Favorilerden çıkarıldı'))
-    } catch {
+    } catch (e) {
       setze(!newFav)
-      showToast(t('İşlem yapılamadı. Lütfen tekrar deneyin.'))
+      // Kimlik-Sperre: der Hinweis (KimlikGerekliModal) erklärt es, kein zusätzlicher Fehler-Toast
+      if (!kimlikGerekliHatasi(e)) showToast(t('İşlem yapılamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -904,6 +905,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }
     } catch (e: any) {
+      if (kimlikGerekliHatasi(e)) return
       // G3: Blockade/Stundenbremse liefern einen eigenen Text (403/429)
       showToast(e?.message && /engellen|iletişim kurulam|saatte en fazla/.test(e.message) ? e.message : t('Sohbet açılamadı. Lütfen tekrar deneyin.'))
     }

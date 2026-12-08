@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.99.1 — 2026-12-08
+
+Kimlik-Hinweis ohne doppelten Fehlertoast, Footer/Rozet brechen bei 320 px um
+
 ## 1.99.0 — 2026-12-08
 
 Kimlik-Pflicht für alle (26-K), VKN für Kurumsal, F8/F9/F2, kein horizontales Verschieben

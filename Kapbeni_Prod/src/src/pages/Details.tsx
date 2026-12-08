@@ -27,6 +27,7 @@ import { eksikAlanaGit } from '../lib/ileri'
 import SuperSahipKutu from '../components/SuperSahipKutu'
 // Paket P3: Nicht-gefunden-Fall (İlan gelöscht/abgelaufen, während die Seite offen ist oder aus einer Liste)
 import BulunamadiSayfa from '../components/kb/BulunamadiSayfa'
+import { kimlikGerekliHatasi } from '../components/kb/KimlikGerekliModal'
 
 interface Props {
   listing: Listing
@@ -305,6 +306,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       setTakip(!!d.takip)
       setTakipSayisi((p) => (d.takip ? p + 1 : Math.max(0, p - 1)))
     } catch (err: any) {
+      if (kimlikGerekliHatasi(err)) return // Hinweis-Fenster statt Fehlertext
       setIslemHata(err?.message && err.message !== 'Unauthorized' ? err.message : t('İşlem tamamlanamadı. Lütfen tekrar deneyin.'))
     }
   }

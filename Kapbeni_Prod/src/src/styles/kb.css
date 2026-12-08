@@ -314,6 +314,8 @@ img,video{max-width:100%}
 .kb-ft h5{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
 .kb-ft ul{list-style:none;margin:0;padding:0;display:grid;gap:0}.kb-ft li>a,.kb-ft li>button{color:var(--ink2);display:inline-flex;align-items:center;gap:6px;padding:6px 0;text-align:left}
 .kb-ft li>a:hover,.kb-ft li>button:hover{color:var(--red)}
+/* 26-K: lange Wörter (DE „Datenschutzerklärung“) brechen in der Spalte um statt über den Rand zu ragen */
+.kb-ft ul{grid-template-columns:minmax(0,1fr)}.kb-ft li{min-width:0;overflow-wrap:anywhere}.kb-ft li>a,.kb-ft li>button{max-width:100%}
 .kb-ft .lab{font-size:11px;font-weight:800;color:var(--mute);letter-spacing:.08em;margin:6px 0 2px;text-transform:uppercase}
 .kb-ft .brand{grid-column:1/-1}@media(min-width:900px){.kb-ft .brand{grid-column:auto}}
 .kb-ft .brand>img{height:60px;width:auto;margin-bottom:10px}.kb-ft .brand p{color:var(--ink2);margin:0 0 10px}
@@ -918,6 +920,8 @@ html:has([aria-modal="true"]){overflow:hidden}
 /* Grünes Abzeichen mit Tooltip (Hover/Fokus/Tap) */
 .kb-rozet{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#E7F6EE;color:var(--green);border:0;cursor:help;white-space:nowrap;font-family:inherit}
 .kb-rozet i{font-size:14px}
+/* 26-K: schmale Handys – Rozet-Text darf umbrechen (DE 320 px ragte über den Rand) */
+@media(max-width:420px){.kb-rozet{max-width:100%;white-space:normal;text-align:start}}
 .kb-rozet .tip{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:210px;max-width:min(280px,80vw);background:var(--ink);color:#fff;font-weight:600;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:10px;box-shadow:var(--sh2);white-space:normal;text-align:left;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
 .kb-rozet .tip small{display:block;font-weight:500;color:#C9CDD6;margin-top:3px}
 .kb-rozet:hover .tip,.kb-rozet:focus-visible .tip,.kb-rozet.auf .tip{opacity:1;visibility:visible}
