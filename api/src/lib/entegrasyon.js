@@ -510,18 +510,22 @@ async function turnstileDogrula(token, ip, opt = {}) {
   if (a.mod === 'test') return { ok: true, geprueft: false, mod: 'test' };
   // Testhost: Widget laeuft mit dem Testschluessel, dessen Token besteht immer → keine Pruefung.
   // opt.testHost setzt nur der Server aus dem Host-Header (lib/host.js), nie aus Body/Query.
-  if (opt.testHost) return { ok: true, geprueft: false, mod: 'test-host' };
-  if (!dolu(a.degerler.siteKey) || !dolu(a.degerler.secretKey)) return { ok: true, geprueft: false, mod: 'live-eksik' };
-  if (!token) return { ok: false, geprueft: true, mod: 'live', hata: 'Güvenlik doğrulaması eksik' };
+  // opt.testSchluesselPruefen (Admin-Login auf dem Testhost, 09.12.2026): Token muss da sein und wird gegen das
+  // offizielle Test-Secret geprüft (besteht immer) – so läuft der Admin-Login dort wie live, nur mit Testschlüssel.
+  if (opt.testHost && !opt.testSchluesselPruefen) return { ok: true, geprueft: false, mod: 'test-host' };
+  const secret = opt.testHost ? TURNSTILE_TEST.secretKey : a.degerler.secretKey;
+  const modus = opt.testHost ? 'test-host' : 'live';
+  if (!opt.testHost && (!dolu(a.degerler.siteKey) || !dolu(a.degerler.secretKey))) return { ok: true, geprueft: false, mod: 'live-eksik' };
+  if (!token) return { ok: false, geprueft: true, mod: modus, hata: 'Güvenlik doğrulaması eksik' };
   try {
-    const body = new URLSearchParams({ secret: a.degerler.secretKey, response: String(token) });
+    const body = new URLSearchParams({ secret, response: String(token) });
     if (ip) body.set('remoteip', ip);
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body, signal: zamanAsimi(8000) });
     const d = await r.json();
-    return d.success ? { ok: true, geprueft: true, mod: 'live' } : { ok: false, geprueft: true, mod: 'live', hata: 'Güvenlik doğrulaması başarısız', kodlar: d['error-codes'] };
+    return d.success ? { ok: true, geprueft: true, mod: modus } : { ok: false, geprueft: true, mod: modus, hata: 'Güvenlik doğrulaması başarısız', kodlar: d['error-codes'] };
   } catch (e) {
     console.error('[turnstile] siteverify', e.message);
-    return { ok: false, geprueft: true, mod: 'live', hata: 'Güvenlik doğrulaması şu an yapılamıyor, lütfen tekrar deneyin' };
+    return { ok: false, geprueft: true, mod: modus, hata: 'Güvenlik doğrulaması şu an yapılamıyor, lütfen tekrar deneyin' };
   }
 }
 /** Google-Login (nur Kunden, google_musteri): live und Client-ID/Secret/Redirect gesetzt. Der Parameter bleibt für bestehende Aufrufer. */

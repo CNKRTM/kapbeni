@@ -49,6 +49,19 @@ const clientIp = (req) => {
   return (ueberProxy && req.headers['x-real-ip']) ? String(req.headers['x-real-ip']) : direkt;
 };
 Y = require('./yetki')({ db, clientIp });
+
+// ── Testhost test.kapbeni.com für den Admin (09.12.2026, Freigabe Burak) ──
+// Entscheidend ist allein der Host-Header, den nginx setzt (proxy_set_header Host $host), und nur bei
+// Anfragen über den lokalen Proxy – wer :3002 direkt (Tailscale) mit gefälschtem Host anspricht, bekommt
+// die Test-Behandlung nicht. Wirkung: Turnstile mit den offiziellen Cloudflare-Testschlüsseln, und
+// Konten mit sadece_test_host=true (Agenten-E2E) funktionieren NUR hier, auf kapbeni.com werden sie abgelehnt.
+const { testHostMu } = require('../api/src/lib/host');
+const adminTestHost = (req) => {
+  const direkt = req.socket?.remoteAddress || '';
+  const ueberProxy = direkt.includes('127.0.0.1') || direkt === '::1';
+  return ueberProxy && testHostMu(req);
+};
+const TEST_HOST_HATA = 'Bu hesap yalnızca test ortamında (test.kapbeni.com) kullanılabilir.';
 const girisLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -86,11 +99,13 @@ const adminAuth = async (req, res, next) => {
   if (!d.sid) return res.status(401).json({ hata: 'Oturum yenilendi, lütfen tekrar giriş yapın' });
   try {
     const { rows } = await db.query(
-      `SELECT o.*, a.aktif AS admin_aktif FROM admin_oturumlar o JOIN admin_users a ON a.id=o.admin_id
+      `SELECT o.*, a.aktif AS admin_aktif, a.sadece_test_host AS admin_sadece_test FROM admin_oturumlar o JOIN admin_users a ON a.id=o.admin_id
        WHERE o.id=$1 AND o.admin_id=$2`, [d.sid, d.id]);
     const o = rows[0];
     if (!o || o.kapandi_at || new Date(o.bitis) < new Date() || !o.admin_aktif)
       return res.status(401).json({ hata: 'Oturum sona erdi' });
+    // Testkonto: jede Anfrage nur über test.kapbeni.com (ein dort erzeugter Token gilt auf kapbeni.com nicht)
+    if (o.admin_sadece_test && !adminTestHost(req)) return res.status(401).json({ hata: TEST_HOST_HATA });
     // Bildschirmsperre (v1.18): 15 min ohne Aktivitaet -> gesperrt; gesperrt = 423
     // fuer alles ausser /ben, /kilit-ac, /cikis, /kilitle. Hintergrundabrufe
     // (Header X-Kp-Arka: 1, z. B. Sidebar-Zaehler) zaehlen nicht als Aktivitaet.
@@ -134,7 +149,8 @@ app.post('/admin/api/giris', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const ip = clientIp(req).slice(0, 45);
-    const ts = await entegrasyon.turnstileDogrula(req.body?.turnstile, ip);
+    const th = adminTestHost(req);
+    const ts = await entegrasyon.turnstileDogrula(req.body?.turnstile, ip, { testHost: th, testSchluesselPruefen: true });
     if (!ts.ok) {
       await db.query(`INSERT INTO audit_log(olay,kaynak,detay,ip_adresi) VALUES('admin.giris_hata','admin',$1,$2)`,
         [JSON.stringify({ email: email.slice(0, 120), sebep: 'turnstile' }), ip]);
@@ -146,10 +162,20 @@ app.post('/admin/api/giris', async (req, res) => {
         [rows[0]?.id || null, JSON.stringify({ email: email.slice(0, 120) }), ip]);
       return res.status(401).json({ hata: 'E-posta veya şifre hatalı' });
     }
+    // Testkonto (sadece_test_host): Anmeldung nur über test.kapbeni.com, serverseitig erzwungen
+    if (rows[0].sadece_test_host && !th) {
+      await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,detay,ip_adresi) VALUES('admin.giris_hata','admin',$1,$2,$3)`,
+        [rows[0].id, JSON.stringify({ email: email.slice(0, 120), sebep: 'test_host_disi', host: String(req.headers.host || '').slice(0, 80) }), ip]);
+      return res.status(403).json({ hata: TEST_HOST_HATA });
+    }
     const sid = await oturumAc(rows[0], req);
     await db.query('UPDATE admin_users SET son_giris=NOW() WHERE id=$1', [rows[0].id]);
     await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,detay,ip_adresi) VALUES('admin.giris','admin',$1,$2,$3)`,
-      [rows[0].id, JSON.stringify({ yontem: 'sifre', email: email.slice(0, 120) }), ip]);   // 07.12.2026: E-Mail auch bei Erfolg
+      [rows[0].id, JSON.stringify({ yontem: 'sifre', email: email.slice(0, 120), ...(th ? { host: 'test' } : {}) }), ip]);   // 07.12.2026: E-Mail auch bei Erfolg
+    // Anmeldungen über den Testhost zusätzlich ins admin_log (Aktionen des Testkontos lückenlos nachvollziehbar)
+    if (th) await Y.adminLog(Object.assign(Object.create(req), { admin: { id: rows[0].id }, oturum: { id: sid } }),
+      { olay: 'admin.giris', hedefTip: 'admin', hedefId: rows[0].id, hedefOzet: email.slice(0, 120),
+        sonraki: { host: 'test.kapbeni.com', test_hesabi: !!rows[0].sadece_test_host } });
     res.json({ token: adminToken(rows[0], sid), admin: adminOzet(rows[0]) });
   } catch (e) { console.error('[admin/giris]', e.message); res.status(500).json({ hata: 'Giriş yapılamadı' }); }
 });
@@ -216,7 +242,7 @@ const NOTR = 'Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı g�
 
 app.post('/admin/api/sifre-unuttum', unuttumLimiter, async (req, res) => {
   const ip = clientIp(req).slice(0, 45);
-  const ts = await entegrasyon.turnstileDogrula(req.body?.turnstile, ip).catch(() => ({ ok: false }));
+  const ts = await entegrasyon.turnstileDogrula(req.body?.turnstile, ip, { testHost: adminTestHost(req), testSchluesselPruefen: true }).catch(() => ({ ok: false }));
   if (!ts.ok) return res.status(400).json({ hata: ts.hata || 'Güvenlik doğrulaması başarısız' });
   try {
     const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 200);
@@ -292,7 +318,7 @@ app.post('/admin/api/sifre-yenile', yenileLimiter, async (req, res) => {
 // Oeffentlich: was die Login-Seite braucht (keine Geheimnisse).
 app.get('/admin/api/giris-yapilandirma', async (req, res) => {
   let turnstile = { aktif: false }, mail = { kanal: 'log' };
-  try { turnstile = await entegrasyon.turnstileGenel(); } catch {}
+  try { turnstile = await entegrasyon.turnstileGenel({ testHost: adminTestHost(req) }); } catch {}   // Testhost: Testschlüssel
   try { mail = await entegrasyon.mailKanal(); } catch {}
   await bauLesen();
   res.json({ version: APP_VERSION, commit: _bau.commit, ortam: entegrasyon.ORTAM, turnstile, mail_kanali: mail.kanal });

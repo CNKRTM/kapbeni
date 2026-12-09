@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.106.0 — 2026-12-09
+
+Admin-Login auf test.kapbeni.com mit Turnstile-Testschlüssel, Admin-Testkonten nur über den Testhost (sadece_test_host, Rolle e2e_test), Zugriffsschutz für test.kapbeni.com gebaut (aus)
+
 ## 1.105.0 — 2026-12-09
 
 App-Host zur Laufzeit (Test-App gegen test.kapbeni.com, Flavor testhost): API_KOK aus window.KapBeniOrtam, kein Update-Hinweis in der Test-App, Login-Rückkehr kapbenitest://giris über signierten state
