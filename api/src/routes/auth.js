@@ -20,6 +20,7 @@ function yilFrei(b) {
 }
 const hesapSilme = require('../lib/hesapSilme');
 const entegrasyon = require('../lib/entegrasyon');
+const { testHostMu, siteKok } = require('../lib/host');
 const olay = require('../lib/olay');
 
 // Android-App (App-Vertrag 2): Die gebündelte SPA schickt bei jedem API-Aufruf
@@ -33,7 +34,7 @@ const appIstemci = (req) => APP_ISTEMCI_RE.test(String(req.headers['x-kapbeni-is
 // Turnstile (Admin → Entegrasyonlar): live = siteverify, test/disabled = keine Pruefung.
 async function turnstileKontrol(req, res) {
   if (appIstemci(req)) return true;
-  const r = await entegrasyon.turnstileDogrula(req.body?.turnstile, req.headers['x-real-ip'] || req.ip);
+  const r = await entegrasyon.turnstileDogrula(req.body?.turnstile, req.headers['x-real-ip'] || req.ip, { testHost: testHostMu(req) });
   if (r.ok) return true;
   res.status(400).json({ hata: r.hata || 'Güvenlik doğrulaması başarısız', alan: 'turnstile' });
   return false;
@@ -42,7 +43,7 @@ async function turnstileKontrol(req, res) {
 // Oeffentlich: Turnstile-Site-Key und Google-Status fuer AuthModal (keine Geheimnisse).
 router.get('/yapilandirma', async (req, res) => {
   let turnstile = { aktif: false, mod: 'disabled', siteKey: null }, google = { aktif: false }, apple = { aktif: false };
-  try { turnstile = await entegrasyon.turnstileGenel(); } catch {}
+  try { turnstile = await entegrasyon.turnstileGenel({ testHost: testHostMu(req) }); } catch {}
   try { google = { aktif: !!(await entegrasyon.googleAyar('musteri')) }; } catch {}
   try { apple = { aktif: !!(await entegrasyon.appleAyar()) }; } catch {}
   // Sammelliste 2: Push (Punkt 19) und Zahlungslogos im Footer (Punkt 16) erst sichtbar, wenn live
@@ -485,7 +486,8 @@ async function sifreLinkGonder(req, u) {
   await query('UPDATE kullanici_sifre_sifirlama SET expires_at=NOW() WHERE user_id=$1 AND kullanildi_at IS NULL AND expires_at>NOW()', [u.id]);
   await query(`INSERT INTO kullanici_sifre_sifirlama(user_id, token_hash, expires_at, ip) VALUES($1,$2,NOW()+interval '30 minutes',$3)`,
     [u.id, sha256(t), olay.istemciIp(req) || null]);
-  const link = `${process.env.APP_PUBLIC_URL || 'https://kapbeni.com'}/#/yeni-sifre?t=${t}`;
+  // Testhost: Link zurueck auf test.kapbeni.com (lib/host.js), sonst wie bisher
+  const link = `${siteKok(req, process.env.APP_PUBLIC_URL || 'https://kapbeni.com')}/#/yeni-sifre?t=${t}`;
   await sendMail({ to: u.email, subject: 'Kap Beni – Şifre yenileme',
     text: `Merhaba ${u.ad || ''},\n\nŞifreni yenilemek için bağlantıyı 30 dakika içinde aç:\n${link}\n\nBu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`,
     logIcerik: link });

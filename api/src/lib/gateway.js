@@ -196,7 +196,7 @@ function odenenKurus(kalem, indirimNettoKurus) {
  * Rumpf für POST /odeme aus der frisch angelegten Bestellung (Beträge nur aus der DB-Rechnung).
  * Zeilen: netto vor Kupon, tutar = round(netto × 1,2) vor Kupon; Kupon als indirim_netto; odenen_tutar = toplam nach Kupon.
  */
-function odemePayload(cfg, s, h, user, { ip, tckn }) {
+function odemePayload(cfg, s, h, user, { ip, tckn, testHost = false }) {
   // PS.olustur liefert die INSERT-Zeile (netto_toplam/indirim_netto werden erst danach gesetzt) → Werte aus der Rechnung h
   const netto = h?.netto_toplam ?? s.netto_toplam ?? s.ara_toplam;
   const indirimNetto = Number(h?.indirim_netto ?? s.indirim_netto ?? 0);
@@ -226,7 +226,8 @@ function odemePayload(cfg, s, h, user, { ip, tckn }) {
     kupon: s.kupon_kodu && indirimNetto > 0 ? { kod: String(s.kupon_kodu).trim().slice(0, 40), indirim_netto: iki(indirimNetto) } : null,
     odenen_tutar: iki(s.toplam), para_birimi: 'TRY', alici,
     musteri_ref: `u_${s.user_id}`, ip: ip || null,
-    donus_url: `${cfg.returnOrigin}/api/odeme/donus?siparis=${encodeURIComponent(s.siparis_no)}`,
+    // Origin bleibt returnOrigin (Gateway-Whitelist); &h=test schickt den Käufer danach auf test.kapbeni.com (routes/odeme.js)
+    donus_url: `${cfg.returnOrigin}/api/odeme/donus?siparis=${encodeURIComponent(s.siparis_no)}${testHost ? '&h=test' : ''}`,
   };
 }
 

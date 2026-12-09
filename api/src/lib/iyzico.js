@@ -55,7 +55,7 @@ function sepetKalemleri(s, fiyat) {
  * @param s Bestellung (Zeile aus paket_siparisleri), @param kunde { id, ad, soyad, email, telefon, ip }
  * @returns { ok, token, paymentPageUrl, tokenExpireTime, hata, kod }
  */
-async function checkoutFormBaslat(cfg, s, kunde) {
+async function checkoutFormBaslat(cfg, s, kunde, opt = {}) {
   const ip = kunde.ip && /^\d{1,3}(\.\d{1,3}){3}$/.test(kunde.ip) ? kunde.ip : CIKIS_IP;
   const kurumsal = s.tur === 'kurumsal';
   const vknOk = kurumsal && /^\d{10,11}$/.test(String(s.fatura_vkn || ''));
@@ -73,7 +73,7 @@ async function checkoutFormBaslat(cfg, s, kunde) {
     currency: 'TRY',
     basketId: s.siparis_no,
     paymentGroup: 'LISTING',
-    callbackUrl: CALLBACK_URL,
+    callbackUrl: opt.testHost ? CALLBACK_URL + '?h=test' : CALLBACK_URL,   // Testhost: Rücksprung auf test.kapbeni.com
     enabledInstallments: [1],
     buyer: {
       id: String(kunde.id),

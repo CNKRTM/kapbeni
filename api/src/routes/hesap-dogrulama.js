@@ -11,7 +11,7 @@ router.post('/email/gonder', authMiddleware, async (req, res) => {
   try {
     const token = crypto.randomBytes(32).toString('hex');
     await pool.query(`UPDATE users SET email_dogrulama_token=$1 WHERE id=$2`, [token, req.user.id]);
-    const verifyUrl = `https://kapbeni.com/dogrula?token=${token}`;
+    const verifyUrl = `${require('../lib/host').siteKok(req)}/dogrula?token=${token}`;   // Testhost → test.kapbeni.com
     console.log(`[EMAIL-DOGR] ${req.user.email} → ${verifyUrl}`);
     res.json({ ok: true, message: 'Doğrulama linki e-postanıza gönderildi.' });
   } catch (err) {

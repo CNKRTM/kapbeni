@@ -488,11 +488,15 @@ async function test(key, adminId) {
 }
 
 // ── Helfer fuer die Nutzung im Code ─────────────────────────────────────────
-/** Turnstile-Einstellungen fuer die Oberflaeche (nie das Secret). */
-async function turnstileGenel() {
+/**
+ * Turnstile-Einstellungen fuer die Oberflaeche (nie das Secret).
+ * opt.testHost (09.12.2026): Anfrage kam ueber test.kapbeni.com (lib/host.js, nur Host-Header) →
+ * offizielle Cloudflare-Testschluessel, solange Turnstile nicht ganz abgeschaltet ist.
+ */
+async function turnstileGenel(opt = {}) {
   const a = await ayar('turnstile').catch(() => null);
   if (!a || a.mod === 'disabled') return { aktif: false, mod: 'disabled', siteKey: null };
-  if (a.mod === 'test') return { aktif: true, mod: 'test', siteKey: TURNSTILE_TEST.siteKey };
+  if (a.mod === 'test' || opt.testHost) return { aktif: true, mod: 'test', siteKey: TURNSTILE_TEST.siteKey };
   if (!dolu(a.degerler.siteKey) || !dolu(a.degerler.secretKey)) return { aktif: false, mod: 'live', siteKey: null };
   return { aktif: true, mod: 'live', siteKey: a.degerler.siteKey };
 }
@@ -500,10 +504,13 @@ async function turnstileGenel() {
  * Serverseitige Pruefung. live: siteverify (ohne Token oder bei Ablehnung -> ok:false).
  * test: offizielle Testschluessel, es wird nicht geprueft. disabled/ohne Schluessel: nicht geprueft.
  */
-async function turnstileDogrula(token, ip) {
+async function turnstileDogrula(token, ip, opt = {}) {
   const a = await ayar('turnstile').catch(() => null);
   if (!a || a.mod === 'disabled') return { ok: true, geprueft: false, mod: 'disabled' };
   if (a.mod === 'test') return { ok: true, geprueft: false, mod: 'test' };
+  // Testhost: Widget laeuft mit dem Testschluessel, dessen Token besteht immer → keine Pruefung.
+  // opt.testHost setzt nur der Server aus dem Host-Header (lib/host.js), nie aus Body/Query.
+  if (opt.testHost) return { ok: true, geprueft: false, mod: 'test-host' };
   if (!dolu(a.degerler.siteKey) || !dolu(a.degerler.secretKey)) return { ok: true, geprueft: false, mod: 'live-eksik' };
   if (!token) return { ok: false, geprueft: true, mod: 'live', hata: 'Güvenlik doğrulaması eksik' };
   try {

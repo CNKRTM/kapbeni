@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.104.0 — 2026-12-09
+
+Testhost test.kapbeni.com: Turnstile-Testschlüssel, Rücksprung Zahlung und Links je Host, Banner-Zeile (7 Sprachen)
+
 ## 1.103.0 — 2026-12-09
 
 Sammelliste 27 Fix 1: Aç/Kapat-Knopf statt Pfeil, Süper-Rahmen in İlanlarım, Startseite nur echte Süper, Handy/AR-Fixes, Kimlik-Texte (fremde Ausweise), türkische Anführungszeichen, KI-Beschreibung ohne Preis, Kategoriesuche lamba, Merkmale ausblenden

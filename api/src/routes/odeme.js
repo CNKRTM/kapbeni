@@ -23,8 +23,13 @@ const PS = require('../lib/paketSiparis');
 const { istemciIp } = require('../lib/olay');
 const GW = require('../lib/gateway');
 const SA = require('../lib/siteAyar');
+const HOST = require('../lib/host');
 
-const SONUC_URL = (no) => `https://kapbeni.com/#/odeme/sonuc${no ? `?siparis=${encodeURIComponent(no)}` : ''}`;
+// Testhost (09.12.2026, lib/host.js): Die Rücksprung-Adresse beim Gateway bleibt fest auf kapbeni.com (Whitelist
+// des Gateways), trägt aber ?h=test, wenn die Zahlung auf test.kapbeni.com gestartet wurde. Nur dieser eine feste
+// Wert führt auf test.kapbeni.com – kein offener Redirect. Grund: die Sitzung (localStorage sg_token) gilt je Ursprung.
+const SONUC_URL = (no, test = false) => `${test ? HOST.TEST_KOK : 'https://kapbeni.com'}/#/odeme/sonuc${no ? `?siparis=${encodeURIComponent(no)}` : ''}`;
+const testRueck = (req) => req.query.h === 'test';
 const KULLANILAMIYOR = 'Ödeme şu an kullanılamıyor.';
 const appIstemci = (req) => require('./auth').appIstemci(req);
 
@@ -43,7 +48,7 @@ router.get('/config', async (req, res) => {
 // Rücksprung vom Gateway (donus_url). Kein Status aus der Adresse: maßgeblich ist der Webhook bzw. der Abgleich.
 router.get('/donus', (req, res) => {
   const no = String(req.query.siparis || '');
-  res.redirect(303, SONUC_URL(/^KB-\d{6,}$/.test(no) ? no : null));
+  res.redirect(303, SONUC_URL(/^KB-\d{6,}$/.test(no) ? no : null, testRueck(req)));
 });
 
 router.get('/fatura-bilgisi', authMiddleware, async (req, res) => {
@@ -101,11 +106,12 @@ async function odemeBaslat(req, res, hesaplaFn) {
     const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: gw ? gw.mod : cfg.mod });
     if (tk) await query('UPDATE paket_siparisleri SET fatura_tckn_maske=$2 WHERE id=$1', [s.id, tk.maske]);
     if (Array.isArray(h.kalemler)) s.kalemler = h.kalemler;   // Sammelkasse: basketItems je İlan
-    if (gw) return gatewayBaslat(req, res, gw, s, h, { ip, tckn: tk?.tckn || null });
+    const testHost = HOST.testHostMu(req);
+    if (gw) return gatewayBaslat(req, res, gw, s, h, { ip, tckn: tk?.tckn || null, testHost });
     let r;
     try {
       r = await iyzico.checkoutFormBaslat(cfg, s, { id: req.user.musteri_no || `U${req.user.id}`, ad: req.user.ad, soyad: req.user.soyad,
-        email: req.user.email, telefon: req.user.phone, ip });
+        email: req.user.email, telefon: req.user.phone, ip }, { testHost });
     } catch (e) { r = { ok: false, hata: e.name === 'TimeoutError' ? 'zaman aşımı' : e.message }; }
     if (!r.ok) {
       await PS.basarisizIsaretle(s.id, 'iyzico_baslatilamadi', { kod: r.kod, mesaj: String(r.hata || '').slice(0, 200) });
@@ -149,7 +155,7 @@ router.post('/paket/baslat', authMiddleware, (req, res) => odemeBaslat(req, res,
 // Der Token selbst sagt nichts: maßgeblich ist allein die Server-Abfrage bei iyzico.
 router.post('/iyzico-callback', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
   const token = String(req.body?.token || '').trim();
-  const zuruck = (no) => res.redirect(303, SONUC_URL(no));
+  const zuruck = (no) => res.redirect(303, SONUC_URL(no, testRueck(req)));
   try {
     if (!/^[A-Za-z0-9-]{8,200}$/.test(token)) return zuruck(null);
     // Zuordnung über die EIGENE Tabelle (Lehre Cankartim: conversationId-Echo ist unzuverlässig)
