@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const { api, adminApi, q, pool, tokenFuer } = require('./_hilfe');
+const { api, adminApi, q, pool, tokenFuer, NUR_TESTLAUF_SQL } = require('./_hilfe');
 const KDV = require('../src/lib/kdv');
 const K = require('../src/lib/kupon');
 const PS = require('../src/lib/paketSiparis');
@@ -42,7 +42,7 @@ async function kupon(felder = {}) {
 
 async function aufraeumen() {
   const kids = (await q(`SELECT id FROM paket_kuponlari WHERE kod LIKE 'TESTKUPON%' AND test_verisi`)).rows.map((r) => r.id);
-  const sids = (await q(`SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $3 AND (kupon_id = ANY($2) OR kupon_kodu LIKE 'TESTKUPON%')`, [[ZEYNEP, ELIF], kids, START])).rows.map((r) => r.id);
+  const sids = (await q(`SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $3 AND ${NUR_TESTLAUF_SQL} AND (kupon_id = ANY($2) OR kupon_kodu LIKE 'TESTKUPON%')`, [[ZEYNEP, ELIF], kids, START])).rows.map((r) => r.id);
   if (sids.length) {
     const ab = (await q('SELECT abonelik_id FROM paket_siparisleri WHERE id = ANY($1) AND abonelik_id IS NOT NULL', [sids])).rows.map((r) => r.abonelik_id);
     await q('DELETE FROM siparis_iadeleri WHERE siparis_id = ANY($1)', [sids]);

@@ -7,11 +7,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const { api, tokenFuer, q, pool, adminApi, adminGiris } = require('./_hilfe');
+const { api, tokenFuer, q, pool, adminApi, adminGiris, kimlikSicher } = require('./_hilfe');
 
 const FRONT = '/opt/kapbeni/Kapbeni_Prod/src/src';
 const KAEUFER = 71;   // Ayşe Yılmaz (Seed-Testkunde)
-let SATICI, ilan, maxBildirim;
+let kimlikZurueck, adminWarAktiv, SATICI, ilan, maxBildirim;
 
 const bildirimleri = async (uid) => (await q(
   'SELECT * FROM bildirimler WHERE user_id=$1 AND id>$2 ORDER BY id', [uid, maxBildirim])).rows;
@@ -20,6 +20,11 @@ test.before(async () => {
   SATICI = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
   assert.ok(SATICI && SATICI !== 1 && KAEUFER !== 1);
   maxBildirim = (await q('SELECT coalesce(max(id),0)::int m FROM bildirimler')).rows[0].m;
+  // Kimlik-Pflicht (Paket 26-K): bleibt bestehen; Testkonten gelten nur für diesen Lauf als geprüft (wie Admin „test-dogrula“)
+  kimlikZurueck = await kimlikSicher([SATICI, KAEUFER]);
+  // Test-Admin id=3 ist außerhalb von Testläufen aus; nur für diesen Lauf an, danach wie vorher
+  adminWarAktiv = (await q('SELECT aktif FROM admin_users WHERE id=3 AND test_verisi')).rows[0]?.aktif;
+  await q('UPDATE admin_users SET aktif=true WHERE id=3 AND test_verisi');
   ilan = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,pazarlik,teklife_acik)
     VALUES($1,3,'Test Bildirim x_bildirim','Benachrichtigungs-Test, wird sofort entfernt.',1500,'kullanilmis','aktif','İstanbul','Kadıköy',true,true)
     RETURNING id, uuid`, [SATICI])).rows[0];
@@ -43,7 +48,11 @@ test.after(async () => {
     await require('../src/lib/meiliSync').deleteListing(String(ilan.uuid)).catch(() => {});
     await q('DELETE FROM ilanlar WHERE id=$1 AND user_id=$2', [ilan.id, SATICI]);
     await q('UPDATE users SET bildirim_mesaj=true, bildirim_teklif=true WHERE id=$1', [SATICI]);
-  } finally { await pool.end(); }
+    if (!adminWarAktiv) await q('UPDATE admin_users SET aktif=false WHERE id=3 AND test_verisi');
+  } finally {
+    if (kimlikZurueck) await kimlikZurueck().catch((e) => console.error('kimlik zurück:', e.message));
+    await pool.end();
+  }
 });
 
 test('Nachricht: eine Meldung je Konversation, Öffnen markiert gelesen, Zähler', async () => {

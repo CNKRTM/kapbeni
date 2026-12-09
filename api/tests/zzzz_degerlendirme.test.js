@@ -7,11 +7,11 @@
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
 const assert = require('node:assert');
-const { api, tokenFuer, q, pool, adminApi, adminGiris } = require('./_hilfe');
+const { api, tokenFuer, q, pool, adminApi, adminGiris, kimlikSicher } = require('./_hilfe');
 
 const KAEUFER = 71;   // Ayşe Yılmaz (Seed-Testkunde)
 const FREMD = 72;     // Testkonto ohne Interaktion
-let SATICI, ilan, satUuid, kaeuferUuid, maxBildirim, adminWarAktiv;
+let kimlikZurueck, SATICI, ilan, satUuid, kaeuferUuid, maxBildirim, adminWarAktiv;
 
 test.before(async () => {
   SATICI = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
@@ -21,6 +21,8 @@ test.before(async () => {
   satUuid = u.find((x) => x.id === SATICI).uuid;
   kaeuferUuid = u.find((x) => x.id === KAEUFER).uuid;
   maxBildirim = (await q('SELECT coalesce(max(id),0)::int m FROM bildirimler')).rows[0].m;
+  // Kimlik-Pflicht (Paket 26-K): bleibt bestehen; Testkonten gelten nur für diesen Lauf als geprüft (wie Admin „test-dogrula“)
+  kimlikZurueck = await kimlikSicher([SATICI, KAEUFER, FREMD]);
   ilan = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,pazarlik,teklife_acik)
     VALUES($1,3,'Test Değerlendirme zzzz','Bewertungs-Test, wird sofort entfernt.',900,'kullanilmis','aktif','İstanbul','Kadıköy',true,true)
     RETURNING id, uuid`, [SATICI])).rows[0];
@@ -44,6 +46,8 @@ test.after(async () => {
       await q('DELETE FROM konusmalar WHERE id = ANY($1)', [k]);
     }
     await q("DELETE FROM musteri_olaylari WHERE olay='ilan_satildi' AND user_id=$1 AND hedef_id=$2", [SATICI, String(ilan.id)]).catch(() => {});
+    // Satış kaydı dieses Testinserats (seit Paket B von Satıldı angelegt), sonst bleibt er mit ilan_id=NULL stehen
+    await q('DELETE FROM satis_kayitlari WHERE ilan_id=$1 AND satici_id=$2', [ilan.id, SATICI]).catch((e) => console.error('satis_kayitlari:', e.message));
     await q("DELETE FROM audit_log WHERE hedef_tip='ilan' AND hedef_id::text=$1::text AND olay LIKE 'ilan.%'", [ilan.id]).catch(() => {});
     await q('DELETE FROM bildirimler WHERE user_id = ANY($1) AND id>$2', [[SATICI, KAEUFER, FREMD], maxBildirim]);
     await require('../src/lib/meiliSync').deleteListing(String(ilan.uuid)).catch(() => {});
@@ -51,7 +55,10 @@ test.after(async () => {
     const dg = require('../src/lib/degerlendirme');
     for (const id of [SATICI, KAEUFER]) await dg.puanGuncelle(id).catch(() => {});
     if (!adminWarAktiv) await q('UPDATE admin_users SET aktif=false WHERE id=3 AND test_verisi');
-  } finally { await pool.end(); }
+  } finally {
+    if (kimlikZurueck) await kimlikZurueck().catch((e) => console.error('kimlik zurück:', e.message));
+    await pool.end();
+  }
 });
 
 let dgId;
@@ -88,7 +95,7 @@ test('nur eine Seite schreibt: noch nicht berechtigt; beide Seiten: berechtigt',
   assert.ok(es && es.karsi_rol === 'alici' && es.karsi_id === kaeuferUuid);
 });
 
-test('Satıldı: Käufer nur aus den Kandidaten, Kaynak „secildi“', async () => {
+test('Satıldı: Käufer nur aus den Kandidaten, Satış kaydı (kaynak „satis“)', async () => {
   const ts = await tokenFuer(SATICI), tk = await tokenFuer(KAEUFER);
   const a = await api('GET', `/ilanlar/${ilan.uuid}/alici-adaylari`, { token: ts });
   assert.strictEqual(a.status, 200);
@@ -104,9 +111,14 @@ test('Satıldı: Käufer nur aus den Kandidaten, Kaynak „secildi“', async ()
   assert.strictEqual(row.alici_id, KAEUFER);
   assert.ok(row.satildi_at);
   const e = (await api('GET', '/degerlendirme/bekleyen', { token: tk })).body.bekleyen.find((x) => x.ilan_uuid === ilan.uuid);
-  assert.strictEqual(e.kaynak, 'secildi');
-  const bil = (await q("SELECT baslik FROM bildirimler WHERE user_id=$1 AND id>$2 AND tip='degerlendirme'", [KAEUFER, maxBildirim])).rows;
+  // Seit Paket B (v1.78) legt Satıldı mit Käufer einen Satış kaydı an; der hat Vorrang (kaynak 'satis')
+  assert.strictEqual(e.kaynak, 'satis');
+  const sk = (await q('SELECT kaynak, durum, alici_id FROM satis_kayitlari WHERE ilan_id=$1', [ilan.id])).rows;
+  assert.ok(sk.length === 1 && sk[0].durum === 'onaylandi' && sk[0].alici_id === KAEUFER);
+  // Seit Paket B kommt der Hinweis als Bildirim-Typ 'satis' („Satıcıyı değerlendirebilirsin“)
+  const bil = (await q("SELECT baslik, link FROM bildirimler WHERE user_id=$1 AND id>$2 AND tip='satis'", [KAEUFER, maxBildirim])).rows;
   assert.ok(bil.length >= 1, 'Käufer bekommt den Hinweis zum Bewerten');
+  assert.strictEqual(bil[0].link, '/#/panel/degerlendirmeler');
 });
 
 test('Bewerten, doppelt 409, Durchschnitt, Profil, Antwort einmal', async () => {
@@ -114,12 +126,22 @@ test('Bewerten, doppelt 409, Durchschnitt, Profil, Antwort einmal', async () => 
   const r = await api('POST', '/degerlendirme', { token: tk, body: { ilan_uuid: ilan.uuid, degerlendirilen_id: satUuid, puan: 4, yorum: 'İletişim hızlıydı, ürün anlatıldığı gibi. (Test)' } });
   assert.strictEqual(r.status, 201);
   dgId = r.body.id;
-  assert.strictEqual((await api('POST', '/degerlendirme', { token: tk, body: { ilan_uuid: ilan.uuid, degerlendirilen_id: satUuid, puan: 1 } })).status, 409);
-  const u = (await q('SELECT satici_puan_ort, satici_puan_say FROM users WHERE id=$1', [SATICI])).rows[0];
-  assert.ok(u.satici_puan_say >= 1 && Number(u.satici_puan_ort) > 0);
-  // Gegenrichtung: Verkäufer bewertet Käufer als alıcı
+  // Fix-2 Punkt 6: zweite Bewertung desselben Paars zum selben İlan → 409 (Dialog zeigt „schon bewertet“)
+  const dop = await api('POST', '/degerlendirme', { token: tk, body: { ilan_uuid: ilan.uuid, degerlendirilen_id: satUuid, puan: 1 } });
+  assert.strictEqual(dop.status, 409);
+  assert.match(String(dop.body.hata), /zaten değerlendirdiniz/);
+  assert.strictEqual((await q('SELECT count(*)::int c FROM degerlendirmeler WHERE ilan_id=$1 AND degerlendiren=$2', [ilan.id, KAEUFER])).rows[0].c, 1);
+  // Paket B: gegenseitig + blind – bis die Gegenseite bewertet, bleibt die Bewertung 'bekliyor' und zählt nicht
+  assert.strictEqual(r.body.gorunur, false);
+  assert.strictEqual((await q('SELECT durum FROM degerlendirmeler WHERE id=$1', [dgId])).rows[0].durum, 'bekliyor');
+  const sv = (await q('SELECT satici_puan_say FROM users WHERE id=$1', [SATICI])).rows[0].satici_puan_say;
+  // Gegenrichtung: Verkäufer bewertet Käufer als alıcı → beide 'yayinda'
   const r2 = await api('POST', '/degerlendirme', { token: ts, body: { ilan_uuid: ilan.uuid, degerlendirilen_id: kaeuferUuid, puan: 5 } });
   assert.strictEqual(r2.status, 201);
+  assert.strictEqual(r2.body.gorunur, true);
+  assert.strictEqual((await q('SELECT durum FROM degerlendirmeler WHERE id=$1', [dgId])).rows[0].durum, 'yayinda');
+  const u = (await q('SELECT satici_puan_ort, satici_puan_say FROM users WHERE id=$1', [SATICI])).rows[0];
+  assert.ok(u.satici_puan_say === sv + 1 && Number(u.satici_puan_ort) > 0);
   const ku = (await q('SELECT alici_puan_say FROM users WHERE id=$1', [KAEUFER])).rows[0];
   assert.ok(ku.alici_puan_say >= 1);
   // Bekleyen ist leer für dieses İlan

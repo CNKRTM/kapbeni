@@ -15,7 +15,7 @@ const assert = require('node:assert');
 const crypto = require('crypto');
 const fs = require('fs');
 const jwt = require('jsonwebtoken');
-const { adminApi, q, pool } = require('./_hilfe');
+const { adminApi, q, pool, NUR_TESTLAUF_SQL } = require('./_hilfe');
 const { routeYetki } = require('../../admin/yetki');
 const PS = require('../src/lib/paketSiparis');
 const F = require('../src/lib/fatura');
@@ -41,7 +41,7 @@ async function sitzung(email) {
 }
 
 async function aufraeumen() {
-  const ids = (await q('SELECT id, abonelik_id, fatura_pdf_yol FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2', [[KURUMSAL, BIREYSEL], START])).rows;
+  const ids = (await q('SELECT id, abonelik_id, fatura_pdf_yol FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2 AND ' + NUR_TESTLAUF_SQL, [[KURUMSAL, BIREYSEL], START])).rows;
   for (const r of ids) if (r.fatura_pdf_yol) pdfDateien.push(r.fatura_pdf_yol);
   if (ids.length) {
     const sid = ids.map((r) => r.id);

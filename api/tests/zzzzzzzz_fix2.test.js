@@ -7,7 +7,7 @@
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const test = require('node:test');
 const assert = require('node:assert');
-const { api, tokenFuer, q, pool } = require('./_hilfe');
+const { api, tokenFuer, q, pool, NUR_TESTLAUF_SQL } = require('./_hilfe');
 const PS = require('../src/lib/paketSiparis');
 const F = require('../src/lib/fatura');
 const I = require('../src/lib/iade');
@@ -34,7 +34,7 @@ async function bezahlt(userId) {
 }
 
 async function aufraeumen() {
-  const ids = (await q('SELECT id, siparis_no, abonelik_id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2', [[ELIF, AYSE], START])).rows;
+  const ids = (await q('SELECT id, siparis_no, abonelik_id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2 AND ' + NUR_TESTLAUF_SQL, [[ELIF, AYSE], START])).rows;
   if (ids.length) {
     const sid = ids.map((r) => r.id);
     await q('DELETE FROM siparis_iade_denemeleri WHERE siparis_id = ANY($1)', [sid]).catch(() => {});
@@ -45,7 +45,9 @@ async function aufraeumen() {
     await q('DELETE FROM paket_siparisleri WHERE id = ANY($1)', [sid]);
     const ab = ids.map((r) => r.abonelik_id).filter(Boolean);
     if (ab.length) await q('DELETE FROM abonelikler WHERE id = ANY($1)', [ab]);
-    await q("DELETE FROM musteri_olaylari WHERE olay='siparis_iptal' AND user_id = ANY($1) AND created_at >= $2", [[ELIF, AYSE], START]).catch(() => {});
+    // nur Ereignisse zu den eigenen Bestellungen (hedef_id = siparis_no), nicht alle des Zeitfensters
+    await q("DELETE FROM musteri_olaylari WHERE olay='siparis_iptal' AND user_id = ANY($1) AND created_at >= $2 AND hedef_id = ANY($3)",
+      [[ELIF, AYSE], START, ids.map((r) => r.siparis_no)]).catch(() => {});
   }
   if (ilanId) {
     await q('DELETE FROM favoriler WHERE ilan_id=$1', [ilanId]);

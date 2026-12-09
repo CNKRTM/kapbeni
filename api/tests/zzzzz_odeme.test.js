@@ -12,7 +12,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
 const assert = require('node:assert');
-const { api, tokenFuer, q, pool, BASIS } = require('./_hilfe');
+const { api, tokenFuer, q, pool, BASIS, NUR_TESTLAUF_SQL } = require('./_hilfe');
 const PS = require('../src/lib/paketSiparis');
 
 const KURUMSAL = 73, BIREYSEL = 78;
@@ -28,7 +28,7 @@ const FATURA_K = { unvan: 'Kaya Elektronik Tic. Ltd. Şti.', adres: 'Test Mah. D
 const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
 
 async function aufraeumen() {
-  const ids = (await q('SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2', [[KURUMSAL, BIREYSEL], START])).rows.map((r) => r.id);
+  const ids = (await q('SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2 AND ' + NUR_TESTLAUF_SQL, [[KURUMSAL, BIREYSEL], START])).rows.map((r) => r.id);
   if (ids.length) {
     const ab = (await q('SELECT abonelik_id, kredi_hareket_id FROM paket_siparisleri WHERE id = ANY($1)', [ids])).rows;
     await q('DELETE FROM siparis_iadeleri WHERE siparis_id = ANY($1)', [ids]);

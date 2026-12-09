@@ -57,8 +57,19 @@ async function adminGiris() {
   const { rows } = await pool.query('SELECT test_verisi FROM admin_users WHERE email=$1', [TEST_ADMIN_EMAIL]);
   if (!rows[0]?.test_verisi) throw new Error('Test-Admin fehlt oder ist nicht als Test markiert');
   const r = await adminApi('POST', '/giris', { body: { email: TEST_ADMIN_EMAIL, password: testAdminPw() } });
-  if (r.status !== 200) throw new Error('Test-Admin-Anmeldung fehlgeschlagen: ' + r.status + ' ' + JSON.stringify(r.body));
-  return r.body.token;
+  if (r.status === 200) return r.body.token;
+  // Seit Turnstile am Admin-Login live ist („Güvenlik doğrulaması …“), kommt ein Skript ohne Widget nicht
+  // durch. Dann wie in zzzzzz_muhasebe eine Sitzung für das Test-Admin-Konto direkt anlegen (nur aktiv +
+  // test_verisi, 20 min); /cikis schließt sie wie eine normale Sitzung. Die Turnstile-Pflicht bleibt.
+  if (r.status === 400 && /doğrulama/i.test(String(r.body && r.body.hata))) return adminSitzung(TEST_ADMIN_EMAIL);
+  throw new Error('Test-Admin-Anmeldung fehlgeschlagen: ' + r.status + ' ' + JSON.stringify(r.body));
+}
+async function adminSitzung(email) {
+  const { rows: [a] } = await pool.query('SELECT id, email, rol FROM admin_users WHERE lower(email)=$1 AND test_verisi AND aktif', [email]);
+  if (!a) throw new Error('Test-Admin-Anmeldung fehlgeschlagen: Konto fehlt, ist nicht aktiv oder kein Testkonto');
+  const sid = require('crypto').randomUUID();
+  await pool.query(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
+  return jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' });
 }
 
 /** Pruefziffer-gueltige Test-T.C. (beginnt mit 9, Rest aus dem Seed). Nur fuer lokale Tests der
@@ -84,4 +95,38 @@ async function tcSicher(userId) {
     WHERE id=$1 AND tc_hmac='test-platzhalter-'||id`, [userId]); };
 }
 
-module.exports = { tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };
+/**
+ * Kimlik-Pflicht (Paket 26-K, 08.12.2026): Mesaj, Teklif, Değerlendirme, Satıldı usw. brauchen
+ * tc_dogrulama_durumu='dogrulandi'. Die Pflicht bleibt; die Testkonten werden für die Dauer des
+ * Tests so markiert wie der Admin-Knopf „test-dogrula“ (yontem 'test'), danach exakt zurück.
+ * Anders als der Admin-Knopf wird hier nichts veröffentlicht (kein kb.yayinla), damit wartende
+ * İlanlar der Testkonten unberührt bleiben. Nur test_verisi-Konten, nie id=1.
+ */
+async function kimlikSicher(ids) {
+  const liste = [].concat(ids).map(Number);
+  if (liste.includes(1)) throw new Error('id=1 wird nicht angefasst.');
+  const vorher = (await pool.query(
+    // Zeit als Text, sonst verliert JS-Date die Mikrosekunden
+    'SELECT id, tc_dogrulama_durumu, tc_dogrulandi, tc_dogrulama_yontemi, tc_dogrulama_zamani::text AS zeit FROM users WHERE id = ANY($1) AND test_verisi',
+    [liste])).rows;
+  if (vorher.length !== liste.length) throw new Error('kimlikSicher: nicht alle Konten sind Testkonten');
+  await pool.query(`UPDATE users SET tc_dogrulama_durumu='dogrulandi', tc_dogrulandi=true, tc_dogrulama_yontemi='test', tc_dogrulama_zamani=NOW()
+    WHERE id = ANY($1) AND test_verisi AND tc_dogrulama_durumu IS DISTINCT FROM 'dogrulandi'`, [liste]);
+  return async () => {
+    for (const v of vorher) {
+      await pool.query(`UPDATE users SET tc_dogrulama_durumu=$2, tc_dogrulandi=$3, tc_dogrulama_yontemi=$4, tc_dogrulama_zamani=$5::timestamptz
+        WHERE id=$1 AND test_verisi`, [v.id, v.tc_dogrulama_durumu, v.tc_dogrulandi, v.tc_dogrulama_yontemi, v.zeit]);
+    }
+  };
+}
+
+/**
+ * Aufräumschranke für Bestellungen (paket_siparisleri): Ein Testlauf löscht nur Bestellungen, die
+ * er selbst angelegt hat. Tests rufen API (Node-fetch, User-Agent „node“) oder Bibliotheken direkt
+ * auf (kein User-Agent). Bestellungen aus Browser oder App (User-Agent „Mozilla/…“) – etwa
+ * Beweisbestellungen anderer Agenten mit denselben Testkonten im selben Zeitfenster – bleiben
+ * stehen. Vorfall: eine Suite löschte früher Beweisbestellungen über „user_id + created_at“.
+ */
+const NUR_TESTLAUF_SQL = "(user_agent IS NULL OR user_agent NOT ILIKE 'Mozilla/%')";
+
+module.exports = { NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };
