@@ -71,7 +71,7 @@ export function KabulSheet({ teklif, rol, onKapat, onSatildi }: {
         <div className="grab" />
         <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={kapat}><i className="ti ti-x" /></button>
         <h3>{t('Teklif kabul edildi')}</h3>
-        <p className="kb-det-sub">{teklif.baslik} · <b>{formatFiyat(fiyat)}</b>{teklif.karsi_ad ? ` · ${teklif.karsi_ad}` : ''}</p>
+        <p className="kb-det-sub"><bdi dir="auto">{teklif.baslik}</bdi> · <b>{formatFiyat(fiyat)}</b>{teklif.karsi_ad ? ` · ${teklif.karsi_ad}` : ''}</p>
         <ol className="kb-tk-adim">
           <li><b>{t('Mesajlaşın')}</b><span>{t('Teslim şeklini (elden veya kargo) ve ödemeyi karşı tarafla kendiniz kararlaştırırsınız.')}</span></li>
           {rol === 'satici'

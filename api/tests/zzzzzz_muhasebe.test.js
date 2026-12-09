@@ -113,26 +113,28 @@ test('ohne KolayBi-Schlüssel: bezahlt → fatura bekliyor, „KolayBi bağlı d
   assert.ok(JSON.stringify(l.body).includes(s.siparis_no));
 });
 
-test('Mock KolayBi: olusturuldu → gonderildi, PDF + Mail mit Anhang, idempotent', async () => {
+// Fix-Paket 2 (Punkt 3): Elif (78) ist ein Testkonto → Fatura-Mail wird nie gesendet, sondern als fatura_mail_atlandi
+// protokolliert (fatura_mail_atlandi_at); der Beleg bleibt „olusturuldu“ und fällt aus der Warteschlange.
+test('Mock KolayBi: Beleg + PDF, Testkonto ohne Mail (fatura_mail_atlandi), idempotent', async () => {
   const s = await bezahlt(BIREYSEL, 2, FATURA_B);
   const K = kolaybiMock(); const mails = [];
   Object.assign(F.B, { kolaybi: K, mail: async (m) => { mails.push(m); return { gonderildi: true, kanal: 'test' }; } });
   try {
     const r = await F.isle(s.id, { zorla: true });
-    assert.strictEqual(r.sonuc, 'gonderildi', JSON.stringify(r));
+    assert.strictEqual(r.sonuc, 'olusturuldu', JSON.stringify(r));
     const n = (await q('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
     pdfDateien.push(n.fatura_pdf_yol);
-    assert.strictEqual(n.fatura_durum, 'gonderildi'); assert.strictEqual(n.fatura_senaryo, 'EARSIVFATURA');
-    assert.ok(n.fatura_uuid && n.fatura_no && n.kolaybi_belge_id && n.fatura_mail_at);
+    assert.strictEqual(n.fatura_durum, 'olusturuldu'); assert.strictEqual(n.fatura_senaryo, 'EARSIVFATURA');
+    assert.ok(n.fatura_uuid && n.fatura_no && n.kolaybi_belge_id && n.fatura_mail_atlandi_at && !n.fatura_mail_at);
     assert.ok(fs.existsSync(n.fatura_pdf_yol));
-    assert.strictEqual(mails.length, 1); assert.strictEqual(mails[0].attachments.length, 1);
-    assert.match(mails[0].attachments[0].filename, /^fatura-KB-/);
-    // Wiederholung: kein zweiter Beleg, keine zweite Mail
+    assert.strictEqual(mails.length, 0, 'keine Mail an Testkonto');
+    // Wiederholung: kein zweiter Beleg, keine Mail, kein zweites Ereignis; nicht mehr in der Warteschlange
     const w = await F.isle(s.id, { zorla: true });
-    assert.strictEqual(w.sonuc, 'atlandi');
-    assert.deepStrictEqual([K.n.fatura, K.n.ebelge, mails.length], [1, 1, 1]);
+    assert.ok(['atlandi', 'olusturuldu'].includes(w.sonuc), w.sonuc);
+    assert.deepStrictEqual([K.n.fatura, K.n.ebelge, mails.length], [1, 1, 0]);
     const ol = (await q('SELECT olay FROM siparis_olaylari WHERE siparis_id=$1', [s.id])).rows.map((x) => x.olay);
-    assert.ok(['fatura_taslak', 'fatura_olusturuldu', 'fatura_gonderildi'].every((x) => ol.includes(x)), ol.join(','));
+    assert.ok(['fatura_taslak', 'fatura_olusturuldu', 'fatura_mail_atlandi'].every((x) => ol.includes(x)), ol.join(','));
+    assert.strictEqual(ol.filter((x) => x === 'fatura_mail_atlandi').length, 1);
   } finally { Object.assign(F.B, { kolaybi: ORIG.kolaybi, mail: ORIG.mail }); }
 });
 
@@ -164,7 +166,7 @@ test('İade mit Mock-iyzico: cancel am Zahltag, Abo zurück, Bestellung iade, e-
       odemeIade: async (cfg, a) => { aufrufe.push(['refund', a]); return { status: 'success', paymentTransactionId: a.paymentTransactionId }; } },
   });
   try {
-    assert.strictEqual((await F.isle(s.id, { zorla: true })).sonuc, 'gonderildi');
+    assert.strictEqual((await F.isle(s.id, { zorla: true })).sonuc, 'olusturuldu');   // Testkonto: ohne Mail
     const i = await I.uygula(s.siparis_no, { sebep: 'buyer_request', aciklama: 'Test-İade (Mock)', adminId: null });
     assert.strictEqual(i.durum, 'tamamlandi', JSON.stringify(i));
     assert.strictEqual(aufrufe.length, 1); assert.strictEqual(aufrufe[0][0], 'cancel');

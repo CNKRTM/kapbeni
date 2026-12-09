@@ -247,7 +247,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
             {pop && (
               <button type="button" className="kb-price-pop" tabIndex={aktiv ? 0 : -1} onClick={() => onIlan(pop)}>
                 <img src={kleinUrl(pop.image) || pop.image} alt="" />
-                <span><small>{pop.title}</small><b>{formatFiyat(pop.price)}</b></span>
+                <span><small dir="auto">{pop.title}</small><b>{formatFiyat(pop.price)}</b></span>
               </button>
             )}
             <div className="kb-cap">

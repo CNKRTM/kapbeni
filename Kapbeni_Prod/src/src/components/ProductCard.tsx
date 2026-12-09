@@ -47,7 +47,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
 
   return (
     <article
-      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''} ${className}`}
+      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''}${listing.yayinda === false ? ' kb-card-kapali' : ''} ${className}`}
       onClick={onSelect}
       onKeyDown={(e) => { if (e.key === 'Enter') onSelect() }}
       tabIndex={0}
@@ -61,6 +61,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         {listing.super && <span className="kb-badge sup">★ {t('Süper')}</span>}
         {/* D3: Muster-İlan sichtbar kennzeichnen */}
         {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
+        {/* Fix-Paket 2 (Punkt 7): Favorit, der nicht mehr veröffentlicht ist – nicht als aktiv zeigen */}
+        {listing.yayinda === false && <span className="kb-kapali-etiket">{listing.ilanDurum === 'satildi' ? t('Satıldı') : t('Yayında değil')}</span>}
         {!favGizle && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}
@@ -76,7 +78,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           {/* G1: Sterne des Verkäufers rechts in der Preiszeile, nur ab 1 Bewertung */}
           {listing.saticiPuanSay ? <PuanKisa ort={listing.saticiPuan} say={listing.saticiPuanSay} etiket="Satıcı puanı" /> : null}
           {formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{t(fiyatBirimiEk(listing.ozellik))}</small> : null}</div>
-        <div className="tt" title={title}>{title}</div>
+        <div className="tt" title={title} dir="auto">{title}</div>
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
         {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{t(fiyatTuru(listing.pazarlik))}</div>}
         {ort && <div className="lo"><i className="ti ti-map-pin" /><span>{ort}</span></div>}

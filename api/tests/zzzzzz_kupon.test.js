@@ -202,7 +202,8 @@ test('Bestellung: Reservierung, Limit, Fehlschlag → iptal, Zahlung → kullani
       odemeIade: async (cfg, a) => ({ status: 'success', paymentTransactionId: a.paymentTransactionId }) } });
   try {
     const f = await F.isle(n.s.id, { zorla: true });
-    assert.strictEqual(f.sonuc, 'gonderildi', JSON.stringify(f));
+    // Fix-Paket 2: Testkonto → Beleg ja, Mail nein (fatura_mail_atlandi)
+    assert.strictEqual(f.sonuc, 'olusturuldu', JSON.stringify(f));
     const s2 = (await q('SELECT * FROM paket_siparisleri WHERE id=$1', [n.s.id])).rows[0];
     assert.strictEqual(aufrufe.length, 1);
     assert.strictEqual(aufrufe[0].indirimNetto, Number(s2.indirim_netto));

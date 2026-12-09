@@ -222,6 +222,18 @@ async function isleIc(siparisId, { zorla }) {
       catch (e) { await guncelle(s.id, { fatura_hata: 'PDF alınamadı: ' + e.message, fatura_sonraki_deneme: new Date(Date.now() + 30 * 60000) });
         await olay(s.id, 'fatura_pdf_hata', { mesaj: e.message }); return { sonuc: 'olusturuldu', mesaj: 'Belge oluşturuldu, PDF sonra alınacak' }; }
     }
+    // Fix-Paket 2: wie Gateway-Weg nie an Testkonten/Testadressen (bilgiMail.mailErlaubt), protokolliert
+    if (!s.fatura_mail_at && s.fatura_eposta) {
+      const BM = require('./bilgiMail');
+      const u = await BM.alici(s.user_id).catch(() => null);
+      if (!BM.mailErlaubt(s.fatura_eposta, u ? u.test_verisi : s.test_verisi)) {
+        if (!s.fatura_mail_atlandi_at) {
+          await guncelle(s.id, { fatura_hata: null, fatura_sonraki_deneme: null, fatura_mail_atlandi_at: new Date() });
+          await olay(s.id, 'fatura_mail_atlandi', { sebep: 'test_hesabi_veya_adres_yok' });
+        }
+        return { sonuc: 'olusturuldu', mesaj: 'Test hesabı: e-posta gönderilmedi' };
+      }
+    }
     if (!s.fatura_mail_at && s.fatura_eposta) {
       const r = await B.mail({ to: s.fatura_eposta, subject: `Faturanız — ${s.siparis_no} · Kap Beni`, html: mailHtml(s),
         attachments: [{ filename: `fatura-${s.siparis_no}.pdf`, content: fs.readFileSync(s.fatura_pdf_yol).toString('base64') }] });
@@ -255,7 +267,7 @@ async function kuyruk() {
      WHERE durum='odendi' AND COALESCE(saglayici,'iyzico') <> 'cankartim_gateway' AND (
        (fatura_durum='bekliyor' AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now()))
        OR (fatura_durum='hata' AND fatura_deneme < $1 AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now()))
-       OR (fatura_durum='olusturuldu' AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())))
+       OR (fatura_durum='olusturuldu' AND fatura_mail_atlandi_at IS NULL AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())))
      ORDER BY odendi_at LIMIT 20`, [AZAMI_DENEME]);
   let n = 0;
   for (const r of rows) { await isle(r.id); n++; }

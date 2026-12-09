@@ -280,8 +280,33 @@ async function odendiIsaretle(siparisId, odeme) {
     }
     // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
     try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }
+    await odemeBildirimi(yeni, odeme);
     return { art: 'verbucht', siparis: yeni };
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+/** Fix-Paket 2 (E2E2 Befund 5): In-App-Bildirim + Push „Ödemeniz alındı“ nach verbuchter Zahlung.
+ *  Genau einmal (odendiIsaretle verbucht nur einmal). Texte = Vorlagen in Kapbeni_Prod lib/bildirimMetin.ts
+ *  (dort in der Nutzersprache angezeigt). Wirft nie – die Zahlung ist schon verbucht. */
+const ODEME_METIN = {
+  super: '{siparis} numaralı siparişiniz onaylandı. Süper İlan artık aktif.',
+  super_sepet: '{siparis} numaralı siparişiniz onaylandı. Süper İlan artık aktif.',
+  super_kurumsal: '{siparis} numaralı siparişiniz onaylandı. Süper İlan hakları hesabınıza tanımlandı.',
+  kredi: '{siparis} numaralı siparişiniz onaylandı. Krediniz hesabınıza eklendi.',
+  paket: '{siparis} numaralı siparişiniz onaylandı. Paketiniz hesabınıza tanımlandı.',
+};
+async function odemeBildirimi(s, odeme = {}) {
+  try {
+    const betrag = Number(odeme.paidPrice != null ? odeme.paidPrice : s.toplam);
+    const tutar = betrag.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+    const vorlage = ODEME_METIN[s.kalem_tipi] || ODEME_METIN.paket;
+    const superMi = String(s.kalem_tipi || '').startsWith('super') && s.kalem_tipi !== 'super_kurumsal';
+    await require('./bildirim').gonder({ userId: s.user_id, tip: 'odeme', kaynakTip: 'siparis', kaynakId: s.id,
+      baslik: `Ödemeniz alındı: ${tutar}`, icerik: vorlage.replace('{siparis}', s.siparis_no),
+      link: superMi ? '/#/panel/ilanlarim' : '/#/panel/paketler',
+      push: { tur: 'hesap', metin: { anahtar: superMi ? 'odeme_super' : 'odeme_alindi', p: { tutar, siparis: s.siparis_no } }, olay: `odeme:${s.id}` } });
+    await olay(pool, s.id, 'odeme_bildirim', { kanal: 'uygulama' });
+  } catch (e) { console.error('[siparis] bildirim', e.message); }
 }
 
 /** Fehlgeschlagene Zahlung vermerken (nur offene Bestellungen). */

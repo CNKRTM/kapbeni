@@ -387,8 +387,13 @@ async function benLaden(){
 const el=id=>document.getElementById(id);
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('tr-TR');
+// Fix-Paket 2 (Admin-Test Befund 16): alle Zeiten im Admin in Türkei-Zeit, unabhängig von der Browserzeit.
+// Standard-Zeitzone für toLocale*String = Europe/Istanbul (eigene timeZone-Angabe gewinnt); Kennzeichnung „TSİ“.
+(()=>{ for(const m of ['toLocaleString','toLocaleDateString','toLocaleTimeString']){ const o=Date.prototype[m];
+  Date.prototype[m]=function(l,opt){ return o.call(this,l,Object.assign({timeZone:'Europe/Istanbul'},opt||{})); }; } })();
+const TSI='TSİ';   // reiner Text: Werte laufen teils durch escH()
 const fmtDate=d=>d?new Date(d).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}):'—';
-const fmtDateTime=d=>d?new Date(d).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const fmtDateTime=d=>d?new Date(d).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' '+TSI:'—';
 const stars=n=>{let s='';for(let i=0;i<5;i++)s+=`<span class="${i<(n||0)?'star-filled':'star-empty'}">★</span>`;return s;}
 
 // ═══════════════════════════════════════════════
@@ -781,7 +786,7 @@ const SIDEBAR=[
     {id:'finansozet',icon:'📈',label:'Finans Özeti',modul:'finans',yeni:'2026-12-08',aciklama:'Aylık net/KDV/brüt, ödeme sayısı, faturası bekleyenler ve iadeler (yalnız veritabanı değerleri).'},
     {id:'siparisler',icon:'🧾',label:'Paket Siparişleri',modul:'finans',yeni:'2026-12-07',aciklama:'Paket ve kredi siparişleri, durum, fatura bilgileri ve olaylar.'},
     {id:'odemeler',icon:'💰',label:'Ödemeler',modul:'finans',yeni:'2026-12-07',aciklama:'Alınan ödemeler (net, KDV, brüt), faturası bekleyenler.'},
-    {id:'faturalar',icon:'📄',label:'Faturalar',sayac:'belgesiz',modul:'finans',yeni:'2026-12-08',aciklama:'KolayBi e-Fatura/e-Arşiv: liste, belgesiz siparişler, yeniden dene, PDF.'},
+    {id:'faturalar',icon:'📄',label:'Faturalar',sayac:'belgesiz',sayacBos:false,sayacTitel:'Faturası bekleyen veya hatalı sipariş',modul:'finans',yeni:'2026-12-08',aciklama:'KolayBi e-Fatura/e-Arşiv: liste, belgesiz siparişler, yeniden dene, PDF.'},
     {id:'iadeler',icon:'↩️',label:'İadeler',modul:'finans',yeni:'2026-12-08',aciklama:'iyzico iadesi, paket/kredi geri alma, e-Arşiv iptali.'},
     {id:'iyzico',icon:'💳',label:'iyzico Ödeme',modul:'finans',yeni:'2026-12-07',aciklama:'Mod, Sandbox durumu, son bağlantı testi, geri dönüş URL’si ve çıkış IP’si.'},
     {id:'kolaybi',icon:'🧾',label:'KolayBi',modul:'finans',yeni:'2026-12-08',aciklama:'Bağlantı durumu, son test, fatura kuyruğu, hatalar ve çıkış protokolü (anahtarlar maskeli).'},
@@ -822,7 +827,7 @@ const SIDEBAR=[
 const sbSichtbar=i=>!i.modul||darf(i.modul,'oku');
 const sbGefiltert=()=>SIDEBAR.map(g=>({...g,items:g.items.filter(sbSichtbar).map(i=>i.children?{...i,children:i.children.filter(sbSichtbar)}:i)})).filter(g=>g.items.length);
 // Alte Adressen, die auf neue Seiten zeigen
-const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan',slider:'vitrin',vitaminler:'superilan'};
+const ROUTE_ALIAS={apibaglantilar:'entegrasyonlar',ilanonay:'riskliilan',slider:'vitrin',vitaminler:'superilan','islem-gunlugu':'log',islemgunlugu:'log',gunluk:'log'};   // Fix-Paket 2: sprechende Aliase
 // Unterseiten, deren Menuepunkt in der Sidebar markiert wird
 const AKTIV_ALIAS={musteri:'musteriler',roller:'personel'};
 
@@ -835,7 +840,9 @@ let SB_SAYAC={}, SB_BAU={version:'__APP_VERSION__',commit:''};
 const istMobil=()=>window.matchMedia('(max-width:768px)').matches;
 
 function sbItemHtml(i,aktiv){
-  const say=i.sayac&&SB_SAYAC[i.sayac]!=null?`<span class="sayac">(${fmt(SB_SAYAC[i.sayac])})</span>`:'';
+  // Fix-Paket 2: Zähler mit eigener Bedeutung (z. B. Faturalar = nur bekleyen/hatalı) erst ab 1 zeigen, sonst wirkt „(0)“ wie „keine Rechnung“
+  const sv=i.sayac?SB_SAYAC[i.sayac]:null;
+  const say=sv!=null&&!(i.sayacBos===false&&!Number(sv))?`<span class="sayac"${i.sayacTitel?` title="${escH(i.sayacTitel)}"`:''}>(${fmt(sv)})</span>`:'';
   return `<a class="nav-item${aktiv===i.id?' active':''}" id="nav-${i.id}" href="#/${i.id}" title="${escH(i.label)}" onclick="sbMobilZu()">
     <span class="icon">${i.icon}</span><span class="label">${escH(i.label)}</span>${say}${yeniSichtbar(i)?'<span class="yeni-plakette">YENİ</span>':''}${i.hazirlaniyor?'<span class="hz">yakında</span>':''}</a>`;
 }
@@ -1358,7 +1365,7 @@ function hesapRozet(u,kalan){
 const kAd=u=>u.hesap_tipi==='kurumsal'&&u.firma_adi?u.firma_adi:([u.ad,u.soyad].filter(Boolean).join(' ')||'İsimsiz');
 const telGoster=p=>{ const m=String(p||'').match(/^\+90(5\d{2})(\d{3})(\d{2})(\d{2})$/); return m?`+90 ${m[1]} ${m[2]} ${m[3]} ${m[4]}`:(p||'—'); };
 const fmtTL=n=>n==null?'—':fmt(Math.round(Number(n)))+' ₺';
-const fmtTam=d=>d?new Date(d).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const fmtTam=d=>d?new Date(d).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' '+TSI:'—';
 const once=d=>{ const g=gunFark(d); return g==null?'—':g===0?'bugün':g===1?'dün':g+' gün önce'; };
 
 // Kleiner Dialog fuer Begruendungen (statt prompt()). Liefert den Text oder null.
@@ -1447,10 +1454,10 @@ function mYon(){ const b=el('mf-yon'); b.dataset.yon=b.dataset.yon==='asc'?'desc
 function mSayfa(n){ mFiltre(n); window.scrollTo(0,0); }
 
 // ── AKTE ───────────────────────────────────────────
-const AKTE_REITER=[['ozet','Özet'],['zaman','Zaman çizelgesi'],['ilanlar','İlanlar'],['mesajlar','Mesajlar'],['teklifler','Teklifler'],['favoriler','Favoriler'],['degerlendirmeler','Değerlendirmeler'],['sikayetler','Şikayetler'],['engeller','Engeller'],['ip','IP & Cihaz'],['belgeler','Belgeler'],['izinler','İzinler'],['notlar','Notlar']];
+const AKTE_REITER=[['ozet','Özet'],['zaman','Zaman çizelgesi'],['ilanlar','İlanlar'],['mesajlar','Mesajlar'],['teklifler','Teklifler'],['favoriler','Favoriler'],['finans','Ödemeler & Faturalar'],['degerlendirmeler','Değerlendirmeler'],['sikayetler','Şikayetler'],['engeller','Engeller'],['ip','IP & Cihaz'],['belgeler','Belgeler'],['izinler','İzinler'],['notlar','Notlar']];
 // E2E2: Reiter mit eigenem Modulrecht (Server prüft zusätzlich; Muhasebe sieht keine Chats)
 // P5: sensible Reiter nur mit „musteri_detay“ (Muhasebe sieht nur Özet, İlanlar, Teklifler)
-const AKTE_REITER_MODUL={mesajlar:'mesajlar',degerlendirmeler:'degerlendirmeler',zaman:'musteri_detay',favoriler:'musteri_detay',sikayetler:'musteri_detay',engeller:'musteri_detay',ip:'musteri_detay',belgeler:'musteri_detay',izinler:'musteri_detay',notlar:'musteri_detay'};
+const AKTE_REITER_MODUL={finans:'finans',mesajlar:'mesajlar',degerlendirmeler:'degerlendirmeler',zaman:'musteri_detay',favoriler:'musteri_detay',sikayetler:'musteri_detay',engeller:'musteri_detay',ip:'musteri_detay',belgeler:'musteri_detay',izinler:'musteri_detay',notlar:'musteri_detay'};
 const akteReiterSichtbar=r=>!AKTE_REITER_MODUL[r]||darf(AKTE_REITER_MODUL[r],'oku');
 let AKTE=null;
 let SON_LISTE='#/musteriler';   // letzte Listenadresse samt Filtern (Link „← Müşteri listesi“)   // {no, d} — Kopfdaten zwischengespeichert, damit Reiterwechsel nicht alles neu laedt
@@ -1468,7 +1475,7 @@ async function vMusteri(no,reiter){
   if(!el('akte-inhalt')||el('akte-inhalt').dataset.no!==no) akteRahmen(d);
   document.querySelectorAll('.akte-tab').forEach(b=>b.classList.toggle('on',b.dataset.r===reiter));
   const box=el('akte-inhalt'); box.dataset.reiter=reiter; box.innerHTML='<div style="padding:40px;text-align:center;color:#94a3b8">Yükleniyor…</div>';
-  const fn={ozet:aOzet,zaman:aZaman,ilanlar:aIlanlar,mesajlar:aMesajlar,teklifler:aTeklifler,favoriler:aFavoriler,degerlendirmeler:aDegerlendirmeler,sikayetler:aSikayetler,engeller:aEngeller,ip:aIp,belgeler:aBelgeler,izinler:aIzinler,notlar:aNotlar}[reiter];
+  const fn={ozet:aOzet,zaman:aZaman,ilanlar:aIlanlar,mesajlar:aMesajlar,teklifler:aTeklifler,favoriler:aFavoriler,finans:aFinans,degerlendirmeler:aDegerlendirmeler,sikayetler:aSikayetler,engeller:aEngeller,ip:aIp,belgeler:aBelgeler,izinler:aIzinler,notlar:aNotlar}[reiter];
   try{ await fn(no,box,d); }catch(e){ if(!/^(401|423)$/.test(e.message)) box.innerHTML='<div class="card"><div class="card-body" style="color:#b91c1c">Bu bölüm yüklenemedi.</div></div>'; }
 }
 // Paket 26-K: drei Häkchen Kimlik / GSM / VKN (VKN nur Kurumsal) mit Dokumenttyp und Prüfweg
@@ -1643,7 +1650,8 @@ async function akteCinsiyet(){
 // ── Zeitleiste ──
 const TL_TUR={ilan:['#fee2e2','#991b1b','#fecaca','İlanlar','#dc2626'],giris:['#e0e7ff','#3730a3','#c7d2fe','Girişler','#4f46e5'],mesaj:['#e0f2fe','#075985','#bae6fd','Mesajlar','#0284c7'],
   teklif:['#fef3c7','#92400e','#fde68a','Teklifler','#d97706'],sikayet:['#fce7f3','#9d174d','#fbcfe8','Şikayetler','#db2777'],belge:['#fef9c3','#713f12','#fde047','Belgeler','#ca8a04'],
-  hesap:['#f1f5f9','#334155','#cbd5e1','Hesap','#475569'],guven:['#dcfce7','#166534','#bbf7d0','Değerlendirme / engel','#16a34a']};
+  hesap:['#f1f5f9','#334155','#cbd5e1','Hesap','#475569'],guven:['#dcfce7','#166534','#bbf7d0','Değerlendirme / engel','#16a34a'],
+  finans:['#ede9fe','#5b21b6','#ddd6fe','Ödeme / fatura','#7c3aed']};   // Fix-Paket 2
 const tlPill=t=>{ const c=TL_TUR[t]||TL_TUR.hesap; return `background:${c[0]};color:${c[1]};border-color:${c[2]}`; };
 const ILAN_DURUM={aktif:['Yayında','green'],kimlik_bekliyor:['Kimlik bekleniyor','amber'],moderasyonda:['Onay bekliyor','amber'],pasif:['Pasif','gray'],satildi:['Satıldı','blue'],reddedildi:['Reddedildi','red'],
   silindi:['Silindi (arşiv)','gray'],admin_kaldirdi:['Admin kaldırdı (arşiv)','red'],hesap_kapatildi:['Hesap kapandı (arşiv)','gray']};
@@ -1846,6 +1854,35 @@ async function aSikayetler(no,box){
       :'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:32px">Şikayet yok</td></tr>'}</tbody></table></div>`;
 }
 
+// ── Fix-Paket 2: Geld-Seite der Kundenakte (Siparişler, Ödemeler, İadeler, Faturalar, Zeitleiste) ──
+const tl2=n=>n==null?'—':Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺';
+async function aFinans(no,box){
+  const d=await api('/musteriler/'+encodeURIComponent(no)+'/finans'); const o=d.ozet||{};
+  const kach=(l,v,a)=>`<div class="card"><div class="card-body" style="padding:12px 14px"><div style="font-size:12px;color:#64748b">${l}</div><div style="font-size:18px;font-weight:800;color:#1a2e4a">${v}</div>${a?`<div style="font-size:11.5px;color:#94a3b8">${a}</div>`:''}</div></div>`;
+  const sipLink=n=>`<a href="#/siparisler/${encodeURIComponent(n)}" style="font-weight:700">${escH(n)}</a>`;
+  const fat=s=>s.fatura_no?`${escH(s.fatura_no)}<div style="font-size:11.5px;color:#64748b">${fatRozet(s.fatura_durum)} ${s.pdf_var?'PDF':''} ${s.fatura_mail_at?'· e-posta '+fmtDateTime(s.fatura_mail_at):s.fatura_mail_atlandi_at?'· e-posta gönderilmedi (test)':''}</div>`:(s.fatura_durum&&s.fatura_durum!=='yok'?fatRozet(s.fatura_durum):'—');
+  box.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+      ${kach('Siparişler',fmt(o.siparis||0),o.acik?o.acik+' ödeme bekliyor':'')}${kach('Ödenen',tl2(o.odenen_toplam||0),fmt(o.odenen_adet||0)+' ödeme')}
+      ${kach('İade edilen',tl2(o.iade_toplam||0),fmt(o.iade_adet||0)+' iade kaydı')}${kach('Faturalar',fmt(o.fatura_adet||0),'')}</div>
+    <div class="card" style="overflow-x:auto"><div class="card-body" style="padding:14px 16px 4px"><p class="section-title" style="margin:0">Siparişler ve ödemeler</p></div>
+    <table style="min-width:860px"><thead><tr><th>Sipariş</th><th>Ürün</th><th style="text-align:right">Tutar</th><th>Durum</th><th>Ödeme</th><th>Fatura</th></tr></thead><tbody>
+    ${(d.siparisler||[]).length?d.siparisler.map(s=>`<tr><td style="white-space:nowrap">${sipLink(s.siparis_no)}${s.test_verisi?' <span class="badge gray">TEST</span>':''}<div style="font-size:11.5px;color:#94a3b8">${fmtDateTime(s.created_at)}</div></td>
+      <td>${escH(s.urun_adi||'')}<div style="font-size:11.5px;color:#94a3b8">${escH(s.kalem_tipi||'')}${s.kupon_kodu?' · kupon '+escH(s.kupon_kodu):''}</div></td>
+      <td style="text-align:right;white-space:nowrap">${tl2(s.odenen_tutar??s.toplam)}</td><td>${sipRozet(s.durum)}${s.iade_at?`<div style="font-size:11.5px;color:#64748b">iade ${fmtDateTime(s.iade_at)}</div>`:''}</td>
+      <td style="font-size:12px">${s.odendi_at?fmtDateTime(s.odendi_at):'—'}<div style="color:#94a3b8">${escH(s.saglayici||'')}${s.saglayici_mod?' · '+(s.saglayici_mod==='live'?'canlı':'sandbox'):''}</div></td>
+      <td style="font-size:12.5px">${fat(s)}</td></tr>`).join('')
+      :'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">Sipariş yok</td></tr>'}</tbody></table></div>
+    <div class="card" style="overflow-x:auto;margin-top:12px"><div class="card-body" style="padding:14px 16px 4px"><p class="section-title" style="margin:0">İadeler</p></div>
+    <table style="min-width:720px"><thead><tr><th>Sipariş</th><th style="text-align:right">Tutar</th><th>Durum</th><th>Ödeme / hak / belge</th><th>Sebep</th><th>Son değişiklik</th></tr></thead><tbody>
+    ${(d.iadeler||[]).length?d.iadeler.map(i=>{const [t,c]=(typeof IADE_DURUM!=='undefined'&&IADE_DURUM[i.durum])||[i.durum,'gray'];return `<tr><td>${sipLink(i.siparis_no)}</td><td style="text-align:right">${tl2(i.tutar)}</td><td><span class="badge ${c}">${escH(t)}</span></td>
+      <td style="font-size:12px">${escH([i.odeme_durum,i.hak_durum,i.belge_durum].map(x=>x||'—').join(' / '))}</td><td style="font-size:12.5px">${i.kaynak==='musteri'?'<span class="badge amber">Müşteri iptali</span> ':''}${escH(i.sebep||'—')}${i.aciklama?`<div style="font-size:11.5px;color:#94a3b8">${escH(i.aciklama)}</div>`:''}</td><td style="font-size:12px">${fmtDateTime(i.updated_at||i.created_at)}</td></tr>`;}).join('')
+      :'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">İade yok</td></tr>'}</tbody></table></div>
+    <div class="card" style="overflow-x:auto;margin-top:12px"><div class="card-body" style="padding:14px 16px 4px"><p class="section-title" style="margin:0">Zaman çizelgesi (ödeme, fatura, iade)</p></div>
+    <table style="min-width:620px"><thead><tr><th>Zaman</th><th>Olay</th><th>Sipariş</th><th style="text-align:right">Tutar</th></tr></thead><tbody>
+    ${(d.olaylar||[]).length?d.olaylar.map(e=>`<tr><td style="white-space:nowrap;font-size:12.5px">${fmtTam(e.zaman)}</td><td><span class="pill" style="${tlPill('finans')}">${escH(e.ad)}</span>${e.detay?.kaynak?` <span style="font-size:11px;color:#94a3b8">${escH(e.detay.kaynak)}</span>`:''}</td>
+      <td>${sipLink(e.detay.siparis_no)}<div style="font-size:11.5px;color:#94a3b8">${escH(e.detay.urun||'')}</div></td><td style="text-align:right">${tl2(e.detay.tutar)}</td></tr>`).join('')
+      :'<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>'}</tbody></table></div>`;
+}
 // ── E2E2: Favoriler ──
 async function aFavoriler(no,box){
   const d=await api('/musteriler/'+encodeURIComponent(no)+'/favoriler');
@@ -3725,7 +3762,18 @@ const OLAY_AD={olusturuldu:'Sipariş oluşturuldu',iyzico_baslatildi:'iyzico öd
   fatura_bekliyor:'Fatura bekliyor',fatura_pdf_hata:'Fatura PDF alınamadı',fatura_mail_hata:'Fatura e-postası gönderilemedi',
   iade_baslatildi:'İade başlatıldı',iade_odeme_basarili:'iyzico iadesi başarılı',iade_odeme_hata:'iyzico iadesi başarısız',iade_hak_geri_alindi:'Paket/kredi geri alındı',
   iade_hak_hata:'Paket/kredi geri alınamadı',iade_earsiv_iptal:'e-Arşiv iptal edildi',iade_belge_manuel:'e-Fatura: elle işlem gerekli',iade_belge_hata:'Fatura iptali başarısız',
-  iade_odeme_bekliyor:'İade: ödeme sistemi yanıtı bekleniyor',iade_reddedildi:'İade reddedildi (ödeme iade edilemez)',iade_tekrar_onay:'İade: yeni deneme onaylandı (iyzico kontrol edildi)',manuel_kontrol:'Elle kontrol gerekli',manuel_iade_gerekli:'Manuel iade gerekli'};
+  iade_odeme_bekliyor:'İade: ödeme sistemi yanıtı bekleniyor',iade_reddedildi:'İade reddedildi (ödeme iade edilemez)',iade_tekrar_onay:'İade: yeni deneme onaylandı (iyzico kontrol edildi)',manuel_kontrol:'Elle kontrol gerekli',manuel_iade_gerekli:'Manuel iade gerekli',
+  // Fix-Paket 2 (Admin-Test Befund 17): bisher roh angezeigte Ereignisse
+  gateway_baslatildi:'Ödeme altyapısı (Gateway) başlatıldı',fatura_pdf_alindi:'Fatura PDF alındı',fatura_mail_atlandi:'Fatura e-postası gönderilmedi (test hesabı/adres)',
+  iade_mail_atlandi:'İade e-postası gönderilmedi (test hesabı/adres)',iade_mail_gonderildi:'İade e-postası gönderildi',iade_mail_hata:'İade e-postası gönderilemedi',
+  iade_bildirim:'Müşteriye uygulama bildirimi: iade',odeme_bildirim:'Müşteriye uygulama bildirimi: ödeme alındı',item_transactions:'iyzico kalem kayıtları',
+  callback_hata:'Geri dönüş hatası',gateway_basarisiz:'Gateway: ödeme başarısız',gateway_tutar_uyusmuyor:'Gateway: tutar uyuşmuyor — manuel kontrol',
+  // Punkt 17: Stornierung durch den Kunden
+  musteri_iptal_talebi:'Müşteri iptali (hesaptan) — işlem masrafı kesildi'};
+// Gateway-Webhooks heißen gateway_<tip> (z. B. gateway_odeme.basarili) → lesbarer Name
+const GW_OLAY={'odeme.basarili':'ödeme başarılı','odeme.basarisiz':'ödeme başarısız','fatura.hazir':'fatura hazır','fatura.iptal':'fatura iptal edildi',
+  'iade.tamam':'iade tamamlandı','iade.hata':'iade hatası','iade.bekliyor':'iade bekliyor'};
+const olayAd=o=>OLAY_AD[o]||(String(o).startsWith('gateway_')?'Gateway bildirimi: '+(GW_OLAY[String(o).slice(8)]||String(o).slice(8).replace(/[._]/g,' ')):String(o).replace(/_/g,' '));
 async function vSiparisDetay(no){
   Vloading();
   const d=await api('/siparisler/'+encodeURIComponent(no)).catch(()=>null);
@@ -3763,13 +3811,13 @@ async function vSiparisDetay(no){
           ${satir('Fatura no',escH(s.fatura_no||'—'))}${satir('Belge',s.fatura_tipi?escH(FAT_TIP[s.fatura_tipi]||s.fatura_tipi)+(s.fatura_senaryo?' · '+escH(s.fatura_senaryo):''):'—')}
           ${satir('ETTN',escH(s.fatura_uuid||'—'))}${satir('KolayBi belge',escH(s.kolaybi_belge_id||'—'))}
           ${s.fatura_hata?satir('Not',`<span style="color:${s.fatura_durum==='hata'?'#b91c1c':'#92400e'};font-weight:500">${escH(s.fatura_hata)}</span>`):''}
-          ${s.fatura_mail_at?satir('E-posta',fmtDateTime(s.fatura_mail_at)):''}
+          ${s.fatura_mail_at?satir('E-posta',fmtDateTime(s.fatura_mail_at)):s.fatura_mail_atlandi_at?satir('E-posta','gönderilmedi (test hesabı/adres) · '+fmtDateTime(s.fatura_mail_atlandi_at)):''}
         </tbody></table>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
           ${s.fatura_pdf_yol?`<button class="btn btn-secondary btn-sm" onclick="mhPdf('/faturalar/${encodeURIComponent(s.siparis_no)}/pdf',this)">📄 Fatura PDF</button>`:''}
           <button class="btn btn-secondary btn-sm" onclick="mhPdf('/siparisler/${encodeURIComponent(s.siparis_no)}/pdf',this)">🖨️ Sipariş özeti</button>
           ${['odendi','iade'].includes(s.durum)?`<button class="btn btn-secondary btn-sm" onclick="mhPdf('/siparisler/${encodeURIComponent(s.siparis_no)}/pdf?tur=makbuz',this)">🧾 Ödeme makbuzu</button>`:''}
-          ${s.durum==='odendi'&&darf('finans','duzenle')&&['bekliyor','hata','olusturuldu'].includes(s.fatura_durum)?`<button class="btn btn-primary btn-sm" onclick="fatOlustur('${escH(s.siparis_no)}',this)">${s.fatura_durum==='bekliyor'?'Fatura oluştur':'Yeniden dene'}</button>`:''}
+          ${darf('finans','duzenle')&&fatKnopfNoetig(s)?`<button class="btn btn-primary btn-sm" onclick="fatOlustur('${escH(s.siparis_no)}',this)">${s.fatura_durum==='bekliyor'?'Fatura oluştur':'Yeniden dene'}</button>`:''}
           ${s.durum==='odendi'&&darf('finans','duzenle')?`<button class="btn btn-danger btn-sm" onclick="iadeDialog('${escH(s.siparis_no)}',${Number(s.odenen_tutar||s.toplam)})">↩️ İade et</button>`:''}
           ${s.durum==='iade'?`<button class="btn btn-secondary btn-sm" onclick="mhPdf('/iadeler/${encodeURIComponent(s.siparis_no)}/pdf',this)">↩️ İade belgesi</button>`:''}
         </div>
@@ -3782,7 +3830,7 @@ async function vSiparisDetay(no){
       <p style="font-weight:700;color:#1a2e4a;font-size:14px;margin-bottom:8px">Olaylar</p>
       <table style="font-size:12.5px"><tbody>${(d.olaylar||[]).map(o=>`<tr${kritik(o.olay)?' style="background:#fef2f2"':''}>
         <td style="white-space:nowrap;color:#64748b;width:140px">${fmtDateTime(o.created_at)}</td>
-        <td style="font-weight:600;color:${kritik(o.olay)?'#b91c1c':'#1a2e4a'}">${escH(OLAY_AD[o.olay]||o.olay)}</td>
+        <td style="font-weight:600;color:${kritik(o.olay)?'#b91c1c':'#1a2e4a'}">${escH(olayAd(o.olay))}<div style="color:#94a3b8;font-size:10.5px;font-family:monospace">${escH(o.olay)}</div></td>
         <td style="color:#64748b;font-family:monospace;font-size:11px;word-break:break-all">${escH(JSON.stringify(o.detay||{}))}</td></tr>`).join('')}</tbody></table>
     </div></div>`);
 }
@@ -3920,6 +3968,14 @@ async function vFinansOzet(){
     </table></div></div>`);
 }
 
+// Fix-Paket 2 (Admin-Test Befund 17): „Yeniden dene“ nur, wenn wirklich etwas fehlgeschlagen ist –
+// fatura_durum 'hata' oder erstellte Rechnung mit Fehler/ohne PDF; „Fatura oluştur“ bei 'bekliyor'.
+function fatKnopfNoetig(s){
+  if(s.durum!=='odendi') return false;
+  if(s.fatura_durum==='bekliyor'||s.fatura_durum==='hata') return true;
+  if(s.fatura_durum==='olusturuldu') return !!s.fatura_hata || !(s.pdf_var??s.fatura_pdf_yol);
+  return false;
+}
 async function vFaturalar(){
   Vloading();
   const {q}=aktuelleRoute();
@@ -3931,7 +3987,7 @@ async function vFaturalar(){
   const aksiyon=s=>{
     const b=[];
     if(s.pdf_var) b.push(`<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();mhPdf('/faturalar/${encodeURIComponent(s.siparis_no)}/pdf',this)">PDF</button>`);
-    if(d.duzenle&&s.durum==='odendi'&&['bekliyor','hata','olusturuldu'].includes(s.fatura_durum))
+    if(d.duzenle&&fatKnopfNoetig(s))
       b.push(`<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();fatOlustur('${escH(s.siparis_no)}',this)">${s.fatura_durum==='bekliyor'?'Fatura oluştur':'Yeniden dene'}</button>`);
     if(d.duzenle&&s.tur==='kurumsal'&&s.durum==='odendi'&&!s.fatura_uuid)
       b.push(`<span style="font-size:11.5px;color:#64748b;white-space:nowrap">Mükellef: <select onclick="event.stopPropagation()" onchange="fatMukellef('${escH(s.siparis_no)}',this.value)" style="padding:2px 4px;font-size:12px">
@@ -4027,7 +4083,7 @@ async function vIadeler(){
         <td style="text-align:center">${iadeRozet(i.hak_durum)}</td>
         <td style="text-align:center">${iadeRozet(i.belge_durum)}${i.belge_hata?`<div style="font-size:11px;color:#64748b;max-width:220px">${escH(i.belge_hata)}</div>`:''}</td>
         <td style="text-align:center">${iadeRozet(i.durum)}</td>
-        <td style="font-size:12px;color:#64748b">${fmtDateTime(i.created_at)}<div>${escH(i.admin_ad||'')}</div></td>
+        <td style="font-size:12px;color:#64748b">${fmtDateTime(i.created_at)}<div>${i.kaynak==='musteri'?'<span class="badge amber">Müşteri iptali</span>':escH(i.admin_ad||'')}</div></td>
         <td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="mhPdf('/iadeler/${encodeURIComponent(i.siparis_no)}/pdf',this)">PDF</button>
           ${d.duzenle&&['hata','isleniyor','bekliyor'].includes(i.durum)?tekrarKnopf(i,i.odeme_durum==='hata'?'btn-danger':'btn-primary','Tekrar dene'):''}</td></tr>`).join('')
         :`<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:32px">Henüz iade yok</td></tr>`}</tbody>
@@ -4614,6 +4670,14 @@ async function vAyarlar(){
         <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
       </div>
     </div></div>`:''}
+    ${(d.iptal||[]).length?`<div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">Müşteri iptali</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">Müşteri ödenmiş siparişini (Süper İlan / paket) hesabından iptal edebilir. İade = ödenen tutar − işlem masrafı kesintisi (ödeme kuruluşu vb.); kalan tutar faturada kalır. Süper İlan hemen biter, ilan normal ilan olarak yayında kalır. Admin iadesi bundan bağımsızdır (tam veya kısmi serbest).</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+      ${d.iptal.map(l=>`<div><label>${escH(l.ad)}</label><input type="number" id="sis-${l.anahtar}" min="${l.min}" max="${l.max}" value="${escH(g[l.anahtar]??l.standart)}" ${ro}/>
+        <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
+      </div>
+    </div></div>`:''}
     <div class="card" style="margin-bottom:16px"><div class="card-body" style="font-size:13px;color:#64748b;line-height:1.8">
       <div style="display:flex;justify-content:space-between"><span>Sunucu</span><strong>KapBeni API · Node.js / PostgreSQL</strong></div>
       <div style="display:flex;justify-content:space-between"><span>Sosyal medya ve ödeme logoları</span><a href="#/sosyal">Sosyal Medya & Ödeme →</a></div>
@@ -4627,6 +4691,7 @@ async function sisKaydet(btn){
   for(const c of d.cok_dilli){ const o={}; for(const l of d.diller){ const v=el('sis-'+c.anahtar+'-'+l).value.trim(); if(v) o[l]=v; } b[c.anahtar]=o; }
   for(const l of d.limitler) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
   for(const l of (d.fatura||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
+  for(const l of (d.iptal||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
   btn.disabled=true;
   const r=await fetch(API+'/site-ayarlari/sistem',{method:'PATCH',headers:H(),body:JSON.stringify(b)}).then(x=>x.json().then(j=>({st:x.status,j}))).catch(()=>({st:0,j:{}}));
   btn.disabled=false;
@@ -5038,7 +5103,8 @@ async function rolEkle(){ const ad=el('rol-yeni').value.trim(); if(!ad) return; 
 async function rolSil(id){ try{ await apiOk('/roller/'+id,{method:'DELETE'}); showToast('Rol silindi'); vRoller(); }catch{} }
 
 // İşlem günlüğü: Filter stehen in der Adresse (#/log?...), Zurück stellt sie wieder her.
-const LOG_MODUL={dashboard:'Dashboard',raporlar:'Raporlar',ilanlar:'İlanlar',musteriler:'Müşteriler',kimlik:'Kimlik',sikayetler:'Şikayetler',mesajlar:'Mesajlar',destek:'Destek',kategoriler:'Kategoriler',vitrin:'Vitrin',paketler:'Muhasebe',icerik:'İçerik',ayarlar:'Ayarlar',personel:'Personel',log:'Günlük',oturum:'Oturum'};
+// Fix-Paket 2: Filter = Modulnamen der Einträge (Finans-Einträge heißen „finans“, vorher Filter „Muhasebe“ = paketler)
+const LOG_MODUL={dashboard:'Dashboard',raporlar:'Raporlar',ilanlar:'İlanlar',musteriler:'Müşteriler',kimlik:'Kimlik',sikayetler:'Şikayetler',mesajlar:'Mesajlar',destek:'Destek',kategoriler:'Kategoriler',vitrin:'Vitrin',paketler:'Paketler',finans:'Muhasebe & Finans',degerlendirmeler:'Değerlendirmeler',musteri_detay:'Müşteri dosyası',uygulama:'Uygulama',yedekleme:'Yedekleme',icerik:'İçerik',ayarlar:'Ayarlar',personel:'Personel',log:'Günlük',oturum:'Oturum'};
 async function vLog(){
   const q=aktuelleRoute().q; const f=k=>q.get(k)||'';
   Vloading();
@@ -5059,10 +5125,10 @@ async function vLog(){
       <thead><tr><th>Zaman</th><th>Personel</th><th>Modül</th><th>Olay</th><th>Hedef</th><th>Ayrıntı</th><th>IP</th></tr></thead>
       <tbody>${d.kayitlar.length?d.kayitlar.map(x=>`<tr>
         <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${fmtTam(x.created_at)}</td>
-        <td style="font-weight:600;color:#1a2e4a">${escH(x.admin_ad)}</td>
+        <td style="font-weight:600;color:#1a2e4a">${x.admin_id?escH(x.admin_ad):`<span style="color:#64748b">${x.yontem==='MUSTERI'?'Müşteri'+(x.sonraki&&x.sonraki.musteri_no?' · '+escH(x.sonraki.musteri_no):''):'Sistem'+(x.yontem==='WEBHOOK'?' · Webhook':'')}</span>`}</td>
         <td>${x.modul?`<span class="badge ${x.aksiyon==='sil'?'red':x.aksiyon==='duzenle'?'amber':'gray'}">${escH(LOG_MODUL[x.modul]||x.modul)}</span>`:'—'}</td>
         <td style="font-family:ui-monospace,monospace;font-size:12px">${escH(x.olay)}</td>
-        <td style="font-size:12.5px">${x.hedef_tip==='musteri'&&x.hedef_id?`<a href="#/musteri/${encodeURIComponent(x.hedef_id)}/zaman">${escH(x.hedef_id)}</a>`:escH([x.hedef_tip,x.hedef_ozet||x.hedef_id].filter(Boolean).join(' · ')||'—')}</td>
+        <td style="font-size:12.5px">${x.hedef_tip==='siparis'&&x.hedef_id?`<a href="#/siparisler/${encodeURIComponent(x.hedef_id)}">${escH(x.hedef_id)}</a>${x.sonraki&&x.sonraki.ilk_kayit?`<div style="font-size:11px;color:#94a3b8">↳ ilk kayıt #${escH(x.sonraki.ilk_kayit)}</div>`:''}`:x.hedef_tip==='musteri'&&x.hedef_id?`<a href="#/musteri/${encodeURIComponent(x.hedef_id)}/zaman">${escH(x.hedef_id)}</a>`:escH([x.hedef_tip,x.hedef_ozet||x.hedef_id].filter(Boolean).join(' · ')||'—')}</td>
         <td style="font-size:12px;color:#475569;max-width:420px;word-break:break-word">${escH(ozet(x)).slice(0,600)}</td>
         <td style="font-size:12px;color:#94a3b8">${escH(x.ip||'')}</td></tr>`).join('')
         :'<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:28px">Kayıt yok</td></tr>'}</tbody></table></div>

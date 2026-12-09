@@ -520,7 +520,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         <aside className="kb-det-r">
           <div className="kb-det-card kb-det-kopf">
             {listing.category && <span className="kb-eyebrow">{listing.category}</span>}
-            <h1>{listing.title}</h1>
+            <h1 dir="auto">{listing.title}</h1>
             <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
             {(ek?.ornek || listing.ornek) && (
               <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> {t('Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.')}</p>
@@ -713,7 +713,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             ) : (
               <>
                 <h3>{t('Teklif ver')}</h3>
-                <p className="kb-det-sub">{listing.title} · {t('İlan fiyatı')} {formatFiyat(listing.price)}{birim}</p>
+                <p className="kb-det-sub"><bdi dir="auto">{listing.title}</bdi> · {t('İlan fiyatı')} {formatFiyat(listing.price)}{birim}</p>
                 {teklifGecmisi.length > 0 && (
                   <div className="kb-det-gecmis">
                     <b>{t('Önceki tekliflerin')}</b>

@@ -22,6 +22,10 @@ const { LISTE } = require('./moderasyonListe');
 
 // ── Normalisierung ──────────────────────────────────────────────────────────
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '€': 'e' };
+// Maß-/Modellangabe: „5m“, „4k“, „3d“ bzw. „10kg“, „128gb“, „2.5m“ wird vorher getrennt („2“, „5m“)
+const OLCU = /^(?:\d\p{L}|\d{2,}\p{L}+)$/u;
+// Ziffern, die keine Leetspeak-Buchstaben sind: Einträge wie „s2m“, „s2k“ behalten sie (sonst „sm“/„sk“)
+const KEIN_LEET = /[2689]/;
 
 /** Grundform: NFKC, türkisch klein, arabische/kyrillische Varianten, Leetspeak, Trennzeichen im Wort weg. */
 function vorbereiten(s, streng) {
@@ -32,8 +36,14 @@ function vorbereiten(s, streng) {
   if (!streng) {
     t = t.replace(/ı/g, 'i').normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFC');
   }
-  // Leetspeak nur in Folgen, die mindestens einen Buchstaben enthalten („500 TL“ bleibt)
-  t = t.replace(/[\p{L}\p{M}0134579@$€]+/gu, (lauf) => (/\p{L}/u.test(lauf) ? lauf.replace(/[0134579@$€]/g, (c) => LEET[c] || c) : lauf));
+  // Leetspeak nur in Folgen, die mindestens einen Buchstaben enthalten („500 TL“ bleibt).
+  // Fix-Paket 2 (E2E2 Befund 1): Maße/Modellangaben bleiben unverändert – Zahl + EIN Buchstabe („5m“, „4k“,
+  // „3d“) oder mehrstellige Zahl + Einheit („10kg“, „500gb“). Sonst wurde „5m“ zu „sm“ = Eintrag „s2m“.
+  // Umgehungen wie „4mk“, „1bne“, „0r0spu“ (eine Ziffer + mehrere Buchstaben) werden weiter übersetzt.
+  t = t.replace(/[\p{L}\p{M}0-9@$€]+/gu, (lauf) => {
+    if (!/\p{L}/u.test(lauf) || OLCU.test(lauf)) return lauf;
+    return lauf.replace(/[0134579@$€]/g, (c) => LEET[c] || c);
+  });
   // Trennzeichen zwischen Buchstaben entfernen: b.o.k, s*ktir, o-r-o-s-p-u
   t = t.replace(/(?<=\p{L})[.\-_*'’`´~^+|/\\]+(?=\p{L})/gu, '');
   return t;
@@ -41,9 +51,10 @@ function vorbereiten(s, streng) {
 
 const verdichten = (w) => w.replace(/(\p{L})\1+/gu, '$1');
 
-/** Wörter eines Textes + Zusatzwörter aus einzeln geschriebenen Buchstaben („i b n e“ → „ibne“). */
-function woerter(s, streng) {
-  const liste = vorbereiten(s, streng).match(/[\p{L}\p{M}]+/gu) || [];
+/** Wörter eines Textes + Zusatzwörter aus einzeln geschriebenen Buchstaben („i b n e“ → „ibne“).
+ *  ziffer = true: Ziffern gehören zum Wort (nur für Einträge mit Nicht-Leet-Ziffer wie „s2m“). */
+function woerter(s, streng, ziffer = false) {
+  const liste = vorbereiten(s, streng).match(ziffer ? /[\p{L}\p{M}\p{N}]+/gu : /[\p{L}\p{M}]+/gu) || [];
   const extra = [];
   let lauf = [];
   const schliessen = () => { if (lauf.length >= 2) extra.push(lauf.join('')); lauf = []; };
@@ -58,8 +69,9 @@ function teilDerle(teil, streng) {
   let kern = teil;
   if (kern.startsWith('*') && kern.endsWith('*') && kern.length > 2) { modus = 'ic'; kern = kern.slice(1, -1); }
   else if (kern.endsWith('*')) { modus = 'on'; kern = kern.slice(0, -1); }
-  const roh = (vorbereiten(kern, streng).match(/[\p{L}\p{M}]+/gu) || []).join('');
-  return roh ? { modus, roh, kurz: verdichten(roh) } : null;
+  const ziffer = KEIN_LEET.test(kern);
+  const roh = (vorbereiten(kern, streng).match(ziffer ? /[\p{L}\p{M}\p{N}]+/gu : /[\p{L}\p{M}]+/gu) || []).join('');
+  return roh ? { modus, roh, kurz: verdichten(roh), ziffer } : null;
 }
 
 function passt(t, w) {
@@ -81,7 +93,7 @@ function derle(eintraege) {
     if (streng) k = k.slice(1);
     const teile = k.split(/\s+/).map((x) => teilDerle(x, streng));
     if (!teile.length || teile.some((x) => !x)) continue;
-    m[e.tip].push({ kelime: e.kelime, baglam: e.baglam || 'ikisi', streng, teile });
+    m[e.tip].push({ kelime: e.kelime, baglam: e.baglam || 'ikisi', streng, teile, ziffer: teile.some((x) => x.ziffer) });
   }
   return m;
 }
@@ -97,6 +109,7 @@ function kontrol(m, metin, baglam = 'mesaj') {
   if (!metin || !String(metin).trim()) return leer;
   const normal = woerter(metin, false);
   let strengW = null;
+  const zifferW = {};   // Wortlisten mit Ziffern (normal/streng), nur bei Bedarf
   // Ausnahmen: Wortpositionen freistellen
   const frei = new Set();
   for (const e of m.izinli) {
@@ -113,7 +126,8 @@ function kontrol(m, metin, baglam = 'mesaj') {
     for (const e of m[tip]) {
       if (!baglamPasst(e, baglam)) continue;
       let w = normal;
-      if (e.streng) w = strengW || (strengW = woerter(metin, true));
+      if (e.ziffer) w = zifferW[e.streng ? 's' : 'n'] || (zifferW[e.streng ? 's' : 'n'] = woerter(metin, e.streng, true));
+      else if (e.streng) w = strengW || (strengW = woerter(metin, true));
       const n = e.teile.length;
       let hit = false;
       for (let i = 0; i + n <= w.liste.length && !hit; i++) {

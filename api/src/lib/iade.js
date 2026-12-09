@@ -55,12 +55,17 @@ async function iadeGuncelle(id, alanlar) {
 const MSG_IADE_DURUM = 'Ödeme sistemi bu ödemeyi iade edilebilir görmüyor (iade_durum): ödeme uygun durumda değil veya zaten tamamen iade edilmiş. '
   + 'Siparişte hiçbir değişiklik yapılmadı; durumu Entegrasyonlar › Cankartim Ödeme Gateway üzerinden kontrol edin.';
 /** Gateway-„belge“ (e_arsiv_iptal | iade_faturasi | manuel | yok) → Teilaktion Beleg. e_arsiv_iptal wartet auf fatura.iptal. */
-function gatewayBelge(b) {
+function gatewayBelge(b, kismi = false) {
+  // Fix-Paket 2: Teil-İade storniert die Rechnung nie (Gebühr bleibt fakturiert) → iade faturası nur über den erstatteten Teil, elle
+  if (kismi) return { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: MSG_KISMI_BELGE };
   if (b === 'e_arsiv_iptal') return { belge_aksiyon: 'e_arsiv_iptal', belge_durum: 'bekliyor' };
   if (b === 'manuel') return { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: belge elle işlenmeli (e-Fatura veya kısmi iade)' };
   if (b === 'iade_faturasi') return { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: 'Gateway: iade faturası gerekli — elle kontrol' };
   return { belge_aksiyon: 'gerekmez', belge_durum: 'gerekmez' };
 }
+const MSG_KISMI_BELGE = 'Kısmi iade: fatura iptal edilmez. Yalnız iade edilen tutar için iade faturası (KolayBi/GİB) elle düzenlenmeli; kesilen işlem masrafı faturada kalır.';
+/** Teil-İade? (erstatteter Betrag kleiner als bezahlt) */
+const kismiMi = (s, i) => Number(i.tutar) + 0.0001 < Number(s.odenen_tutar || s.toplam);
 const KILIT = 727301;   // pg_advisory_lock-Namensraum „İade“ (zweiter Schlüssel = siparis_id)
 
 // ── v1.102.3: „Tekrar dene“ mit neuer iade_ref ──────────────────────────────
@@ -132,12 +137,23 @@ async function uygula(siparisNo, opt = {}) {
   let abgleich = false;
   let gesperrt = false;
   try {
-    if (opt.yeniDeneme) {
-      // Doppelklick/zweiter Tab: nicht warten und danach noch einmal senden, sondern sofort ablehnen
+    if (opt.yeniDeneme || opt.musteri) {
+      // Doppelklick/zweiter Tab (Fix-Paket 2: auch bei der Kunden-Stornierung): nicht warten und danach noch einmal senden, sondern sofort ablehnen
       gesperrt = (await c.query('SELECT pg_try_advisory_lock($1, $2) AS ok', [KILIT, s.id])).rows[0].ok;
       if (!gesperrt) throw new IadeHata(MSG_ISLEM_SURUYOR, 409);
     } else { await c.query('SELECT pg_advisory_lock($1, $2)', [KILIT, s.id]); gesperrt = true; }
-    try { return await uygulaIc(siparisNo, opt); } catch (e) { abgleich = !!e.abgleich; throw e; }
+    // Fix-Paket 2: Stand vorher merken – automatische Folgeschritte (Webhook/Abgleich) bekommen einen eigenen,
+    // verknüpften Eintrag im İşlem günlüğü statt den Zwischenstand des Admin-Eintrags stehen zu lassen
+    const vorher = opt.adminId ? null : (await pool.query('SELECT durum, odeme_durum, hak_durum, belge_durum FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]).catch(() => ({ rows: [] }))).rows[0];
+    try {
+      const i = await uygulaIc(siparisNo, opt);
+      if (vorher && i && ['durum', 'odeme_durum', 'hak_durum', 'belge_durum'].some((k) => vorher[k] !== i[k])) {
+        const kurz = (x) => ({ durum: x.durum, odeme: x.odeme_durum, hak: x.hak_durum, belge: x.belge_durum });
+        await require('./sistemLog').yaz({ olay: 'iade.durum', hedefTip: 'siparis', hedefId: String(siparisNo), onceki: kurz(vorher), sonraki: kurz(i),
+          yontem: 'SISTEM', kaynak: 'iade_devam', bagli: { olaylar: ['iade.uygula', 'iade.tekrar'] } });
+      }
+      return i;
+    } catch (e) { abgleich = !!e.abgleich; throw e; }
   } finally {
     if (gesperrt) await c.query('SELECT pg_advisory_unlock($1, $2)', [KILIT, s.id]).catch(() => {});
     c.release();
@@ -150,7 +166,7 @@ async function uygula(siparisNo, opt = {}) {
   }
 }
 
-async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}) {
+async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar, kaynak } = {}) {
   const { rows: [s] } = await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
   if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
   let { rows: [i] } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]);
@@ -165,13 +181,20 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
     if (gw && !s.gateway_odeme_id) throw new IadeHata('Siparişte gateway ödeme numarası yok', 409);
     if (!gw && !s.iyzico_payment_id) throw new IadeHata('Siparişte iyzico ödeme numarası yok', 409);
     const ayniGun = s.odendi_at && istanbulGun(s.odendi_at) === istanbulGun(new Date());
+    // Fix-Paket 2 (Punkt 17): Teilbetrag (Kunden-Storno mit İşlem masrafı). cancel storniert immer voll → bei Teil-İade refund.
+    const odenen = Number(s.odenen_tutar || s.toplam);
+    const istenen = tutar != null ? Math.round(Number(tutar) * 100) / 100 : odenen;
+    if (!(istenen > 0) || istenen > odenen + 0.0001) throw new IadeHata('Geçersiz iade tutarı', 400);
+    const kismi = istenen + 0.0001 < odenen;
     try {
-      i = (await pool.query(`INSERT INTO siparis_iadeleri (siparis_id, tutar, sebep, aciklama, odeme_aksiyon, admin_id, durum)
-        VALUES ($1,$2,$3,$4,$5,$6,'isleniyor') RETURNING *`,
-      [s.id, Number(s.odenen_tutar || s.toplam), sebep, aciklama ? String(aciklama).slice(0, 1000) : null, ayniGun ? 'cancel' : 'refund', adminId || null])).rows[0];
+      i = (await pool.query(`INSERT INTO siparis_iadeleri (siparis_id, tutar, sebep, aciklama, odeme_aksiyon, admin_id, durum, kaynak)
+        VALUES ($1,$2,$3,$4,$5,$6,'isleniyor',$7) RETURNING *`,
+      [s.id, istenen, sebep, aciklama ? String(aciklama).slice(0, 1000) : null, ayniGun && !kismi ? 'cancel' : 'refund', adminId || null,
+        kaynak === 'musteri' ? 'musteri' : 'admin'])).rows[0];
     } catch (e) { if (e.code === '23505') throw new IadeHata('Bu sipariş için iade zaten başlatılmış', 409); throw e; }
     yeni = true;
-    await olay(s.id, 'iade_baslatildi', { sebep, aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), admin_id: adminId || null });
+    await olay(s.id, 'iade_baslatildi', { sebep, aksiyon: i.odeme_aksiyon, tutar: Number(i.tutar), admin_id: adminId || null,
+      ...(kismi ? { kismi: true, odenen } : {}), ...(kaynak === 'musteri' ? { kaynak: 'musteri' } : {}) });
   } else if (i.durum === 'tamamlandi') {
     if (yeniDeneme) throw new IadeHata('İade zaten tamamlanmış; yeni deneme yapılmadı.', 409);
     return i;
@@ -224,12 +247,12 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
     }
     // 200 durum "tamam" (auch tekrar:true): erstattet. aksiyon cancel|refund, belge e_arsiv_iptal|iade_faturasi|manuel|yok
     i = await iadeGuncelle(i.id, { ...ortak, odeme_durum: 'basarili', odeme_hata: null, odeme_ref: r.iade_id ? String(r.iade_id).slice(0, 64) : i.odeme_ref,
-      ...(['bekliyor', 'hata'].includes(i.belge_durum) ? gatewayBelge(r.belge) : {}) });
+      ...(['bekliyor', 'hata'].includes(i.belge_durum) ? gatewayBelge(r.belge, kismiMi(s, i)) : {}) });
     await olay(s.id, 'iade_odeme_basarili', { ...kayit, aksiyon: r.aksiyon, belge: r.belge, tutar: Number(i.tutar) });
   }
   // Zahlung per Webhook/Abgleich bestätigt (iade.tamam bzw. iadeler[]): belge aus dem Gateway-Rohwert übernehmen
   if (s.saglayici === 'cankartim_gateway' && i.odeme_durum === 'basarili' && !i.belge_aksiyon && i.gateway_belge && ['bekliyor', 'hata'].includes(i.belge_durum)) {
-    i = await iadeGuncelle(i.id, gatewayBelge(i.gateway_belge));
+    i = await iadeGuncelle(i.id, gatewayBelge(i.gateway_belge, kismiMi(s, i)));
   }
   if (i.odeme_durum !== 'basarili') {
     const cfg = await B.iyzico.ayar();
@@ -276,8 +299,31 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
           await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5)`,
             [s.ilan_id, s.user_id, s.id, -gun, il.boost_bitis]);
           Object.assign(detay, { super_ilan_id: s.ilan_id, super_gun_geri: gun, yeni_bitis: il.boost_bitis });
-          detay._uuid = String(il.uuid);
+          detay._uuids = [String(il.uuid)];
         }
+      }
+      // Fix-Paket 2 (Punkt 17): Sammelkasse – je Zeile die gebuchten Tage zurücknehmen (fehlte bisher ganz)
+      if (s.kalem_tipi === 'super_sepet') {
+        const { rows: kl } = await c.query('SELECT id, ilan_id, gun FROM siparis_kalemleri WHERE siparis_id=$1 AND uygulandi_at IS NOT NULL AND ilan_id IS NOT NULL ORDER BY sira', [s.id]);
+        detay.kalemler = []; detay._uuids = [];
+        for (const k of kl) {
+          const { rows: [il] } = await c.query(`UPDATE ilanlar SET boost_bitis = GREATEST(now(), boost_bitis - make_interval(days => $2))
+             WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL RETURNING uuid, boost_bitis`, [k.ilan_id, Number(k.gun)]);
+          if (!il) { detay.kalemler.push({ ilan_id: k.ilan_id, super_yok: true }); continue; }
+          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5)`,
+            [k.ilan_id, s.user_id, s.id, -Number(k.gun), il.boost_bitis]);
+          detay.kalemler.push({ ilan_id: k.ilan_id, super_gun_geri: Number(k.gun), yeni_bitis: il.boost_bitis });
+          detay._uuids.push(String(il.uuid));
+        }
+      }
+      // Süper sofort beenden, wenn keine Resttage (aus anderen Bestellungen) bleiben: gelber Rahmen weg, İlan bleibt
+      // als normales İlan veröffentlicht (nur boost_* wird zurückgesetzt, ilan_durum unverändert)
+      if (detay._uuids && detay._uuids.length) {
+        const { rows: bitti } = await c.query(`UPDATE ilanlar SET boost_type=NULL, boost_kalan_gun=0, super_uyari_at=NULL, updated_at=now()
+           WHERE uuid = ANY($1::uuid[]) AND boost_type='super' AND boost_bitis <= now() RETURNING id`, [detay._uuids]);
+        detay.super_bitti = bitti.map((r) => r.id);
+        await c.query(`UPDATE ilanlar SET boost_kalan_gun = GREATEST(0, CEIL(EXTRACT(EPOCH FROM (boost_bitis - now())) / 86400))::int
+           WHERE uuid = ANY($1::uuid[]) AND boost_type='super'`, [detay._uuids]);
       }
       if (s.kalem_tipi === 'super_kurumsal') {
         const { rows: [k] } = await c.query(`UPDATE super_kontingent SET iptal_at=now(), birim_kalan=0 WHERE siparis_id=$1 AND iptal_at IS NULL
@@ -289,7 +335,7 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
       await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2, updated_at=now() WHERE id=$1`, [s.id, 'iade: ' + i.sebep]);
       await c.query('COMMIT');
       // Süper: Index nachziehen (läuft der Rest jetzt sofort ab, setzt der Cron boost_type zurück)
-      if (detay._uuid) { const u = detay._uuid; delete detay._uuid; try { await require('./meiliSync').syncListing(u); } catch { /* egal */ } }
+      if (detay._uuids) { const us = detay._uuids; delete detay._uuids; for (const u of us) { try { await require('./meiliSync').syncListing(u); } catch { /* egal */ } } }
       i = await iadeGuncelle(i.id, { hak_durum: 'basarili', hak_detay: detay });
       await olay(s.id, 'iade_hak_geri_alindi', detay);
     } catch (e) {
@@ -303,7 +349,11 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
   // ── 3. Beleg ───────────────────────────────────────────────────────────
   if (['bekliyor', 'hata'].includes(i.belge_durum)) {
     const sn = (await pool.query('SELECT * FROM paket_siparisleri WHERE id=$1', [s.id])).rows[0];
-    if (sn.saglayici === 'cankartim_gateway') {
+    if (kismiMi(sn, i)) {
+      // Fix-Paket 2: Teil-İade (Kunden-Storno mit İşlem masrafı) – Rechnung bleibt, iade faturası nur über den erstatteten Teil
+      i = await iadeGuncelle(i.id, { belge_aksiyon: 'manuel', belge_durum: 'manuel', belge_hata: MSG_KISMI_BELGE });
+      await olay(s.id, 'iade_belge_manuel', { kismi: true, tutar: Number(i.tutar), odenen: Number(sn.odenen_tutar || sn.toplam) });
+    } else if (sn.saglayici === 'cankartim_gateway') {
       // Storno macht das Gateway; erledigt, sobald fatura.iptal kam (fatura_durum='iptal') oder kein Beleg existiert
       if (sn.fatura_durum === 'iptal' || (!sn.fatura_uuid && !sn.fatura_no)) {
         if (sn.fatura_durum !== 'iptal') await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL WHERE id=$1`, [s.id]);
@@ -337,16 +387,43 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme } = {}
   }
 
   // ── 4. Bildirim (nicht entscheidend für den Gesamtstatus) ─────────────
+  // Fix-Paket 2: zuerst In-App-Bildirim (+ Push) „İade yapıldı“ – genau einmal je Bestellung,
+  // auch für Testkonten (die bekommen keine Mail und sonst gar keine Rückmeldung).
+  if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') await iadeBildirimi(s, i);
   if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') {
-    if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
+    // Fix-Paket 2 (E2E2 Befund 13): wie Fatura-Mail nie an Testkonten/Testadressen; protokolliert in siparis_olaylari
+    const BM = require('./bilgiMail');
+    const u = await BM.alici(s.user_id).catch(() => null);
+    const testHesap = !!(u ? u.test_verisi : s.test_verisi);
+    if (s.fatura_eposta && !BM.mailErlaubt(s.fatura_eposta, testHesap)) {
+      await olay(s.id, 'iade_mail_atlandi', { sebep: 'test_hesabi_veya_adres', adres_test: BM.TEST_ADRES.test(String(s.fatura_eposta)), hesap_test: testHesap });
+      i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
+    } else if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
     else {
       const tl = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
       const r = await B.mail({ to: s.fatura_eposta, subject: `İade işleminiz — ${s.siparis_no} · Kap Beni`,
-        html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>Merhaba,</p><p><b>${s.siparis_no}</b> numaralı siparişiniz (${String(s.urun_adi).replace(/[<>&]/g, '')}) için <b>${tl} TL</b> iade işlemi ödeme kuruluşuna iletildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.</p><p>İlgili paket/kredi hesabınızdan kaldırılmıştır.</p><p style="font-size:12px;color:#666">Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti. · Kap Beni</p></div>` }).catch((e) => ({ gonderildi: false, hata: e.message }));
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>Merhaba,</p><p><b>${s.siparis_no}</b> numaralı siparişiniz (${String(s.urun_adi).replace(/[<>&]/g, '')}) için <b>${tl} TL</b> iade işlemi ödeme kuruluşuna iletildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.</p>${kismiMi(s, i) ? `<p>Ödenen ${Number(s.odenen_tutar || s.toplam).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL tutardan ${(Number(s.odenen_tutar || s.toplam) - Number(i.tutar)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL işlem masrafı (ödeme kuruluşu vb.) kesilmiştir.</p>` : ''}<p>İlgili paket/kredi hesabınızdan kaldırılmıştır.</p><p style="font-size:12px;color:#666">Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti. · Kap Beni</p></div>` }).catch((e) => ({ gonderildi: false, hata: e.message }));
       i = await iadeGuncelle(i.id, { bildirim_durum: r && r.gonderildi ? 'basarili' : 'hata' });
+      await olay(s.id, r && r.gonderildi ? 'iade_mail_gonderildi' : 'iade_mail_hata', { kanal: r?.kanal || null, hata: r?.hata || null, atlandi: r?.atlandi || null });
     }
   }
   return i;
+}
+
+/** In-App-Bildirim + Push „İade yapıldı“ (Fix-Paket 2). Doppelt-Schutz über bildirimler (tip iade, kaynak siparis). Wirft nie. */
+async function iadeBildirimi(s, i) {
+  try {
+    const { rows } = await pool.query("SELECT 1 FROM bildirimler WHERE user_id=$1 AND tip='iade' AND kaynak_tip='siparis' AND kaynak_id=$2 LIMIT 1", [s.user_id, s.id]);
+    if (rows[0]) return;
+    const tutar = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+    // Texte = Vorlagen in Kapbeni_Prod lib/bildirimMetin.ts (dort übersetzt angezeigt)
+    await require('./bildirim').gonder({ userId: s.user_id, tip: 'iade', kaynakTip: 'siparis', kaynakId: s.id,
+      baslik: `İade yapıldı: ${tutar}`,
+      icerik: `${s.siparis_no} numaralı siparişinizin tutarı ödeme kuruluşuna iade edildi. Kartınıza yansıma süresi bankanıza bağlıdır.`,
+      link: '/#/panel/paketler',
+      push: { tur: 'hesap', metin: { anahtar: 'iade_yapildi', p: { tutar, siparis: s.siparis_no } }, olay: `iade:${s.id}` } });
+    await olay(s.id, 'iade_bildirim', { kanal: 'uygulama' });
+  } catch (e) { console.error('[iade] bildirim', e.message); }
 }
 
 module.exports = { uygula, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B, ONAY_METNI, REF_RE, aktuelleRef };

@@ -1,0 +1,118 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  Benachrichtigungen in der Sprache der Oberfläche (Fix-Paket 2, 09.12.2026, Punkt 5)
+//
+//  Das Backend speichert Titel/Text der Bildirimler türkisch (auch alle Altbestände). Statt einer
+//  Migration erkennt diese Datei die festen Vorlagen wieder und übersetzt sie beim Anzeigen über
+//  t(vorlage, werte) – neue und alte Meldungen gleich. Werte (Name, İlan-Titel, Preis) bleiben
+//  original; nur die festen Platzhalterwörter des Backends (z. B. „Bir kullanıcı“) werden übersetzt.
+//  Freitexte (Chat-Nachricht, Admin-Text) passen auf keine Vorlage und bleiben unverändert.
+//  Neue Backend-Texte: Vorlage hier UND in i18n/<dil>/bildirim.ts ergänzen (Test api/tests/bildirim_metin.test.js).
+// ════════════════════════════════════════════════════════════════════════════
+import { t, aktifDil } from './dil'
+
+export const VORLAGEN: string[] = [
+  "{kim} size mesaj gönderdi",
+  "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)",
+  "{kim}, kargonuzu {firma} ile gönderdi",
+  "Takip numarası: {no}. Gönderi takibini {firma} yapar; Kap Beni gönderi takibi yapmaz.",
+  "Takip numarası: {no}",
+  "{kim} banka bilgilerini paylaştı",
+  "\"{ilan}\": Ödemeyi kendi bankandan yaparsın. Kap Beni bu ödemeye aracılık etmez.",
+  "Alıcı ürünü aldığını bildirdi",
+  "\"{ilan}\": Onaylarsan iki taraf da birbirini değerlendirebilir.",
+  "Satıcı satışı onaylamadı",
+  "Satış onaylandı",
+  "\"{ilan}\": Satıcıyı değerlendirebilirsin.",
+  "Yeni teklif: {fiyat}",
+  "{kim}, \"{ilan}\" ilanınıza teklif verdi.",
+  "Karşı teklifin kabul edildi: {fiyat}",
+  "Karşı teklifin reddedildi",
+  "{kim}, \"{ilan}\" için {fiyat} karşı teklifini kabul etti. Teslimatı mesajlaşarak ayarlayın.",
+  "{kim}, \"{ilan}\" için {fiyat} karşı teklifini kabul etmedi. Yeni bir teklif gelebilir.",
+  "Karşı teklif: {fiyat}",
+  "Satıcı \"{ilan}\" için {fiyat} teklifine {karsi} karşı teklif verdi. Kabul edebilir veya yeni teklif verebilirsin.",
+  "Teklifiniz kabul edildi: {fiyat}",
+  "Teklifiniz reddedildi",
+  "\"{ilan}\" için teklifiniz kabul edildi. Teslimatı satıcıyla mesajlaşarak ayarlayın.",
+  "\"{ilan}\" için {fiyat} teklifiniz reddedildi. Daha yüksek yeni bir teklif verebilirsiniz.",
+  "Değerlendirmeler yayında",
+  "Alışveriş ortağın seni değerlendirdi",
+  "\"{ilan}\" için iki taraf da değerlendirdi; değerlendirmeler artık görünür.",
+  "\"{ilan}\" için değerlendirildin. Sen de değerlendirdiğinde veya 14 gün sonra görünür.",
+  "Değerlendirmenize yanıt verildi",
+  "Hakkındaki değerlendirme yayında",
+  "Değerlendirmeyi panelinde görebilir ve bir kez yanıtlayabilirsin.",
+  "\"{ilan}\" alışverişini değerlendir",
+  "Hatırlatma: \"{ilan}\" için değerlendirmen bekleniyor",
+  "Alışveriş nasıl geçti? {kim} 1–5 yıldızla değerlendirebilirsin. Değerlendirmeler iki taraf da değerlendirince veya 14 gün sonra görünür.",
+  "Kayıtlı aramanda yeni ilan: {ad}",
+  "Kayıtlı aramanda {n} yeni ilan: {ad}",
+  "Süper İlan süren yarın bitiyor",
+  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.",
+  "Süper İlan süren bitti",
+  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.",
+  "İlanın yayında",
+  "{n} ilanın yayında",
+  "Kimliğin doğrulandı. „{ilan}“ artık yayında.",
+  "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.",
+  "Bekleyen ilanların silindi",
+  "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.",
+  "İlanların silinecek: kimliğini doğrula",
+  "{n} ilanın kimlik doğrulaması bekliyor. {kalan} gün içinde kimliğini doğrulamazsan bu ilanlar silinir.",
+  "İlanın kimlik doğrulaması bekliyor",
+  "{n} ilanın yayına hazır. Yayınlanması için kimliğini Kap Beni uygulamasında doğrula.",
+  "Bekleyen ilanların 2 gün içinde silinecek",
+  "{n} ilanın kimlik doğrulaması bekliyor. 2 gün içinde kimliğini doğrulamazsan bu ilanlar silinir; hesabın kalır.",
+  "Satıcıyı değerlendirebilirsin",
+  "\"{ilan}\" satıldı olarak işaretlendi ve alıcı olarak seçildin.",
+  "Video işlenemedi",
+  "\"{ilan}\" ilanınızın videosu işlenemedi. {sebep}",
+  "Hesabınız yeniden etkin",
+  "Hesabınızdaki kısıtlama kaldırıldı. Kap Beni’yi yeniden kullanabilirsiniz.",
+  "Hesabınız askıya alındı",
+  "Kap Beni ekibinden bilgilendirme",
+  "Ödemeniz alındı: {tutar}",
+  "{siparis} numaralı siparişiniz onaylandı. Süper İlan artık aktif.",
+  "{siparis} numaralı siparişiniz onaylandı. Süper İlan hakları hesabınıza tanımlandı.",
+  "{siparis} numaralı siparişiniz onaylandı. Krediniz hesabınıza eklendi.",
+  "{siparis} numaralı siparişiniz onaylandı. Paketiniz hesabınıza tanımlandı.",
+  "İade yapıldı: {tutar}",
+  "{siparis} numaralı siparişinizin tutarı ödeme kuruluşuna iade edildi. Kartınıza yansıma süresi bankanıza bağlıdır.",
+]
+
+/** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */
+const PARAM_WOERTER = new Set<string>(["Bir kullanıcı", "Satıcı", "Alıcı", "satıcıyı", "alıcıyı", "Filtre araması"])
+
+interface Muster { vorlage: string; re: RegExp; namen: string[] }
+let muster: Muster[] | null = null
+
+/** Vorlage → verankerter Ausdruck; {name} wird zu einer Gruppe. Exportiert für den Test. */
+export function vorlageMuster(vorlage: string): Muster {
+  const namen: string[] = []
+  const quelle = vorlage.split(/(\{\w+\})/).map((x) => {
+    const m = /^\{(\w+)\}$/.exec(x)
+    if (m) { namen.push(m[1]); return '([\\s\\S]+?)' }
+    return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }).join('')
+  return { vorlage, re: new RegExp('^' + quelle + '$'), namen }
+}
+
+function derle(): Muster[] {
+  // Längere (spezifischere) Vorlagen zuerst, damit „Takip numarası: {no}“ die lange Variante nicht schluckt
+  if (!muster) muster = [...VORLAGEN].sort((a, b) => b.length - a.length).map(vorlageMuster)
+  return muster
+}
+
+/** Türkischen Bildirim-Text in die aktive Sprache bringen (ohne Treffer: unverändert). */
+export function bildirimCevir(s: string | null | undefined): string {
+  const text = String(s ?? '')
+  if (!text || aktifDil() === 'tr') return text
+  for (const m of derle()) {
+    const r = m.re.exec(text)
+    if (!r) continue
+    const p: Record<string, string> = {}
+    m.namen.forEach((n, i) => { const w = r[i + 1]; p[n] = PARAM_WOERTER.has(w) ? t(w) : w })
+    return t(m.vorlage, p)
+  }
+  return text
+}

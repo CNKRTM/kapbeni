@@ -78,11 +78,31 @@ export default function KbScrollHint({ children, className = '', style, huelle =
 /** Für Fenster, deren äußeres Element selbst scrollt (kb-sheet, Maskenkörper): Hinweis als
  *  0 px hohe Sticky-Zeile – nimmt keinen Platz ein, liegt unten über dem Inhalt, verschwindet am Ende.
  *  `unten` = Abstand vom unteren Rand (z. B. Höhe einer Sticky-Fußleiste). */
-export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[]; minRest?: number }) {
+export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest, frei }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[]; minRest?: number;
+  /** Fix-Paket 2 (Punkt 9): CSS-Selektor eines Elements, das nie verdeckt werden darf (z. B. Turnstile) –
+   *  ragt es in den sichtbaren Bereich, verschwindet der Hinweis */
+  frei?: string }) {
   const { up, dn } = useScrollHint(ziel, abh, minRest)
   const [gesehen, setGesehen] = useState(false)
+  const [verdeckt, setVerdeckt] = useState(false)
   useEffect(() => { if (up) setGesehen(true) }, [up])
-  if (!dn || gesehen) return null
+  useEffect(() => {
+    const box = ziel.current
+    if (!frei || !box || typeof IntersectionObserver === 'undefined') return
+    let io: IntersectionObserver | null = null
+    const beobachte = () => {
+      io?.disconnect()
+      const els = Array.from(box.querySelectorAll(frei))
+      if (!els.length) { setVerdeckt(false); return }
+      io = new IntersectionObserver((e) => setVerdeckt(e.some((x) => x.isIntersecting)), { root: box, threshold: 0 })
+      els.forEach((el) => io!.observe(el))
+    }
+    beobachte()
+    const mo = new MutationObserver(beobachte)
+    mo.observe(box, { childList: true, subtree: true })
+    return () => { io?.disconnect(); mo.disconnect() }
+  }, [frei, ...abh])   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!dn || gesehen || verdeckt) return null
   return (
     <div className="kb-sh-sticky" style={{ bottom: unten }} aria-hidden="true">
       <button type="button" className="kb-sh-more" tabIndex={-1}

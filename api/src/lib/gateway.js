@@ -437,6 +437,12 @@ async function olayEinmal(sid, ad, anahtar, detay) {
 async function faturaIptal(s, kaynak) {
   await pool.query(`UPDATE paket_siparisleri SET fatura_durum='iptal', fatura_hata=NULL, fatura_sonraki_deneme=NULL, updated_at=now() WHERE id=$1`, [s.id]);
   await siparisOlay(s.id, 'fatura_iptal', { kaynak });
+  // Fix-Paket 2: auch im İşlem günlüğü (Systemeintrag, verknüpft mit der auslösenden İade des Admins)
+  if (s.fatura_durum !== 'iptal') {
+    await require('./sistemLog').yaz({ olay: 'fatura.iptal', hedefTip: 'siparis', hedefId: s.siparis_no, hedefOzet: s.fatura_no || null,
+      onceki: { fatura_durum: s.fatura_durum }, sonraki: { fatura_durum: 'iptal', fatura_no: s.fatura_no || null },
+      yontem: kaynak === 'webhook' ? 'WEBHOOK' : 'SISTEM', kaynak: 'gateway_' + kaynak, bagli: { olaylar: ['iade.uygula', 'iade.tekrar'] } });
+  }
   const i = await iadeBul(s);
   if (i && i.odeme_durum === 'basarili' && i.durum !== 'tamamlandi') await require('./iade').uygula(s.siparis_no, {});
   return { sonuc: 'islendi' };
@@ -491,7 +497,12 @@ async function faturaPdfVeMail(siparisId) {
   const u = await BM.alici(s.user_id);
   const to = s.fatura_eposta || u?.email;
   if (!BM.mailErlaubt(to, u ? u.test_verisi : s.test_verisi)) {
-    await PS.olay(pool, s.id, 'fatura_mail_atlandi', { sebep: 'test_hesabi_veya_adres_yok' });
+    // Fix-Paket 2 (E2E2 Befund 9): nur einmal protokollieren und als erledigt vermerken – kein täglicher
+    // Wiederholversuch (fatura_sonraki_deneme) und kein „Yeniden dene“ für eine fertige Test-Rechnung
+    if (!s.fatura_mail_atlandi_at) {
+      await pool.query('UPDATE paket_siparisleri SET fatura_mail_atlandi_at=now(), fatura_sonraki_deneme=NULL, fatura_hata=NULL, updated_at=now() WHERE id=$1', [s.id]);
+      await PS.olay(pool, s.id, 'fatura_mail_atlandi', { sebep: 'test_hesabi_veya_adres_yok' });
+    }
     return { sonuc: 'olusturuldu', mesaj: 'Test hesabı: e-posta gönderilmedi' };
   }
   const m = faturaMail(s, u?.dil || 'tr', u?.ad || null);
@@ -635,8 +646,10 @@ async function esitle(s, cfg) {
         // Erstattung ohne Kap-Beni-Vorgang (z. B. direkt im Gateway): nichts automatisch zurücknehmen, Admin prüft
         await olayEinmal(s.id, 'manuel_kontrol', `esitle_${durum}_kayit_yok`, { kaynak: 'esitle', durum, iade_tutar: d.iade_tutar ?? null,
           not: 'Gateway ödemeyi iade edilmiş gösteriyor ama Kap Beni’de iade kaydı yok — paket/kredi geri alınmadı, elle kontrol' });
-      } else if (durum === 'iade_kismi' && j.odeme_durum === 'basarili') {
-        // Kap Beni erstattet immer voll; iade_kismi heißt: beim Gateway ist weniger angekommen
+      } else if (durum === 'iade_kismi' && j.odeme_durum === 'basarili'
+        // Fix-Paket 2: geplante Teil-İade (Kunden-Storno mit İşlem masrafı) – nur melden, wenn der Gateway-Betrag abweicht
+        && !(Number(j.tutar) + 0.0001 < Number(yeni.odenen_tutar || yeni.toplam) && d.iade_tutar != null && Math.abs(Number(d.iade_tutar) - Number(j.tutar)) < 0.01)) {
+        // Volle İade erwartet (oder anderer Teilbetrag); iade_kismi heißt: beim Gateway ist weniger angekommen
         await olayEinmal(s.id, 'manuel_kontrol', 'esitle_iade_kismi', { kaynak: 'esitle', durum, iade_tutar: d.iade_tutar ?? null, tutar: Number(j.tutar),
           not: 'Gateway kısmi iade gösteriyor (iade_kismi), Kap Beni tam iade bekliyordu — tutarı elle kontrol edin' });
       }
@@ -670,7 +683,7 @@ async function cronLauf() {
       AND created_at > now() - interval '30 days' ORDER BY id LIMIT 50`, [SAGLAYICI]);
   for (const s of rows) { await esitle(s, cfg); o.esitlenen++; }
   const { rows: f } = await pool.query(`SELECT id FROM paket_siparisleri WHERE saglayici=$1 AND fatura_durum='olusturuldu'
-      AND (fatura_pdf_yol IS NULL OR fatura_mail_at IS NULL) AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())
+      AND (fatura_pdf_yol IS NULL OR (fatura_mail_at IS NULL AND fatura_mail_atlandi_at IS NULL)) AND (fatura_sonraki_deneme IS NULL OR fatura_sonraki_deneme <= now())
       AND updated_at > now() - interval '7 days' ORDER BY id LIMIT 20`, [SAGLAYICI]);
   for (const r of f) {
     const x = await faturaPdfVeMail(r.id);

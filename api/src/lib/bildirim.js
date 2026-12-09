@@ -30,7 +30,7 @@ const pushTur = (tip) => {
   if (t.startsWith('teklif')) return 'teklifler';
   if (t.startsWith('degerlendirme')) return 'degerlendirme';
   if (t.startsWith('fiyat')) return 'fiyat';
-  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya'].includes(t) || t.startsWith('kimlik') || t.startsWith('super')) return 'hesap';
+  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya', 'odeme', 'iade'].includes(t) || t.startsWith('kimlik') || t.startsWith('super')) return 'hesap';
   return 'mesajlar';
 };
 

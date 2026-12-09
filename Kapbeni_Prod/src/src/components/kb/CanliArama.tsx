@@ -207,7 +207,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
                     {l.image ? <img src={kleinUrl(l.image) || l.image} alt="" loading="lazy" /> : <i className="ti ti-photo" />}
                   </span>
                   <span style={{ minWidth: 0 }}>
-                    <b>{l.title}</b>
+                    <b dir="auto">{l.title}</b>
                     <small>{fiyat(l.price)}{l.location ? ` · ${l.location}` : ''}</small>
                   </span>
                 </>, 'ib' + l.id)}

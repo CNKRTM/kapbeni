@@ -56,7 +56,8 @@ export default function BottomNav({ activeTab, setActiveTab, onOpenSellModal, un
             <span className="dot" aria-hidden="true" />
           </button>
         ) : knopf('discover', 'ti-compass', 'Keşfet')}
-        <button type="button" className="plus" onClick={onOpenSellModal} aria-label={t('İlan ver')}>
+        {/* Fix-Paket 2 (Punkt 14): auf der İlan-Detailseite ragt der runde „+“ nicht über die Leiste – er verdeckte „Mesaj gönder“ */}
+        <button type="button" className={`plus${activeTab === 'details' ? ' flach' : ''}`} onClick={onOpenSellModal} aria-label={t('İlan ver')}>
           <i className="ti ti-plus" />
         </button>
         {knopf('messages', 'ti-message-circle', 'Mesajlar', unreadCount > 0 ? <span className="kb-cnt">{unreadCount > 9 ? '9+' : unreadCount}</span> : null)}

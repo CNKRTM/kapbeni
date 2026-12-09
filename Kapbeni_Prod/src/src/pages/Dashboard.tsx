@@ -20,6 +20,7 @@ import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
 import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
+import SiparisIptalSheet, { type IptalSiparis } from '../components/SiparisIptalSheet'
 import { PuanRoller } from '../components/kb/Puan'
 import { t, yerel } from '../lib/dil'
 import { paketAdi, paketAdiCeviri } from '../lib/paket'
@@ -179,6 +180,17 @@ export default function Dashboard({
   const [dgBekleyen, setDgBekleyen] = useState<any[]>([])
   const [dgOzet, setDgOzet] = useState<any>(null)
   const [dgModus, setDgModus] = useState<DgModus | null>(null)
+  // Fix-Paket 2 (Punkt 11): Rechnungs-PDF je Auftrag laden (nur eigene Aufträge, Bearer)
+  const [faturaLaedt, setFaturaLaedt] = useState<string | null>(null)
+  // Fix-Paket 2 (Punkt 17): Stornierung durch den Kunden
+  const [iptalSip, setIptalSip] = useState<IptalSiparis | null>(null)
+  const siparisYenile = () => odemeApi.siparislerim().then((d) => setSiparisler(Array.isArray(d) ? d : [])).catch(() => {})
+  const [faturaHata, setFaturaHata] = useState<string | null>(null)
+  const faturaIndir = async (no: string) => {
+    if (faturaLaedt) return
+    setFaturaHata(null); setFaturaLaedt(no)
+    try { await odemeApi.faturaIndir(no) } catch (e: any) { setFaturaHata(e?.message || t('Fatura indirilemedi.')) } finally { setFaturaLaedt(null) }
+  }
   // G1: Satıldı – Käufer aus Mesaj/Teklif-Partnern wählen (optional)
   const [aliciAdaylar, setAliciAdaylar] = useState<{ id: string; ad: string; kaynak: string }[]>([])
   const [aliciSecim, setAliciSecim] = useState('')
@@ -460,7 +472,7 @@ export default function Dashboard({
               : ilanlar.slice(0, 4).map((l) => (
                 <button key={l.id} className="kb-hs-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => onSelectProduct(l)}>
                   <span className="th">{l.image ? <IlanResim url={l.image} sizes="56px" /> : <i className="ti ti-photo" />}</span>
-                  <span className="tx"><b>{l.title}</b><small>{formatFiyat(l.price)} · {l.date}</small></span>
+                  <span className="tx"><b dir="auto">{l.title}</b><small>{formatFiyat(l.price)} · {l.date}</small></span>
                   {DURUM_ROZET[l.ilanDurum] ? <span className={`kb-hs-tag ${DURUM_ROZET[l.ilanDurum][1]}`}>{t(DURUM_ROZET[l.ilanDurum][0])}</span> : <span className="kb-hs-tag ok">{t('Yayında')}</span>}
                 </button>
               ))}
@@ -495,7 +507,7 @@ export default function Dashboard({
                   {arsiv.map((a) => (
                     <div key={a.id} className="kb-hs-row">
                       <span className="ic"><i className="ti ti-archive" /></span>
-                      <div className="tx"><b>{a.baslik}</b><small>{formatFiyat(Number(a.fiyat) || 0)} · {[a.ilce, a.sehir].filter(Boolean).join(', ')} · {tarih(a.created_at)}</small></div>
+                      <div className="tx"><b dir="auto">{a.baslik}</b><small>{formatFiyat(Number(a.fiyat) || 0)} · {[a.ilce, a.sehir].filter(Boolean).join(', ')} · {tarih(a.created_at)}</small></div>
                       <span className="kb-hs-tag">{t(ARSIV_GRUND[a.grund] || 'Arşiv')}</span>
                     </div>
                   ))}
@@ -534,7 +546,7 @@ export default function Dashboard({
                 <div key={tk.id} className="kb-hs-row kb-tk-row">
                   <span className="th">{tk.foto ? <IlanResim url={tk.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                   <div className="tx">
-                    <b>{tk.baslik}</b>
+                    <b dir="auto">{tk.baslik}</b>
                     <small><strong style={{ color: 'var(--ink)' }}>{formatFiyat(Number(tk.teklif_fiyat) || 0)}</strong> · {zamanOnce(tk.created_at)}{tk.karsi_ad ? ` · ${tk.karsi_ad}` : ''}</small>
                     {tk.karsi_fiyat != null && (
                       <small className="kb-tk-karsi"><i className="ti ti-arrows-exchange" /> {teklifRol === 'satici' ? t('Karşı teklifin: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) }) : t('Satıcının karşı teklifi: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) })}</small>
@@ -606,7 +618,7 @@ export default function Dashboard({
                     <div key={`${b.ilan_id}-${b.karsi_id}`} className="kb-hs-row">
                       <span className="th">{b.foto ? <IlanResim url={b.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                       <div className="tx">
-                        <b>{b.baslik}</b>
+                        <b dir="auto">{b.baslik}</b>
                         <small>{b.karsi_rol === 'satici' ? t('Satıcı') : t('Alıcı')}: {b.karsi_ad} · {b.kaynak === 'satis' || b.kaynak === 'secildi' ? t('satış işaretlendi') : b.kaynak === 'teklif' ? t('teklif kabul edildi') : t('mesajlaştınız')}{b.teslim_sekli ? ' · ' + (b.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}</small>
                       </div>
                       <div className="ac">
@@ -629,7 +641,7 @@ export default function Dashboard({
                         {d.durum === 'gizli' && <span className="kb-hs-tag red" style={{ marginLeft: 6 }}>{t('Yayından kaldırıldı')}</span>}
                         {d.durum === 'bekliyor' && <span className="kb-hs-tag gold" style={{ marginLeft: 6 }} title={t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür.')}>{t('Henüz görünmüyor')}</span>}
                       </b>
-                      <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}{d.ilan_baslik ? ` · ${d.ilan_baslik}` : ''}</small>
+                      <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}{d.ilan_baslik ? <> · <bdi dir="auto">{d.ilan_baslik}</bdi></> : null}</small>
                       {d.yorum && <p>{d.yorum}</p>}
                       {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                     </div>
@@ -702,10 +714,27 @@ export default function Dashboard({
                   <span style={{ textAlign: 'right' }}>
                     <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{formatFiyat(Number(s.toplam))}</b>
                     <span className={`kb-hs-tag ${s.durum === 'odendi' ? 'ok' : s.durum === 'beklemede' ? 'gold' : ''}`}>{t(({ odendi: 'Ödendi', beklemede: 'Ödeme bekleniyor', basarisiz: 'Başarısız', iptal: 'İptal', iade: 'İade' } as Record<string, string>)[s.durum] || s.durum)}</span>
+                    {s.iade && s.durum === 'odendi' && <span className="kb-hs-tag gold" style={{ display: 'block', marginTop: 4 }}>{t('İptal işleniyor')}</span>}
+                    {s.iade && s.iade.kaynak === 'musteri' && s.durum === 'iade' && <small style={{ display: 'block', marginTop: 4 }}>{t('İade edilen: {tutar}', { tutar: formatFiyat(Number(s.iade.tutar)) })}</small>}
+                    {s.iptal?.mumkun && (
+                      <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }}
+                        onClick={() => setIptalSip(s)} aria-label={t('Siparişi iptal et') + ' · ' + s.siparis_no}>
+                        <i className="ti ti-receipt-refund" aria-hidden="true" /> {t('İptal et')}
+                      </button>
+                    )}
+                    {s.fatura_pdf && (
+                      <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }}
+                        onClick={() => faturaIndir(s.siparis_no)} disabled={faturaLaedt === s.siparis_no} aria-label={t('Faturayı indir (PDF)') + ' · ' + s.siparis_no}>
+                        <i className="ti ti-file-download" aria-hidden="true" /> {faturaLaedt === s.siparis_no ? t('İndiriliyor…') : t('Fatura (PDF)')}
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}
-              <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Ödenen siparişlerin faturası e-posta ile gönderilir.')}</p>
+              {faturaHata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{faturaHata}</p>}
+              <SiparisIptalSheet siparis={iptalSip} onKapat={() => setIptalSip(null)}
+                onTamam={() => { siparisYenile(); window.dispatchEvent(new Event(SUPER_DEGISTI)) }} />
+              <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Ödenen siparişlerin faturası e-posta ile gönderilir ve hazır olduğunda buradan indirilebilir.')}</p>
             </div>
           )}
         </>

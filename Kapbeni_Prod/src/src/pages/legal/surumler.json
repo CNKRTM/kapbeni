@@ -1,0 +1,152 @@
+{
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/.",
+ "metinler": [
+  {
+   "slug": "acik-riza",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "ec3f55bc913f92d69e7d580c46cf69f94e7d0df8f9675ac3f2eeeeea38c875ae",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "e8a004a7dc0dd65a7fbc9e0fb046b77c1096cd2d53cf03cbe06168ec079e1899",
+    "arsiv": "arsiv/acik-riza_v2.0.html"
+   }
+  },
+  {
+   "slug": "alisveris-ipuclari",
+   "surum": "1.1",
+   "sha256": "d6fe1c55c6508fd32132441d608270f29ad3d21d46f5c2aced4c56b44b9442a0"
+  },
+  {
+   "slug": "cerez-politikasi",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "a8790cd78230a1a88dd1d804426b3153fa87c3acb536bb0740cdea8bba21854f",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "9d25ac479953c5582071d7bfbcf2d25b5dcca39c3451f010c8ec1f4b65d57b43",
+    "arsiv": "arsiv/cerez-politikasi_v2.0.html"
+   }
+  },
+  {
+   "slug": "gizlilik-politikasi",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "b5bd8188a957b6a29a7c54e5f7814c30decb08174f06afc317746d9687700063",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "9f3ce5c84dad873d4b7533ce3bb77410f0d670d4f2bb1d977d55a2a756604b1e",
+    "arsiv": "arsiv/gizlilik-politikasi_v2.0.html"
+   }
+  },
+  {
+   "slug": "hak-ihlali-bildirimi",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "20f855359bc0fca3253bee8957e69634f23a615848743920b9db8cf77c71521a",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "54c7432c36dd1673ebd438ddd37a99c8cf72c5da9dbd396b29af91b8e1d9d691",
+    "arsiv": "arsiv/hak-ihlali-bildirimi_v2.0.html"
+   }
+  },
+  {
+   "slug": "iade-ve-cayma",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "2bc04364a8204c965c95f9323a6d7a0843f20880fafe4de4638d005e5e8a6b7c",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "7b642aaa59dbbc3ebee23268997df79191ea13491865c269cc195da57c58dbd6",
+    "arsiv": "arsiv/iade-ve-cayma_v2.0.html"
+   }
+  },
+  {
+   "slug": "ilan-verme-kurallari",
+   "surum": "1.0",
+   "sha256": "bca051c5793b5af35756d0dc44a4c4d72f128203486c663bb5ac3af1ae6b934d"
+  },
+  {
+   "slug": "kullanim-kosullari",
+   "surum": "2.2",
+   "tarih": "09.12.2026",
+   "sha256": "e965e7af7dddf7f8bfee9af2840a475099b366590976bbb53a8ed34fe18b8129",
+   "onceki": {
+    "surum": "2.1",
+    "sha256": "34a619a83f3382cfd21102e8721242b7f73e41cbbc1e0a56a110dd627b69b9f3",
+    "arsiv": "arsiv/kullanim-kosullari_v2.1.html"
+   }
+  },
+  {
+   "slug": "kunye",
+   "surum": "1.0",
+   "sha256": "38841add6d7e3c9196dab3de03df8e0d586a9a02e29ce582171e4f03e8fb8ede"
+  },
+  {
+   "slug": "kurumsal-uyelik-sozlesmesi",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "94ab5ad3275acb1f2f1bd5fbe7780918fbd1f3a4e0b2466a8312156dad8442ce",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "f441ad160a065cc4d2a7a2235fad2253bf4f2f42690a745941fa0ca2afbfb068",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.0.html"
+   }
+  },
+  {
+   "slug": "kvkk",
+   "surum": "2.3",
+   "tarih": "09.12.2026",
+   "sha256": "a84a22bd015a0a0b11eac505ce1aa44e19b95492b9315b89c1964dc92864d9c0",
+   "onceki": {
+    "surum": "2.2",
+    "sha256": "c63dfe35df90a34680da483b734c5f85f0717d1c05046b084cb4f2c1857036ca",
+    "arsiv": "arsiv/kvkk_v2.2.html"
+   }
+  },
+  {
+   "slug": "mesafeli-satis",
+   "surum": "2.2",
+   "tarih": "09.12.2026",
+   "sha256": "b8402ec6fe2a43b24bbb46724b90c4bb9a554ea01793c682eae88be4f4bfb069",
+   "onceki": {
+    "surum": "2.1",
+    "sha256": "4bb5456143d18c29d2defc639eedb631c885d5804868e6596680f6e2c2296453",
+    "arsiv": "arsiv/mesafeli-satis_v2.1.html"
+   }
+  },
+  {
+   "slug": "on-bilgilendirme",
+   "surum": "2.2",
+   "tarih": "09.12.2026",
+   "sha256": "aa888d180cc72d017e004845235d45134d02bd7eff4179f0744f91cdbef995cc",
+   "onceki": {
+    "surum": "2.1",
+    "sha256": "64f56be7da070f51cb62d77b02fce62fadc6e2357993b142a01ce637ad982866",
+    "arsiv": "arsiv/on-bilgilendirme_v2.1.html"
+   }
+  },
+  {
+   "slug": "uyelik-sozlesmesi",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "a775fa8ebdb56d9de3e0d2b7d40337f350ace7446b98d171666cc44dde49b901",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "79eb153588083289f2c22e7f8d03b8706655cfcf133c2692fac0d7e7bfa9516b",
+    "arsiv": "arsiv/uyelik-sozlesmesi_v2.0.html"
+   }
+  },
+  {
+   "slug": "yasakli-urunler",
+   "surum": "2.1",
+   "tarih": "09.12.2026",
+   "sha256": "06fc62a98b47d4e4ba95069b1b2a22f37734a5243e2ea1bd0ac63359c7785dd0",
+   "onceki": {
+    "surum": "2.0",
+    "sha256": "2b449c0e10929184869494011ddafc5b71cc2ad2c0e3b23141a00f419fca3984",
+    "arsiv": "arsiv/yasakli-urunler_v2.0.html"
+   }
+  }
+ ]
+}

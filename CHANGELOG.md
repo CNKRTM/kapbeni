@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.107.0 — 2026-12-09
+
+Fix-Paket 2: Footer-Pfeil, dir=auto, Testkonto-Mails, Bildirim Zahlung/İade + Übersetzung, Bewertung, Favoriten, Hash-Routing, Kayıt/Turnstile, Küfür 5m, Fatura-PDF, Footer 800px, Admin-Finanzen/Log/TSİ, FAB, AR-Badge, Kunden-Storno mit 30 % İşlem masrafı, Rechtstexte endgültig, Testhost-Schlüssel
+
 ## 1.106.0 — 2026-12-09
 
 Admin-Login auf test.kapbeni.com mit Turnstile-Testschlüssel, Admin-Testkonten nur über den Testhost (sadece_test_host, Rolle e2e_test), Zugriffsschutz für test.kapbeni.com gebaut (aus)

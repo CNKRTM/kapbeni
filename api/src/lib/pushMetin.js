@@ -8,6 +8,34 @@
 //  Aufruf: push.gonder(userId, { ..., metin: { anahtar: 'mesaj_satici', p: { ad, ilan } } })
 // ════════════════════════════════════════════════════════════════════════════
 const M = {
+  // Fix-Paket 2 (09.12.2026): Zahlung erhalten / İade (nur Kap-Beni-eigene Leistungen, kein Verkauf)
+  odeme_alindi: {
+    tr: ['Ödemeniz alındı: {tutar}', '{siparis} numaralı siparişiniz onaylandı.'],
+    de: ['Zahlung erhalten: {tutar}', 'Deine Bestellung {siparis} ist bestätigt.'],
+    en: ['Payment received: {tutar}', 'Your order {siparis} is confirmed.'],
+    ar: ['تم استلام الدفع: {tutar}', 'تم تأكيد طلبك {siparis}.'],
+    ru: ['Оплата получена: {tutar}', 'Ваш заказ {siparis} подтверждён.'],
+    uk: ['Оплату отримано: {tutar}', 'Ваше замовлення {siparis} підтверджено.'],
+    az: ['Ödənişiniz alındı: {tutar}', '{siparis} nömrəli sifarişiniz təsdiqləndi.'],
+  },
+  odeme_super: {
+    tr: ['Ödemeniz alındı: {tutar}', '{siparis} numaralı siparişiniz onaylandı. Süper İlan artık aktif.'],
+    de: ['Zahlung erhalten: {tutar}', 'Deine Bestellung {siparis} ist bestätigt. Süper İlan ist jetzt aktiv.'],
+    en: ['Payment received: {tutar}', 'Your order {siparis} is confirmed. Süper İlan is now active.'],
+    ar: ['تم استلام الدفع: {tutar}', 'تم تأكيد طلبك {siparis}. أصبح Süper İlan نشطًا الآن.'],
+    ru: ['Оплата получена: {tutar}', 'Ваш заказ {siparis} подтверждён. Süper İlan теперь активен.'],
+    uk: ['Оплату отримано: {tutar}', 'Ваше замовлення {siparis} підтверджено. Süper İlan тепер активний.'],
+    az: ['Ödənişiniz alındı: {tutar}', '{siparis} nömrəli sifarişiniz təsdiqləndi. Süper İlan artıq aktivdir.'],
+  },
+  iade_yapildi: {
+    tr: ['İade yapıldı: {tutar}', '{siparis} numaralı siparişinizin tutarı ödeme kuruluşuna iade edildi.'],
+    de: ['Erstattung erfolgt: {tutar}', 'Der Betrag deiner Bestellung {siparis} wurde an den Zahlungsdienstleister erstattet.'],
+    en: ['Refund issued: {tutar}', 'The amount of your order {siparis} has been refunded via the payment provider.'],
+    ar: ['تم الاسترداد: {tutar}', 'تمت إعادة مبلغ طلبك {siparis} عبر مزوّد الدفع.'],
+    ru: ['Возврат выполнен: {tutar}', 'Сумма вашего заказа {siparis} возвращена через платёжную систему.'],
+    uk: ['Повернення виконано: {tutar}', 'Суму вашого замовлення {siparis} повернено через платіжну систему.'],
+    az: ['Geri ödəniş edildi: {tutar}', '{siparis} nömrəli sifarişinizin məbləği ödəniş təşkilatı vasitəsilə geri qaytarıldı.'],
+  },
   mesaj_satici: {
     tr: ['{ad} size mesaj gönderdi', '„{ilan}“ ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.'],
     de: ['{ad} hat dir geschrieben', 'Neue Nachricht zu deiner Anzeige „{ilan}“. Bitte antworte.'],

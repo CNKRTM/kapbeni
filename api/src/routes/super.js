@@ -104,7 +104,7 @@ router.post('/baglanti-iste', authMiddleware, async (req, res) => {
       superButon: true, metinAnahtar: 'super_baglanti', girisToken: b.token });
     let kanal = 'test';
     // Testkonten (test_verisi): keine echte Mail an @test-Adressen – nur protokollieren
-    if (!u.test_verisi) {
+    if (!u.test_verisi && !require('../lib/bilgiMail').TEST_ADRES.test(String(u.email))) {   // Fix-Paket 2: auch Testadressen
       const s = await require('../utils/mailer').sendMail({ to: u.email, subject: mail.konu, html: mail.html, text: mail.text });
       kanal = s.gonderildi ? (s.kanal || 'mail') : (s.kanal === 'log' ? 'log' : 'hata');
       if (!s.gonderildi && s.kanal !== 'log') {

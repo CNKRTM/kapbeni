@@ -42,6 +42,7 @@ const ROUTEN = [
   [/^\/musteriler\/[^/]+\/(zaman|ip|belgeler|notlar|uyarilar|favoriler|engeller|sikayetler)(\/|$)/, 'musteri_detay'],
   // E2E2: Chat-Inhalte und Betrugssignale nur mit „mesajlar“, Bewertungen mit „degerlendirmeler“
   [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
+  [/^\/musteriler\/[^/]+\/finans$/, 'finans', 'oku'],   // Fix-Paket 2: Geld-Seite der Kundenakte
   [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],
   [/^\/riskli-hesaplar(\/|$)/, 'mesajlar'],
   [/^\/moderasyon(\/|$)/, 'mesajlar'],   // 07.12.2026: Küfür-/Sexartikel-Sperre (Verstöße enthalten Nachrichtentexte)

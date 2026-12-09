@@ -18,6 +18,7 @@ const OLAY_TUR = {
   hesap_silme_talebi: 'hesap', hesap_silme_iptal: 'hesap', hesap_anonim: 'hesap', hesap_askiya: 'hesap', hesap_aktif: 'hesap',
   // E2E2: neuere Ereignisse (v1.51–v1.55) bekamen sonst den Rohschlüssel als Titel
   sifre_sifirlama_talebi: 'hesap', sifre_yenilendi: 'hesap', sifre_degisti: 'hesap', degerlendirme: 'guven', engelle: 'guven', engel_kaldir: 'guven',
+  siparis_iptal: 'finans',
 };
 const OLAY_AD = {
   giris: 'Giriş', giris_basarisiz: 'Başarısız giriş', kayit: 'Kayıt oldu', ilan_olustur: 'İlan oluşturdu', ilan_duzenle: 'İlan düzenledi',
@@ -26,6 +27,7 @@ const OLAY_AD = {
   hesap_silme_iptal: 'Silme talebi iptal', hesap_anonim: 'Hesap anonimleştirildi', hesap_askiya: 'Hesap askıya alındı', hesap_aktif: 'Askı kaldırıldı',
   sifre_sifirlama_talebi: 'Şifre sıfırlama istedi', sifre_yenilendi: 'Şifreyi bağlantıyla yeniledi', sifre_degisti: 'Şifresini değiştirdi',
   degerlendirme: 'Değerlendirme yaptı', engelle: 'Bir kullanıcıyı engelledi', engel_kaldir: 'Engeli kaldırdı',
+  siparis_iptal: 'Siparişini iptal etti (hesaptan)',
 };
 const hesapDurum = (u) => u.durum === 'silindi' ? 'silindi' : u.durum === 'silme_bekliyor' ? 'silme_bekliyor' : ASKIDA.includes(u.durum) ? 'askida' : 'aktif';
 const temizle = (u) => { const o = { ...u }; GEHEIM.forEach((k) => delete o[k]); o.tc_kayitli = ['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu) || !!(u.tc_no_hash || u.tc_hmac); return o; };
@@ -234,6 +236,8 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
       if (olay && !ev.some((e) => e.olay === olay && Math.abs(new Date(e.created_at) - new Date(a.created_at)) < 5000))
         liste.push({ zaman: a.created_at, olay, tur: 'hesap', ad: OLAY_AD[olay], ip: a.ip_adresi, detay: a.detay || {} });
     }
+    // Fix-Paket 2 (Admin-Test Befund 14): Bestellung, Zahlung, Rechnung, İade in der Zeitleiste – nur mit Recht finans:oku
+    if (!Y || Y.darf(req, 'finans', 'oku')) for (const f of await finansOlaylari(id)) liste.push(f);
     liste.sort((a, b) => new Date(b.zaman) - new Date(a.zaman));
     res.json({ olaylar: liste });
   }));
@@ -295,6 +299,50 @@ module.exports = function musteriRouten(app, { db, adminAuth, auditAdmin, client
     const ilan = {}; ALAN.forEach((k) => { ilan[k] = i[k] ?? null; });
     if (Y) Y.adminLog(req, { olay: 'ilan.goruntule', modul: 'musteriler', aksiyon: 'oku', hedefTip: 'ilan', hedefId: i.uuid, hedefOzet: i.baslik });
     res.json({ ilan, fotolar: foto.rows, ozellikler: oz.rows, sayilar: say.rows[0], bayraklar: bay.rows });
+  }));
+
+  // ── Fix-Paket 2: GELD-SEITE der Kundenakte (Siparişler, Ödemeler, İadeler, Faturalar + Zeitleiste) ──
+  // Recht: Modul finans (yetki.js), nur lesen. Werte 1:1 aus der DB, keine Berechnung außer Summen.
+  const FINANS_OLAY = {
+    olusturuldu: ['siparis_olustu', 'Sipariş oluşturuldu'], odendi: ['odeme_alindi', 'Ödeme alındı'], basarisiz: ['odeme_basarisiz', 'Ödeme başarısız'],
+    sure_doldu: ['odeme_basarisiz', 'Ödeme süresi doldu'], fatura_olusturuldu: ['fatura_kesildi', 'Fatura kesildi'], fatura_gonderildi: ['fatura_gonderildi', 'Fatura e-postalandı'],
+    fatura_mail_atlandi: ['fatura_mail_atlandi', 'Fatura e-postası gönderilmedi (test)'], fatura_iptal: ['fatura_iptal', 'Fatura iptal edildi'],
+    iade_baslatildi: ['iade_baslatildi', 'İade başlatıldı'], iade_odeme_basarili: ['iade_odendi', 'İade ödendi'], iade_odeme_hata: ['iade_hata', 'İade ödemesi başarısız'],
+    iade_hak_geri_alindi: ['iade_hak', 'Paket/Süper geri alındı'],
+    musteri_iptal_talebi: ['iade_baslatildi', 'Müşteri iptali (hesaptan)'],
+  };
+  async function finansOlaylari(userId) {
+    const { rows } = await q(`SELECT o.created_at, o.olay, o.detay, s.siparis_no, s.urun_adi, s.toplam, s.odenen_tutar, s.durum
+      FROM siparis_olaylari o JOIN paket_siparisleri s ON s.id=o.siparis_id
+      WHERE s.user_id=$1 AND o.olay = ANY($2) ORDER BY o.created_at DESC LIMIT 300`, [userId, Object.keys(FINANS_OLAY)]);
+    return rows.map((r) => {
+      // Fatura iptal (Webhook) hat sonst kein Gegenstück; die Detaildaten bleiben knapp (keine Kartendaten)
+      const [olay, ad] = FINANS_OLAY[r.olay];
+      const tutar = r.olay === 'musteri_iptal_talebi' ? (r.detay?.iade_tutari ?? null) : r.olay.startsWith('iade') ? (r.detay?.tutar ?? r.odenen_tutar ?? r.toplam) : (r.olay === 'odendi' ? (r.detay?.tutar ?? r.odenen_tutar) : r.toplam);
+      return { zaman: r.created_at, olay, tur: 'finans', ad, detay: { baslik: `${r.siparis_no} · ${r.urun_adi || ''}`, siparis_no: r.siparis_no,
+        urun: r.urun_adi, tutar: tutar != null ? Number(tutar) : null, kaynak: r.detay?.kaynak || null, fatura_no: r.detay?.no || null } };
+    });
+  }
+  app.get('/admin/api/musteriler/:no/finans', adminAuth, mitKunde(async (req, res, u) => {
+    const [sip, iad, olaylar] = await Promise.all([
+      q(`SELECT s.siparis_no, s.durum, s.kalem_tipi, s.urun_adi, s.tur, s.toplam, s.odenen_tutar, s.kupon_kodu, s.saglayici, s.saglayici_mod,
+           s.created_at, s.odendi_at, s.iade_at, s.iyzico_payment_id, s.gateway_odeme_id, s.fatura_durum, s.fatura_no, s.fatura_tipi, s.fatura_tarihi,
+           (s.fatura_pdf_yol IS NOT NULL) AS pdf_var, s.fatura_mail_at, s.fatura_mail_atlandi_at, s.fatura_hata, s.test_verisi
+         FROM paket_siparisleri s WHERE s.user_id=$1 ORDER BY s.id DESC LIMIT 200`, [u.id]),
+      q(`SELECT s.siparis_no, i.durum, i.odeme_durum, i.hak_durum, i.belge_durum, i.bildirim_durum, i.tutar, i.sebep, i.odeme_aksiyon, i.kaynak, i.aciklama, i.created_at, i.updated_at
+         FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id WHERE s.user_id=$1 ORDER BY i.id DESC LIMIT 100`, [u.id]),
+      finansOlaylari(u.id),
+    ]);
+    const s = sip.rows;
+    const odenen = s.filter((x) => ['odendi', 'iade'].includes(x.durum));
+    const ozet = {
+      siparis: s.length, odenen_adet: odenen.length,
+      odenen_toplam: odenen.reduce((t, x) => t + Number(x.odenen_tutar ?? x.toplam ?? 0), 0),
+      iade_adet: iad.rows.length, iade_toplam: iad.rows.filter((x) => x.odeme_durum === 'basarili').reduce((t, x) => t + Number(x.tutar || 0), 0),
+      fatura_adet: s.filter((x) => x.fatura_no).length, acik: s.filter((x) => x.durum === 'beklemede').length,
+    };
+    if (Y) Y.adminLog(req, { olay: 'musteri.finans_goruntule', modul: 'finans', aksiyon: 'oku', hedefTip: 'musteri', hedefId: u.musteri_no });
+    res.json({ ozet, siparisler: s, iadeler: iad.rows, olaylar });
   }));
 
   // ── E2E2: FAVORİLER (was das Konto merkt + wie oft seine İlanlar gemerkt werden) ──

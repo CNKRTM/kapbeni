@@ -53,6 +53,7 @@ const ILAN_FELDER = [
 const LISTE_EK = [
   'super', 'kategori_ad', 'kategori_slug', 'ad', 'soyad', 'satici_puan_ort', 'satici_puan_say',
   'ana_foto', 'ozellik_degerleri',
+  'yayinda',   // Fix-Paket 2: nur die Favoritenliste liefert es (öffentlich sichtbar ja/nein)
 ]
 /** Zusatzfelder der Detail-Abfrage (Verkäuferkasten, Kategoriepfad, Medien).
  *  satici_musteri_no bleibt öffentlich: Burak-Entscheidung F18 (Müşteri No in der Satıcı-Box, seit v1.11). */

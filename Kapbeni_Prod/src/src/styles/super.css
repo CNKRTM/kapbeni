@@ -6,6 +6,9 @@
    Höhere Spezifität als .kb-badge.sup in kb.css, damit die Ladereihenfolge egal ist. */
 .kb-card .ph .kb-badge.sup{left:auto;top:auto;right:8px;bottom:8px;background:var(--gold);color:#3A2A00}
 html[dir="rtl"] .kb-card .ph .kb-badge.sup{right:auto;left:8px}
+/* Fix-Paket 2 (Punkt 15): in RTL lag Süper links unten genau auf dem Zustands-Chip (der blieb links) –
+   Zustands-Chip in RTL gespiegelt nach rechts unten, Süper bleibt links unten. */
+html[dir="rtl"] .kb-card .ph .kb-badge:not(.sup):not(.orn){left:auto;right:8px}
 
 /* Seite */
 .kb-spr{padding-block:18px 40px}

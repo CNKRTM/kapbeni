@@ -15,7 +15,7 @@ declare global {
   interface Window {
     Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (n: string) => boolean }
     /** Native JS-Schnittstelle (KapBeniCihazPlugin.load, ab App mit Flavor normal/testhost): Host der App. */
-    KapBeniOrtam?: { apiKok?: () => string; testHost?: () => boolean }
+    KapBeniOrtam?: { apiKok?: () => string; testHost?: () => boolean; testAnahtar?: () => string }
   }
 }
 
@@ -40,6 +40,12 @@ export const API_KOK: string = APP_BAU ? appKoku() : ''
 /** Test-App gegen test.kapbeni.com (Flavor testhost): kein Ein-Klick-Update auf die normale APK. */
 export const TEST_HOST_APP: boolean = APP_BAU && API_KOK === APP_KOK_TEST
 export const API_BASE: string = `${API_KOK}/api`
+/** Fix-Paket 2 (Punkt 19): Zugriffsschlüssel für test.kapbeni.com – nur die Test-App (Flavor hosttest) liefert ihn,
+ *  damit sie auch im Mobilfunk (wechselnde IP) durch den Zugriffsschutz kommt. Wert nie loggen. */
+const TEST_ANAHTAR: string = (() => {
+  if (!TEST_HOST_APP) return ''
+  try { const v = window.KapBeniOrtam?.testAnahtar?.(); return typeof v === 'string' && /^[0-9a-fA-F]{32,128}$/.test(v) ? v : '' } catch { return '' }
+})()
 /** Download der Android-App (Paket A, P15): Kimlik-Prüfung gibt es nur in der App. Bis zum Store-Eintrag
  *  die Test-APK auf kapbeni.com/indir (Symlink auf die aktuelle Version, /opt/kapbeni-indir). */
 export const APP_INDIR_URL: string = 'https://kapbeni.com/indir/KapBeni-test.apk'
@@ -96,6 +102,7 @@ function adressenUmlenken() {
     if (IST_APP && url.startsWith(API_BASE + '/')) {
       const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined))
       h.set('X-Kapbeni-Istemci', ISTEMCI)
+      if (TEST_ANAHTAR) h.set('X-Kapbeni-Test-Anahtar', TEST_ANAHTAR)
       init = { ...init, headers: h }
     }
     return asil(input, init)

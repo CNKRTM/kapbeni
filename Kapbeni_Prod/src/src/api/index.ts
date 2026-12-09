@@ -1,5 +1,6 @@
 import { t, tk, yerel, aktifDil } from '../lib/dil'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
+import { IST_APP } from '../lib/app'
 
 const BASE = '/api'
 
@@ -287,6 +288,26 @@ export const odemeApi = {
   },
   siparis: (no: string) => ve.get<any>(`/odeme/siparis/${encodeURIComponent(no)}`),
   siparislerim: () => ve.get<any[]>('/odeme/siparislerim'),
+  /** Fix-Paket 2 (Punkt 17): bezahlte Bestellung selbst stornieren (Betrag/Abzug kommen aus siparislerim[].iptal) */
+  iptal: (no: string, body: { sebep: string; not?: string; onay: true }) => ve.post<any>(`/odeme/siparis/${encodeURIComponent(no)}/iptal`, body),
+  /** Fix-Paket 2 (Punkt 11): Rechnungs-PDF des eigenen Auftrags (Bearer, nur Eigentümer) als Datei.
+   *  Web: Download über Blob-Link. App-WebView kann Blob-Links nicht speichern → Teilen-Dialog, wenn möglich. */
+  faturaIndir: async (no: string) => {
+    const token = localStorage.getItem('sg_token')
+    const r = await fetch(`/api/odeme/siparis/${encodeURIComponent(no)}/fatura`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.hata ? t(d.hata) : t('Fatura indirilemedi.')) }
+    const blob = await r.blob()
+    const ad = `fatura-${no}.pdf`
+    const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean }
+    if (IST_APP && typeof File !== 'undefined' && nav.canShare) {
+      const datei = new File([blob], ad, { type: 'application/pdf' })
+      if (nav.canShare({ files: [datei] })) { await nav.share({ files: [datei], title: ad }).catch(() => {}); return }
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a'); a.href = url; a.download = ad; a.rel = 'noopener'
+    document.body.appendChild(a); a.click(); a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  },
 }
 
 // ---- Types ----
@@ -357,6 +378,9 @@ export interface Listing {
   super?: boolean
   /** Ende der Süper-Laufzeit (ISO), falls die Quelle es liefert – Restlaufzeit sieht nur der Besitzer */
   boostBitis?: string | null
+  /** Fix-Paket 2: false = nicht (mehr) öffentlich (nur Favoritenliste liefert das Feld); ilanDurum für das Etikett */
+  yayinda?: boolean
+  ilanDurum?: string
 }
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
@@ -454,6 +478,8 @@ export const ilanZuListing = (d: any): Listing => {
   // Süper: Feld `super` hat Vorrang; sonst boost_type='super' mit Ende in der Zukunft (keine Altfelder vitamin_tier/one_cikarildi)
   super: d.super === true || (d.super !== false && d.boost_type === 'super' && !!d.boost_bitis && new Date(d.boost_bitis).getTime() > Date.now()),
   boostBitis: d.boost_bitis || null,
+  yayinda: typeof d.yayinda === 'boolean' ? d.yayinda : undefined,
+  ilanDurum: d.ilan_durum || undefined,
   }
 }
 

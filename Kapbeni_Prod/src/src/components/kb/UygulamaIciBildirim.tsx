@@ -10,6 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lib/dil'
+import { bildirimCevir } from '../../lib/bildirimMetin'
 
 declare global { interface Window { __kbAktifKonusma?: number | null } }
 
@@ -75,7 +76,7 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
         <div key={h.id} className="kb-uib-k" role="status">
           <button className="kb-uib-ic" onClick={() => { setListe((l) => l.filter((x) => x.id !== h.id)); if (h.link) onLink(h.link) }}>
             <i className="ti ti-message-circle" aria-hidden="true" />
-            <span><b>{h.baslik}</b>{h.icerik && <small>{h.icerik}</small>}</span>
+            <span><b>{bildirimCevir(h.baslik)}</b>{h.icerik && <small>{bildirimCevir(h.icerik)}</small>}</span>
           </button>
           <button className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setListe((l) => l.filter((x) => x.id !== h.id))}><i className="ti ti-x" /></button>
         </div>

@@ -31,6 +31,7 @@ async function mitTransaktion(fn) {
 function mailVersenden(u, betreff, text) {
   // Nie an Testkonten (Testdomain) oder bereits anonymisierte Adressen.
   if (!u || u.test_verisi || !u.email || /@silindi\.kapbeni\.invalid$/.test(u.email)) return;
+  if (require('./bilgiMail').TEST_ADRES.test(String(u.email))) return;   // Fix-Paket 2: auch Testadressen nie
   sendMail({ to: u.email, subject: betreff, text }).catch(() => {});
 }
 

@@ -283,7 +283,7 @@ function BaskaIlanSheet({ saticiUuid, haric, aktuell, onSec, onKapat }: {
             {liste.map((x) => (
               <button key={x.uuid} type="button" disabled={!!laeuft} onClick={() => sec(x.uuid)}>
                 <span className="th">{x.ana_foto ? <IlanResim url={x.ana_foto} sizes="48px" /> : <i className="ti ti-photo" />}</span>
-                <span className="tx"><b>{x.baslik}</b><small>{formatFiyat(Number(x.fiyat) || 0)}{haric.has(x.uuid) ? ' · ' + t('konuşma var') : ''}</small></span>
+                <span className="tx"><b dir="auto">{x.baslik}</b><small>{formatFiyat(Number(x.fiyat) || 0)}{haric.has(x.uuid) ? ' · ' + t('konuşma var') : ''}</small></span>
                 <i className={`ti ${laeuft === x.uuid ? 'ti-loader-2' : 'ti-chevron-right'}`} aria-hidden="true" />
               </button>
             ))}
@@ -535,7 +535,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 <span className="tx">
                   <b><bdi>{getName(chat)}</bdi></b>
                   {/* E2E-1 F3: Titel kürzt sich, der Chip „+N ilan“ bleibt immer sichtbar; F16: <bdi> isoliert lateinische Inhalte in RTL */}
-                  <small><bdi className="ttl">{chat.baslik}</bdi>{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
+                  <small><bdi className="ttl" dir="auto">{chat.baslik}</bdi>{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
                   <em dir="auto">{chat.son_mesaj ? t(chat.son_mesaj) : '–'}</em>
                 </span>
                 <span className="zm">
@@ -707,7 +707,11 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               onBestaetigen={bankaGonder} onAbbrechen={() => setBankaOnay(false)} />
             <BaskaIlanSheet saticiUuid={baskaUuid} haric={new Set(kisiChats.map((c) => c.ilan_uuid))} aktuell={activeChat.ilan_uuid} onSec={baskaIlanSec} onKapat={() => setBaskaUuid(null)} />
             <GeriBildirimSheet vorgabe={gbVorgabe} onKapat={() => setGbVorgabe(null)} />
-            <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={() => loadChats()} />
+            <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={(art) => {
+              // Fix-Paket 2 (Punkt 6): „Değerlendir“ sofort ausblenden (bereits bewertet), dann frisch laden
+              if (art === 'yaz' && activeChat) { setActiveChat((a: any) => (a ? { ...a, dg_yapildi: true } : a)); setChats((cs) => cs.map((c) => (c.id === activeChat.id ? { ...c, dg_yapildi: true } : c))) }
+              loadChats()
+            }} />
             <KargoPaylas konusmaId={kargoId} onKapat={() => setKargoId(null)}
               onGonderildi={() => { if (activeChat) { loadMessages(activeChat.id); loadChats() } }} />
           </>

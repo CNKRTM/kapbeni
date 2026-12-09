@@ -83,3 +83,14 @@ test('Ausnahme (izinli) aus der DB hebt Treffer auf', () => {
   assert.equal(mod.kontrol(m2, 'boktan film', 'mesaj').temiz, true);
   assert.equal(mod.kontrol(m2, 'boktan', 'mesaj').temiz, false);
 });
+
+// Fix-Paket 2 (09.12.2026, E2E2 Befund 1): KI-Vorschlag „Mchose 5m ACE68“ wurde als „s2m“ gesperrt.
+test('Fix-Paket 2: Maße und Modellnamen bleiben frei, Umgehungen weiter gesperrt', () => {
+  const frei = [
+    'Mchose 5m ACE68 klavye', 'Mchose ACE68 mekanik klavye, kablolu 5m', '5m kablo', '2m', '1m hdmi', '7m hortum',
+    '4k monitör', '3d yazıcı', '10kg dambıl seti', '128gb hafıza', '2.5m uzatma', '5k koşu ayakkabısı', '3mm vida',
+  ];
+  { const f = frei.filter((t) => !ilan(t).temiz || !mesaj(t).temiz); assert.deepEqual(f, [], `sollte frei sein: ${f.join(' | ')}`); }
+  const sperren = ['s2m', 'S2M', 's2k', '4mk', '1bne', '0r0spu', 's1kt1r', '5ik', 'siktir git'];
+  { const f = sperren.filter((t) => mesaj(t).temiz); assert.deepEqual(f, [], `sollte sperren: ${f.join(' | ')}`); }
+});

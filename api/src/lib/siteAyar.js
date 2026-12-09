@@ -72,7 +72,15 @@ const FATURA_ALANLAR = [
   ['fatura_earsiv_tckn_grenze_tl', 'T.C. kimlik no zorunlu (TL, kupon sonrası KDV dahil, bu tutar ve üzeri)', TCKN_GRENZE_STANDART, 1, 1000000],
 ];
 
-const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k)];
+// Fix-Paket 2 (Punkt 17): Stornierung durch den Kunden (Bestellseite). Standard: an, 30 % İşlem masrafı einbehalten
+// (Zahlungsdienstleister usw.), keine Frist. Admin-İade bleibt davon unberührt (voll oder Teil frei wählbar).
+const IPTAL_ALANLAR = [
+  ['musteri_iptal_acik', 'Müşteri iptali açık (1 = açık, 0 = kapalı)', 1, 0, 1],
+  ['musteri_iptal_kesinti_yuzde', 'Müşteri iptalinde işlem masrafı kesintisi (%)', 30, 0, 100],
+  ['musteri_iptal_saat', 'Müşteri iptali süresi (satın almadan sonra saat, 0 = süresiz)', 0, 0, 8760],
+];
+
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k)];
 
 function jsonOku(s) {
   try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
@@ -109,7 +117,7 @@ function dogrula(body) {
     }
     yeni[k] = JSON.stringify(o);
   }
-  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR]) {
+  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR, ...IPTAL_ALANLAR]) {
     if (!(k in b)) continue;
     const s = String(b[k] ?? '').trim();
     const n = Number(s);
@@ -155,4 +163,12 @@ async function faturaAyar(query) {
   return { tcknGrenze: Number.isFinite(n) && n >= min && n <= mx ? n : std };
 }
 
-module.exports = { FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };
+/** Müşteri iptali: { acik, kesintiYuzde, saat } mit Standardwerten (Punkt 17). */
+async function iptalAyar(query) {
+  let o = {};
+  try { o = await oku(query); } catch { /* Standard */ }
+  const w = (k) => { const L = IPTAL_ALANLAR.find((x) => x[0] === k); const n = parseInt(o[k], 10); return Number.isFinite(n) && n >= L[3] && n <= L[4] ? n : L[2]; };
+  return { acik: w('musteri_iptal_acik') === 1, kesintiYuzde: w('musteri_iptal_kesinti_yuzde'), saat: w('musteri_iptal_saat') };
+}
+
+module.exports = { IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

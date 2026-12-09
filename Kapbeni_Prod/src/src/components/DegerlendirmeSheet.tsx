@@ -5,7 +5,7 @@
 //  Paket B (Sammelliste 4, Punkt 4): Teilnoten (Ürün, İletişim, Güvenilirlik, Gönderim/Buluşma),
 //  Übergabeart, Namenswahl Adımla / Kısaltılmış / Anonim, Hinweis auf die blinde Veröffentlichung.
 // ════════════════════════════════════════════════════════════════════════════
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { degerlendirmeApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
@@ -43,7 +43,10 @@ const NEDENLER: [string, string][] = [
 ]
 const PUAN_ETIKET = ['', 'Çok kötü', 'Kötü', 'Orta', 'İyi', 'Çok iyi']
 
-export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus: DgModus | null; onKapat: () => void; onTamam: () => void }) {
+// Fix-Paket 2 (Punkt 6): nach erfolgreichem Gönder Erfolgsmeldung, dann schließt das Fenster selbst (2,5 s);
+// Doppelklick sendet nicht zweimal (Sperre per Ref, nicht erst nach dem Neuzeichnen); 409 „schon bewertet/beantwortet/
+// gemeldet“ gilt als erledigt (Hinweis statt Fehler), der Aufrufer bekommt onTamam und zeigt „bereits bewertet“.
+export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus: DgModus | null; onKapat: () => void; onTamam: (art?: DgModus['art']) => void }) {
   const offen = modus != null
   const kapat = useGeriKapat(offen, onKapat, { escape: true })
   const [puan, setPuan] = useState(0)
@@ -53,6 +56,8 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   const [hata, setHata] = useState<string | null>(null)
   const [ok, setOk] = useState(false)
   const [gorunur, setGorunur] = useState(false)
+  const [schon, setSchon] = useState(false)
+  const sendet = useRef(false)
   const { user } = useAuth()
   const u = user as any
   // Teilnoten + Übergabe + Namenswahl
@@ -64,11 +69,17 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   const [adMod, setAdMod] = useState<AdMod>('kisaltilmis')
   useEffect(() => {
     if (offen) {
-      setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false); setGorunur(false)
+      setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false); setGorunur(false); setSchon(false); sendet.current = false
       setUrun(0); setIletisim(0); setGuven(0); setTeslimat(0); setAdMod('kisaltilmis')
       setTeslim(modus && modus.art === 'yaz' && modus.teslim_sekli === 'kargo' ? 'kargo' : 'elden')
     }
   }, [offen])
+  // Erfolg: kurz zeigen, dann selbst schließen (der Knopf „Kapat“ bleibt für sofortiges Schließen)
+  useEffect(() => {
+    if (!ok) return
+    const z = window.setTimeout(() => kapat(), 2500)
+    return () => window.clearTimeout(z)
+  }, [ok])
   if (!modus) return null
   const firma = u?.hesap_tipi === 'kurumsal' && u?.firma_adi
   const adOnizleme: Record<AdMod, string> = {
@@ -78,6 +89,8 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   }
 
   const gonder = async () => {
+    if (sendet.current) return
+    sendet.current = true
     setHata(null); setLaeuft(true)
     try {
       if (modus.art === 'yaz') {
@@ -88,8 +101,12 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
       }
       else if (modus.art === 'cevap') await degerlendirmeApi.cevap(modus.id, metin.trim())
       else await degerlendirmeApi.sikayet(modus.id, neden, metin.trim() || undefined)
-      setOk(true); onTamam()
-    } catch (e: any) { setHata(e?.message || t('Kaydedilemedi. Lütfen tekrar deneyin.')) } finally { setLaeuft(false) }
+      setOk(true); onTamam(modus.art)
+    } catch (e: any) {
+      if (e?.status === 409) { setSchon(true); setOk(true); onTamam(modus.art); return }
+      sendet.current = false
+      setHata(e?.message || t('Kaydedilemedi. Lütfen tekrar deneyin.'))
+    } finally { setLaeuft(false) }
   }
   const bereit = modus.art === 'yaz' ? puan > 0 : modus.art === 'cevap' ? !!metin.trim() : !!neden
   const titel = modus.art === 'yaz' ? (modus.karsi_rol === 'satici' ? t('Satıcıyı değerlendir') : t('Alıcıyı değerlendir'))
@@ -103,8 +120,9 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
         {ok ? (
           <div className="kb-det-ok">
             <span><i className="ti ti-check" /></span>
-            <h3>{modus.art === 'yaz' ? (gorunur ? t('Değerlendirmen yayında') : t('Değerlendirmen kaydedildi')) : modus.art === 'cevap' ? t('Yanıtın yayında') : t('Şikayetin alındı')}</h3>
-            <p>{modus.art === 'sikayet' ? t('Ekibimiz değerlendirmeye bakacak.')
+            <h3>{schon ? (modus.art === 'yaz' ? t('Bu alışverişi zaten değerlendirdin') : modus.art === 'cevap' ? t('Bu değerlendirme zaten yanıtlandı') : t('Bu değerlendirmeyi zaten şikayet ettin'))
+              : modus.art === 'yaz' ? (gorunur ? t('Değerlendirmen yayında') : t('Değerlendirmen kaydedildi')) : modus.art === 'cevap' ? t('Yanıtın yayında') : t('Şikayetin alındı')}</h3>
+            <p>{schon ? t('Tekrar göndermene gerek yok.') : modus.art === 'sikayet' ? t('Ekibimiz değerlendirmeye bakacak.')
               : modus.art === 'yaz' && !gorunur ? t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür. Sonradan değiştirilemez.') : t('Teşekkürler.')}</p>
             <button type="button" className="kb-btn kb-btn-red" onClick={kapat}>{t('Kapat')}</button>
           </div>
@@ -113,7 +131,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
             <h3>{titel}</h3>
             {modus.art === 'yaz' && (
               <>
-                <p className="kb-det-sub">{modus.karsi_ad} · {modus.baslik}</p>
+                <p className="kb-det-sub">{modus.karsi_ad} · <bdi dir="auto">{modus.baslik}</bdi></p>
                 <div className="kb-dg-sterne" role="radiogroup" aria-label={t('Puan')}>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" role="radio" aria-checked={puan === n} aria-label={t('{n} yıldız', { n })}

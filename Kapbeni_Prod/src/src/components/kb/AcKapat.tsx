@@ -14,8 +14,20 @@
 // ════════════════════════════════════════════════════════════════════════════
 import { t } from '../../lib/dil'
 
-export default function AcKapat({ acik, className }: { acik?: boolean; className?: string }) {
+// Fix-Paket 2 (Sammelliste Nr. 13): Variante `rund` für die Footer-Akkordeons – kleiner roter Kreis mit
+// weißem, dickem Pfeil ▼ (offen ▲, Drehung animiert, bei reduzierter Bewegung ohne Animation).
+// Tippfläche ≥ 44 px (über ::after), Bezeichnung „Aç/Kapat“ für Screenreader in 7 Sprachen.
+export default function AcKapat({ acik, className, rund }: { acik?: boolean; className?: string; rund?: boolean }) {
   const zustand = acik === undefined ? undefined : acik ? '1' : '0'
+  if (rund) {
+    return (
+      <span className={`kb-ackapat-rund${className ? ' ' + className : ''}`} data-acik={zustand} role="img" aria-label={t('Aç/Kapat')}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+          <path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    )
+  }
   return (
     <span className={`kb-ackapat${className ? ' ' + className : ''}`} data-acik={zustand} aria-hidden="true">
       <span className="ac">{t('Aç')}</span>

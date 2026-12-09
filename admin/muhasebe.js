@@ -169,7 +169,9 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
       if (!s) return res.status(404).json({ hata: 'Sipariş bulunamadı' });
       const i = await iade.uygula(s.siparis_no, { sebep: req.body?.sebep, aciklama: req.body?.aciklama, adminId: req.admin.id });
       await Y.adminLog(req, { olay: 'iade.uygula', hedefTip: 'siparis', hedefId: s.siparis_no, sebep: req.body?.aciklama || req.body?.sebep,
-        sonraki: { durum: i.durum, odeme: i.odeme_durum, hak: i.hak_durum, belge: i.belge_durum, tutar: Number(i.tutar), aksiyon: i.odeme_aksiyon } });
+        sonraki: { durum: i.durum, odeme: i.odeme_durum, hak: i.hak_durum, belge: i.belge_durum, tutar: Number(i.tutar), aksiyon: i.odeme_aksiyon,
+          // Fix-Paket 2: Zwischenstand kennzeichnen; die Folgeschritte stehen als eigene, verknüpfte Systemeinträge (iade.durum, fatura.iptal)
+          ...(['tamamlandi', 'manuel'].includes(i.durum) ? {} : { ara_durum: true, not: 'Sonraki adımlar sistem kayıtlarında: iade.durum / fatura.iptal (ilk_kayit = bu kayıt)' }) } });
       res.json({ ok: ['tamamlandi', 'manuel'].includes(i.durum), iade: i });
     } catch (e) { if (e instanceof iade.IadeHata) return res.status(e.status).json({ hata: e.message }); hataYanit(res, e, 'iade'); }
   });

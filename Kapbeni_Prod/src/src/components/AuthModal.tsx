@@ -566,7 +566,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
               </form>
             )}
             {/* E2E-2 G1: Hinweis erst ab 160 px verborgenem Rest – sonst lag er halb auf „Giriş yap“ */}
-            <KbMehrHinweis ziel={bodyRef} abh={[tab]} minRest={160} />
+            <KbMehrHinweis ziel={bodyRef} abh={[tab]} minRest={160} frei="[data-turnstile]" />
           </div>
         </div>
       </div>

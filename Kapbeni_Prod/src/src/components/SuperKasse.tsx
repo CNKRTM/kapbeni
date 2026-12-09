@@ -244,7 +244,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
             return radio(!!ilan && gleich(i, ilan.ilan_id), () => setIlan(i), (
               <>
                 {i.resim ? <img src={i.resim} alt="" /> : <span className="ph"><i className="ti ti-photo" /></span>}
-                <span className="tx"><b>{i.baslik}</b>
+                <span className="tx"><b dir="auto">{i.baslik}</b>
                   <small>{i.fiyat ? para(i.fiyat) : ''}{kalan > 0 ? <> · <span className="kb-spr-etiket">★ {t('Süper · {n} gün kaldı', { n: kalan })}</span></> : null}</small>
                 </span>
               </>
@@ -267,7 +267,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         {t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi.')}
         {kontingent?.bitis ? <><br />{t('Kullanılmayan haklar {tarih} tarihinde sona erer.', { tarih: tarihKisa(kontingent.bitis) })}</> : null}
       </div>
-      {ilan && <p className="text-sm text-[var(--ink)] m-0"><b>{ilan.baslik}</b></p>}
+      {ilan && <p className="text-sm text-[var(--ink)] m-0"><b dir="auto">{ilan.baslik}</b></p>}
       <div className="mt-5 pt-4 border-t border-[var(--line)] grid gap-2">
         <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={laeuft} onClick={hakKullan}>
           ★ {laeuft ? t('İşleniyor…') : t('Süper hakkı kullan')}
@@ -280,7 +280,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
 
   const schrittSure = () => (
     <>
-      {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]">{ilan.baslik}</b></p>}
+      {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]" dir="auto">{ilan.baslik}</b></p>}
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Süre')}>
         {(fiyat?.bireysel || []).map((s) => {
           const n = nettoMitFaktor(s.fiyat, faktor)
@@ -326,7 +326,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
           <table><tbody>
             {sepetMod ? (<>
               {!sepet ? <tr><td colSpan={2}>{t('Yükleniyor…')}</td></tr> : sepet.kalemler.map((k) => (
-                <tr key={k.sira}><td><b style={{ color: 'var(--ink)' }}>{k.baslik}</b><br /><small className="text-[var(--mute)]">{t('Süper {n} gün', { n: k.gun })}</small></td>
+                <tr key={k.sira}><td><b style={{ color: 'var(--ink)' }} dir="auto">{k.baslik}</b><br /><small className="text-[var(--mute)]">{t('Süper {n} gün', { n: k.gun })}</small></td>
                   <td style={{ whiteSpace: 'nowrap' }}><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('{netto} + %20 KDV', { netto: para(k.netto) })}</small></td></tr>
               ))}
             </>) : kurumsalMod ? (<>

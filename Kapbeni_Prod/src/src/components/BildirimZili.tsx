@@ -12,6 +12,7 @@ import { bildirimlerApi, type Bildirim } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
 import { IST_APP } from '../lib/app'
 import { t, yerel } from '../lib/dil'
+import { bildirimCevir } from '../lib/bildirimMetin'
 import { useAuth } from '../context/AuthContext'
 
 interface Props {
@@ -28,6 +29,7 @@ const IKON: Record<string, string> = {
   ilan_onay: 'ti-rosette-discount-check', ilan_red: 'ti-alert-circle', medya: 'ti-video-off', degerlendirme: 'ti-star',
   admin_uyari: 'ti-info-circle',   // Stufe C2: Hinweis vom Kap-Beni-Team
   duyuru: 'ti-speakerphone',       // P10: Duyuru aus Admin › İçerik
+  odeme: 'ti-receipt', iade: 'ti-receipt-refund',   // Fix-Paket 2: Zahlung erhalten / İade erstattet
 }
 
 export function zamanOnce(iso: string, simdi = Date.now()): string {
@@ -163,8 +165,8 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
                     <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm truncate ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`}>{b.baslik}</span>
-                    {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2">{b.icerik}</span>}
+                    <span className={`block text-sm truncate ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`}>{bildirimCevir(b.baslik)}</span>
+                    {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2">{bildirimCevir(b.icerik)}</span>}
                     <span className="block text-[11px] text-[var(--mute)] mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
                   </span>
                   {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label={t('okunmadı')} />}

@@ -644,8 +644,25 @@ export default function App() {
       }
       window.requestAnimationFrame(scrollen)
     }
+    // Fix-Paket 2 (Punkt 8): Manche Wege ändern den Hash ohne popstate (pushState + hashchange, WebView,
+    // Skripte). Dann hier dieselbe Übernahme wie oben; kam vorher ein popstate, trägt der Eintrag schon
+    // nav-State bzw. den gleichen Schlüssel → nichts doppelt.
+    const onHash = () => {
+      const st = window.history.state
+      if (st && st.nav) return
+      const ziel = hashZuNav(window.location.hash)
+      if (!ziel || navSchluessel(ziel) === letzterSchluessel.current) return
+      navIdxRef.current += 1
+      window.history.replaceState({ nav: ziel, idx: navIdxRef.current }, '', navZuHash(ziel))
+      vonPopstate.current = true
+      letzterSchluessel.current = navSchluessel(ziel)
+      setShowFilters(false)
+      navAnwenden(ziel)
+      window.scrollTo(0, 0)
+    }
     window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    window.addEventListener('hashchange', onHash)
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onHash) }
   }, [navAnwenden])
 
   // Android-Zurück-Taste (nur App, App-Vertrag 2). Fenster/Drawer hängen über useGeriKapat am
@@ -1172,7 +1189,9 @@ export default function App() {
                 <BulunamadiSayfa tur="ilan" onAnasayfa={anasayfaAc} onKesfet={kesfetAc} />
               ) : (
               <Details
-                listing={selectedListing}
+                // Fix-Paket 2 (Punkt 7): Herz-Zustand immer aus favIds – Karten aus Keşfet/Arama/Satıcı tragen
+                // ihr eigenes isFavorite (oft false), der Sync-Effekt oben läuft nur bei Änderungen von favIds/listings
+                listing={!!selectedListing.isFavorite === favIds.has(selectedListing.id) ? selectedListing : { ...selectedListing, isFavorite: favIds.has(selectedListing.id) }}
                 onAnasayfa={anasayfaAc}
                 onKesfet={kesfetAc}
                 onBack={() => zurueck(() => { setActiveTab('home'); setSelectedListing(null) })}

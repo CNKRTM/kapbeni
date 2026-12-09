@@ -8,7 +8,32 @@
 // ════════════════════════════════════════════════════════════════════════════
 const entegrasyon = require('../lib/entegrasyon');
 
+// Fix-Paket 2 (09.12.2026, E2E2 Befund 13): Auffangnetz für ALLE Versandstellen. Testadressen
+// (@test.kapbeni.com, .invalid, .local) und Konten mit test_verisi (users/admin_users) bekommen nie
+// eine echte Mail – sonst Bounces und schlechter Absender-Ruf. Die Aufrufer prüfen zusätzlich selbst
+// (bilgiMail.mailErlaubt) und protokollieren fachlich; hier nur Log-Zeile wie beim Kanal „log“.
+const TEST_ADRES = /@test\.kapbeni\.com$|\.invalid$|\.local$/i;
+async function testEmpfaenger(to) {
+  const a = String(to || '').trim();
+  if (!a) return 'adres_yok';
+  if (TEST_ADRES.test(a)) return 'test_adresi';
+  try {
+    const { query } = require('../db/pool');
+    const { rows } = await query(
+      `SELECT 1 FROM users WHERE lower(email)=lower($1) AND test_verisi
+       UNION ALL SELECT 1 FROM admin_users WHERE lower(email)=lower($1) AND test_verisi LIMIT 1`, [a]);
+    if (rows[0]) return 'test_hesabi';
+  } catch { /* DB nicht erreichbar: Adressprüfung reicht */ }
+  return null;
+}
+
 async function sendMail({ to, subject, html, text, logIcerik, attachments }) {
+  const sperre = await testEmpfaenger(to);
+  if (sperre) {
+    const zusatz = logIcerik && entegrasyon.ORTAM !== 'prod' ? ' | ' + logIcerik : '';
+    console.log('[MAIL] Testkonto/Testadresse – nicht gesendet (' + sperre + '):', to, '|', subject + zusatz);
+    return { gonderildi: false, kanal: 'log', atlandi: sperre };
+  }
   let k;
   try { k = await entegrasyon.mailKanal(); } catch { k = { kanal: 'log', ayar: null }; }
   try {
@@ -35,4 +60,4 @@ async function sendMail({ to, subject, html, text, logIcerik, attachments }) {
   console.log('[MAIL] Versand nicht konfiguriert – nur protokolliert:', to, '|', subject + zusatz);
   return { gonderildi: false, kanal: 'log' };
 }
-module.exports = { sendMail };
+module.exports = { sendMail, testEmpfaenger, TEST_ADRES };

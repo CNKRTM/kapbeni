@@ -98,7 +98,7 @@ export default function SuperSecim() {
                   <span className="th" style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', flex: 'none', background: 'var(--bg)', display: 'grid', placeItems: 'center' }}>
                     {i.resim ? <IlanResim url={i.resim} sizes="48px" /> : <i className="ti ti-photo" />}
                   </span>
-                  <span className="tx" style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.baslik}</b>
+                  <span className="tx" style={{ minWidth: 0 }}><b dir="auto" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.baslik}</b>
                     {i.fiyat ? <small>{para(i.fiyat)}</small> : null}</span>
                 </label>
                 <div role="radiogroup" aria-label={t('Süre')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 260px', justifyContent: 'flex-end' }}>

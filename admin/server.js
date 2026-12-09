@@ -189,6 +189,9 @@ app.get('/admin/api/ben', adminAuth, async (req, res) => {
 app.post('/admin/api/cikis', adminAuth, async (req, res) => {
   await db.query('UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE id=$1', [req.oturum.id]);
   await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,ip_adresi) VALUES('admin.cikis','admin',$1,$2)`, [req.admin.id, clientIp(req).slice(0, 45)]);
+  // Fix-Paket 2 (Admin-Test Befund 15): Abmelden auch im İşlem günlüğü (admin_log), Modul „oturum“
+  await Y.adminLog(req, { olay: 'admin.cikis', modul: 'oturum', hedefTip: 'admin', hedefId: req.admin.id,
+    sonraki: { oturum_id: req.oturum.id, ...(adminTestHost(req) ? { host: 'test.kapbeni.com' } : {}) } });
   res.json({ ok: true });
 });
 
@@ -841,6 +844,7 @@ app.get('/admin/api/site-ayarlari/sistem', adminAuth, async (req, res) => {
       cok_dilli: SA.COK_DILLI.map(([anahtar, ad, max]) => ({ anahtar, ad, max })),
       limitler: SA.LIMIT_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
       fatura: SA.FATURA_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
+      iptal: SA.IPTAL_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
       duzenleyebilir: Y.darf(req, 'ayarlar', 'duzenle'),
     });
   } catch (e) { hataYanit(res, e); }

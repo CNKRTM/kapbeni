@@ -243,7 +243,23 @@ router.get('/siparis/:no/fatura', authMiddleware, async (req, res) => {
 router.get('/siparislerim', authMiddleware, async (req, res) => {
   await PS.suresiDolanlar().catch(() => {});
   const { rows } = await query(`${SIPARIS_SQL} WHERE s.user_id=$1 ORDER BY s.id DESC LIMIT 20`, [req.user.id]);
-  res.json(rows.map(PS.kundeGorunum));
+  // Fix-Paket 2 (Punkt 17): je Bestellung, ob der Kunde stornieren kann (Betrag, Abzug, Frist) und Stand einer İade
+  const ek = await require('../lib/musteriIptal').listeyeEkle(rows).catch(() => rows.map((r) => ({ r, iptal: null, iade: null })));
+  res.json(ek.map(({ r, iptal, iade }) => ({ ...PS.kundeGorunum(r), iptal,
+    iade: iade ? { durum: iade.durum, odeme_durum: iade.odeme_durum, tutar: Number(iade.tutar), kaynak: iade.kaynak || 'admin', created_at: iade.created_at } : null })));
+});
+
+// Fix-Paket 2 (Punkt 17): Kunde storniert eine bezahlte Bestellung selbst (Body {sebep, not?, onay:true})
+router.post('/siparis/:no/iptal', authMiddleware, async (req, res) => {
+  const MI = require('../lib/musteriIptal');
+  try {
+    const r = await MI.iptalEt({ siparisNo: req.params.no, userId: req.user.id, gerekce: req.body?.sebep, not: req.body?.not,
+      onay: req.body?.onay === true, ip: istemciIp(req), userAgent: req.headers['user-agent'] || null });
+    res.json(r);
+  } catch (e) {
+    if (e instanceof MI.IptalHata) return res.status(e.status).json({ hata: e.message, kod: e.kod });
+    console.error('[odeme] iptal', e.message); res.status(500).json({ hata: 'İptal başlatılamadı' });
+  }
 });
 
 module.exports = router;

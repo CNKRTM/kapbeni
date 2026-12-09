@@ -310,14 +310,16 @@ img,video{max-width:100%}
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 .kb-ft{background:#fff;border-top:1px solid var(--line);margin-top:24px;padding-block:36px 24px;font-size:14px;color:var(--ink)}
 .kb-ft .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-@media(min-width:900px){.kb-ft .cols{grid-template-columns:1.5fr repeat(5,minmax(0,1fr))}}
+/* Fix-Paket 2 (Punkt 12): 900–1199 px drei Spalten (sechs waren zu schmal, İletişim brach Buchstabe für Buchstabe) */
+@media(min-width:900px){.kb-ft .cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1200px){.kb-ft .cols{grid-template-columns:1.5fr repeat(5,minmax(0,1fr))}}
 .kb-ft h5{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
 .kb-ft ul{list-style:none;margin:0;padding:0;display:grid;gap:0}.kb-ft li>a,.kb-ft li>button{color:var(--ink2);display:inline-flex;align-items:center;gap:6px;padding:6px 0;text-align:left}
 .kb-ft li>a:hover,.kb-ft li>button:hover{color:var(--red)}
 /* 26-K: lange Wörter (DE „Datenschutzerklärung“) brechen in der Spalte um statt über den Rand zu ragen */
-.kb-ft ul{grid-template-columns:minmax(0,1fr)}.kb-ft li{min-width:0;overflow-wrap:anywhere}.kb-ft li>a,.kb-ft li>button{max-width:100%}
+.kb-ft ul{grid-template-columns:minmax(0,1fr)}.kb-ft li{min-width:0;overflow-wrap:break-word}   /* Fix-Paket 2: break-word statt anywhere (anywhere ließ die Spalte bis auf einen Buchstaben schrumpfen) */.kb-ft li>a,.kb-ft li>button{max-width:100%}
 .kb-ft .lab{font-size:11px;font-weight:800;color:var(--mute);letter-spacing:.08em;margin:6px 0 2px;text-transform:uppercase}
-.kb-ft .brand{grid-column:1/-1}@media(min-width:900px){.kb-ft .brand{grid-column:auto}}
+.kb-ft .brand{grid-column:1/-1}@media(min-width:1200px){.kb-ft .brand{grid-column:auto}}
 .kb-ft .brand>img{height:60px;width:auto;margin-bottom:10px}.kb-ft .brand p{color:var(--ink2);margin:0 0 10px}
 .kb-ft .bot{border-top:1px solid var(--line);margin-top:24px;padding-top:16px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;color:var(--mute);font-size:12px}
 .kb-ft .bot a:hover{color:var(--ink)}
@@ -1540,3 +1542,31 @@ html[dir=rtl] .ti-chevron-right,html[dir=rtl] .ti-chevron-left,html[dir=rtl] .ti
 html[dir=rtl] .kb-flow>div::before{right:auto;left:14px}
 /* P3: aktiver Slider-Punkt immer sichtbar (auch pausiert/am Anfang der Laufanimation), in jeder Sprache */
 .kb-dots button.on{background:rgba(255,255,255,.6)}
+
+/* ═══ Fix-Paket 2 (09.12.2026) ═══════════════════════════════════════════════════════════════ */
+/* Nr. 13: Footer-Akkordeon – kleiner roter Kreis, weißer dicker Pfeil; offen um 180° gedreht. Tippfläche ≥ 44 px
+   über ::after (die ganze Kopfzeile/summary bleibt ohnehin klickbar). */
+.kb-ackapat-rund{position:relative;display:inline-grid;place-items:center;flex:none;width:26px;height:26px;margin-inline-start:auto;border-radius:50%;background:var(--red);color:#fff;box-shadow:var(--kb-shadow-sm);transition:transform .22s ease,background .15s}
+.kb-ackapat-rund::after{content:"";position:absolute;inset:-9px}
+.kb-ackapat-rund svg{display:block}
+.kb-ackapat-rund[data-acik="1"],details[open]>summary .kb-ackapat-rund:not([data-acik]){transform:rotate(180deg)}
+button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--red2)}
+.kb-ft-app summary{gap:10px}
+.kb-ft li>button:has(.kb-ackapat-rund){gap:10px;min-height:44px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.kb-ackapat-rund{transition:none}}
+/* Punkt 7: Favorit nicht (mehr) veröffentlicht – Bild abgeblendet, Etikett mittig, Herz bleibt bedienbar */
+.kb-card.kb-card-kapali .ph img,.kb-card.kb-card-kapali .ph picture{filter:grayscale(1);opacity:.55}
+.kb-card.kb-card-kapali .pr,.kb-card.kb-card-kapali .ft{opacity:.6}
+.kb-kapali-etiket{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:1;background:var(--ink);color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:999px;white-space:nowrap}
+/* Punkt 14: „+“ auf der Detailseite flach in der Leiste (ragte 22 px über „Mesaj gönder“) */
+.kb-bnav .plus.flach{margin-top:0;width:44px;height:44px;min-height:44px;border-width:0;box-shadow:0 3px 10px rgba(229,57,53,.35);align-self:center}
+.kb-bnav .plus.flach>i{font-size:22px}
+/* Punkt 17: Stornierung – Betragsaufstellung, Gründe, Bestätigung */
+.kb-iptal-tutar{margin:0;border:1px solid var(--line);border-radius:12px;padding:6px 12px;background:var(--bg)}
+.kb-iptal-tutar>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}
+.kb-iptal-tutar dt{color:var(--mute)}.kb-iptal-tutar dd{margin:0;font-weight:700;white-space:nowrap;color:var(--ink)}
+.kb-iptal-tutar>.top{border-top:1px solid var(--line);font-size:15px}.kb-iptal-tutar>.top dt{color:var(--ink);font-weight:700}
+.kb-iptal-sebep{border:0;margin:0;padding:0;display:grid;gap:2px}
+.kb-iptal-sebep label,.kb-iptal-onay{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.kb-iptal-sebep input,.kb-iptal-onay input{width:20px;height:20px;accent-color:var(--red);flex:none}
+.kb-iptal-onay{align-items:flex-start;padding-top:10px}.kb-iptal-onay span{line-height:1.4}
