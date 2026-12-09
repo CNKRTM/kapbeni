@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { t, aktifDil } from '../../lib/dil'
-import { IST_APP, API_BASE } from '../../lib/app'
+import { IST_APP, API_BASE, TEST_HOST_APP } from '../../lib/app'
 import { appSurum, pluginVar, platform, surumKarsilastir } from '../../lib/cihaz'
 
 interface SurumBilgi { son_surum: string | null; son_kod: number | null; min_surum: string | null; min_kod: number | null; apk_url: string | null; sha256: string | null; yenilikler: Record<string, string> }
@@ -47,7 +47,8 @@ export default function GuncellemeUyari() {
   }, [])
 
   useEffect(() => {
-    if (!IST_APP) return
+    // Test-App (test.kapbeni.com, Paket com.kapbeni.app.test): die Server-APK ist die normale App → kein Hinweis
+    if (!IST_APP || TEST_HOST_APP) return
     const z = setTimeout(pruefen, 3000)
     let abo: { remove: () => void } | null = null, aktiv = true
     import('@capacitor/app').then(({ App }) => App.addListener('resume', () => pruefen())).then((h) => { if (aktiv) abo = h; else h.remove() }).catch(() => {})

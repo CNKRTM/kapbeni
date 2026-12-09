@@ -12,15 +12,33 @@
 import { registerPlugin } from '@capacitor/core'
 
 declare global {
-  interface Window { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (n: string) => boolean } }
+  interface Window {
+    Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (n: string) => boolean }
+    /** Native JS-Schnittstelle (KapBeniCihazPlugin.load, ab App mit Flavor normal/testhost): Host der App. */
+    KapBeniOrtam?: { apiKok?: () => string; testHost?: () => boolean }
+  }
 }
 
 export const APP_BAU: boolean = import.meta.env.MODE === 'app'
 export const IST_APP: boolean = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.()
 /** Version der App-Oberfläche (Build-Konstante, vite.config.ts → KAPBENI_APP_SURUM). */
 export const APP_SURUM: string = __APP_SURUM__
+/** Erlaubte Server der App (27-testapk, 09.12.2026): normale App kapbeni.com, Test-App (Flavor testhost)
+ *  test.kapbeni.com. Derselbe SPA-Bau läuft in beiden; den Host meldet die native Seite synchron über
+ *  window.KapBeniOrtam.apiKok(). Ältere Apps ohne Schnittstelle oder unbekannte Werte → kapbeni.com. */
+const APP_KOK_STANDART = 'https://kapbeni.com'
+const APP_KOK_TEST = 'https://test.kapbeni.com'
+function appKoku(): string {
+  try {
+    const k = typeof window !== 'undefined' ? window.KapBeniOrtam?.apiKok?.() : null
+    if (k === APP_KOK_STANDART || k === APP_KOK_TEST) return k
+  } catch { /* Schnittstelle fehlt */ }
+  return APP_KOK_STANDART
+}
 /** Basis für API und Medien: im App-Bau absolut, im Web relativ (leer). */
-export const API_KOK: string = APP_BAU ? 'https://kapbeni.com' : ''
+export const API_KOK: string = APP_BAU ? appKoku() : ''
+/** Test-App gegen test.kapbeni.com (Flavor testhost): kein Ein-Klick-Update auf die normale APK. */
+export const TEST_HOST_APP: boolean = APP_BAU && API_KOK === APP_KOK_TEST
 export const API_BASE: string = `${API_KOK}/api`
 /** Download der Android-App (Paket A, P15): Kimlik-Prüfung gibt es nur in der App. Bis zum Store-Eintrag
  *  die Test-APK auf kapbeni.com/indir (Symlink auf die aktuelle Version, /opt/kapbeni-indir). */
@@ -118,7 +136,7 @@ function adressenUmlenken() {
 }
 
 /** Links in der App: interne Hash-Adressen in der App öffnen (auch target=_blank, z. B. Rechtstexte),
- *  Links auf kapbeni.com ebenfalls in der App statt im Browser. */
+ *  Links auf kapbeni.com (und test.kapbeni.com) ebenfalls in der App statt im Browser. */
 function linkleriAbfangen() {
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0) return
@@ -128,7 +146,7 @@ function linkleriAbfangen() {
     let hash: string | null = null
     if (/^\/?#\//.test(href)) hash = href.replace(/^\//, '')
     else {
-      const m = href.match(/^https?:\/\/(?:www\.)?kapbeni\.com\/?(#\/.*)?$/i)
+      const m = href.match(/^https?:\/\/(?:www\.|test\.)?kapbeni\.com\/?(#\/.*)?$/i)
       if (m) hash = m[1] || '#/'
     }
     if (hash === null) return
