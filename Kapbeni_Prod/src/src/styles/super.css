@@ -132,3 +132,8 @@ html[dir="rtl"] .kb-spr-kasse .ti-chevron-right,html[dir="rtl"] .kb-spr-kasse .t
 .kb-spr-ozet td:first-child{color:var(--ink2);padding-inline-end:10px}
 .kb-spr-hak{margin:0 0 14px;padding:14px;border-radius:var(--r);background:#FFF4D6;color:#5A4200;font-size:13.5px;line-height:1.45}
 .kb-spr-hak b{color:var(--ink)}
+
+/* Fix 6: Hinweis „Süper İlan wird per Bildirim empfohlen“ (Paketauswahl/Kasse) */
+.kb-spr-bildirim{display:flex;gap:6px;align-items:flex-start;line-height:1.45;font-size:12.5px}
+.kb-spr-hinweis .ti-bell{color:var(--red)}
+.kb-spr-bildirim .ti-bell{color:var(--red);margin-top:2px}

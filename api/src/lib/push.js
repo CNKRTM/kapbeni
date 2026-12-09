@@ -30,6 +30,9 @@ const TURLER = {
   fiyat:         { kolon: 'push_fiyat',         kanal: 'kb_fiyat_v1' },
   hesap:         { kolon: 'push_hesap',         kanal: 'kb_hesap_v1' },
   degerlendirme: { kolon: 'push_degerlendirme', kanal: 'kb_degerlendirme_v1' },
+  // Fix 6: „Favorilerime benzer Süper İlanlar“ – Zustimmung Standard AUS (users.push_benzer_super),
+  // vorhandener Kanal kb_fiyat_v1 (Takip/Fırsat), damit kein neuer Android-Kanal nötig ist
+  oneri:         { kolon: 'push_benzer_super',  kanal: 'kb_fiyat_v1' },
 };
 const KANAL_TELEFON = 'kb_telefon_v1';
 const KANAL_SESSIZ = 'kb_sessiz_v1';
@@ -115,12 +118,32 @@ async function cihazaGonder(projectId, token, mesaj) {
   return son;
 }
 
+/** FCM-Nachricht für ein Gerät (exportiert für Tests). Fix 6: optional resim (https) → Produktbild. */
+function mesajOlustur({ token, baslik, icerik, link, tur, kanal, olay, ses, resim }) {
+  const aps = { 'mutable-content': 1 };
+  if (ses === 'kapbeni') aps.sound = IOS_SES; else if (ses === 'telefon') aps.sound = 'default';
+  const bild = typeof resim === 'string' && /^https:\/\/[^\s"'<>]+$/.test(resim) ? resim : null;
+  return {
+    token,
+    notification: { title: baslik, body: icerik, ...(bild ? { image: bild } : {}) },
+    data: { link: String(link || '/'), tur, kanal, olay: String(olay || '') },
+    android: { priority: 'high', notification: { channel_id: kanal, notification_priority: 'PRIORITY_HIGH',
+      visibility: 'PUBLIC', default_vibrate_timings: true, ...(ses === 'kapbeni' ? { sound: 'kb_msg' } : {}),
+      ...(bild ? { image: bild } : {}) } },
+    // iOS zeigt das Bild nur mit einer Notification Service Extension (kommt mit dem iPhone-Bau)
+    apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert' }, payload: { aps },
+      ...(bild ? { fcm_options: { image: bild } } : {}) },
+  };
+}
+
 /** Push an alle Geräte eines Benutzers.
  *  o = { baslik, icerik, link, tur, olay, metin:{anahtar,p}, zorla }
  *   - tur: Art (s. TURLER); alt: kanal 'mesajlar'|'teklifler'
  *   - olay: Dedupe-Schlüssel (z. B. 'mesaj:123'); ohne olay kein Dedupe
  *   - metin: feste Vorlage aus pushMetin → Text in der Gerätesprache, sonst baslik/icerik (TR)
  *   - zorla: Schalter der Art ignorieren (Testknopf)
+ *   - resim: https-Adresse eines Bildes (Fix 6, Produktvorschau): Android zeigt es rechts klein und
+ *     aufgeklappt groß; iOS nur mit Notification Service Extension (mutable-content ist gesetzt)
  *  Rückgabe: { durum, gonderildi, hata, cihaz } – wartet, aber wirft nie. */
 async function gonderDetay(userId, o = {}) {
   const sonuc = { durum: 'yapilandirilmamis', gonderildi: 0, hata: 0, cihaz: 0, hatalar: [] };
@@ -159,16 +182,7 @@ async function gonderDetay(userId, o = {}) {
       const vorlage = o.metin && pushMetin.metin(o.metin.anahtar, o.metin.p, c.dil);
       const baslik = String((vorlage && vorlage.baslik) || o.baslik || 'Kap Beni').slice(0, 120);
       const icerik = String((vorlage && vorlage.icerik) ?? o.icerik ?? '').slice(0, 240);
-      const aps = { 'mutable-content': 1 };
-      if (ses === 'kapbeni') aps.sound = IOS_SES; else if (ses === 'telefon') aps.sound = 'default';
-      const mesaj = {
-        token: c.token,
-        notification: { title: baslik, body: icerik },
-        data: { link: String(o.link || '/'), tur, kanal, olay: String(o.olay || '') },
-        android: { priority: 'high', notification: { channel_id: kanal, notification_priority: 'PRIORITY_HIGH',
-          visibility: 'PUBLIC', default_vibrate_timings: true, ...(ses === 'kapbeni' ? { sound: 'kb_msg' } : {}) } },
-        apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert' }, payload: { aps } },
-      };
+      const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal, olay: o.olay, ses, resim: o.resim });
       const t0 = Date.now();
       const r = await cihazaGonder(projectId, token, mesaj);
       const z = { userId, cihazId: c.id, platform: c.platform, olay: o.olay, tur, kanal, dil: c.dil, deneme: r.deneme, sure: Date.now() - t0 };
@@ -202,4 +216,4 @@ async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, gonderDetay, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };
+module.exports = { gonder, gonderDetay, mesajOlustur, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

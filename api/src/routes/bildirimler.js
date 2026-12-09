@@ -83,7 +83,9 @@ async function tercihOku(userId) {
   const turler = {};
   for (const [k, kol] of Object.entries(TERCIH_ALANLARI)) turler[k] = u[kol] !== false;
   const d = await push.durum();
-  return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum };
+  // Fix 6: Zustimmung „Favorilerime benzer Süper İlanlar“ (Standard aus) mit Zeitpunkt der letzten Änderung
+  const benzer_super = await require('../lib/benzerSuper').izinOku(userId);
+  return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum, benzer_super };
 }
 router.get('/push-tercih', authMiddleware, async (req, res) => {
   try { res.json(await tercihOku(req.user.id)); }
@@ -100,7 +102,13 @@ router.put('/push-tercih', authMiddleware, async (req, res) => {
       if (!push.SESLER.has(b.ses)) return res.status(400).json({ hata: 'Geçersiz bildirim sesi.' });
       val.push(b.ses); set.push(`push_ses=$${val.length}`);
     }
+    if (b.benzer_super !== undefined && typeof b.benzer_super !== 'boolean') return res.status(400).json({ hata: 'Geçersiz değer.' });
     if (set.length) { val.push(req.user.id); await query(`UPDATE users SET ${set.join(', ')} WHERE id=$${val.length}`, val); }
+    // Fix 6: nur ein ausdrückliches true/false des Nutzers ändert die Zustimmung; Nachweis in bildirim_izin_log
+    if (typeof b.benzer_super === 'boolean') {
+      await require('../lib/benzerSuper').izinYaz(req.user.id, b.benzer_super,
+        { kaynak: b.kaynak, dil: require('../lib/pushMetin').dilNorm(b.dil || req.headers['x-kb-dil']) });
+    }
     res.json(await tercihOku(req.user.id));
   } catch (e) { console.error('[bildirimler/push-tercih PUT]', e.message); res.status(500).json({ hata: 'Bildirim ayarları kaydedilemedi.' }); }
 });

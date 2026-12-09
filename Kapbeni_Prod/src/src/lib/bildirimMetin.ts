@@ -84,6 +84,11 @@ export const VORLAGEN: string[] = [
   "Süper İlan süren kısaldı",
   "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.",
   "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.",
+  // Fix 6: Favorilere benzer Süper İlan (api/src/lib/benzerSuper.js metinler)
+  "Favorine benzer Süper İlan",
+  "\"{ilan}\" · {fiyat} · {sehir}",
+  "\"{ilan}\" · {fiyat}",
+  "\"{ilan}\" · {sehir}",
 ]
 
 /** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */

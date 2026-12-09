@@ -1142,8 +1142,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const feld = (td: OzellikTanim) => {
     const wert = ozellikDeger[String(td.id)] || ''
     const k = 'oz' + td.id
+    // Fix 6: Textfelder (Marke, Model …) bekommen „wt“ → auf schmalen Handys volle Breite, damit Platzhalter nicht abgeschnitten werden
     if (td.serbest) return (
-      <div key={td.id} className={cls(k)} data-f={k}>
+      <div key={td.id} className={cls(k) + ' wt'} data-f={k}>
         {lab(tk(td.etiket), td.zorunlu)}
         <Combobox value={wert} onChange={(v) => ozellikSetzen(td.id, v)} secenekler={td.secenekler}
           placeholder={t('Seçin veya yazın')} className="iv-cb" ariaLabel={tk(td.etiket)} />
@@ -1190,7 +1191,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       )
     }
     return (
-      <div key={td.id} className={cls(k)} data-f={k}>
+      <div key={td.id} className={cls(k) + ' wt'} data-f={k}>
         <label htmlFor={`iv_${td.id}`}>{lab(tk(td.etiket), td.zorunlu)}</label>
         <div className="iv-inp">
           <input id={`iv_${td.id}`} autoComplete="off" maxLength={120} value={wert}

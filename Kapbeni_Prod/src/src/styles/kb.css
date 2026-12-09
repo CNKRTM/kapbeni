@@ -561,7 +561,9 @@ img,video{max-width:100%}
 .kb-ivm .iv-inp input,.kb-ivm .iv-inp textarea,.kb-ivm .iv-inp select{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;padding:0 14px;min-height:46px;outline:none;color:var(--ink)}
 .kb-ivm .iv-inp textarea{padding:12px 14px;min-height:130px;resize:vertical}
 .kb-ivm .iv-inp u{text-decoration:none;color:var(--mute);font-weight:700;font-size:13px;padding-right:14px;white-space:nowrap}
-.kb-ivm .iv-cb{width:100%;border:1.5px solid var(--line);border-radius:14px;background:#fff;min-height:48px;padding:0 14px;font:inherit;font-size:15px;outline:none}
+.kb-ivm .iv-cb{width:100%;border:1.5px solid var(--line);border-radius:14px;background:#fff;min-height:48px;padding-block:0;padding-inline:14px 38px;text-overflow:ellipsis;font:inherit;font-size:15px;outline:none}
+/* Fix 6: Marke/Model u. a. Textfelder auf schmalen Handys über die volle Breite (Platzhalter vollständig) */
+@media (max-width:520px){.kb-ivm .iv-f.w.wt{grid-column:1/-1}}
 .kb-ivm .iv-cb:focus{border-color:var(--ink)}
 .kb-ivm .iv-f.bad .iv-inp,.kb-ivm .iv-f.bad .iv-wh,.kb-ivm .iv-f.bad .iv-cb{border-color:var(--red)}
 .kb-ivm .iv-f.bad .iv-ch{box-shadow:inset 0 0 0 1.5px #F4B4B2}

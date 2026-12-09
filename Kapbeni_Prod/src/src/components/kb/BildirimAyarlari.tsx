@@ -8,10 +8,12 @@
 //   5. Telefon kurulumu je Marke (Xiaomi, Samsung, Oppo/realme, Tecno/Infinix, vivo)
 //  Native Teile (Plugin KapBeniCihaz, PushNotifications) baut Paket D2; ohne sie nur Hinweise.
 //  Ohne FCM-Schlüssel auf dem Server meldet die Seite sauber „noch nicht eingerichtet“.
+//  Fix 6 (09.12.2026): Abschnitt „Öneriler“ mit dem Schalter „Favorilerime benzer Süper İlanlar“ –
+//  Standard AUS, nur ein Klick des Nutzers schaltet an (Zustimmung/Widerruf mit Zeitstempel auf dem Server).
 // ════════════════════════════════════════════════════════════════════════════
 import { useCallback, useEffect, useState } from 'react'
 import { ve } from '../../api'
-import { t } from '../../lib/dil'
+import { t, aktifDil, yerel } from '../../lib/dil'
 import { IST_APP, APP_INDIR_URL } from '../../lib/app'
 import { ayarAc, cihazBilgi, type CihazBilgi, type AyarHedef } from '../../lib/cihaz'
 import { izinDurumu, izinIste, type PushIzin } from '../../lib/push'
@@ -20,7 +22,7 @@ import AcKapat from './AcKapat'
 
 type Tur = 'mesajlar' | 'teklifler' | 'fiyat' | 'hesap' | 'degerlendirme'
 type Ses = 'kapbeni' | 'telefon' | 'sessiz'
-interface Tercih { turler: Record<Tur, boolean>; ses: Ses; cihaz: number; sunucu: 'hazir' | 'kapali' | 'yapilandirilmamis' }
+interface Tercih { turler: Record<Tur, boolean>; ses: Ses; cihaz: number; sunucu: 'hazir' | 'kapali' | 'yapilandirilmamis'; benzer_super?: { acik: boolean; zaman: string | null } }
 
 const TURLER: { key: Tur; label: string; desc: string; icon: string }[] = [
   { key: 'mesajlar', label: 'Mesajlar', desc: 'Yeni mesaj geldiğinde', icon: 'ti-message-circle' },
@@ -101,6 +103,15 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
     try { await ve.put('/bildirimler/push-tercih', n) } catch (e) { setTercih(onceki); setHata((e as Error)?.message || t('Kaydedilemedi.')) }
   }
 
+  // Fix 6: Zustimmung „Favorilerime benzer Süper İlanlar“ – Server speichert Zeitpunkt und Quelle (web/app)
+  const benzerSuperKaydet = async (acik: boolean) => {
+    if (!tercih) return
+    const onceki = tercih
+    setTercih({ ...tercih, benzer_super: { acik, zaman: new Date().toISOString() } })
+    try { const r = await ve.put<Tercih>('/bildirimler/push-tercih', { benzer_super: acik, kaynak: IST_APP ? 'app' : 'web', dil: aktifDil() }); setTercih(r) }
+    catch (e) { setTercih(onceki); setHata((e as Error)?.message || t('Kaydedilemedi.')) }
+  }
+
   const ayarlariAc = async (h: AyarHedef, kanal?: string) => {
     const ok = await ayarAc(h, kanal)
     setAyarNot(ok ? '' : t('Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.'))
@@ -159,6 +170,21 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
               <Sw on={!!tercih?.turler[x.key]} disabled={!tercih} label={t(x.label)} onClick={() => tercih && kaydet({ turler: { [x.key]: !tercih.turler[x.key] } as Record<Tur, boolean> })} />
             </div>
           ))}
+        </div>
+      </details>
+
+      <details className="kb-ba-blok" open>
+        <summary><i className="ti ti-sparkles" /> {t('Öneriler')}<AcKapat /></summary>
+        <div className="kb-ba-ic">
+          <div className="kb-ba-satir">
+            <i className="ti ti-heart" />
+            <div><b>{t('Favorilerime benzer Süper İlanlar')}</b>
+              <small>{t('Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın. Günde en fazla 2 bildirim, gece gönderilmez. İstediğin zaman kapatabilirsin.')}</small>
+              {tercih?.benzer_super?.zaman && <small>{t(tercih.benzer_super.acik ? 'Açıldı: {tarih}' : 'Kapatıldı: {tarih}', { tarih: new Date(tercih.benzer_super.zaman).toLocaleString(yerel(), { dateStyle: 'short', timeStyle: 'short' }) })}</small>}
+            </div>
+            <Sw on={!!tercih?.benzer_super?.acik} disabled={!tercih} label={t('Favorilerime benzer Süper İlanlar')} onClick={() => tercih && benzerSuperKaydet(!tercih.benzer_super?.acik)} />
+          </div>
+          {!IST_APP && <p className="kb-ba-kucuk">{t('Tarayıcıda bu öneriler zil simgesinde görünür.')}</p>}
         </div>
       </details>
 

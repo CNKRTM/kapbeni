@@ -79,5 +79,10 @@ const s: Record<string, string> = {
   "Süper İlan süren kısaldı": "Süper İlan müddəti qısaldı",
   "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}. Elan adi qaydada yayımda qalır.",
   "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "\"{ilan}\" elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
+  // Fix 6: Favorilere benzer Süper İlan (Glocke)
+  "Favorine benzer Süper İlan": "Seçilmişinizə bənzər Süper İlan",
+  "\"{ilan}\" · {fiyat} · {sehir}": "\"{ilan}\" · {fiyat} · {sehir}",
+  "\"{ilan}\" · {fiyat}": "\"{ilan}\" · {fiyat}",
+  "\"{ilan}\" · {sehir}": "\"{ilan}\" · {sehir}",
 }
 export default s

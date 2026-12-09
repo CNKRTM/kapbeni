@@ -18,6 +18,7 @@ const TERCIH = {
   ilan_onay: 'bildirim_ilan', ilan_red: 'bildirim_ilan', medya: 'bildirim_ilan',
   super_yarin: 'bildirim_ilan', super_bitti: 'bildirim_ilan',   // Sitzung 21: Süper İlan läuft ab
   super_iptal: 'bildirim_ilan',   // Fix 3: Süper durch İade/Storno beendet oder gekürzt
+  benzer_super: 'push_benzer_super',   // Fix 6: nur mit ausdrücklicher Zustimmung (Standard aus)
 };
 
 // Paket B (P6): diese Ereignisse gehen zusätzlich sofort als Push an die App (FCM, wenn live).

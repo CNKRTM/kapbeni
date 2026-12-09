@@ -294,6 +294,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         })}
       </div>
       {faktor !== 1 && <p className="kb-f-hint">{t('Vasıta ve emlak ilanlarında Süper fiyatı farklıdır.')}</p>}
+      {/* Fix 6: Mehrwert-Hinweis (keine Garantie, keine Zahlen) */}
+      <p className="kb-f-hint kb-spr-bildirim"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
         <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!stufe || !ilan} onClick={() => setAdim('odeme')}>{t('Devam et')}</button>
       </div>
@@ -311,6 +313,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
           </>
         ), p.kod))}
       </div>
+      <p className="kb-f-hint kb-spr-bildirim"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
         <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!paket || hesapTipi !== 'kurumsal'} onClick={() => setAdim('odeme')}>{t('Devam et')}</button>
         {hesapTipi !== 'kurumsal' && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
@@ -322,6 +325,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     const kur = hesapTipi === 'kurumsal'
     return (
       <>
+        {sepetMod && <p className="kb-f-hint kb-spr-bildirim"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>}
         <div className="kb-spr-ozet">
           <table><tbody>
             {sepetMod ? (<>

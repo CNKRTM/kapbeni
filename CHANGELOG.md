@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.110.0 — 2026-12-09
+
+Fix 6: Favorilere benzer Süper İlan bildirimi (izinli, varsayılan kapalı) + İlan asistanı marka/model alanları
+
 ## 1.109.2 — 2026-12-09
 
 Fix-Paket 5: Cache-Parameter für public-CSS/JS, gemeinsamer Favoritenstatus aller Kartenlisten, Glocke (KB-Nummer ohne Umbruch, Titel 2 Zeilen, schließt bei Hash-Wechsel), Version ohne Umbruch, AR-Etikett isteğe bağlı, AR-Suchüberschrift isoliert

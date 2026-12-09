@@ -235,4 +235,58 @@ module.exports = function uygulama(app, { db, adminAuth, Y, hataYanit }) {
         kanal_sessiz: push.KANAL_SESSIZ, ios_ses: push.IOS_SES });
     } catch (e) { hataYanit(res, e, 'uygulama-push'); }
   });
+
+  // ── Fix 6: „Favorilerime benzer Süper İlanlar“ (Push mit Produktvorschau) ───────────────────
+  // Zähler der Sendungen (benzer_super_gonderim), Zustimmungen, Ayarlar Tageshöchstzahl und Ruhezeiten.
+  const BS_ANAHTAR = { gunluk_max: 'benzer_super_gunluk_max', sessiz_bas: 'benzer_super_sessiz_bas', sessiz_bit: 'benzer_super_sessiz_bit' };
+  const BS_GRENZE = { gunluk_max: [0, 2], sessiz_bas: [0, 23], sessiz_bit: [0, 23] };
+  app.get('/admin/api/uygulama/benzer-super', adminAuth, async (req, res) => {
+    try {
+      const bs = require('../api/src/lib/benzerSuper');
+      const ayar = await bs.ayarlar(db);
+      const HEUTE = "(date_trunc('day', now() AT TIME ZONE 'Europe/Istanbul') AT TIME ZONE 'Europe/Istanbul')";
+      const sayac = (await q(`SELECT
+          count(*) FILTER (WHERE created_at >= ${HEUTE})::int bugun,
+          count(*) FILTER (WHERE created_at > now() - interval '7 days')::int gun7,
+          count(*) FILTER (WHERE created_at > now() - interval '30 days')::int gun30,
+          count(*)::int toplam,
+          count(*) FILTER (WHERE push_durum='gonderildi')::int push_ulasti,
+          count(DISTINCT user_id)::int alici
+        FROM benzer_super_gonderim`)).rows[0];
+      const izin = (await q(`SELECT count(*) FILTER (WHERE push_benzer_super)::int acik,
+          count(*) FILTER (WHERE push_benzer_super AND COALESCE(test_verisi,false))::int acik_test
+        FROM users WHERE silindi_at IS NULL`)).rows[0];
+      const izinLog = (await q(`SELECT count(*) FILTER (WHERE deger)::int onay, count(*) FILTER (WHERE NOT deger)::int geri_alma
+        FROM bildirim_izin_log WHERE izin='benzer_super' AND created_at > now() - interval '30 days'`)).rows[0];
+      const durumlar = (await q(`SELECT COALESCE(push_durum,'—') durum, count(*)::int n FROM benzer_super_gonderim
+        WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 2 DESC`)).rows;
+      const son = (await q(`SELECT g.id, g.created_at, g.push_durum, g.push_cihaz, u.musteri_no, COALESCE(u.test_verisi,false) test_verisi,
+          i.ilan_no, i.baslik
+        FROM benzer_super_gonderim g LEFT JOIN users u ON u.id=g.user_id LEFT JOIN ilanlar i ON i.id=g.ilan_id
+        ORDER BY g.created_at DESC LIMIT 50`)).rows;
+      res.json({ ayar, sayac, izin, izin_log: izinLog, durumlar, son, fcm: await require('../api/src/lib/push').durum() });
+    } catch (e) { hataYanit(res, e, 'uygulama-benzer-super'); }
+  });
+  app.post('/admin/api/uygulama/benzer-super/ayar', adminAuth, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const neu = {};
+      for (const [k, [min, max]] of Object.entries(BS_GRENZE)) {
+        if (b[k] === undefined) continue;
+        const n = Number(b[k]);
+        if (!Number.isInteger(n) || n < min || n > max) return res.status(400).json({ hata: `${k}: ${min}–${max} arası tam sayı girin` });
+        neu[k] = n;
+      }
+      if (!Object.keys(neu).length) return res.status(400).json({ hata: 'Değişiklik yok' });
+      const bs = require('../api/src/lib/benzerSuper');
+      const once = await bs.ayarlar(db);
+      for (const [k, n] of Object.entries(neu)) {
+        await q(`INSERT INTO site_ayarlari(anahtar, deger, guncelleme) VALUES($1,$2,now())
+          ON CONFLICT(anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()`, [BS_ANAHTAR[k], String(n)]);
+      }
+      const sonra = await bs.ayarlar(db);
+      await Y.adminLog(req, { olay: 'uygulama.benzer_super_ayar', hedefTip: 'site_ayarlari', hedefId: 'benzer_super', onceki: once, sonraki: sonra });
+      res.json({ ok: true, ayar: sonra });
+    } catch (e) { hataYanit(res, e, 'uygulama-benzer-super-ayar'); }
+  });
 };

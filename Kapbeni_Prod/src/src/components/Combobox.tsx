@@ -106,7 +106,8 @@ export default function Combobox({
           }
           else if (e.key === 'Tab') setOffen(false)
         }}
-        className={className + ' pr-9'}
+        // Fix 6: logische Seiten (pe/end) – in RTL sitzt der Pfeil links und der Platzhalter läuft nicht darunter
+        className={className + ' pe-9'}
         style={style}
       />
       <button
@@ -116,7 +117,7 @@ export default function Combobox({
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => { setOffen((o) => !o); setFiltern(false) }}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 disabled:opacity-50"
+        className="absolute end-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 disabled:opacity-50"
       >
         <ChevronDown className={`h-4 w-4 transition-transform ${offen ? 'rotate-180' : ''}`} />
       </button>

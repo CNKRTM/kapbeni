@@ -136,6 +136,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
             })
           })}
         </div>
+        {/* Fix 6: Mehrwert-Hinweis (keine Garantie, keine Zahlen) */}
+        <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
         {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
             <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
@@ -159,6 +161,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
           }))}
         </div>
         <p className="kb-spr-hinweis">{t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi. Kullanılmayan haklar ay sonunda sona erer.')}</p>
+        <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
         {isLoggedIn && !kurumsalKonto && <p className="kb-spr-hinweis">{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
         {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}

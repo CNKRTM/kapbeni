@@ -112,6 +112,20 @@ const M = {
   },
 };
 
+// Fix 6 (09.12.2026): „Favorine benzer Süper İlan“ – Titel in der Empfängersprache, Text = Anzeigentitel
+// (Nutzerinhalt, nie übersetzt), Preis (Betragsformatierer tlNachSprache) und Stadt (aus der DB, unverändert).
+// Vier Varianten je nachdem, ob Preis und Stadt vorhanden sind (_f = mit Preis, _s = mit Stadt).
+const BENZER_BASLIK = {
+  tr: 'Favorine benzer Süper İlan', de: 'Süper İlan ähnlich wie dein Favorit', en: 'Süper İlan similar to your favourite',
+  ar: 'Süper İlan مشابه لمفضلتك', ru: 'Süper İlan, похожее на ваше избранное', uk: 'Süper İlan, схоже на ваше обране',
+  az: 'Seçilmişinizə bənzər Süper İlan',
+};
+const BENZER_TIRNAK = { tr: ['"', '"'], de: ['„', '“'], en: ['“', '”'], ar: ['"', '"'], ru: ['«', '»'], uk: ['«', '»'], az: ['"', '"'] };
+for (const ek of ['', '_f', '_s', '_f_s']) {
+  M['benzer_super' + ek] = Object.fromEntries(Object.keys(BENZER_BASLIK).map((d) => [d, [BENZER_BASLIK[d],
+    BENZER_TIRNAK[d][0] + '{ilan}' + BENZER_TIRNAK[d][1] + (ek.includes('_f') ? ' · {fiyat}' : '') + (ek.includes('_s') ? ' · {sehir}' : '')]]));
+}
+
 const DILLER = new Set(['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az']);
 const dilNorm = (d) => { const k = String(d || '').toLowerCase().split(/[-_]/)[0]; return DILLER.has(k) ? k : 'tr'; };
 const doldur = (s, p) => { let t = s; for (const k of Object.keys(p || {})) t = t.split('{' + k + '}').join(String(p[k] ?? '')); return t; };
@@ -152,7 +166,7 @@ function metin(anahtar, p, dil) {
     q[k] = ['tutar', 'fiyat', 'karsi'].includes(k) && typeof w === 'string' ? tlNachSprache(w, dil)
       : k === 'siparis' && typeof w === 'string' ? ltrIsole(w, dil)
       // Nachtrag Handy-Test: Titel/Name in AR als eigene Einheit (FSI … PDI), Anführungszeichen bleiben außen
-      : ['ilan', 'ad'].includes(k) && typeof w === 'string' && dilNorm(dil) === 'ar' && w ? '\u2068' + w + PDI : w;
+      : ['ilan', 'ad', 'sehir'].includes(k) && typeof w === 'string' && dilNorm(dil) === 'ar' && w ? '\u2068' + w + PDI : w;
   }
   return { baslik: doldur(b, q), icerik: doldur(i, q) };
 }

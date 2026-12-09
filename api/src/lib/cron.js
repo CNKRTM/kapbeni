@@ -301,6 +301,13 @@ plan('ilan_yayinda_mail', '* * * * *', async () => {
   catch (err) { console.error('[CRON] İlan yayında e-postası hatası:', err.message); }
 });
 
+// Fix 6 (09.12.2026): „Favorilerime benzer Süper İlanlar“ – stündlich, nur an Konten mit ausdrücklicher
+// Zustimmung; Ruhezeiten und Tageshöchstzahl prüft lib/benzerSuper.js selbst (Admin-Ayarlar).
+plan('benzer_super', '37 * * * *', async () => {
+  try { const o = await require('./benzerSuper').lauf(); if (o.gonderilen || o.hata) console.log('[CRON] Benzer Süper:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Benzer Süper hatası:', err.message); }
+});
+
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)
 setTimeout(async () => {
   try {

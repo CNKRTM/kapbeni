@@ -816,7 +816,7 @@ const SIDEBAR=[
     {id:'uygulamahatalari',icon:'🐞',label:'Uygulama hataları',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulamadan gelen çökme ve hata raporları, gruplu.'},
     {id:'uygulamaistatistik',icon:'📈',label:'İstatistikler',modul:'uygulama',yeni:'2026-12-07',aciklama:'Kurulum, aktif cihaz, sürüm dağılımı, APK indirmeleri.'},
     {id:'aktifcihazlar',icon:'📱',label:'Aktif Cihazlar',modul:'uygulama',yeni:'2026-12-07'},
-    {id:'pushtanilama',icon:'🔔',label:'Push tanılama',modul:'uygulama',yeni:'2026-12-07',aciklama:'FCM durumu, kayıtlı cihazlar, son push denemeleri ve hatalar.'},
+    {id:'pushtanilama',icon:'🔔',label:'Push tanılama',modul:'uygulama',yeni:'2026-12-09',aciklama:'FCM durumu, kayıtlı cihazlar, son push denemeleri, hatalar ve favorilere benzer Süper İlan bildirimleri.'},
   ]},
   {id:'yonetim',label:'Yönetim',items:[
     {id:'personel',icon:'👤',label:'Personel & Roller',modul:'personel',yeni:'2026-12-02'},
@@ -2610,9 +2610,42 @@ async function vAktifCihazlar(){
     </tbody></table></div></div>
   </div>`);
 }
+// Fix 6: „Favorilerime benzer Süper İlanlar“ – Zähler, Ayarlar (Tageshöchstzahl, Ruhezeiten) und Erklärung
+function bsKart(b){
+  const a=b.ayar, s=b.sayac, saat=(n)=>String(n).padStart(2,'0')+':00';
+  const yetki=darf('uygulama','duzenle');
+  return `<div class="card"><div class="card-body">
+    <p class="section-title" style="margin-bottom:8px">Favorilere benzer Süper İlan bildirimleri <span style="font-size:11.5px;font-weight:600;color:#64748b">(ürün görselli push)</span></p>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#1e3a5f;line-height:1.6;margin-bottom:12px">
+      <b>ⓘ Bu özellik ne yapar?</b> Hesabım › Bildirimler bölümünde „Favorilerime benzer Süper İlanlar“ seçeneğini kendisi açan kullanıcılar, favorilerine eklediği ilanlara benzer Süper İlanları (aynı kategori, öncelikle aynı şehir ve benzer fiyat) ürün görselli push olarak alır; aynı bildirim zil simgesinde de görünür.<br>
+      <b>Günlük üst sınır</b> alıcı başına ve gün başınadır (TSİ). Sessiz saatlerde gönderim yapılmaz. Aynı ilan aynı kişiye bir kez gönderilir; kendi ilanları, satılmış, gizli veya yayında olmayan ilanlar ve zaten favorideki ilanlar gönderilmez.<br>
+      <b>Sayaç</b> kişiye önerilen her ilanı bir kez sayar (zil kaydı oluşturulan öneri). „Telefona ulaştı“, push’un en az bir cihaza iletildiği önerilerdir; FCM anahtarı yokken öneri yalnızca zilde görünür.<br>
+      <b>İzin olmadan hiçbir şey gönderilmez.</b> Seçenek varsayılan olarak kapalıdır; açma ve kapatma zaman damgasıyla kaydedilir. Hukuki dayanak: avukat onayı, Hesabım’daki ayrı izin anahtarı şartıyla.
+    </div>
+    <div class="kpi-grid" style="margin:0 0 12px">${statCard('Bugün',fmt(s.bugun),'öneri','#1a2e4a','🔔')}${statCard('Son 7 gün',fmt(s.gun7),'öneri')}${statCard('Son 30 gün',fmt(s.gun30),'öneri')}${statCard('Toplam',fmt(s.toplam),fmt(s.alici)+' alıcı')}${statCard('Telefona ulaştı',fmt(s.push_ulasti),'toplam')}${statCard('İzin veren',fmt(b.izin.acik),fmt(b.izin.acik_test)+' test hesabı')}</div>
+    <p style="font-size:12px;color:#64748b;margin:0 0 10px">Son 30 gün: ${fmt(b.izin_log.onay)} izin verme, ${fmt(b.izin_log.geri_alma)} geri alma. FCM: ${b.fcm.durum==='hazir'?'hazır':'yapılandırılmamış (push gitmez, yalnızca zil)'}.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end;max-width:640px">
+      <label style="font-size:12px">Günlük üst sınır (alıcı başına, 0 = kapalı)<select id="bs-max"${yetki?'':' disabled'}>${[0,1,2].map(n=>`<option value="${n}"${a.gunluk_max===n?' selected':''}>${n}</option>`).join('')}</select></label>
+      <label style="font-size:12px">Sessiz saat başlangıcı (TSİ)<select id="bs-bas"${yetki?'':' disabled'}>${[...Array(24).keys()].map(n=>`<option value="${n}"${a.sessiz_bas===n?' selected':''}>${saat(n)}</option>`).join('')}</select></label>
+      <label style="font-size:12px">Sessiz saat bitişi (TSİ)<select id="bs-bit"${yetki?'':' disabled'}>${[...Array(24).keys()].map(n=>`<option value="${n}"${a.sessiz_bit===n?' selected':''}>${saat(n)}</option>`).join('')}</select></label>
+      <button class="btn btn-primary btn-sm" onclick="bsKaydet()"${yetki?'':' disabled'}>Kaydet</button>
+    </div>
+    <p style="font-size:11.5px;color:#94a3b8;margin:6px 0 12px">Şu an: günde en fazla ${a.gunluk_max}, sessiz ${saat(a.sessiz_bas)}–${saat(a.sessiz_bit)}. Değişiklikler işlem günlüğüne yazılır. Gönderim saatlik iştir (her saatin 37. dakikası).</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>İlan</th><th>Push</th><th>Cihaz</th></tr></thead><tbody>
+      ${b.son.map(x=>`<tr><td style="white-space:nowrap;font-size:12px">${fmtDateTime(x.created_at)}</td><td>${x.musteri_no?noRozet(x.musteri_no):'—'}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
+        <td style="font-size:12.5px">${escH(x.ilan_no||'')} ${escH(x.baslik||'(silinmiş)')}</td><td>${uyBadge(UY_PUSH_DURUM,x.push_durum||'—')}</td><td>${fmt(x.push_cihaz)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">Henüz öneri gönderilmedi</td></tr>'}
+    </tbody></table></div>
+  </div></div>`;
+}
+async function bsKaydet(){
+  const b={gunluk_max:parseInt(document.getElementById('bs-max').value,10),sessiz_bas:parseInt(document.getElementById('bs-bas').value,10),sessiz_bit:parseInt(document.getElementById('bs-bit').value,10)};
+  const r=await apiOk('/uygulama/benzer-super/ayar',{method:'POST',body:JSON.stringify(b)}).catch(()=>null); if(!r) return;
+  showToast('Ayarlar kaydedildi ✓'); vPushTanilama();
+}
 async function vPushTanilama(){
   Vloading();
   const d=await api('/uygulama/push').catch(()=>null); if(!d) return;
+  const bs=await api('/uygulama/benzer-super').catch(()=>null);
   const fcm=d.fcm.durum==='hazir'?'<span class="badge green">Hazır (live)</span>':d.fcm.durum==='kapali'?'<span class="badge amber">Anahtar var, mod live değil</span>':'<span class="badge red">Yapılandırılmamış</span>';
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:6px">Firebase (FCM) ${fcm}</p>
@@ -2623,6 +2656,7 @@ async function vPushTanilama(){
       <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Cihazlar (platform · dil)</p>${d.cihazlar.map(c=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(c.platform)} · ${escH(c.dil)}</span><b>${fmt(c.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Kayıtlı cihaz yok</span>'}</div></div>
       <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Hatalar (7 gün)</p>${d.hatalar.map(h=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(h.hata||'?')}</span><b>${fmt(h.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Hata yok</span>'}</div></div>
     </div>
+    ${bs?bsKart(bs):''}
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Son push denemeleri (150)</p><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>Tür</th><th>Kanal</th><th>Dil</th><th>Durum</th><th>Deneme</th><th>Süre</th><th>Olay</th></tr></thead><tbody>
       ${d.log.map(l=>`<tr><td style="white-space:nowrap;font-size:12px">${fmtDateTime(l.created_at)}</td><td>${l.musteri_no?noRozet(l.musteri_no):'—'}${l.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
         <td>${escH(l.tur||'')}</td><td style="font-size:11.5px"><code>${escH(l.kanal||'')}</code></td><td>${escH(l.dil||'')}</td><td>${uyBadge(UY_PUSH_DURUM,l.durum)}${l.hata?`<div style="font-size:11px;color:#b91c1c">${escH(l.hata)}</div>`:''}</td>
