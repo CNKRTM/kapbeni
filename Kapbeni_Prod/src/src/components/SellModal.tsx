@@ -35,10 +35,10 @@ import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri, AnalizSo
 import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
-import { t, tk, yerel } from '../lib/dil'
+import { t, tk, yerel, rtl } from '../lib/dil'
 import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
 import SuperMailSor from './SuperMailSor'
-import { mitWaehrung } from '../lib/bidi'
+import { mitWaehrung, wertIsole } from '../lib/bidi'
 
 // Sammelliste 27, P7 (09.12.2026): Suchwörter für die Kategoriesuche der İlan-ver-Maske, die nicht im
 // Kategorienamen stehen (Schlüssel = Kategorie-Slug). Nutzerwörter sind Türkisch, deshalb nicht übersetzt.
@@ -1135,7 +1135,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Bausteine ──
   const lab = (text: string, pflicht: boolean) => (
-    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <span className="iv-opt">{t('isteğe bağlı')}</span>}</span>
+    <span className="iv-lb">{text}{pflicht ? <span className="iv-req">*</span> : <>{' '}<span className="iv-opt">{t('isteğe bağlı')}</span></>}</span>
   )
   const cls = (k: string, breit = false) => `iv-f${breit ? '' : ' w'}${bad.has(k) ? ' bad' : ''}`
 
@@ -1262,7 +1262,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 </button>
               ))}
             </div>
-          ) : <p className="iv-note">{t('“{q}” için kategori bulunamadı.', { q: suche.trim() })}</p>
+          ) : <p className="iv-note">{t('“{q}” için kategori bulunamadı.', { q: wertIsole(suche.trim(), rtl()) })}</p>
         ) : !offen ? (
           <div className="iv-kt">
             {kategoriler.map((c) => (
@@ -1402,7 +1402,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       {bad.has('medienGroesse') && medienBytes() > GESAMT_BYTE && <div className="iv-err">{t('Fotoğraflar ve video birlikte en fazla 94MB olabilir (şu an: {mb}MB). Videoyu kısaltın veya fotoğraf çıkarın.', { mb: (medienBytes() / 1048576).toFixed(1) })}</div>}
 
       <div className="iv-vid">
-        <div className="iv-lbrow"><span className="iv-lb">{t('Video')}<span className="iv-opt">{t('isteğe bağlı')}</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
+        <div className="iv-lbrow"><span className="iv-lb">{t('Video')}{' '}<span className="iv-opt">{t('isteğe bağlı')}</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
         <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={handleVideo} />
         {videoVorschau ? (
           <div style={{ position: 'relative' }}>

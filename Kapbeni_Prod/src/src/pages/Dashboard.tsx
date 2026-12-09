@@ -35,6 +35,7 @@ import GeriBildirimSheet from '../components/GeriBildirimSheet'
 import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { appSurum, type AppSurum } from '../lib/cihaz'
 import { surumMetni } from '../components/kb/SurumEtiketi'
+import { umbruchSchutz, VERSION_RE } from '../components/kb/KeinUmbruch'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
 import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para } from '../lib/super'
 // Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
@@ -867,7 +868,7 @@ export default function Dashboard({
           onClick={() => { const v = surum.kaynak === 'web' ? `Web v${surum.surum}` : `App ${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''} · Web ${__APP_VERSION__}`
             navigator.clipboard?.writeText(v).then(() => { setSurumKopiert(true); setTimeout(() => setSurumKopiert(false), 1500) }).catch(() => {}) }}>
           {/* Fix 3 (Punkt 5): in der App App- und Web-Version */}
-          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : <bdi>{surumMetni(surum)}</bdi>}
+          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : <bdi>{umbruchSchutz(surumMetni(surum), VERSION_RE)}</bdi>}
           {surumKopiert && <> · {t('Kopyalandı')}</>}
         </div>
       )}

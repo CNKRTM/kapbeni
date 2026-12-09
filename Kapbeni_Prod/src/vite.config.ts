@@ -33,11 +33,29 @@ function appHtml(): Plugin {
   }
 }
 
+// Fix 5 (Punkt 1): Selbst gepflegte, nicht gehashte CSS/JS-Dateien aus public/ (z. B. /vendor/tabler-icons/*.css)
+// bekamen nach einem Deploy bis zu 4 h die alte Fassung (Cloudflare/Browser: max-age=14400, ohne Versions-Parameter).
+// Jetzt haengt an jedem Wurzel-Verweis auf .css/.js in index.html „?v=<VERSION>“; deploy.sh erhoeht die Version
+// bei jedem Ausrollen, damit aendert sich die Adresse. Gehashte Vite-Dateien (/assets/…) und Verweise mit „?“ bleiben.
+export function versionParameter(html: string, v: string): string {
+  return html.replace(/((?:href|src)=")(\/(?!\/|assets\/|src\/)[^"?#]+\.(?:css|js))(")/g,
+    (_m, a: string, pfad: string, z: string) => `${a}${pfad}?v=${encodeURIComponent(v)}${z}`)
+}
+
+function statischeVersion(): Plugin {
+  return {
+    name: 'kapbeni-statische-version',
+    // 'post': erst nach Vites eigener HTML-Verarbeitung (Public-Dateien werden dort unveraendert durchgereicht)
+    transformIndexHtml: { order: 'post', handler: (html) => versionParameter(html, version()) },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const app = mode === 'app'
   return {
     base: app ? './' : '/',
-    plugins: [react(), ...(app ? [appHtml()] : [])],
+    // App: Dateien liegen im APK, dort kein Cache-Problem → nur die Web-Version bekommt den Parameter
+    plugins: [react(), ...(app ? [appHtml()] : [statischeVersion()])],
     define: {
       __APP_VERSION__: JSON.stringify(version()),
       // Umgebung: Standard 'staging'. Der Prod-Bau setzt KAPBENI_ORTAM=prod

@@ -116,7 +116,7 @@ export default function PackagesModal({ onClose }: Props) {
 
   const feld = (k: string, label: string, opt = false, ph = '') => (
     <div className={`kb-f${hataAlan.includes(k) ? ' bad' : ''}`}>
-      <label htmlFor={`ft-${k}`}>{label}{opt ? <span className="opt">{t('isteğe bağlı')}</span> : <span className="req">*</span>}</label>
+      <label htmlFor={`ft-${k}`}>{label}{opt ? <>{' '}<span className="opt">{t('isteğe bağlı')}</span></> : <span className="req">*</span>}</label>
       <input id={`ft-${k}`} className="kb-inp" style={hataAlan.includes(k) ? { borderColor: 'var(--red)' } : undefined}
         value={fatura[k] || ''} placeholder={ph} onChange={(e) => setFatura({ ...fatura, [k]: e.target.value })} />
     </div>

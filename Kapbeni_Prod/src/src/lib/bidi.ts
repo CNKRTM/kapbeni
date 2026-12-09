@@ -47,3 +47,9 @@ export function wertIsole(s: string, rtl: boolean): string {
 export function anfuehrungNormal(text: string): string {
   return text.replace(/„([^“”„]*)[“”]/g, '"$1"')
 }
+
+/** Fix 5 (Punkt 6): Suchbegriff in Überschriften/Chips. In RTL «…» mit isoliertem Begriff (FSI…PDI), sonst “…”.
+ *  Vorher stand ein lateinischer Begriff am Satzende gespiegelt („«Foto Tekrar«“), der Chip mischte “ und ”. */
+export function suchZitat(q: string, rtl: boolean): string {
+  return rtl ? '«' + wertIsole(q, true) + '»' : '“' + q + '”'
+}

@@ -325,7 +325,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   // ── Bausteine (als Funktionen, nicht als Komponenten — sonst verlöre jedes Feld beim Tippen den Fokus) ──
   const feld = (k: string, label: string, pflicht: boolean, inhalt: React.ReactNode, hinweis?: string) => (
     <div className={`kb-f${bad.includes(k) ? ' bad' : ''}`}>
-      <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <span className="opt">{t('isteğe bağlı')}</span>}</label>
+      <label htmlFor={`au_${k}`}>{label}{pflicht ? <span className="req">*</span> : <>{' '}<span className="opt">{t('isteğe bağlı')}</span></>}</label>
       {inhalt}
       {bad.includes(k) && fh[k] ? <div className="kb-f-err" role="alert">{fh[k]}</div> : hinweis && <div className="kb-f-hint">{hinweis}</div>}
     </div>

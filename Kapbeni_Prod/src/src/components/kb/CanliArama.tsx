@@ -11,8 +11,8 @@ import { KbMehrHinweis } from './KbScrollHint'
 import { type Listing } from '../../api'
 import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
-import { t, yerel } from '../../lib/dil'
-import { mitWaehrung } from '../../lib/bidi'
+import { t, yerel, rtl } from '../../lib/dil'
+import { mitWaehrung, wertIsole } from '../../lib/bidi'
 
 interface Props {
   suchbegriff: string
@@ -222,7 +222,7 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
           )}
           {!leer && (
             <button type="button" className="alle" onMouseDown={(e) => e.preventDefault()} onClick={() => suche(text)}>
-              {t('“{q}” için tüm sonuçlar', { q: text.trim() })} →
+              {t('“{q}” için tüm sonuçlar', { q: wertIsole(text.trim(), rtl()) })} →
             </button>
           )}
           <KbMehrHinweis ziel={suggRef} />

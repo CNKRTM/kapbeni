@@ -2,6 +2,7 @@ import { kimlikTamamMi } from './lib/tcDurum'
 import KimlikGerekliModal, { kimlikGerekliGoster, kimlikGerekliHatasi } from './components/kb/KimlikGerekliModal'
 import { useFabAusweichen } from './lib/fabAusweichen'
 import { t } from './lib/dil'
+import { favoriIdsSetze } from './lib/favoriDurum'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronUp, CheckCircle } from 'lucide-react'
@@ -374,6 +375,8 @@ export default function App() {
     document.addEventListener('visibilitychange', sichtbar)
     return () => { aktiv = false; window.clearTimeout(zeit); document.removeEventListener('visibilitychange', sichtbar) }
   }, [isLoggedIn, kontoSchluessel])
+  // Fix 5 (Punkt 2): Favoriten-IDs für alle Kartenlisten melden (ProductCard liest sie direkt)
+  useEffect(() => { favoriIdsSetze(favIds) }, [favIds])
   // Detailseite geöffnet → Herz-Zustand frisch vom Server
   const detailIlanId = activeTab === 'details' ? selectedListing?.id : undefined
   useEffect(() => { if (detailIlanId) favNeuLaden.current() }, [detailIlanId])

@@ -19,8 +19,8 @@ import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
 import { ilanZuListing } from '../api'
-import { t, tk, yerel } from '../lib/dil'
-import { mitWaehrung } from '../lib/bidi'
+import { t, tk, yerel, rtl } from '../lib/dil'
+import { mitWaehrung, wertIsole, suchZitat } from '../lib/bidi'
 
 interface Props {
   /** Favoriten-Kennungen (Herz-Zustand der Karten) */
@@ -217,7 +217,7 @@ export default function Discover({
   // ── Aktive Filter als entfernbare Chips ───────────────────────
   const tanimEtiket = (alan: string) => alanlar.find((x) => x.alan_adi === alan)?.etiket || alan
   const aktive: { k: string; l: string; weg: () => void }[] = []
-  if (searchTerm) aktive.push({ k: 'q', l: `“${searchTerm}”`, weg: () => onClearSearch?.() })
+  if (searchTerm) aktive.push({ k: 'q', l: suchZitat(searchTerm, rtl()), weg: () => onClearSearch?.() })
   if (il.trim()) aktive.push({ k: 'il', l: il.trim(), weg: () => { setIl(''); setIlce('') } })
   if (ilce) aktive.push({ k: 'ilce', l: ilce, weg: () => setIlce('') })
   if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${mitWaehrung(maxPrice ? fmt(maxPrice) : '∞')}`, weg: () => { setMinPrice(''); setMaxPrice('') } })
@@ -251,7 +251,7 @@ export default function Discover({
   // Bei einer Suche nur Kategorien mit Treffern; sonst nach Zahl, bekannte Reihenfolge bei Gleichstand
   if (searchTerm || filtreSayisi) ebene = ebene.filter((c) => c.adet > 0 || c.on)
 
-  const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? t('“{q}” için sonuçlar', { q: searchTerm }) : t('Tüm ilanlar'))
+  const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? t('“{q}” için sonuçlar', { q: wertIsole(searchTerm, rtl()) }) : t('Tüm ilanlar'))
   const sehirListe = fc ? Object.entries(fc.sehir).sort((a, b) => b[1] - a[1]).slice(0, 10) : []
   const ilceListe = fc && il ? Object.entries(fc.ilce).sort((a, b) => b[1] - a[1]).slice(0, 14) : []
   const fiyatSpanne = sonuc?.istatistik?.fiyat
@@ -397,7 +397,7 @@ export default function Discover({
 
         <div className="kb-disc-h">
           <h1>{titel} {!gruppe && <KatEtiket kat={haupt} />}</h1>
-          <p>{laedt && !sonuc ? t('Yükleniyor…') : t('{n} ilan', { n: fmtN(toplam) })}{searchTerm && (haupt) ? ` · “${searchTerm}”` : ''}</p>
+          <p>{laedt && !sonuc ? t('Yükleniyor…') : t('{n} ilan', { n: fmtN(toplam) })}{searchTerm && (haupt) ? ` · ${suchZitat(searchTerm, rtl())}` : ''}</p>
         </div>
 
         {/* Unterkategorien der aktuellen Ebene */}
@@ -495,7 +495,7 @@ export default function Discover({
         ) : (
           <div className="kb-bos kb-disc-bos">
             <span className="kb-bos-ic"><i className="ti ti-search-off" /></span>
-            <h3>{searchTerm ? t('“{q}” için ilan bulunamadı', { q: searchTerm }) : t('Bu filtrelerle ilan bulunamadı')}</h3>
+            <h3>{searchTerm ? t('“{q}” için ilan bulunamadı', { q: wertIsole(searchTerm, rtl()) }) : t('Bu filtrelerle ilan bulunamadı')}</h3>
             <p>{searchTerm ? t('Yazımı kontrol et, daha genel bir kelime dene ya da filtreleri azalt.') : t('Filtreleri azaltmayı ya da üst kategoriye geçmeyi dene.')}{isLoggedIn ? ' ' + t('Aramayı kaydedersen yeni ilanları panelinden takip edebilirsin.') : ''}</p>
             {katVorschlag.length > 0 && (
               <div className="kb-bos-row">

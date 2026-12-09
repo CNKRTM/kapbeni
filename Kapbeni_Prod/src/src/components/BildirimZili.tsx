@@ -14,6 +14,7 @@ import { IST_APP } from '../lib/app'
 import { t, yerel } from '../lib/dil'
 import { bildirimCevir } from '../lib/bildirimMetin'
 import { useAuth } from '../context/AuthContext'
+import { umbruchSchutz } from './kb/KeinUmbruch'
 
 interface Props {
   sayi: number
@@ -95,9 +96,12 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
       setAcik(false)
     }
     const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setAcik(false) } }
+    // Fix 5 (Punkt 3): bei Hash-Navigation (Link, Zurück, Sprung aus einer anderen Stelle) schließen
+    const hash = () => setAcik(false)
     document.addEventListener('mousedown', klick)
     window.addEventListener('keydown', taste)
-    return () => { document.removeEventListener('mousedown', klick); window.removeEventListener('keydown', taste) }
+    window.addEventListener('hashchange', hash)
+    return () => { document.removeEventListener('mousedown', klick); window.removeEventListener('keydown', taste); window.removeEventListener('hashchange', hash) }
   }, [acik])
 
   const tikla = async (b: Bildirim) => {
@@ -173,8 +177,10 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
                     <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm truncate ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`}>{bildirimCevir(b.baslik)}</span>
-                    {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2">{bildirimCevir(b.icerik)}</span>}
+                    {/* Fix 5 (Punkt 3): Titel bis 2 Zeilen statt einzeilig gekürzt (der Betrag ging verloren: „Ödemeniz alındı: 40,8…“);
+                        Bestellnummern brechen nicht am Bindestrich um (KB-000406) */}
+                    <span className={`block text-sm line-clamp-2 break-words ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`} data-testid="bildirim-baslik">{umbruchSchutz(bildirimCevir(b.baslik))}</span>
+                    {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2 break-words">{umbruchSchutz(bildirimCevir(b.icerik))}</span>}
                     <span className="block text-[11px] text-[var(--mute)] mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
                   </span>
                   {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label={t('okunmadı')} />}

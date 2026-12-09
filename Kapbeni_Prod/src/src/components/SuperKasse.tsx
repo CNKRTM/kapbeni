@@ -219,7 +219,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
 
   const feld = (k: string, label: string, opt = false) => (
     <div className={`kb-f${hataAlan.includes(k) ? ' bad' : ''}`}>
-      <label htmlFor={`sk-${k}`}>{label}{opt ? <span className="opt">{t('isteğe bağlı')}</span> : <span className="req">*</span>}</label>
+      <label htmlFor={`sk-${k}`}>{label}{opt ? <>{' '}<span className="opt">{t('isteğe bağlı')}</span></> : <span className="req">*</span>}</label>
       <input id={`sk-${k}`} className="kb-inp" style={hataAlan.includes(k) ? { borderColor: 'var(--red)' } : undefined}
         value={fatura[k] || ''} onChange={(e) => setFatura({ ...fatura, [k]: e.target.value })} />
     </div>

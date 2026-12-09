@@ -15,6 +15,7 @@ import { SIZES } from '../lib/medya'
 import { PuanKisa } from './kb/Puan'
 import { t, yerel, rtl } from '../lib/dil'
 import { mitWaehrung, ltrIsole } from '../lib/bidi'
+import { useFavoriIds, istFavori } from '../lib/favoriDurum'
 // Süper-Etikett und Preisseite (Sitzung 21)
 import '../styles/super.css'
 
@@ -40,7 +41,9 @@ export function formatFiyat(p: number) {
 export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '', favGizle = false }: Props) {
   const [pop, setPop] = useState(false)
   const title = listing.title || ''
-  const isFav = listing.isFavorite || false
+  // Fix 5: gemeinsamer Favoritenstatus (auch Benzer/Diğer/Satıcı-Reihen), Rückfall listing.isFavorite
+  const favIds = useFavoriIds()
+  const isFav = istFavori(favIds, listing.id, listing.isFavorite)
   const sifir = listing.durumKod === 'sifir' || listing.condition === 'Sıfır'
   const ort = [listing.location, listing.date].filter(Boolean).join(' · ')
 

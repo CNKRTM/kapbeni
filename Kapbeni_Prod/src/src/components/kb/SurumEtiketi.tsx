@@ -6,6 +6,7 @@ import { appSurum, type AppSurum } from '../../lib/cihaz'
 import { IST_APP } from '../../lib/app'
 import { t, rtl } from '../../lib/dil'
 import { ltrIsole } from '../../lib/bidi'
+import { umbruchSchutz, VERSION_RE } from './KeinUmbruch'
 
 /** Text der Versionsanzeige (synchron nutzbar, sobald die App-Version geladen ist). */
 export function surumMetni(s: AppSurum | null): string {
@@ -24,5 +25,6 @@ export function useAppSurum(): AppSurum | null {
 
 export default function SurumEtiketi({ className }: { className?: string }) {
   const s = useAppSurum()
-  return <bdi className={className} data-testid="surum-etiketi">{surumMetni(s)}</bdi>
+  // Fix 5 (Punkt 4): Versionsangaben („0.12.1-testhost (41)“) nie am Bindestrich/Leerzeichen umbrechen
+  return <bdi className={className} data-testid="surum-etiketi">{umbruchSchutz(surumMetni(s), VERSION_RE)}</bdi>
 }

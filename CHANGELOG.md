@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.109.2 — 2026-12-09
+
+Fix-Paket 5: Cache-Parameter für public-CSS/JS, gemeinsamer Favoritenstatus aller Kartenlisten, Glocke (KB-Nummer ohne Umbruch, Titel 2 Zeilen, schließt bei Hash-Wechsel), Version ohne Umbruch, AR-Etikett isteğe bağlı, AR-Suchüberschrift isoliert
+
 ## 1.109.1 — 2026-12-09
 
 Fix-Paket 4 Nachtrag: Betrag+₺ ohne Umbruch auch in der Startseiten-Demo und in der Preisspanne der Ergebnisseite (Browser-Prüfung 320 px/AR)
