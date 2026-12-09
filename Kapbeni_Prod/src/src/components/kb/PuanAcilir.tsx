@@ -68,8 +68,8 @@ export default function PuanAcilir({ kullaniciId, rol = 'satici', ort, say, onSi
                     <b>{d.degerlendiren_ad}</b><Yildizlar puan={Number(d.puan) || 0} />
                     <small>{tarih(d.created_at)}{d.teslim_sekli ? ' · ' + (d.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}{d.ilan_baslik ? ' · ' + d.ilan_baslik : ''}</small>
                   </div>
-                  {d.yorum && <p>{d.yorum}</p>}
-                  {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
+                  {d.yorum && <p dir="auto">{d.yorum}</p>}
+                  {d.cevap && <p className="kb-dg-cevap" dir="auto"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                   {onSikayet && <button type="button" className="kb-lnk" style={{ fontSize: 12 }} onClick={() => onSikayet(d.id)}>{t('Şikayet et')}</button>}
                 </div>
               ))}

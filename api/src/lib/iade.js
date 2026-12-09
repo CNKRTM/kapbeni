@@ -390,6 +390,8 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
   // Fix-Paket 2: zuerst In-App-Bildirim (+ Push) „İade yapıldı“ – genau einmal je Bestellung,
   // auch für Testkonten (die bekommen keine Mail und sonst gar keine Rückmeldung).
   if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') await iadeBildirimi(s, i);
+  // Fix 3 (Punkt 12): Süper durch İade/Storno beendet oder gekürzt → eigene Meldung (statt später „Süper İlan süren bitti“)
+  await superIptalBildirimi(s, i);
   if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') {
     // Fix-Paket 2 (E2E2 Befund 13): wie Fatura-Mail nie an Testkonten/Testadressen; protokolliert in siparis_olaylari
     const BM = require('./bilgiMail');
@@ -400,9 +402,9 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
       i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
     } else if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
     else {
-      const tl = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
+      const tl = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const r = await B.mail({ to: s.fatura_eposta, subject: `İade işleminiz — ${s.siparis_no} · Kap Beni`,
-        html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>Merhaba,</p><p><b>${s.siparis_no}</b> numaralı siparişiniz (${String(s.urun_adi).replace(/[<>&]/g, '')}) için <b>${tl} TL</b> iade işlemi ödeme kuruluşuna iletildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.</p>${kismiMi(s, i) ? `<p>Ödenen ${Number(s.odenen_tutar || s.toplam).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL tutardan ${(Number(s.odenen_tutar || s.toplam) - Number(i.tutar)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL işlem masrafı (ödeme kuruluşu vb.) kesilmiştir.</p>` : ''}<p>İlgili paket/kredi hesabınızdan kaldırılmıştır.</p><p style="font-size:12px;color:#666">Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti. · Kap Beni</p></div>` }).catch((e) => ({ gonderildi: false, hata: e.message }));
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>Merhaba,</p><p><b>${s.siparis_no}</b> numaralı siparişiniz (${String(s.urun_adi).replace(/[<>&]/g, '')}) için <b>${tl} TL</b> iade işlemi ödeme kuruluşuna iletildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.</p>${kismiMi(s, i) ? `<p>Ödenen ${Number(s.odenen_tutar || s.toplam).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL tutardan ${(Number(s.odenen_tutar || s.toplam) - Number(i.tutar)).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL işlem masrafı (ödeme kuruluşu vb.) kesilmiştir.</p>` : ''}<p>İlgili paket/kredi hesabınızdan kaldırılmıştır.</p><p style="font-size:12px;color:#666">Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti. · Kap Beni</p></div>` }).catch((e) => ({ gonderildi: false, hata: e.message }));
       i = await iadeGuncelle(i.id, { bildirim_durum: r && r.gonderildi ? 'basarili' : 'hata' });
       await olay(s.id, r && r.gonderildi ? 'iade_mail_gonderildi' : 'iade_mail_hata', { kanal: r?.kanal || null, hata: r?.hata || null, atlandi: r?.atlandi || null });
     }
@@ -426,4 +428,39 @@ async function iadeBildirimi(s, i) {
   } catch (e) { console.error('[iade] bildirim', e.message); }
 }
 
-module.exports = { uygula, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B, ONAY_METNI, REF_RE, aktuelleRef };
+/**
+ * Fix 3 (Punkt 12): Meldung „Süper İlan iptal edildi“ je betroffenem İlan, wenn eine İade/ein Kunden-Storno die
+ * Süper-Tage zurückgenommen hat. Endet Süper sofort → „iptal edildi“, bleiben Tage aus anderen Bestellungen →
+ * „süresi kısaldı“. Genau einmal je Bestellung (siparis_olaylari 'super_iptal_bildirim'). Wirft nie.
+ * Texte = Vorlagen in Kapbeni_Prod lib/bildirimMetin.ts (dort übersetzt angezeigt), Push in pushMetin.js.
+ */
+async function superIptalBildirimi(s, i) {
+  try {
+    const d = i && i.hak_detay;
+    if (!d || i.hak_durum !== 'basarili') return;
+    const ilanIds = [];
+    if (d.super_ilan_id) ilanIds.push(Number(d.super_ilan_id));
+    for (const k of d.kalemler || []) if (k.ilan_id && !k.super_yok) ilanIds.push(Number(k.ilan_id));
+    if (!ilanIds.length) return;
+    const { rows: schon } = await pool.query("SELECT 1 FROM siparis_olaylari WHERE siparis_id=$1 AND olay='super_iptal_bildirim' LIMIT 1", [s.id]);
+    if (schon[0]) return;
+    const { rows } = await pool.query(
+      `SELECT id, uuid, baslik, (boost_type='super' AND boost_bitis > now()) AS hala_super FROM ilanlar WHERE id = ANY($1::int[])`, [[...new Set(ilanIds)]]);
+    const B2 = require('./bildirim');
+    const tutar = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+    for (const r of rows) {
+      const ilan = B2.kisalt(r.baslik, 60);
+      const kisaldi = !!r.hala_super;
+      await B2.gonder({ userId: s.user_id, tip: 'super_iptal', kaynakTip: 'ilan', kaynakId: r.id,
+        baslik: kisaldi ? 'Süper İlan süren kısaldı' : 'Süper İlan iptal edildi',
+        icerik: kisaldi
+          ? `„${ilan}“ ilanının Süper İlan süresi ${s.siparis_no} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: ${tutar}.`
+          : `„${ilan}“ ilanının Süper İlan’ı ${s.siparis_no} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: ${tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.`,
+        link: '/#/panel/paketler',
+        push: { tur: 'hesap', metin: { anahtar: kisaldi ? 'super_kisaldi' : 'super_iptal', p: { ilan, siparis: s.siparis_no, tutar } }, olay: `super_iptal:${s.id}:${r.id}` } });
+    }
+    await olay(s.id, 'super_iptal_bildirim', { ilanlar: rows.map((r) => r.id) });
+  } catch (e) { console.error('[iade] super_iptal', e.message); }
+}
+
+module.exports = { uygula, superIptalBildirimi, SEBEPLER, SEBEP_AD, genelDurum, IadeHata, B, ONAY_METNI, REF_RE, aktuelleRef };

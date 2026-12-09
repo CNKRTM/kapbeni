@@ -186,7 +186,33 @@ app.get('/admin/api/ben', adminAuth, async (req, res) => {
     kilitli: !!req.oturum.kilitli, rol_kod: req.admin.rolKod, yetkiler: Y.yetkiListe(req) });
 });
 
-app.post('/admin/api/cikis', adminAuth, async (req, res) => {
+// Fix 3 (Punkt 11): Abmelden wurde nicht protokolliert, wenn die Sitzung serverseitig schon geschlossen war
+// (Ursache 09.12.: Test-Aufräumen schloss alle Sitzungen der Test-Admins → /cikis lief in adminAuth auf 401).
+// Jetzt: gültig signierter Admin-Token mit sid, Sitzung aber schon zu/abgelaufen/Konto inaktiv →
+// Abmelden trotzdem in audit_log und admin_log (oturum_durumu), Antwort 200. Sonst normaler Weg.
+const cikisZatenKapali = async (req, res, next) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1] || req.cookies?.admin_token;
+    if (!token) return next();
+    let d; try { d = jwt.verify(token, process.env.JWT_SECRET); } catch { return next(); }
+    if (d.kaynak !== 'admin' || !d.sid) return next();
+    const { rows } = await db.query(`SELECT o.id, o.kapandi_at, o.bitis, a.aktif FROM admin_oturumlar o JOIN admin_users a ON a.id=o.admin_id
+      WHERE o.id=$1 AND o.admin_id=$2`, [d.sid, d.id]);
+    const o = rows[0];
+    if (!o) return next();
+    const durum = o.kapandi_at ? 'zaten_kapali' : new Date(o.bitis) < new Date() ? 'suresi_dolmus' : !o.aktif ? 'hesap_pasif' : null;
+    if (!durum) return next();
+    if (!o.kapandi_at) await db.query('UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE id=$1 AND kapandi_at IS NULL', [o.id]);
+    const ip = clientIp(req).slice(0, 45);
+    await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,detay,ip_adresi) VALUES('admin.cikis','admin',$1,$2,$3)`,
+      [d.id, JSON.stringify({ oturum_durumu: durum }), ip]);
+    await Y.adminLog(Object.assign(Object.create(req), { admin: { id: d.id }, oturum: { id: o.id } }),
+      { olay: 'admin.cikis', modul: 'oturum', hedefTip: 'admin', hedefId: d.id,
+        sonraki: { oturum_id: o.id, oturum_durumu: durum, ...(adminTestHost(req) ? { host: 'test.kapbeni.com' } : {}) } });
+    return res.json({ ok: true, oturum_durumu: durum });
+  } catch (e) { console.error('[admin/cikis]', e.message); return next(); }
+};
+app.post('/admin/api/cikis', cikisZatenKapali, adminAuth, async (req, res) => {
   await db.query('UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE id=$1', [req.oturum.id]);
   await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,ip_adresi) VALUES('admin.cikis','admin',$1,$2)`, [req.admin.id, clientIp(req).slice(0, 45)]);
   // Fix-Paket 2 (Admin-Test Befund 15): Abmelden auch im İşlem günlüğü (admin_log), Modul „oturum“

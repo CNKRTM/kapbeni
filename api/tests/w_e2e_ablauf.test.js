@@ -18,9 +18,16 @@ async function fremdesTestinserat(nicht) {
   return rows[0];
 }
 
-let tcZurueck = null;
-test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
-test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });
+let tcZurueck = null, kimlikZurueck = null;
+test.before(async () => {
+  tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO);
+  // Kimlik-Pflicht (Paket 26-K): Käuferin, Elif und der Eigentümer des fremden Testinserats (sonst nicht öffentlich)
+  // für den Lauf geprüft, danach exakt zurück
+  const elif = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
+  const fremd = (await fremdesTestinserat(KAEUFER)).user_id;
+  kimlikZurueck = await require('./_hilfe').kimlikSicher([...new Set([KAEUFER, elif, fremd])]);
+});
+test.after(async () => { if (kimlikZurueck) await kimlikZurueck(); if (tcZurueck) await tcZurueck(); await pool.end(); });
 
 test('v1.33.1 Chat: Website-Pfad = API-Route, Nachricht wird gespeichert', async () => {
   const quelle = fs.readFileSync(`${FRONT}/api/index.ts`, 'utf8');

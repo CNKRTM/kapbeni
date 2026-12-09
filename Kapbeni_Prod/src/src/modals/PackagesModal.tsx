@@ -15,7 +15,8 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { ve, odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
-import { t, yerel } from '../lib/dil'
+import { para } from '../lib/super'
+import { t } from '../lib/dil'
 import { paketAdi } from '../lib/paket'
 import KuponAlani from '../components/KuponAlani'
 import { kuponHataMetni } from '../lib/kupon'
@@ -25,7 +26,7 @@ interface Props {
   onClose: () => void
 }
 
-const tl = (n: number) => `${Number(n).toLocaleString(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+const tl = (n: number) => para(Number(n))   // Fix 3: zentrale Geldformatierung
 const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl', tckn: 'T.C. kimlik no / YKN' }
 
 export default function PackagesModal({ onClose }: Props) {
@@ -137,7 +138,7 @@ export default function PackagesModal({ onClose }: Props) {
           {isSelected && <i className="ti ti-circle-check-filled text-xl text-[var(--red)] flex-none" />}
         </div>
         <p className="font-extrabold text-lg text-[var(--ink)] m-0">
-          {calcPrice(pkg)}₺
+          {tl(calcPrice(pkg))}
         </p>
         <p className="text-xs text-[var(--ink2)] mt-1 mb-0">
           {t('{n} ilan hakkı', { n: pkg.ilan_hakki })} · {t('{n} gün', { n: pkg.sure_gun })}
@@ -154,7 +155,7 @@ export default function PackagesModal({ onClose }: Props) {
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
         <button type="button" onClick={devam} disabled={!uygun || odemeAktif === false}
           className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
-          {selected ? `${calcPrice(selected)}₺ · ${t('Devam et')}` : t('Paket seç')}
+          {selected ? `${tl(calcPrice(selected))} · ${t('Devam et')}` : t('Paket seç')}
         </button>
         {odemeAktif === false && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme şu an kullanılamıyor.')}</p>}
         {selected && !uygun && Number(selected.fiyat) > 0 && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>

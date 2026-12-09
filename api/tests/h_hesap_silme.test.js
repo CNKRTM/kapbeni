@@ -9,7 +9,7 @@ test('Kontoloeschung End-to-End', async () => {
   const mail = `silme-${zeit}@test.kapbeni.com`, pw = 'Test-1234!';
   let uid = null;
   try {
-    const k = await api('POST', '/auth/kayit', { body: { email: mail, phone: '0596' + String(zeit).slice(-7), password: pw, ad: 'Silme', soyad: 'Test', tc_no: require('./_hilfe').testTc(zeit + 2), dogum_yili: 1990 } });
+    const k = await api('POST', '/auth/kayit', { testHost: true, body: { email: mail, phone: '0596' + String(zeit).slice(-7), password: pw, ad: 'Silme', soyad: 'Test', tc_no: require('./_hilfe').testTc(zeit + 2), dogum_yili: 1990 } });
     assert.strictEqual(k.status, 201, JSON.stringify(k.body));
     uid = k.body.user.id;
     await q('UPDATE users SET test_verisi=true WHERE id=$1', [uid]);
@@ -28,7 +28,7 @@ test('Kontoloeschung End-to-End', async () => {
     assert.strictEqual((await api('GET', '/auth/ben', { token })).status, 401, 'alter Token muss ungueltig sein');
 
     // 2) Anmeldung widerruft, mit Hinweis
-    r = await api('POST', '/auth/giris', { body: { email: mail.toUpperCase(), password: pw } });
+    r = await api('POST', '/auth/giris', { testHost: true, body: { email: mail.toUpperCase(), password: pw } });
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     assert.match(r.body.bilgi || '', /iptal edildi/);
     token = r.body.token;
@@ -51,7 +51,7 @@ test('Kontoloeschung End-to-End', async () => {
     assert.strictEqual(u.ad, 'Silinmiş'); assert.strictEqual(u.tc_no_hash, null); assert.strictEqual(u.tc_hmac, null); assert.strictEqual(u.tc_dogrulama_durumu, 'yok');
     assert.strictEqual(u.musteri_no, no, 'Kundennummer muss bleiben');
     assert.strictEqual((await q('SELECT ilan_durum FROM ilanlar WHERE id=$1', [ilan])).rows[0].ilan_durum, 'pasif');
-    r = await api('POST', '/auth/giris', { body: { email: mail, password: pw } });
+    r = await api('POST', '/auth/giris', { testHost: true, body: { email: mail, password: pw } });
     assert.strictEqual(r.status, 401);
 
     // 5) audit_log enthaelt alle Schritte

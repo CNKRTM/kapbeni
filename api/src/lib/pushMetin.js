@@ -82,6 +82,25 @@ const M = {
     uk: ['Süper İlan завершено', 'Термін Süper İlan для вашого оголошення «{ilan}» закінчився. Оголошення залишається опублікованим як зазвичай.'],
     az: ['Süper İlan bitdi', '„{ilan}“ elanınızın Süper İlan müddəti bitdi. Elan adi qaydada yayımda qalır.'],
   },
+  // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt (statt Ablauf-Meldung)
+  super_iptal: {
+    tr: ['Süper İlan iptal edildi', '„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}.'],
+    de: ['Süper İlan storniert', 'Der Süper İlan deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} beendet. Erstattung: {tutar}.'],
+    en: ['Süper İlan cancelled', 'The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}.'],
+    ar: ['تم إلغاء Süper İlan', 'انتهى Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
+    ru: ['Süper İlan отменён', 'Süper İlan для вашего объявления «{ilan}» завершён из-за возврата заказа {siparis}. Возврат: {tutar}.'],
+    uk: ['Süper İlan скасовано', 'Süper İlan для вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}.'],
+    az: ['Süper İlan ləğv edildi', '„{ilan}“ elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}.'],
+  },
+  super_kisaldi: {
+    tr: ['Süper İlan süren kısaldı', '„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.'],
+    de: ['Süper-İlan-Laufzeit verkürzt', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} verkürzt. Erstattung: {tutar}.'],
+    en: ['Süper İlan period shortened', 'The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.'],
+    ar: ['تم تقصير مدة Süper İlan', 'تم تقصير مدة Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
+    ru: ['Срок Süper İlan сокращён', 'Срок Süper İlan для вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.'],
+    uk: ['Термін Süper İlan скорочено', 'Термін Süper İlan для вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.'],
+    az: ['Süper İlan müddəti qısaldı', '„{ilan}“ elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.'],
+  },
   deneme: {
     tr: ['Kap Beni deneme bildirimi', 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.'],
     de: ['Kap Beni Testbenachrichtigung', 'Wenn du diese Benachrichtigung siehst und hörst, ist alles bereit.'],
@@ -98,10 +117,25 @@ const dilNorm = (d) => { const k = String(d || '').toLowerCase().split(/[-_]/)[0
 const doldur = (s, p) => { let t = s; for (const k of Object.keys(p || {})) t = t.split('{' + k + '}').join(String(p[k] ?? '')); return t; };
 
 /** Liefert { baslik, icerik } in der Gerätesprache oder null (unbekannte Vorlage). */
+// Fix 3 (Punkt 9): Beträge („40,80 TL“, „1.500 TL“) nach Gerätesprache formatieren, Zeichen „₺“.
+// Mit Kuruş immer 2 Nachkommastellen, ohne ganze Zahl (wie lib/bildirimMetin.ts in der SPA).
+const YEREL = { tr: 'tr-TR', de: 'de-DE', en: 'en-GB', ar: 'ar', ru: 'ru-RU', uk: 'uk-UA', az: 'az-Latn-AZ' };
+const TL_RE = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s?(?:TL|₺)(?![\p{L}\d])/gu;
+function tlNachSprache(text, dil) {
+  return String(text).replace(TL_RE, (g, ganz, kurus) => {
+    const n = Number(ganz.replace(/\./g, '') + (kurus ? '.' + kurus : ''));
+    if (!Number.isFinite(n)) return g;
+    const st = kurus ? 2 : 0;
+    try { return new Intl.NumberFormat(YEREL[dilNorm(dil)] || 'tr-TR', { minimumFractionDigits: st, maximumFractionDigits: st }).format(n) + ' ₺'; } catch { return g; }
+  });
+}
+
 function metin(anahtar, p, dil) {
   const v = M[anahtar]; if (!v) return null;
   const [b, i] = v[dilNorm(dil)] || v.tr;
-  return { baslik: doldur(b, p), icerik: doldur(i, p) };
+  const q = {};
+  for (const [k, w] of Object.entries(p || {})) q[k] = ['tutar', 'fiyat', 'karsi'].includes(k) && typeof w === 'string' ? tlNachSprache(w, dil) : w;
+  return { baslik: doldur(b, q), icerik: doldur(i, q) };
 }
 
-module.exports = { metin, dilNorm, DILLER };
+module.exports = { metin, dilNorm, DILLER, tlNachSprache };

@@ -34,8 +34,9 @@ import GeriBildirimSheet from '../components/GeriBildirimSheet'
 // Paket D1: Hesabım › Bildirimler und App-Version (P16/P21)
 import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { appSurum, type AppSurum } from '../lib/cihaz'
+import { surumMetni } from '../components/kb/SurumEtiketi'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para } from '../lib/super'
 // Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
 import SuperSecim from '../components/SuperSecim'
 import SuperMailSor from '../components/SuperMailSor'
@@ -551,7 +552,7 @@ export default function Dashboard({
                     {tk.karsi_fiyat != null && (
                       <small className="kb-tk-karsi"><i className="ti ti-arrows-exchange" /> {teklifRol === 'satici' ? t('Karşı teklifin: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) }) : t('Satıcının karşı teklifi: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) })}</small>
                     )}
-                    {tk.mesaj && <p>{tk.mesaj}</p>}
+                    {tk.mesaj && <p dir="auto">{tk.mesaj}</p>}
                   </div>
                   <div className="ac">
                     {/* „Kabul edildi“ ist anklickbar → nächste Schritte */}
@@ -642,8 +643,8 @@ export default function Dashboard({
                         {d.durum === 'bekliyor' && <span className="kb-hs-tag gold" style={{ marginLeft: 6 }} title={t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür.')}>{t('Henüz görünmüyor')}</span>}
                       </b>
                       <small><Yildiz puan={Number(d.puan) || 0} /> {tarih(d.created_at)}{d.ilan_baslik ? <> · <bdi dir="auto">{d.ilan_baslik}</bdi></> : null}</small>
-                      {d.yorum && <p>{d.yorum}</p>}
-                      {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
+                      {d.yorum && <p dir="auto">{d.yorum}</p>}
+                      {d.cevap && <p className="kb-dg-cevap" dir="auto"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                     </div>
                     {dgReiter === 'aldiklarim' && (
                       <div className="ac">
@@ -712,10 +713,13 @@ export default function Dashboard({
                   <span className="ic"><i className="ti ti-receipt" /></span>
                   <div className="tx"><b>{s.urun_adi}</b><small>{s.siparis_no} · {tarih(s.created_at)}{s.sandbox ? ' · test' : ''}</small></div>
                   <span style={{ textAlign: 'right' }}>
-                    <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{formatFiyat(Number(s.toplam))}</b>
-                    <span className={`kb-hs-tag ${s.durum === 'odendi' ? 'ok' : s.durum === 'beklemede' ? 'gold' : ''}`}>{t(({ odendi: 'Ödendi', beklemede: 'Ödeme bekleniyor', basarisiz: 'Başarısız', iptal: 'İptal', iade: 'İade' } as Record<string, string>)[s.durum] || s.durum)}</span>
+                    <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{para(Number(s.toplam))}</b>
+                    {/* Fix 3 (Punkt 10): erstattete Bestellung deutlich kennzeichnen (İptal edildi / Kısmi iade) */}
+                    <span className={`kb-hs-tag ${s.durum === 'odendi' ? 'ok' : s.durum === 'beklemede' || (s.durum === 'iade' && s.iade?.kismi) ? 'gold' : ''}`} data-testid="siparis-durum">
+                      {s.durum === 'iade' && s.iade ? t(s.iade.kismi ? 'Kısmi iade' : 'İptal edildi') : t(({ odendi: 'Ödendi', beklemede: 'Ödeme bekleniyor', basarisiz: 'Başarısız', iptal: 'İptal', iade: 'İade' } as Record<string, string>)[s.durum] || s.durum)}
+                    </span>
                     {s.iade && s.durum === 'odendi' && <span className="kb-hs-tag gold" style={{ display: 'block', marginTop: 4 }}>{t('İptal işleniyor')}</span>}
-                    {s.iade && s.iade.kaynak === 'musteri' && s.durum === 'iade' && <small style={{ display: 'block', marginTop: 4 }}>{t('İade edilen: {tutar}', { tutar: formatFiyat(Number(s.iade.tutar)) })}</small>}
+                    {s.iade && s.iade.kaynak === 'musteri' && s.durum === 'iade' && <small style={{ display: 'block', marginTop: 4 }}>{t('İade edilen: {tutar}', { tutar: para(Number(s.iade.tutar)) })}</small>}
                     {s.iptal?.mumkun && (
                       <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }}
                         onClick={() => setIptalSip(s)} aria-label={t('Siparişi iptal et') + ' · ' + s.siparis_no}>
@@ -726,7 +730,15 @@ export default function Dashboard({
                       <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }}
                         onClick={() => faturaIndir(s.siparis_no)} disabled={faturaLaedt === s.siparis_no} aria-label={t('Faturayı indir (PDF)') + ' · ' + s.siparis_no}>
                         <i className="ti ti-file-download" aria-hidden="true" /> {faturaLaedt === s.siparis_no ? t('İndiriliyor…') : t('Fatura (PDF)')}
+                        {s.durum === 'iade' && s.iade && faturaLaedt !== s.siparis_no && <> · {t(s.iade.kismi ? 'Kısmi iade' : 'İptal edildi')}</>}
                       </button>
+                    )}
+                    {s.fatura_pdf && s.durum === 'iade' && s.iade && (
+                      <small className="kb-hs-not" style={{ display: 'block', marginTop: 4, maxWidth: 240, marginInlineStart: 'auto' }} data-testid="fatura-iade-not">
+                        {s.iade.kismi
+                          ? t('Bu, siparişin ilk faturasıdır. İade edilen {tutar} için ayrıca iade faturası düzenlenir.', { tutar: para(Number(s.iade.tutar)) })
+                          : t('Sipariş iptal edildi. Bu, iptalden önce düzenlenen ilk faturadır.')}
+                      </small>
                     )}
                   </span>
                 </div>
@@ -746,7 +758,7 @@ export default function Dashboard({
           {sikayetler.map((s: any, i: number) => (
             <div key={s.id ?? i} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
               <span className="ic"><i className="ti ti-flag" /></span>
-              <div className="tx"><b>{s.sikayet_turu}</b><small>{tarih(s.created_at)}</small>{s.aciklama && <p>{s.aciklama}</p>}</div>
+              <div className="tx"><b>{s.sikayet_turu}</b><small>{tarih(s.created_at)}</small>{s.aciklama && <p dir="auto">{s.aciklama}</p>}</div>
               <span className={`kb-hs-tag ${s.durum === 'beklemede' ? 'gold' : 'ok'}`}>{s.durum === 'beklemede' ? t('Beklemede') : s.durum}</span>
             </div>
           ))}
@@ -851,9 +863,10 @@ export default function Dashboard({
 
       {surum && (
         <div className="kb-hs-surum" style={{ gridColumn: '1 / -1' }} title={t('Kopyala')}
-          onClick={() => { const v = surum.kaynak === 'web' ? `Web v${surum.surum}` : `${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''}`
+          onClick={() => { const v = surum.kaynak === 'web' ? `Web v${surum.surum}` : `App ${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''} · Web ${__APP_VERSION__}`
             navigator.clipboard?.writeText(v).then(() => { setSurumKopiert(true); setTimeout(() => setSurumKopiert(false), 1500) }).catch(() => {}) }}>
-          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : t('Uygulama sürümü {v}', { v: `${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''}` })}
+          {/* Fix 3 (Punkt 5): in der App App- und Web-Version */}
+          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : <bdi dir="ltr">{surumMetni(surum)}</bdi>}
           {surumKopiert && <> · {t('Kopyalandı')}</>}
         </div>
       )}

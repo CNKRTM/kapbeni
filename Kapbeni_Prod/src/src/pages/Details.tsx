@@ -485,7 +485,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
           <div className="kb-det-card">
             <h2>{t('Açıklama')}</h2>
-            <p className="kb-det-aciklama">{listing.description || t('Satıcı açıklama eklememiş.')}</p>
+            <p className="kb-det-aciklama" dir="auto">{listing.description || t('Satıcı açıklama eklememiş.')}</p>
           </div>
 
           <div className="kb-det-card">
@@ -733,7 +733,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   onChange={(e) => setTeklifFiyat(e.target.value.replace(/[^\d]/g, ''))}
                   placeholder={listing.price ? t('ör. {tutar}', { tutar: Math.round(listing.price * 0.9).toLocaleString(yerel()) }) : t('Tutar gir')} />
                 <label className="kb-det-lbl" htmlFor="teklif-mesaj">{t('Mesaj')} <span>{t('(isteğe bağlı)')}</span></label>
-                <textarea id="teklif-mesaj" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder={t('Kısa bir not ekleyebilirsin…')} />
+                <textarea id="teklif-mesaj" dir="auto" className="kb-inp kb-ta" rows={3} value={teklifMesaj} onChange={(e) => setTeklifMesaj(e.target.value)} placeholder={t('Kısa bir not ekleyebilirsin…')} />
                 {teklifHata && <p role="alert" className="kb-hs-hata">{teklifHata}</p>}
                 <div className="kb-det-mbtn">
                   <button type="button" className="kb-btn kb-btn-ghost" onClick={teklifZu}>{t('Vazgeç')}</button>

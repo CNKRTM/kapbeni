@@ -161,7 +161,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                 </div>
               </>
             )}
-            {modus.art === 'cevap' && <p className="kb-det-sub">“{modus.yorum || '—'}” · {modus.ad}</p>}
+            {modus.art === 'cevap' && <p className="kb-det-sub" dir="auto">“{modus.yorum || '—'}” · {modus.ad}</p>}
             {modus.art === 'sikayet' && (
               <div className="kb-det-radio">
                 {NEDENLER.map(([v, l]) => (
@@ -171,7 +171,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                 ))}
               </div>
             )}
-            <textarea className="kb-inp kb-ta" rows={3} maxLength={500} value={metin} onChange={(e) => setMetin(e.target.value)}
+            <textarea dir="auto" className="kb-inp kb-ta" rows={3} maxLength={500} value={metin} onChange={(e) => setMetin(e.target.value)}
               placeholder={modus.art === 'yaz' ? t('Kısa yorum (isteğe bağlı) – iletişim, ürünün anlatılana uygunluğu, teslim…') : modus.art === 'cevap' ? t('Yanıtın (bir kez yazılabilir)…') : t('Ek açıklama (isteğe bağlı)…')} />
             <p className="kb-hs-not" style={{ margin: '6px 0 0' }}>
               {modus.art === 'sikayet' ? t('Şikayetler ekibimiz tarafından incelenir.') : t('Herkese açık görünür. Telefon, adres, IBAN gibi kişisel bilgiler yazmayın. Kap Beni yalnızca ilan platformudur, alışverişe taraf değildir.')}

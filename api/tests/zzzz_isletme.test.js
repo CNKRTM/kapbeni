@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { api, tokenFuer, q, pool, BASIS, adminApi, adminGiris, ADMIN_BASIS, TEST_ADMIN_EMAIL } = require('./_hilfe');
+const { api, tokenFuer, q, pool, BASIS, adminApi, adminGiris, ADMIN_BASIS, TEST_ADMIN_EMAIL, kimlikSicher } = require('./_hilfe');
 let adminVorher;
 const { BELGE_DIR } = require('../src/routes/isletme');
 
@@ -15,6 +15,8 @@ test.before(async () => {
   uid = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi,hesap_tipi,isletme_turu,firma_adi)
     VALUES($1,'!','İşletme','Test',true,'kurumsal','sirket','İşletme Test Ltd. Şti.') RETURNING id`, [MAIL])).rows[0].id;
   bireyselId = (await q(`INSERT INTO users(email,password_hash,ad,test_verisi) VALUES($1,'!','Bireysel Test',true) RETURNING id`, ['b-' + MAIL])).rows[0].id;
+  // Kimlik-Pflicht (Paket 26-K): Belge-/Avatar-Upload braucht geprüfte Kimlik; eigenes Konto, wird am Ende gelöscht
+  await kimlikSicher(uid);
   tok = await tokenFuer(uid);
 });
 test.after(async () => {

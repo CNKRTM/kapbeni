@@ -8,9 +8,10 @@ import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { odemeApi } from '../api'
+import { para } from '../lib/super'
 import { t, yerel } from '../lib/dil'
 
-const tl = (n: number) => `${Number(n).toLocaleString(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+const tl = (n: number) => para(Number(n))   // Fix 3: zentrale Geldformatierung
 
 export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { siparisNo: string | null; onClose: () => void; onHesabim: () => void }) {
   const { isLoggedIn } = useAuth()

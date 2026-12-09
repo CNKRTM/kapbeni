@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.108.0 — 2026-12-09
+
+Fix-Paket 3: RTL-Benachrichtigungen, Favoriten-Herz, dir=auto, Store-Abzeichen, App-Version, İlan-Entwurf, Geldformat, Rechnung bei İade, Admin-Abmelden-Log, Süper-İptal-Meldung, Tests
+
+- test: x_bildirim und zzzz_degerlendirme an Kimlik-Pflicht anpassen, Bestell-Aufräumen absichern
+
 ## 1.107.0 — 2026-12-09
 
 Fix-Paket 2: Footer-Pfeil, dir=auto, Testkonto-Mails, Bildirim Zahlung/İade + Übersetzung, Bewertung, Favoriten, Hash-Routing, Kayıt/Turnstile, Küfür 5m, Fatura-PDF, Footer 800px, Admin-Finanzen/Log/TSİ, FAB, AR-Badge, Kunden-Storno mit 30 % İşlem masrafı, Rechtstexte endgültig, Testhost-Schlüssel

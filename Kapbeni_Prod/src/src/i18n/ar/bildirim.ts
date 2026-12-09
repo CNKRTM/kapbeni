@@ -74,5 +74,10 @@ const s: Record<string, string> = {
   "satıcıyı": "البائع",
   "alıcıyı": "المشتري",
   "Filtre araması": "بحث بالفلاتر",
+  // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
+  "Süper İlan iptal edildi": "تم إلغاء Süper İlan",
+  "Süper İlan süren kısaldı": "تم تقصير مدة Süper İlan",
+  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهى Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}. يبقى الإعلان منشورًا كالمعتاد.",
+  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "تم تقصير مدة Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.",
 }
 export default s

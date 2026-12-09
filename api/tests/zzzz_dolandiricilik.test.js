@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { api, tokenFuer, q, pool, adminApi, adminGiris, tcSicher, TESTKONTO } = require('./_hilfe');
+const { api, tokenFuer, q, pool, adminApi, adminGiris, tcSicher, kimlikSicher, TESTKONTO } = require('./_hilfe');
 const { tara } = require('../src/lib/dolandiricilik');
 
 const KAEUFER = 71;
@@ -31,6 +31,8 @@ test.before(async () => {
   // frisches Testkonto (< 7 Tage) für die Stundenbremse
   neu = (await q(`INSERT INTO users(email, password_hash, ad, soyad, test_verisi) VALUES($1,'!','Test','Yeni',true) RETURNING id, uuid`,
     [`g3-yeni-${Date.now()}@test.kapbeni.com`])).rows[0];
+  // Kimlik-Pflicht (Paket 26-K): beteiligte Testkonten für den Lauf geprüft; Rückgabe läuft in after über `zurueck`
+  zurueck.push(await kimlikSicher([SATICI, KAEUFER, TESTKONTO, neu.id]));
   adminWarAktiv = (await q('SELECT aktif FROM admin_users WHERE id=3 AND test_verisi')).rows[0]?.aktif;
   await q('UPDATE admin_users SET aktif=true WHERE id=3 AND test_verisi');
 });
@@ -148,9 +150,14 @@ test('Stundenbremse: neues Konto nach 30 Nachrichten → 429 + Risiko-Markierung
   assert.strictEqual((await api('POST', `/mesajlar/konusma/${k}/mesaj`, { token: t, body: { metin: 'jetzt geht es (Test)' } })).status, 200);
 });
 
+// Je Lauf ein eigenes Motiv (Lage/Größe/Farbe zufällig): Reste früherer Läufe mit demselben Bild (z. B. İlanlar 824/825)
+// würden sonst schon das erste Foto als foto_tekrar markieren (Fix 3, 09.12.2026).
 async function testFoto() {
-  return sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#1d3557' } })
-    .composite([{ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect x="300" y="250" width="1000" height="700" fill="#e63946"/><text x="800" y="650" font-size="140" text-anchor="middle" fill="#fff">G3 TEST</text></svg>') }])
+  const z = (n) => Math.floor(Math.random() * n);
+  const x = 100 + z(700), y = 100 + z(500), w = 300 + z(500), h = 200 + z(400);
+  const farbe = '#' + [z(200), z(200), z(200)].map((c) => c.toString(16).padStart(2, '0')).join('');
+  return sharp({ create: { width: 1600, height: 1200, channels: 3, background: farbe } })
+    .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e63946"/><circle cx="${1500 - x}" cy="${1100 - y}" r="${80 + z(150)}" fill="#f1faee"/><text x="800" y="650" font-size="140" text-anchor="middle" fill="#fff">G3 ${Date.now()}</text></svg>`) }])
     .jpeg({ quality: 88 }).toBuffer();
 }
 async function fotoIlan(uid, foto) {

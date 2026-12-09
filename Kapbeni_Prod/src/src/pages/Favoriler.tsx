@@ -13,12 +13,14 @@ interface Props {
   onSelectProduct: (l: Listing) => void
   /** meldet ein entferntes Favorit an App.tsx (Herz-Zustand der übrigen Listen) */
   onEntfernt?: (id: string) => void
+  /** Fix 3: geladene Favoriten-IDs an App.tsx melden (Herz-Zustand auf Karten/Detail aus derselben Quelle) */
+  onGeladen?: (ids: string[]) => void
   onKesfet: () => void
   onGiris?: () => void
   angemeldet: boolean
 }
 
-export default function Favoriler({ onSelectProduct, onEntfernt, onKesfet, onGiris, angemeldet }: Props) {
+export default function Favoriler({ onSelectProduct, onEntfernt, onGeladen, onKesfet, onGiris, angemeldet }: Props) {
   const [liste, setListe] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
   const [hata, setHata] = useState<string | null>(null)
@@ -27,7 +29,11 @@ export default function Favoriler({ onSelectProduct, onEntfernt, onKesfet, onGir
     if (!angemeldet) { setLoading(false); return }
     setLoading(true)
     favorilerApi.getAll()
-      .then((d) => setListe((Array.isArray(d) ? d : []).map((l) => ({ ...l, isFavorite: true }))))
+      .then((d) => {
+        const l2 = (Array.isArray(d) ? d : []).map((l) => ({ ...l, isFavorite: true }))
+        setListe(l2)
+        onGeladen?.(l2.map((l) => l.id))
+      })
       .catch(() => setHata(t('Favoriler yüklenemedi.')))
       .finally(() => setLoading(false))
   }, [angemeldet])

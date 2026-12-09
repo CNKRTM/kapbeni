@@ -263,6 +263,11 @@ async function cronLauf() {
      WHERE boost_type='super' AND boost_bitis IS NOT NULL AND boost_bitis <= now()
      RETURNING id, uuid, baslik, user_id, boost_bitis`);
   for (const r of biten) {
+    // Fix 3 (Punkt 12): Ablauf durch İade/Storno verursacht (letzte Bewegung = iade, Ende = Zeitpunkt der İade) →
+    // keine Ablauf-Meldung, die eigene Meldung „Süper İlan iptal edildi“ kam schon aus lib/iade.js
+    const { rows: [son] } = await pool.query('SELECT kaynak, yeni_bitis FROM super_hareketleri WHERE ilan_id=$1 ORDER BY id DESC LIMIT 1', [r.id]);
+    const durchIade = son && son.kaynak === 'iade' && Math.abs(new Date(son.yeni_bitis).getTime() - new Date(r.boost_bitis).getTime()) < 60000;
+    if (durchIade) { await syncListing(String(r.uuid)); o.biten++; continue; }
     const ilan = bildirim.kisalt(r.baslik, 60);
     await bildirim.gonder({ userId: r.user_id, tip: 'super_bitti', baslik: 'Süper İlan süren bitti',
       icerik: `„${ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.`, link: '/#/paketler?tip=bireysel',

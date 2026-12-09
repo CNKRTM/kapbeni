@@ -28,8 +28,11 @@ interface Props {
   favGizle?: boolean
 }
 
+/** İlan-Preis: ganze Beträge ohne, sonst mit 2 Nachkommastellen (Fix 3: nie „40.8 ₺“). Zahlungsbeträge → para() aus lib/super. */
 export function formatFiyat(p: number) {
-  return p ? new Intl.NumberFormat(yerel()).format(p) + ' ₺' : t('Fiyat sorulur')
+  if (!p) return t('Fiyat sorulur')
+  const ganz = Math.abs(p - Math.round(p)) < 0.005
+  return new Intl.NumberFormat(yerel(), { minimumFractionDigits: ganz ? 0 : 2, maximumFractionDigits: ganz ? 0 : 2 }).format(p) + ' ₺'
 }
 
 export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '', favGizle = false }: Props) {

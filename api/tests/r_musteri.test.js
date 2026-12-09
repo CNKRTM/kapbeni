@@ -8,7 +8,7 @@ let tok = null;
 const get = (p) => adminApi('GET', p, { token: tok });
 
 test('Kundenliste und Akte', async (t) => {
-  const elif = (await q("SELECT id, musteri_no, cinsiyet FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0];
+  const elif = (await q("SELECT id, musteri_no, cinsiyet, phone FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0];
   if (!elif) return t.skip('Demo-Testkunden fehlen (seed-testkunden.js)');
   const kaya = (await q("SELECT musteri_no, vkn FROM users WHERE email='satis.kayaelektronik@test.kapbeni.com'")).rows[0];
   const emre = (await q("SELECT musteri_no FROM users WHERE email='emre.celik@test.kapbeni.com'")).rows[0];
@@ -21,7 +21,9 @@ test('Kundenliste und Akte', async (t) => {
     assert.deepStrictEqual(await such(elif.musteri_no), [elif.musteri_no]);
     assert.ok((await such('Elif Koç')).includes(elif.musteri_no));
     assert.ok((await such('elif.koc@test')).includes(elif.musteri_no));
-    assert.ok((await such('0555 001 00 08')).includes(elif.musteri_no), 'Telefon normalisiert');
+    // Telefon in Schreibweise „0XXX XXX XX XX“ aus der aktuellen Nummer (Elifs Nummer wurde seit dem Seed geändert)
+    const d = String(elif.phone || '').replace(/^\+90/, '0');
+    if (d.length === 11) assert.ok((await such(`${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`)).includes(elif.musteri_no), 'Telefon normalisiert');
     assert.ok((await such(kaya.vkn)).includes(kaya.musteri_no), 'VKN');
     assert.ok((await such('88.247.150.20')).includes(elif.musteri_no), 'IP');
     // Filter
@@ -47,7 +49,10 @@ test('Kundenliste und Akte', async (t) => {
     assert.ok(r.body.silme_kalan_gun >= 0 && r.body.silme_kalan_gun <= 30);
     assert.ok(!('password_hash' in r.body.musteri) && !('tc_no_hash' in r.body.musteri), 'keine Geheimnisse');
     r = await get('/musteriler/' + kaya.musteri_no);
-    assert.strictEqual(r.body.aktif, true); assert.strictEqual(r.body.vkn_gecerli, true); assert.ok(r.body.kpi.arsiv >= 1);
+    // „aktif“ = letztes İlan ≤ 28 Tage; die Seed-Daten altern (Kaya: letztes İlan 07.11.) → gegen die Liste prüfen statt fest true
+    const kayaListe = (await get('/musteriler?q=' + encodeURIComponent(kaya.musteri_no))).body.satirlar.find((x) => x.musteri_no === kaya.musteri_no);
+    assert.strictEqual(typeof r.body.aktif, 'boolean'); assert.strictEqual(r.body.aktif, kayaListe.aktif_28);
+    assert.strictEqual(r.body.vkn_gecerli, true); assert.ok(r.body.kpi.arsiv >= 1);
     assert.strictEqual((await get('/musteriler/KP-0000-0000000')).status, 404);
     const z = (await get('/musteriler/' + kaya.musteri_no + '/zaman')).body.olaylar;
     assert.ok(z.length > 10 && ['ilan', 'giris', 'belge'].every((tur) => z.some((e) => e.tur === tur)));

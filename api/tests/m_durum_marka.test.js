@@ -89,5 +89,7 @@ test('POST/PUT Inserat: Zustand geprueft, Merkmale gespeichert und angezeigt', a
 });
 
 let tcZurueck = null;
-test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
-test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });
+// Kimlik-Pflicht (Paket 26-K): Testkonto für den Lauf geprüft, danach exakt zurück (erst Kimlik, dann T.C.)
+let kimlikZurueck = null;
+test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); kimlikZurueck = await require('./_hilfe').kimlikSicher(require('./_hilfe').TESTKONTO); });
+test.after(async () => { if (kimlikZurueck) await kimlikZurueck(); if (tcZurueck) await tcZurueck(); await pool.end(); });

@@ -9,10 +9,10 @@
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
 const assert = require('node:assert');
-const { api, tokenFuer, q, pool } = require('./_hilfe');
+const { api, tokenFuer, q, pool, kimlikSicher } = require('./_hilfe');
 
 const KAEUFER = 71;
-let SATICI, sabit, vhb, maxBildirim;
+let SATICI, sabit, vhb, maxBildirim, kimlikZurueck;
 
 async function ilanAnlegen(titel, pazarlik) {
   const i = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,pazarlik,teklife_acik)
@@ -25,6 +25,8 @@ async function ilanAnlegen(titel, pazarlik) {
 test.before(async () => {
   SATICI = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
   assert.ok(SATICI && SATICI !== 1 && KAEUFER !== 1);
+  // Kimlik-Pflicht (Paket 26-K): beide Testkonten für den Lauf geprüft, danach exakt zurück
+  kimlikZurueck = await kimlikSicher([SATICI, KAEUFER]);
   maxBildirim = (await q('SELECT coalesce(max(id),0)::int m FROM bildirimler')).rows[0].m;
   // „Altbestand“: pazarlik=false, teklife_acik=true (Standard der Spalte) -> muss trotzdem abgelehnt werden
   sabit = await ilanAnlegen('Test Stufe A sabit', false);
@@ -43,7 +45,7 @@ test.after(async () => {
       await q('DELETE FROM ilanlar WHERE id=$1 AND user_id=$2', [ilan.id, SATICI]);
     }
     await q('DELETE FROM bildirimler WHERE user_id = ANY($1) AND id>$2', [[SATICI, KAEUFER], maxBildirim]);
-  } finally { await pool.end(); }
+  } finally { if (kimlikZurueck) await kimlikZurueck(); await pool.end(); }
 });
 
 test('Teklif: Sabit fiyat -> 400, Pazarlık -> 201, ungültige Kennung -> 404', async () => {

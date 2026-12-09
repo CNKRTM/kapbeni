@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { odemeApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
-import { t, yerel } from '../lib/dil'
+import { para } from '../lib/super'
+import { t } from '../lib/dil'
 
 export interface IptalSiparis {
   siparis_no: string; urun_adi?: string; kalem_tipi?: string
@@ -23,7 +24,7 @@ const SEBEPLER: [string, string][] = [
 ]
 
 // Beträge immer mit Kuruş (auch 0,00 ₺ – formatFiyat zeigt bei 0 „Fiyat sorulur“)
-const tl = (n: number) => new Intl.NumberFormat(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0) + ' ₺'
+const tl = (n: number) => para(Number(n) || 0)   // Fix 3: zentrale Geldformatierung
 
 export default function SiparisIptalSheet({ siparis, onKapat, onTamam }: { siparis: IptalSiparis | null; onKapat: () => void; onTamam: () => void }) {
   const offen = siparis != null

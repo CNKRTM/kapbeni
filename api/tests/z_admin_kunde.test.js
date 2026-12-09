@@ -10,22 +10,16 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const sharp = require('sharp');
-const { api, tokenFuer, adminApi, q, pool } = require('./_hilfe');
+const { api, tokenFuer, adminApi, q, pool, testAdminOturum, testAdminAufraeumen, kimlikSicher } = require('./_hilfe');
 
 const UP = process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads';
 const SRC = path.join(__dirname, '..', 'src');
 const TITEL = 'TEST-C2 Riskli Agent bitte ignorieren';
 
-async function sitzung(email) {
-  const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [email])).rows[0];
-  if (!a) throw new Error('Test-Admin fehlt: ' + email);
-  await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
-  const sid = crypto.randomUUID();
-  await q(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
-  return { id: a.id, token: jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' }) };
-}
+// Fix 3: über _hilfe.testAdminOturum (merkt Vorher-Zustand und eigene Sitzung)
+async function sitzung(email) { const s = await testAdminOturum(email); return { id: s.id, rolId: s.rolId, token: s.token }; }
 
-let SUP, DES, MUH, SATICI, MUSTERI_NO, ilan, maxBildirim, maxUyari;
+let SUP, DES, MUH, SATICI, MUSTERI_NO, ilan, maxBildirim, maxUyari, kimlikZurueck;
 const angelegt = [];   // uuids aus POST /ilanlar
 
 test.before(async () => {
@@ -35,6 +29,8 @@ test.before(async () => {
   const u = (await q("SELECT id, musteri_no FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0];
   SATICI = u.id; MUSTERI_NO = u.musteri_no;
   assert.ok(SATICI && SATICI !== 1);
+  // Kimlik-Pflicht (Paket 26-K): Elif und Ayşe (71, Şikayet) für den Lauf geprüft, danach exakt zurück
+  kimlikZurueck = await kimlikSicher([SATICI, 71]);
   maxBildirim = (await q('SELECT coalesce(max(id),0)::int m FROM bildirimler')).rows[0].m;
   maxUyari = (await q('SELECT coalesce(max(id),0)::int m FROM kullanici_uyarilar')).rows[0].m;
   ilan = (await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,ai_score,ai_karar,ai_not)
@@ -59,8 +55,8 @@ test.after(async () => {
     await q('DELETE FROM bildirimler WHERE user_id=$1 AND id>$2', [SATICI, maxBildirim]);
     await q('DELETE FROM kullanici_uyarilar WHERE kullanici_id=$1 AND id>$2', [SATICI, maxUyari]);
   } finally {
-    await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
-    await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
+    if (kimlikZurueck) await kimlikZurueck().catch((e) => console.error('kimlikZurueck', e.message));
+    await testAdminAufraeumen();   // Fix 3: nur eigene Sitzungen zu, nur selbst aktivierte Test-Admins zurück
     await pool.end();
   }
 });
@@ -71,7 +67,8 @@ test('KPI-Dashboard: Kacheln je Recht, Suchbegriffe aus arama_log', async () => 
   for (const k of ['musteriler', 'kimlik', 'ilan_durum', 'ilan_kategori', 'arama_top', 'arama_sifir', 'personel', 'kayit_gunluk'])
     assert.ok(s.body[k] != null, 'fehlt: ' + k);
   assert.strictEqual(s.body.kayit_gunluk.length, 30);
-  assert.ok(typeof s.body.riskli_ilan === 'number' && s.body.riskli_ilan >= 1);
+  // Seit v1.56.0 zählen Test-İlanlar mit nur KI-Markierung nicht mehr in riskli_ilan (eigener Block) → nur Typ prüfen
+  assert.ok(typeof s.body.riskli_ilan === 'number' && s.body.riskli_ilan >= 0);
   const m = await adminApi('GET', '/dashboard/kpi?gun=7', { token: MUH.token });
   assert.strictEqual(m.status, 200);
   assert.strictEqual(m.body.ilan_durum, undefined, 'Muhasebe ohne ilanlar:oku');
@@ -84,7 +81,9 @@ test('KPI-Dashboard: Kacheln je Recht, Suchbegriffe aus arama_log', async () => 
 
 test('Keine Vorabprüfung: neues İlan sofort aktif und öffentlich', async () => {
   const src = fs.readFileSync(path.join(SRC, 'routes', 'ilanlar.js'), 'utf8');
-  assert.match(src, /const ilan_durum = 'aktif';/);
+  // Seit Paket 26-K: aktif sofort für geprüfte Kimlik, sonst „kimlik_bekliyor“ – nie eine Vorab-Moderation
+  assert.match(src, /const ilan_durum = kimlikBekleme\.dogrulandiMi\(req\.user\) \? 'aktif' : 'kimlik_bekliyor';/);
+  assert.ok(!/ilan_durum = 'moderasyonda'/.test(src), 'keine Vorabprüfung');
   assert.ok(!/incelemeye alındı/.test(src), 'kein „incelemeye alındı“ mehr');
   const tok = await tokenFuer(SATICI);
   const f = new FormData();
@@ -147,7 +146,8 @@ test('Şikayet: nur markieren (keine Auto-Sperre), PATCH mit Whitelist und optio
   const s = (await q(`INSERT INTO sikayet(ilan_uuid, sikayet_eden, sikayet_tipi, aciklama) VALUES($1,71,'diger','Test C2') RETURNING id`, [ilan.uuid])).rows[0];
   await q('UPDATE ilanlar SET admin_kontrol_at=NULL WHERE id=$1', [ilan.id]);
   let r = await adminApi('GET', '/riskli-ilanlar', { token: SUP.token });
-  assert.ok(r.body.riskli.find((x) => x.uuid === ilan.uuid)?.sikayet_acik === 1, 'offene Şikayet markiert das İlan');
+  // Test-İlanlar stehen seit v1.56.0 ggf. im Block `test`
+  assert.ok([...r.body.riskli, ...(r.body.test || [])].find((x) => x.uuid === ilan.uuid)?.sikayet_acik === 1, 'offene Şikayet markiert das İlan');
   assert.strictEqual((await adminApi('PATCH', `/ilan-sikayet/${s.id}`, { token: DES.token, body: { durum: 'x; drop' } })).status, 400);
   assert.strictEqual((await adminApi('PATCH', '/ilan-sikayet/abc', { token: DES.token, body: { durum: 'incelendi' } })).status, 400);
   assert.strictEqual((await adminApi('PATCH', `/ilan-sikayet/${s.id}`, { token: MUH.token, body: { durum: 'incelendi' } })).status, 403);
@@ -171,7 +171,7 @@ test('Hinweis an Kunden: Uyarı → kullanici_uyarilar + Bildirim, Liste in der 
 });
 
 test('Login: Sperrgrund erst nach richtigem Passwort; parked-Konten wie askida unsichtbar', async () => {
-  const r = await api('POST', '/auth/giris', { body: { email: 'burak.sahin@test.kapbeni.com', password: 'falsch-' + Date.now() } });
+  const r = await api('POST', '/auth/giris', { testHost: true, body: { email: 'burak.sahin@test.kapbeni.com', password: 'falsch-' + Date.now() } });
   assert.strictEqual(r.status, 401);
   assert.strictEqual(r.body.sebep, undefined, 'kein Sperrgrund ohne Passwort');
   const oe = fs.readFileSync(path.join(SRC, 'lib', 'oeffentlich.js'), 'utf8');

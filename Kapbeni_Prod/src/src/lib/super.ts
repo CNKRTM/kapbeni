@@ -164,12 +164,14 @@ export function kalanGun(bitis?: string | null): number {
   return ms > 0 ? Math.ceil(ms / 86400000) : 0
 }
 
-/** TL-Betrag nach Sprache (Intl, Währung TRY); ganze Beträge ohne Nachkommastellen */
+/** Geldbetrag nach Sprache: Intl-Zahl mit immer 2 Nachkommastellen + „ ₺“ (TR „40,80 ₺“, EN „40.80 ₺“).
+ *  Fix 3 (Punkt 9): vorher teils „40.8 ₺“ bzw. ganze Beträge ohne Kuruş; jetzt überall gleich (Web und App). */
 export function para(n: number): string {
-  const ganz = Math.abs(n - Math.round(n)) < 0.005
+  const x = Number(n)
+  if (!Number.isFinite(x)) return '—'
   try {
-    return new Intl.NumberFormat(yerel(), { style: 'currency', currency: 'TRY', minimumFractionDigits: ganz ? 0 : 2, maximumFractionDigits: ganz ? 0 : 2 }).format(n)
-  } catch { return `${n} ₺` }
+    return new Intl.NumberFormat(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x) + ' ₺'
+  } catch { return `${x.toFixed(2)} ₺` }
 }
 
 /** Datum kurz nach Sprache (z. B. „14 Aralık“) */

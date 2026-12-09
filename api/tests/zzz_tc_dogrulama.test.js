@@ -8,7 +8,7 @@ const { api, q, pool, testTc } = require('./_hilfe');
 const modul = require('../src/services/tcDogrulama');
 
 const angelegt = [];
-const kayit = (mail, tc, extra = {}) => api('POST', '/auth/kayit', { body: {
+const kayit = (mail, tc, extra = {}) => api('POST', '/auth/kayit', { testHost: true, body: {
   email: mail, password: 'Test-1234!', ad: 'TC', soyad: 'Test', tc_no: tc, dogum_yili: 1990, ...extra } });
 
 test.after(async () => {
@@ -39,70 +39,42 @@ test('Modul: Modus, Prüfziffer, HMAC, Maske', async () => {
   assert.strictEqual((await modul.dogrula('01234567890')).ok, false);
 });
 
-test('Kayıt: falsche Prüfziffer → 400, gültig → bekliyor, Dublette → 409, /ben ohne Hash', async () => {
+// P14: Bei der Kayıt gibt es keine T.C. mehr (mitgeschickte tc_no alter Bundles wird ignoriert); die T.C. kommt nur
+// noch über die Kimlik-Prüfung in der App (zzzz_kimlik_app). Fix 3 (09.12.2026): Tests an diesen Stand angepasst.
+test('Kayıt (P14): tc_no wird ignoriert – kein Hash, kein Status, /ben ohne Hash', async () => {
   const z = Date.now();
   const tc = testTc(z + 11);
   const falsch = tc.slice(0, 10) + String((Number(tc[10]) + 1) % 10);
-  let r = await kayit(`tc-neg-${z}@test.kapbeni.com`, falsch);
-  assert.strictEqual(r.status, 400, JSON.stringify(r.body));
-  assert.strictEqual(r.body.alan, 'tc_no');
-  assert.match(r.body.hata, /geçerli değil/);
-
-  r = await kayit(`tc-a-${z}@test.kapbeni.com`, tc);
-  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-  const idA = r.body.user.id; angelegt.push(idA);
-  await q('UPDATE users SET test_verisi=true WHERE id=$1', [idA]);
-  const u = (await q('SELECT tc_hmac, tc_no_hash, tc_maske, tc_dogrulama_durumu, tc_dogrulama_yontemi, tc_dogrulandi FROM users WHERE id=$1', [idA])).rows[0];
-  assert.match(u.tc_hmac, /^[0-9a-f]{64}$/);
-  assert.strictEqual(u.tc_no_hash, null);
-  assert.strictEqual(u.tc_dogrulama_durumu, 'bekliyor');
-  assert.strictEqual(u.tc_dogrulama_yontemi, 'algoritma');
-  assert.strictEqual(u.tc_dogrulandi, false);
-
-  const ben = await api('GET', '/auth/ben', { token: r.body.token });
-  assert.strictEqual(ben.status, 200);
-  assert.strictEqual(ben.body.tc_dogrulama_durumu, 'bekliyor');
-  assert.strictEqual(ben.body.tc_kayitli, true);
-  assert.strictEqual(ben.body.tc_dogrulandi, false);
-  assert.ok(!('tc_hmac' in ben.body) && !('tc_no_hash' in ben.body) && !('tc_dogrulama_referans' in ben.body));
-  assert.ok(!/[0-9a-f]{64}/.test(JSON.stringify(ben.body)), 'kein Hash in /ben');
-
-  // Dublette (zweites Bireysel-Konto mit derselben Nummer)
-  r = await kayit(`tc-b-${z}@test.kapbeni.com`, tc);
-  assert.strictEqual(r.status, 409, JSON.stringify(r.body));
-  assert.strictEqual(r.body.alan, 'tc_no');
+  for (const [n, nummer] of [['a', tc], ['neg', falsch]]) {
+    const r = await kayit(`tc-${n}-${z}@test.kapbeni.com`, nummer);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    const id = r.body.user.id; angelegt.push(id);
+    await q('UPDATE users SET test_verisi=true WHERE id=$1', [id]);
+    const u = (await q('SELECT tc_hmac, tc_no_hash, tc_maske, tc_dogrulama_durumu, tc_dogrulandi FROM users WHERE id=$1', [id])).rows[0];
+    assert.strictEqual(u.tc_hmac, null); assert.strictEqual(u.tc_no_hash, null); assert.strictEqual(u.tc_maske, null);
+    assert.ok(!['bekliyor', 'dogrulandi'].includes(u.tc_dogrulama_durumu), 'kein T.C.-Status aus der Kayıt: ' + u.tc_dogrulama_durumu);
+    assert.ok(!u.tc_dogrulandi);
+    if (n === 'a') {
+      const ben = await api('GET', '/auth/ben', { token: r.body.token });
+      assert.strictEqual(ben.status, 200);
+      assert.strictEqual(ben.body.tc_kayitli, false);
+      assert.ok(!('tc_hmac' in ben.body) && !('tc_no_hash' in ben.body) && !('tc_dogrulama_referans' in ben.body));
+      assert.ok(!/[0-9a-f]{64}/.test(JSON.stringify(ben.body)), 'kein Hash in /ben');
+    }
+  }
 });
 
-test('Dublette gegen Alt-Hash (vor D1) und PUT /auth/tc', async () => {
+test('T.C. nicht mehr von Hand: PUT /auth/tc → 410 (kimlik_app), alte e-Devlet-OTP → 410', async () => {
   const z = Date.now();
-  const tcAlt = testTc(z + 23), tcNeu = testTc(z + 37);
-  // Konto mit Alt-Hash direkt in der DB (wie Bestand vor D1)
-  const alt = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi,tc_no_hash,tc_maske,tc_dogrulama_durumu)
-      VALUES($1,'!','Alt','Test',true,$2,'*********00','bekliyor') RETURNING id`,
-    [`tc-alt-${z}@test.kapbeni.com`, crypto.createHash('sha256').update(tcAlt + (process.env.JWT_SECRET || 'sg_salt')).digest('hex')])).rows[0].id;
-  angelegt.push(alt);
-  let r = await kayit(`tc-c-${z}@test.kapbeni.com`, tcAlt);
-  assert.strictEqual(r.status, 409, 'Alt-Hash muss als Dublette erkannt werden: ' + JSON.stringify(r.body));
-
-  // Konto ohne T.C. (direkt in der DB), Nachtragen per PUT
-  const ohne = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi) VALUES($1,'!','Ohne','Test',true) RETURNING id, uuid, rol`,
+  const ohne = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi) VALUES($1,'!','Ohne','Test',true) RETURNING id`,
     [`tc-d-${z}@test.kapbeni.com`])).rows[0];
   angelegt.push(ohne.id);
   const token = await require('./_hilfe').tokenFuer(ohne.id);
-  const falsch = tcNeu.slice(0, 10) + String((Number(tcNeu[10]) + 1) % 10);
-  r = await api('PUT', '/auth/tc', { token, body: { tc_no: falsch, dogum_yili: 1990 } });
-  assert.strictEqual(r.status, 400, JSON.stringify(r.body));
-  r = await api('PUT', '/auth/tc', { token, body: { tc_no: tcAlt, dogum_yili: 1990 } });
-  assert.strictEqual(r.status, 409, 'Dublette beim Nachtragen: ' + JSON.stringify(r.body));
-  r = await api('PUT', '/auth/tc', { token, body: { tc_no: tcNeu, dogum_yili: 1990 } });
-  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
-  assert.strictEqual(r.body.tc_dogrulama_durumu, 'bekliyor');
-  r = await api('PUT', '/auth/tc', { token, body: { tc_no: tcNeu, dogum_yili: 1990 } });
-  assert.strictEqual(r.status, 409, 'kein Überschreiben');
-
-  // alte simulierte e-Devlet-OTP ist abgeschaltet
+  let r = await api('PUT', '/auth/tc', { token, body: { tc_no: testTc(z + 37), dogum_yili: 1990 } });
+  assert.strictEqual(r.status, 410, JSON.stringify(r.body));
+  assert.strictEqual(r.body.kod, 'kimlik_app');
   r = await api('POST', '/satici-dogrulama/otp', { token, body: { kod: '123456' } });
   assert.strictEqual(r.status, 410);
-  const d = (await q('SELECT e_devlet_dogrulandi, tc_dogrulandi FROM users WHERE id=$1', [ohne.id])).rows[0];
-  assert.strictEqual(d.tc_dogrulandi, false);
+  const d = (await q('SELECT tc_hmac, tc_dogrulandi FROM users WHERE id=$1', [ohne.id])).rows[0];
+  assert.strictEqual(d.tc_hmac, null); assert.strictEqual(d.tc_dogrulandi, false);
 });

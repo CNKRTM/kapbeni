@@ -58,19 +58,19 @@ test('API: Registrierung (bireysel + kurumsal) speichert E.164, lehnt falsche VK
   const mail1 = `kayit-${zeit}@test.kapbeni.com`, mail2 = `kurumsal-${zeit}@test.kapbeni.com`;
   const tel1 = '0599' + String(zeit).slice(-7), tel2 = '0598' + String(zeit).slice(-7);
   try {
-    let r = await api('POST', '/auth/kayit', { body: { email: mail1, phone: '12', password: 'Test-1234!', ad: 'Test' } });
+    let r = await api('POST', '/auth/kayit', { testHost: true, body: { email: mail1, phone: '12', password: 'Test-1234!', ad: 'Test' } });
     assert.strictEqual(r.status, 400);
 
-    r = await api('POST', '/auth/kayit', { body: { email: mail1, phone: tel1, password: 'Test-1234!', ad: 'Test', soyad: 'Kişi', tc_no: testTc(zeit), dogum_yili: 1990 } });
+    r = await api('POST', '/auth/kayit', { testHost: true, body: { email: mail1, phone: tel1, password: 'Test-1234!', ad: 'Test', soyad: 'Kişi', tc_no: testTc(zeit), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     const u = (await q('SELECT phone FROM users WHERE email=$1', [mail1])).rows[0];
     assert.strictEqual(u.phone, '+90' + tel1.slice(1));
 
-    r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
+    r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: { email: mail2, phone: tel2, password: 'Test-1234!',
       isletme_turu: 'sirket', ticari_adres: 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul', isletme_telefon: '02125554433',
       firma_adi: 'Test Ltd', vkn: '1111111111', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 400);
-    r = await api('POST', '/auth/kurumsal-kayit', { body: { email: mail2, phone: tel2, password: 'Test-1234!',
+    r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: { email: mail2, phone: tel2, password: 'Test-1234!',
       isletme_turu: 'sirket', ticari_adres: 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul', isletme_telefon: '02125554433',
       firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));

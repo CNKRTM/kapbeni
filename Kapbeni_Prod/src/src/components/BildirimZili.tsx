@@ -29,7 +29,7 @@ const IKON: Record<string, string> = {
   ilan_onay: 'ti-rosette-discount-check', ilan_red: 'ti-alert-circle', medya: 'ti-video-off', degerlendirme: 'ti-star',
   admin_uyari: 'ti-info-circle',   // Stufe C2: Hinweis vom Kap-Beni-Team
   duyuru: 'ti-speakerphone',       // P10: Duyuru aus Admin › İçerik
-  odeme: 'ti-receipt', iade: 'ti-receipt-refund',   // Fix-Paket 2: Zahlung erhalten / İade erstattet
+  odeme: 'ti-receipt', iade: 'ti-receipt-refund', super_iptal: 'ti-receipt-refund',   // Fix-Paket 2: Zahlung erhalten / İade erstattet
 }
 
 export function zamanOnce(iso: string, simdi = Date.now()): string {
@@ -49,7 +49,7 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   const [hata, setHata] = useState(false)
   const kutu = useRef<HTMLDivElement | null>(null)
   const fenster = useRef<HTMLDivElement | null>(null)
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
   // Android-App: Zurück-Taste schließt das Fenster (Web unverändert)
   useGeriKapat(IST_APP && acik, () => setAcik(false))
   // E2E 26 F1: beim Kontowechsel Liste des vorherigen Kontos verwerfen und Fenster schließen
@@ -62,7 +62,15 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
     if (!acik || gorunum !== 'masaustu') { setPos(null); return }
     const setze = () => {
       const r = kutu.current?.getBoundingClientRect()
-      if (r) setPos({ top: r.bottom + 8, right: Math.max(12, window.innerWidth - r.right) })
+      if (!r) return
+      // Fix 3: Breite und linke Kante selbst rechnen und in den Viewport klemmen.
+      // LTR: rechte Kante buendig mit der Glocke; RTL (Glocke links): linke Kante buendig.
+      const vw = document.documentElement.clientWidth || window.innerWidth
+      const width = Math.min(360, vw - 24)
+      const rtl = getComputedStyle(document.documentElement).direction === 'rtl'
+      const wunsch = rtl ? r.left : r.right - width
+      const left = Math.min(Math.max(12, wunsch), vw - width - 12)
+      setPos({ top: r.bottom + 8, left, width })
     }
     setze()
     window.addEventListener('resize', setze)
@@ -136,8 +144,8 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
 
       {acik && createPortal(
         <div role="dialog" aria-label={t('Bildirimler')} ref={fenster}
-          style={pos ? { top: pos.top, right: pos.right } : undefined}
-          className={`fixed z-[60] bg-white rounded-[var(--r)] shadow-[var(--sh2)] overflow-hidden text-[var(--ink)] ${pos ? 'w-[360px] max-w-[calc(100vw-24px)]' : 'left-3 right-3 top-[84px]'}`}>
+          style={pos ? { top: pos.top, left: pos.left, width: pos.width } : undefined}
+          className={`fixed z-[60] bg-white rounded-[var(--r)] shadow-[var(--sh2)] overflow-hidden text-[var(--ink)] ${pos ? '' : 'left-3 right-3 top-[84px]'}`}>
           <div className="flex items-center justify-between gap-2 px-4 py-2 min-h-[52px] border-b border-[var(--line)]">
             <span className="font-extrabold text-[15px]">{t('Bildirimler')}</span>
             {liste && liste.some((b) => !b.okundu) && (
@@ -160,7 +168,7 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
             ) : (
               liste.map((b) => (
                 <button key={b.id} onClick={() => tikla(b)} data-testid="bildirim-satir"
-                  className={`w-full text-left px-4 py-3 flex gap-3 items-start border-b border-[var(--line)] last:border-b-0 transition-colors hover:bg-[var(--bg)] ${b.okundu ? '' : 'bg-[var(--redsoft)]'}`}>
+                  className={`w-full text-start px-4 py-3 flex gap-3 items-start border-b border-[var(--line)] last:border-b-0 transition-colors hover:bg-[var(--bg)] ${b.okundu ? '' : 'bg-[var(--redsoft)]'}`}>
                   <span className={`w-9 h-9 rounded-full grid place-items-center flex-none ${b.okundu ? 'bg-[var(--bg)] text-[var(--mute)]' : 'bg-white text-[var(--red)] shadow-[var(--sh)]'}`}>
                     <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
                   </span>

@@ -18,6 +18,7 @@
 import FotoKirp from './kb/FotoKirp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
+import { taslakOku, taslakYaz, taslakSil, taslakDolu, fotolarYaz, fotolarOku, type IlanTaslak } from '../lib/ilanTaslak'
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
 import Combobox from './Combobox'
@@ -34,7 +35,7 @@ import { IlanAsistan, ilanAsistanVar, oneriCikar, base64Oku, FotoOneri, AnalizSo
 import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
-import { t, tk } from '../lib/dil'
+import { t, tk, yerel } from '../lib/dil'
 import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
 import SuperMailSor from './SuperMailSor'
 
@@ -228,7 +229,9 @@ function Rad({ werte, wert, start, onChange, label }: { werte: string[]; wert: s
 
 /** Aeussere Huelle: ein History-Eintrag (Browser-Zurueck schliesst), Scrollsperre, „Yeni ilan“ = neue Runde. */
 export default function SellModal(props: Props) {
-  const onClose = useGeriKapat(true, props.onClose, { escape: true })
+  // Fix 3 (Punkt 8): Zurück/Escape fragt nach, solange ungespeicherte Eingaben da sind (Maske setzt die Prüfung)
+  const abfangenRef = useRef<() => boolean>(() => false)
+  const onClose = useGeriKapat(true, props.onClose, { escape: true, abfangen: () => abfangenRef.current() })
   const [runde, setRunde] = useState(0)
   const ivmRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -238,13 +241,13 @@ export default function SellModal(props: Props) {
   }, [])
   return (
     <div ref={ivmRef} className="kb-ivm" role="dialog" aria-modal="true" aria-label={props.vorgabe ? t('İlanı düzenle') : t('İlan ver')}>
-      <Maske key={runde} {...props} ivmRef={ivmRef} schliessen={onClose} neueRunde={() => setRunde((r) => r + 1)} />
+      <Maske key={runde} {...props} ivmRef={ivmRef} schliessen={onClose} abfangenRef={abfangenRef} neueRunde={() => setRunde((r) => r + 1)} />
     </div>
   )
 }
 
-function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIlanGoster, schliessen, neueRunde, ivmRef }:
-  Props & { schliessen: () => void; neueRunde: () => void; ivmRef: React.RefObject<HTMLDivElement> }) {
+function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIlanGoster, schliessen, neueRunde, ivmRef, abfangenRef }:
+  Props & { schliessen: () => void; neueRunde: () => void; ivmRef: React.RefObject<HTMLDivElement>; abfangenRef: React.MutableRefObject<() => boolean> }) {
   const bearbeiten = !!vorgabe
   const { kategoriler } = useKategoriAgac()
   const { user, refreshUser } = useAuth()
@@ -318,6 +321,66 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const secimBekliyor = useRef(false)
   const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
+
+  // ── Fix 3 (Punkt 8): Entwurf lokal sichern, beim Schließen nachfragen, beim Öffnen anbieten ──
+  const konto = user?.id != null ? String(user.id) : ''
+  const [taslakTeklif, setTaslakTeklif] = useState<IlanTaslak | null>(null)
+  const teklifGeprueft = useRef(false)
+  useEffect(() => {
+    if (bearbeiten || !konto || teklifGeprueft.current) return
+    teklifGeprueft.current = true
+    const d = taslakOku(konto)
+    if (d) setTaslakTeklif(d)
+  }, [bearbeiten, konto])
+  const [cikisFrage, setCikisFrage] = useState(false)
+  const zuRef = useRef(false)
+  const neueDateien = useMemo(() => bilder.flatMap((b) => (b.art === 'neu' ? [b.datei] : [])), [bilder])
+  const taslakDaten = {
+    schritt: Math.max(0, schritt), hauptId, slug, title, price, pazarlik, eldenTeslim, kargoVar,
+    city, district, condition, ozellikDeger, description, fotoSayisi: neueDateien.length,
+  }
+  const taslakJson = JSON.stringify(taslakDaten)
+  const dolu = !bearbeiten && !fertig && taslakDolu(taslakDaten)
+  // Selbst sichern (entprellt). Solange das Angebot „Taslağa devam et“ offen ist, den alten Entwurf nicht überschreiben.
+  useEffect(() => {
+    if (!dolu || !konto || taslakTeklif) return
+    const z = window.setTimeout(() => taslakYaz(konto, JSON.parse(taslakJson)), 400)
+    return () => window.clearTimeout(z)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taslakJson, dolu, konto, taslakTeklif])
+  useEffect(() => {
+    if (!dolu || !konto || taslakTeklif) return
+    void fotolarYaz(konto, neueDateien)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [neueDateien, konto, taslakTeklif])
+  // Zurück/Escape/× bei ungespeicherten Eingaben → Rückfrage statt still schließen
+  abfangenRef.current = () => {
+    if (zuRef.current || !dolu || speichert) return false
+    setCikisFrage(true)
+    return true
+  }
+  const versuchSchliessen = () => { if (!abfangenRef.current()) schliessen() }
+  const taslakKaydetCik = () => {
+    if (konto) { taslakYaz(konto, taslakDaten); void fotolarYaz(konto, neueDateien) }
+    zuRef.current = true; setCikisFrage(false); schliessen()
+  }
+  const taslakSilCik = () => {
+    if (konto) taslakSil(konto)
+    zuRef.current = true; setCikisFrage(false); schliessen()
+  }
+  const taslakDevam = async () => {
+    const d = taslakTeklif
+    if (!d) return
+    setHauptId(d.hauptId); setSlug(d.slug); setBlick(d.hauptId)
+    setTitle(d.title); setPrice(d.price); setPazarlik(d.pazarlik); setEldenTeslim(d.eldenTeslim); setKargoVar(d.kargoVar)
+    setCity(d.city); setDistrict(d.district); setCondition(d.condition); setOzellikDeger(d.ozellikDeger || {})
+    setDescription(d.description)
+    const fotos = d.fotoSayisi > 0 && konto ? await fotolarOku(konto) : []
+    if (fotos.length) setBilder(fotos.map((f) => ({ art: 'neu' as const, datei: f, vorschau: URL.createObjectURL(f) })))
+    setSchritt(d.slug ? Math.min(Math.max(0, d.schritt), 4) : 0)
+    setTaslakTeklif(null)
+  }
+  const taslakYeni = () => { if (konto) taslakSil(konto); setTaslakTeklif(null) }
 
   // P15: nur eine geprüfte Kimlik zählt (Status vom Server, die T.C. selbst kommt nie an)
   const kimlikOk = kimlikTamamMi(user)
@@ -1050,6 +1113,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       }
       const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
+      // Fix 3: veröffentlicht → Entwurf verwerfen
+      if (sonuc?.ilan?.uuid && konto) taslakSil(konto)
       // Paket E (Stufe 2): bestätigte Kategorie zu Marke/Modell lernen
       if (sonuc?.ilan?.uuid && kategorieDbId) yzOgren(kategorieDbId, wertVon('marka'), wertVon('model'))
       nachOben()
@@ -1524,7 +1589,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div className="iv-top">
         <div className="kb-wrap">
           <b>{bearbeiten ? t('İlanı düzenle') : t('İlan ver')}</b>
-          <button type="button" className="kb-x" onClick={schliessen} aria-label={t('Kapat')}><i className="ti ti-x" aria-hidden="true" /></button>
+          <button type="button" className="kb-x" onClick={versuchSchliessen} aria-label={t('Kapat')}><i className="ti ti-x" aria-hidden="true" /></button>
         </div>
       </div>
       <div className="kb-wrap">
@@ -1537,6 +1602,19 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                   <h1>{bearbeiten ? t('İlanını güncelle') : t('Birkaç adımda ilanını yayınla')}</h1>
                   <p>{t('Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.')}</p>
                 </div>
+                {taslakTeklif && (
+                  <div className="iv-box" role="status" data-testid="taslak-teklif" style={{ margin: '0 0 14px' }}>
+                    <b>{t('Kaydedilmiş bir taslağın var')}</b>
+                    <p className="iv-note" style={{ margin: '4px 0 10px' }}>
+                      {t('{zaman} tarihinde kaydedildi.', { zaman: new Date(taslakTeklif.zeit).toLocaleString(yerel(), { dateStyle: 'short', timeStyle: 'short' }) })}
+                      {taslakTeklif.title ? <> · <bdi dir="auto">{taslakTeklif.title}</bdi></> : null}
+                    </p>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="kb-btn kb-btn-red kb-btn-sm" onClick={() => void taslakDevam()}>{t('Taslağa devam et')}</button>
+                      <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={taslakYeni}>{t('Yeni başla')}</button>
+                    </div>
+                  </div>
+                )}
                 {schritt >= 0 && <nav className="iv-stp" aria-label={t('Adımlar')}>
                   {SCHRITTE.map((td, i) => {
                     const frei = bearbeiten ? !!slug : i < schritt
@@ -1572,6 +1650,18 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           <aside className="iv-pvw side" aria-label={t('Önizleme')}>{seitenPanel()}</aside>
         </div>
       </div>
+      <OnayModal
+        offen={cikisFrage}
+        titel={t('İlan vermekten vazgeçiyor musun?')}
+        text={t('Girdiklerin bu cihazda taslak olarak saklanır. İlan ver’i yeniden açtığında kaldığın yerden devam edebilirsin.')}
+        bestaetigen={t('Taslağı kaydet ve çık')}
+        abbrechen={t('Düzenlemeye devam et')}
+        icon="file-pencil"
+        onBestaetigen={taslakKaydetCik}
+        onAbbrechen={() => setCikisFrage(false)}
+      >
+        <button type="button" className="kb-lnk" style={{ marginTop: 8, minHeight: 40 }} onClick={taslakSilCik}>{t('Taslağı silip çık')}</button>
+      </OnayModal>
       <OnayModal
         offen={loeschFrage}
         titel={t('İlanı sil')}

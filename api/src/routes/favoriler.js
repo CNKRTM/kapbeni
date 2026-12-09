@@ -12,6 +12,8 @@ router.get('/', authMiddleware, async (req,res)=>{
      ${oeffentlichSql('i')} AS yayinda   -- Fix-Paket 2: nicht (mehr) veröffentlichte Favoriten kennzeichnen
      FROM favoriler f JOIN ilanlar i ON i.id=f.ilan_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
      WHERE f.user_id=$1 ORDER BY f.id DESC`,[req.user.id]);
+  // Fix 3: kontobezogen → nie aus dem WebView-/Browser-Cache bedienen (App-Herz blieb leer)
+  res.set('Cache-Control','no-store');
   res.json({ilanlar:rows.map(oeffentlichListe)});
 });
 router.post('/:uuid', authMiddleware, async (req,res)=>{

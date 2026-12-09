@@ -24,16 +24,51 @@ async function tokenFuer(userId) {
     process.env.JWT_SECRET, { expiresIn: '15m' });
 }
 
-/** fetch gegen die lokale API; liefert { status, body }. */
-async function api(methode, pfad, { token, body, form } = {}) {
-  const headers = {};
+// ── Testhost-Weg für Turnstile (Fix 3, 09.12.2026) ─────────────────────────
+// API und Admin behandeln Anfragen mit Host-Header test.kapbeni.com als Testhost (lib/host.js):
+// Turnstile läuft dort mit den offiziellen Cloudflare-Testschlüsseln (Kunden-API: keine Prüfung,
+// Admin-Login: Token Pflicht, wird gegen das Test-Secret geprüft, das immer besteht). Der Admin nimmt
+// den Testhost nur bei Verbindungen von 127.0.0.1 an. Kein Laufzeitcode dafür nötig; auf kapbeni.com
+// bleibt die Live-Prüfung unverändert. fetch (undici) überschreibt den Host-Header immer, darum hier
+// node:http. TURNSTILE_TEST_TOKEN = Cloudflares Dummy-Token zu den Testschlüsseln.
+const TEST_HOST = 'test.kapbeni.com';
+const TURNSTILE_TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+function hostIstek(url, { method = 'GET', headers = {}, body, host = TEST_HOST } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const h = { ...headers, Host: host };
+    if (body != null) h['Content-Length'] = Buffer.byteLength(body);
+    const req = require(u.protocol === 'https:' ? 'https' : 'http').request(
+      { hostname: u.hostname, port: u.port, path: u.pathname + u.search, method, headers: h }, (res) => {
+        const teile = [];
+        res.on('data', (c) => teile.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(teile).toString('utf8'),
+          headers: { get: (n) => { const v = res.headers[String(n).toLowerCase()]; return v == null ? null : [].concat(v).join(', '); } } }));
+      });
+    req.on('error', reject);
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
+/** fetch oder (testHost) node:http mit Host test.kapbeni.com; liefert { status, text, headers }. */
+async function rufeRoh(url, { method = 'GET', headers = {}, body, testHost = false } = {}) {
+  if (testHost) {
+    if (body != null && typeof body !== 'string') throw new Error('testHost: nur JSON-/Text-Body');
+    return hostIstek(url, { method, headers, body });
+  }
+  const r = await fetch(url, { method, headers, body, redirect: 'manual' });
+  return { status: r.status, text: await r.text(), headers: r.headers };
+}
+
+/** Anfrage gegen die lokale API; liefert { status, body }. testHost: über test.kapbeni.com (siehe oben). */
+async function api(methode, pfad, { token, body, form, headers: extra = {}, testHost = false } = {}) {
+  const headers = { ...extra };
   if (token) headers.Authorization = `Bearer ${token}`;
   let daten;
   if (form) daten = form;
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; daten = JSON.stringify(body); }
-  const r = await fetch(BASIS + pfad, { method: methode, headers, body: daten });
-  const text = await r.text();
-  let json; try { json = JSON.parse(text); } catch { json = text; }
+  const r = await rufeRoh(BASIS + pfad, { method: methode, headers, body: daten, testHost });
+  let json; try { json = JSON.parse(r.text); } catch { json = r.text; }
   return { status: r.status, body: json };
 }
 
@@ -45,31 +80,60 @@ const q = (sql, p) => pool.query(sql, p);
 const ADMIN_BASIS = process.env.TEST_ADMIN || 'http://127.0.0.1:3002/admin/api';
 const TEST_ADMIN_EMAIL = 'ui-test-admin@test.kapbeni.com';
 const testAdminPw = () => require('fs').readFileSync('/root/kp-admin-test.pw', 'utf8').trim();
-async function adminApi(methode, pfad, { token, body, headers = {} } = {}) {
+async function adminApi(methode, pfad, { token, body, headers = {}, testHost = false } = {}) {
   const h = { ...headers };
   if (token) h.Authorization = `Bearer ${token}`;
   if (body !== undefined) h['Content-Type'] = 'application/json';
-  const r = await fetch(ADMIN_BASIS + pfad, { method: methode, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
-  const text = await r.text(); let json; try { json = JSON.parse(text); } catch { json = text; }
+  const r = await rufeRoh(ADMIN_BASIS + pfad, { method: methode, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, testHost });
+  let json; try { json = JSON.parse(r.text); } catch { json = r.text; }
+  // Sitzungen aus echten Anmeldungen dieses Laufs merken (testAdminAufraeumen schließt nur diese)
+  if (/^\/giris\/?$/.test(pfad) && r.status === 200 && json && json.token) { const d = jwt.decode(json.token); if (d && d.sid) EIGENE_SIDS.add(String(d.sid)); }
   return { status: r.status, body: json, headers: r.headers };
 }
-async function adminGiris() {
-  const { rows } = await pool.query('SELECT test_verisi FROM admin_users WHERE email=$1', [TEST_ADMIN_EMAIL]);
-  if (!rows[0]?.test_verisi) throw new Error('Test-Admin fehlt oder ist nicht als Test markiert');
-  const r = await adminApi('POST', '/giris', { body: { email: TEST_ADMIN_EMAIL, password: testAdminPw() } });
-  if (r.status === 200) return r.body.token;
-  // Seit Turnstile am Admin-Login live ist („Güvenlik doğrulaması …“), kommt ein Skript ohne Widget nicht
-  // durch. Dann wie in zzzzzz_muhasebe eine Sitzung für das Test-Admin-Konto direkt anlegen (nur aktiv +
-  // test_verisi, 20 min); /cikis schließt sie wie eine normale Sitzung. Die Turnstile-Pflicht bleibt.
-  if (r.status === 400 && /doğrulama/i.test(String(r.body && r.body.hata))) return adminSitzung(TEST_ADMIN_EMAIL);
-  throw new Error('Test-Admin-Anmeldung fehlgeschlagen: ' + r.status + ' ' + JSON.stringify(r.body));
+
+// ── Test-Admins: Vorher-Zustand sichern, nur eigene Sitzungen schließen (Fix 3, 09.12.2026) ──
+// Vorfall 09.12.: Tests schalteten am Ende pauschal ALLE Test-Admins aus (auch e2e-admin id 7) und
+// schlossen ALLE offenen Sitzungen aller Test-Admins – auch die Browser-Sitzung eines anderen Agenten.
+// Jetzt: Ein Lauf merkt sich, welche Konten er aktiviert hat (mit Vorher-Wert) und welche Sitzungen er
+// angelegt hat. testAdminAufraeumen() schließt nur diese Sitzungen und stellt nur diese Konten zurück.
+// pool.end() ruft es automatisch auf (alle Testdateien beenden damit den Pool).
+const EIGENE_SIDS = new Set();
+const ADMIN_VORHER = new Map();   // admin_users.id → aktif vor dem Lauf
+async function testAdminAktiv(email) {
+  const a = (await pool.query('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [String(email).toLowerCase()])).rows[0];
+  if (!a) throw new Error('Test-Admin fehlt oder ist kein Testkonto: ' + email + ' (node api/scripts/seed-test-admin.js)');
+  if (!ADMIN_VORHER.has(a.id)) ADMIN_VORHER.set(a.id, a.aktif);
+  if (!a.aktif) await pool.query('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
+  return a;
 }
-async function adminSitzung(email) {
-  const { rows: [a] } = await pool.query('SELECT id, email, rol FROM admin_users WHERE lower(email)=$1 AND test_verisi AND aktif', [email]);
-  if (!a) throw new Error('Test-Admin-Anmeldung fehlgeschlagen: Konto fehlt, ist nicht aktiv oder kein Testkonto');
+/** Kurze Sitzung für einen Test-Admin direkt anlegen (ohne Passwort/Turnstile); { id, sid, token }. */
+async function testAdminOturum(email, { minuten = 20, ua = 'test' } = {}) {
+  const a = await testAdminAktiv(email);
   const sid = require('crypto').randomUUID();
-  await pool.query(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
-  return jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' });
+  await pool.query(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1',$3,NOW()+($4||' minutes')::interval)`,
+    [sid, a.id, ua, String(minuten)]);
+  EIGENE_SIDS.add(sid);
+  return { id: a.id, rolId: a.rol_id, sid, token: jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: minuten + 'm' }) };
+}
+/** Nur die Sitzungen dieses Laufs schließen und nur die von ihm aktivierten Konten zurück auf aktif=false. */
+async function testAdminAufraeumen() {
+  if (EIGENE_SIDS.size) await pool.query('UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE id::text = ANY($1::text[]) AND kapandi_at IS NULL', [[...EIGENE_SIDS]]);
+  EIGENE_SIDS.clear();
+  for (const [id, aktif] of ADMIN_VORHER) if (aktif === false) await pool.query('UPDATE admin_users SET aktif=false WHERE id=$1 AND test_verisi AND aktif', [id]);
+  ADMIN_VORHER.clear();
+}
+const poolEnde = pool.end.bind(pool);
+pool.end = async (...a) => { try { await testAdminAufraeumen(); } catch (e) { console.error('[testAdminAufraeumen]', e.message); } return poolEnde(...a); };
+
+async function adminGiris() {
+  // Konto für den Lauf aktivieren (vorher meist aktif=false); zurück über testAdminAufraeumen/pool.end
+  await testAdminAktiv(TEST_ADMIN_EMAIL);
+  // Echte Anmeldung über den Testhost-Weg (Turnstile-Testschlüssel, siehe oben)
+  const r = await adminApi('POST', '/giris', { testHost: true, body: { email: TEST_ADMIN_EMAIL, password: testAdminPw(), turnstile: TURNSTILE_TEST_TOKEN } });
+  if (r.status === 200) return r.body.token;
+  // Rückfall (Login-Limit 429 oder Turnstile nicht erreichbar): Sitzung direkt anlegen, wird wie jede andere geschlossen
+  if (r.status === 429 || (r.status === 400 && /doğrulama/i.test(String(r.body && r.body.hata)))) return (await testAdminOturum(TEST_ADMIN_EMAIL)).token;
+  throw new Error('Test-Admin-Anmeldung fehlgeschlagen: ' + r.status + ' ' + JSON.stringify(r.body));
 }
 
 /** Pruefziffer-gueltige Test-T.C. (beginnt mit 9, Rest aus dem Seed). Nur fuer lokale Tests der
@@ -129,4 +193,5 @@ async function kimlikSicher(ids) {
  */
 const NUR_TESTLAUF_SQL = "(user_agent IS NULL OR user_agent NOT ILIKE 'Mozilla/%')";
 
-module.exports = { NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS };
+module.exports = { NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
+  TEST_HOST, TURNSTILE_TEST_TOKEN, rufeRoh, testAdminAktiv, testAdminOturum, testAdminAufraeumen };

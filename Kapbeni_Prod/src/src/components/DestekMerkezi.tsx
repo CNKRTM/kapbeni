@@ -252,7 +252,7 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
 
       <div className="rounded-[14px] bg-[var(--bg)] px-3.5 py-2.5 mb-3">
         <p className="text-[11px] font-extrabold text-[var(--mute)] uppercase tracking-wide mt-0 mb-1">{t('İlk açıklama')}</p>
-        <p className="text-[13px] text-[var(--ink2)] m-0 leading-relaxed break-words whitespace-pre-line">{ticket.aciklama}</p>
+        <p dir="auto" className="text-[13px] text-[var(--ink2)] m-0 leading-relaxed break-words whitespace-pre-line">{ticket.aciklama}</p>
       </div>
 
       {ladeFehler && <div className="mb-3"><Fehler text={ladeFehler} /></div>}
@@ -278,7 +278,7 @@ function TicketDetail({ ticket, onBack }: { ticket: any; onBack: () => void }) {
                 style={{ background: isAdmin ? 'var(--ink)' : 'var(--redsoft)', color: isAdmin ? '#fff' : 'var(--ink)' }}
               >
                 {isAdmin && <p className="text-[10px] font-bold mt-0 mb-1" style={{ color: 'rgba(255,255,255,.6)' }}>{t('KapBeni Destek')}</p>}
-                <p className="text-[13px] m-0 leading-relaxed break-words whitespace-pre-line">{m.metin}</p>
+                <p dir="auto" className="text-[13px] m-0 leading-relaxed break-words whitespace-pre-line">{m.metin}</p>
                 <p className="text-[10px] mt-1 mb-0" style={{ color: isAdmin ? 'rgba(255,255,255,.5)' : 'var(--mute)' }}>
                   {m.created_at ? new Date(m.created_at).toLocaleString(yerel(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
                 </p>
@@ -420,7 +420,7 @@ function TaleplerimList({ onNew, onSss }: { onNew: () => void; onSss: () => void
               <span className="font-extrabold text-[13.5px] text-[var(--ink)] truncate flex-1">{tk.konu}</span>
               <span className="text-[11px] text-[var(--mute)] flex-none">{tk.ticket_no || `#${tk.id}`}</span>
             </span>
-            <span className="block text-xs text-[var(--ink2)] truncate mb-2">{tk.aciklama}</span>
+            <span dir="auto" className="block text-xs text-[var(--ink2)] truncate mb-2">{tk.aciklama}</span>
             <span className="flex items-center gap-1.5 flex-wrap">
               <DurumBadge s={tk.durum} />
               <OncelikBadge p={tk.oncelik} />

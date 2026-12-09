@@ -9,19 +9,14 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const sharp = require('sharp');
-const { api, q, pool } = require('./_hilfe');
+const { api, q, pool, testAdminOturum, testAdminAufraeumen } = require('./_hilfe');
 
 const ADMIN = process.env.TEST_ADMIN || 'http://127.0.0.1:3002/admin/api';
 const UP = process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads';
 let SUP, DES, katAlt, kiraAlt;
 
-async function sitzung(email) {
-  const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [email])).rows[0];
-  await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
-  const sid = crypto.randomUUID();
-  await q(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
-  return jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' });
-}
+// Fix 3: über _hilfe.testAdminOturum (merkt Vorher-Zustand und eigene Sitzung)
+async function sitzung(email) { const s = await testAdminOturum(email); return s.token; }
 async function adm(method, pfad, token, { json, form } = {}) {
   const headers = { Authorization: 'Bearer ' + token };
   let body;
@@ -44,8 +39,7 @@ test.after(async () => {
     // Alte Werte zurück (yeni, yeni_bitis, yakinda) für Emlak und Kiralama
     for (const k of [katAlt, kiraAlt]) await q('UPDATE kategoriler SET yeni=$1, yeni_bitis=$2, yakinda=$3 WHERE id=$4', [k.yeni, k.yeni_bitis, k.yakinda, k.id]);
   } finally {
-    await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
-    await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
+    await testAdminAufraeumen();   // Fix 3: nur eigene Sitzungen zu, nur selbst aktivierte Test-Admins zurück
     await pool.end();
   }
 });

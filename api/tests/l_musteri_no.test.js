@@ -22,7 +22,7 @@ test('Neue Registrierung: Trigger vergibt die naechste Nummer, Antwort enthaelt 
   const mail = `kpno-${zeit}@test.kapbeni.com`;
   const max = (await q("SELECT max(split_part(musteri_no,'-',3)::bigint) AS m FROM users")).rows[0].m;
   try {
-    const r = await api('POST', '/auth/kayit', { body: { email: mail, phone: '0597' + String(zeit).slice(-7), password: 'Test-1234!', ad: 'Kp', soyad: 'Test', tc_no: require('./_hilfe').testTc(zeit + 3), dogum_yili: 1990 } });
+    const r = await api('POST', '/auth/kayit', { testHost: true, body: { email: mail, phone: '0597' + String(zeit).slice(-7), password: 'Test-1234!', ad: 'Kp', soyad: 'Test', tc_no: require('./_hilfe').testTc(zeit + 3), dogum_yili: 1990 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     assert.match(r.body.user.musteri_no, MUSTER);
     assert.ok(Number(r.body.user.musteri_no.split('-')[2]) > Number(max));

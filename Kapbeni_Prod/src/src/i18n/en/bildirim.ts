@@ -74,5 +74,10 @@ const s: Record<string, string> = {
   "satıcıyı": "the seller",
   "alıcıyı": "the buyer",
   "Filtre araması": "Filter search",
+  // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
+  "Süper İlan iptal edildi": "Süper İlan cancelled",
+  "Süper İlan süren kısaldı": "Süper İlan period shortened",
+  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}. The listing stays online as usual.",
+  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.",
 }
 export default s

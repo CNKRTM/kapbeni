@@ -351,14 +351,32 @@ export default function App() {
   // Herz-Zustand aus den echten Favoriten (UI A Stufe 4): vorher war isFavorite nur lokal
   // und nach jedem Neuladen leer.
   const [favIds, setFavIds] = useState<Set<string>>(new Set())
+  // Fix 3 (Punkt 2): In der App blieb das Herz leer, obwohl die Favoriler-Liste das İlan zeigte.
+  // Der Herz-Zustand kommt jetzt immer aus /favoriler (dieselbe Quelle wie die Liste) und wird
+  // nachgeladen: mit Wiederholung bei Fehlern, beim Zurückkehren in die App (visibilitychange),
+  // beim Öffnen einer Detailseite und wenn die Favoriler-Seite ihre Liste lädt.
+  const favNeuLaden = useRef<() => void>(() => {})
   useEffect(() => {
     // F1: Herzen des vorherigen Kontos sofort leeren, dann die des neuen Kontos laden
     setFavIds(new Set())
-    if (!isLoggedIn) return
+    if (!isLoggedIn) { favNeuLaden.current = () => {}; return }
     let aktiv = true
-    favorilerApi.getAll().then((d) => { if (aktiv) setFavIds(new Set((Array.isArray(d) ? d : []).map((l) => l.id))) }).catch(() => {})
-    return () => { aktiv = false }
+    let versuch = 0
+    let zeit: number | undefined
+    const laden = () => {
+      favorilerApi.getAll()
+        .then((d) => { if (aktiv) { versuch = 0; setFavIds(new Set((Array.isArray(d) ? d : []).map((l) => l.id))) } })
+        .catch(() => { if (aktiv && versuch < 3) { versuch++; zeit = window.setTimeout(laden, 1500 * versuch) } })
+    }
+    favNeuLaden.current = () => { window.clearTimeout(zeit); versuch = 0; laden() }
+    laden()
+    const sichtbar = () => { if (document.visibilityState === 'visible') favNeuLaden.current() }
+    document.addEventListener('visibilitychange', sichtbar)
+    return () => { aktiv = false; window.clearTimeout(zeit); document.removeEventListener('visibilitychange', sichtbar) }
   }, [isLoggedIn, kontoSchluessel])
+  // Detailseite geöffnet → Herz-Zustand frisch vom Server
+  const detailIlanId = activeTab === 'details' ? selectedListing?.id : undefined
+  useEffect(() => { if (detailIlanId) favNeuLaden.current() }, [detailIlanId])
   useEffect(() => {
     setListings((prev) => prev.some((l) => !!l.isFavorite !== favIds.has(l.id)) ? prev.map((l) => ({ ...l, isFavorite: favIds.has(l.id) })) : prev)
     setSelectedListing((prev) => (prev && !!prev.isFavorite !== favIds.has(prev.id) ? { ...prev, isFavorite: favIds.has(prev.id) } : prev))
@@ -1171,6 +1189,7 @@ export default function App() {
                 angemeldet={!!isLoggedIn}
                 onSelectProduct={selectProduct}
                 onEntfernt={(id) => setFavIds((prev) => { const n = new Set(prev); n.delete(id); return n })}
+                onGeladen={(ids) => setFavIds(new Set(ids))}
                 onKesfet={() => { setSelectedCategory(null); setActiveTab('discover') }}
                 onGiris={() => setShowAuthModal(true)}
               />

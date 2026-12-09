@@ -8,12 +8,12 @@
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
 const assert = require('node:assert');
-const { api, tokenFuer, q, pool } = require('./_hilfe');
+const { api, tokenFuer, q, pool, kimlikSicher } = require('./_hilfe');
 const { falten, logBegriff } = require('../src/lib/aramaMetin');
 const meiliSync = require('../src/lib/meiliSync');
 const intern = require('../src/routes/arama')._intern;
 
-let SATICI, token;
+let SATICI, token, kimlikZurueck;
 const ilanlar = [];
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const MARKE = 'zzbtest' + Date.now().toString(36);
@@ -45,6 +45,8 @@ async function meiliFertig() {
 test.before(async () => {
   SATICI = (await q("SELECT id FROM users WHERE email='elif.koc@test.kapbeni.com' AND test_verisi")).rows[0].id;
   assert.ok(SATICI && SATICI !== 1);
+  // Kimlik-Pflicht (Paket 26-K): Verkäuferin für den Lauf geprüft (sonst nicht öffentlich/kein Speichern), danach exakt zurück
+  kimlikZurueck = await kimlikSicher(SATICI);
   token = await tokenFuer(SATICI);
   await meiliSync.einstellungenSetzen();
   await ilanAnlegen({ baslik: `iPhone 13 ${MARKE} 128GB`, kategoriSlug: 'telefon', fiyat: 21000, durum: 'yeni_gibi' });
@@ -66,6 +68,7 @@ test.after(async () => {
     await q('DELETE FROM arama_log WHERE begriff LIKE $1', [`%${MARKE}%`]);
     await q('DELETE FROM kayitli_aramalar WHERE user_id=$1 AND arama_terimi LIKE $2', [SATICI, `%${MARKE}%`]);
   } finally {
+    if (kimlikZurueck) await kimlikZurueck().catch((e) => console.error('kimlikZurueck', e.message));
     await pool.end().catch(() => {});
     require('../src/db/pool').pool.end().catch(() => {});
   }

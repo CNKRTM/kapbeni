@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const { api, adminApi, q, pool, tokenFuer, NUR_TESTLAUF_SQL } = require('./_hilfe');
+const { api, adminApi, q, pool, tokenFuer, NUR_TESTLAUF_SQL, testAdminOturum, testAdminAufraeumen } = require('./_hilfe');
 const KDV = require('../src/lib/kdv');
 const K = require('../src/lib/kupon');
 const PS = require('../src/lib/paketSiparis');
@@ -69,20 +69,15 @@ test.before(async () => {
   kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[ZEYNEP, ELIF]])).rows;
   await q("UPDATE users SET tc_dogrulama_durumu='dogrulandi' WHERE id = ANY($1) AND test_verisi", [[ZEYNEP, ELIF]]);
   const a = (await q(`SELECT * FROM admin_users WHERE lower(email)='muhasebe-test@test.kapbeni.com' AND test_verisi`)).rows[0];
-  if (a) {
-    await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
-    const sid = crypto.randomUUID();
-    await q(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
-    MUH = jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' });
-  }
+  // Fix 3: über _hilfe.testAdminOturum (merkt Vorher-Zustand und eigene Sitzung)
+  if (a) MUH = (await testAdminOturum(a.email)).token;
 });
 test.after(async () => {
   Object.assign(F.B, { kolaybi: ORIG.kolaybi, mail: ORIG.mail });
   Object.assign(I.B, { iyzico: ORIG.iyzico, kolaybi: ORIG.ikolaybi, mail: ORIG.imail });
   await aufraeumen();
   for (const k of kimlikVorher || []) await q('UPDATE users SET tc_dogrulama_durumu=$2 WHERE id=$1', [k.id, k.tc_dogrulama_durumu]);
-  await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
-  await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
+  await testAdminAufraeumen();   // Fix 3: nur eigene Sitzungen zu, nur selbst aktivierte Test-Admins zurück
   await pool.end();
 });
 

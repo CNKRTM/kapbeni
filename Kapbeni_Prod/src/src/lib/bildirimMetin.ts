@@ -8,7 +8,7 @@
 //  Freitexte (Chat-Nachricht, Admin-Text) passen auf keine Vorlage und bleiben unverändert.
 //  Neue Backend-Texte: Vorlage hier UND in i18n/<dil>/bildirim.ts ergänzen (Test api/tests/bildirim_metin.test.js).
 // ════════════════════════════════════════════════════════════════════════════
-import { t, aktifDil } from './dil'
+import { t, aktifDil, yerel } from './dil'
 
 export const VORLAGEN: string[] = [
   "{kim} size mesaj gönderdi",
@@ -78,6 +78,11 @@ export const VORLAGEN: string[] = [
   "{siparis} numaralı siparişiniz onaylandı. Paketiniz hesabınıza tanımlandı.",
   "İade yapıldı: {tutar}",
   "{siparis} numaralı siparişinizin tutarı ödeme kuruluşuna iade edildi. Kartınıza yansıma süresi bankanıza bağlıdır.",
+  // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt (api/src/lib/iade.js superIptalBildirimi)
+  "Süper İlan iptal edildi",
+  "Süper İlan süren kısaldı",
+  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.",
+  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.",
 ]
 
 /** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */
@@ -103,15 +108,28 @@ function derle(): Muster[] {
   return muster
 }
 
+// Fix 3 (Punkt 9): Beträge, die das Backend türkisch einsetzt („40,80 TL“, „1.500 TL“), nach Sprache formatieren.
+// Mit Kuruş → immer 2 Nachkommastellen, ohne → ganze Zahl; Zeichen einheitlich „₺“.
+const TL_RE = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s?(?:TL|₺)(?![\p{L}\d])/gu
+export function tlNachSprache(text: string): string {
+  return text.replace(TL_RE, (_g, ganz: string, kurus?: string) => {
+    const n = Number(ganz.replace(/\./g, '') + (kurus ? '.' + kurus : ''))
+    if (!Number.isFinite(n)) return _g
+    const st = kurus ? 2 : 0
+    try { return new Intl.NumberFormat(yerel(), { minimumFractionDigits: st, maximumFractionDigits: st }).format(n) + ' ₺' } catch { return _g }
+  })
+}
+
 /** Türkischen Bildirim-Text in die aktive Sprache bringen (ohne Treffer: unverändert). */
 export function bildirimCevir(s: string | null | undefined): string {
   const text = String(s ?? '')
-  if (!text || aktifDil() === 'tr') return text
+  if (!text) return text
+  if (aktifDil() === 'tr') return tlNachSprache(text)
   for (const m of derle()) {
     const r = m.re.exec(text)
     if (!r) continue
     const p: Record<string, string> = {}
-    m.namen.forEach((n, i) => { const w = r[i + 1]; p[n] = PARAM_WOERTER.has(w) ? t(w) : w })
+    m.namen.forEach((n, i) => { const w = r[i + 1]; p[n] = PARAM_WOERTER.has(w) ? t(w) : tlNachSprache(w) })
     return t(m.vorlage, p)
   }
   return text

@@ -246,7 +246,9 @@ router.get('/siparislerim', authMiddleware, async (req, res) => {
   // Fix-Paket 2 (Punkt 17): je Bestellung, ob der Kunde stornieren kann (Betrag, Abzug, Frist) und Stand einer İade
   const ek = await require('../lib/musteriIptal').listeyeEkle(rows).catch(() => rows.map((r) => ({ r, iptal: null, iade: null })));
   res.json(ek.map(({ r, iptal, iade }) => ({ ...PS.kundeGorunum(r), iptal,
-    iade: iade ? { durum: iade.durum, odeme_durum: iade.odeme_durum, tutar: Number(iade.tutar), kaynak: iade.kaynak || 'admin', created_at: iade.created_at } : null })));
+    // Fix 3 (Punkt 10): kismi = Teil-İade (Rechnung bleibt, iade belgesi separat) → SPA kennzeichnet Fatura-Knopf
+    iade: iade ? { durum: iade.durum, odeme_durum: iade.odeme_durum, tutar: Number(iade.tutar), kaynak: iade.kaynak || 'admin', created_at: iade.created_at,
+      kismi: Number(iade.tutar) < Number(r.odenen_tutar || r.toplam) - 0.005 } : null })));
 });
 
 // Fix-Paket 2 (Punkt 17): Kunde storniert eine bezahlte Bestellung selbst (Body {sebep, not?, onay:true})

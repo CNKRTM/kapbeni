@@ -3,15 +3,16 @@
 // Eigene Testkonten (@test.kapbeni.com, test_verisi=true), am Ende vollstaendig entfernt.
 const test = require('node:test');
 const assert = require('node:assert');
-const { q, BASIS } = require('./_hilfe');
+const { q, BASIS, rufeRoh, kimlikSicher } = require('./_hilfe');
 const olay = require('../src/lib/olay');
 
 const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 async function rufe(methode, pfad, { token, body, ip = '85.105.44.21' } = {}) {
   const h = { 'Content-Type': 'application/json', 'User-Agent': UA_IPHONE, 'X-Real-IP': ip };
   if (token) h.Authorization = 'Bearer ' + token;
-  const r = await fetch(BASIS + pfad, { method: methode, headers: h, body: body ? JSON.stringify(body) : undefined });
-  let j; try { j = await r.json(); } catch { j = null; }
+  // Fix 3: über den Testhost test.kapbeni.com (Turnstile mit Cloudflare-Testschlüsseln, siehe _hilfe)
+  const r = await rufeRoh(BASIS + pfad, { method: methode, headers: h, body: body ? JSON.stringify(body) : undefined, testHost: true });
+  let j; try { j = JSON.parse(r.text); } catch { j = null; }
   return { status: r.status, body: j };
 }
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +48,8 @@ test('Ereignisse aus den Routen', async () => {
       [`olay2-${z}@test.kapbeni.com`, '+90597' + String(z + 2).slice(-7)])).rows[0];
     ids.push(bu.id);
     const b = { user: { id: bu.id }, token: await require('./_hilfe').tokenFuer(bu.id) };
+    // Kimlik-Pflicht (Paket 26-K): beide eigenen Testkonten für den Lauf geprüft (werden am Ende gelöscht)
+    await kimlikSicher([a.user.id, b.user.id]);
     let r = await rufe('POST', '/auth/giris', { body: { email: `olay1-${z}@test.kapbeni.com`, password: 'falsch' } });
     assert.strictEqual(r.status, 401);
     r = await rufe('POST', '/auth/giris', { body: { email: `olay1-${z}@test.kapbeni.com`, password: 'Test-1234!' }, ip: '176.33.10.8' });

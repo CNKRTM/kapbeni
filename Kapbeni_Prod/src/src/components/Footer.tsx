@@ -3,6 +3,7 @@
 // Spalten: Logo | Kurumsal | Yasal | Paketler (Links → #/paketler?tip=bireysel|kurumsal, Preisseite) | Yardım | İletişim
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
+import SurumEtiketi from './kb/SurumEtiketi'
 import { useEffect, useState } from 'react'
 import { ve } from '../api'
 import { SIRKET, tamAdres, sirketYukle, useSirketSurum, siteMetni } from '../data/sirket'
@@ -118,7 +119,7 @@ export default function Footer() {
             </address>
           </details>
           <div className="bot">
-            <span>© {new Date().getFullYear()} {t('{marka} – bir Compendus ürünüdür', { marka: SIRKET.marka })} · v{__APP_VERSION__}</span>
+            <span>© {new Date().getFullYear()} {t('{marka} – bir Compendus ürünüdür', { marka: SIRKET.marka })} · <SurumEtiketi /></span>
             <DilSecici yukari />
           </div>
         </div>

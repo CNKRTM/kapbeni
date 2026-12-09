@@ -96,7 +96,14 @@ test('POST mit kaputtem Bild: 400, kein Inserat, Fehler fuer den Admin protokoll
   const vorher = (await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1 AND baslik=$2', [TESTKONTO, TITEL])).rows[0].n;
   const f = new FormData();
   for (const [k, v] of Object.entries({ baslik: TITEL, aciklama: 'Kaputtes Bild', fiyat: '100', sehir: 'Aksaray', durum: 'kullanilmis' })) f.append(k, v);
-  f.append('fotograflar', new Blob([Buffer.from('das ist kein jpeg '.repeat(50))], { type: 'image/jpeg' }), 'kaputt.jpg');
+  // Seit der Byte-Prüfung (bildFormat.formatErkennen) scheitert reiner Text schon vorher mit „biçimi desteklenmiyor“.
+  // Für den sharp-Pfad (Fehler-Job) braucht es eine Datei mit JPEG-Kopf, aber kaputtem Inhalt.
+  const g = new FormData();
+  for (const [k, v] of Object.entries({ baslik: TITEL, aciklama: 'Kein Bild', fiyat: '100', sehir: 'Aksaray', durum: 'kullanilmis' })) g.append(k, v);
+  g.append('fotograflar', new Blob([Buffer.from('das ist kein jpeg '.repeat(50))], { type: 'image/jpeg' }), 'text.jpg');
+  const t = await api('POST', '/ilanlar', { token, form: g });
+  assert.strictEqual(t.status, 400); assert.match(t.body.hata, /biçimi desteklenmiyor/);
+  f.append('fotograflar', new Blob([Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('das ist kein jpeg '.repeat(50))])], { type: 'image/jpeg' }), 'kaputt.jpg');
   const r = await api('POST', '/ilanlar', { token, form: f });
   assert.strictEqual(r.status, 400);
   assert.match(r.body.hata, /Fotoğraf işlenemedi/);
@@ -201,5 +208,7 @@ test('Video: Job → 720p H.264/AAC/faststart + WebP-Poster; kaputte Datei → h
 });
 
 let tcZurueck = null;
-test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); });
-test.after(async () => { if (tcZurueck) await tcZurueck(); await pool.end(); });
+// Kimlik-Pflicht (Paket 26-K): Testkonto für den Lauf geprüft, danach exakt zurück (erst Kimlik, dann T.C.)
+let kimlikZurueck = null;
+test.before(async () => { tcZurueck = await require('./_hilfe').tcSicher(require('./_hilfe').TESTKONTO); kimlikZurueck = await require('./_hilfe').kimlikSicher(require('./_hilfe').TESTKONTO); });
+test.after(async () => { if (kimlikZurueck) await kimlikZurueck(); if (tcZurueck) await tcZurueck(); await pool.end(); });

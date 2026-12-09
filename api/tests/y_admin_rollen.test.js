@@ -9,17 +9,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
-const { adminApi, q, pool } = require('./_hilfe');
+const { adminApi, q, pool, testAdminOturum, testAdminAufraeumen } = require('./_hilfe');
 const { routeYetki } = require('../../admin/yetki');
 
-async function sitzung(email) {
-  const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [email])).rows[0];
-  if (!a) throw new Error('Test-Admin fehlt: ' + email + ' (node api/scripts/seed-test-admin.js)');
-  await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
-  const sid = crypto.randomUUID();
-  await q(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','test',NOW()+interval '20 minutes')`, [sid, a.id]);
-  return { id: a.id, token: jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '20m' }) };
-}
+// Fix 3: über _hilfe.testAdminOturum (merkt Vorher-Zustand und eigene Sitzung)
+async function sitzung(email) { const s = await testAdminOturum(email); return { id: s.id, rolId: s.rolId, token: s.token }; }
 let SUP, DES, MUH;
 test.before(async () => {
   SUP = await sitzung('ui-test-admin@test.kapbeni.com');
@@ -27,8 +21,7 @@ test.before(async () => {
   MUH = await sitzung('muhasebe-test@test.kapbeni.com');
 });
 test.after(async () => {
-  await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND admin_id IN (SELECT id FROM admin_users WHERE test_verisi)`);
-  await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
+  await testAdminAufraeumen();   // Fix 3: nur eigene Sitzungen zu, nur selbst aktivierte Test-Admins zurück
   await pool.end();
 });
 

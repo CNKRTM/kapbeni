@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { api, tokenFuer, q, pool, BASIS, tcSicher } = require('./_hilfe');
+const { api, tokenFuer, q, pool, BASIS, tcSicher, kimlikSicher } = require('./_hilfe');
 
 const PORT = 3919;
 const CFG = { accountId: 'test', accessKeyId: 'AKIDTEST', secretAccessKey: 'geheim-test', bucket: 'kapbeni-medya', endpoint: `http://127.0.0.1:${PORT}` };
@@ -71,6 +71,7 @@ test.before(async () => {
   await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok));
   uid = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi) VALUES($1,'!','Medya','Test',true) RETURNING id`, [MAIL])).rows[0].id;
   tcZurueck = await tcSicher(uid);
+  await kimlikSicher(uid);   // Kimlik-Pflicht (Paket 26-K); eigenes Konto, wird am Ende gelöscht
   tok = await tokenFuer(uid);
 });
 test.after(async () => {

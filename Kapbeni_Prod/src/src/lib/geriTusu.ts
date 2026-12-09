@@ -70,10 +70,18 @@ const offeneOverlays = (): string[] => {
  * @param kapat  schließt das Fenster wirklich (State im Aufrufer)
  * @returns      Schließen-Funktion für X/Escape/Vazgeç (geht per history.back())
  */
-export function useGeriKapat(acik: boolean, kapat: () => void, { escape = false }: { escape?: boolean } = {}): () => void {
+export function useGeriKapat(acik: boolean, kapat: () => void, { escape = false, abfangen }: {
+  escape?: boolean
+  /** Fix 3 (İlan-Assistent): gibt true zurück, wenn das Schließen per Zurück/Escape abgefangen wird
+   *  (z. B. Rückfrage bei ungespeicherten Eingaben). Das Fenster bleibt dann offen, der History-Eintrag
+   *  wird neu angelegt. */
+  abfangen?: () => boolean
+} = {}): () => void {
   const schluessel = useRef<string>('')
   const kapatRef = useRef(kapat)
   kapatRef.current = kapat
+  const abfangenRef = useRef(abfangen)
+  abfangenRef.current = abfangen
 
   useEffect(() => {
     if (!acik) return
@@ -87,6 +95,15 @@ export function useGeriKapat(acik: boolean, kapat: () => void, { escape = false 
     const onPop = () => {
       // Unser Eintrag ist nicht mehr im Stapel → Fenster schließen.
       if (schluessel.current === k && !offeneOverlays().includes(k)) {
+        // Abgefangen (Rückfrage): Eintrag neu anlegen, Fenster bleibt offen
+        if (abfangenRef.current?.()) {
+          nachZurueck(() => {
+            if (schluessel.current !== k) return
+            const s = window.history.state || {}
+            window.history.pushState({ ...s, ov: [...offeneOverlays(), k] }, '', window.location.href)
+          })
+          return
+        }
         schluessel.current = ''
         kapatRef.current()
       }
@@ -99,6 +116,7 @@ export function useGeriKapat(acik: boolean, kapat: () => void, { escape = false 
       const ov = offeneOverlays()
       if (ov.length && ov[ov.length - 1] !== k) return
       e.stopPropagation()
+      if (abfangenRef.current?.()) return
       if (ov.includes(k)) zurueck(); else { schluessel.current = ''; kapatRef.current() }
     }
     window.addEventListener('popstate', onPop)

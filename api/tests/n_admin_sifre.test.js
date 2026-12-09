@@ -4,15 +4,18 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
-const { adminApi, adminGiris, q, pool, TEST_ADMIN_EMAIL } = require('./_hilfe');
+const { adminApi, adminGiris, testAdminAktiv, q, pool, TEST_ADMIN_EMAIL, TURNSTILE_TEST_TOKEN } = require('./_hilfe');
+// Fix 3: Turnstile ist live – Anfragen mit Turnstile-Pflicht laufen über den Testhost (Testschlüssel, siehe _hilfe)
+const TH = { testHost: true };
 test.after(() => pool.end());
 
 test('Şifremi unuttum: neutral, Token einmalig, Regeln, Sitzungen zu', async () => {
   const admin = (await q('SELECT id, password_hash FROM admin_users WHERE email=$1 AND test_verisi=true', [TEST_ADMIN_EMAIL])).rows[0];
   assert.ok(admin, 'Test-Admin vorhanden');
+  await testAdminAktiv(TEST_ADMIN_EMAIL);   // „bekannt“ braucht ein aktives Konto; Vorher-Zustand stellt pool.end() her
   try {
-    const unbekannt = await adminApi('POST', '/sifre-unuttum', { body: { email: 'gibt-es-nicht-' + Date.now() + '@test.kapbeni.com' } });
-    const bekannt = await adminApi('POST', '/sifre-unuttum', { body: { email: TEST_ADMIN_EMAIL } });
+    const unbekannt = await adminApi('POST', '/sifre-unuttum', { ...TH, body: { email: 'gibt-es-nicht-' + Date.now() + '@test.kapbeni.com', turnstile: TURNSTILE_TEST_TOKEN } });
+    const bekannt = await adminApi('POST', '/sifre-unuttum', { ...TH, body: { email: TEST_ADMIN_EMAIL, turnstile: TURNSTILE_TEST_TOKEN } });
     assert.strictEqual(unbekannt.status, 200); assert.strictEqual(bekannt.status, 200);
     assert.strictEqual(unbekannt.body.mesaj, bekannt.body.mesaj, 'Antwort verraet nicht, ob das Konto existiert');
     assert.ok(['log', 'resend'].includes(bekannt.body.mail_kanali));
@@ -38,7 +41,7 @@ test('Şifremi unuttum: neutral, Token einmalig, Regeln, Sitzungen zu', async ()
     assert.strictEqual(r.status, 400, 'einmal nutzbar');
     r = await adminApi('GET', '/ben', { token: sessionToken });
     assert.strictEqual(r.status, 401, 'offene Sitzungen nach Passwortwechsel geschlossen');
-    r = await adminApi('POST', '/giris', { body: { email: TEST_ADMIN_EMAIL, password: neu } });
+    r = await adminApi('POST', '/giris', { ...TH, body: { email: TEST_ADMIN_EMAIL, password: neu, turnstile: TURNSTILE_TEST_TOKEN } });
     assert.strictEqual(r.status, 200, 'Anmeldung mit neuem Passwort');
 
     // Abgelaufener Token

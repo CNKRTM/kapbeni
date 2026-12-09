@@ -136,8 +136,8 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
                 <div className="tx">
                   <b>{d.yorum_sahibi_ad || t('Üye')} <span className="kb-hs-tag" style={{ marginLeft: 4 }}>{d.rol === 'alici' ? t('alıcı olarak') : t('satıcı olarak')}</span></b>
                   <small><Yildizlar puan={Number(d.puan) || 0} /> {tarih(d.created_at)}</small>
-                  {d.yorum && <p>{d.yorum}</p>}
-                  {d.cevap && <p className="kb-dg-cevap"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
+                  {d.yorum && <p dir="auto">{d.yorum}</p>}
+                  {d.cevap && <p className="kb-dg-cevap" dir="auto"><i className="ti ti-corner-down-right" /> {d.cevap}</p>}
                 </div>
                 {user && <button className="kb-lnk" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setDgModus({ art: 'sikayet', id: d.id })}>{t('Şikayet et')}</button>}
               </div>

@@ -12,7 +12,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { chromium } = require('/opt/_pwtest/node_modules/playwright-core');
-const { q, pool } = require('../_hilfe');
+const { q, pool, testAdminOturum, testAdminAufraeumen } = require('../_hilfe');
 
 const BASIS = process.env.ADMIN_BASIS || 'http://127.0.0.1:3002/admin';
 const AUS = '/tmp/kp-ui';
@@ -23,13 +23,8 @@ const fehler = [];
 const pruefe = (bed, text) => { if (!bed) fehler.push(text); console.log(`${bed ? 'OK  ' : 'FEHL'} ${text}`); };
 const EMAIL = { super: 'ui-test-admin@test.kapbeni.com', destek: 'destek-test@test.kapbeni.com', muhasebe: 'muhasebe-test@test.kapbeni.com' };
 
-async function token(rolle) {
-  const a = (await q('SELECT * FROM admin_users WHERE lower(email)=$1 AND test_verisi', [EMAIL[rolle]])).rows[0];
-  await q('UPDATE admin_users SET aktif=true WHERE id=$1 AND test_verisi', [a.id]);
-  const sid = crypto.randomUUID();
-  await q(`INSERT INTO admin_oturumlar(id,admin_id,ip,user_agent,bitis) VALUES($1,$2,'127.0.0.1','ui-test',NOW()+interval '15 minutes')`, [sid, a.id]);
-  return jwt.sign({ id: a.id, email: a.email, rol: a.rol, kaynak: 'admin', sid }, process.env.JWT_SECRET, { expiresIn: '15m' });
-}
+// Fix 3: über _hilfe.testAdminOturum – merkt Vorher-Zustand (aktif) und die eigene Sitzung
+async function token(rolle) { return (await testAdminOturum(EMAIL[rolle], { minuten: 15, ua: 'ui-test' })).token; }
 async function seite(browser, b, rolle) {
   const ctx = await browser.newContext({ viewport: { width: b.width, height: b.height } });
   const t = await token(rolle);
@@ -170,8 +165,7 @@ const SZENARIEN = {
   } catch (e) { fehler.push('Abbruch: ' + e.message); console.log('FEHL Abbruch', e.message); }
   finally {
     await browser.close();
-    await q(`UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE kapandi_at IS NULL AND user_agent='ui-test'`);
-    await q('UPDATE admin_users SET aktif=false WHERE test_verisi');
+    await testAdminAufraeumen();   // nur eigene Sitzungen zu, nur selbst aktivierte Test-Admins zurück
     await pool.end();
   }
   console.log(fehler.length ? `\n${fehler.length} FEHLER` : '\nALLES OK');
