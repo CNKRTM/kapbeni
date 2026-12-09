@@ -127,6 +127,9 @@ test('Punkt 2+3: Frontend-Formatierer nutzen den zentralen Helfer (para, formatF
   assert.match(lies('lib', 'bildirimMetin.ts'), /kennungenIsolieren\(t\(m\.vorlage, p\), rtl\(\)\)/);
   const dash = lies('pages', 'Dashboard.tsx');
   assert.match(dash, /<bdi dir="ltr">\{s\.siparis_no\}<\/bdi> · <bdi>\{tarih\(s\.created_at\)\}<\/bdi>/);
+  // Browser-Prüfung 320 px/AR: letzte feste „ ₺“ (Startseiten-Demo, Preisspanne der Ergebnisseite)
+  assert.ok(!/<\/span> ₺|1\.650 ₺/.test(lies('components', 'kb', 'UygulamaBlok.tsx')), 'UygulamaBlok');
+  assert.match(lies('pages', 'Discover.tsx'), /\.replace\(\/ ₺\/g, '\\u00a0₺'\)/);
   assert.match(lies('pages', 'Details.tsx'), /<bdi dir="ltr">#\{ilanNo\}<\/bdi>/);
 });
 

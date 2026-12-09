@@ -293,7 +293,7 @@ export default function Discover({
           <input className="kb-inp" inputMode="numeric" placeholder={t('En çok')} aria-label={t('En çok fiyat')} value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} />
         </div>
         {/* Stufe E: Spanne als Hinweis statt im Platzhalter (dort am Desktop abgeschnitten) */}
-        {fiyatSpanne && <small className="kb-fspan">{t('Bu sonuçlarda {min} – {max} ₺', { min: fmtN(Math.floor(fiyatSpanne.min)), max: fmtN(Math.ceil(fiyatSpanne.max)) })}</small>}
+        {fiyatSpanne && <small className="kb-fspan">{/* Fix 4: ₺ mit geschütztem Leerzeichen (Übersetzungen enthalten „ ₺“) */}{t('Bu sonuçlarda {min} – {max} ₺', { min: fmtN(Math.floor(fiyatSpanne.min)), max: fmtN(Math.ceil(fiyatSpanne.max)) }).replace(/ ₺/g, '\u00a0₺')}</small>}
       </div>
 
       {/* Stufe E: leere Facette ausblenden statt „Bu sonuçlarda durum bilgisi yok“ */}

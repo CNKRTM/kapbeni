@@ -127,7 +127,8 @@ export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
           <div className={`kb-ps${schritt === 2 ? ' on' : ''}`}>
             <div className="lbl">{t('Adım {n} / {m}', { n: 3, m: 4 })}</div>
             <h6>{t('Fiyat')}</h6>
-            <div className="pin"><span>{Number(preis).toLocaleString(yerel())}</span> ₺<span className="cur" /></div>
+            {/* Fix 4: Betrag und ₺ nie getrennt, in AR als LTR-Einheit */}
+            <div className="pin" dir="ltr"><span>{Number(preis).toLocaleString(yerel())}</span>{'\u00a0'}₺<span className="cur" /></div>
             <div className={`seg${pazarlik ? ' r' : ''}`}><b>{t('Sabit fiyat')}</b><b>{t('Pazarlık payı var')}</b></div>
             <div className="pnote">{pazarlik ? t('Alıcılar teklif verebilir, fiyatta anlaşırsınız.') : t('Alıcılar ilan fiyatını görür.')}</div>
           </div>
@@ -138,7 +139,7 @@ export default function UygulamaBlok({ onIlanVer }: { onIlanVer: () => void }) {
               <img src={FOTO} alt="" loading="lazy" />
               <span>
                 <b>{t('Süet sneaker, 42 numara')}</b>
-                <small>{gewaehlt ? `${gewaehlt.label}${unter[1] ? ' › ' + unter[1].label : ''}` : t('Kategori')}<br />1.650 ₺ · {t('Pazarlık payı var')}</small>
+                <small>{gewaehlt ? `${gewaehlt.label}${unter[1] ? ' › ' + unter[1].label : ''}` : t('Kategori')}<br /><bdi dir="ltr">1.650{'\u00a0'}₺</bdi> · {t('Pazarlık payı var')}</small>
               </span>
             </div>
             <div className="pub">{t('Yayınla')}</div>
