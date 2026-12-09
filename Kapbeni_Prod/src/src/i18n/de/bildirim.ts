@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "Neue Anzeige in deiner gespeicherten Suche: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "{n} neue Anzeigen in deiner gespeicherten Suche: {ad}",
   "Süper İlan süren yarın bitiyor": "Deine Super-Anzeige läuft morgen ab",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Die Super-Laufzeit von „{ilan}“ endet morgen. Wenn du möchtest, kannst du verlängern.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Die Super-Laufzeit von „{ilan}“ endet morgen. Wenn du möchtest, kannst du verlängern.",
   "Süper İlan süren bitti": "Deine Super-Anzeige ist abgelaufen",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Die Super-Laufzeit von „{ilan}“ ist beendet. Die Anzeige bleibt normal online.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Die Super-Laufzeit von „{ilan}“ ist beendet. Die Anzeige bleibt normal online.",
   "İlanın yayında": "Deine Anzeige ist online",
   "{n} ilanın yayında": "{n} deiner Anzeigen sind online",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "Deine Identität ist bestätigt. „{ilan}“ ist jetzt online.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "Deine Identität ist bestätigt. „{ilan}“ ist jetzt online.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "Deine Identität ist bestätigt. Deine wartenden Anzeigen sind jetzt online.",
   "Bekleyen ilanların silindi": "Deine wartenden Anzeigen wurden gelöscht",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "Da deine Identität nicht innerhalb von {gun} Tagen bestätigt wurde, wurden {n} unveröffentlichte Anzeigen gelöscht. Dein Konto bleibt bestehen; bestätige deine Identität in der Kap-Beni-App, um wieder zu inserieren.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "Süper İlan storniert",
   "Süper İlan süren kısaldı": "Süper-İlan-Laufzeit verkürzt",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Der Süper İlan deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} beendet. Erstattung: {tutar}. Die Anzeige bleibt normal online.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} verkürzt. Erstattung: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Der Süper İlan deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} beendet. Erstattung: {tutar}. Die Anzeige bleibt normal online.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} verkürzt. Erstattung: {tutar}.",
 }
 export default s

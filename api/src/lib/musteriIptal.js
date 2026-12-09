@@ -10,6 +10,10 @@
 //  Bilgilendirme, İptal/İade, Kullanım Koşulları); laut Burak vom Anwalt bestätigt.
 //  Nur ein Vorgang je Bestellung: Unique-Index siparis_iadeleri(siparis_id) + Sperre (pg_try_advisory_lock in iade.uygula)
 //  + Sperre im Prozess (Doppelklick). Admin-İade bleibt unverändert (voll oder Teil frei wählbar).
+//  Fix 4: kapbeni-api läuft im cluster-Modus – die Prozess-Sperre allein reicht dort nicht. Deshalb hält iptalEt
+//  zusätzlich eine eigene Advisory-Sperre (Namensraum KILIT_MUSTERI, über alle Worker) für den ganzen Vorgang und
+//  prüft den Stand erst danach. Die zweite gleichzeitige Anfrage bekommt sofort 409, ohne Log-, Ereignis- oder
+//  Zahlungsaufruf; eine spätere sieht den fertigen Vorgang und bekommt 409 „zaten iade edildi“.
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
 
@@ -62,6 +66,7 @@ async function listeyeEkle(rows) {
 }
 
 const _laufend = new Set();
+const KILIT_MUSTERI = 727302;   // pg_advisory_lock-Namensraum „Kunden-Storno“ (zweiter Schlüssel = siparis_id)
 
 /**
  * Stornierung ausführen. → { ok, siparis_no, iade: {durum, odeme_durum, tutar}, kesinti, odenen }
@@ -77,6 +82,13 @@ async function iptalEt({ siparisNo, userId, gerekce, not, onay, ip, userAgent })
   if (!s) throw new IptalHata('Sipariş bulunamadı', 404);
   if (_laufend.has(s.id)) throw new IptalHata('İptal işlemi zaten sürüyor', 409, 'isleniyor');
   _laufend.add(s.id);
+  // Sperre über alle Worker (cluster): eigene Verbindung, solange der Vorgang läuft
+  let kc = null; let gesperrt = false;
+  try {
+    kc = await pool.connect();
+    gesperrt = (await kc.query('SELECT pg_try_advisory_lock($1, $2) AS ok', [KILIT_MUSTERI, s.id])).rows[0].ok;
+  } catch (e) { if (kc) kc.release(); _laufend.delete(s.id); throw e; }
+  if (!gesperrt) { kc.release(); _laufend.delete(s.id); throw new IptalHata('İptal işlemi zaten sürüyor', 409, 'isleniyor'); }
   try {
     const cfg = await ayar();
     const { rows: [vorh] } = await pool.query('SELECT * FROM siparis_iadeleri WHERE siparis_id=$1', [s.id]);
@@ -105,7 +117,7 @@ async function iptalEt({ siparisNo, userId, gerekce, not, onay, ip, userAgent })
         kesinti_yuzde: d.kesinti_yuzde, kesinti: d.kesinti, iade_tutari: d.iade_tutari, iade_id: iadeKayit?.id || null,
         gateway_ref: iadeKayit ? (iadeKayit.iade_ref || `KB-IADE-${iadeKayit.id}`) : null, odeme_ref: iadeKayit?.odeme_ref || null,
         durum: iadeKayit?.durum || null, odeme_durum: iadeKayit?.odeme_durum || null, hata: hata ? String(hata.message).slice(0, 300) : null },
-      yontem: 'MUSTERI', kaynak: 'musteri_iptal' });
+      yontem: 'MUSTERI', kaynak: 'musteri_iptal', ip, userAgent });
     await require('./olay').yaz({ userId, olay: 'siparis_iptal', hedefTip: 'siparis', hedefId: no, ip, userAgent,
       detay: { sebep: gerekce, iade_tutari: d.iade_tutari, kesinti: d.kesinti, durum: iadeKayit?.durum || null } });
     if (hata) {
@@ -114,7 +126,11 @@ async function iptalEt({ siparisNo, userId, gerekce, not, onay, ip, userAgent })
     }
     return { ok: true, siparis_no: no, odenen: d.odenen, kesinti: d.kesinti, kesinti_yuzde: d.kesinti_yuzde,
       iade: { durum: i.durum, odeme_durum: i.odeme_durum, tutar: Number(i.tutar) } };
-  } finally { _laufend.delete(s.id); }
+  } finally {
+    _laufend.delete(s.id);
+    await kc.query('SELECT pg_advisory_unlock($1, $2)', [KILIT_MUSTERI, s.id]).catch(() => {});
+    kc.release();
+  }
 }
 
-module.exports = { GRUENDE, IptalHata, durumHesapla, listeyeEkle, iptalEt, ayar };
+module.exports = { GRUENDE, IptalHata, durumHesapla, listeyeEkle, iptalEt, ayar, KILIT_MUSTERI };

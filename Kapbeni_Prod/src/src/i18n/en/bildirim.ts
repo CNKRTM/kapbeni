@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "New listing in your saved search: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "{n} new listings in your saved search: {ad}",
   "Süper İlan süren yarın bitiyor": "Your Super listing ends tomorrow",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "The Super period of \"{ilan}\" ends tomorrow. You can extend it if you like.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "The Super period of \"{ilan}\" ends tomorrow. You can extend it if you like.",
   "Süper İlan süren bitti": "Your Super listing has ended",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Super period of \"{ilan}\" has ended. Your listing stays online as a regular listing.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Super period of \"{ilan}\" has ended. Your listing stays online as a regular listing.",
   "İlanın yayında": "Your listing is live",
   "{n} ilanın yayında": "{n} of your listings are live",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "Your identity is verified. \"{ilan}\" is now live.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "Your identity is verified. \"{ilan}\" is now live.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "Your identity is verified. Your pending listings are now live.",
   "Bekleyen ilanların silindi": "Your pending listings were deleted",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "Because your identity was not verified within {gun} days, {n} unpublished listings were deleted. Your account stays open; verify your identity in the Kap Beni app to post again.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "Süper İlan cancelled",
   "Süper İlan süren kısaldı": "Süper İlan period shortened",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}. The listing stays online as usual.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}. The listing stays online as usual.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.",
 }
 export default s

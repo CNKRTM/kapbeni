@@ -683,6 +683,11 @@ img,video{max-width:100%}
 .kb-hs-row .tx p{font-size:13px;color:var(--ink2);margin:4px 0 0;overflow-wrap:anywhere}
 .kb-hs-row .th{width:56px;height:56px;border-radius:12px;overflow:hidden;background:#EEF0F3;flex:none;display:grid;place-items:center;color:var(--mute)}
 .kb-hs-row .th img{width:100%;height:100%;object-fit:cover}
+/* Nachtrag Handy-Test (Fix 4): Siparişlerim – Titel/Nummer volle Breite und umbrechend, Betrag/Status/Knöpfe darunter */
+.kb-hs-row.kb-hs-sip{flex-wrap:wrap;align-items:flex-start}
+.kb-hs-sip .tx{flex:1 1 calc(100% - 52px)}
+.kb-hs-sip .tx b{white-space:normal;overflow-wrap:anywhere}
+.kb-hs-sip .sip-r{flex:1 1 100%;min-width:0;margin-inline-start:52px;text-align:end}
 .kb-hs-row .ac{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
 .kb-hs-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--ink2);white-space:nowrap}
 .kb-hs-tag.ok{background:#E7F6EE;color:var(--green)}.kb-hs-tag.red{background:var(--redsoft);color:var(--red2)}.kb-hs-tag.gold{background:#FFF4D6;color:#7A5600}.kb-hs-tag.wh{background:rgba(255,255,255,.94);color:var(--ink)}
@@ -1416,6 +1421,8 @@ html.kb-app .kb-sl-pf,html.kb-app .kb-arrows{display:none!important}
 .kb-sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:var(--kb-shadow-sm);transition:transform .15s}
 .kb-sw.on{background:var(--red)}
 .kb-sw.on span{transform:translateX(18px)}
+/* Nachtrag Handy-Test: in RTL startet der Knopf rechts (vorher left:3px + -18px → links außerhalb der Spur) */
+[dir=rtl] .kb-sw span{left:auto;right:3px}
 [dir=rtl] .kb-sw.on span{transform:translateX(-18px)}
 .kb-sw:disabled{opacity:.5}
 .kb-ba{display:grid;gap:10px}

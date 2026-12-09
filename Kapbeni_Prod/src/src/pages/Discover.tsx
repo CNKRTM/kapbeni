@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
 import { ilanZuListing } from '../api'
 import { t, tk, yerel } from '../lib/dil'
+import { mitWaehrung } from '../lib/bidi'
 
 interface Props {
   /** Favoriten-Kennungen (Herz-Zustand der Karten) */
@@ -219,7 +220,7 @@ export default function Discover({
   if (searchTerm) aktive.push({ k: 'q', l: `“${searchTerm}”`, weg: () => onClearSearch?.() })
   if (il.trim()) aktive.push({ k: 'il', l: il.trim(), weg: () => { setIl(''); setIlce('') } })
   if (ilce) aktive.push({ k: 'ilce', l: ilce, weg: () => setIlce('') })
-  if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${maxPrice ? fmt(maxPrice) : '∞'} ₺`, weg: () => { setMinPrice(''); setMaxPrice('') } })
+  if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${mitWaehrung(maxPrice ? fmt(maxPrice) : '∞')}`, weg: () => { setMinPrice(''); setMaxPrice('') } })
   for (const d of durum) aktive.push({ k: 'durum-' + d, l: t(DURUM_SECENEKLERI.find((x) => x.kod === d)?.etiket || d), weg: () => setDurum((p) => p.filter((x) => x !== d)) })
   if (videolu) aktive.push({ k: 'video', l: t('Videolu'), weg: () => setVideolu(false) })
   for (const [alan, werte] of Object.entries(ozSecim)) for (const w of werte)

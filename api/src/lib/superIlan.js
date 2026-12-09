@@ -253,7 +253,7 @@ async function cronLauf() {
   for (const r of yarin) {
     const ilan = bildirim.kisalt(r.baslik, 60);
     await bildirim.gonder({ userId: r.user_id, tip: 'super_yarin', baslik: 'Süper İlan süren yarın bitiyor',
-      icerik: `„${ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.`, link: '/#/paketler?tip=bireysel',
+      icerik: `"${ilan}" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.`, link: '/#/paketler?tip=bireysel',
       kaynakTip: 'ilan', kaynakId: r.id,
       push: { tur: 'hesap', metin: { anahtar: 'super_yarin', p: { ilan } }, olay: `super_yarin:${r.id}:${new Date(r.boost_bitis).getTime()}` } });
     o.uyari++;
@@ -270,7 +270,7 @@ async function cronLauf() {
     if (durchIade) { await syncListing(String(r.uuid)); o.biten++; continue; }
     const ilan = bildirim.kisalt(r.baslik, 60);
     await bildirim.gonder({ userId: r.user_id, tip: 'super_bitti', baslik: 'Süper İlan süren bitti',
-      icerik: `„${ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.`, link: '/#/paketler?tip=bireysel',
+      icerik: `"${ilan}" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.`, link: '/#/paketler?tip=bireysel',
       kaynakTip: 'ilan', kaynakId: r.id,
       push: { tur: 'hesap', metin: { anahtar: 'super_bitti', p: { ilan } }, olay: `super_bitti:${r.id}:${new Date(r.boost_bitis).getTime()}` } });
     await syncListing(String(r.uuid));

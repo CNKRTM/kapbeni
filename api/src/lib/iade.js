@@ -166,6 +166,18 @@ async function uygula(siparisNo, opt = {}) {
   }
 }
 
+/**
+ * Fix 4: Süper-Tage eines İlan zurücknehmen und den Stand davor liefern (für super_hareketleri.onceki_bitis).
+ * Zeile wird gesperrt, damit „vorher“ und „nachher“ zusammenpassen. Rückgabe { uuid, boost_bitis, onceki_bitis } oder null.
+ */
+async function superKuerzen(c, ilanId, gun) {
+  const { rows: [alt] } = await c.query(`SELECT boost_bitis FROM ilanlar WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL FOR UPDATE`, [ilanId]);
+  if (!alt) return null;
+  const { rows: [il] } = await c.query(`UPDATE ilanlar SET boost_bitis = GREATEST(now(), boost_bitis - make_interval(days => $2))
+     WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL RETURNING uuid, boost_bitis`, [ilanId, gun]);
+  return il ? { ...il, onceki_bitis: alt.boost_bitis } : null;
+}
+
 async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar, kaynak } = {}) {
   const { rows: [s] } = await pool.query('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [String(siparisNo)]);
   if (!s) throw new IadeHata('Sipariş bulunamadı', 404);
@@ -199,7 +211,8 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
     if (yeniDeneme) throw new IadeHata('İade zaten tamamlanmış; yeni deneme yapılmadı.', 409);
     return i;
   }
-  await pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [i.id]);
+  // Fix 4: „deneme“ zählt nur echte Zahlungsversuche (Gateway/iyzico), nicht jeden Durchlauf (Webhook, Abgleich)
+  const denemeZaehlen = (id) => pool.query('UPDATE siparis_iadeleri SET deneme=deneme+1 WHERE id=$1', [id]);
 
   // ── 1. Zahlung ──────────────────────────────────────────────────────────
   if (i.odeme_durum !== 'basarili' && s.saglayici === 'cankartim_gateway') {
@@ -212,10 +225,12 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
     if (yeniDeneme) ({ i, onay } = await yeniDenemeHazirla(s, i, yeniDeneme));
     const ref = G.iadeRef(i);
     const deneme = await denemeBasla(s, i, ref, adminId || yeniDeneme?.adminId, onay);
+    await denemeZaehlen(i.id);
     const r = await G.iadeBaslat(cfg, s, i);
     await denemeBitir(deneme, r);
+    // Fix 4: iade_ref immer mit der gesendeten Gateway-Referenz füllen (vorher nur bei „Tekrar dene“ gesetzt)
     const ortak = { gateway_iade_id: r.iade_id || i.gateway_iade_id || null, gateway_belge: r.belge || i.gateway_belge || null,
-      odeme_aksiyon: r.aksiyon || i.odeme_aksiyon };
+      odeme_aksiyon: r.aksiyon || i.odeme_aksiyon, iade_ref: ref };
     const kayit = { kaynak: 'gateway', status: r.status, kod: r.kod || null, iade_id: r.iade_id, iade_ref: ref, tekrar: r.tekrar || undefined };
 
     if (r.sonuc === 'reddedildi' || r.sonuc === 'tutar') {
@@ -225,7 +240,7 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
       const msg = r.sonuc === 'tutar' ? MSG_IADE_TUTAR : MSG_IADE_DURUM;
       await olay(s.id, 'iade_reddedildi', { ...kayit, mesaj: r.hata || null });
       if (yeni) await pool.query('DELETE FROM siparis_iadeleri WHERE id=$1 AND odeme_durum<>$2', [i.id, 'basarili']);
-      else await pool.query('UPDATE siparis_iadeleri SET odeme_hata=$2, updated_at=now() WHERE id=$1', [i.id, msg]);
+      else await pool.query('UPDATE siparis_iadeleri SET odeme_hata=$2, iade_ref=COALESCE(iade_ref, $3), updated_at=now() WHERE id=$1', [i.id, msg, ref]);
       console.warn(`[iade] ${s.siparis_no} ${ref}: Gateway ${r.status} ${r.kod} – nichts geändert`);
       const e = new IadeHata(msg, r.sonuc === 'tutar' ? 422 : 409); e.abgleich = true; throw e;
     }
@@ -258,6 +273,7 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
     const cfg = await B.iyzico.ayar();
     if (!cfg) { i = await iadeGuncelle(i.id, { odeme_durum: 'hata', odeme_hata: 'iyzico bağlı değil veya anahtar eksik (Admin › Entegrasyonlar › iyzico)' }); return i; }
     let d;
+    await denemeZaehlen(i.id);
     try {
       d = i.odeme_aksiyon === 'cancel'
         ? await B.iyzico.odemeIptal(cfg, { paymentId: s.iyzico_payment_id, conversationId: s.siparis_no, reason: i.sebep, description: i.aciklama })
@@ -293,11 +309,10 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
       // Sitzung 21: Süper İlan – gekaufte Tage wieder abziehen (frühestens jetzt), Kontingent sperren
       if (s.kalem_tipi === 'super' && s.ilan_id) {
         const gun = Number(s.urun_snapshot?.gun || 0);
-        const { rows: [il] } = await c.query(`UPDATE ilanlar SET boost_bitis = GREATEST(now(), boost_bitis - make_interval(days => $2))
-           WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL RETURNING uuid, boost_bitis`, [s.ilan_id, gun]);
+        const il = await superKuerzen(c, s.ilan_id, gun);
         if (il) {
-          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5)`,
-            [s.ilan_id, s.user_id, s.id, -gun, il.boost_bitis]);
+          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, onceki_bitis, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5,$6)`,
+            [s.ilan_id, s.user_id, s.id, -gun, il.onceki_bitis, il.boost_bitis]);
           Object.assign(detay, { super_ilan_id: s.ilan_id, super_gun_geri: gun, yeni_bitis: il.boost_bitis });
           detay._uuids = [String(il.uuid)];
         }
@@ -307,11 +322,10 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
         const { rows: kl } = await c.query('SELECT id, ilan_id, gun FROM siparis_kalemleri WHERE siparis_id=$1 AND uygulandi_at IS NOT NULL AND ilan_id IS NOT NULL ORDER BY sira', [s.id]);
         detay.kalemler = []; detay._uuids = [];
         for (const k of kl) {
-          const { rows: [il] } = await c.query(`UPDATE ilanlar SET boost_bitis = GREATEST(now(), boost_bitis - make_interval(days => $2))
-             WHERE id=$1 AND boost_type='super' AND boost_bitis IS NOT NULL RETURNING uuid, boost_bitis`, [k.ilan_id, Number(k.gun)]);
+          const il = await superKuerzen(c, k.ilan_id, Number(k.gun));
           if (!il) { detay.kalemler.push({ ilan_id: k.ilan_id, super_yok: true }); continue; }
-          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5)`,
-            [k.ilan_id, s.user_id, s.id, -Number(k.gun), il.boost_bitis]);
+          await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, gun, onceki_bitis, yeni_bitis) VALUES ($1,$2,'iade',$3,$4,$5,$6)`,
+            [k.ilan_id, s.user_id, s.id, -Number(k.gun), il.onceki_bitis, il.boost_bitis]);
           detay.kalemler.push({ ilan_id: k.ilan_id, super_gun_geri: Number(k.gun), yeni_bitis: il.boost_bitis });
           detay._uuids.push(String(il.uuid));
         }
@@ -332,7 +346,10 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
       }
       // Kupon (08.12.2026): Nutzung zurückgeben
       if (s.kupon_id) detay.kupon_geri = await require('./kupon').iadeEt(c, s.id);
-      await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2, updated_at=now() WHERE id=$1`, [s.id, 'iade: ' + i.sebep]);
+      // Fix 4: Kunden-Stornierung setzt zusätzlich iptal_at (Zeitpunkt der Stornierung), Admin-İade nur iade_at
+      await c.query(`UPDATE paket_siparisleri SET durum='iade', iade_at=now(), durum_sebebi=$2,
+          iptal_at = CASE WHEN $3::boolean THEN COALESCE(iptal_at, now()) ELSE iptal_at END, updated_at=now() WHERE id=$1`,
+        [s.id, 'iade: ' + i.sebep, i.kaynak === 'musteri']);
       await c.query('COMMIT');
       // Süper: Index nachziehen (läuft der Rest jetzt sofort ab, setzt der Cron boost_type zurück)
       if (detay._uuids) { const us = detay._uuids; delete detay._uuids; for (const u of us) { try { await require('./meiliSync').syncListing(u); } catch { /* egal */ } } }
@@ -389,7 +406,9 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
   // ── 4. Bildirim (nicht entscheidend für den Gesamtstatus) ─────────────
   // Fix-Paket 2: zuerst In-App-Bildirim (+ Push) „İade yapıldı“ – genau einmal je Bestellung,
   // auch für Testkonten (die bekommen keine Mail und sonst gar keine Rückmeldung).
-  if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') await iadeBildirimi(s, i);
+  // Fix 4: merken, ob die In-App-Meldung (+ Push) raus ist – bildirim_durum zeigt dann „basarili“, auch wenn die Mail entfällt
+  let uygulamaBildirimi = false;
+  if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') uygulamaBildirimi = await iadeBildirimi(s, i);
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet oder gekürzt → eigene Meldung (statt später „Süper İlan süren bitti“)
   await superIptalBildirimi(s, i);
   if (i.bildirim_durum === 'bekliyor' || i.bildirim_durum === 'hata') {
@@ -399,8 +418,8 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
     const testHesap = !!(u ? u.test_verisi : s.test_verisi);
     if (s.fatura_eposta && !BM.mailErlaubt(s.fatura_eposta, testHesap)) {
       await olay(s.id, 'iade_mail_atlandi', { sebep: 'test_hesabi_veya_adres', adres_test: BM.TEST_ADRES.test(String(s.fatura_eposta)), hesap_test: testHesap });
-      i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
-    } else if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: 'gerekmez' });
+      i = await iadeGuncelle(i.id, { bildirim_durum: uygulamaBildirimi ? 'basarili' : 'gerekmez' });
+    } else if (!s.fatura_eposta) i = await iadeGuncelle(i.id, { bildirim_durum: uygulamaBildirimi ? 'basarili' : 'gerekmez' });
     else {
       const tl = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const r = await B.mail({ to: s.fatura_eposta, subject: `İade işleminiz — ${s.siparis_no} · Kap Beni`,
@@ -412,11 +431,12 @@ async function uygulaIc(siparisNo, { sebep, aciklama, adminId, yeniDeneme, tutar
   return i;
 }
 
-/** In-App-Bildirim + Push „İade yapıldı“ (Fix-Paket 2). Doppelt-Schutz über bildirimler (tip iade, kaynak siparis). Wirft nie. */
+/** In-App-Bildirim + Push „İade yapıldı“ (Fix-Paket 2). Doppelt-Schutz über bildirimler (tip iade, kaynak siparis). Wirft nie.
+ *  Rückgabe (Fix 4): true = Meldung liegt beim Kunden (neu angelegt oder schon vorhanden), false = nicht zugestellt. */
 async function iadeBildirimi(s, i) {
   try {
     const { rows } = await pool.query("SELECT 1 FROM bildirimler WHERE user_id=$1 AND tip='iade' AND kaynak_tip='siparis' AND kaynak_id=$2 LIMIT 1", [s.user_id, s.id]);
-    if (rows[0]) return;
+    if (rows[0]) return true;
     const tutar = Number(i.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
     // Texte = Vorlagen in Kapbeni_Prod lib/bildirimMetin.ts (dort übersetzt angezeigt)
     await require('./bildirim').gonder({ userId: s.user_id, tip: 'iade', kaynakTip: 'siparis', kaynakId: s.id,
@@ -425,7 +445,9 @@ async function iadeBildirimi(s, i) {
       link: '/#/panel/paketler',
       push: { tur: 'hesap', metin: { anahtar: 'iade_yapildi', p: { tutar, siparis: s.siparis_no } }, olay: `iade:${s.id}` } });
     await olay(s.id, 'iade_bildirim', { kanal: 'uygulama' });
-  } catch (e) { console.error('[iade] bildirim', e.message); }
+    const { rows: da } = await pool.query("SELECT 1 FROM bildirimler WHERE user_id=$1 AND tip='iade' AND kaynak_tip='siparis' AND kaynak_id=$2 LIMIT 1", [s.user_id, s.id]);
+    return !!da[0];
+  } catch (e) { console.error('[iade] bildirim', e.message); return false; }
 }
 
 /**
@@ -454,8 +476,8 @@ async function superIptalBildirimi(s, i) {
       await B2.gonder({ userId: s.user_id, tip: 'super_iptal', kaynakTip: 'ilan', kaynakId: r.id,
         baslik: kisaldi ? 'Süper İlan süren kısaldı' : 'Süper İlan iptal edildi',
         icerik: kisaldi
-          ? `„${ilan}“ ilanının Süper İlan süresi ${s.siparis_no} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: ${tutar}.`
-          : `„${ilan}“ ilanının Süper İlan’ı ${s.siparis_no} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: ${tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.`,
+          ? `"${ilan}" ilanının Süper İlan süresi ${s.siparis_no} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: ${tutar}.`
+          : `"${ilan}" ilanının Süper İlan’ı ${s.siparis_no} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: ${tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.`,
         link: '/#/panel/paketler',
         push: { tur: 'hesap', metin: { anahtar: kisaldi ? 'super_kisaldi' : 'super_iptal', p: { ilan, siparis: s.siparis_no, tutar } }, olay: `super_iptal:${s.id}:${r.id}` } });
     }

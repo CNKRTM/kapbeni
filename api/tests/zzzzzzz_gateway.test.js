@@ -556,7 +556,8 @@ test('İade 502 iade_hata: als fehlgeschlagen gespeichert, nichts erstattet, Adm
   await assert.rejects(IADE.uygula(E, { adminId: 3, yeniDeneme: { onay: true, beklenenRef: `KB-IADE-${i.id}-2`, adminId: 3 } }), (e) => e.status === 409);
   assert.strictEqual(mock.anfragen.length, na);
   i = await iadeZeile(s.id);
-  assert.deepStrictEqual([i.odeme_durum, i.iade_ref, i.deneme_sira], ['hata', null, 1]);
+  // Fix 4: iade_ref steht schon nach dem ersten Versuch (gesendete Referenz), unverändert durch die Ablehnungen
+  assert.deepStrictEqual([i.odeme_durum, i.iade_ref, i.deneme_sira], ['hata', `KB-IADE-${i.id}`, 1]);
   assert.strictEqual(await zaehle(s.id, 'iade_tekrar_onay'), 0);
   n = await sip(E);
   assert.strictEqual(n.durum, 'odendi');

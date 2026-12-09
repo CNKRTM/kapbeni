@@ -13,6 +13,7 @@ import { CEREZ_METIN as M, onayOku, onayYaz, cerezAcDinle, type CerezOnay } from
 
 type Kat = 'zorunlu' | 'analitik' | 'pazarlama'
 
+// Nachtrag Handy-Test: in RTL beginnt der Knopf rechts (inline-flex) → Verschiebung spiegeln
 function Schalter({ an, onChange, gesperrt, label }: { an: boolean; onChange?: (v: boolean) => void; gesperrt?: boolean; label: string }) {
   return (
     <button
@@ -24,7 +25,7 @@ function Schalter({ an, onChange, gesperrt, label }: { an: boolean; onChange?: (
       onClick={() => onChange?.(!an)}
       className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${an ? 'bg-primary' : 'bg-gray-200'} ${gesperrt ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
     >
-      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${an ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${an ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0.5 rtl:-translate-x-0.5'}`} />
     </button>
   )
 }

@@ -133,11 +133,11 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
       metin: { anahtar: alan === k[0].satici_id ? 'mesaj_satici' : 'mesaj_alici', p: { ad: kimden, ilan: ilanKisa } },
       baslik: `${kimden} size mesaj gönderdi`,
       icerik: alan === k[0].satici_id
-        ? `„${ilanKisa}“ ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.`
-        : `„${ilanKisa}“ ilanı hakkında yeni mesajınız var.`,
+        ? `"${ilanKisa}" ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.`
+        : `"${ilanKisa}" ilanı hakkında yeni mesajınız var.`,
       link: `/#/mesajlar/${k[0].id}` }).catch(() => {});
     require('../lib/canli').olay(alan, { tip: 'mesaj', konusma_id: k[0].id, mesaj_id: rows[0].id, ts: Date.now(),
-      baslik: `${kimden}`, icerik: ilanKisa ? `„${ilanKisa}“` : '', ilan: ilanKisa, link: `/#/mesajlar/${k[0].id}` });
+      baslik: `${kimden}`, icerik: ilanKisa ? `"${ilanKisa}"` : '', ilan: ilanKisa, link: `/#/mesajlar/${k[0].id}` });
     const kontrol = kiPromise ? await kiPromise : desen;
     if (kiPromise && kontrol.tehlikeli) {
       await query('UPDATE mesajlar SET tehlikeli=true, tehlike_turu=$2 WHERE id=$1', [rows[0].id, kontrol.tur || null]);
@@ -241,7 +241,7 @@ router.post('/konusma/:id/banka', authMiddleware, async (req, res) => {
     const baslik = `${(bilgi[0] && bilgi[0].ad) || 'Satıcı'} banka bilgilerini paylaştı`;
     await bildirim.gonder({ userId: k.alici_id, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k.id, baslik,
       icerik: `"${bildirim.kisalt(k.baslik, 60)}": Ödemeyi kendi bankandan yaparsın. Kap Beni bu ödemeye aracılık etmez.`, link: `/#/mesajlar/${k.id}` });
-    require('../lib/push').gonder(k.alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, baslik, icerik: `„${bildirim.kisalt(k.baslik, 50)}“`, link: `/#/mesajlar/${k.id}` }).catch(() => {});
+    require('../lib/push').gonder(k.alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, baslik, icerik: `"${bildirim.kisalt(k.baslik, 50)}"`, link: `/#/mesajlar/${k.id}` }).catch(() => {});
     require('../lib/canli').olay(k.alici_id, { tip: 'mesaj', konusma_id: k.id, mesaj_id: rows[0].id, ts: Date.now(), baslik, icerik: '', link: `/#/mesajlar/${k.id}` });
     res.json({ mesaj: rows[0] });
   } catch (e) { console.error('[mesajlar/banka]', e.message); res.status(500).json({ hata: 'Banka bilgileri gönderilemedi.' }); }

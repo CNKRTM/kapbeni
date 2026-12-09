@@ -279,7 +279,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
               </button>
             ))}
           </div>
-          {viele && <span className="kb-dots-zahl" aria-hidden="true">{String(cur + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>}
+          {viele && <span className="kb-dots-zahl" dir="ltr" aria-hidden="true">{String(cur + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>}
           <div className="kb-arrows">
             <button type="button" aria-label={t('Önceki')} onClick={() => go(cur - 1)}>‹</button>
             <button type="button" aria-label={t('Sonraki')} onClick={() => go(cur + 1)}>›</button>

@@ -30,7 +30,7 @@ export function MusteriNo({ no, className = '' }: { no?: string | null; classNam
   if (!no) return null
   return (
     <span className={`text-xs text-gray-500 ${className}`}>
-      {t('Müşteri No:')} <span className="font-mono font-semibold text-gray-700">{no}</span>
+      {t('Müşteri No:')} <bdi dir="ltr" className="font-mono font-semibold text-gray-700">{no}</bdi>
     </span>
   )
 }

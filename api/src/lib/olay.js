@@ -27,7 +27,11 @@ function istemciIp(req) {
   if (!req) return null;
   const direkt = String(req.socket?.remoteAddress || req.ip || '');
   const lokal = direkt === '::1' || direkt.includes('127.0.0.1');
-  const kopf = req.headers && req.headers['x-real-ip'];
+  // Nur vom lokalen nginx vertraut: X-Real-IP (nginx setzt sie aus CF-Connecting-IP), sonst – Fix 4 – direkt
+  // CF-Connecting-IP bzw. der erste Eintrag aus X-Forwarded-For (Cloudflare Tunnel liefert über 127.0.0.1)
+  const h = req.headers || {};
+  const xff = h['x-forwarded-for'] ? String(h['x-forwarded-for']).split(',')[0].trim() : '';
+  const kopf = h['x-real-ip'] || h['cf-connecting-ip'] || xff;
   const ip = (lokal && kopf) ? String(kopf) : direkt;
   return ip.replace(/^::ffff:/, '').slice(0, 45) || null;
 }

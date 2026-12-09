@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.109.0 — 2026-12-09
+
+Fix-Paket 4: Abbruch-Dialog umbrechend, AR/RTL-Isolierung von Kennungen/Beträgen/Werten, Betrag+₺ ohne Umbruch, Storno-Datenfelder (iade_ref, deneme, bildirim_durum, iptal_at, onceki_bitis, admin_log-IP), gerade Anführungszeichen, Cluster-Sperre gegen Doppel-Storno; Nachtrag Handy-Test (Version, Siparişlerim, Schalter RTL, Slider-Zähler, gefülltes Herz)
+
 ## 1.108.0 — 2026-12-09
 
 Fix-Paket 3: RTL-Benachrichtigungen, Favoriten-Herz, dir=auto, Store-Abzeichen, App-Version, İlan-Entwurf, Geldformat, Rechnung bei İade, Admin-Abmelden-Log, Süper-İptal-Meldung, Tests

@@ -640,7 +640,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
             <p className="text-white font-extrabold text-lg leading-tight m-0">{t('Destek')}<br />{t('Merkezi')}</p>
             {musteriNo && (
               <span className="inline-block mt-2 text-[11px] font-bold text-white/80 bg-white/15 rounded-full px-2 py-0.5">
-                {musteriNo}
+                <bdi dir="ltr">{musteriNo}</bdi>
               </span>
             )}
           </div>
@@ -664,7 +664,7 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
               <span className="kb-avatar md:hidden" aria-hidden="true"><i className="ti ti-headset text-lg" /></span>
               <div className="min-w-0 flex-1">
                 <h3 className="text-xl font-extrabold tracking-tight m-0">{t('Destek Merkezi')}</h3>
-                {musteriNo && <span className="text-xs text-[var(--mute)] md:hidden">{musteriNo}</span>}
+                {musteriNo && <span className="text-xs text-[var(--mute)] md:hidden"><bdi dir="ltr">{musteriNo}</bdi></span>}
               </div>
               <button type="button" onClick={onClose} className="kb-x" aria-label={t('Kapat')}>
                 <X size={18} />

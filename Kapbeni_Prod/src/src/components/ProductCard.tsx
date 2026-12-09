@@ -13,7 +13,8 @@ import { fiyatBirimiEk, fiyatTuru, type Listing, durumSinifi } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
 import { PuanKisa } from './kb/Puan'
-import { t, yerel } from '../lib/dil'
+import { t, yerel, rtl } from '../lib/dil'
+import { mitWaehrung, ltrIsole } from '../lib/bidi'
 // Süper-Etikett und Preisseite (Sitzung 21)
 import '../styles/super.css'
 
@@ -32,7 +33,8 @@ interface Props {
 export function formatFiyat(p: number) {
   if (!p) return t('Fiyat sorulur')
   const ganz = Math.abs(p - Math.round(p)) < 0.005
-  return new Intl.NumberFormat(yerel(), { minimumFractionDigits: ganz ? 0 : 2, maximumFractionDigits: ganz ? 0 : 2 }).format(p) + ' ₺'
+  // Fix 4: Betrag und ₺ nie getrennt, in AR isoliert
+  return ltrIsole(mitWaehrung(new Intl.NumberFormat(yerel(), { minimumFractionDigits: ganz ? 0 : 2, maximumFractionDigits: ganz ? 0 : 2 }).format(p)), rtl())
 }
 
 export default function ProductCard({ listing, isGridView, onSelect, onToggleFavorite, super: istSuper = false, className = '', favGizle = false }: Props) {

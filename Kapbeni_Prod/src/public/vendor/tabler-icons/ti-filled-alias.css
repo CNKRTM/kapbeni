@@ -2,6 +2,8 @@
    Gefüllte Optik kommt ggf. über die Farbe der Komponente; ohne Alias blieben die Symbole unsichtbar. */
 .ti-bookmark-filled:before{content:"\ea3a"}
 .ti-circle-check-filled:before{content:"\ea67"}
-.ti-heart-filled:before{content:"\eabe"}
+/* Fix 4 (Handy-Test): Herz „an“ wirklich gefüllt (Karte, Favoritenliste, Detailseite gleich). Die Schrift hat kein
+   gefülltes Herz → Form als Maske in currentColor (Tabler „heart-filled“, MIT). */
+.ti-heart-filled:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.125em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z'/%3E%3C/svg%3E") center/contain no-repeat}
 .ti-player-play-filled:before{content:"\ed46"}
 .ti-star-filled:before{content:"\eb2e"}

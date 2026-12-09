@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "Yadda saxlanmış axtarışında yeni elan: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "Yadda saxlanmış axtarışında {n} yeni elan: {ad}",
   "Süper İlan süren yarın bitiyor": "Super Elan müddətin sabah bitir",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "\"{ilan}\" elanının Super Elan müddəti sabah bitir. İstəsən uzada bilərsən.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "\"{ilan}\" elanının Super Elan müddəti sabah bitir. İstəsən uzada bilərsən.",
   "Süper İlan süren bitti": "Super Elan müddətin bitdi",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanının Super Elan müddəti bitdi. Elanın adi qaydada yayımda qalır.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanının Super Elan müddəti bitdi. Elanın adi qaydada yayımda qalır.",
   "İlanın yayında": "Elanın yayımdadır",
   "{n} ilanın yayında": "{n} elanın yayımdadır",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "Şəxsiyyətin təsdiqləndi. \"{ilan}\" artıq yayımdadır.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "Şəxsiyyətin təsdiqləndi. \"{ilan}\" artıq yayımdadır.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "Şəxsiyyətin təsdiqləndi. Gözləyən elanların artıq yayımdadır.",
   "Bekleyen ilanların silindi": "Gözləyən elanların silindi",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "Şəxsiyyətin {gun} gün ərzində təsdiqlənmədiyi üçün yayımlanmamış {n} elanın silindi. Hesabın açıq qalır; yenidən elan vermək üçün şəxsiyyətini Kap Beni tətbiqində təsdiqlə.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "Süper İlan ləğv edildi",
   "Süper İlan süren kısaldı": "Süper İlan müddəti qısaldı",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "„{ilan}“ elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}. Elan adi qaydada yayımda qalır.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "„{ilan}“ elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}. Elan adi qaydada yayımda qalır.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "\"{ilan}\" elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
 }
 export default s

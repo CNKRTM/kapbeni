@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "Нове оголошення у збереженому пошуку: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "{n} нових оголошень у збереженому пошуку: {ad}",
   "Süper İlan süren yarın bitiyor": "Ваше Супер-оголошення завершується завтра",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Термін Супер-розміщення «{ilan}» завершується завтра. За бажанням його можна продовжити.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Термін Супер-розміщення «{ilan}» завершується завтра. За бажанням його можна продовжити.",
   "Süper İlan süren bitti": "Ваше Супер-оголошення завершилося",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Термін Супер-розміщення «{ilan}» завершився. Оголошення залишається опублікованим у звичайному режимі.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Термін Супер-розміщення «{ilan}» завершився. Оголошення залишається опублікованим у звичайному режимі.",
   "İlanın yayında": "Ваше оголошення опубліковано",
   "{n} ilanın yayında": "Опубліковано ваших оголошень: {n}",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "Вашу особу підтверджено. «{ilan}» опубліковано.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "Вашу особу підтверджено. «{ilan}» опубліковано.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "Вашу особу підтверджено. Оголошення, що очікували, опубліковано.",
   "Bekleyen ilanların silindi": "Ваші оголошення, що очікували, видалено",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "Оскільки особу не було підтверджено протягом {gun} днів, видалено неопублікованих оголошень: {n}. Акаунт залишається відкритим; щоб знову розміщувати оголошення, підтвердьте особу в застосунку Kap Beni.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "Süper İlan скасовано",
   "Süper İlan süren kısaldı": "Термін Süper İlan скорочено",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}. Оголошення залишається опублікованим як зазвичай.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Термін Süper İlan для вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}. Оголошення залишається опублікованим як зазвичай.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Термін Süper İlan для вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.",
 }
 export default s

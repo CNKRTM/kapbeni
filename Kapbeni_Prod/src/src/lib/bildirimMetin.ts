@@ -8,7 +8,8 @@
 //  Freitexte (Chat-Nachricht, Admin-Text) passen auf keine Vorlage und bleiben unverändert.
 //  Neue Backend-Texte: Vorlage hier UND in i18n/<dil>/bildirim.ts ergänzen (Test api/tests/bildirim_metin.test.js).
 // ════════════════════════════════════════════════════════════════════════════
-import { t, aktifDil, yerel } from './dil'
+import { t, aktifDil, yerel, rtl } from './dil'
+import { mitWaehrung, ltrIsole, kennungenIsolieren, anfuehrungNormal, wertIsole } from './bidi'
 
 export const VORLAGEN: string[] = [
   "{kim} size mesaj gönderdi",
@@ -48,12 +49,12 @@ export const VORLAGEN: string[] = [
   "Kayıtlı aramanda yeni ilan: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}",
   "Süper İlan süren yarın bitiyor",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.",
   "Süper İlan süren bitti",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.",
   "İlanın yayında",
   "{n} ilanın yayında",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.",
   "Bekleyen ilanların silindi",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.",
@@ -81,8 +82,8 @@ export const VORLAGEN: string[] = [
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt (api/src/lib/iade.js superIptalBildirimi)
   "Süper İlan iptal edildi",
   "Süper İlan süren kısaldı",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.",
 ]
 
 /** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */
@@ -116,21 +117,24 @@ export function tlNachSprache(text: string): string {
     const n = Number(ganz.replace(/\./g, '') + (kurus ? '.' + kurus : ''))
     if (!Number.isFinite(n)) return _g
     const st = kurus ? 2 : 0
-    try { return new Intl.NumberFormat(yerel(), { minimumFractionDigits: st, maximumFractionDigits: st }).format(n) + ' ₺' } catch { return _g }
+    try { return ltrIsole(mitWaehrung(new Intl.NumberFormat(yerel(), { minimumFractionDigits: st, maximumFractionDigits: st }).format(n)), rtl()) } catch { return _g }
   })
 }
 
 /** Türkischen Bildirim-Text in die aktive Sprache bringen (ohne Treffer: unverändert). */
+// Fix 4: Altbestand mit „…“ wird zuerst auf "…" gebracht (passt dann auf die neuen Vorlagen); in AR werden
+// Bestellnummer, İlan No, Datum und Beträge im fertigen Text als LTR isoliert.
 export function bildirimCevir(s: string | null | undefined): string {
-  const text = String(s ?? '')
+  const text = anfuehrungNormal(String(s ?? ''))
   if (!text) return text
   if (aktifDil() === 'tr') return tlNachSprache(text)
   for (const m of derle()) {
     const r = m.re.exec(text)
     if (!r) continue
     const p: Record<string, string> = {}
-    m.namen.forEach((n, i) => { const w = r[i + 1]; p[n] = PARAM_WOERTER.has(w) ? t(w) : tlNachSprache(w) })
-    return t(m.vorlage, p)
+    // Nachtrag Handy-Test: Werte in RTL isolieren (Titel, Name) – Anführungszeichen der Vorlage bleiben außen
+    m.namen.forEach((n, i) => { const w = r[i + 1]; p[n] = PARAM_WOERTER.has(w) ? t(w) : wertIsole(tlNachSprache(w), rtl()) })
+    return kennungenIsolieren(t(m.vorlage, p), rtl())
   }
-  return text
+  return kennungenIsolieren(tlNachSprache(text), rtl())
 }

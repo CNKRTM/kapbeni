@@ -56,7 +56,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${on ? 'bg-primary' : 'bg-gray-300'}`}
     >
       <span
-        className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${on ? 'translate-x-5' : ''}`}
+        className={`absolute top-1 start-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${on ? 'translate-x-5 rtl:-translate-x-5' : ''}`}
       />
     </button>
   )

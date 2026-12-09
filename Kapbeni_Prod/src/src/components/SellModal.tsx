@@ -38,6 +38,7 @@ import { kimlikTamamMi } from '../lib/tcDurum'
 import { t, tk, yerel } from '../lib/dil'
 import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
 import SuperMailSor from './SuperMailSor'
+import { mitWaehrung } from '../lib/bidi'
 
 // Sammelliste 27, P7 (09.12.2026): Suchwörter für die Kategoriesuche der İlan-ver-Maske, die nicht im
 // Kategorienamen stehen (Schlüssel = Kategorie-Slug). Nutzerwörter sind Türkisch, deshalb nicht übersetzt.
@@ -1226,7 +1227,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           {rozet && <span className="tip">{rozet}</span>}
         </div>
         <div className="bd">
-          <div className="pr">{Number(price) > 0 ? `${fmtZahl(price)} ₺` : t('Fiyat')} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
+          <div className="pr">{Number(price) > 0 ? mitWaehrung(fmtZahl(price)) : t('Fiyat')} {Number(price) > 0 && preisInfo.per && <small>{preisInfo.per}</small>}</div>
           <div className="tt">{title.trim() || <span style={{ color: 'var(--mute)' }}>{t('İlan başlığı')}</span>}</div>
           <div className="lo">{[district, city].filter(Boolean).join(', ') || t('Konum')} · {haupt?.label || t('Kategori')}{Number(price) > 0 ? ` · ${t(fiyatTuru(pazarlikAktiv))}` : ''}</div>
           {tags.filter(Boolean).length > 0 && <div className="tg">{tags.filter(Boolean).slice(0, 5).map((td, i) => <span key={i}>{td}</span>)}</div>}

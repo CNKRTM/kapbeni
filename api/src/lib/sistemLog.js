@@ -22,11 +22,11 @@ async function sonKayit(olaylar, hedefTip, hedefId) {
 }
 
 /**
- * Eintrag schreiben. yontem: 'WEBHOOK' | 'SISTEM' | 'CRON'. bagli: { olaylar:[…] } → verknüpft mit dem
+ * Eintrag schreiben. yontem: 'WEBHOOK' | 'SISTEM' | 'CRON' | 'MUSTERI'. ip/userAgent: nur bei Kundenaktionen (istemciIp). bagli: { olaylar:[…] } → verknüpft mit dem
  * letzten passenden Admin-Eintrag desselben Ziels (sonraki.ilk_kayit).
  */
 async function yaz({ olay, modul = 'finans', aksiyon = 'duzenle', hedefTip, hedefId, hedefOzet = null, onceki = null, sonraki = null,
-  sebep = null, yontem = 'SISTEM', kaynak = null, bagli = null } = {}) {
+  sebep = null, yontem = 'SISTEM', kaynak = null, bagli = null, ip = null, userAgent = null } = {}) {
   try {
     let s = sonraki ? { ...sonraki } : {};
     if (kaynak) s.kaynak = kaynak;
@@ -34,12 +34,14 @@ async function yaz({ olay, modul = 'finans', aksiyon = 'duzenle', hedefTip, hede
       const id = await sonKayit(bagli.olaylar, hedefTip, hedefId);
       if (id) s.ilk_kayit = id;
     }
-    await pool.query(`INSERT INTO admin_log(admin_id, modul, aksiyon, olay, hedef_tip, hedef_id, hedef_ozet, onceki, sonraki, sebep, yontem, yol)
-      VALUES(NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    // Fix 4: IP/User-Agent in die eigenen Spalten (İşlem günlüğü zeigt die Spalte „IP“), wie admin/yetki.js adminLog
+    await pool.query(`INSERT INTO admin_log(admin_id, modul, aksiyon, olay, hedef_tip, hedef_id, hedef_ozet, onceki, sonraki, sebep, yontem, yol, ip, user_agent)
+      VALUES(NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [modul, aksiyon, String(olay).slice(0, 100), hedefTip || null, hedefId != null ? String(hedefId).slice(0, 200) : null,
         hedefOzet ? String(hedefOzet).slice(0, 200) : null, onceki ? JSON.stringify(onceki) : null,
         Object.keys(s).length ? JSON.stringify(s) : null, sebep ? String(sebep).slice(0, 1000) : null,
-        String(yontem || 'SISTEM').slice(0, 8), kaynak ? ('sistem:' + kaynak).slice(0, 200) : null]);
+        String(yontem || 'SISTEM').slice(0, 8), kaynak ? ('sistem:' + kaynak).slice(0, 200) : null,
+        ip ? String(ip).slice(0, 45) : null, userAgent ? String(userAgent).slice(0, 400) : null]);
   } catch (e) { console.error('[sistemLog]', e.message); }
 }
 

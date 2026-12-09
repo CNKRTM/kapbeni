@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "إعلان جديد في بحثك المحفوظ: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "{n} إعلانات جديدة في بحثك المحفوظ: {ad}",
   "Süper İlan süren yarın bitiyor": "ينتهي إعلانك المميز غدًا",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "تنتهي مدة الإعلان المميز لـ\"{ilan}\" غدًا. يمكنك التمديد إن شئت.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "تنتهي مدة الإعلان المميز لـ\"{ilan}\" غدًا. يمكنك التمديد إن شئت.",
   "Süper İlan süren bitti": "انتهى إعلانك المميز",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهت مدة الإعلان المميز لـ\"{ilan}\". يبقى إعلانك منشورًا بشكل عادي.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهت مدة الإعلان المميز لـ\"{ilan}\". يبقى إعلانك منشورًا بشكل عادي.",
   "İlanın yayında": "إعلانك منشور",
   "{n} ilanın yayında": "{n} من إعلاناتك منشورة",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "تم التحقق من هويتك. \"{ilan}\" منشور الآن.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "تم التحقق من هويتك. \"{ilan}\" منشور الآن.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "تم التحقق من هويتك. إعلاناتك المعلّقة منشورة الآن.",
   "Bekleyen ilanların silindi": "تم حذف إعلاناتك المعلّقة",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "لعدم التحقق من هويتك خلال {gun} يومًا، حُذفت {n} من إعلاناتك غير المنشورة. يبقى حسابك مفتوحًا؛ تحقق من هويتك في تطبيق Kap Beni لتنشر من جديد.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "تم إلغاء Süper İlan",
   "Süper İlan süren kısaldı": "تم تقصير مدة Süper İlan",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهى Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}. يبقى الإعلان منشورًا كالمعتاد.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "تم تقصير مدة Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهى Süper İlan لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}. يبقى الإعلان منشورًا كالمعتاد.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "تم تقصير مدة Süper İlan لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.",
 }
 export default s

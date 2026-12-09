@@ -7,7 +7,8 @@
 //  Texte versprechen nur Sichtbarkeit – keine güvence, keine Klick-/Verkaufszahlen.
 // ════════════════════════════════════════════════════════════════════════════
 import { ve } from '../api'
-import { t, yerel } from './dil'
+import { t, yerel, rtl } from './dil'
+import { mitWaehrung, ltrIsole } from './bidi'
 import { IST_APP, API_BASE } from './app'
 
 // ── KDV (Sitzung 24, Burak 07.12.2026: „Preise + 20 % KDV“) ──
@@ -170,8 +171,9 @@ export function para(n: number): string {
   const x = Number(n)
   if (!Number.isFinite(x)) return '—'
   try {
-    return new Intl.NumberFormat(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x) + ' ₺'
-  } catch { return `${x.toFixed(2)} ₺` }
+    // Fix 4: geschütztes Leerzeichen vor ₺ (nie umbrechen), in AR als LTR isoliert (Reihenfolge im RTL-Fließtext)
+    return ltrIsole(mitWaehrung(new Intl.NumberFormat(yerel(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)), rtl())
+  } catch { return mitWaehrung(x.toFixed(2)) }
 }
 
 /** Datum kurz nach Sprache (z. B. „14 Aralık“) */

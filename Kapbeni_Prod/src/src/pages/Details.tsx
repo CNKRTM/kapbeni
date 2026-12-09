@@ -497,7 +497,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               {teslimText && <div>{t('Teslim şekli')}<b>{teslimText}</b></div>}
               {(ek?.kategoriYolu || listing.category) && <div>{t('Kategori')}<b>{ek?.kategoriYolu || listing.category}</b></div>}
               {listing.date && <div>{t('İlan tarihi')}<b>{listing.date}</b></div>}
-              {ilanNo && <div>{t('İlan no')}<b>#{ilanNo}</b></div>}
+              {ilanNo && <div>{t('İlan no')}<b><bdi dir="ltr">#{ilanNo}</bdi></b></div>}
             </div>
           </div>
 

@@ -14,12 +14,13 @@ const DILLER = ['de', 'en', 'ar', 'ru', 'uk', 'az'];
 function vorlagen() {
   const ts = fs.readFileSync(path.join(SRC, 'lib', 'bildirimMetin.ts'), 'utf8');
   const block = ts.split('export const VORLAGEN: string[] = [')[1].split('\n]')[0];
-  return block.split('\n').map((z) => z.trim()).filter(Boolean).map((z) => JSON.parse(z.replace(/,$/, '')));
+  return block.split('\n').map((z) => z.trim()).filter((z) => z && !z.startsWith('//')).map((z) => JSON.parse(z.replace(/,$/, '')));
 }
 function sozluk(dil) {
   const ts = fs.readFileSync(path.join(SRC, 'i18n', dil, 'bildirim.ts'), 'utf8');
   const obj = '{' + ts.split('const s: Record<string, string> = {')[1].split('\n}\nexport default s')[0] + '}';
-  return JSON.parse(obj.replace(/,\s*}$/, '}'));
+  // Kommentarzeilen (seit Fix 3) entfernen
+  return JSON.parse(obj.split('\n').filter((z) => !z.trim().startsWith('//')).join('\n').replace(/,\s*}$/, '}'));
 }
 // Gleiche Umsetzung wie vorlageMuster() im Frontend
 function muster(v) {
@@ -47,7 +48,9 @@ test('Fix-Paket 2: jede Vorlage in allen 6 Sprachen mit denselben Platzhaltern',
 
 test('Fix-Paket 2: Backend-Texte (neu und Altbestand) werden erkannt', () => {
   const ms = vorlagen().sort((a, b) => b.length - a.length).map(muster);
-  const treffer = (s) => ms.some((m) => m.re.test(s));
+  // Fix 4: Altbestand mit „…“ wird im Frontend vorher normalisiert (lib/bidi.ts anfuehrungNormal)
+  const normal = (s) => s.replace(/„([^“”„]*)[“”]/g, '"$1"');
+  const treffer = (s) => ms.some((m) => m.re.test(normal(s)));
   const beispiele = [
     'Ayşe Y. size mesaj gönderdi',
     'Yeni teklif: 520 TL',
@@ -63,6 +66,8 @@ test('Fix-Paket 2: Backend-Texte (neu und Altbestand) werden erkannt', () => {
     'Kayıtlı aramanda 3 yeni ilan: bisiklet',
     'Alışveriş nasıl geçti? satıcıyı 1–5 yıldızla değerlendirebilirsin. Değerlendirmeler iki taraf da değerlendirince veya 14 gün sonra görünür.',
     '„Koltuk“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.',
+    '"Koltuk" ilanının Süper İlan’ı KB-000406 numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: 28,56 TL. İlanın normal şekilde yayında kalmaya devam ediyor.',
+    '„Koltuk“ ilanının Süper İlan süresi KB-000406 numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: 28,56 TL.',
     'Hesabınız yeniden etkin',
   ];
   for (const b of beispiele) assert.ok(treffer(b), 'nicht erkannt: ' + b);

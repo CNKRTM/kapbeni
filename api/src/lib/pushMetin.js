@@ -37,69 +37,69 @@ const M = {
     az: ['Geri ödəniş edildi: {tutar}', '{siparis} nömrəli sifarişinizin məbləği ödəniş təşkilatı vasitəsilə geri qaytarıldı.'],
   },
   mesaj_satici: {
-    tr: ['{ad} size mesaj gönderdi', '„{ilan}“ ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.'],
+    tr: ['{ad} size mesaj gönderdi', '"{ilan}" ilanınız hakkında yeni mesajınız var. Lütfen yanıtlayın.'],
     de: ['{ad} hat dir geschrieben', 'Neue Nachricht zu deiner Anzeige „{ilan}“. Bitte antworte.'],
     en: ['{ad} sent you a message', 'New message about your listing “{ilan}”. Please reply.'],
-    ar: ['أرسل لك {ad} رسالة', 'لديك رسالة جديدة بخصوص إعلانك „{ilan}“. يرجى الرد.'],
+    ar: ['أرسل لك {ad} رسالة', 'لديك رسالة جديدة بخصوص إعلانك "{ilan}". يرجى الرد.'],
     ru: ['{ad} написал(а) вам', 'Новое сообщение по вашему объявлению «{ilan}». Пожалуйста, ответьте.'],
     uk: ['{ad} написав(-ла) вам', 'Нове повідомлення щодо вашого оголошення «{ilan}». Будь ласка, дайте відповідь.'],
-    az: ['{ad} sizə mesaj göndərdi', '„{ilan}“ elanınızla bağlı yeni mesajınız var. Zəhmət olmasa cavab verin.'],
+    az: ['{ad} sizə mesaj göndərdi', '"{ilan}" elanınızla bağlı yeni mesajınız var. Zəhmət olmasa cavab verin.'],
   },
   mesaj_alici: {
-    tr: ['{ad} size mesaj gönderdi', '„{ilan}“ ilanı hakkında yeni mesajınız var.'],
+    tr: ['{ad} size mesaj gönderdi', '"{ilan}" ilanı hakkında yeni mesajınız var.'],
     de: ['{ad} hat dir geschrieben', 'Neue Nachricht zur Anzeige „{ilan}“.'],
     en: ['{ad} sent you a message', 'New message about the listing “{ilan}”.'],
-    ar: ['أرسل لك {ad} رسالة', 'لديك رسالة جديدة بخصوص الإعلان „{ilan}“.'],
+    ar: ['أرسل لك {ad} رسالة', 'لديك رسالة جديدة بخصوص الإعلان "{ilan}".'],
     ru: ['{ad} написал(а) вам', 'Новое сообщение по объявлению «{ilan}».'],
     uk: ['{ad} написав(-ла) вам', 'Нове повідомлення щодо оголошення «{ilan}».'],
-    az: ['{ad} sizə mesaj göndərdi', '„{ilan}“ elanı ilə bağlı yeni mesajınız var.'],
+    az: ['{ad} sizə mesaj göndərdi', '"{ilan}" elanı ilə bağlı yeni mesajınız var.'],
   },
   teklif_yeni: {
-    tr: ['Yeni teklif: {fiyat}', '{ad}, „{ilan}“ ilanınıza teklif verdi.'],
+    tr: ['Yeni teklif: {fiyat}', '{ad}, "{ilan}" ilanınıza teklif verdi.'],
     de: ['Neues Angebot: {fiyat}', '{ad} hat ein Angebot für deine Anzeige „{ilan}“ gemacht.'],
     en: ['New offer: {fiyat}', '{ad} made an offer on your listing “{ilan}”.'],
-    ar: ['عرض جديد: {fiyat}', 'قدّم {ad} عرضًا على إعلانك „{ilan}“.'],
+    ar: ['عرض جديد: {fiyat}', 'قدّم {ad} عرضًا على إعلانك "{ilan}".'],
     ru: ['Новое предложение: {fiyat}', '{ad} сделал(а) предложение по вашему объявлению «{ilan}».'],
     uk: ['Нова пропозиція: {fiyat}', '{ad} зробив(-ла) пропозицію щодо вашого оголошення «{ilan}».'],
-    az: ['Yeni təklif: {fiyat}', '{ad} „{ilan}“ elanınıza təklif verdi.'],
+    az: ['Yeni təklif: {fiyat}', '{ad} "{ilan}" elanınıza təklif verdi.'],
   },
   // Sitzung 21: Süper İlan (nur Sichtbarkeit, kein Verkaufsversprechen)
   super_yarin: {
-    tr: ['Süper İlan süren yarın bitiyor', '„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.'],
+    tr: ['Süper İlan süren yarın bitiyor', '"{ilan}" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.'],
     de: ['Dein Süper İlan endet morgen', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ endet morgen. Du kannst sie verlängern.'],
     en: ['Your Süper İlan ends tomorrow', 'The Süper İlan period of your listing “{ilan}” ends tomorrow. You can extend it.'],
-    ar: ['ينتهي Süper İlan غدًا', 'تنتهي مدة Süper İlan لإعلانك „{ilan}“ غدًا. يمكنك تمديدها.'],
+    ar: ['ينتهي Süper İlan غدًا', 'تنتهي مدة Süper İlan لإعلانك "{ilan}" غدًا. يمكنك تمديدها.'],
     ru: ['Süper İlan заканчивается завтра', 'Срок Süper İlan для вашего объявления «{ilan}» заканчивается завтра. Его можно продлить.'],
     uk: ['Süper İlan закінчується завтра', 'Термін Süper İlan для вашого оголошення «{ilan}» закінчується завтра. Його можна продовжити.'],
-    az: ['Süper İlan sabah bitir', '„{ilan}“ elanınızın Süper İlan müddəti sabah bitir. Uzada bilərsiniz.'],
+    az: ['Süper İlan sabah bitir', '"{ilan}" elanınızın Süper İlan müddəti sabah bitir. Uzada bilərsiniz.'],
   },
   super_bitti: {
-    tr: ['Süper İlan süren bitti', '„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.'],
+    tr: ['Süper İlan süren bitti', '"{ilan}" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.'],
     de: ['Dein Süper İlan ist abgelaufen', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ ist beendet. Die Anzeige bleibt normal online.'],
     en: ['Your Süper İlan has ended', 'The Süper İlan period of your listing “{ilan}” has ended. The listing stays online as usual.'],
-    ar: ['انتهى Süper İlan', 'انتهت مدة Süper İlan لإعلانك „{ilan}“. يبقى الإعلان منشورًا كالمعتاد.'],
+    ar: ['انتهى Süper İlan', 'انتهت مدة Süper İlan لإعلانك "{ilan}". يبقى الإعلان منشورًا كالمعتاد.'],
     ru: ['Süper İlan завершён', 'Срок Süper İlan для вашего объявления «{ilan}» истёк. Объявление остаётся опубликованным как обычно.'],
     uk: ['Süper İlan завершено', 'Термін Süper İlan для вашого оголошення «{ilan}» закінчився. Оголошення залишається опублікованим як зазвичай.'],
-    az: ['Süper İlan bitdi', '„{ilan}“ elanınızın Süper İlan müddəti bitdi. Elan adi qaydada yayımda qalır.'],
+    az: ['Süper İlan bitdi', '"{ilan}" elanınızın Süper İlan müddəti bitdi. Elan adi qaydada yayımda qalır.'],
   },
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt (statt Ablauf-Meldung)
   super_iptal: {
-    tr: ['Süper İlan iptal edildi', '„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}.'],
+    tr: ['Süper İlan iptal edildi', '"{ilan}" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}.'],
     de: ['Süper İlan storniert', 'Der Süper İlan deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} beendet. Erstattung: {tutar}.'],
     en: ['Süper İlan cancelled', 'The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}.'],
-    ar: ['تم إلغاء Süper İlan', 'انتهى Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
+    ar: ['تم إلغاء Süper İlan', 'انتهى Süper İlan لإعلانك "{ilan}" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
     ru: ['Süper İlan отменён', 'Süper İlan для вашего объявления «{ilan}» завершён из-за возврата заказа {siparis}. Возврат: {tutar}.'],
     uk: ['Süper İlan скасовано', 'Süper İlan для вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}.'],
-    az: ['Süper İlan ləğv edildi', '„{ilan}“ elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}.'],
+    az: ['Süper İlan ləğv edildi', '"{ilan}" elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}.'],
   },
   super_kisaldi: {
-    tr: ['Süper İlan süren kısaldı', '„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.'],
+    tr: ['Süper İlan süren kısaldı', '"{ilan}" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.'],
     de: ['Süper-İlan-Laufzeit verkürzt', 'Die Süper-İlan-Laufzeit deiner Anzeige „{ilan}“ wurde wegen der Erstattung der Bestellung {siparis} verkürzt. Erstattung: {tutar}.'],
     en: ['Süper İlan period shortened', 'The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.'],
-    ar: ['تم تقصير مدة Süper İlan', 'تم تقصير مدة Süper İlan لإعلانك „{ilan}“ بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
+    ar: ['تم تقصير مدة Süper İlan', 'تم تقصير مدة Süper İlan لإعلانك "{ilan}" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.'],
     ru: ['Срок Süper İlan сокращён', 'Срок Süper İlan для вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.'],
     uk: ['Термін Süper İlan скорочено', 'Термін Süper İlan для вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.'],
-    az: ['Süper İlan müddəti qısaldı', '„{ilan}“ elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.'],
+    az: ['Süper İlan müddəti qısaldı', '"{ilan}" elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.'],
   },
   deneme: {
     tr: ['Kap Beni deneme bildirimi', 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.'],
@@ -126,16 +126,35 @@ function tlNachSprache(text, dil) {
     const n = Number(ganz.replace(/\./g, '') + (kurus ? '.' + kurus : ''));
     if (!Number.isFinite(n)) return g;
     const st = kurus ? 2 : 0;
-    try { return new Intl.NumberFormat(YEREL[dilNorm(dil)] || 'tr-TR', { minimumFractionDigits: st, maximumFractionDigits: st }).format(n) + ' ₺'; } catch { return g; }
+    // Fix 4: Betrag und ₺ mit geschütztem Leerzeichen (bricht nie um), in AR zusätzlich als LTR isoliert
+    try { return ltrIsole(new Intl.NumberFormat(YEREL[dilNorm(dil)] || 'tr-TR', { minimumFractionDigits: st, maximumFractionDigits: st }).format(n) + '\u00a0₺', dil); } catch { return g; }
   });
+}
+
+// Fix 4 (AR/RTL): lateinische Kennungen (KB-000406, İlan No, Datum, Beträge) in RTL-Texten isolieren (LRI … PDI),
+// sonst dreht der Bidi-Algorithmus „KB-000406“ zu „000406-KB“. Gleiche Regel wie Kapbeni_Prod lib/bidi.ts.
+const LRI = '\u2066', PDI = '\u2069';
+const ltrIsole = (s, dil) => (dilNorm(dil) === 'ar' && s && !String(s).startsWith(LRI) ? LRI + s + PDI : s);
+// Token aus Buchstaben/Ziffern, verbunden durch - . / : , (z. B. KB-000406, 09.12.2026, 28.56), optional mit „ ₺“; nur mit Ziffer
+const KENNUNG_RE = /#?[0-9A-Za-zÇĞİÖŞÜçğıöşü]+(?:[./:,\-][0-9A-Za-zÇĞİÖŞÜçğıöşü]+)*(?:[ \u00a0]?₺)?/g;
+function kennungenIsolieren(text, dil) {
+  if (dilNorm(dil) !== 'ar' || !text) return text;
+  // schon isolierte Abschnitte unverändert lassen
+  return String(text).split(/(\u2066[^\u2069]*\u2069)/).map((teil) => (teil.startsWith(LRI) ? teil
+    : teil.replace(KENNUNG_RE, (m) => (/\d/.test(m) ? LRI + m.replace(' ₺', '\u00a0₺') + PDI : m)))).join('');
 }
 
 function metin(anahtar, p, dil) {
   const v = M[anahtar]; if (!v) return null;
   const [b, i] = v[dilNorm(dil)] || v.tr;
   const q = {};
-  for (const [k, w] of Object.entries(p || {})) q[k] = ['tutar', 'fiyat', 'karsi'].includes(k) && typeof w === 'string' ? tlNachSprache(w, dil) : w;
+  for (const [k, w] of Object.entries(p || {})) {
+    q[k] = ['tutar', 'fiyat', 'karsi'].includes(k) && typeof w === 'string' ? tlNachSprache(w, dil)
+      : k === 'siparis' && typeof w === 'string' ? ltrIsole(w, dil)
+      // Nachtrag Handy-Test: Titel/Name in AR als eigene Einheit (FSI … PDI), Anführungszeichen bleiben außen
+      : ['ilan', 'ad'].includes(k) && typeof w === 'string' && dilNorm(dil) === 'ar' && w ? '\u2068' + w + PDI : w;
+  }
   return { baslik: doldur(b, q), icerik: doldur(i, q) };
 }
 
-module.exports = { metin, dilNorm, DILLER, tlNachSprache };
+module.exports = { metin, dilNorm, DILLER, tlNachSprache, ltrIsole, kennungenIsolieren };

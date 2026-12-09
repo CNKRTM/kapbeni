@@ -12,6 +12,7 @@ import { type Listing } from '../../api'
 import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
 import { t, yerel } from '../../lib/dil'
+import { mitWaehrung } from '../../lib/bidi'
 
 interface Props {
   suchbegriff: string
@@ -27,7 +28,8 @@ interface Props {
 
 // Platzhalter sind Suchbeispiele, keine Daten
 const BEISPIELE = ['iPhone ara…', 'Bisiklet ara…', 'Kiralık daire ara…', 'Notebook ara…', 'Bebek arabası ara…']
-const fiyat = (p: number) => (p ? new Intl.NumberFormat(yerel()).format(p) + ' ₺' : t('Fiyat sorulur'))
+// Fix 4: Betrag und ₺ mit geschütztem Leerzeichen
+const fiyat = (p: number) => (p ? mitWaehrung(new Intl.NumberFormat(yerel()).format(p)) : t('Fiyat sorulur'))
 
 type Eintrag =
   | { art: 'son'; q: string }

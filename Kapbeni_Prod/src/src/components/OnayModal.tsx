@@ -69,12 +69,14 @@ export default function OnayModal({
         </div>
         {children}
 
-        <div className="flex gap-2 mt-5">
+        {/* Fix 4: Knopfzeile bricht um (kb-knopf-paar) – lange Texte wie „Taslağı kaydet ve çık“ ragen in keiner
+            Sprache und bei keiner Breite mehr über das Fenster; passt beides nicht nebeneinander, stehen sie untereinander */}
+        <div className="kb-knopf-paar mt-5">
           <button
             type="button"
             onClick={abbrechenGeri}
             disabled={laeuft}
-            className="kb-btn kb-btn-ghost flex-1 disabled:opacity-50"
+            className="kb-btn kb-btn-ghost disabled:opacity-50"
           >
             {abbrechen}
           </button>
@@ -83,7 +85,7 @@ export default function OnayModal({
             type="button"
             onClick={onBestaetigen}
             disabled={laeuft}
-            className="kb-btn kb-btn-red flex-1 disabled:opacity-50"
+            className="kb-btn kb-btn-red disabled:opacity-50"
             style={gefaehrlich ? { background: 'var(--red2)' } : undefined}
           >
             {laeuft ? (gefaehrlich ? t('Siliniyor…') : t('İşleniyor…')) : bestaetigen}

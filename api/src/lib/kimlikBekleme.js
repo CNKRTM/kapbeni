@@ -66,7 +66,7 @@ async function yayinla(userId, { kaynak = 'kimlik', adminId = null } = {}) {
       tip: 'ilan_onay',
       baslik: bir ? 'İlanın yayında' : `${rows.length} ilanın yayında`,
       icerik: bir
-        ? `Kimliğin doğrulandı. „${require('./bildirim').kisalt(rows[0].baslik, 60)}“ artık yayında.`
+        ? `Kimliğin doğrulandı. "${require('./bildirim').kisalt(rows[0].baslik, 60)}" artık yayında.`
         : 'Kimliğin doğrulandı. Bekleyen ilanların artık yayında.',
       link: '/#/panel/ilanlarim',
     });

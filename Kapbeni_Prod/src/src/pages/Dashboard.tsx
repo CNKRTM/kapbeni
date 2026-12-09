@@ -709,10 +709,11 @@ export default function Dashboard({
             <div className="kb-hs-kart" style={{ marginTop: 12 }}>
               <h2>{t('Siparişlerim')}</h2>
               {siparisler.map((s: any) => (
-                <div key={s.siparis_no} className="kb-hs-row">
+                <div key={s.siparis_no} className="kb-hs-row kb-hs-sip" data-testid="siparis-satir">
+                  {/* Nachtrag Handy-Test: Titel + Nummer bekommen die ganze Zeile, Betrag/Status/Knöpfe darunter (kb-hs-sip) */}
                   <span className="ic"><i className="ti ti-receipt" /></span>
-                  <div className="tx"><b>{s.urun_adi}</b><small>{s.siparis_no} · {tarih(s.created_at)}{s.sandbox ? ' · test' : ''}</small></div>
-                  <span style={{ textAlign: 'right' }}>
+                  <div className="tx"><b><bdi>{s.urun_adi}</bdi></b><small>{/* Fix 4: Kennungen/Datum isoliert – in AR sonst verdrehte Reihenfolge */}<bdi dir="ltr">{s.siparis_no}</bdi> · <bdi>{tarih(s.created_at)}</bdi>{s.sandbox ? <> · <bdi dir="ltr">test</bdi></> : null}</small></div>
+                  <span className="sip-r">
                     <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{para(Number(s.toplam))}</b>
                     {/* Fix 3 (Punkt 10): erstattete Bestellung deutlich kennzeichnen (İptal edildi / Kısmi iade) */}
                     <span className={`kb-hs-tag ${s.durum === 'odendi' ? 'ok' : s.durum === 'beklemede' || (s.durum === 'iade' && s.iade?.kismi) ? 'gold' : ''}`} data-testid="siparis-durum">
@@ -866,7 +867,7 @@ export default function Dashboard({
           onClick={() => { const v = surum.kaynak === 'web' ? `Web v${surum.surum}` : `App ${surum.surum}${surum.kod != null ? ` (${surum.kod})` : ''} · Web ${__APP_VERSION__}`
             navigator.clipboard?.writeText(v).then(() => { setSurumKopiert(true); setTimeout(() => setSurumKopiert(false), 1500) }).catch(() => {}) }}>
           {/* Fix 3 (Punkt 5): in der App App- und Web-Version */}
-          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : <bdi dir="ltr">{surumMetni(surum)}</bdi>}
+          {surum.kaynak === 'web' ? t('Web sürümü v{v}', { v: surum.surum }) : <bdi>{surumMetni(surum)}</bdi>}
           {surumKopiert && <> · {t('Kopyalandı')}</>}
         </div>
       )}

@@ -75,7 +75,7 @@ export default function SiparisIptalSheet({ siparis, onKapat, onTamam }: { sipar
         ) : (
           <>
             <h3>{t('Siparişi iptal et')}</h3>
-            <p className="kb-hs-not" style={{ margin: '0 0 10px' }}><bdi dir="auto">{siparis.urun_adi}</bdi> · {siparis.siparis_no}</p>
+            <p className="kb-hs-not" style={{ margin: '0 0 10px' }}><bdi dir="auto">{siparis.urun_adi}</bdi> · <bdi dir="ltr">{siparis.siparis_no}</bdi></p>
             <dl className="kb-iptal-tutar">
               <div><dt>{t('Ödenen tutar')}</dt><dd>{tl(ip.odenen)}</dd></div>
               <div><dt>{t('İşlem masrafı kesintisi (%{yuzde})', { yuzde: String(ip.kesinti_yuzde) })}</dt><dd>− {tl(ip.kesinti)}</dd></div>

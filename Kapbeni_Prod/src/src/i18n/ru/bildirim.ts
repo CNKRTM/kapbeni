@@ -38,12 +38,12 @@ const s: Record<string, string> = {
   "Kayıtlı aramanda yeni ilan: {ad}": "Новое объявление в сохранённом поиске: {ad}",
   "Kayıtlı aramanda {n} yeni ilan: {ad}": "{n} новых объявлений в сохранённом поиске: {ad}",
   "Süper İlan süren yarın bitiyor": "Ваше Супер-объявление заканчивается завтра",
-  "„{ilan}“ ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Срок Супер-размещения «{ilan}» заканчивается завтра. При желании его можно продлить.",
+  "\"{ilan}\" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.": "Срок Супер-размещения «{ilan}» заканчивается завтра. При желании его можно продлить.",
   "Süper İlan süren bitti": "Ваше Супер-объявление закончилось",
-  "„{ilan}“ ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Срок Супер-размещения «{ilan}» закончился. Объявление остаётся опубликованным в обычном режиме.",
+  "\"{ilan}\" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.": "Срок Супер-размещения «{ilan}» закончился. Объявление остаётся опубликованным в обычном режиме.",
   "İlanın yayında": "Ваше объявление опубликовано",
   "{n} ilanın yayında": "Опубликовано ваших объявлений: {n}",
-  "Kimliğin doğrulandı. „{ilan}“ artık yayında.": "Ваша личность подтверждена. «{ilan}» опубликовано.",
+  "Kimliğin doğrulandı. \"{ilan}\" artık yayında.": "Ваша личность подтверждена. «{ilan}» опубликовано.",
   "Kimliğin doğrulandı. Bekleyen ilanların artık yayında.": "Ваша личность подтверждена. Ожидавшие объявления опубликованы.",
   "Bekleyen ilanların silindi": "Ваши ожидавшие объявления удалены",
   "Kimliğin {gun} gün içinde doğrulanmadığı için yayınlanmamış {n} ilanın silindi. Hesabın açık kalır; yeniden ilan vermek için kimliğini Kap Beni uygulamasında doğrula.": "Поскольку личность не была подтверждена в течение {gun} дней, удалено неопубликованных объявлений: {n}. Аккаунт остаётся открытым; чтобы снова размещать объявления, подтвердите личность в приложении Kap Beni.",
@@ -77,7 +77,7 @@ const s: Record<string, string> = {
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
   "Süper İlan iptal edildi": "Süper İlan отменён",
   "Süper İlan süren kısaldı": "Срок Süper İlan сокращён",
-  "„{ilan}“ ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашего объявления «{ilan}» завершён из-за возврата заказа {siparis}. Возврат: {tutar}. Объявление остаётся опубликованным как обычно.",
-  "„{ilan}“ ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Срок Süper İlan для вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашего объявления «{ilan}» завершён из-за возврата заказа {siparis}. Возврат: {tutar}. Объявление остаётся опубликованным как обычно.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Срок Süper İlan для вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.",
 }
 export default s
