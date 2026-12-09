@@ -158,7 +158,7 @@ const s: Record<string, string> = {
   'Ad soyad / unvan girin (en az 3 karakter).': 'Enter your full name / trade name (at least 3 characters).',
   'Unvan en fazla 255 karakter olabilir.': 'The name can be at most 255 characters.',
   'Unvan harf içermelidir.': 'The name must contain letters.',
-  'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).': 'The trade name must include the company type (e.g. “Ltd. Şti.” or “A.Ş.”).',
+  'Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).': 'The trade name must include the company type (e.g. “Ltd. Şti.” or “A.Ş.”).',
   'Adres en fazla 600 karakter olabilir.': 'The address can be at most 600 characters.',
   'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).': 'Enter the full address with neighbourhood, street, building number, district and province (at least 15 characters, including a number).',
   'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).': 'Enter the name of the tax office (letters only, e.g. Kadıköy).',

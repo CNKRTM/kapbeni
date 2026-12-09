@@ -194,7 +194,7 @@ export default function KimlikMobil() {
         </div>
       )}
       {deneme && deneme.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('„{rozet}“ işaretin profilinde ve ilanlarında görünüyor.', { rozet: deneme.rozet ?? '' })}</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('“{rozet}” işaretin profilinde ve ilanlarında görünüyor.', { rozet: deneme.rozet ?? '' })}</p>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'hatali' && (
         <div style={{ marginTop: 10 }} role="status">
@@ -212,7 +212,7 @@ export default function KimlikMobil() {
         </div>
       )}
       {IST_APP && appSonuc && appSonuc.durum === 'dogrulandi' && (
-        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('„{rozet}“ işaretin profilinde ve ilanlarında görünüyor.', { rozet: appSonuc.rozet ?? '' })}</p>
+        <p className="kb-hs-not" style={{ marginTop: 8 }} role="status"><i className="ti ti-check" style={{ color: 'var(--green)' }} /> {t('“{rozet}” işaretin profilinde ve ilanlarında görünüyor.', { rozet: appSonuc.rozet ?? '' })}</p>
       )}
       {kk && !offen && !geriAlSor && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
@@ -223,7 +223,7 @@ export default function KimlikMobil() {
       {kk && geriAlSor && (
         <div className="kb-geri-al" role="alertdialog" aria-label={t('Onayı geri al')}>
           <b>{t('Onayını geri almak istiyor musun?')}</b>
-          <p>{t('Onayını geri alırsan „Kimliği Doğrulanmış Satıcı“ işaretin kaldırılır ve kontrol sonucun silinir. Tekrar istersen kimlik doğrulamayı baştan yapman gerekir.')}</p>
+          <p>{t('Onayını geri alırsan “Kimliği Doğrulanmış Satıcı” işaretin kaldırılır ve kontrol sonucun silinir. Tekrar istersen kimlik doğrulamayı baştan yapman gerekir.')}</p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="kb-btn kb-btn-red kb-btn-sm" onClick={geriAl} disabled={laeuft}>{laeuft ? t('Geri alınıyor…') : t('Evet, geri al')}</button>
             <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setGeriAlSor(false)} disabled={laeuft}>{t('Vazgeç')}</button>

@@ -9,7 +9,7 @@ export default function Hakkimizda() {
         <strong>Kap Beni</strong>{t(', alıcı ve satıcıları bir araya getiren bir ilan platformudur. Amacımız; insanların ihtiyaç duymadıkları eşyaları kolayca ilana koyabilmesi ve aradıkları ürünlere hızlıca ulaşabilmesidir.')}
       </p>
       <p className="text-[var(--ink2)] leading-relaxed mb-4">
-        {t('Kap Beni satışa taraf değildir; ödeme, teslimat veya kargo hizmeti sunmaz. Alıcı ve satıcı mesajlaşarak kendi aralarında anlaşır. İlan veren kişiden istenen tek bilgi T.C. kimlik numarasıdır.')}
+        {t('Kap Beni satışa taraf değildir; ödeme, teslimat veya kargo hizmeti sunmaz. Alıcı ve satıcı mesajlaşarak kendi aralarında anlaşır. Kap Beni’deki tek kontrol, ilan verenin kimlik doğrulamasıdır (T.C. kimlik kartı, yabancı kimlik kartı veya pasaport).')}
       </p>
       <p className="text-[var(--ink2)] leading-relaxed">
         {t('Sorularınız ve önerileriniz için:')}{' '}

@@ -10,6 +10,7 @@ import { cerezTercihleriniAc } from '../lib/cerezOnay'
 import { IST_APP } from '../lib/app'
 import DilSecici from './kb/DilSecici'
 import { t, aktifDil, DIL_DEGISTI } from '../lib/dil'
+import AcKapat from './kb/AcKapat'
 
 const KURUMSAL_LINKS = [
   { label: 'Hakkımızda', href: '/#/hakkimizda' },
@@ -96,7 +97,7 @@ export default function Footer() {
   // In der App (Burak 04.12.2026): kurze Liste zum Aufklappen statt sechs Spalten
   if (IST_APP) {
     const gruppe = (baslik: string, liste: { label: string; href: string }[]) => (
-      <details key={baslik}><summary>{t(baslik)}<i className="ti ti-chevron-down" /></summary>{linkListe(liste)}</details>
+      <details key={baslik}><summary>{t(baslik)}<AcKapat /></summary>{linkListe(liste)}</details>
     )
     return (
       <footer className="kb-ft kb-ft-app">
@@ -105,7 +106,7 @@ export default function Footer() {
           {gruppe('Yasal', [...YASAL_LINKS, { label: 'Açık Kaynak Lisansları', href: '/#/acik-kaynak-lisanslari' }])}
           {gruppe('Yardım', [...YARDIM_LINKS, { label: 'Paketler', href: '/#/paketler' }])}
           <details>
-            <summary>{t('İletişim')}<i className="ti ti-chevron-down" /></summary>
+            <summary>{t('İletişim')}<AcKapat /></summary>
             <ul>
               <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
               <li><a href={SIRKET.telefonHref}><bdi dir="ltr">{SIRKET.telefon}</bdi></a></li>
@@ -194,7 +195,7 @@ export default function Footer() {
                 <li>
                   <button type="button" onClick={() => setContactOpen((v) => !v)} aria-expanded={contactOpen}>
                     {t('İletişim Bilgileri')}
-                    <i className={`ti ti-chevron-down transition-transform ${contactOpen ? 'rotate-180' : ''}`} />
+                    <AcKapat acik={contactOpen} />
                   </button>
                 </li>
               </ul>

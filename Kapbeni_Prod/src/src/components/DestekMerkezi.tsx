@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import KbSlider from './kb/KbSlider'
 import { ve } from '../api'
 import { t, yerel, aktifDil } from '../lib/dil'
+import AcKapat from './kb/AcKapat'
 
 // ── API-Service (Live: Qs) ─────────────────────────────────────
 const destekApi = {
@@ -488,7 +489,7 @@ function SssListe({ onNew }: { onNew: () => void }) {
                     className="w-full text-start px-4 py-3 flex items-center gap-3 min-h-[48px]"
                   >
                     <span className="flex-1 font-bold text-[13.5px] text-[var(--ink)]">{s.baslik}</span>
-                    <i className={`ti ${acik ? 'ti-chevron-up' : 'ti-chevron-down'} text-lg text-[var(--mute)] flex-none`} />
+                    <AcKapat acik={acik} />
                   </button>
                   {acik && (
                     <p className="px-4 pb-4 m-0 text-[13px] text-[var(--ink2)] leading-relaxed whitespace-pre-line break-words">{s.icerik}</p>

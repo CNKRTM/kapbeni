@@ -16,6 +16,7 @@ import { IST_APP, APP_INDIR_URL } from '../../lib/app'
 import { ayarAc, cihazBilgi, type CihazBilgi, type AyarHedef } from '../../lib/cihaz'
 import { izinDurumu, izinIste, type PushIzin } from '../../lib/push'
 import { sesCal, sesTercihiYaz } from './UygulamaIciBildirim'
+import AcKapat from './AcKapat'
 
 type Tur = 'mesajlar' | 'teklifler' | 'fiyat' | 'hesap' | 'degerlendirme'
 type Ses = 'kapbeni' | 'telefon' | 'sessiz'
@@ -38,22 +39,22 @@ const SESLER: { key: Ses; label: string; icon: string }[] = [
 type Marka = 'xiaomi' | 'samsung' | 'oppo' | 'tecno' | 'vivo' | 'diger'
 const MARKALAR: { key: Marka; ad: string; muster: RegExp; adimlar: string[]; hedefler: AyarHedef[] }[] = [
   { key: 'xiaomi', ad: 'Xiaomi / Redmi / POCO', muster: /xiaomi|redmi|poco/i,
-    adimlar: ['Otomatik başlatmayı aç (Ayarlar › Uygulamalar › Kap Beni › Otomatik başlat).', 'Pil tasarrufunu „Kısıtlama yok“ yap.', 'Bildirimlerde „Kilit ekranı“ ve „Kayan bildirim“ izinlerini aç.'],
+    adimlar: ['Otomatik başlatmayı aç (Ayarlar › Uygulamalar › Kap Beni › Otomatik başlat).', 'Pil tasarrufunu “Kısıtlama yok” yap.', 'Bildirimlerde “Kilit ekranı” ve “Kayan bildirim” izinlerini aç.'],
     hedefler: ['autostart', 'pil', 'bildirim'] },
   { key: 'samsung', ad: 'Samsung', muster: /samsung/i,
-    adimlar: ['Pil kullanımını „Kısıtlanmamış“ yap (Ayarlar › Uygulamalar › Kap Beni › Pil).', 'Kap Beni’yi „Uyuyan uygulamalar“ ve „Derin uyku“ listelerinden çıkar.', 'Bildirim kategorilerinde „Mesajlar“ açık kalsın.'],
+    adimlar: ['Pil kullanımını “Kısıtlanmamış” yap (Ayarlar › Uygulamalar › Kap Beni › Pil).', 'Kap Beni’yi “Uyuyan uygulamalar” ve “Derin uyku” listelerinden çıkar.', 'Bildirim kategorilerinde “Mesajlar” açık kalsın.'],
     hedefler: ['pil', 'bildirim'] },
   { key: 'oppo', ad: 'Oppo / realme / OnePlus', muster: /oppo|realme|oneplus/i,
-    adimlar: ['Otomatik başlatmaya izin ver.', 'Pil › „Arka planda etkinliğe izin ver“ seçeneğini aç.', 'Son uygulamalar ekranında Kap Beni’yi kilitle (asma kilit).'],
+    adimlar: ['Otomatik başlatmaya izin ver.', 'Pil › “Arka planda etkinliğe izin ver” seçeneğini aç.', 'Son uygulamalar ekranında Kap Beni’yi kilitle (asma kilit).'],
     hedefler: ['autostart', 'pil', 'bildirim'] },
   { key: 'tecno', ad: 'Tecno / Infinix / itel', muster: /tecno|infinix|itel|transsion/i,
-    adimlar: ['Phone Master veya „Uygulama başlatma yönetimi“nde Kap Beni için otomatik başlatmayı aç.', 'Pil tasarrufunda Kap Beni’yi „Kısıtlama yok“ yap.', 'Bildirimlerde kilit ekranı iznini aç.'],
+    adimlar: ['Phone Master veya “Uygulama başlatma yönetimi”nde Kap Beni için otomatik başlatmayı aç.', 'Pil tasarrufunda Kap Beni’yi “Kısıtlama yok” yap.', 'Bildirimlerde kilit ekranı iznini aç.'],
     hedefler: ['autostart', 'pil', 'bildirim'] },
   { key: 'vivo', ad: 'vivo / iQOO', muster: /vivo|iqoo/i,
-    adimlar: ['„Arka planda yüksek güç tüketimi“ne izin ver (Ayarlar › Pil).', 'Otomatik başlatmayı aç.', 'Bildirimlerde „Kilit ekranı“ ve „Afiş“ izinlerini aç.'],
+    adimlar: ['“Arka planda yüksek güç tüketimi”ne izin ver (Ayarlar › Pil).', 'Otomatik başlatmayı aç.', 'Bildirimlerde “Kilit ekranı” ve “Afiş” izinlerini aç.'],
     hedefler: ['pil', 'autostart', 'bildirim'] },
   { key: 'diger', ad: 'Diğer telefonlar', muster: /.^/,
-    adimlar: ['Pil optimizasyonunu Kap Beni için kapat.', 'Bildirim iznini ve „Mesajlar“ kanalını açık tut.'],
+    adimlar: ['Pil optimizasyonunu Kap Beni için kapat.', 'Bildirim iznini ve “Mesajlar” kanalını açık tut.'],
     hedefler: ['pil', 'bildirim'] },
 ]
 const HEDEF_ETIKET: Record<AyarHedef, string> = { bildirim: 'Bildirim ayarları', kanal: 'Kanal ayarları', autostart: 'Otomatik başlatma', pil: 'Pil ayarları', uygulama: 'Uygulama bilgileri' }
@@ -134,7 +135,7 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
       )}
 
       <details className="kb-ba-blok" open>
-        <summary><i className="ti ti-device-mobile" /> {t('Telefon durumu')}<i className="ti ti-chevron-down kb-ba-ok" /></summary>
+        <summary><i className="ti ti-device-mobile" /> {t('Telefon durumu')}<AcKapat /></summary>
         <div className="kb-ba-ic">
           <p className="kb-ba-durum" style={{ color: izinMetin[izin].renk }}><i className={`ti ${izinMetin[izin].icon}`} /> {t(izinMetin[izin].t)}</p>
           {kapaliKanallar.length > 0 && <p className="kb-ba-durum" style={{ color: 'var(--red)' }}><i className="ti ti-alert-triangle" /> {t('{n} bildirim türü telefonda kapalı.', { n: kapaliKanallar.length })}</p>}
@@ -149,7 +150,7 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
       </details>
 
       <details className="kb-ba-blok" open>
-        <summary><i className="ti ti-bell" /> {t('Anlık bildirimler')}<i className="ti ti-chevron-down kb-ba-ok" /></summary>
+        <summary><i className="ti ti-bell" /> {t('Anlık bildirimler')}<AcKapat /></summary>
         <div className="kb-ba-ic">
           {TURLER.map((x) => (
             <div key={x.key} className="kb-ba-satir">
@@ -162,7 +163,7 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
       </details>
 
       <details className="kb-ba-blok">
-        <summary><i className="ti ti-volume" /> {t('Bildirim sesi')}<i className="ti ti-chevron-down kb-ba-ok" /></summary>
+        <summary><i className="ti ti-volume" /> {t('Bildirim sesi')}<AcKapat /></summary>
         <div className="kb-ba-ic">
           <div className="kb-ba-ses" role="radiogroup" aria-label={t('Bildirim sesi')}>
             {SESLER.map((s) => (
@@ -172,13 +173,13 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
               </button>
             ))}
           </div>
-          <p className="kb-ba-kucuk">{t('„Kap Beni“ kendi kısa sesimizi çalar. „Telefonun sesi“ telefonundaki bildirim sesini kullanır.')}</p>
+          <p className="kb-ba-kucuk">{t('“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.')}</p>
           <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => sesCal(true)}><i className="ti ti-player-play" /> {t('Sesi dinle')}</button>
         </div>
       </details>
 
       <details className="kb-ba-blok">
-        <summary><i className="ti ti-send" /> {t('Deneme bildirimi')}<i className="ti ti-chevron-down kb-ba-ok" /></summary>
+        <summary><i className="ti ti-send" /> {t('Deneme bildirimi')}<AcKapat /></summary>
         <div className="kb-ba-ic">
           <p className="kb-ba-kucuk">{t('Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.')}</p>
           <button className="kb-btn kb-btn-red kb-btn-sm" disabled={deneme.yuk} onClick={denemeGonder}>
@@ -189,7 +190,7 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
       </details>
 
       <details className="kb-ba-blok" open={telefonAcik || kurulumAcik}>
-        <summary><i className="ti ti-tool" /> {t('Telefon kurulumu')}<i className="ti ti-chevron-down kb-ba-ok" /></summary>
+        <summary><i className="ti ti-tool" /> {t('Telefon kurulumu')}<AcKapat /></summary>
         <div className="kb-ba-ic">
           <p className="kb-ba-kucuk">{t('Bazı telefonlar pil tasarrufu için uygulamaları arka planda durdurur. O zaman bildirimler geç gelir veya hiç gelmez. Telefonunu seç ve adımları uygula.')}</p>
           <div className="kb-ba-ses">

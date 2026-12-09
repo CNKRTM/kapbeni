@@ -38,6 +38,12 @@ import { t, tk } from '../lib/dil'
 import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
 import SuperMailSor from './SuperMailSor'
 
+// Sammelliste 27, P7 (09.12.2026): Suchwörter für die Kategoriesuche der İlan-ver-Maske, die nicht im
+// Kategorienamen stehen (Schlüssel = Kategorie-Slug). Nutzerwörter sind Türkisch, deshalb nicht übersetzt.
+const KAT_ES_ANLAM: Record<string, string[]> = {
+  aydinlatma: ['lamba', 'masa lambası', 'abajur', 'lambader', 'aplik', 'avize', 'spot', 'ampul', 'led şerit'],
+}
+
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
 // api/src/routes/ilanlar.js. Weichen sie ab, laeuft der Verkaeufer erst beim
 // Absenden in eine Fehlermeldung statt beim Auswaehlen.
@@ -446,12 +452,15 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const treffer = useMemo(() => {
     const q = kleinTr(suche.trim())
     if (q.length < 2) return []
+    // Sammelliste 27, P7: Name ODER ein Suchwort aus KAT_ES_ANLAM (z. B. „lamba“ → Aydınlatma)
+    const passt = (label: string, slug: string) =>
+      kleinTr(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some((w) => { const k = kleinTr(w); return k.startsWith(q) || q.startsWith(k) })
     const out: { h: Category; slug: string; titel: string; pfad: string }[] = []
     for (const h of kategoriler) {
-      if (kleinTr(h.label).includes(q)) out.push({ h, slug: h.id, titel: h.label, pfad: h.label })
+      if (passt(h.label, h.id)) out.push({ h, slug: h.id, titel: h.label, pfad: h.label })
       for (const g of h.gruppen) {
-        if (kleinTr(g.label).includes(q)) out.push({ h, slug: g.id, titel: g.label, pfad: `${h.label} › ${g.label}` })
-        for (const s of g.sub) if (kleinTr(s.label).includes(q)) out.push({ h, slug: s.id, titel: s.label, pfad: `${h.label} › ${g.label} › ${s.label}` })
+        if (passt(g.label, g.id)) out.push({ h, slug: g.id, titel: g.label, pfad: `${h.label} › ${g.label}` })
+        for (const s of g.sub) if (passt(s.label, s.id)) out.push({ h, slug: s.id, titel: s.label, pfad: `${h.label} › ${g.label} › ${s.label}` })
       }
     }
     return out.slice(0, 30)

@@ -414,7 +414,7 @@ export default function EditProfileModal({ onClose: onCloseProp, onOpenGsm }: Pr
               {/* Kimlik: einzige Prüfung, per Chip in der App (Paket A P14), Anzeige im Panel „Kimlik“ */}
               <div className="kb-det-not">
                 <i className="ti ti-id" />
-                <p>{t('Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde „Kimlik“ bölümünde görebilirsin.')}</p>
+                <p>{t('Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.')}</p>
               </div>
 
               {saveErr && <div className="kb-au-hata" role="alert">{saveErr}</div>}

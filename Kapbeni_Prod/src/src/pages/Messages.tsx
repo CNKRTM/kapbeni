@@ -523,7 +523,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
           <div className="kb-msg-bos"><div><i className="ti ti-wifi-off" />{t('Mesajlar yüklenemedi.')}<br /><button className="kb-lnk" onClick={loadChats}>{t('Tekrar dene')}</button></div></div>
         ) : chats.length === 0 ? (
           <div className="kb-msg-bos"><div>
-            <i className="ti ti-message-circle" />{t('Henüz mesajınız yok.')}<br />{t('Bir ilanda „Mesaj gönder“e dokunarak satıcıya yazabilirsiniz.')}
+            <i className="ti ti-message-circle" />{t('Henüz mesajınız yok.')}<br />{t('Bir ilanda “Mesaj gönder”e dokunarak satıcıya yazabilirsiniz.')}
             {onKesfet && <div style={{ marginTop: 12 }}><button className="kb-btn kb-btn-red kb-btn-sm" onClick={onKesfet}>{t('İlanları keşfet')}</button></div>}
           </div></div>
         ) : (

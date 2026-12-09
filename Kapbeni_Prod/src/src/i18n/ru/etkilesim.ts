@@ -101,7 +101,7 @@ const s: Record<string, string> = {
   "Satıcı isterse banka bilgilerini sohbette kart olarak gönderir. Ürünü görmeden ödeme yapmayın.": "Продавец может отправить реквизиты карточкой в чате. Не платите, не увидев товар.",
   "Alıcıyı seçersen ikiniz de birbirinizi değerlendirebilirsiniz.": "Если выберете покупателя, вы сможете оценить друг друга.",
   "Ürünü aldın mı?": "Вы получили товар?",
-  "Sohbette „Bu ürünü aldım“ diyebilirsin; satıcı onaylayınca değerlendirme açılır.": "В чате можно нажать «Я купил(а) этот товар»; после подтверждения продавцом откроется оценка.",
+  "Sohbette “Bu ürünü aldım” diyebilirsin; satıcı onaylayınca değerlendirme açılır.": "В чате можно нажать «Я купил(а) этот товар»; после подтверждения продавцом откроется оценка.",
   "Değerlendirin": "Оцените друг друга",
   "Alışverişten sonra birbirinizi 1–5 yıldızla değerlendirin.": "После покупки оцените друг друга от 1 до 5 звёзд.",
   "Mesajlara git": "К сообщениям",

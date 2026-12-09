@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react'
 import { IST_APP } from '../../lib/app'
 import { t } from '../../lib/dil'
 import '../../styles/kimlik-sayfa.css'
+import AcKapat from '../../components/kb/AcKapat'
 
 interface Props { onBack?: () => void }
 
@@ -88,7 +89,7 @@ const IPUCLARI: [string, string, string][] = [
 
 const SSS: [string, string][] = [
   ['Kimliği Doğrulanmış Satıcı ne demek?', 'Bu satıcı kimlik kartının çipini Kap Beni uygulamasıyla okuttu ve yüzünü çipteki fotoğrafla eşleştirdi. Rozet yalnızca satıcının kim olduğunu gösterir; ürün, ilan veya satış hakkında bir şey söylemez.'],
-  ['Yüzüm veya kimlik fotoğrafım Kap Beni’ye gönderiliyor mu?', 'Hayır. Yüz taraması ve çipteki fotoğraf telefonunda karşılaştırılır. Kap Beni yalnızca doğrulama sonucunu ve T.C. kimlik numaranı alır.'],
+  ['Yüzüm veya kimlik fotoğrafım Kap Beni’ye gönderiliyor mu?', 'Hayır. Yüz taraması ve çipteki fotoğraf telefonunda karşılaştırılır. Kap Beni yalnızca doğrulama sonucunu alır; ayrıca T.C. kimlik kartında T.C. kimlik numaranı, yabancı kimlik kartı veya pasaportta belge türünü, ülkeyi, belge numarasının şifreli özetini ve varsa YKN’ni.'],
   ['Hangi telefonlarla doğrulama yapılır?', 'NFC’si olan bir telefon ve çipli bir kimlik belgesi gerekir: çipli yeni T.C. kimlik kartı ya da başka bir ülkenin çipli kimlik kartı veya pasaportu. Doğrulama Kap Beni uygulamasında yapılır.'],
   ['Bir adım olmazsa ne olur?', 'Uygulama hangi adımın olmadığını sesli söyler ve tekrar etmeni ister. Bir hareket üç kez olmazsa doğrulama biter; istediğin zaman baştan başlayabilirsin.'],
   ['Onayımı nasıl geri alırım?', 'Hesabım › Kimlik doğrulama › “Onayımı geri al”. Rozet hemen profilinden ve ilanlarından kalkar, kontrol sonucu silinir. İstersen daha sonra doğrulamayı baştan yaparsın.'],
@@ -213,7 +214,7 @@ export default function KimlikDogrulama({ onBack }: Props) {
       <section id="sss" style={{ marginTop: 34 }}>
         <h2 className="sec-t">{t('Sık sorulanlar')}</h2>
         <div className="faq">
-          {SSS.map(([q, a], k) => <details key={q} open={k === 0}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}
+          {SSS.map(([q, a], k) => <details key={q} open={k === 0}><summary>{t(q)}<AcKapat /></summary><p>{t(a)}</p></details>)}
         </div>
         <p className="fine">{t('Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')}</p>
       </section>

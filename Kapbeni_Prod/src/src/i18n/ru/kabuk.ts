@@ -158,7 +158,7 @@ const s: Record<string, string> = {
   'Ad soyad / unvan girin (en az 3 karakter).': 'Введите имя и фамилию / наименование (не менее 3 символов).',
   'Unvan en fazla 255 karakter olabilir.': 'Наименование может содержать не более 255 символов.',
   'Unvan harf içermelidir.': 'Наименование должно содержать буквы.',
-  'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).': 'Фирменное наименование должно содержать организационно-правовую форму (напр. «Ltd. Şti.» или «A.Ş.»).',
+  'Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).': 'Фирменное наименование должно содержать организационно-правовую форму (напр. «Ltd. Şti.» или «A.Ş.»).',
   'Adres en fazla 600 karakter olabilir.': 'Адрес может содержать не более 600 символов.',
   'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).': 'Введите полный адрес: квартал, улица, номер дома, район и провинция (не менее 15 символов, включая номер).',
   'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).': 'Введите название налоговой инспекции (только буквы, напр. Kadıköy).',

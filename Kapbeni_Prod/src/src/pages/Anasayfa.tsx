@@ -4,8 +4,8 @@
 //   0. Duyuru-Band            GET /api/duyurular (Admin › İçerik › Duyurular, P10)  (components/kb/DuyuruBandi)
 //   2. Laufband               Admin › İçerik › Ana Sayfa Metinleri (P10), Rückfall = feste Aussagen ohne Zahlen
 //   3. Trend Kategoriler      /api/kategoriler, nur mit Foto      (Tap öffnet den Gezgin)
-//   4. Süper İlanlar          GET /api/ilanlar/boosted; solange weniger als 8 hervorgehoben sind,
-//                             mit den neuesten online İlanlar aufgefüllt (nur echte tragen „Süper“)
+//   4. Süper İlanlar          GET /api/ilanlar/boosted – nur echte Süper (P5 Variante A, 09.12.2026),
+//                             ohne Süper wird der Bereich ausgeblendet
 //   5. Taze ilanlar           GET /api/arama (En yeni), lädt beim Scrollen von selbst nach (Burak 06.12.2026),
 //                             Chips = Hauptkategorien mit Zählern aus der Suche + Sıfır (Stufe B).
 //                             İl-Auswahl („İlinizdeki ilanlar“): gemerkte Wahl (kb_il) › İl aus dem Profil ›
@@ -105,24 +105,15 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
   const [raster, setRaster] = useState(true)
   const [filtreZaehler, setFiltreZaehler] = useState(0)
 
-  // Süper/Öne çıkan: bezahlte Hervorhebung zuerst; fehlen Plätze, die neuesten online İlanlar dahinter
-  const SUPER_PLAETZE = 8
+  // Süper/Öne çıkan (Sammelliste 27, P5 Variante A, 09.12.2026): NUR echte, laufende Süper-İlanlar
+  // (/boosted = boost_type='super' + boost_bitis > jetzt). Keine Füllkarten mehr aus „en yeni“ – das Karussell
+  // darf kürzer sein; bei 0 Süper wird der ganze Bereich ausgeblendet.
   useEffect(() => {
     let ok = true
     ve.get<any[]>('/ilanlar/boosted')
-      .then(async (d) => {
-        // Sitzung 21: /boosted liefert nur echte, laufende Süper-İlanlar (boost_type='super' + boost_bitis > jetzt)
+      .then((d) => {
         const echte = (Array.isArray(d) ? d : []).map((x) => ({ ...ilanZuListing(x), super: true }))
-        let liste = echte
-        if (echte.length < SUPER_PLAETZE) {
-          try {
-            const neu = await aramaYap('', { siralama: 'en-yeni' }, 1, SUPER_PLAETZE + echte.length)
-            const ids = new Set(echte.map((l) => l.id))
-            // Auffüllen mit den neuesten İlanlar – OHNE Etikett (nur echte tragen „Süper“)
-            liste = [...echte, ...neu.ilanlar.filter((l) => !ids.has(l.id)).map((l) => ({ ...l, super: false }))].slice(0, SUPER_PLAETZE)
-          } catch { /* nur die echten */ }
-        }
-        if (ok) setBoosted(liste)
+        if (ok) setBoosted(echte)
       })
       .catch(() => { if (ok) setBoosted([]) })
     return () => { ok = false }
@@ -260,34 +251,28 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         </section>
       )}
 
+      {supers.length > 0 && (
       <section className="kb-wrap" style={{ paddingBottom: 20 }}>
         <div className="kb-sec-h">
           <div><span className="kb-eyebrow">★ {t('Öne çıkan')}</span><h2>{t('Süper İlanlar')}</h2></div>
-          {supers.length > 0 && <button type="button" className="kb-link" onClick={onKesfet}>{t('Tümünü Gör →')}</button>}
+          <button type="button" className="kb-link" onClick={onKesfet}>{t('Tümünü Gör →')}</button>
         </div>
         {/* Gestaltung 21 §3: Hinweis über der Reihe; Platz für einen evtl. „Reklam“-Vermerk (klärt der Anwalt) */}
-        {supers.some((l) => l.super) && <p className="kb-f-hint" style={{ margin: '-10px 0 10px' }}>{t('Öne çıkan ilanlar · dönüşümlü gösterilir')}</p>}
-        {boosted === null ? null : supers.length ? (
-          <KbSlider min={[150, 230]} label={t('Süper ilanlar')}>
-            {supers.map((l) => (
-              <ProductCard
-                key={l.id}
-                listing={mitFav(l)}
-                isGridView
-                super={!!l.super}
-                onSelect={() => onSelectProduct(l)}
-                onToggleFavorite={onToggleFavorite}
-              />
-            ))}
-          </KbSlider>
-        ) : (
-          <div className="kb-bos" style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <span className="kb-ki lg" style={{ background: 'var(--redsoft)', color: 'var(--red2)', boxShadow: 'none' }}><i className="ti ti-star" /></span>
-            <span style={{ flex: '1 1 220px' }}>{t('Şu anda Süper ilan yok. İlanını ana sayfada öne çıkan alanda göstermek için Süper İlan’a göz at.')}</span>
-            <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={onPaketler}>{t('Paketler')}</button>
-          </div>
-        )}
+        <p className="kb-f-hint" style={{ margin: '-10px 0 10px' }}>{t('Öne çıkan ilanlar · dönüşümlü gösterilir')}</p>
+        <KbSlider min={[150, 230]} label={t('Süper ilanlar')}>
+          {supers.map((l) => (
+            <ProductCard
+              key={l.id}
+              listing={mitFav(l)}
+              isGridView
+              super
+              onSelect={() => onSelectProduct(l)}
+              onToggleFavorite={onToggleFavorite}
+            />
+          ))}
+        </KbSlider>
       </section>
+      )}
 
       {/* Sammelliste 2, Punkt 20: Kimlik-Band mit Slogan */}
       <section className="kb-sec kb-wrap">

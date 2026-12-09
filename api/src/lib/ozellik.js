@@ -28,6 +28,9 @@ async function tanimlarGetir(kategoriId, db = { query }) {
   // Gleicher alan_adi auf mehreren Ebenen: die tiefste (kleinste tiefe) gewinnt.
   const gesehen = new Set(); const aus = [];
   for (const t of rows) { if (gesehen.has(t.alan_adi)) continue; gesehen.add(t.alan_adi); aus.push(t); }
+  // Sammelliste 27, P8 (09.12.2026): tip 'gizli' auf einer tieferen Ebene blendet ein geerbtes Feld für diesen
+  // Teilbaum aus (z. B. Beden unter Spor › Bisiklet, Depolama unter Telefon › Aksesuarları). Migration 20261228_01.
+  for (let k = aus.length - 1; k >= 0; k--) if (aus[k].tip === 'gizli') aus.splice(k, 1);
   // Marke zuerst, danach die Reihenfolge der Definition (Elternfelder vor Kindfeldern).
   aus.sort((a, b) => (a.alan_adi === 'marka' ? -1 : b.alan_adi === 'marka' ? 1 : (b.tiefe - a.tiefe) || (a.sira - b.sira) || (a.id - b.id)));
   return aus.map(t => ({ ...t, serbest: t.alan_adi === 'marka' }));

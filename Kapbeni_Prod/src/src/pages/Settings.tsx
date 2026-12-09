@@ -445,8 +445,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                   <Building2 className="w-4 h-4 text-primary" /> {t('Firma Bilgileri')}
                 </p>
                 {kurEksik && (kayitliSatici
-                  ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> {t('Profilinde „Kayıtlı satıcı“ rozeti görünüyor.')}</div>
-                  : <div className="kb-kur-eksik"><b>{t('„Kayıtlı satıcı“ rozeti için eksik:')}</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
+                  ? <div className="kb-kur-ok"><i className="ti ti-circle-check-filled" /> {t('Profilinde “Kayıtlı satıcı” rozeti görünüyor.')}</div>
+                  : <div className="kb-kur-eksik"><b>{t('“Kayıtlı satıcı” rozeti için eksik:')}</b> {kurEksik.map((x) => x.etiket).join(', ') || '—'}.<br />
                       {t('Bilgiler yalnızca biçim olarak kontrol edilir (kontrol haneleri, uzunluk). Kap Beni ilanlarını ön incelemeden geçirmez.')}</div>)}
                 {/* v1.60: Adres aus der Liste, Belgen, Logo — eigenes Fenster (components/kb/IsletmeTamamla) */}
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => window.dispatchEvent(new Event('kapbeni:isletme-ac'))}>
@@ -492,7 +492,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                     </div>
                   )
                 })}
-                <p className="text-xs text-gray-500">{t('* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.')}</p>
+                <p className="text-xs text-gray-500">{t('* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.')}</p>
                 <div>
                   <button type="button" className="kb-lnk" style={{ fontSize: 13 }}
                     onClick={() => { if (gecmis) { setGecmis(null); return } ve.get<any>('/ayarlar/kurumsal-gecmis').then((d) => setGecmis(d?.gecmis || [])).catch(() => setGecmis([])) }}>
@@ -658,7 +658,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
         return (
           <div className="space-y-4">
             {/* Paket A (P3): Hinweis auf die Namensanzeige unter Kimlik */}
-            <p className="kb-hs-not">{t('Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) „Kimlik“ bölümünden seçebilirsin.')}</p>
+            <p className="kb-hs-not">{t('Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.')}</p>
             {/* E2E 1: Şifre değiştir mit dem aktuellen Passwort */}
             {!sfOffen ? (
               <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => { setSfOffen(true); setSfMeldung(null) }}>
@@ -679,7 +679,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                   <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => { setSfOffen(false); setSfEski(''); setSfYeni(''); setSfYeni2('') }}>{t('Vazgeç')}</button>
                   <button type="submit" className="kb-btn kb-btn-red kb-ileri flex-1" disabled={sfLaeuft}>{sfLaeuft ? t('Kaydediliyor…') : t('Kaydet')}</button>
                 </div>
-                <p className="text-[11px] text-gray-500">{t('Şifreni unuttuysan çıkış yapıp giriş penceresindeki „Şifremi unuttum“ bağlantısını kullan.')}</p>
+                <p className="text-[11px] text-gray-500">{t('Şifreni unuttuysan çıkış yapıp giriş penceresindeki “Şifremi unuttum” bağlantısını kullan.')}</p>
               </form>
             )}
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3">

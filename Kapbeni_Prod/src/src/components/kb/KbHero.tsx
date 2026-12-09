@@ -27,7 +27,7 @@ import { useKategoriAgac, hauptKategorie, type Category } from '../../data/kateg
 import { kleinUrl } from '../../lib/medya'
 import { formatFiyat } from '../ProductCard'
 import { KatEtiket } from './KatIcon'
-import { t, aktifDil } from '../../lib/dil'
+import { t, aktifDil, rtl } from '../../lib/dil'
 
 type CevAlan = 'baslik' | 'alt_baslik' | 'etiket' | 'cta_text' | 'cta2_text'
 interface ApiSlide {
@@ -261,7 +261,7 @@ export default function KbHero({ listings, onKategori, onIlanVer, onIlan, onIlan
               <div className="row">
                 {f.knoepfe.map((kn, i) => (
                   <button key={i} type="button" className={`kb-btn ${i === 0 ? 'kb-btn-red' : 'kb-btn-white'}`} tabIndex={aktiv ? 0 : -1} onClick={() => los(kn)}>
-                    {kn.ilanVer ? `+ ${kn.text}` : i === 0 ? `${kn.text} →` : kn.text}
+                    {kn.ilanVer ? `+ ${kn.text}` : i === 0 ? `${kn.text} ${rtl() ? '←' : '→'}` : kn.text /* P2 (Sammelliste 27): Pfeil in AR gespiegelt */}
                   </button>
                 ))}
               </div>

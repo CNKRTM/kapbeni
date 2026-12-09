@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { degerlendirmeApi } from '../../api'
 import { t, yerel } from '../../lib/dil'
 import { Yildizlar, puanText } from './Puan'
+import AcKapat from './AcKapat'
 
 const KRITER: [string, string][] = [
   ['urun', 'Ürün ilandaki gibiydi'], ['iletisim', 'İletişim'], ['guvenilirlik', 'Güvenilirlik (ciddiyet)'],
@@ -36,7 +37,7 @@ export default function PuanAcilir({ kullaniciId, rol = 'satici', ort, say, onSi
         <i className="ti ti-star-filled" /><b>{puanText(ort)}</b><small>({say})</small>
         <span>{rol === 'satici' ? t('Satıcı olarak') : t('Alıcı olarak')}</span>
         {say < 3 && <span className="kb-hs-tag" style={{ marginLeft: 4 }}>{t('az değerlendirme')}</span>}
-        <i className={`ti ti-chevron-${acik ? 'up' : 'down'}`} style={{ marginLeft: 'auto' }} />
+        <AcKapat acik={acik} className="ms-auto" />
       </button>
       {acik && (
         <div className="kb-puanac-ic">

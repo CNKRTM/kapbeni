@@ -16,6 +16,7 @@ import { t } from '../lib/dil'
 import { paketAdi } from '../lib/paket'
 import { IST_APP } from '../lib/app'
 import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoAusNetto, nettoMitFaktor, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
+import AcKapat from '../components/kb/AcKapat'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
 
@@ -91,7 +92,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
     return (
       <div key={o.kod} className={`kb-spr-kart${o.hl ? ' hl' : ''}${zu ? ' zu' : ''}`}>
         <button type="button" className="kb-spr-kz" aria-expanded={!zu} onClick={() => umschalten(o.kod)}>
-          <b>{o.name}</b><span>{para(o.preis)}</span><i className="ti ti-chevron-down" aria-hidden="true" />
+          <b>{o.name}</b><span>{para(o.preis)}</span><AcKapat acik={!zu} />
         </button>
         <div className="voll kb-spr-voll">
           {o.hl && <span className="rib">{t('Önerilen')}</span>}
@@ -165,7 +166,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         )}
         {liste.length > 0 && (
           <details className="kb-spr-block kb-spr-tablo">
-            <summary><i className="ti ti-table" /> {t('Paketleri karşılaştır')}</summary>
+            <summary><i className="ti ti-table" /> {t('Paketleri karşılaştır')}<AcKapat /></summary>
             <table>
               <thead><tr><th />{liste.map((p, k) => <th key={p.kod}>{t(KURUMSAL_AD[k] || 'Kurumsal')}</th>)}</tr></thead>
               <tbody>
@@ -241,7 +242,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
       <section className="kb-spr-block kb-spr-sss">
         <h2 style={{ marginBottom: 12 }}>{t('Sıkça sorulan sorular')}</h2>
         {SSS.map(([s, c]) => (
-          <details key={s}><summary>{t(s)}<i className="ti ti-chevron-down" aria-hidden="true" /></summary><p>{t(c)}</p></details>
+          <details key={s}><summary>{t(s)}<AcKapat /></summary><p>{t(c)}</p></details>
         ))}
       </section>
 

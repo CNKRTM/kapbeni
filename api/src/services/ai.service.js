@@ -159,8 +159,10 @@ exports.mesajKontrol = async (metin) => {
 exports.aciklamaOner = async (baslik, durum, fiyat) => {
   return guvenli(async () => {
     const r = await claudeJSON(
-      `kapbeni.com için kısa Türkçe ürün açıklaması yaz. 3-4 cümle, dürüst, ikna edici. Uydurma teknik özellik ekleme; telefon, e-posta veya ödeme bilgisi yazma.`,
-      `Ürün: ${baslik}\nDurum: ${durum}\nFiyat: ${fiyat} TL`,
+      // Sammelliste 27, P6 (09.12.2026): Der Preis wird erst in Schritt 4 eingegeben und steht ohnehin eigens
+      // auf der Anzeige → nicht an das Modell geben und nie erwähnen (vorher „Fiyat bilgisi belirtilmemiştir“).
+      `kapbeni.com için kısa Türkçe ürün açıklaması yaz. 3-4 cümle, dürüst, ikna edici. Uydurma teknik özellik ekleme; telefon, e-posta veya ödeme bilgisi yazma. Fiyat, pazarlık veya fiyat bilgisinin eksikliğinden hiç bahsetme; fiyat ilanda ayrıca gösterilir. Bilinmeyen bir bilgiyi "belirtilmemiş" diye yazma, yalnızca bilinenleri anlat.`,
+      `Ürün: ${baslik}\nDurum: ${durum || '-'}`,
       { type: 'object', properties: { aciklama: { type: 'string' } }, required: ['aciklama'], additionalProperties: false },
       { timeout: 15_000 },
     );

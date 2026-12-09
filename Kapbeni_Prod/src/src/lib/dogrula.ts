@@ -102,7 +102,7 @@ export function unvanHata(roh: string, tur: string): string | null {
   if (v.length < 3) return tur === 'sirket' ? t('Ticaret unvanını girin (en az 3 karakter).') : t('Ad soyad / unvan girin (en az 3 karakter).')
   if (v.length > 255) return t('Unvan en fazla 255 karakter olabilir.')
   if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return t('Unvan harf içermelidir.')
-  if (tur === 'sirket' && !sirketTuruVar(v)) return t('Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).')
+  if (tur === 'sirket' && !sirketTuruVar(v)) return t('Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).')
   return null
 }
 

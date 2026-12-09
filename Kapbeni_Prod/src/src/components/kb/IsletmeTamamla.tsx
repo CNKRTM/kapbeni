@@ -139,7 +139,7 @@ export default function IsletmeTamamla({ acik, onKapat }: { acik: boolean; onKap
                   <input id="isl_sokak" value={sokak} maxLength={500} autoComplete="street-address" placeholder={t('ör. Caferağa Mah. Moda Cad. No: 12 D: 3')}
                     onChange={(e) => { setSokak(e.target.value); setBad('') }} />
                 </div>
-                <div className="kb-f-hint">{t('Açık adres olarak kaydedilir: „{adres}, {ilce} / {il}“', { adres: sokak.trim() || '…', ilce: ilce || t('ilçe'), il: il || t('il') })}</div>
+                <div className="kb-f-hint">{t('Açık adres olarak kaydedilir: “{adres}, {ilce} / {il}”', { adres: sokak.trim() || '…', ilce: ilce || t('ilçe'), il: il || t('il') })}</div>
               </div>
               <div className={`kb-f${bad === 'mersis_no' ? ' bad' : ''}`}>
                 <label htmlFor="isl_mersis">MERSİS no{sirket ? <span className="req">*</span> : <span className="opt">{t('varsa')}</span>}</label>

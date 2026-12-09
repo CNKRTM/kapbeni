@@ -1503,3 +1503,40 @@ html.kb-app .kb-sl-pf,html.kb-app .kb-arrows{display:none!important}
 .kb-otp-tekrar:disabled{opacity:.55;cursor:not-allowed}
 .kb-otp-not{text-align:center}
 @media (max-width:360px){.kb-otp-felder{gap:6px}.kb-otp-felder input{height:50px;font-size:20px}}
+
+/* ═══ Sammelliste 27 – Fix-Paket 1 (09.12.2026) ═══════════════════════════════════════════════ */
+/* P12: Aç/Kapat-Knopf statt Auf-/Zuklapp-Pfeil (components/kb/AcKapat.tsx). Rote Pille, weiße fette Schrift,
+   min. 44 px hoch, nie umbrechen. Beide Wörter liegen übereinander im selben Rasterfeld (das unsichtbare per
+   visibility) → die Pille ist immer so breit wie das längere Wort und springt beim Umschalten nicht.
+   Zustand: data-acik="1|0" (Knopf mit aria-expanded) oder ohne data-acik aus details[open] (summary). */
+span.kb-ackapat.kb-ackapat{display:inline-grid;align-items:center;justify-items:center;flex:none;margin-inline-start:auto;min-height:44px;min-width:64px;padding:0 16px;border-radius:999px;background:var(--red);color:#fff;font-size:14px;font-weight:800;line-height:1;letter-spacing:.01em;white-space:nowrap;box-shadow:var(--kb-shadow-sm);transition:background .15s;transform:none}
+.kb-ackapat.kb-ackapat>span{grid-area:1/1;color:inherit;font:inherit;white-space:nowrap}
+.kb-ackapat.kb-ackapat>.kp{visibility:hidden}
+.kb-ackapat[data-acik="1"]>.ac,details[open]>summary .kb-ackapat:not([data-acik])>.ac{visibility:hidden}
+.kb-ackapat[data-acik="1"]>.kp,details[open]>summary .kb-ackapat:not([data-acik])>.kp{visibility:visible}
+button:hover>.kb-ackapat.kb-ackapat,summary:hover>.kb-ackapat.kb-ackapat{background:var(--red2)}
+/* Kopfzeilen mit Pille: Pille am Zeilenende (RTL automatisch über margin-inline-start), keine Browser-Marker */
+.kb-au-ek>summary,.kb-spr-tablo>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px}
+.kb-au-ek>summary::-webkit-details-marker,.kb-spr-tablo>summary::-webkit-details-marker{display:none}
+.kb-kd .faq summary::after{content:none}
+.kb-ft li>button:has(.kb-ackapat){gap:10px}
+.kb-puanac-kopf:has(.kb-ackapat){min-height:52px}
+@media (max-width:420px){span.kb-ackapat.kb-ackapat{padding:0 12px;font-size:13.5px;min-width:56px}}
+
+/* P11: eigene laufende Süper-İlanlar in İlanlarım – gelber, pulsierender Rahmen um die ganze Karte */
+.kb-hs-ilan.kb-hs-super{box-shadow:0 0 0 3px var(--gold),var(--sh);animation:kb-super-puls 1.8s ease-in-out infinite}
+@keyframes kb-super-puls{0%,100%{box-shadow:0 0 0 3px var(--gold),0 0 0 3px rgba(242,169,0,.45),var(--sh)}50%{box-shadow:0 0 0 3px var(--gold),0 0 0 9px rgba(242,169,0,0),var(--sh)}}
+@media (prefers-reduced-motion:reduce){.kb-hs-ilan.kb-hs-super{animation:none;box-shadow:0 0 0 3px var(--gold),var(--sh)}}
+
+/* P1 (Handy): App-Fußzeile – Sprachknopf und Copyright nie hinter der Android-Navigationsleiste.
+   Abstand = Safe-Area unten (mind. 48 px, falls die WebView keinen Wert liefert) */
+html.kb-app .kb-ft-app{padding-bottom:calc(16px + max(var(--kb-sab), 48px))}
+html.kb-app .kb-ft-app .bot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+
+/* P2 (AR): Pfeile spiegeln – .ti ist inline, transform greift nur an inline-block */
+html[dir=rtl] .ti-chevron-right,html[dir=rtl] .ti-chevron-left,html[dir=rtl] .ti-arrow-right,html[dir=rtl] .ti-arrow-left{display:inline-block}
+
+/* P3 (AR): große Schrittnummern bei „Nasıl çalışır“ auf die freie Seite (Icon steht in RTL rechts) */
+html[dir=rtl] .kb-flow>div::before{right:auto;left:14px}
+/* P3: aktiver Slider-Punkt immer sichtbar (auch pausiert/am Anfang der Laufanimation), in jeder Sprache */
+.kb-dots button.on{background:rgba(255,255,255,.6)}

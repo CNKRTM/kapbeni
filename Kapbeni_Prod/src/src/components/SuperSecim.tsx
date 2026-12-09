@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../lib/dil'
 import { superBenim, superKasseAc, kalanGun, para, SUPER_DEGISTI, type SuperIlan } from '../lib/super'
 import IlanResim from './IlanResim'
+import AcKapat from './kb/AcKapat'
 
 const STANDARD_GUN = 7
 
@@ -78,7 +79,7 @@ export default function SuperSecim() {
         aria-expanded={acik} onClick={() => setAcik((a) => !a)}>
         <span className="ic" style={{ color: '#F2A900' }}><i className="ti ti-star" /></span>
         <div className="tx"><b>{t('Süper İlan’a çevir')}</b><small>{t('Birden fazla ilanı seç, tek ödemeyle öne çıkar.')}</small></div>
-        <i className={`ti ti-chevron-${acik ? 'up' : 'down'}`} aria-hidden="true" />
+        <AcKapat acik={acik} />
       </button>
       {acik && (
         <div style={{ padding: '4px 4px 8px' }}>

@@ -13,7 +13,7 @@ interface Props {
 }
 
 const ADIMLAR: [string, string, string][] = [
-  ['01', 'Kimlik', 'İlan vermeden önce T.C. kimlik numaranızı bir kez girersiniz. Kap Beni’deki tek kontrol budur; numara açık olarak saklanmaz.'],
+  ['01', 'Kimlik', 'İlan vermeden önce kimliğinizi bir kez doğrularsınız: T.C. kimlik kartı, yabancı kimlik kartı veya pasaport ile. Kap Beni’deki tek kontrol budur; belge numarası açık olarak saklanmaz.'],
   ['02', 'İlan', 'Kategoriyi seçin, fotoğrafları ekleyin, fiyatı yazın. İlanınız Türkiye genelinde görünür.'],
   ['03', 'Mesaj / Teklif', 'Alıcı size Kap Beni üzerinden yazar veya teklif verir. Teklifi kabul edebilir ya da reddedebilirsiniz.'],
   ['04', 'Kendi aranızda anlaşın', 'Ödeme, buluşma ve teslimatı alıcı ile satıcı belirler. Kap Beni satışa taraf değildir ve ödeme ya da kargo hizmeti sunmaz.'],
@@ -52,7 +52,7 @@ export default function NasilCalisir({ onBack }: Props) {
       <div className="kb-hs-kart" style={{ marginTop: 16 }}>
         <h2><i className="ti ti-bulb" style={{ color: 'var(--red)' }} /> {t('Alışverişte dikkat')}</h2>
         <p style={{ fontSize: 14, color: 'var(--ink2)', margin: 0, lineHeight: 1.55 }}>
-          {t('Ürünü görmeden kapora veya ön ödeme göndermeyin, mesajlaşmayı mümkünse Kap Beni üzerinde tutun ve şüpheli bir ilanı ya da kullanıcıyı ilan sayfasındaki „Şikayet et“ ile bildirin.')}{' '}
+          {t('Ürünü görmeden kapora veya ön ödeme göndermeyin, mesajlaşmayı mümkünse Kap Beni üzerinde tutun ve şüpheli bir ilanı ya da kullanıcıyı ilan sayfasındaki “Şikayet et” ile bildirin.')}{' '}
           <a href="/#/alisveris-ipuclari" style={{ color: 'var(--red)', fontWeight: 700 }}>{t('Alışveriş ipuçları →')}</a>
         </p>
       </div>

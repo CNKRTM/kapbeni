@@ -365,7 +365,9 @@ export default function Dashboard({
 
   // Stufe E: Karte und Aktionen als ein Block (vorher lagen Düzenle/Satıldı lose unter der Karte)
   const ilanKarte = (l: Listing & { ilanDurum: string }) => (
-    <div key={l.id} className="kb-hs-ilan">
+    // Sammelliste 27, P11: eigene laufende Süper-İlanlar (boost_type super, boost_bitis > jetzt) mit gelbem,
+    // pulsierendem Rahmen um die ganze Karte – nur hier in İlanlarım (öffentliche Karten behalten das ★-Abzeichen)
+    <div key={l.id} className={`kb-hs-ilan${l.ilanDurum === 'aktif' && superKalan(l) > 0 ? ' kb-hs-super' : ''}`}>
       <ProductCard listing={l} isGridView={true} onSelect={() => onSelectProduct(l)} onToggleFavorite={() => {}} favGizle />
       {DURUM_ROZET[l.ilanDurum] && (
         <div className="ust"><span className={`kb-hs-tag ${DURUM_ROZET[l.ilanDurum][1] || 'wh'}`}>{t(DURUM_ROZET[l.ilanDurum][0])}</span></div>
@@ -575,7 +577,7 @@ export default function Dashboard({
         )
       }
       case 'banka': return <BankaBilgileri onKimlik={() => gehe('kimlik')} />
-      case 'engellenenler': return engeller.length === 0 ? bos('ti-ban', 'Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde „Kullanıcıyı engelle“ ile ekleyebilirsin.') : (
+      case 'engellenenler': return engeller.length === 0 ? bos('ti-ban', 'Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde “Kullanıcıyı engelle” ile ekleyebilirsin.') : (
         <div className="kb-hs-kart">
           {engeller.map((e) => (
             <div key={e.id} className="kb-hs-row">
@@ -646,7 +648,7 @@ export default function Dashboard({
           </>
         )
       }
-      case 'aramalar': return aramalar.length === 0 ? bos('ti-bookmark', 'Kayıtlı aramanız yok. Arama sonuçlarında „Aramayı kaydet“ ile ekleyebilirsiniz.') : (
+      case 'aramalar': return aramalar.length === 0 ? bos('ti-bookmark', 'Kayıtlı aramanız yok. Arama sonuçlarında “Aramayı kaydet” ile ekleyebilirsiniz.') : (
         <div className="kb-hs-kart">
           {aramalar.map((a: any) => (
             <div key={a.id} className="kb-hs-row">

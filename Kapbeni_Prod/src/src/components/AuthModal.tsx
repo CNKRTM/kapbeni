@@ -18,6 +18,7 @@ import { t } from '../lib/dil'
 import { gbHinweis } from '../lib/girisBaglantisi'
 import OtpGiris from './kb/OtpGiris'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
+import AcKapat from './kb/AcKapat'
 
 // Offizielles Google-„G“ (Pfade/Farben unverändert aus Googles Sign-in-Branding, GSI). Nicht umfärben,
 // nicht verzerren, immer auf weißem Grund (Google Sign-In Branding Guidelines).
@@ -275,7 +276,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       ['adres', !adresHata(adres), adresHata(adres) || ''],
       ['istel', !!isletmeTelefonNormalize(isTel), t(ISLETME_TEL_HATA)],
       ['mersis', !mersis || mersis.length === 16, t('MERSİS No 16 haneli olmalıdır.')],
-      ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), t('KEP adresi „.kep.tr“ ile bitmelidir.')],
+      ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), t('KEP adresi “.kep.tr” ile bitmelidir.')],
       ['yetkili', yetkili.trim().split(/\s+/).length >= 2, t('Yetkili kişinin adını ve soyadını gir.')],
       ...ortakKontrol(),
     ])) return
@@ -546,7 +547,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('yetkili', t('Yetkili kişi (ad soyad)'), true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : t('Yetkili kişinin adını ve soyadını girin.')) }))}
                 {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), t('Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).'))}
                 <details className="kb-au-ek">
-                  <summary>{t('Sicil, oda, MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span></summary>
+                  <summary>{t('Sicil, oda, MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span><AcKapat /></summary>
                   <div className="kb-row2">
                     {feld('sicil', isletmeTuru === 'esnaf' ? t('Esnaf sicil no') : t('Ticaret sicil no'), false, eingabe('sicil', sicil, setSicil, { max: 40 }))}
                     {feld('oda', t('Kayıtlı olduğu oda'), false, eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? t('ör. Elektrikçiler Odası') : t('ör. İstanbul Ticaret Odası'), max: 160 }))}
@@ -556,7 +557,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                     {feld('kep', t('KEP adresi'), false, eingabe('kep', kep, setKep, { type: 'email', im: 'email', ph: t('firma@hs01.kep.tr (varsa)'), max: 160 }))}
                   </div>
                 </details>
-                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> {t('Zorunlu ticari bilgilerin tamamı girildiğinde profilinde „Kayıtlı satıcı“ rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.')}</p>
+                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> {t('Zorunlu ticari bilgilerin tamamı girildiğinde profilinde “Kayıtlı satıcı” rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.')}</p>
                 {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />

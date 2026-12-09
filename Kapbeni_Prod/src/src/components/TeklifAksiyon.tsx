@@ -79,7 +79,7 @@ export function KabulSheet({ teklif, rol, onKapat, onSatildi }: {
             : <li><b>{t('Ödeme')}</b><span>{t('Satıcı isterse banka bilgilerini sohbette kart olarak gönderir. Ürünü görmeden ödeme yapmayın.')}</span></li>}
           {rol === 'satici'
             ? <li><b>{t('Satıldı olarak işaretle')}</b><span>{t('Alıcıyı seçersen ikiniz de birbirinizi değerlendirebilirsiniz.')}</span></li>
-            : <li><b>{t('Ürünü aldın mı?')}</b><span>{t('Sohbette „Bu ürünü aldım“ diyebilirsin; satıcı onaylayınca değerlendirme açılır.')}</span></li>}
+            : <li><b>{t('Ürünü aldın mı?')}</b><span>{t('Sohbette “Bu ürünü aldım” diyebilirsin; satıcı onaylayınca değerlendirme açılır.')}</span></li>}
           <li><b>{t('Değerlendirin')}</b><span>{t('Alışverişten sonra birbirinizi 1–5 yıldızla değerlendirin.')}</span></li>
         </ol>
         {hata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{hata}</p>}
