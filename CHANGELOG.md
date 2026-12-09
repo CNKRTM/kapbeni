@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.111.0 — 2026-12-09
+
+Fix-Paket 7: Glocke mit Produktbild für Favorilerime benzer Süper İlanlar (Vorschau _sm über kaynak_id, Rückfall-Icon, Hinweis bei nicht öffentlichem İlan in 7 Sprachen)
+
 ## 1.110.0 — 2026-12-09
 
 Fix 6: Favorilere benzer Süper İlan bildirimi (izinli, varsayılan kapalı) + İlan asistanı marka/model alanları

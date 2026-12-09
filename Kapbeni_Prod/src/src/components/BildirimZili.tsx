@@ -31,6 +31,25 @@ const IKON: Record<string, string> = {
   admin_uyari: 'ti-info-circle',   // Stufe C2: Hinweis vom Kap-Beni-Team
   duyuru: 'ti-speakerphone',       // P10: Duyuru aus Admin › İçerik
   odeme: 'ti-receipt', iade: 'ti-receipt-refund', super_iptal: 'ti-receipt-refund',   // Fix-Paket 2: Zahlung erhalten / İade erstattet
+  benzer_super: 'ti-sparkles', oneri: 'ti-sparkles',   // Fix 7: Rückfall, wenn das Vorschaubild fehlt
+}
+
+/** Fix 7: Vorschaubild des İlan statt des Icons; lädt es nicht, bleibt das Icon (kein kaputtes Bildsymbol). */
+function Vorschau({ b }: { b: Bildirim }) {
+  const [kaputt, setKaputt] = useState(false)
+  useEffect(() => { setKaputt(false) }, [b.resim])
+  if (b.resim && !kaputt) {
+    return (
+      <img src={b.resim} alt="" loading="lazy" decoding="async" data-testid="bildirim-resim"
+        onError={() => setKaputt(true)}
+        className="w-11 h-11 rounded-xl object-cover flex-none bg-[var(--bg)] border border-[var(--line)]" />
+    )
+  }
+  return (
+    <span className={`w-9 h-9 rounded-full grid place-items-center flex-none ${b.okundu ? 'bg-[var(--bg)] text-[var(--mute)]' : 'bg-white text-[var(--red)] shadow-[var(--sh)]'}`}>
+      <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
+    </span>
+  )
 }
 
 export function zamanOnce(iso: string, simdi = Date.now()): string {
@@ -48,6 +67,8 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   const [acik, setAcik] = useState(false)
   const [liste, setListe] = useState<Bildirim[] | null>(null)
   const [hata, setHata] = useState(false)
+  // Fix 7: Zeile, deren İlan nicht mehr öffentlich ist – Hinweis statt Sprung (Fenster bleibt offen)
+  const [kapaliId, setKapaliId] = useState<number | null>(null)
   const kutu = useRef<HTMLDivElement | null>(null)
   const fenster = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
@@ -85,7 +106,7 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
     catch { setHata(true); setListe((l) => l ?? []) }
   }
 
-  useEffect(() => { if (acik) yukle() }, [acik])
+  useEffect(() => { if (acik) yukle(); else setKapaliId(null) }, [acik])
 
   // Aussenklick und Escape schliessen
   useEffect(() => {
@@ -105,13 +126,16 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
   }, [acik])
 
   const tikla = async (b: Bildirim) => {
-    setAcik(false)
+    if (b.ilan_kapali) {
+      // İlan nicht mehr öffentlich: kein toter Link, freundlicher Hinweis in der Zeile
+      setKapaliId(b.id)
+    } else setAcik(false)
     if (!b.okundu) {
       setListe((l) => l && l.map((x) => (x.id === b.id ? { ...x, okundu: true } : x)))
       try { await bildirimlerApi.oku(b.id) } catch { /* naechster Abgleich holt es nach */ }
       onDegisti()
     }
-    if (b.link) onGit(b.link)
+    if (b.link && !b.ilan_kapali) onGit(b.link)
   }
 
   const tumunuOku = async () => {
@@ -173,15 +197,20 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
               liste.map((b) => (
                 <button key={b.id} onClick={() => tikla(b)} data-testid="bildirim-satir"
                   className={`w-full text-start px-4 py-3 flex gap-3 items-start border-b border-[var(--line)] last:border-b-0 transition-colors hover:bg-[var(--bg)] ${b.okundu ? '' : 'bg-[var(--redsoft)]'}`}>
-                  <span className={`w-9 h-9 rounded-full grid place-items-center flex-none ${b.okundu ? 'bg-[var(--bg)] text-[var(--mute)]' : 'bg-white text-[var(--red)] shadow-[var(--sh)]'}`}>
-                    <i className={`ti ${IKON[b.tip] || 'ti-bell'} text-lg`} />
-                  </span>
+                  <Vorschau b={b} />
                   <span className="flex-1 min-w-0">
                     {/* Fix 5 (Punkt 3): Titel bis 2 Zeilen statt einzeilig gekürzt (der Betrag ging verloren: „Ödemeniz alındı: 40,8…“);
                         Bestellnummern brechen nicht am Bindestrich um (KB-000406) */}
                     <span className={`block text-sm line-clamp-2 break-words ${b.okundu ? 'text-[var(--ink2)]' : 'font-bold text-[var(--ink)]'}`} data-testid="bildirim-baslik">{umbruchSchutz(bildirimCevir(b.baslik))}</span>
                     {b.icerik && <span className="block text-xs text-[var(--ink2)] line-clamp-2 break-words">{umbruchSchutz(bildirimCevir(b.icerik))}</span>}
                     <span className="block text-[11px] text-[var(--mute)] mt-0.5">{zamanOnce(b.olusturma_tarihi)}</span>
+                    {kapaliId === b.id && (
+                      <span role="status" data-testid="bildirim-ilan-kapali"
+                        className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--ink2)]">
+                        <i className="ti ti-info-circle text-sm flex-none" />
+                        <span>{t('Bu ilan artık yayında değil. Satılmış ya da yayından kaldırılmış olabilir.')}</span>
+                      </span>
+                    )}
                   </span>
                   {!b.okundu && <span className="w-2 h-2 rounded-full bg-[var(--red)] mt-2 flex-shrink-0" aria-label={t('okunmadı')} />}
                 </button>

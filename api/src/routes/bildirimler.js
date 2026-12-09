@@ -2,20 +2,49 @@
 const router = require('express').Router();
 const { query } = require('../db/pool');
 const { authMiddleware } = require('../middleware/auth');
+const { oeffentlichSql } = require('../lib/oeffentlich');
+const { kleinUrl } = require('../lib/bild');
 
 // Sammelliste 4 (P7): Zähler zentral in lib/canli.js (Glocke ohne Chat-Meldungen, Mesajlar = ungelesene Nachrichten)
 const canli = require('../lib/canli');
 const sayilar = canli.sayilar;
+
+// Fix-Paket 7 (09.12.2026): Typen mit Produktvorschau in der Glocke („Favorilerime benzer Süper İlanlar“).
+// Für sie geht über kaynak_id das Titelbild des İlan mit (kleine Variante _sm), aber nur solange das
+// İlan öffentlich ist (lib/oeffentlich.js). Sonst kein Bild und ilan_kapali=true: die Glocke zeigt dann
+// beim Klick eine freundliche Meldung statt eines toten Links.
+const RESIMLI_TIPLER = ['benzer_super', 'oneri'];
+/** Vorschau-URL zum gespeicherten Foto: _sm-Variante, sonst das Foto selbst (nur eigene/HTTPS-Adressen). */
+function vorschauUrl(url) {
+  if (!url) return null;
+  const k = kleinUrl(url);
+  if (k) return k;
+  return /^(\/uploads\/|https:\/\/)[^\s"'<>]+$/.test(url) ? url : null;
+}
 
 // Liste (neueste zuerst) + ungelesen-Zaehler
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const { rows } = await query(
-      `SELECT id, tip, baslik, icerik, link, okundu, olusturma_tarihi FROM bildirimler
-        WHERE user_id=$1 ORDER BY olusturma_tarihi DESC, id DESC LIMIT $2`, [req.user.id, limit]);
+      `SELECT b.id, b.tip, b.baslik, b.icerik, b.link, b.okundu, b.olusturma_tarihi,
+              (b.tip = ANY($3::text[]) AND b.kaynak_tip='ilan' AND b.kaynak_id IS NOT NULL) AS _resimli,
+              il.acik AS _acik, il.foto AS _foto
+         FROM bildirimler b
+         LEFT JOIN LATERAL (
+           SELECT ${oeffentlichSql('i')} AS acik,
+                  (SELECT f.url FROM ilan_fotograflar f WHERE f.ilan_id=i.id ORDER BY f.ana_foto DESC, f.sira, f.id LIMIT 1) AS foto
+             FROM ilanlar i
+            WHERE b.tip = ANY($3::text[]) AND b.kaynak_tip='ilan' AND i.id=b.kaynak_id
+         ) il ON true
+        WHERE b.user_id=$1 ORDER BY b.olusturma_tarihi DESC, b.id DESC LIMIT $2`, [req.user.id, limit, RESIMLI_TIPLER]);
+    const liste = rows.map(({ _resimli, _acik, _foto, ...b }) => {
+      if (!_resimli) return b;
+      const acik = _acik === true;   // gelöschtes İlan → keine Zeile → nicht öffentlich
+      return { ...b, resim: acik ? vorschauUrl(_foto) : null, ilan_kapali: !acik };
+    });
     const s = await sayilar(req.user.id);
-    res.json({ bildirimler: rows, okunmamis: s.bildirim, mesaj_okunmamis: s.mesaj });
+    res.json({ bildirimler: liste, okunmamis: s.bildirim, mesaj_okunmamis: s.mesaj });
   } catch (e) { res.status(500).json({ hata: e.message }); }
 });
 

@@ -165,6 +165,10 @@ export interface Bildirim {
   link: string | null
   okundu: boolean
   olusturma_tarihi: string
+  /** Fix 7: Vorschaubild des İlan (nur Typen mit Produktvorschau und nur, solange das İlan öffentlich ist) */
+  resim?: string | null
+  /** Fix 7: İlan nicht mehr öffentlich → Klick zeigt eine Meldung statt eines toten Links */
+  ilan_kapali?: boolean
 }
 export interface BildirimOzet { bildirim: number; mesaj: number }
 export const bildirimlerApi = {
