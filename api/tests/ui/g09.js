@@ -15,7 +15,8 @@ const kurumsal = require('../../src/lib/kurumsal');
 const dg = require('../../src/lib/degerlendirme');
 
 const BASIS = process.env.UI_BASIS || 'https://kapbeni.com';
-const ADMIN = process.env.UI_ADMIN || BASIS + '/kapbeniadmin/admin';
+// Fix 9 (G1): Öffentliche Admin-Adresse ist per IP gesperrt (403 auch vom Server selbst) → Standard lokal :3002
+const ADMIN = process.env.UI_ADMIN || 'http://127.0.0.1:3002/admin';
 const AUS = '/tmp/kp-ui';
 // Fix 9 (G1): Browser – UI_CHROME, sonst Playwright-Cache (alter Server), sonst Snap-Chromium (VM 102)
 const PW = '/root/.cache/ms-playwright';
@@ -113,7 +114,8 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
       pruefe(await zeile.count() === 1, '1280: Bekleyen zeigt das İlan');
       await foto(page, 'dg-bekleyen-1280');
       await zeile.locator('button', { hasText: 'Değerlendir' }).click(); await page.waitForTimeout(500);
-      await page.locator('button[aria-label="5 yıldız"]').click();
+      // Fix 9 (G1): Sheet hat inzwischen Kriterien-Sterne – Hauptbewertung gezielt (.kb-dg-sterne)
+      await page.locator('.kb-dg-sterne button[aria-label="5 yıldız"]').click();
       await page.locator('.kb-sheet textarea').fill('Örnek yorum (test): Ürün anlatıldığı gibiydi, iletişim hızlıydı.');
       await foto(page, 'dg-yaz-1280');
       await page.locator('.kb-sheet button', { hasText: 'Gönder' }).click(); await page.waitForTimeout(1500);
@@ -148,7 +150,8 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
     for (const vp of VPS) {
       const { ctx, page } = await kontext(vp, null);
       await oeffne(page, `${BASIS}/#/satici/${uuidVon(ELIF)}`, 3000);
-      pruefe(await page.locator('.kb-dg-ozet').count() >= 1, `${vp.n}: Profil zeigt Puan je Rolle`);
+      // Fix 9 (G1): seit Paket B (P4) je Rolle aufklappbar (PuanAcilir, .kb-puanac) statt .kb-dg-ozet
+      pruefe(await page.locator('.kb-dg-ozet, .kb-puan-rol, .kb-puanac').count() >= 1, `${vp.n}: Profil zeigt Puan je Rolle`);
       await foto(page, `profil-puan-${vp.n}`);
       pruefe(!(await ueberlauf(page)), `${vp.n}: kein Überlauf (Profil)`);
       // Karten in der Kategorie-Liste: Satıcı puanı am İlan der Verkäuferin
@@ -219,7 +222,8 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
       await page.fill('#au_vd', 'Kadıköy');
       await page.fill('#au_adres', 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul');
       await page.locator('button.kb-au-go').click(); await page.waitForTimeout(400);
-      pruefe(/10 haneli Vergi Kimlik No/.test(await page.locator('.kb-au-hata').innerText()) && await page.locator('.kb-f.bad #au_vkn').count() === 1, `${vp.n}: falsche VKN abgewiesen`);
+      // Fix 9 (G1): Şirket prüft die GİB-Prüfziffer („kontrol hanesi tutmuyor“), sonst der allgemeine VKN-Text
+      pruefe(/10 haneli Vergi Kimlik No|kontrol hanesi tutmuyor/i.test(await page.locator('.kb-au-hata').innerText()) && await page.locator('.kb-f.bad #au_vkn').count() === 1, `${vp.n}: falsche VKN abgewiesen`);
       await page.locator('#au_vkn').scrollIntoViewIfNeeded();
       await foto(page, `kurumsal-vkn-${vp.n}`);
       pruefe(anfragen === 0, `${vp.n}: kein Absenden an den Server`);
