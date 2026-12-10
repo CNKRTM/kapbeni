@@ -272,6 +272,28 @@ function protokolliere(q, treffer) {
   query('INSERT INTO arama_log(begriff, treffer_sayisi) VALUES($1,$2)', [b, treffer | 0]).catch((e) => console.error('[arama_log]', e.message))
 }
 
+// Fix 8b (K9.3): angemeldeter Nutzer aus einem mitgeschickten Token (optional, ohne DB-Abfrage; die Suche bleibt öffentlich)
+function istegeBagliKullaniciId(req) {
+  try {
+    const h = String(req.headers.authorization || '')
+    if (!h.startsWith('Bearer ')) return null
+    const d = require('jsonwebtoken').verify(h.slice(7), process.env.JWT_SECRET)
+    return d && d.kaynak === 'api' && Number.isInteger(d.id) ? { id: d.id, tv: d.tv || 0 } : null
+  } catch { return null }
+}
+
+// Suchverlauf für „son aramalarıma benzer Süper İlanlar“: speichert lib/benzerSuper.aramaKaydet nur, wenn das Konto
+// dem Schalter zugestimmt hat (sonst nichts). Begriff gefaltet wie arama_log (ohne Telefonnummern/E-Mail).
+async function gecmisKaydet(req, s) {
+  const k = istegeBagliKullaniciId(req)
+  if (!k) return
+  const begriff = logBegriff(s.q)
+  if (!begriff) return
+  let kategoriId = null
+  if (s.kat) { try { const k = (await kategorien()).get(s.kat); if (k) kategoriId = k.id } catch { /* ohne Kategorie */ } }
+  await require('../lib/benzerSuper').aramaKaydet(k.id, { begriff, kategoriId, sehir: s.il || null, min: s.min, max: s.max, tv: k.tv })
+}
+
 // GET /api/arama
 router.get('/', async (req, res) => {
   const s = specAus(req.query)
@@ -285,6 +307,8 @@ router.get('/', async (req, res) => {
     catch (e2) { console.error('[Arama] Postgres:', e2.message); return res.status(500).json({ hata: 'Arama yapılamadı' }) }
   }
   if (req.query.log === '1' && s.q && s.sayfa === 1) protokolliere(s.q, erg.toplam)
+  // Fix 8b: gecmis=1 (Keşfet, Seite 1 mit Begriff) bzw. log=1 → persönlicher Suchverlauf, nur mit Zustimmung
+  if ((req.query.gecmis === '1' || req.query.log === '1') && s.q && s.sayfa === 1) gecmisKaydet(req, s).catch(() => {})
   res.json({ ...erg, alanlar })
 })
 

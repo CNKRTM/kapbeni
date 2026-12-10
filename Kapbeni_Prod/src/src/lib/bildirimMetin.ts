@@ -86,6 +86,8 @@ export const VORLAGEN: string[] = [
   "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (api/src/lib/benzerSuper.js metinler)
   "Favorine benzer Süper İlan",
+  // Fix 8b (K9.3): Anlass Suchverlauf
+  "Aramana benzer Süper İlan",
   "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}",

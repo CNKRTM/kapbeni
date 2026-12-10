@@ -124,7 +124,7 @@ export default function Discover({
       // Begriff nur einmal je neuem Suchbegriff protokollieren (nicht bei jedem Filterklick)
       const log = !!searchTerm.trim() && geloggt.current !== searchTerm.trim()
       if (log) geloggt.current = searchTerm.trim()
-      aramaYap(searchTerm, filtre, 1, LIMIT, log)
+      aramaYap(searchTerm, filtre, 1, LIMIT, log, true)
         .then((d) => {
           if (nr !== anfrageNr.current) return
           setSonuc(d); setIlanlar(d.ilanlar); setSayfa(1)

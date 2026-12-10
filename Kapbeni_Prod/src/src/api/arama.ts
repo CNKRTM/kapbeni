@@ -65,9 +65,12 @@ export function aramaParametre(q: string, f: AramaFiltre, sayfa = 1, limit = 24)
   return p
 }
 
-export async function aramaYap(q: string, f: AramaFiltre, sayfa = 1, limit = 24, log = false): Promise<AramaSonuc> {
+/** gecmis: Keşfet-Suche mit Begriff → Server speichert sie im persönlichen Suchverlauf, aber NUR, wenn das Konto
+ *  „Favorilerime ve son aramalarıma benzer Süper İlanlar“ eingeschaltet hat (Fix 8b, K9.3). */
+export async function aramaYap(q: string, f: AramaFiltre, sayfa = 1, limit = 24, log = false, gecmis = false): Promise<AramaSonuc> {
   const p = aramaParametre(q, f, sayfa, limit)
   if (log) p.set('log', '1')
+  if (gecmis && q.trim() && sayfa === 1) p.set('gecmis', '1')
   const d = await ve.get<any>(`/arama?${p.toString()}`)
   return { ...d, ilanlar: (d?.ilanlar || []).map(ilanZuListing) }
 }

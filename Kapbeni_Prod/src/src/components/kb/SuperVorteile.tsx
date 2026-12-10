@@ -12,8 +12,8 @@ export const SUPER_VORTEILE: { icon: string; metin: string; aciklama?: string; y
   { icon: 'ti-wand', metin: 'Fotoğrafın arka planını kaldır', yakinda: true },
   {
     icon: 'ti-bell', metin: 'İlgilenenlere ürün önizlemeli bildirim',
-    // Fix-6-Text (Übersetzungen in i18n/*/fix6.ts) als Erklärung
-    aciklama: 'Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.',
+    // Fix-6-Text, seit Fix 8b (K9.3) mit „veya yakın zamanda arayan“ (Übersetzungen in i18n/*/fix8b_p1.ts)
+    aciklama: 'Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.',
   },
   { icon: 'ti-brand-google', metin: 'Süper İlanın Google için öne çıkarılır' },
 ]

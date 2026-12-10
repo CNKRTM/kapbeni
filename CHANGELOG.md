@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.113.0 — 2026-12-10
+
+Fix 8b Phase 1: Suchverlauf als Auslöser der Süper-Push-Vorschau (nur mit Zustimmung, 30 Tage), Video-Dateischutz ohne Süper, Adress-Typ
+
 ## 1.112.0 — 2026-12-10
 
 Fix-Paket 8a: Push-Registrierung mit Wiederholung und Fehlermeldung, Video nur für Süper İlan, einheitliche İlan-Nummer, Übersetzungen, Adreslerim, Teklif-Hinweis, AR-Bidi, İlan-ver-Korrekturen K1–K4/K7, Süper-Vorteile, Push tanılama

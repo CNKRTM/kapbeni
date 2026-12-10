@@ -121,9 +121,17 @@ const BENZER_BASLIK = {
   az: 'Seçilmişinizə bənzər Süper İlan',
 };
 const BENZER_TIRNAK = { tr: ['"', '"'], de: ['„', '“'], en: ['“', '”'], ar: ['"', '"'], ru: ['«', '»'], uk: ['«', '»'], az: ['"', '"'] };
-for (const ek of ['', '_f', '_s', '_f_s']) {
-  M['benzer_super' + ek] = Object.fromEntries(Object.keys(BENZER_BASLIK).map((d) => [d, [BENZER_BASLIK[d],
-    BENZER_TIRNAK[d][0] + '{ilan}' + BENZER_TIRNAK[d][1] + (ek.includes('_f') ? ' · {fiyat}' : '') + (ek.includes('_s') ? ' · {sehir}' : '')]]));
+// Fix 8b (K9.3): Anlass Suchverlauf → eigener Titel „Aramana benzer Süper İlan“ (Varianten benzer_super_a…)
+const BENZER_ARAMA_BASLIK = {
+  tr: 'Aramana benzer Süper İlan', de: 'Super-Anzeige passend zu deiner Suche', en: 'Super listing matching your search',
+  ar: 'إعلان مميز مشابه لبحثك', ru: 'Супер-объявление по вашему поиску', uk: 'Супер-оголошення за вашим пошуком',
+  az: 'Axtarışınıza bənzər Super Elan',
+};
+for (const [vor, BAS] of [['', BENZER_BASLIK], ['_a', BENZER_ARAMA_BASLIK]]) {
+  for (const ek of ['', '_f', '_s', '_f_s']) {
+    M['benzer_super' + vor + ek] = Object.fromEntries(Object.keys(BAS).map((d) => [d, [BAS[d],
+      BENZER_TIRNAK[d][0] + '{ilan}' + BENZER_TIRNAK[d][1] + (ek.includes('_f') ? ' · {fiyat}' : '') + (ek.includes('_s') ? ' · {sehir}' : '')]]));
+  }
 }
 
 const DILLER = new Set(['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az']);

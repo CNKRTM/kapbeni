@@ -8,7 +8,8 @@
 //   5. Telefon kurulumu je Marke (Xiaomi, Samsung, Oppo/realme, Tecno/Infinix, vivo)
 //  Native Teile (Plugin KapBeniCihaz, PushNotifications) baut Paket D2; ohne sie nur Hinweise.
 //  Ohne FCM-Schlüssel auf dem Server meldet die Seite sauber „noch nicht eingerichtet“.
-//  Fix 6 (09.12.2026): Abschnitt „Öneriler“ mit dem Schalter „Favorilerime benzer Süper İlanlar“ –
+//  Fix 6 (09.12.2026): Abschnitt „Öneriler“ mit dem Schalter „Favorilerime benzer Süper İlanlar“ (seit Fix 8b
+//  „Favorilerime ve son aramalarıma benzer Süper İlanlar“, Suchverlauf nur mit dieser Zustimmung) –
 //  Standard AUS, nur ein Klick des Nutzers schaltet an (Zustimmung/Widerruf mit Zeitstempel auf dem Server).
 // ════════════════════════════════════════════════════════════════════════════
 import { useCallback, useEffect, useState } from 'react'
@@ -188,14 +189,16 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
         <div className="kb-ba-ic">
           <div className="kb-ba-satir">
             <i className="ti ti-heart" />
-            <div><b>{t('Favorilerime benzer Süper İlanlar')}</b>
+            {/* Fix 8b (K9.3): Auslöser auch Suchverlauf – Schaltertext v2 (Nachweis METIN_SURUM in lib/benzerSuper.js) */}
+            <div><b>{t('Favorilerime ve son aramalarıma benzer Süper İlanlar')}</b>
               {/* Fix 8a (E5): Tageshöchstzahl aus der Admin-Einstellung (GET /bildirimler/push-tercih → benzer_super.gunluk_max) */}
-              <small>{t('Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın.')}{' '}
+              <small>{t('Açarsan, favorilerine eklediğin ilanlara ve son aramalarına benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın.')}{' '}
+                {t('Bunun için son aramaların (arama kelimesi, kategori, şehir ve fiyat aralığı) hesabında en fazla 30 gün saklanır; kapattığında hemen silinir.')}{' '}
                 {(() => { const n = tercih?.benzer_super?.gunluk_max; return n == null ? t('Gece gönderilmez.') : n <= 0 ? t('Bu öneriler şu anda gönderilmiyor.') : n === 1 ? t('Günde en fazla 1 bildirim, gece gönderilmez.') : t('Günde en fazla {n} bildirim, gece gönderilmez.', { n }) })()}{' '}
                 {t('İstediğin zaman kapatabilirsin.')}</small>
               {tercih?.benzer_super?.zaman && <small>{t(tercih.benzer_super.acik ? 'Açıldı: {tarih}' : 'Kapatıldı: {tarih}', { tarih: new Date(tercih.benzer_super.zaman).toLocaleString(yerel(), { dateStyle: 'short', timeStyle: 'short' }) })}</small>}
             </div>
-            <Sw on={!!tercih?.benzer_super?.acik} disabled={!tercih} label={t('Favorilerime benzer Süper İlanlar')} onClick={() => tercih && benzerSuperKaydet(!tercih.benzer_super?.acik)} />
+            <Sw on={!!tercih?.benzer_super?.acik} disabled={!tercih} label={t('Favorilerime ve son aramalarıma benzer Süper İlanlar')} onClick={() => tercih && benzerSuperKaydet(!tercih.benzer_super?.acik)} />
           </div>
           {!IST_APP && <p className="kb-ba-kucuk">{t('Tarayıcıda bu öneriler zil simgesinde görünür.')}</p>}
         </div>

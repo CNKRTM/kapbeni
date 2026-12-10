@@ -81,6 +81,8 @@ const s: Record<string, string> = {
   "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "\"{ilan}\" elanınızın Super Elan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
   "Favorine benzer Süper İlan": "Seçilmişinizə bənzər Super Elan",
+  // Fix 8b (K9.3): Anlass Suchverlauf
+  "Aramana benzer Süper İlan": "Axtarışınıza bənzər Super Elan",
   "\"{ilan}\" · {fiyat} · {sehir}": "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}": "\"{ilan}\" · {sehir}",

@@ -308,6 +308,13 @@ plan('benzer_super', '37 * * * *', async () => {
   catch (err) { console.error('[CRON] Benzer Süper hatası:', err.message); }
 });
 
+// Fix-Paket 8b (K9.3, 10.12.2026): Suchverlauf für „son aramalarıma benzer Süper İlanlar“ höchstens 30 Tage
+// aufbewahren (arama_gecmisi), dazu Reste von Konten ohne Zustimmung entfernen. Täglich 04:05.
+plan('arama_gecmisi', '5 4 * * *', async () => {
+  try { const o = await require('./benzerSuper').aramaTemizle(); if (o.eski || o.izinsiz) console.log('[CRON] Arama geçmişi:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Arama geçmişi hatası:', err.message); }
+});
+
 // Fix-Paket 8a (K6, 10.12.2026): Video nur für Süper İlan – täglich 04:40 „seit wann ohne Süper“ pflegen
 // (ilanlar.video_gizli_at) und Videos löschen, die seit über 90 Tagen ohne Süper sind (Protokoll video_silme_log).
 // Läuft nie in der Testinstanz (KAPBENI_TEST_INSTANZ=1 lädt cron.js gar nicht).

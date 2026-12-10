@@ -247,15 +247,18 @@ test('Glocke: Vorlagen im Frontend und in allen 6 Sprachdateien', () => {
 // ── Oberfläche: Schalter, Hinweise, Assistent ───────────────────────────────
 test('Oberfläche: Schalter in Hesabım (Web+App), Hinweis beim Süper-Kauf, Texte in 6 Sprachen, keine verbotenen Wörter', () => {
   const ba = lies(SRC, 'components', 'kb', 'BildirimAyarlari.tsx');
-  assert.match(ba, /t\('Favorilerime benzer Süper İlanlar'\)/);
+  // Fix 8b (K9.3): Schaltertext v2 „… ve son aramalarıma …“ (Übersetzungen in fix8b_p1.ts)
+  assert.match(ba, /t\('Favorilerime ve son aramalarıma benzer Süper İlanlar'\)/);
   assert.match(ba, /benzer_super: acik, kaynak: IST_APP \? 'app' : 'web'/);
   assert.match(ba, /on=\{!!tercih\?\.benzer_super\?\.acik\}/, 'nur an, wenn Server „acik“ meldet');
-  const H = 'Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.';
+  const H_ALT = 'Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.';
+  // Fix 8b (K9.3): Hinweis um „veya yakın zamanda arayan“ ergänzt
+  const H = 'Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.';
   // Fix 8a (K9): der Hinweis steht jetzt in der Vorteilsliste SuperVorteile, die SuperKasse einbindet
   const kasse = lies(SRC, 'components', 'SuperKasse.tsx'), vorteile = lies(SRC, 'components', 'kb', 'SuperVorteile.tsx');
   assert.ok(kasse.includes(`t('${H}')`) || (/SuperVorteile/.test(kasse) && (vorteile.includes(`'${H}'`))));
   assert.ok(lies(SRC, 'pages', 'Paketler.tsx').includes(`t('${H}')`));
-  const tr = ['Öneriler', 'Favorilerime benzer Süper İlanlar', 'Açıldı: {tarih}', 'Kapatıldı: {tarih}', 'Tarayıcıda bu öneriler zil simgesinde görünür.', H];
+  const tr = ['Öneriler', 'Favorilerime benzer Süper İlanlar', 'Açıldı: {tarih}', 'Kapatıldı: {tarih}', 'Tarayıcıda bu öneriler zil simgesinde görünür.', H_ALT];
   for (const d of ['de', 'en', 'ar', 'ru', 'uk', 'az']) {
     const s = lies(SRC, 'i18n', d, 'fix6.ts');
     for (const k of tr) assert.ok(s.includes(JSON.stringify(k) + ':'), `${d}: ${k}`);

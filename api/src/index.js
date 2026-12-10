@@ -33,6 +33,8 @@ app.use(['/uploads/archiv', '/uploads/kyc_temp', '/uploads/belgeler'], (req, res
 // Cloudflare-Rand 1 Tag (gelöschte Bilder verschwinden spätestens nach 24 h). Fehlt eine
 // Datei lokal, liefert medyaDepo sie aus R2 (wenn im Admin eingerichtet).
 const medyaDepo = require('./lib/medyaDepo');
+// Fix 8b: Video-/Posterdateien ausgeblendeter Videos (kein aktives Süper) nicht mehr direkt abrufbar (lib/videoSuper.js)
+app.use('/uploads/ilanlar', require('./lib/videoSuper').dosyaKoruma());
 app.use('/uploads', express.static('/var/www/kapbeni/uploads', { setHeaders: (res) => res.set('Cache-Control', medyaDepo.CACHE) }), medyaDepo.r2Yedek());
 
 // Rate limiting
