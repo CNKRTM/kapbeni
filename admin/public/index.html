@@ -774,7 +774,7 @@ const SIDEBAR=[
     {id:'kategoriler',icon:'📁',label:'Kategoriler',modul:'kategoriler'},
     {id:'vitrin',icon:'🖼️',label:'Vitrin / Slider',modul:'vitrin'},
     {id:'yztaksonomi',icon:'🧠',label:'YZ Taksonomi',modul:'kategoriler',yeni:'2026-12-07',aciklama:'Fotoğraftan kategori tanıma için referans ağaç, eş anlamlılar ve canlı kategori eşlemesi.'},
-    {id:'yzoneriler',icon:'🪄',label:'YZ Kategori Önerileri',modul:'kategoriler',yeni:'2026-12-07',aciklama:'YZ’nin açtığı alt kategoriler, ana kategori önerileri ve bulut tanıma ayarları.'},
+    {id:'yzoneriler',icon:'🪄',label:'YZ Kategori Önerileri',modul:'kategoriler',yeni:'2026-12-07',aciklama:'YZ tarafından oluşturulan kategoriler (ana ve alt), öneriler, benzerlik eşiği ve tanıma ayarları.'},
   ]},
   // P10 (08.12.2026): pflegbare Inhalte der Website/App
   {id:'icerik',label:'İçerik',items:[
@@ -1037,8 +1037,8 @@ window.addEventListener('hashchange',()=>{ if(TOKEN&&el('view')) routeAnwenden()
 // Unterkategorien und Vorschläge entscheiden; Schalter der Cloud-Stufe. Endpunkte /admin/api/yz/*.
 let YZ_CANLI=null;
 async function yzCanli(){ if(!YZ_CANLI) YZ_CANLI=await api('/yz/canli-kategoriler').catch(()=>[]); return YZ_CANLI; }
-const YZ_DURUM={bekliyor:['Bekliyor','amber'],otomatik:['Otomatik oluşturuldu','blue'],kabul:['Kabul edildi','green'],birlestirildi:['Birleştirildi','purple'],reddedildi:['Reddedildi','gray'],silindi:['Silindi','gray']};
-const YZ_TUR={alt_otomatik:'Otomatik alt kategori',alt_oneri:'Alt kategori önerisi',ana_oneri:'Ana kategori önerisi'};
+const YZ_DURUM={bekliyor:['Bekliyor','amber'],otomatik:['Otomatik oluşturuldu','blue'],kabul:['Kabul edildi','green'],birlestirildi:['Birleştirildi','purple'],reddedildi:['Reddedildi','gray'],silindi:['Silindi','gray'],pasif:['Pasif (gizli)','gray']};
+const YZ_TUR={ana_otomatik:'Otomatik ana kategori',alt_otomatik:'Otomatik alt kategori',alt_oneri:'Alt kategori önerisi',ana_oneri:'Ana kategori önerisi'};
 const YZ_SEBEP={anahtar_yok:'Sağlayıcı anahtarı yok',entegrasyon_kapali:'Claude entegrasyonu kapalı',admin_kapali:'Yönetici tarafından kapalı'};
 const yzBadge=(t,c)=>`<span class="badge ${c}"><div class="dot ${c}"></div>${escH(t)}</span>`;
 // Kleines Fenster mit eigenem Inhalt; liefert true bei „Kaydet“, sonst null
@@ -1153,7 +1153,7 @@ async function vYzOneriler(){
   window._YO=L;
   const opt=(arr,v)=>arr.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
   const zahl=(tu,du)=>oz.oneriler.filter(r=>(!tu||r.tur===tu)&&(!du||r.durum===du)).reduce((s,r)=>s+r.n,0);
-  const otomatik=L.filter(o=>o.kategori_id&&['otomatik','kabul'].includes(o.durum));
+  const otomatik=L.filter(o=>o.kategori_id&&['otomatik','kabul','pasif'].includes(o.durum));
   const bekleyen=L.filter(o=>o.durum==='bekliyor');
   const kapali=L.filter(o=>!otomatik.includes(o)&&!bekleyen.includes(o));
   const ceviri=o=>o.ceviri==='tam'?yzBadge('7 dil','green'):o.ceviri==='eksik'?yzBadge('Yalnız TR (çeviri eksik)','amber'):yzBadge('Çeviri yok','gray');
@@ -1171,8 +1171,10 @@ async function vYzOneriler(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
       <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">YZ kategori önerileri</p>
-      YZ emin olduğunda (yalnız giriş yapmış kullanıcılar, günlük sınırla) mevcut bir kategorinin altına <b>alt kategori</b> açar; ad normalize edilir, aynısı varsa yeniden kullanılır, 7 dile çevrilir (çeviri yoksa Türkçe kalır ve „çeviri eksik“ işaretlenir).
-      <b>Yeni ana kategori</b> asla otomatik açılmaz, burada öneri olarak bekler. Yasaklı ürün gruplarına hiçbir zaman kategori önerilmez. Tüm işlemler günlüğe yazılır.
+      YZ önce ürünü belirler (fotoğraf, üzerindeki yazı, marka, başlık/açıklama; ör. ARKO kutusu → „El kremi“), sonra kategori seçer. Emin değilse kullanıcıya 2–3 öneri gösterir; kullanıcı her zaman değiştirebilir.
+      Uygun kategori yoksa YZ <b>ana veya alt kategori</b> açar ve hemen herkese yayınlar (kategori listesi dahil, 7 dilde ad).
+      Açmadan önce benzerlik kontrolü yapılır: Türkçe harf katlama, kök, yazım farkı (edit mesafesi), eş anlamlar, mevcut çeviriler ve son olarak YZ’nin kendi karşılaştırması (ör. Kozmetik / Kosmetik / Güzellik aynı sayılır). Pasif yapılmış bir kategoriye benzeyen ad yeniden açılmaz.
+      Koruma: en az güven eşiği, ad kuralları (1–4 kelime, marka/model veya fotoğraftaki tek kelime değil), yasaklı ifadeler ve ürün grupları, kullanıcı başı ve toplam günlük sınır. Yasaklı ürünlere hiçbir zaman kategori önerilmez. Her açılış, ad değişikliği, birleştirme ve pasif yapma işlem günlüğüne yazılır.
     </div></div>
     <div class="card"><div class="card-body">
       <p class="section-title" style="margin-bottom:8px">Durum ve ayarlar</p>
@@ -1181,30 +1183,43 @@ async function vYzOneriler(){
         · Anahtar: ${b.anahtar_var?yzBadge('tanımlı','green'):yzBadge('yok','red')}
         · Bugün ${+b.kullanim.bugun} / Bu ay ${+b.kullanim.ay} istek
         · Otomatik alt kategori: ${a.yz_otomatik_alt_aktif==='0'?yzBadge('Kapalı','gray'):yzBadge('Açık','green')}
+        · Otomatik ana kategori: ${a.yz_otomatik_ana_aktif==='0'?yzBadge('Kapalı','gray'):yzBadge('Açık','green')}
+        · Metinden tanıma: ${a.yz_metin_aktif==='0'?yzBadge('Kapalı','gray'):yzBadge('Açık','green')}
       </div>
       ${yaz?`<div class="mf-bar">
         ${sup?`<div><label for="ya-bulut">Bulut tanıma</label><select id="ya-bulut">${opt([['0','Kapalı'],['1','Açık']],a.yz_bulut_aktif||'0')}</select></div>
         <div><label for="ya-gun">Kişi başı günlük</label><input id="ya-gun" type="number" min="0" max="100" value="${escH(a.yz_bulut_gunluk_limit||'5')}"/></div>
         <div><label for="ya-ay">Aylık toplam</label><input id="ya-ay" type="number" min="0" max="100000" value="${escH(a.yz_bulut_aylik_limit||'500')}"/></div>
-        <div><label for="ya-model">Model</label><select id="ya-model">${opt(oz.modeller.map(m=>[m,m]),a.yz_bulut_model||'claude-opus-5-5')}</select></div>`:''}
+        <div><label for="ya-model">Model</label><select id="ya-model">${opt(oz.modeller.map(m=>[m,m]),a.yz_bulut_model||'claude-haiku-5-5')}</select></div>`:''}
         <div><label for="ya-oto">Otomatik alt kategori</label><select id="ya-oto">${opt([['1','Açık'],['0','Kapalı (yalnız öneri)']],a.yz_otomatik_alt_aktif||'1')}</select></div>
-        <div><label for="ya-otogun">Günlük en fazla</label><input id="ya-otogun" type="number" min="0" max="500" value="${escH(a.yz_otomatik_alt_gunluk||'20')}"/></div>
+        <div><label for="ya-otogun">Günlük en fazla (toplam)</label><input id="ya-otogun" type="number" min="0" max="500" value="${escH(a.yz_otomatik_alt_gunluk||'20')}"/></div>
+        <div><label for="ya-ana">Otomatik ana kategori</label><select id="ya-ana">${opt([['1','Açık'],['0','Kapalı (yalnız öneri)']],a.yz_otomatik_ana_aktif||'1')}</select></div>
+        <div><label for="ya-esik" title="Bu değerin üstünde benzeyen ad mevcut sayılır, yeni kategori açılmaz">Benzerlik eşiği (0,50–0,99)</label><input id="ya-esik" type="number" step="0.01" min="0.5" max="0.99" value="${escH(a.yz_kategori_benzerlik_esik||'0.85')}"/></div>
+        <div><label for="ya-minguven" title="YZ bundan az eminse kategori açmaz, öneri gösterir">En az güven (0,50–0,99)</label><input id="ya-minguven" type="number" step="0.01" min="0.5" max="0.99" value="${escH(a.yz_kategori_min_guven||'0.80')}"/></div>
+        <div><label for="ya-secim" title="Bu güvenin altında tek kategori seçilmez, 2–3 öneri gösterilir">Doğrudan seçim eşiği</label><input id="ya-secim" type="number" step="0.01" min="0.3" max="0.95" value="${escH(a.yz_kategori_secim_esik||'0.75')}"/></div>
+        <div><label for="ya-kgun">Kullanıcı başı günlük yeni kategori</label><input id="ya-kgun" type="number" min="0" max="20" value="${escH(a.yz_kategori_kullanici_gunluk||'2')}"/></div>
+        <div><label for="ya-metin">Metinden tanıma</label><select id="ya-metin">${opt([['1','Açık'],['0','Kapalı']],a.yz_metin_aktif||'1')}</select></div>
+        <div><label for="ya-mgun">Metinden tanıma, kişi başı günlük</label><input id="ya-mgun" type="number" min="0" max="200" value="${escH(a.yz_metin_gunluk_limit||'20')}"/></div>
         <div><button class="btn btn-primary btn-sm" onclick="yoAyarKaydet()">Kaydet</button></div>
       </div>
-      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“ düğmesi ve onay metni görünür.</p>`:''}
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“, web’de „Fotoğraftan doldur“ düğmesi ve onay metni görünür. Model: küçük model (claude-haiku-5-5) önerilir; tanıma başına en çok iki çağrı.</p>`:''}
     </div></div>
     <div class="card"><div class="card-body"><div class="mf-bar">
-      <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>
+      <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['ana_otomatik','Otomatik ana kategori ('+zahl('ana_otomatik')+')'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>
       <div><label for="yo-durum">Durum</label><select id="yo-durum" onchange="yoFiltre()">${opt([['','Tümü'],...Object.entries(YZ_DURUM).map(([k,v])=>[k,v[0]+' ('+zahl('',k)+')'])],durum)}</select></div>
     </div></div></div>
     <p class="section-title" style="margin:4px 0 0">Bekleyen öneriler (${bekleyen.length})</p>
     ${tabelle(bekleyen,o=>`<button class="btn btn-success btn-sm" onclick="yoKabul(${+o.id})">Kabul</button>
       <button class="btn btn-secondary btn-sm" onclick="yoBirlestir(${+o.id})">Birleştir</button>
       <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoReddet(${+o.id})">Reddet</button>`,'Bekleyen öneri yok')}
-    <p class="section-title" style="margin:4px 0 0">YZ'nin oluşturduğu alt kategoriler (${otomatik.length})</p>
+    <p class="section-title" style="margin:4px 0 0">YZ tarafından oluşturulan kategoriler (${otomatik.length})</p>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#475569;line-height:1.6">
+      ℹ️ Bu kategoriler YZ tarafından açıldı ve herkese görünür. <b>Yeniden adlandır</b>: ad ve 7 dildeki çeviriler yenilenir. <b>Birleştir</b>: ilanlar (ve alt kategoriler) seçtiğin kategoriye taşınır, arama dizini güncellenir, YZ kategorisi kaldırılır. <b>Pasif yap</b>: kategori listeden gizlenir, ilanlar kategorisini korur; YZ benzer adı yeniden açmaz. <b>Sil</b>: yalnız alt kategoriler, ilanlar üst kategoriye taşınır.
+    </div></div>
     ${tabelle(otomatik,o=>`<button class="btn btn-secondary btn-sm" onclick="yoAdlandir(${+o.id})">Yeniden adlandır</button>
       <button class="btn btn-secondary btn-sm" onclick="yoBirlestir(${+o.id})">Birleştir</button>
-      <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoSil(${+o.id})">Sil</button>`,'Henüz otomatik alt kategori yok')}
+      <button class="btn btn-secondary btn-sm" onclick="yoPasif(${+o.id},${o.kategori_aktif===false?'true':'false'})">${o.kategori_aktif===false?'Aktif yap':'Pasif yap'}</button>
+      ${o.tur==='alt_otomatik'?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoSil(${+o.id})">Sil</button>`:''}`,'Henüz YZ kategorisi yok')}
     <p class="section-title" style="margin:4px 0 0">Kapananlar (${kapali.length})</p>
     ${tabelle(kapali,()=>'','Kayıt yok')}
   </div>`);
@@ -1214,7 +1229,9 @@ function yoFiltre(){
   history.replaceState(null,'','#/yzoneriler'+(p.toString()?'?'+p:'')); vYzOneriler();
 }
 async function yoAyarKaydet(){
-  const b={yz_otomatik_alt_aktif:el('ya-oto').value,yz_otomatik_alt_gunluk:el('ya-otogun').value};
+  const b={yz_otomatik_alt_aktif:el('ya-oto').value,yz_otomatik_alt_gunluk:el('ya-otogun').value,yz_otomatik_ana_aktif:el('ya-ana').value,
+    yz_kategori_benzerlik_esik:el('ya-esik').value,yz_kategori_min_guven:el('ya-minguven').value,yz_kategori_secim_esik:el('ya-secim').value,
+    yz_kategori_kullanici_gunluk:el('ya-kgun').value,yz_metin_aktif:el('ya-metin').value,yz_metin_gunluk_limit:el('ya-mgun').value};
   if(el('ya-bulut')) Object.assign(b,{yz_bulut_aktif:el('ya-bulut').value,yz_bulut_gunluk_limit:el('ya-gun').value,yz_bulut_aylik_limit:el('ya-ay').value,yz_bulut_model:el('ya-model').value});
   await apiOk('/yz/ayarlar',{method:'POST',body:JSON.stringify(b)}).then(()=>{ showToast('Ayarlar kaydedildi'); vYzOneriler(); }).catch(()=>{});
 }
@@ -1249,6 +1266,11 @@ async function yoAdlandir(id){
     <p style="font-size:12.5px;color:#64748b;margin:0">Çeviriler yeni ada göre yeniden oluşturulur.</p>`,'Kaydet',()=>el('yoa-ad').value.trim().length<3?'Ad çok kısa':null);
   if(!ok) return;
   await apiOk(`/yz/oneriler/${id}/yeniden-adlandir`,{method:'POST',body:JSON.stringify({ad:el('yoa-ad').value.trim()})}).then(()=>{ YZ_CANLI=null; showToast('Kaydedildi'); vYzOneriler(); }).catch(()=>{});
+}
+async function yoPasif(id,aktif){
+  const o=yoGet(id); if(!o) return;
+  if(!await yzModal(aktif?'Kategori yeniden aktif olsun mu?':'Kategori pasif yapılsın mı?',`<p style="font-size:13px;color:#475569;margin:0">„${escH(o.kategori_ad||o.ad)}“ ${aktif?'yeniden kategori listesinde görünür.':`kategori listesinden gizlenir. İçindeki ${+o.ilan_sayisi} ilan kategorisini korur; YZ benzer adı yeniden açmaz.`}</p>`,aktif?'Aktif yap':'Pasif yap')) return;
+  await apiOk(`/yz/oneriler/${id}/pasif`,{method:'POST',body:JSON.stringify({aktif})}).then(()=>{ YZ_CANLI=null; showToast(aktif?'Aktif yapıldı':'Pasif yapıldı'); vYzOneriler(); }).catch(()=>{});
 }
 async function yoSil(id){
   const o=yoGet(id); if(!o) return;

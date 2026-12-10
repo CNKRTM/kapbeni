@@ -238,3 +238,25 @@ Arapça için Arap alfabesi, Rusça ve Ukraynaca için Kiril, Azerbaycan Türkç
     return Object.keys(out).length ? out : null;
   }, null);
 };
+
+// Fix 8b K5 (10.12.2026): strukturierter Aufruf mit beliebigen Inhaltsblöcken (Text, Bild) für die
+// YZ-Produkterkennung (lib/yzKategori). Wirft bei Fehlern (der Aufrufer entscheidet über den Rückfall).
+// Modell: übergeben (site_ayarlari.yz_bulut_model) oder Admin › Entegrasyonlar › Claude; effort low, kein Wiederholen.
+exports.claudeYapi = async ({ model = null, system, content, schema, timeout = 20_000, maxTokens = 1024, cacheSystem = false }) => {
+  if (!MOD_AKTIF) { const e = new Error('ANTHROPIC_API_KEY fehlt'); e.kod = 'anahtar_yok'; throw e; }
+  const ca = await claudeAyar();
+  if (!ca.aktif) { const e = new Error('Claude devre dışı'); e.kod = 'entegrasyon_kapali'; throw e; }
+  const msg = await anthropic.messages.create({
+    model: model || ca.model,
+    max_tokens: maxTokens,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+    system: cacheSystem ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system,
+    messages: [{ role: 'user', content }],
+  }, { timeout, maxRetries: 0 });
+  if (msg.stop_reason === 'refusal') { const e = new Error('model reddetti'); e.kod = 'reddedildi'; throw e; }
+  if (msg.stop_reason !== 'end_turn') { const e = new Error(`stop_reason ${msg.stop_reason}`); e.kod = 'hata'; throw e; }
+  const text = msg.content.find((b) => b.type === 'text');
+  const r = text ? parseJSON(text.text) : null;
+  if (!r) { const e = new Error('geçersiz yanıt'); e.kod = 'hata'; throw e; }
+  return r;
+};

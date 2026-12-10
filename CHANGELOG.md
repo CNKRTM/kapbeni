@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.114.0 — 2026-12-10
+
+Fix 8b Phase 2: K5 YZ-Produkterkennung (Produkt → Kategorie, Vorschläge), fehlende Kategorien mit Dublettenprüfung anlegen, Admin-Liste YZ-Kategorien
+
 ## 1.113.0 — 2026-12-10
 
 Fix 8b Phase 1: Suchverlauf als Auslöser der Süper-Push-Vorschau (nur mit Zustimmung, 30 Tage), Video-Dateischutz ohne Süper, Adress-Typ

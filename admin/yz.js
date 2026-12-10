@@ -10,7 +10,9 @@
 const yz = require('../api/src/lib/yzTaksonomi');
 const bulut = require('../api/src/lib/yzBulut');
 
-const AYAR_ANAHTAR = ['yz_bulut_aktif', 'yz_bulut_gunluk_limit', 'yz_bulut_aylik_limit', 'yz_bulut_model', 'yz_otomatik_alt_aktif', 'yz_otomatik_alt_gunluk'];
+const AYAR_ANAHTAR = ['yz_bulut_aktif', 'yz_bulut_gunluk_limit', 'yz_bulut_aylik_limit', 'yz_bulut_model', 'yz_otomatik_alt_aktif', 'yz_otomatik_alt_gunluk',
+  // Fix 8b K5: Schwellen und Bremsen der Kategorie-Neuanlage, Text-Erkennung
+  'yz_otomatik_ana_aktif', 'yz_kategori_benzerlik_esik', 'yz_kategori_min_guven', 'yz_kategori_secim_esik', 'yz_kategori_kullanici_gunluk', 'yz_metin_aktif', 'yz_metin_gunluk_limit'];
 const MODELLER = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 
 module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit }) {
@@ -34,7 +36,17 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
     const { rows: [k] } = await q('SELECT id, yz_olusturdu FROM kategoriler WHERE id=$1', [id]);
     if (!k) return { ok: true, tasinan: 0 };
     const { rows: [kind] } = await q('SELECT count(*)::int n FROM kategoriler WHERE COALESCE(parent_id, ust_id)=$1', [id]);
-    if (kind.n) { const e = new Error('Alt kategorileri var'); e.status = 409; throw e; }
+    if (kind.n) {
+      // Fix 8b: YZ-Hauptkategorie mit Unterkategorien zusammenführen → Kinder an das Ziel hängen (nur gleiche Ebene)
+      const { rows: [lv] } = await q('SELECT (SELECT level FROM kategoriler WHERE id=$1) a, (SELECT level FROM kategoriler WHERE id=$2) b', [id, hedefId]);
+      if (!lv || lv.a !== lv.b) { const e = new Error('Alt kategorileri var; hedef aynı seviyede olmalı'); e.status = 409; throw e; }
+      const { rows: kinder } = await q('SELECT id, ad FROM kategoriler WHERE COALESCE(parent_id, ust_id)=$1', [id]);
+      for (const c of kinder) {
+        const { rows: [d] } = await q('SELECT id FROM kategoriler WHERE COALESCE(parent_id, ust_id)=$1 AND lower(ad)=lower($2) LIMIT 1', [hedefId, c.ad]);
+        if (d) await kategoriKaldir(c.id, d.id);   // gleiche Unterkategorie beim Ziel → zusammenführen
+        else await q('UPDATE kategoriler SET ust_id=$2, parent_id=$2 WHERE id=$1', [c.id, hedefId]);
+      }
+    }
     const tasinan = await ilanlariTasi(id, hedefId);
     await q('UPDATE yz_taksonomi SET canli_kategori_id=$2, guncelleme=now() WHERE canli_kategori_id=$1', [id, hedefId]);
     await q('UPDATE yz_ogrenme o SET kategori_id=$2 WHERE kategori_id=$1 AND NOT EXISTS (SELECT 1 FROM yz_ogrenme x WHERE x.anahtar=o.anahtar AND x.kategori_id=$2)', [id, hedefId]);
@@ -44,6 +56,14 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
     catch { await q('UPDATE kategoriler SET aktif=false WHERE id=$1', [id]); }
     yz.invalidate();
     return { ok: true, tasinan };
+  }
+
+  // Suchindex für alle İlanlar einer Kategorie (samt Unterkategorien) nachziehen
+  async function meiliKategorie(id) {
+    const { rows } = await q(`WITH RECURSIVE k AS (SELECT id FROM kategoriler WHERE id=$1 UNION ALL
+        SELECT c.id FROM kategoriler c JOIN k ON COALESCE(c.parent_id, c.ust_id)=k.id) SELECT i.uuid FROM ilanlar i WHERE i.kategori_id IN (SELECT id FROM k)`, [id]);
+    for (const r of rows) await meili().syncListing(String(r.uuid)).catch(() => {});
+    return rows.length;
   }
 
   // ── Übersicht + Einstellungen ────────────────────────────────────────────
@@ -71,16 +91,23 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
       if (Object.keys(b).some((k) => k.startsWith('yz_bulut_')) && req.admin.rolKod !== 'super_admin') return res.status(403).json({ hata: 'Bulut tanıma ayarlarını yalnız Süper Admin değiştirebilir' });
       const neu = {};
       if ('yz_bulut_aktif' in b) neu.yz_bulut_aktif = b.yz_bulut_aktif === true || b.yz_bulut_aktif === '1' ? '1' : '0';
-      if ('yz_otomatik_alt_aktif' in b) neu.yz_otomatik_alt_aktif = b.yz_otomatik_alt_aktif === true || b.yz_otomatik_alt_aktif === '1' ? '1' : '0';
-      for (const [k, min, max] of [['yz_bulut_gunluk_limit', 0, 100], ['yz_bulut_aylik_limit', 0, 100000], ['yz_otomatik_alt_gunluk', 0, 500]]) {
+      for (const k of ['yz_otomatik_alt_aktif', 'yz_otomatik_ana_aktif', 'yz_metin_aktif']) if (k in b) neu[k] = b[k] === true || b[k] === '1' ? '1' : '0';
+      for (const [k, min, max] of [['yz_bulut_gunluk_limit', 0, 100], ['yz_bulut_aylik_limit', 0, 100000], ['yz_otomatik_alt_gunluk', 0, 500],
+        ['yz_kategori_kullanici_gunluk', 0, 20], ['yz_metin_gunluk_limit', 0, 200]]) {
         if (k in b) { const n = parseInt(b[k], 10); if (!Number.isFinite(n) || n < min || n > max) return res.status(400).json({ hata: `${k}: ${min}–${max}` }); neu[k] = String(n); }
       }
+      // Schwellen 0–1 (zwei Nachkommastellen)
+      for (const [k, min, max] of [['yz_kategori_benzerlik_esik', 0.5, 0.99], ['yz_kategori_min_guven', 0.5, 0.99], ['yz_kategori_secim_esik', 0.3, 0.95]]) {
+        if (k in b) { const n = Number(String(b[k]).replace(',', '.')); if (!Number.isFinite(n) || n < min || n > max) return res.status(400).json({ hata: `${k}: ${min}–${max}` }); neu[k] = n.toFixed(2); }
+      }
+      if (!Object.keys(neu).length) return res.status(400).json({ hata: 'Değişiklik yok' });
       if ('yz_bulut_model' in b) { if (!MODELLER.includes(b.yz_bulut_model)) return res.status(400).json({ hata: 'Geçersiz model' }); neu.yz_bulut_model = b.yz_bulut_model; }
       const { rows } = await q('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [Object.keys(neu)]);
       for (const [k, v] of Object.entries(neu)) {
         await q(`INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,$2) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()`, [k, v]);
       }
       yz.ayarSifirla();
+      try { require('../api/src/lib/yzKategori').invalidate(); } catch { /* nur Cache */ }
       await auditAdmin('yz.ayarlar', req.admin.id, { hedefTip: 'site_ayarlari', detay: { onceki: Object.fromEntries(rows.map((r) => [r.anahtar, r.deger])), sonraki: neu } });
       res.json({ ok: true });
     } catch (e) { hataYanit(res, e, 'yz-ayarlar'); }
@@ -191,9 +218,10 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
   app.get('/admin/api/yz/oneriler', adminAuth, async (req, res) => {
     try {
       const w = ['TRUE']; const p = [];
-      if (['bekliyor', 'otomatik', 'kabul', 'birlestirildi', 'reddedildi', 'silindi'].includes(req.query.durum)) { p.push(req.query.durum); w.push(`o.durum=$${p.length}`); }
-      if (['alt_otomatik', 'alt_oneri', 'ana_oneri'].includes(req.query.tur)) { p.push(req.query.tur); w.push(`o.tur=$${p.length}`); }
-      const { rows } = await q(`SELECT o.*, k.ad AS kategori_ad, k.slug AS kategori_slug, k.aktif AS kategori_aktif, k.ceviriler,
+      if (['bekliyor', 'otomatik', 'kabul', 'birlestirildi', 'reddedildi', 'silindi', 'pasif'].includes(req.query.durum)) { p.push(req.query.durum); w.push(`o.durum=$${p.length}`); }
+      if (['alt_otomatik', 'alt_oneri', 'ana_oneri', 'ana_otomatik'].includes(req.query.tur)) { p.push(req.query.tur); w.push(`o.tur=$${p.length}`); }
+      const { rows } = await q(`SELECT o.*, k.ad AS kategori_ad, k.slug AS kategori_slug, k.aktif AS kategori_aktif, k.ceviriler, k.level AS kategori_level,
+            (SELECT count(*)::int FROM kategoriler c WHERE COALESCE(c.parent_id, c.ust_id)=o.kategori_id) AS alt_sayisi,
             (SELECT count(*)::int FROM ilanlar i WHERE i.kategori_id=o.kategori_id) AS ilan_sayisi,
             u.musteri_no, h.ad AS hedef_ad
           FROM yz_kategori_onerileri o LEFT JOIN kategoriler k ON k.id=o.kategori_id LEFT JOIN users u ON u.id=o.user_id
@@ -248,7 +276,7 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
       if (!h) return res.status(400).json({ hata: 'Hedef kategori seçin' });
       if (h.id === o.kategori_id) return res.status(400).json({ hata: 'Hedef aynı kategori' });
       let tasinan = 0;
-      if (o.kategori_id && ['otomatik', 'kabul'].includes(o.durum)) tasinan = (await kategoriKaldir(o.kategori_id, h.id)).tasinan;
+      if (o.kategori_id && ['otomatik', 'kabul', 'pasif'].includes(o.durum)) tasinan = (await kategoriKaldir(o.kategori_id, h.id)).tasinan;
       else if (o.durum !== 'bekliyor') return res.status(409).json({ hata: 'Bu öneri kapanmış' });
       if (o.taksonomi_id) await q('UPDATE yz_taksonomi SET canli_kategori_id=$1, guncelleme=now() WHERE id=$2', [h.id, o.taksonomi_id]);
       await karar(o.id, 'birlestirildi', req.admin.id, { hedef: h.id, not: req.body?.not ? String(req.body.not).slice(0, 300) : null });
@@ -288,6 +316,26 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
       await auditAdmin('yz.kategori_yeniden_adlandir', req.admin.id, { hedefTip: 'kategori', hedefId: k.id, detay: { onceki: k.ad, sonraki: ad } });
       res.json({ ok: true });
     } catch (e) { hataYanit(res, e, 'yz-adlandir'); }
+  });
+
+  // Fix 8b K5: YZ-Kategorie deaktivieren / wieder aktivieren (İlanlar behalten ihre Kategorie, Index nachgezogen).
+  // Eine deaktivierte Kategorie legt die YZ nicht neu an (Ähnlichkeitsprüfung sieht auch inaktive).
+  app.post('/admin/api/yz/oneriler/:id(\\d+)/pasif', adminAuth, async (req, res) => {
+    try {
+      const o = await oneriGetir(req.params.id);
+      if (!o || !o.kategori_id) return res.status(404).json({ hata: 'Oluşturulmuş kategori yok' });
+      const aktif = req.body?.aktif === true;
+      const { rows: [k] } = await q('SELECT id, ad, aktif, yz_olusturdu FROM kategoriler WHERE id=$1', [o.kategori_id]);
+      if (!k) return res.status(404).json({ hata: 'Kategori yok' });
+      if (!k.yz_olusturdu) return res.status(409).json({ hata: 'Yalnız YZ’nin oluşturduğu kategoriler buradan değiştirilir' });
+      await q('UPDATE kategoriler SET aktif=$2 WHERE id=$1', [k.id, aktif]);
+      await q(`UPDATE yz_kategori_onerileri SET durum=$2, karar_admin_id=$3, karar_zamani=now() WHERE id=$1`, [o.id, aktif ? 'otomatik' : 'pasif', req.admin.id]);
+      yz.invalidate();
+      try { require('../api/src/lib/yzKategori').invalidate(); } catch { /* nur Cache */ }
+      const n = await meiliKategorie(k.id);
+      await auditAdmin(aktif ? 'yz.kategori_aktif' : 'yz.kategori_pasif', req.admin.id, { hedefTip: 'kategori', hedefId: k.id, detay: { ad: k.ad, onceki: k.aktif, sonraki: aktif, ilan: n } });
+      res.json({ ok: true, ilan: n });
+    } catch (e) { hataYanit(res, e, 'yz-pasif'); }
   });
 
   // Löschen einer angelegten Kategorie: Inserate gehen in die Elternkategorie

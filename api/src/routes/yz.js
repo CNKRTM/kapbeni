@@ -6,6 +6,7 @@
 //  POST /eslestir    Handy-Ergebnis (ML-Kit-Begriffe, Fototext, Marke/Modell) → Live-Kategorie (gratis, Stufe 1/2)
 //  POST /ogren       bestätigte Zuordnung lernen (nach dem Veröffentlichen), nur angemeldet
 //  POST /onay        Einwilligung Cloud-Stufe speichern, nur angemeldet
+//  POST /tanimla     Text-Erkennung (Fix 8b K5): Titel/Beschreibung/Fototext → Produkt → Kategorie, nur angemeldet
 //  POST /tani        Cloud-Stufe (Foto → Claude), nur angemeldet, Einwilligung, Tageslimit; Foto wird nicht gespeichert
 // ════════════════════════════════════════════════════════════════════════════
 const router = require('express').Router();
@@ -113,9 +114,37 @@ router.post('/tani', taniLimit, authMiddleware, async (req, res) => {
       console.warn('[yz/tani]', e.kod || '', e.message);
       return res.status(502).json({ hata: 'Bulut tanıma şu anda yapılamadı. Telefonundaki öneriyle devam edebilirsin.' });
     }
-    await auditLog('yz.bulut_tani', 'api', { userId: req.user.id, detay: { ok: true, kategori: r.kategori?.id || null, yeni: !!r.yeni_kategori, yasakli: !!r.yasakli, ms: Date.now() - t0 } });
+    await auditLog('yz.bulut_tani', 'api', { userId: req.user.id, detay: { ok: true, kategori: r.kategori?.id || null, yeni: !!r.yeni_kategori, oneri: (r.oneriler || []).length, yasakli: !!r.yasakli, ms: Date.now() - t0 } });
     res.json({ ...r, kalan: k.kalan });
   } catch (e) { console.error('[yz/tani]', e.message); res.status(500).json({ hata: 'Bulut tanıma yapılamadı' }); }
+});
+
+// ── Fix 8b K5 (10.12.2026): Text-Erkennung ohne Foto ─────────────────────────
+// Für alle YZ-Hilfen ohne Cloud-Foto: YZ-Beschreibung (Titel/Açıklama), Fotoğraftan doldur in der App
+// (Fototext + Bildbegriffe des Geräts, das Foto selbst verlässt das Gerät nicht), Kategorievorschlag.
+// Zweistufig wie /tani (Produkt → Kategorie, fehlende Kategorie anlegen). Nur angemeldet, Tageslimit.
+const tanimlaLimit = rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: ipKey, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek' } });
+router.post('/tanimla', tanimlaLimit, authMiddleware, async (req, res) => {
+  try {
+    const d = await bulut.metinDurum(req.user.id);
+    if (!d.metin) return res.status(503).json({ hata: 'Yapay zekâ tanıma şu anda kapalı', sebep: d.metin_sebep, metin: false });
+    const g = girdi(req.body || {});
+    const aciklama = typeof req.body?.aciklama === 'string' ? req.body.aciklama.slice(0, 2000) : '';
+    if (!g.baslik && !g.metin && !aciklama && !g.marka) return res.status(400).json({ hata: 'Başlık, açıklama veya fotoğraf yazısı gerekli' });
+    const k = await bulut.metinKontingent(req.user.id);
+    if (!k.ok) return res.status(429).json({ hata: 'Bugünkü yapay zekâ tanıma hakkın doldu', sebep: 'gunluk_limit' });
+    const t0 = Date.now();
+    let r;
+    try {
+      r = await require('../lib/yzKategori').tani({ metin: { ...g, aciklama }, userId: req.user.id, kaynak: 'metin' });
+    } catch (e) {
+      await auditLog('yz.metin_tani', 'api', { userId: req.user.id, detay: { ok: false, hata: e.kod || 'hata', ms: Date.now() - t0 } });
+      console.warn('[yz/tanimla]', e.kod || '', e.message);
+      return res.status(502).json({ hata: 'Yapay zekâ tanıma şu anda yapılamadı.' });
+    }
+    await auditLog('yz.metin_tani', 'api', { userId: req.user.id, detay: { ok: true, kategori: r.kategori?.id || null, yeni: !!r.yeni_kategori, oneri: (r.oneriler || []).length, yasakli: !!r.yasakli, ms: Date.now() - t0 } });
+    res.json({ ...r, kalan: k.kalan });
+  } catch (e) { console.error('[yz/tanimla]', e.message); res.status(500).json({ hata: 'Yapay zekâ tanıma yapılamadı' }); }
 });
 
 // ── YZ-Test Y3 (07.12.2026): Bildformat umwandeln, wenn das Gerät es nicht selbst öffnen kann ──

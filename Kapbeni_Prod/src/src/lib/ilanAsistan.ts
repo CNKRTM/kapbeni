@@ -188,7 +188,7 @@ export function base64Oku(b: Blob): Promise<string> {
 // ════════════════════════════════════════════════════════════════════════════
 //  Paket E (07.12.2026): Zuordnung auf dem Server + optionale Cloud-Stufe
 // ════════════════════════════════════════════════════════════════════════════
-export interface YzKategori { id: number; slug: string; ad: string; level: number; ust_slug?: string | null; yol?: string }
+export interface YzKategori { id: number; slug: string; ad: string; level: number; ust_slug?: string | null; yol?: string; guven?: number }
 export interface YzEslesme {
   kategori: YzKategori | null
   guven?: number
@@ -198,12 +198,27 @@ export interface YzEslesme {
   yasakli?: boolean
   yasakli_grup?: string
   ana_oneri?: string
+  // Fix 8b K5: zweistufige Erkennung (Cloud-Foto oder Text): erkanntes Produkt, 2–3 Vorschläge bei Unsicherheit
+  urun?: string
+  urun_ceviri?: Partial<Record<string, string>>
+  urun_guven?: number
+  oneriler?: YzKategori[]
+  yeni_ana?: boolean
+  kategori_sebep?: string
   // nur Cloud-Stufe
   baslik?: string; marka?: string; model?: string
   ozellikler?: { alan: string; deger: string }[]
   kalan?: number
 }
-export interface YzDurum { bulut: boolean; sebep: string | null; gunluk_limit: number; onay_surum: string; kalan?: number; onay?: boolean }
+export interface YzDurum { bulut: boolean; sebep: string | null; gunluk_limit: number; onay_surum: string; kalan?: number; onay?: boolean
+  metin?: boolean; metin_kalan?: number }
+
+/** Fix 8b K5: Text-Erkennung ohne Foto (Titel, Beschreibung, Fototext/Bildbegriffe des Geräts) → Produkt → Kategorie.
+ *  Kann eine fehlende Kategorie anlegen (Server prüft Dubletten). Null bei Fehler/Zeitüberschreitung. */
+export async function yzMetinTani(g: { baslik?: string; aciklama?: string; marka?: string; model?: string; metin?: string; etiketler?: { ad: string; guven: number }[] }, ms = 20000): Promise<YzEslesme | null> {
+  const zeit = new Promise<null>((ok) => setTimeout(() => ok(null), ms))
+  return Promise.race([ve.post<YzEslesme>('/yz/tanimla', g).catch(() => null), zeit])
+}
 
 /** Gerät-Ergebnis → Live-Kategorie über die Referenz-Taxonomie (Server). Null bei Fehler/Zeitüberschreitung (dann lokale Heuristik). */
 export async function yzEslestir(s: AnalizSonuc, o: FotoOneri, ms = 6000): Promise<YzEslesme | null> {
