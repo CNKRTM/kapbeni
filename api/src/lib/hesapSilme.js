@@ -156,10 +156,10 @@ async function inaktifMedyaSil({ nurIds = null } = {}) {
   let ilanlar = 0, dosyalar = 0;
   for (const i of rows) {
     if (await delilVar(i.id)) continue;
-    const { rows: f } = await pool.query('DELETE FROM ilan_fotograflar WHERE ilan_id=$1 RETURNING url', [i.id]);
+    const { rows: f } = await pool.query('DELETE FROM ilan_fotograflar WHERE ilan_id=$1 RETURNING url, orijinal_url', [i.id]);
     await pool.query('UPDATE ilanlar SET video_url=NULL, has_video=false, video_poster_url=NULL, video_durum=NULL, video_is_id=NULL WHERE id=$1', [i.id]);
     const urls = [];
-    for (const u of [...f.map((x) => x.url), i.video_url, i.video_poster_url]) {
+    for (const u of [...f.flatMap((x) => [x.url, x.orijinal_url]), i.video_url, i.video_poster_url]) {
       if (!u || !path.basename(u).startsWith(`${i.uuid}_`)) continue;   // nur eigene Dateien
       urls.push(u); const k = bild.kleinUrl(u); if (k && k !== u) urls.push(k);
     }

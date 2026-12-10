@@ -9,7 +9,8 @@ import { t } from '../../lib/dil'
 /** TR-Schlüssel der Liste (auch für den Quelltext-Test). */
 export const SUPER_VORTEILE: { icon: string; metin: string; aciklama?: string; yakinda?: boolean }[] = [
   { icon: 'ti-video', metin: 'Süper İlan’a 1 video ekleyebilirsin', aciklama: 'Video yalnızca Süper İlanlarda eklenebilir.' },
-  { icon: 'ti-wand', metin: 'Fotoğrafın arka planını kaldır', yakinda: true },
+  // Fix 8b K8: funktioniert jetzt (İlanı düzenle › Fotoğraflar › „Arka planı kaldır“), daher ohne „Yakında“
+  { icon: 'ti-wand', metin: 'Fotoğrafın arka planını kaldır', aciklama: 'Fotoğrafa dokunup kalacak ürünleri seçersin; arka plan beyaz olur, orijinal saklanır.' },
   {
     icon: 'ti-bell', metin: 'İlgilenenlere ürün önizlemeli bildirim',
     // Fix-6-Text, seit Fix 8b (K9.3) mit „veya yakın zamanda arayan“ (Übersetzungen in i18n/*/fix8b_p1.ts)

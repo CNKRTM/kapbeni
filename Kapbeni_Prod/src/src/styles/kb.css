@@ -590,6 +590,10 @@ img,video{max-width:100%}
 .kb-ivm .iv-ph .cv{position:absolute;left:6px;top:6px;font-size:10px;font-weight:800;background:var(--red);color:#fff;border-radius:999px;padding:3px 7px}
 .kb-ivm .iv-ph .rm{position:absolute;right:5px;top:5px;width:30px;height:30px;border-radius:50%;background:rgba(15,17,23,.66);color:#fff;font-size:16px;display:grid;place-items:center}
 .kb-ivm .iv-ph .mk{position:absolute;left:5px;bottom:5px;min-height:30px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,.92);font-size:11px;font-weight:700;color:var(--ink)}
+/* Fix 8b K8: Arka planı kaldır / Orijinali geri yükle auf Bestandsfotos */
+.kb-ivm .iv-ph .ap{position:absolute;right:5px;bottom:5px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.94);color:var(--red);font-size:17px;display:grid;place-items:center;box-shadow:var(--kb-shadow-sm)}
+.kb-ivm .iv-ph .ap.geri{right:42px;color:var(--ink)}
+.kb-ivm .iv-ph .ap:disabled{opacity:.5}
 .kb-ivm .iv-ph>button.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed #C9CDD6;background:#fff;font-size:12px;font-weight:700;color:var(--ink2);text-align:center;padding:6px}
 .kb-ivm .iv-ph>button.add i{font-size:26px;color:var(--red)}
 .kb-ivm .iv-vid{margin-top:16px}

@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'fs'
+import { readFileSync, mkdirSync, copyFileSync } from 'fs'
 import { resolve } from 'path'
 
 // Die Versionsnummer steht genau einmal: in /opt/kapbeni/VERSION. deploy.sh
@@ -50,12 +50,30 @@ function statischeVersion(): Plugin {
   }
 }
 
+// Fix 8b (K8): MediaPipe-WASM für „Arka planı kaldır“ selbst hosten (kein CDN). Nur die SIMD-Fassung
+// (alle aktuellen Browser/WebViews), aus node_modules/@mediapipe/tasks-vision/wasm nach <outDir>/vendor/mediapipe/.
+// Geladen wird sie erst, wenn das Fenster geöffnet wird (lib/arkaPlan.ts).
+function mediapipeWasm(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'kapbeni-mediapipe-wasm',
+    apply: 'build',
+    configResolved(c) { outDir = c.build.outDir },
+    closeBundle() {
+      const von = resolve(__dirname, 'node_modules/@mediapipe/tasks-vision/wasm')
+      const nach = resolve(__dirname, outDir, 'vendor/mediapipe')
+      mkdirSync(nach, { recursive: true })
+      for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) copyFileSync(resolve(von, f), resolve(nach, f))
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const app = mode === 'app'
   return {
     base: app ? './' : '/',
     // App: Dateien liegen im APK, dort kein Cache-Problem → nur die Web-Version bekommt den Parameter
-    plugins: [react(), ...(app ? [appHtml()] : [statischeVersion()])],
+    plugins: [react(), ...(app ? [appHtml()] : [statischeVersion()]), mediapipeWasm()],
     define: {
       __APP_VERSION__: JSON.stringify(version()),
       // Umgebung: Standard 'staging'. Der Prod-Bau setzt KAPBENI_ORTAM=prod

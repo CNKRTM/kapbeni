@@ -31,7 +31,8 @@ test('K9: Vorteilsliste in SuperSecim und SuperKasse, Fix-6-Absatz nicht doppelt
   const comp = lies('components', 'kb', 'SuperVorteile.tsx');
   for (const k of ['Süper İlan’a 1 video ekleyebilirsin', 'Fotoğrafın arka planını kaldır',
     'İlgilenenlere ürün önizlemeli bildirim', 'Süper İlanın Google için öne çıkarılır']) assert.ok(comp.includes(k), k);
-  assert.match(comp, /yakinda: true/);
+  // Fix 8b K8: Hintergrund entfernen funktioniert, „Yakında“ ist weg
+  assert.doesNotMatch(comp, /yakinda: true/);
   const secim = lies('components', 'SuperSecim.tsx');
   const kasse = lies('components', 'SuperKasse.tsx');
   assert.match(secim, /<SuperVorteile \/>/);

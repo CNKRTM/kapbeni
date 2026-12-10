@@ -179,7 +179,8 @@ async function dateienEntfernen(urls, uuid) {
   for (const u of urls) {
     if (!u || typeof u !== 'string') continue;
     if (uuid && !path.basename(u).startsWith(`${uuid}_`)) continue;   // fremde Datei
-    const { rows } = await query('SELECT 1 FROM ilan_fotograflar WHERE url=$1 LIMIT 1', [u]);
+    // Fix 8b K8: auch das aufbewahrte Original einer freigestellten Fassung gilt als „in Benutzung“
+    const { rows } = await query('SELECT 1 FROM ilan_fotograflar WHERE url=$1 OR orijinal_url=$1 LIMIT 1', [u]);
     if (rows.length) continue;                                         // noch in Benutzung
     alle.push(u);
     const k = bildLib.kleinUrl(u); if (k && k !== u) alle.push(k);
@@ -389,7 +390,9 @@ router.get('/:uuid', async (req, res) => {
     // eigenen Bearbeiten-Maske die Aufrufzahl des eigenen Inserats.
     // ?medya=1: Nachfrage der Detailseite nach dem Video-Status (v1.33.5) — kein neuer Aufruf
     if (!istEigentuemer && !req.query.medya) await query('UPDATE ilanlar SET goruntulenme=goruntulenme+1 WHERE id=$1', [rows[0].id]);
-    const antwort = { ...rows[0], fotograflar: foto, ozellikler, durum_etiket: ozellik.DURUM_ETIKET[rows[0].durum] || null };
+    // Fix 8b K8: das Original vor dem Freistellen sieht nur der Eigentümer (kann Privates im Hintergrund zeigen)
+    const fotoListe = istEigentuemer ? foto : foto.map(({ orijinal_url, arka_plan_at, ...f }) => f);
+    const antwort = { ...rows[0], fotograflar: fotoListe, ozellikler, durum_etiket: ozellik.DURUM_ETIKET[rows[0].durum] || null };
     // Fehlertext der Medien-Engine sieht nur der Eigentuemer.
     if (!istEigentuemer) delete antwort.video_hata;
     delete antwort.video_is_id;
@@ -816,7 +819,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     }
     if (fertige.size) await medyaAyar.bildProtokoll(req.user.id, ilan, [...fertige.values()].map(f => f.v)).catch(() => {});
     if (videoJob) await medyaIs.nachCommit(videoJob);
-    if (entfallen.length) await dateienEntfernen(entfallen.map(f => f.url), ilan.uuid);
+    // Fix 8b K8: mit dem Foto geht auch sein aufbewahrtes Original
+    if (entfallen.length) await dateienEntfernen(entfallen.flatMap(f => [f.url, f.orijinal_url].filter(Boolean)), ilan.uuid);
     if (alteVideoUrl && alteVideoUrl !== neueVideoUrl) await dateienEntfernen([alteVideoUrl, altesPoster].filter(Boolean), ilan.uuid);
 
     await meiliSync.syncListing(ilan.uuid);
@@ -829,6 +833,82 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     const { rows: fotoNeu } = await query('SELECT * FROM ilan_fotograflar WHERE ilan_id=$1 ORDER BY sira', [ilan.id]);
     res.json({ ilan: { ...neu[0], fotograflar: fotoNeu }, mesaj: 'İlan güncellendi' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
+});
+
+// ── Fix 8b K8: „Arka planı kaldır“ (nur Süper İlan) ─────────────────────────
+// Das Freistellen selbst läuft auf dem Gerät (App: ML Kit, Web: MediaPipe im Browser); hierher kommt nur
+// das fertige Bild mit hellem Hintergrund. Fotos gehen dafür an keinen fremden Dienst.
+// - POST /:uuid/fotograflar/:fotoId/arka-plan  (multipart „foto“): nur Eigentümer UND aktives Süper,
+//   sonst 403 arka_plan_super_gerekli. url → neue Fassung, orijinal_url hält das Original (beim zweiten
+//   Freistellen bleibt das erste Original, die vorige freigestellte Fassung wird gelöscht).
+// - POST /:uuid/fotograflar/:fotoId/orijinal: Original zurückholen (Eigentümer, auch ohne Süper).
+const arkaPlanUpload = multer({ storage: speicherImRam, limits: { fileSize: FOTO_BYTE, files: 1 } }).single('foto');
+const ARKA_PLAN_RED = { hata: "Arka planı kaldırma, Süper İlan'a özeldir.", kod: 'arka_plan_super_gerekli' };
+async function arkaPlanFoto(req, res) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(req.params.uuid)) || !/^\d{1,10}$/.test(String(req.params.fotoId))) {
+    res.status(404).json({ hata: 'Fotoğraf bulunamadı.' }); return null;
+  }
+  const { rows } = await query(`SELECT i.id, i.uuid, i.user_id, i.baslik, ${superSql('i')} AS super_aktif,
+      f.id AS foto_id, f.url, f.orijinal_url, f.sira, f.ana_foto
+    FROM ilanlar i JOIN ilan_fotograflar f ON f.ilan_id=i.id
+    WHERE i.uuid=$1 AND i.user_id=$2 AND f.id=$3`, [req.params.uuid, req.user.id, Number(req.params.fotoId)]);
+  if (!rows[0]) { res.status(404).json({ hata: 'Fotoğraf bulunamadı.' }); return null; }
+  return rows[0];
+}
+router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, next) => arkaPlanUpload(req, res, (err) => {
+  if (err) return res.status(400).json({ hata: err.code === 'LIMIT_FILE_SIZE' ? 'Fotoğraf çok büyük (maks 10MB).' : 'Dosya yüklenemedi.' });
+  next();
+}), async (req, res) => {
+  try {
+    const z = await arkaPlanFoto(req, res); if (!z) return;
+    // Server-Sperre: nur bei aktivem Süper (EINZIGE Wahrheit superSql), vor jeder Bildverarbeitung
+    if (!z.super_aktif) return res.status(403).json(ARKA_PLAN_RED);
+    const f = req.file;
+    if (!f || !f.buffer || !FOTO_TYPEN.has(f.mimetype || '') || !['jpeg', 'png', 'webp'].includes(bildFormat.formatErkennen(f.buffer)))
+      return res.status(400).json({ hata: 'Fotoğraf biçimi desteklenmiyor. JPEG, PNG veya WebP yükleyin.' });
+    let v;
+    try { v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar()); }
+    catch { return res.status(400).json({ hata: 'Fotoğraf işlenemedi. Lütfen tekrar deneyin.' }); }
+    const basis = `${z.uuid}_${Date.now()}_ap${z.foto_id}`;
+    const url = `/uploads/ilanlar/${basis}_lg.webp`;
+    const dir = `${process.env.UPLOAD_DIR}/ilanlar`;
+    fs.writeFileSync(`${dir}/${basis}_lg.webp`, v.lg);
+    fs.writeFileSync(`${dir}/${basis}_sm.webp`, v.sm);
+    const orijinal = z.orijinal_url || z.url;
+    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=$1, orijinal_url=$2, arka_plan_at=now()
+      WHERE id=$3 AND url=$4 RETURNING *`, [url, orijinal, z.foto_id, z.url]);
+    if (!neu) {   // parallel geändert → eigene Dateien wieder weg
+      for (const n of [`${basis}_lg.webp`, `${basis}_sm.webp`]) { try { fs.unlinkSync(`${dir}/${n}`); } catch { /* weg */ } }
+      return res.status(409).json({ hata: 'Fotoğraf bu sırada değişti. Lütfen sayfayı yenileyin.' });
+    }
+    medyaDepo.spiegle(`ilanlar/${basis}_lg.webp`, `ilanlar/${basis}_sm.webp`);
+    // vorige freigestellte Fassung (nicht das Original) aufräumen
+    if (z.orijinal_url && z.url !== z.orijinal_url) await dateienEntfernen([z.url], z.uuid);
+    await medyaAyar.bildProtokoll(req.user.id, { id: z.id, uuid: z.uuid }, [v]).catch(() => {});
+    if (z.ana_foto) await meiliSync.syncListing(z.uuid);
+    await auditLog('ilan.arka_plan', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: z.id, detay: { foto_id: z.foto_id } });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_duzenle', hedefTip: 'ilan', hedefId: z.uuid, detay: { baslik: z.baslik, arka_plan: true } });
+    res.json({ foto: neu, mesaj: 'Arka plan kaldırıldı.' });
+  } catch (e) {
+    console.error('[ilanlar] arka-plan:', e.message);
+    res.status(500).json({ hata: 'Fotoğraf kaydedilemedi.' });
+  }
+});
+router.post('/:uuid/fotograflar/:fotoId/orijinal', authMiddleware, async (req, res) => {
+  try {
+    const z = await arkaPlanFoto(req, res); if (!z) return;
+    if (!z.orijinal_url) return res.status(400).json({ hata: 'Bu fotoğrafın kayıtlı bir orijinali yok.' });
+    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=orijinal_url, orijinal_url=NULL, arka_plan_at=NULL
+      WHERE id=$1 AND url=$2 RETURNING *`, [z.foto_id, z.url]);
+    if (!neu) return res.status(409).json({ hata: 'Fotoğraf bu sırada değişti. Lütfen sayfayı yenileyin.' });
+    await dateienEntfernen([z.url], z.uuid);
+    if (z.ana_foto) await meiliSync.syncListing(z.uuid);
+    await auditLog('ilan.arka_plan_geri', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: z.id, detay: { foto_id: z.foto_id } });
+    res.json({ foto: neu, mesaj: 'Orijinal fotoğraf geri yüklendi.' });
+  } catch (e) {
+    console.error('[ilanlar] orijinal:', e.message);
+    res.status(500).json({ hata: 'Fotoğraf geri yüklenemedi.' });
+  }
 });
 
 // İlanı sil (sahip) — endgueltig, mit Archiv (Auftragssammlung G, v1.23).

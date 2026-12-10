@@ -832,6 +832,8 @@ export default function App() {
         sehir: d.sehir || '',
         ilce: d.ilce || '',
         fotograflar: (d.fotograflar || []).map((f: any) => f.url).filter(Boolean),
+        // Fix 8b (K8): id + aufbewahrtes Original je Foto für „Arka planı kaldır“ / „Orijinali geri yükle“
+        fotoDetay: (d.fotograflar || []).filter((f: any) => f && f.id != null && f.url).map((f: any) => ({ id: Number(f.id), url: f.url, orijinal_url: f.orijinal_url || null })),
         videoUrl: d.video_url || null,
         // Fix-Paket 8a (K6): Video nur bei aktivem bezahltem Süper (API: super = boost_type='super' AND boost_bitis > now())
         superAktif: d.super === true || (d.boost_type === 'super' && !!d.boost_bitis && new Date(d.boost_bitis).getTime() > Date.now()),

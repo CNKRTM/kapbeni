@@ -1,0 +1,9 @@
+MagicTouch (MediaPipe Interactive Segmenter), magic_touch.tflite, float32, Version 1
+Quelle: https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
+(Google MediaPipe, Originalquelle; MD5 laut Google-Speicher OxKV+RVhwTlWy0IvcU4tBw== geprüft)
+SHA-256: e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25
+Größe: 6 227 884 Byte
+Lizenz: Apache License, Version 2.0 (Model Card MagicTouch), https://www.apache.org/licenses/LICENSE-2.0
+Laufzeit: @mediapipe/tasks-vision 0.10.21 (Apache-2.0, ohne Nutzungsprotokoll an Google; 1.x sendet an
+odml.pa.googleapis.com und wird deshalb nicht verwendet), WASM selbst gehostet unter /vendor/mediapipe/.
+Verwendung in Kap Beni: „Arka planı kaldır“ (Fix 8b K8), läuft vollständig im Browser, Fotos verlassen das Gerät dafür nicht.

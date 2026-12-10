@@ -16,6 +16,7 @@
 //  Oberflächentexte über t() (lib/dil.ts), Übersetzungen in src/i18n/<dil>/ilanver.ts.
 // ════════════════════════════════════════════════════════════════════════════
 import FotoKirp from './kb/FotoKirp'
+import ArkaPlanModal, { type ArkaPlanFoto } from './kb/ArkaPlanModal'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
 import { taslakOku, taslakYaz, taslakSil, taslakDolu, fotolarYaz, fotolarOku, type IlanTaslak } from '../lib/ilanTaslak'
@@ -77,7 +78,7 @@ function videoDauer(url: string): Promise<number> {
 
 /** Bild in der Maske: Bestandsbild (nur URL) oder neu gewaehlte Datei — EINE Liste (siehe v1.12). */
 type Bild =
-  | { art: 'bestand'; url: string }
+  | { art: 'bestand'; url: string; id?: number; orijinal?: string | null }
   | { art: 'neu'; datei: File; vorschau: string }
 
 /** Anfangswerte fuer den Bearbeiten-Modus. Kommt aus GET /api/ilanlar/:uuid. */
@@ -91,6 +92,8 @@ export interface IlanVorgabe {
   sehir: string
   ilce: string
   fotograflar: string[]    // URLs in Anzeigereihenfolge
+  /** Fix 8b (K8): Fotozeilen mit id und ggf. aufbewahrtem Original (für „Arka planı kaldır“) */
+  fotoDetay?: { id: number; url: string; orijinal_url?: string | null }[]
   videoUrl: string | null
   /** Fix-Paket 8a (K6): İlan hat gerade ein aktives bezahltes Süper (API-Feld `super` aus GET /ilanlar/:uuid,
    *  = boost_type='super' AND boost_bitis > now()). Nur dann ist das Video-Feld offen. */
@@ -300,7 +303,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [yzTani, setYzTani] = useState<YzEslesme | null>(null)
   const [yzBekleyen, setYzBekleyen] = useState<{ marka?: string; model?: string } | null>(null)
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
-  const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => ({ art: 'bestand' as const, url })))
+  const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => {
+    const d = vorgabe?.fotoDetay?.find((f) => f.url === url)
+    return { art: 'bestand' as const, url, id: d?.id, orijinal: d?.orijinal_url || null }
+  }))
   const [video, setVideo] = useState<File | null>(null)
   const [videoVorschau, setVideoVorschau] = useState<string | null>(vorgabe?.videoUrl || null)
   const [videoBestand, setVideoBestand] = useState<boolean>(!!vorgabe?.videoUrl)
@@ -335,6 +341,22 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [fotoKirp, setFotoKirp] = useState<File | null>(null)
   // Fix-Paket 8a (K6): Video nur bei aktivem bezahltem Süper (beim Neuanlegen nie)
   const videoErlaubt = bearbeiten && !!vorgabe?.superAktif
+  // Fix-Paket 8b (K8): „Arka planı kaldır“ wie das Video nur bei aktivem Süper und nur für gespeicherte Fotos
+  // (der Server prüft das Süper ebenfalls, 403 arka_plan_super_gerekli). Original zurückholen geht immer.
+  const arkaPlanErlaubt = bearbeiten && !!vorgabe?.superAktif
+  const [arkaPlan, setArkaPlan] = useState<ArkaPlanFoto | null>(null)
+  const [arkaPlanGeri, setArkaPlanGeri] = useState<number | null>(null)
+  const fotoErsetzen = (id: number, neu: ArkaPlanFoto) =>
+    setBilder((p) => p.map((b) => (b.art === 'bestand' && b.id === id ? { art: 'bestand' as const, url: neu.url, id, orijinal: neu.orijinal_url || null } : b)))
+  const orijinalGeri = async (id: number) => {
+    if (!vorgabe || arkaPlanGeri != null) return
+    setArkaPlanGeri(id); setErrors((p) => ({ ...p, foto: '' }))
+    try {
+      const r = await ve.post<{ foto: ArkaPlanFoto }>(`/ilanlar/${vorgabe.uuid}/fotograflar/${id}/orijinal`, {})
+      fotoErsetzen(id, r.foto)
+    } catch (e: any) { setErrors((p) => ({ ...p, foto: e?.message ? t(e.message) : t('Fotoğraf geri yüklenemedi.') })) }
+    finally { setArkaPlanGeri(null) }
+  }
 
   // ── Fix 3 (Punkt 8): Entwurf lokal sichern, beim Schließen nachfragen, beim Öffnen anbieten ──
   const konto = user?.id != null ? String(user.id) : ''
@@ -1490,6 +1512,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             <img src={quelle(b)} alt={t('Fotoğraf {n}', { n: i + 1 })} />
             {i === 0 ? <span className="cv">{t('Kapak')}</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>{t('Kapak yap')}</button>}
             <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label={t('Fotoğrafı kaldır')}><i className="ti ti-x" /></button>
+            {arkaPlanErlaubt && b.art === 'bestand' && b.id != null && (
+              <button type="button" className="ap" data-testid="iv-arka-plan" title={t('Arka planı kaldır')} aria-label={t('Arka planı kaldır')}
+                onClick={() => setArkaPlan({ id: b.id!, url: b.url, orijinal_url: b.orijinal })}><i className="ti ti-wand" aria-hidden="true" /></button>
+            )}
+            {b.art === 'bestand' && b.id != null && b.orijinal && (
+              <button type="button" className="ap geri" data-testid="iv-arka-plan-geri" title={t('Orijinali geri yükle')} aria-label={t('Orijinali geri yükle')}
+                disabled={arkaPlanGeri != null} onClick={() => void orijinalGeri(b.id!)}><i className="ti ti-arrow-back-up" aria-hidden="true" /></button>
+            )}
           </div>
         ))}
         {bilder.length < FOTO_MAX && (
@@ -1508,6 +1538,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             <button type="button" onClick={() => { setFotoKaynak(false); fileRef.current?.click() }}><i className="ti ti-photo" aria-hidden="true" />{t('Galeriden seç')}</button>
           </div>
         </div>
+      )}
+      {arkaPlanErlaubt
+        ? <p className="iv-note" data-testid="iv-arka-plan-not"><i className="ti ti-wand" aria-hidden="true" /> {t('Arka planı kaldırmak için fotoğraftaki değnek simgesine dokun. Yeni eklediğin fotoğraflarda ilanı kaydettikten sonra kullanabilirsin.')}</p>
+        : <p className="iv-note" data-testid="iv-arka-plan-super"><i className="ti ti-lock" aria-hidden="true" /> {t("Arka planı kaldırma, Süper İlan'a özeldir.")}</p>}
+      {arkaPlan && vorgabe && (
+        <ArkaPlanModal ilanUuid={vorgabe.uuid} foto={arkaPlan} bildUrl={mutlakUrl(arkaPlan.url)}
+          onAbbruch={() => setArkaPlan(null)}
+          onFertig={(neu) => { const id = arkaPlan.id; setArkaPlan(null); fotoErsetzen(id, neu) }} />
       )}
       {fotoKirp && (
         <FotoKirp datei={fotoKirp}

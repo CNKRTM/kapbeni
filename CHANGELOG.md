@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.115.0 — 2026-12-10
+
+Fix 8b Phase 3: K8 Arka planı kaldır (nur Süper İlan, Web-Modell MediaPipe MagicTouch selbst gehostet, Server-Sperre, Original zurückholen)
+
 ## 1.114.0 — 2026-12-10
 
 Fix 8b Phase 2: K5 YZ-Produkterkennung (Produkt → Kategorie, Vorschläge), fehlende Kategorien mit Dublettenprüfung anlegen, Admin-Liste YZ-Kategorien
