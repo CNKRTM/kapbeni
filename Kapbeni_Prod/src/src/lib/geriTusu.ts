@@ -48,13 +48,17 @@ export function nachZurueck(fn: () => void) {
 // Verkaufsmaske). Zwei history.back() direkt hintereinander fassen manche
 // Browser zusammen — deshalb gesammelt als EIN history.go(-n).
 let geplant = 0
+// E2E3 (10.12.2026): „ausstehend“ sofort beim Planen erhöhen, nicht erst im Microtask. Sonst legt ein im
+// selben Render geöffnetes Fenster (z. B. „★ Süper yap“ nach dem Veröffentlichen: Maske zu, Kasse auf) seinen
+// History-Eintrag noch VOR dem history.go(-n) an – das Zurück entfernt dann den Eintrag der Kasse und schließt sie
+// sofort wieder (Klick wirkte „tot“). Ein go(-n) liefert genau ein popstate, daher +1 je gesammeltem Zurück.
 function zurueck() {
   geplant++
   if (geplant > 1) return
+  ausstehend++
   queueMicrotask(() => {
     const n = geplant
     geplant = 0
-    ausstehend++
     window.history.go(-n)
   })
 }

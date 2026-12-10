@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.121.2 — 2026-12-10
+
+E2E3: Süper yap nach dem Veröffentlichen schließt die Kasse nicht mehr (geriTusu)
+
+- docs: Chronik Fix 15 (v1.121.1)
+
 ## 1.121.1 — 2026-12-10
 
 Fix 15: Gateway-Zeilen Netto/KDV = Rechnung (Belegausgleich Sammelkasse)
