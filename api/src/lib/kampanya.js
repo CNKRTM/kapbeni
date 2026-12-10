@@ -18,6 +18,11 @@
 //   2. durum() leitet beim Lesen zusätzlich ein Ende ab, falls der Trigger umgangen wurde (z. B. COPY/Restore):
 //      Anker = Start, sonst der Zeitpunkt, an dem der Schalter gesetzt wurde (site_ayarlari.guncelleme). Der Anker
 //      ist fest, damit sich das Ende nicht täglich verschiebt.
+//
+//  Fix 14 (10.12.2026, Burak): Der Schalter steuert auch die Anzeige. Aktion aktiv → Süper-/Kurumsal-Preise in Web
+//   und App ausgegraut (Normalpreis klein „Kampanya sonrası …“ erkennbar, kein Streichpreis), prominent der Hinweis
+//   „Yeni kullanıcılar için ücretsiz“ mit Enddatum. Gilt inhaltlich für ALLE Konten (beim Start sind alle neu),
+//   keine Einschränkung auf das Registrierungsdatum (offene Frage an Burak).
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
 
@@ -80,7 +85,20 @@ async function durum(db = pool, { simdi = new Date(), frisch = false } = {}) {
   return { acik, baslangic: bas, bitis: bit, bitis_turetildi: bitisTuretildi, aktif: d === 'aktif', durum: d, max_aktif: Number.isFinite(m) && m >= 1 && m <= 100 ? m : MAX_AKTIF_STD };
 }
 
-/** Öffentliche Form für /api/super/fiyatlar (nur was die Oberfläche braucht). */
-const oeffentlich = (k) => ({ aktif: !!k.aktif, bitis: k.aktif ? k.bitis : null });
+/** Fix 14 (10.12.2026, Burak): Kennung des Hinweistexts in der Aktion (Oberfläche: „Yeni kullanıcılar için ücretsiz“). */
+const HINWEIS = 'yeni_kullanicilar_ucretsiz';
 
-module.exports = { ANAHTAR, TARIH, MAX_AKTIF_STD, KDV_STD, STANDART_AY, bugun, ayEkle, ayarlar, onbellekSil, kdvOrani, durum, oeffentlich };
+/**
+ * Öffentliche Form für /api/super/fiyatlar (nur was die Oberfläche braucht).
+ * Fix 14: Anzeige-Flags – solange die Aktion aktiv ist, blendet die Oberfläche die Preise dezent aus
+ * (fiyat_gizli: grau, klein „Kampanya sonrası …“, kein Streichpreis) und zeigt den Hinweis `hinweis`
+ * mit dem Enddatum klein darunter. Schalter aus oder Ende erreicht → beides weg, Preise normal.
+ */
+const oeffentlich = (k) => ({
+  aktif: !!k.aktif,
+  bitis: k.aktif ? k.bitis : null,
+  fiyat_gizli: !!k.aktif,
+  hinweis: k.aktif ? HINWEIS : null,
+});
+
+module.exports = { HINWEIS, ANAHTAR, TARIH, MAX_AKTIF_STD, KDV_STD, STANDART_AY, bugun, ayEkle, ayarlar, onbellekSil, kdvOrani, durum, oeffentlich };

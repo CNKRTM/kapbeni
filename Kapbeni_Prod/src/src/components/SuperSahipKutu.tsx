@@ -41,7 +41,9 @@ export default function SuperSahipKutu({ ilanId, ilanNumId }: { ilanId: string; 
         {kalan > 0 ? (
           <><span className="kb-spr-etiket">★ {t('Süper · {n} gün kaldı', { n: kalan })}</span><br />{t('İlanın ana sayfada ve kategorinde öne çıkan alanda gösteriliyor.')}</>
         ) : (
-          <><b>{t('İlanını öne çıkar.')}</b>{t('Ana sayfada ve kategorinde öne çıkan alanda gösterilsin.')}</>
+          <><b>{t('İlanını öne çıkar.')}</b>{t('Ana sayfada ve kategorinde öne çıkan alanda gösterilsin.')}
+            {/* Fix 14: Hinweis der Startaktion (nur solange aktiv) */}
+            {kampanya && <><br /><span className="kb-spr-etiket" data-testid="kampanya-sahip" style={{ background: '#E7F6EE', color: 'var(--green)' }}>★ {t('Yeni kullanıcılar için ücretsiz')}</span></>}</>
         )}
       </div>
       {(!IST_APP || appUcretsiz) && <button type="button" className="kb-btn kb-btn-red kb-btn-sm" data-testid="super-sahip-knopf" onClick={() => superKasseAc({ mod: 'bireysel', ilanId, ucretsiz: appUcretsiz })}>

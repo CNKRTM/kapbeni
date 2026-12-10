@@ -27,7 +27,25 @@ export const nettoMitFaktor = (netto: number, faktor: number) => Math.round(nett
 export const bruttoMitFaktor = (brutto: number, faktor: number) => Math.round(brutto * (faktor || 1) * 100) / 100
 
 /** Fix 12: Startaktion „İlk 3 ay ücretsiz“ (GET /super/fiyatlar → kampanya). Normalpreis bleibt sichtbar, kein Streichpreis. */
-export interface SuperKampanya { aktif: boolean; bitis: string | null }
+export interface SuperKampanya {
+  aktif: boolean
+  bitis: string | null
+  /** Fix 14: Server-Flag – Preise in der Aktion ausgegraut/dezent (kein Streichpreis) */
+  fiyat_gizli?: boolean
+  /** Fix 14: Kennung des Hinweises ('yeni_kullanicilar_ucretsiz') */
+  hinweis?: string | null
+}
+/**
+ * Fix 14 (10.12.2026, Burak): Solange die Aktion aktiv ist, werden Süper-/Kurumsal-Preise ausgegraut bzw. dezent
+ * angezeigt und prominent „Yeni kullanıcılar için ücretsiz“ mit Enddatum. Der Normalpreis bleibt klein als
+ * „Kampanya sonrası …“ erkennbar (Preistransparenz), ohne Streichpreis und ohne Prozentangabe.
+ * Ältere Server ohne Flag: aktive Aktion zählt als fiyat_gizli.
+ */
+export const fiyatGizli = (k: SuperKampanya | null | undefined): boolean => !!k?.aktif && k.fiyat_gizli !== false
+/** Fix 14: kleiner Text unter dem Hinweis, z. B. „Kampanya 10.03.2027 tarihine kadar geçerlidir.“ */
+export function kampanyaBitisMetni(k: SuperKampanya | null | undefined): string {
+  return k?.aktif && k.bitis ? t('Kampanya {tarih} tarihine kadar geçerlidir.', { tarih: tarihKisa(k.bitis) }) : ''
+}
 /** Hinweistext der Aktion, z. B. „Kampanya: ücretsiz (10.03.2027 tarihine kadar)“ */
 export function kampanyaMetni(k: SuperKampanya | null | undefined): string {
   if (!k?.aktif) return ''
@@ -140,7 +158,9 @@ function fiyatLaden(): Promise<SuperFiyatlar> {
         .filter((x: KurumsalFiyat) => x.kod && x.birim > 0 && x.fiyat > 0)
         .sort((a: KurumsalFiyat, b: KurumsalFiyat) => a.birim - b.birim),
       kategori_faktor: d?.kategori_faktor ?? null,
-      kampanya: { aktif: !!d?.kampanya?.aktif, bitis: d?.kampanya?.bitis || null },
+      kampanya: { aktif: !!d?.kampanya?.aktif, bitis: d?.kampanya?.bitis || null,
+        // Fix 14: Anzeige-Flags vom Server (fehlen sie, gilt aktiv = ausgegraut)
+        fiyat_gizli: d?.kampanya?.fiyat_gizli ?? !!d?.kampanya?.aktif, hinweis: d?.kampanya?.hinweis ?? null },
     }))
 }
 

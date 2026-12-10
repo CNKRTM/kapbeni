@@ -193,6 +193,33 @@ function odenenKurus(kalem, indirimNettoKurus) {
 }
 
 /**
+ * Fix 14 (10.12.2026, Burak): Text der Sammelzeile nennt lesbar den Inhalt des Warenkorbs – gleiche Bezeichnung
+ * wie die Rechnungszeilen (siparis_kalemleri.ad), gruppiert mit Anzahl: „KapBeni Süper İlan 1 Gün × 2, 7 Gün × 1“.
+ * aciklama: Anzahl und İlan-Nummern („3 ilan: İlan No 101, 102, 103“). Zu lang → Name gekürzt auf
+ * „KapBeni Süper İlan × N“, die Aufstellung steht dann vollständig in aciklama.
+ */
+function sepetText(kalemler) {
+  const gruppen = new Map();
+  for (const k of kalemler) {
+    const ad = bosluk(k.ad) || 'KapBeni Süper İlan';
+    const g = gruppen.get(ad) || { ad, gun: Number(k.gun) || 0, adet: 0 };
+    g.adet += Number(k.adet) || 1;
+    gruppen.set(ad, g);
+  }
+  const liste = [...gruppen.values()].sort((a, b) => a.gun - b.gun);
+  const PRAEFIX = 'KapBeni Süper İlan ';
+  const teile = liste.map((g) => `${g.ad.startsWith(PRAEFIX) ? g.ad.slice(PRAEFIX.length) : g.ad} × ${g.adet}`);
+  const gesamt = liste.reduce((a, g) => a + g.adet, 0);
+  const lang = liste.every((g) => g.ad.startsWith(PRAEFIX)) ? `${PRAEFIX}${teile.join(', ')}` : liste.map((g) => `${g.ad} × ${g.adet}`).join(', ');
+  const nummern = kalemler.map((k) => bosluk(k.aciklama).replace(/^İlan No\s*/i, '')).filter(Boolean);
+  const aufstellung = liste.map((g) => `${g.ad} × ${g.adet}`).join(', ');
+  if (Array.from(lang).length <= AD_MAX) {
+    return { ad: lang, aciklama: `${gesamt} ilan${nummern.length ? ': İlan No ' + nummern.join(', ') : ''}` };
+  }
+  return { ad: `${PRAEFIX}× ${gesamt}`, aciklama: `${aufstellung}${nummern.length ? ' · İlan No ' + nummern.join(', ') : ''}` };
+}
+
+/**
  * Rumpf für POST /odeme aus der frisch angelegten Bestellung (Beträge nur aus der DB-Rechnung).
  * Zeilen: netto vor Kupon, tutar = round(netto × 1,2) vor Kupon; Kupon als indirim_netto; odenen_tutar = toplam nach Kupon.
  */
@@ -215,7 +242,9 @@ function odemePayload(cfg, s, h, user, { ip, tckn, testHost = false }) {
     // Rechnung (KolayBi) bleibt bei den Einzelzeilen aus siparis_kalemleri (KDV je Zeile).
     const tk = KDV.kurus(s.toplam);
     if (!(indirimNetto > 0) && kalem.length > 1 && odenenKurus(kalem, 0) !== tk && KDV.bruttoPasst(s.toplam, Number(s.kdv_orani) || 20)) {
-      kalem = [zeile('SUPER_SEPET', s.urun_adi, KDV.nettoAusBrutto(tk, Number(s.kdv_orani) || 20), s.kdv_orani, `${h.kalemler.length} ilan, toplu satır`)];
+      // Fix 14: Text = lesbarer Inhalt (wie die Rechnungszeilen), Betrag = Rechnungs-Brutto-Summe (toplam) auf den Kuruş
+      const st = sepetText(h.kalemler);
+      kalem = [zeile('SUPER_SEPET', st.ad, KDV.nettoAusBrutto(tk, Number(s.kdv_orani) || 20), s.kdv_orani, st.aciklama)];
     }
   } else {
     kalem = [zeile(kalemKod(s), s.urun_adi, KDV.kurus(netto), s.kdv_orani, null)];
@@ -760,6 +789,6 @@ async function adminDurum(db = pool) {
   return { webhook_url: cfg?.webhookUrl || 'https://kapbeni.com' + WEBHOOK_YOL, olaylar, cagrilar, siparisler: ozet, manuel_iade: manuel, iade_hata: iadeHatalari };
 }
 
-module.exports = { SAGLAYICI, WEBHOOK_YOL, B, imza, cfgAus, ayar, istek, ping, odemePayload, odemeBaslat, telefonE164, kalemKod,
+module.exports = { SAGLAYICI, WEBHOOK_YOL, B, imza, cfgAus, ayar, istek, ping, odemePayload, sepetText, odemeBaslat, telefonE164, kalemKod,
   kalemAd, kalemKodTemiz, kalemAciklama, odenenKurus, brutto20, webhookYollari, tutarHatali,
   webhookPruefen, olayAlanlari, olayIsle, esitle, faturaTakip, faturaPdfVeMail, faturaMail, cronLauf, iadeBaslat, iadeRef, adminDurum };

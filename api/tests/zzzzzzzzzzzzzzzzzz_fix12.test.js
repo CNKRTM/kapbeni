@@ -168,7 +168,8 @@ test('Option A: alte Pakete 2–6 unsichtbar, nicht gelöscht; UI ohne İlan hak
 
 test('i18n: neue Texte in allen 6 Sprachen (fix12.ts), Platzhalter erhalten', () => {
   const tr = lies(SRC, 'pages', 'Paketler.tsx') + lies(SRC, 'components', 'SuperKasse.tsx') + lies(SRC, 'lib', 'super.ts') + lies(SRC, 'pages', 'Dashboard.tsx') + lies(SRC, 'modals', 'OdemeSonucModal.tsx');
-  const keys = ['İlk 3 ay ücretsiz', 'Kampanya: ücretsiz ({tarih} tarihine kadar)', 'Ücretsiz etkinleştir', 'En avantajlı', '{n} Süper hafta',
+  // Fix 14: „İlk 3 ay ücretsiz“ steht nicht mehr im Code (ersetzt durch „Yeni kullanıcılar için ücretsiz“, Test fix14)
+  const keys = ['Kampanya: ücretsiz ({tarih} tarihine kadar)', 'Ücretsiz etkinleştir', 'En avantajlı', '{n} Süper hafta',
     'Kap Beni yalnızca ilan platformudur, alım satımın tarafı değildir. Satıcılar T.C. kimlik numarası ile doğrulanır. Fiyatlara %{n} KDV dahildir; faturanız e-posta ile gönderilir.'];
   for (const k of keys) assert.ok(tr.includes(k), 'TR im Code: ' + k);
   for (const dil of DILLER) {

@@ -10,14 +10,18 @@
 //  İlan-hakkı-/Abo-Pakete (paketler) entfernt. Preise brutto (KDV dahil) aus der API. Angemeldet sieht jedes Konto
 //  nur seine Art (Bireysel → Süper İlan, Kurumsal → Kontingente). Startaktion: Normalpreis + „İlk 3 ay ücretsiz“,
 //  kein Streichpreis, keine Wettbewerber. Texte nach Plan §9 (27-preisplan-wettbewerb.md).
+//  Fix 14 (10.12.2026, Burak): Solange die Aktion aktiv ist (Server-Flag fiyat_gizli), steht groß „Ücretsiz“
+//  statt des Preises, der Normalpreis nur klein und grau als „Kampanya sonrası …“; oben der Hinweis
+//  „Yeni kullanıcılar için ücretsiz“ mit Enddatum. Aktion aus → Preise normal, Hinweis weg.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
 import { IST_APP } from '../lib/app'
-import { useSuperFiyatlar, superBenim, superKasseAc, appUcretsizYol, para, faktorVasitaEmlak, bruttoMitFaktor, kampanyaMetni, KDV_ORANI, SUPER_DEGISTI, type SuperKontingent } from '../lib/super'
+import { useSuperFiyatlar, superBenim, superKasseAc, appUcretsizYol, para, faktorVasitaEmlak, bruttoMitFaktor, fiyatGizli, KDV_ORANI, SUPER_DEGISTI, type SuperKontingent } from '../lib/super'
 import AcKapat from '../components/kb/AcKapat'
+import KampanyaHinweis from '../components/kb/KampanyaHinweis'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
 
@@ -79,6 +83,8 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
   const faktor = fiyat ? faktorVasitaEmlak(fiyat.kategori_faktor) : 1
   const f = vasitaEmlak ? faktor : 1
   const kampanya = fiyat?.kampanya?.aktif ? fiyat.kampanya : null
+  // Fix 14: Preise in der Aktion ausgegraut (Normalpreis klein „Kampanya sonrası …“)
+  const gizli = fiyatGizli(kampanya)
   // Fix 13: App – Kaufknopf nur, wenn kein Geld fließt (Startaktion 0 TL); Kontingent einlösen immer
   const knopfZeigen = !IST_APP || appUcretsizYol(0, !!kampanya)
 
@@ -90,15 +96,21 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
     return (
       <div key={o.kod} className={`kb-spr-kart${o.hl ? ' hl' : ''}${zu ? ' zu' : ''}`}>
         <button type="button" className="kb-spr-kz" aria-expanded={!zu} onClick={() => umschalten(o.kod)}>
-          <b>{o.name}</b><span>{para(o.preis)}</span><AcKapat acik={!zu} />
+          <b>{o.name}</b>{gizli ? <span className="kb-kamp-frei">{t('Ücretsiz')}</span> : <span>{para(o.preis)}</span>}<AcKapat acik={!zu} />
         </button>
         <div className="voll kb-spr-voll">
           {o.hl && <span className="rib">{o.rib || t('Önerilen')}</span>}
           <h3>{o.name}</h3>
-          <div className="fy">{para(o.preis)}</div>
-          <div className="kdv">{t('KDV dahil')}</div>
-          {kampanya && <div><span className="kb-spr-etiket" data-testid="kampanya-etiket">{t('İlk 3 ay ücretsiz')}</span></div>}
-          <div><span className="gri">{o.grau}</span></div>
+          {gizli ? (<>
+            {/* Fix 14: groß „Ücretsiz“, Normalpreis klein und grau (Preistransparenz, kein Streichpreis) */}
+            <div className="fy kb-kamp-frei" data-testid="kampanya-fiyat">{t('Ücretsiz')}</div>
+            <div className="kdv kb-kamp-grau" data-testid="kampanya-normalpreis">{t('Kampanya sonrası: {tutar}', { tutar: para(o.preis) })} · {t('KDV dahil')}</div>
+            <div style={{ height: 12 }} />
+          </>) : (<>
+            <div className="fy">{para(o.preis)}</div>
+            <div className="kdv">{t('KDV dahil')}</div>
+            <div><span className="gri">{o.grau}</span></div>
+          </>)}
           {o.acik && <p className="acik">{o.acik}</p>}
           <ul>{LEISTUNG.map((x) => <li key={x}><i className="ti ti-check" aria-hidden="true" />{t(x)}</li>)}</ul>
           {o.extra}
@@ -183,8 +195,9 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
               <thead><tr><th />{liste.map((p, k) => <th key={p.kod}>{t(KURUMSAL_AD[k] || 'Kurumsal')}</th>)}</tr></thead>
               <tbody>
                 <tr><td>{t('Süper hafta / ay')}</td>{liste.map((p) => <td key={p.kod}>{p.birim}</td>)}</tr>
-                <tr><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat)}<br /><small>{t('KDV dahil')}</small></td>)}</tr>
-                <tr><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat / p.birim)}</td>)}</tr>
+                {/* Fix 14: in der Aktion grau, Hinweis steht oben */}
+                <tr className={gizli ? 'kb-kamp-grau' : undefined}><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat)}<br /><small>{gizli ? t('Kampanya sonrası') : t('KDV dahil')}</small></td>)}</tr>
+                <tr className={gizli ? 'kb-kamp-grau' : undefined}><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat / p.birim)}</td>)}</tr>
               </tbody>
             </table>
           </details>
@@ -202,7 +215,8 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
         <span className="kb-eyebrow">{t('Paketler')}</span>
         <h1>{t('İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.')}</h1>
         <p>{t('Kap Beni’de ilan sayısı sınırı yok. İstersen ilanını Süper İlan ile ana sayfada ve kategorinde öne çıkan alanda gösterebilirsin.')}</p>
-        {kampanya && <p data-testid="kampanya-hinweis"><span className="kb-spr-etiket">★ {t('İlk 3 ay ücretsiz')}</span> {kampanyaMetni(kampanya)}</p>}
+        {/* Fix 14: Hinweis der Startaktion (nur solange aktiv) */}
+        <KampanyaHinweis kampanya={kampanya} />
       </header>
 
       {/* Fix 12: Reiter nur ohne Anmeldung (angemeldet zeigt die Seite die Pakete der eigenen Kontoart) */}

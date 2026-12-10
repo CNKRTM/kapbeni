@@ -3171,7 +3171,7 @@ async function vSuperIlan(){
   const durumAd={kapali:['Kapalı','gray'],bekliyor:['Başlangıç bekleniyor','yellow'],aktif:['Aktif – Süper İlan ve kurumsal paketler 0 TL','green'],bitti:['Süresi doldu (kapalı sayılır)','red']}[k.durum||'kapali'];
   const kampanya=`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
     <p class="section-title">Kampanya: İlk 3 ay ücretsiz <span class="badge ${durumAd[1]}" style="margin-left:6px">${durumAd[0]}</span></p>
-    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 12px">Ne işe yarar: Açıkken ve tarih aralığındayken Süper İlan ve kurumsal Süper paketleri <b>0 TL</b>dir. Ödeme sayfası açılmaz, sipariş 0 TL ve “kampanya” işaretiyle kaydedilir, fatura kesilmez. Sitede normal fiyat ve “Kampanya: ücretsiz (… tarihine kadar)” yazısı görünür (indirim yüzdesi veya üstü çizili fiyat yok). Kötüye kullanıma karşı: aktif bir Süper kampanyada uzatılamaz, hesap başına aynı anda en fazla aşağıdaki sayıda ücretsiz Süper, kurumsal hesapta aynı anda tek ücretsiz paket. Aktif kampanyanın her zaman bir bitiş tarihi vardır: tarih boşsa (SQL ile açılsa bile) başlangıçtan itibaren 3 ay otomatik yazılır.${k.bitis_turetildi?' <b>Bitiş tarihi kayıtlı değildi, otomatik hesaplandı.</b>':''}</p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 12px">Ne işe yarar: Açıkken ve tarih aralığındayken Süper İlan ve kurumsal Süper paketleri <b>0 TL</b>dir. Ödeme sayfası açılmaz, sipariş 0 TL ve “kampanya” işaretiyle kaydedilir, fatura kesilmez. Sitede ne olur: aşağıdaki “Sitede görünüm” bölümüne bakın. Kötüye kullanıma karşı: aktif bir Süper kampanyada uzatılamaz, hesap başına aynı anda en fazla aşağıdaki sayıda ücretsiz Süper, kurumsal hesapta aynı anda tek ücretsiz paket. Aktif kampanyanın her zaman bir bitiş tarihi vardır: tarih boşsa (SQL ile açılsa bile) başlangıçtan itibaren 3 ay otomatik yazılır.${k.bitis_turetildi?' <b>Bitiş tarihi kayıtlı değildi, otomatik hesaplandı.</b>':''}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px">
       <div style="display:flex;align-items:center;gap:8px;padding-top:20px"><input id="kp-acik" type="checkbox" ${k.acik?'checked':''} ${yaz?'':'disabled'} style="width:18px;height:18px"><label for="kp-acik" style="margin:0">Kampanya açık</label></div>
       <div><label for="kp-bas">Başlangıç</label><input id="kp-bas" type="date" value="${escH(k.baslangic||'')}" ${yaz?'':'disabled'}></div>
@@ -3180,9 +3180,27 @@ async function vSuperIlan(){
       <div><label for="kp-kdv">KDV % (tüm Süper fiyatları)</label><input id="kp-kdv" type="number" min="0" max="50" value="${_spData.kdv_orani??20}" ${yaz?'':'disabled'}></div>
     </div>
     ${yaz?`<div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" onclick="superKampanyaKaydet()">Kaydet</button></div>`:''}
+    ${kampanyaOnizleme(k)}
     <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyatlar KDV dahil girilir ve gösterilir. KDV oranı değişirse KDV dahil fiyat aynı kalır, net tutar yeniden hesaplanır.</p>
   </div></div>`;
   V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+faktor);
+}
+// Fix 14 (10.12.2026, Burak): Was der Schalter im Frontend bewirkt – Text + statische Vorschau einer Preiskarte
+function kampanyaOnizleme(k){
+  const bit=k.bitis?fmtDate(k.bitis):'(bitiş tarihi)';
+  const kart=(aktif)=>`<div style="flex:1 1 220px;min-width:0;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;background:#fff">
+      <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">${aktif?'Kampanya açıkken':'Kampanya kapalıyken'}</div>
+      ${aktif?`<div style="background:#E7F6EE;border-radius:10px;padding:8px 10px;margin-bottom:8px"><b style="color:#15803d;font-size:13.5px">🎁 Yeni kullanıcılar için ücretsiz</b><div style="font-size:11.5px;color:#475569">Kampanya ${escH(bit)} tarihine kadar geçerlidir.</div></div>`:''}
+      <div style="font-weight:700;color:#1a2e4a;font-size:13.5px">Süper 7 gün</div>
+      ${aktif?`<div style="font-size:22px;font-weight:800;color:#15803d">Ücretsiz</div><div style="font-size:11.5px;color:#94a3b8">Kampanya sonrası: 99,00 TL · KDV dahil</div>`
+        :`<div style="font-size:22px;font-weight:800;color:#1a2e4a">99,00 TL</div><div style="font-size:11.5px;color:#64748b">KDV dahil · günlük 14,14 TL</div>`}
+    </div>`;
+  return `<div style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0">
+    <p style="font-weight:700;font-size:13px;color:#1a2e4a;margin:0 0 6px">Sitede görünüm (web ve uygulama)</p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:0 0 10px">Kampanya <b>aktifken</b> (anahtar açık ve bugün tarih aralığında): Paketler sayfası, Süper seçimi, ödeme/onay adımı, Hesabım › Paketler ve ilan sayfasındaki kutuda Süper ve kurumsal fiyatlar <b>gri ve küçük</b> gösterilir (“Kampanya sonrası: … TL”); büyük yazı “Ücretsiz” olur. Üstte belirgin şekilde <b>“Yeni kullanıcılar için ücretsiz”</b> yazar, altında küçük harfle bitiş tarihi. Üstü çizili fiyat, indirim yüzdesi veya rakip adı gösterilmez; normal fiyat şeffaflık için küçük ve gri olarak görünür kalır. Kampanya <b>kapanınca</b> (anahtar kapalı veya bitiş tarihi geçti) fiyatlar normal görünür, bilgi yazısı kaybolur. Uygulama yeniden başlatmadan güncellenir (en geç ~10–30 sn; uygulamaya geri dönüldüğünde hemen). Kampanya tüm hesaplar için geçerlidir, kayıt tarihine göre sınırlama yoktur. Metinler 7 dilde gösterilir (TR, DE, EN, AR, RU, UK, AZ).</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">${kart(true)}${kart(false)}</div>
+    <p style="font-size:11.5px;color:#94a3b8;margin:6px 0 0">Önizleme örnektir (Süper 7 gün, 99,00 TL); gerçek fiyatlar yukarıdaki tablodan gelir.</p>
+  </div>`;
 }
 async function superKampanyaKaydet(){
   const acik=el('kp-acik').checked;

@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.121.0 — 2026-12-10
+
+Fix 14: Startaktion – Preise ausgegraut, Hinweis Yeni kullanıcılar için ücretsiz (7 Sprachen), Admin-Vorschau, lesbare Gateway-Sammelzeile
+
+- docs: Chronik Fix 13 (v1.120.0, App 0.20.0)
+
 ## 1.120.0 — 2026-12-10
 
 Fix 13: Süper-Hak und Startaktion 0 TL in der App, Kampagnenstatus nach Resume, Aktion immer mit Ende (Trigger), saglayici kampanya, 0-TL-Kasse ohne Zahlungsschritt, türkische Anführungszeichen

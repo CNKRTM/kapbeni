@@ -9,10 +9,13 @@
 //  - Vorauswahl aus der Mail: #/panel/ilanlarim?super=1&ilan=<uuid> (App.tsx merkt sich das in
 //    sessionStorage kb_ilanlarim_super / kb_ilanlarim_ilan), dann aufgeklappt und angehakt.
 //  - Nur Web. In der App ersetzt die Frage „Süper İlan'a çevirmek ister misiniz?“ die Kasse.
+//  - Fix 14 (10.12.2026, Burak): in der Startaktion Preise ausgeblendet (nur Laufzeit), Summe „Ücretsiz“,
+//    Hinweis „Yeni kullanıcılar için ücretsiz“ mit Enddatum.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../lib/dil'
-import { superBenim, superKasseAc, kalanGun, para, SUPER_DEGISTI, type SuperIlan } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, para, SUPER_DEGISTI, useSuperFiyatlar, fiyatGizli, type SuperIlan } from '../lib/super'
+import KampanyaHinweis from './kb/KampanyaHinweis'
 import IlanResim from './IlanResim'
 import AcKapat from './kb/AcKapat'
 import SuperVorteile from './kb/SuperVorteile'
@@ -25,6 +28,9 @@ export default function SuperSecim() {
   const [acik, setAcik] = useState(false)
   const kutu = useRef<HTMLDivElement>(null)
   const vorwahl = useRef<{ super: boolean; ilan: string | null } | null>(null)
+  // Fix 14: Kampagnen-Status (frisch, nach Resume neu)
+  const { fiyat: spFiyat } = useSuperFiyatlar()
+  const gizli = fiyatGizli(spFiyat?.kampanya)
   if (vorwahl.current === null) {
     let sup = false; let ilan: string | null = null
     try {
@@ -83,6 +89,7 @@ export default function SuperSecim() {
       </button>
       {acik && (
         <div style={{ padding: '4px 4px 8px' }}>
+          <KampanyaHinweis kampanya={spFiyat?.kampanya} kompakt />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '4px 0 8px' }}>
             <small className="text-[var(--mute)]">{t('Süper olmayan yayındaki ilanların ({n})', { n: ilanlar.length })}</small>
             <button type="button" className="kb-lnk" style={{ fontSize: 13 }} onClick={alleWaehlen}>{t('Tümünü seç')}</button>
@@ -106,7 +113,7 @@ export default function SuperSecim() {
                     <button key={f.kod} type="button" role="radio" aria-checked={secim[k] === f.kod}
                       className={`kb-chip kb-chip-sm${secim[k] === f.kod ? ' on' : ''}`} style={{ lineHeight: 1.15, textAlign: 'center' }}
                       onClick={() => setSecim((s) => ({ ...s, [k]: f.kod }))}>
-                      {t('{n} gün', { n: f.gun })} · <b>{para(f.brutto)}</b>
+                      {t('{n} gün', { n: f.gun })}{gizli ? null : <> · <b>{para(f.brutto)}</b></>}
                     </button>
                   ))}
                 </div>
@@ -117,7 +124,9 @@ export default function SuperSecim() {
           <SuperVorteile />
           <div style={{ borderTop: '1px solid var(--line)', marginTop: 8, paddingTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)' }}>{para(toplam)} <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>· {t('KDV dahil')}</small></div>
+              {gizli
+                ? <div className="kb-kamp-frei" style={{ fontSize: 20, fontWeight: 800 }}>{t('Ücretsiz')}</div>
+                : <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)' }}>{para(toplam)} <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>· {t('KDV dahil')}</small></div>}
               <small className="text-[var(--mute)]">{zeilen.length ? t('{n} ilan', { n: zeilen.length }) : t('Henüz ilan seçmedin.')}</small>
             </div>
             <button type="button" className="kb-btn kb-btn-red disabled:opacity-60" disabled={!zeilen.length}

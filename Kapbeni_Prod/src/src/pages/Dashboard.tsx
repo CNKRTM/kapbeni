@@ -38,7 +38,8 @@ import { appSurum, type AppSurum } from '../lib/cihaz'
 import { surumMetni } from '../components/kb/SurumEtiketi'
 import { umbruchSchutz, VERSION_RE } from '../components/kb/KeinUmbruch'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para, useSuperFiyatlar, appUcretsizYol, kampanyaMetni, tarihKisa, type SuperKontingent } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para, useSuperFiyatlar, appUcretsizYol, fiyatGizli, tarihKisa, type SuperKontingent } from '../lib/super'
+import KampanyaHinweis from '../components/kb/KampanyaHinweis'
 // Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
 import SuperSecim from '../components/SuperSecim'
 import { KURUMSAL_AD } from '../components/SuperKasse'
@@ -164,6 +165,8 @@ export default function Dashboard({
   // Fix 13: Preisliste/Kampagne frisch beim Öffnen und nach App-Resume (vorher Modul-Cache bis zum Neustart)
   const { fiyat: spFiyat } = useSuperFiyatlar()
   const spKampanya = !!spFiyat?.kampanya?.aktif
+  // Fix 14: in der Aktion Preise ausgegraut + Hinweis „Yeni kullanıcılar için ücretsiz“
+  const spGizli = fiyatGizli(spFiyat?.kampanya)
   useEffect(() => {
     if (!user || (tab !== 'ilanlarim' && tab !== 'genel' && tab !== 'paketler')) return
     let ok = true
@@ -701,7 +704,8 @@ export default function Dashboard({
           <div className="kb-hs-kart">
             <h2>{t('Süper İlan')}</h2>
             <p className="kb-hs-not" style={{ marginTop: 0 }}>{t('İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.')}</p>
-            {spFiyat?.kampanya?.aktif && <p className="kb-hs-not" data-testid="kampanya-hesabim"><span className="kb-hs-tag ok">{t('İlk 3 ay ücretsiz')}</span> {kampanyaMetni(spFiyat.kampanya)}</p>}
+            {/* Fix 14: Hinweis der Startaktion (nur solange aktiv) */}
+            <div data-testid="kampanya-hesabim" style={spGizli ? { marginTop: 10 } : { display: 'none' }}><KampanyaHinweis kampanya={spFiyat?.kampanya} kompakt /></div>
             {superKont && superKont.birim_kalan > 0 && (
               <div className="kb-hs-row">
                 <span className="ic"><i className="ti ti-star" /></span>
@@ -714,8 +718,14 @@ export default function Dashboard({
               : (spFiyat?.bireysel || []).map((p) => ({ kod: p.kod, ad: t('Süper {n} gün', { n: p.gun }), alt: t('günlük {tutar}', { tutar: para(p.fiyat / p.gun) }), fiyat: p.fiyat }))).map((p) => (
               <div key={p.kod} className="kb-hs-row">
                 <span className="ic"><i className="ti ti-box" /></span>
-                <div className="tx"><b>{p.ad}</b><small>{p.alt} · {t('KDV dahil')}</small></div>
-                <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{para(p.fiyat)}</b>
+                {spGizli ? (<>
+                  {/* Fix 14: „Ücretsiz“, Normalpreis klein und grau */}
+                  <div className="tx"><b>{p.ad}</b><small className="kb-kamp-grau">{t('Kampanya sonrası: {tutar}', { tutar: para(p.fiyat) })} · {t('KDV dahil')}</small></div>
+                  <b className="kb-kamp-frei" style={{ fontSize: 15, whiteSpace: 'nowrap' }}>{t('Ücretsiz')}</b>
+                </>) : (<>
+                  <div className="tx"><b>{p.ad}</b><small>{p.alt} · {t('KDV dahil')}</small></div>
+                  <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{para(p.fiyat)}</b>
+                </>)}
               </div>
             ))}
             {onOpenPaketler && <button className="kb-btn kb-btn-red kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>{IST_APP ? t('Paket ayrıntıları') : t('Paketleri gör')}</button>}

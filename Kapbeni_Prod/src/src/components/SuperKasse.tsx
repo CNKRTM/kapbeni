@@ -18,6 +18,8 @@
 //  Kontingent einlösen und Startaktion 0 TL. Kein Kaufknopf, kein Kupon, keine Zahlungsart; ohne Kampagne endet
 //  der Weg mit einem neutralen Hinweis. Preisliste frisch (useSuperFiyatlar), Betrag immer aus der Servervorschau.
 //  0-TL-Kasse: Schritt heißt „Onay“ statt „Ödeme“, die Schrittleiste mit nur einem Schritt entfällt.
+//  Fix 14 (10.12.2026, Burak): In der Aktion Preise ausgegraut („Ücretsiz“ groß, Normalpreis klein als
+//  „Kampanya sonrası …“), Hinweis „Yeni kullanıcılar için ücretsiz“ mit Enddatum; Übersicht ohne Minus-Zeile.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useState } from 'react'
@@ -31,10 +33,11 @@ import KuponAlani from './KuponAlani'
 import { kuponHataMetni } from '../lib/kupon'
 import FaturaTcknAlani, { tcknNoetig } from './FaturaTcknAlani'
 import SuperVorteile from './kb/SuperVorteile'
+import KampanyaHinweis from './kb/KampanyaHinweis'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
   useSuperFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
-  bruttoMitFaktor, kampanyaMetni, KDV_ORANI,
+  bruttoMitFaktor, fiyatGizli, KDV_ORANI,
   SUPER_DEGISTI, type SuperAcDetay, type SuperBenim, type SuperIlan, type SepetOzet,
 } from '../lib/super'
 
@@ -129,6 +132,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const paket = fiyat?.kurumsal.find((s) => s.kod === kod) || null
   // Fix 12: Admin-Preise sind brutto (KDV dahil); netto nur für die Übersicht, solange die Servervorschau fehlt
   const kampanya = fiyat?.kampanya?.aktif ? fiyat.kampanya : null
+  // Fix 14: Preisanzeige in der Aktion ausgegraut
+  const gizli = fiyatGizli(kampanya)
   const listeLokal = kurumsalMod ? (paket?.fiyat || 0) : bruttoMitFaktor(stufe?.fiyat || 0, faktor)
   const betragLokal = kampanya ? 0 : listeLokal
   const nettoLokal = Math.round((listeLokal * 100) / (100 + KDV_ORANI) * 100) / 100
@@ -305,13 +310,16 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const schrittSure = () => (
     <>
       {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]" dir="auto">{ilan.baslik}</b></p>}
+      <KampanyaHinweis kampanya={kampanya} kompakt />
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Süre')}>
         {(fiyat?.bireysel || []).map((s) => {
           const f = bruttoMitFaktor(s.fiyat, faktor)
           return radio(kod === s.kod, () => setKod(s.kod), (
             <>
-              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })} · {t('KDV dahil')}{kampanya ? ` · ${t('İlk 3 ay ücretsiz')}` : ''}</small></span>
-              <span className="fy">{para(f)}</span>
+              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b>{gizli
+                ? <small className="kb-kamp-grau">{t('Kampanya sonrası: {tutar}', { tutar: para(f) })} · {t('KDV dahil')}</small>
+                : <small>{t('günlük {tutar}', { tutar: para(f / s.gun) })} · {t('KDV dahil')}</small>}</span>
+              {gizli ? <span className="fy kb-kamp-frei">{t('Ücretsiz')}</span> : <span className="fy">{para(f)}</span>}
             </>
           ), s.kod)
         })}
@@ -328,11 +336,14 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const schrittPaket = () => (
     <>
       <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.')}</p>
+      <KampanyaHinweis kampanya={kampanya} kompakt />
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Paket')}>
         {(fiyat?.kurumsal || []).map((p, k) => radio(kod === p.kod, () => setKod(p.kod), (
           <>
-            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('{n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })} · {t('KDV dahil')}{kampanya ? ` · ${t('İlk 3 ay ücretsiz')}` : ''}</small></span>
-            <span className="fy">{para(p.fiyat)}</span>
+            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b>{gizli
+              ? <small>{t('{n} Süper hafta', { n: p.birim })} · <span className="kb-kamp-grau">{t('Kampanya sonrası: {tutar}', { tutar: para(p.fiyat) })} · {t('KDV dahil')}</span></small>
+              : <small>{t('{n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })} · {t('KDV dahil')}</small>}</span>
+            {gizli ? <span className="fy kb-kamp-frei">{t('Ücretsiz')}</span> : <span className="fy">{para(p.fiyat)}</span>}
           </>
         ), p.kod))}
       </div>
@@ -350,12 +361,13 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     return (
       <>
         {sepetMod && <SuperVorteile />}
+        {kampanyaAktif && <KampanyaHinweis kampanya={kampanya || { aktif: true, bitis: null }} kompakt />}
         <div className="kb-spr-ozet">
           <table><tbody>
             {sepetMod ? (<>
               {!sepet ? <tr><td colSpan={2}>{t('Yükleniyor…')}</td></tr> : sepet.kalemler.map((k) => (
                 <tr key={k.sira}><td><b style={{ color: 'var(--ink)' }} dir="auto">{k.baslik}</b><br /><small className="text-[var(--mute)]">{t('Süper {n} gün', { n: k.gun })}</small></td>
-                  <td style={{ whiteSpace: 'nowrap' }}><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
+                  <td style={{ whiteSpace: 'nowrap' }}>{kampanyaAktif ? <b className="kb-kamp-frei">{t('Ücretsiz')}</b> : <><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('KDV dahil')}</small></>}</td></tr>
               ))}
             </>) : kurumsalMod ? (<>
               <tr><td>{t('Paket')}</td><td><b>{t(KURUMSAL_AD[(fiyat?.kurumsal || []).findIndex((p) => p.kod === kod)] || 'Kurumsal')}</b></td></tr>
@@ -368,9 +380,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
             </>)}
             {kampanyaAktif ? (<>
-              {/* Fix 12: Normalpreis bleibt sichtbar, kein Streichpreis, keine Prozentangabe */}
-              <tr><td>{t('Fiyat (KDV dahil)')}</td><td>{para(listeFiyati)}</td></tr>
-              <tr data-testid="kampanya-satir"><td>{kampanyaMetni(kampanya) || t('Kampanya: ücretsiz')}</td><td><bdi dir="ltr">−{para(listeFiyati)}</bdi></td></tr>
+              {/* Fix 14: Normalpreis nur klein und grau als Information (kein Streichpreis, keine Minus-Zeile, keine Prozentangabe) */}
+              <tr className="kb-kamp-grau" data-testid="kampanya-satir"><td><small>{t('Kampanya sonrası fiyat (KDV dahil)')}</small></td><td><small>{para(listeFiyati)}</small></td></tr>
             </>) : (<>
             <tr><td>{kuponIndirim > 0 ? t('Ara toplam (KDV hariç)') : t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
             {kuponIndirim > 0 && <tr><td>{kuponBilgi?.kod ? t('Kupon indirimi ({kod})', { kod: kuponBilgi.kod }) : t('Kupon indirimi')}</td><td><bdi dir="ltr">−{para(kuponIndirim)}</bdi></td></tr>}
