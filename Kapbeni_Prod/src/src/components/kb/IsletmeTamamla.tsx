@@ -193,7 +193,8 @@ export default function IsletmeTamamla({ acik, onKapat, onKimlik }: { acik: bool
                 </div>
               </div>
               <div className={`kb-f${bad === 'mersis_no' ? ' bad' : ''}`}>
-                <label htmlFor="isl_mersis">MERSİS no{sirket ? <span className="req">*</span> : <span className="opt">{t('varsa')}</span>}</label>
+                {/* Fix 11 (N3): MERSİS ist weder bei der Kayıt noch auf dem Server Pflicht, daher nie Sternchen */}
+                <label htmlFor="isl_mersis">MERSİS no <span className="opt">{t('varsa')}</span></label>
                 <div className="kb-in">
                   <input id="isl_mersis" value={mersis} inputMode="numeric" maxLength={16} placeholder={t('16 hane')}
                     onChange={(e) => { setMersis(e.target.value.replace(/\D/g, '')); setBad('') }} />

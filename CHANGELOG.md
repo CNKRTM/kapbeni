@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.118.1 — 2026-12-10
+
+Fix 11: MERSİS im İşletme-Fenster ohne Pflicht-Sternchen (wie Kayıt und Server)
+
 ## 1.118.0 — 2026-12-10
 
 Fix 11: kayitli_satici-Trigger, Kimlik-Hinweis im İşletme-Fenster, Sicil Pflicht, Mağaza-Abzeichen, admin_log-Daten, Firmenadresse, Kabul-Rückfrage, RTL-Namen
