@@ -239,12 +239,19 @@ function odemePayload(cfg, s, h, user, { ip, tckn, testHost = false }) {
     // Fix 12 (Bruttopreise 29/99/349 …): mehrere Zeilen ohne Kupon können in Summe um 1–2 Kuruş von der Gateway-Regel 1
     // abweichen (Σ round(netto×1,2) ≠ round(Σ netto×1,2), z. B. 2 × 29 TL). Der Kunde zahlt exakt die Summe der
     // Bruttopreise (toplam); ans Gateway geht dann EINE Sammelzeile mit dem Netto, das genau toplam ergibt.
-    // Rechnung (KolayBi) bleibt bei den Einzelzeilen aus siparis_kalemleri (KDV je Zeile).
+    // Fix 15: Die Rechnungszeilen sind seit hesaplaSepet/KDV.belgeAusgleich auf die Beleg-KDV angeglichen
+    // (Σ Zeilen-netto = Netto zur Brutto-Summe). Eine angeglichene Zeile ist einzeln nicht darstellbar
+    // (round(24,16 × 1,2) = 28,99 ≠ 29,00) → auch dann Sammelzeile.
     const tk = KDV.kurus(s.toplam);
-    if (!(indirimNetto > 0) && kalem.length > 1 && odenenKurus(kalem, 0) !== tk && KDV.bruttoPasst(s.toplam, Number(s.kdv_orani) || 20)) {
+    const oran = Number(s.kdv_orani) || 20;
+    const einzelnNichtDarstellbar = h.kalemler.some((k) => k.tutar_kurus != null && brutto20(k.netto_kurus) !== Number(k.tutar_kurus));
+    if (!(indirimNetto > 0) && kalem.length > 1 && (odenenKurus(kalem, 0) !== tk || einzelnNichtDarstellbar) && KDV.bruttoPasst(s.toplam, oran)) {
       // Fix 14: Text = lesbarer Inhalt (wie die Rechnungszeilen), Betrag = Rechnungs-Brutto-Summe (toplam) auf den Kuruş
+      // Fix 15: Netto = Σ Rechnungs-Netto (→ KDV = Σ Rechnungs-KDV); Rückfall für ältere, nicht angeglichene Bestellungen: Netto aus toplam
       const st = sepetText(h.kalemler);
-      kalem = [zeile('SUPER_SEPET', st.ad, KDV.nettoAusBrutto(tk, Number(s.kdv_orani) || 20), s.kdv_orani, st.aciklama)];
+      const summe = h.kalemler.reduce((a, k) => a + Math.round(Number(k.netto_kurus)), 0);
+      const netto = brutto20(summe) === tk ? summe : KDV.nettoAusBrutto(tk, oran);
+      kalem = [zeile('SUPER_SEPET', st.ad, netto, s.kdv_orani, st.aciklama)];
     }
   } else {
     kalem = [zeile(kalemKod(s), s.urun_adi, KDV.kurus(netto), s.kdv_orani, null)];

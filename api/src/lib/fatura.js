@@ -85,6 +85,14 @@ async function faturaKalemleri(s, cfg, K) {
   const matrah = Math.round(Number(s.matrah ?? s.ara_toplam) * 100);
   const sum = zeilen.reduce((a, z) => a + z.kurus, 0);
   if (sum - ind !== matrah) throw new Error(`Fatura tutarı tutmuyor (kalemler ${sum / 100} − iskonto ${ind / 100} ≠ matrah ${matrah / 100})`);
+  // Fix 15: Direktweg KolayBi rechnet die KDV je Zeile aus netFiyat. Angeglichene Sammelzeilen (KDV.belgeAusgleich) ergäben dort
+  // 1 Kuruş weniger als bezahlt → lieber keine Rechnung als eine falsche (Gateway-Bestellungen laufen über lib/gateway.js).
+  if (s.kalem_tipi === 'super_sepet' && ind === 0) {
+    const kdvMod = require('./kdv');
+    const brutto = zeilen.reduce((a, z) => a + kdvMod.bruttoKurus(z.kurus, z.kdv), 0);
+    const toplam = Math.round(Number(s.toplam) * 100);
+    if (brutto !== toplam) throw new Error(`Fatura tutarı tutmuyor (satır KDV'si ile ${brutto / 100} ≠ ödenen ${toplam / 100}; toplu satır gerekir)`);
+  }
   return zeilen.map(({ kurus, ...z }) => z);
 }
 

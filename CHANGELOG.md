@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.121.1 — 2026-12-10
+
+Fix 15: Gateway-Zeilen Netto/KDV = Rechnung (Belegausgleich Sammelkasse)
+
+- docs: Chronik Fix 14 (v1.121.0)
+
 ## 1.121.0 — 2026-12-10
 
 Fix 14: Startaktion – Preise ausgegraut, Hinweis Yeni kullanıcılar için ücretsiz (7 Sprachen), Admin-Vorschau, lesbare Gateway-Sammelzeile

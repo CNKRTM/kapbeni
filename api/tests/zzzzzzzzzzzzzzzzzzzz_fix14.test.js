@@ -181,8 +181,9 @@ test('Gateway: Sammelzeile nennt den Inhalt (Laufzeit × Anzahl), Betrag = Rechn
   assert.strictEqual(z.ad, 'KapBeni Süper İlan 1 Gün × 2, 7 Gün × 1', 'lesbarer Inhalt');
   const nos = hs.kalemler.map((k) => k.aciklama.replace('İlan No ', ''));
   assert.strictEqual(z.aciklama, `3 ilan: İlan No ${nos.join(', ')}`);
-  // Rechnung: je İlan eine Zeile (siparis_kalemleri), KDV je Zeile → Brutto-Summe
-  const rechnungBrutto = hs.kalemler.reduce((a, k) => a + KDV.bruttoKurus(k.netto_kurus, k.kdv_orani), 0);
+  // Rechnung: je İlan eine Zeile (siparis_kalemleri), Brutto je Zeile = Shop-Preis → Brutto-Summe
+  // (Fix 15: Zeilen-Netto/KDV sind auf die Beleg-KDV angeglichen, Netto/KDV-Vergleich im Test fix15)
+  const rechnungBrutto = hs.kalemler.reduce((a, k) => a + k.tutar_kurus, 0);
   assert.strictEqual(rechnungBrutto, 15700);
   assert.strictEqual(hs.kalemler.reduce((a, k) => a + k.tutar_kurus, 0), 15700);
   assert.strictEqual(KDV.kurus(z.tutar), rechnungBrutto, 'Zeile = Rechnung');

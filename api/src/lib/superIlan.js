@@ -206,6 +206,15 @@ async function hesaplaSepet(db, user, b = {}, opt = {}) {
   // Kupon (08.12.2026): Belegrabatt netto auf den Kopf, Positionen bleiben beim vollen Listenpreis
   const k = kamp.aktif ? { kupon: null, gorunum: null, indirimNettoKurus: 0 }
     : await kuponUygula(db, user, b.kupon_kodu, 'super', kalemler.map((s) => ({ netto_kurus: s.netto_kurus, urun_kodu: s.snapshot.fiyat_kod })), opt);
+  // Fix 15: ohne Kupon Netto/KDV der Zeilen auf die Beleg-KDV des Gateways angleichen (Brutto je Zeile bleibt der Shop-Preis).
+  // Mit Kupon nicht nötig: dort gehen die Zeilen einzeln ans Gateway (netto/tutar = Rechnungszeile) und die Kopf-KDV folgt Regel 1.
+  if (!kamp.aktif && !(k.indirimNettoKurus > 0) && kalemler.length > 1) {
+    KDV.belgeAusgleich(kalemler, oran).forEach((z, n) => {
+      if (!z.ausgleich_kurus) return;
+      Object.assign(kalemler[n], { netto_kurus: z.netto_kurus, kdv_kurus: z.kdv_kurus });
+      kalemler[n].snapshot = { ...kalemler[n].snapshot, ausgleich_kurus: z.ausgleich_kurus };   // Nachweis: Rundungsausgleich Netto↔KDV
+    });
+  }
   return { tur: tur(user), kalem_tipi: 'super_sepet', super: null, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kalemler, kampanya: kamp.aktif,
     urun_adi: `Kap Beni Süper İlan (${kalemler.length} ilan)`,
     snapshot: { adet: kalemler.length, kalemler: kalemler.map((s) => ({ ilan_id: s.ilan_id, ilan_uuid: s.snapshot.ilan_uuid, gun: s.gun, kod: s.kod })), ...(kamp.aktif ? { kampanya: true } : {}) },
