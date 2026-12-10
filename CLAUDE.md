@@ -3016,3 +3016,25 @@ gebündelt in `side-session-notes/local_09e2c19c…/09-offene-entscheidungen.md`
 - `pm2 reset kapbeni-api` setzt den historischen Restart-Zähler zurück.
 - Server ist nachts aus: Nachtjobs laufen über `cron_kayit` beim Start nach (älter als 23 h).
 - Notfall Admin ausgesperrt: `UPDATE admin_users SET rol_id=(SELECT id FROM admin_roller WHERE kod='super_admin') WHERE email='<adresse>';`
+
+### 2026-12-10 — Fix 9: Satıcı tipi, Admin-Kontingent, Push-Sprache (v1.116.0, App 0.17.0)
+Bericht: `uebergabe/27-fix9-ergebnis.md` (Hauptordner). Freeze `/opt/_archiv/kapbeni-freeze-20261210-031228`.
+- **G2 Satıcı tipi:** Meili-Feld `satici_tipi` (bireysel | kurumsal aus `users.hesap_tipi`, filterbar), `GET /api/arama?satici_tipi=`
+  mit disjunktiver Facette und PG-Rückfall (`SATICI_TIPI_SQL` in `routes/arama.js`). `kartPuanSql` liefert `satici_tipi` für alle
+  Kartenlisten (Whitelist `lib/oeffentlich.js`). Kayıtlı arama (Cron) beachtet `filtreler.saticiTipi`. SPA: Abzeichen „Kurumsal satıcı“
+  auf `ProductCard` (`.kb-card .kur`), Keşfet-Filter „Satıcı tipi“, neuer Text in `i18n/<dil>/fix9.ts`. Nach Deploy `scripts/reindex.js`.
+- **G5 Admin-Kontingent ohne Zahlung:** Migration `20261210_fix9.sql` (`super_kontingent.kaynak` siparis|admin, `admin_id`, `sebep`,
+  `iptal_sebebi`, `iptal_admin_id`, CHECK). `POST /admin/api/super/kontingent` (nur kurumsal, Paket oder freie Menge, Gerekçe ≥ 5,
+  admin_log `super.kontingent_tanimla`) und `…/:id/iptal` (nur Admin-Kontingente, admin_log `super.kontingent_iptal`). Admin-Seite
+  Süper İlan › Kontenjanlar mit Formular „Ücretsiz kontenjan tanımla“ und „Geri al“ (Recht paketler:duzenle).
+- **G7 Push-Sprache:** `lib/pushCeviri.js` liest VORLAGEN aus `Kapbeni_Prod/src/src/lib/bildirimMetin.ts` und `i18n/<dil>/bildirim.ts`
+  (Text-Parser, kein eval) und übersetzt Pushes ohne eigene pushMetin-Vorlage (Teklif kabul/red/karşı, Değerlendirme, Satış, Kargo/Banka,
+  Kimlik, Kayıtlı arama). `push.metinSec(o, dil)` je Gerät: Vorlage → pushCeviri → Türkisch. Freitext bleibt.
+  Achtung: Neue Bildirim-Texte immer als Vorlage in `bildirimMetin.ts` + 6 Sprachen anlegen, dann sind auch die Pushes übersetzt.
+- **G8:** Teklif-Push kam bei offener App nur als In-App-Banner (Android zeigt FCM im Vordergrund nicht in der Leiste). Banner für
+  Nicht-Chat-Hinweise jetzt 12 s mit eigenem Symbol (`UygulamaIciBildirim.tsx`). Server/Token waren in Ordnung (FCM 200).
+- **G10:** Firmen-/Nutzernamen in Details und SellerProfile als `<bdi>` (Punkt von „Ltd. Şti.“ in AR).
+- **G1:** `tests/ui/g09.js` an die heutige Oberfläche angepasst (Chromium `/snap/bin/chromium`, Kimlik über `kimlikSicher`,
+  Admin lokal :3002, da die öffentliche Admin-Adresse auch vom Server aus per IP gesperrt ist), 51/51.
+- Tests: neu `zzzzzzzzzzzzzzz_fix9.test.js` (12). Suite 59 Dateien gegen :3911/:3922 mit MEDYA_R2_TEST: 330 Tests, 324 bestanden, 6 übersprungen, 0 Fehler.
+- G3/G4 (zwei Paketsysteme für Gewerbe, `ilan_hakki` nie durchgesetzt) nur analysiert, Empfehlung im Bericht.
