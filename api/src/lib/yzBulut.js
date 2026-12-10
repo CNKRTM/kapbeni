@@ -10,7 +10,8 @@
 //  An nur, wenn: ANTHROPIC_API_KEY gesetzt (Wert wird nie gelesen/ausgegeben, nur Form geprüft),
 //  Admin › Entegrasyonlar › Claude nicht „disabled“, und Schalter yz_bulut_aktif = '1'
 //  (Admin › YZ Kategori Önerileri; Standard aus – Kosten und KVKK entscheidet Burak).
-//  Modell: site_ayarlari.yz_bulut_model (seit Fix 8b Standard claude-haiku-5-5, effort low, kein Wiederholen).
+//  Modell: site_ayarlari.yz_bulut_model (Standard claude-opus-5-5; Fix 10, 10.12.2026: Burak „bei Opus bleiben“),
+//  effort low, kein Wiederholen.
 // ════════════════════════════════════════════════════════════════════════════
 const { query } = require('../db/pool');
 const yz = require('./yzTaksonomi');
@@ -30,7 +31,7 @@ async function durum(userId = null) {
     if (!sebep && a.yz_bulut_aktif !== '1') sebep = 'admin_kapali';
   }
   const limit = Math.max(0, parseInt(a.yz_bulut_gunluk_limit || '5', 10) || 0);
-  const out = { bulut: !sebep, sebep, gunluk_limit: limit, onay_surum: ONAY_SURUM, model: a.yz_bulut_model || 'claude-haiku-5-5', ...(await metinDurum(userId)) };
+  const out = { bulut: !sebep, sebep, gunluk_limit: limit, onay_surum: ONAY_SURUM, model: a.yz_bulut_model || 'claude-opus-5-5', ...(await metinDurum(userId)) };
   if (userId) {
     const [k, o] = await Promise.all([
       query('SELECT sayi FROM yz_bulut_kullanim WHERE user_id=$1 AND gun=CURRENT_DATE', [userId]),

@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.117.0 — 2026-12-10
+
+Fix-Paket 10: YZ-Modell wieder Opus (Standard und Einstellung, Haiku-Migration zurückgenommen), Hinweis zu Vordergrund-Pushes ab App 0.18.0
+
+- docs: Chronik Fix 8b (v1.113.0–v1.115.0, App 0.16.0) nachgetragen
+- docs: Chronik Fix 9 (v1.116.0, App 0.17.0)
+- test(ui): g09 an aktuelle Oberfläche angepasst (Fix 9, G1)
+
 ## 1.116.0 — 2026-12-10
 
 Fix-Paket 9: Kurumsal-Abzeichen und Filter Satıcı tipi in der Suche, Admin-Kontingent ohne Zahlung mit Gerekçe, Pushes in der Empfängersprache, längerer In-App-Hinweis, bdi für Firmennamen (AR), g09 an Kimlik-Pflicht angepasst

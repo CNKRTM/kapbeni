@@ -35,6 +35,7 @@ export function sesCal(zorla = false): void {
 interface Hinweis { id: string; baslik: string; icerik: string; link?: string; tur?: string }
 interface OlayVeri { tip?: string; konusma_id?: number; mesaj_id?: number; baslik?: string; icerik?: string; link?: string; olay?: string; tur?: string }
 // Fix 9 (G8): Android zeigt eine Push bei offener App nicht in der Leiste (FCM liefert sie nur an die App).
+// Fix 10: Ab App 0.18.0 erscheint sie nativ zusätzlich in der Leiste; der Banner bleibt (Web, ältere Apps).
 // Teklif/Hesap/Değerlendirme bleiben deshalb länger stehen als Chat-Hinweise und haben ein eigenes Symbol.
 const DAUER = (tur?: string) => (tur && tur !== 'mesajlar' ? 12000 : 6000)
 const IKON: Record<string, string> = { teklifler: 'ti-tag', hesap: 'ti-user-check', degerlendirme: 'ti-star', fiyat: 'ti-bell', oneri: 'ti-sparkles' }

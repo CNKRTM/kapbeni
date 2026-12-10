@@ -393,7 +393,8 @@ async function sonucIsle(r, { userId, kaynak, metin = '', model = null }) {
  */
 async function tani({ bild = null, metin = {}, userId = null, kaynak = 'bulut' }) {
   const a = await yz.ayarlar();
-  const model = a.yz_bulut_model || 'claude-haiku-5-5';
+  // Fix 10: Standard Opus (Burak „bei Opus bleiben“); das Modell steht in site_ayarlari.yz_bulut_model
+  const model = a.yz_bulut_model || 'claude-opus-5-5';
   const s = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const ipucu = [
     s(metin.baslik, 120) ? `Satıcının başlığı: ${s(metin.baslik, 120)}` : '',

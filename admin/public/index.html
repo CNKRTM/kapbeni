@@ -1190,7 +1190,7 @@ async function vYzOneriler(){
         ${sup?`<div><label for="ya-bulut">Bulut tanıma</label><select id="ya-bulut">${opt([['0','Kapalı'],['1','Açık']],a.yz_bulut_aktif||'0')}</select></div>
         <div><label for="ya-gun">Kişi başı günlük</label><input id="ya-gun" type="number" min="0" max="100" value="${escH(a.yz_bulut_gunluk_limit||'5')}"/></div>
         <div><label for="ya-ay">Aylık toplam</label><input id="ya-ay" type="number" min="0" max="100000" value="${escH(a.yz_bulut_aylik_limit||'500')}"/></div>
-        <div><label for="ya-model">Model</label><select id="ya-model">${opt(oz.modeller.map(m=>[m,m]),a.yz_bulut_model||'claude-haiku-5-5')}</select></div>`:''}
+        <div><label for="ya-model">Model</label><select id="ya-model">${opt(oz.modeller.map(m=>[m,m]),a.yz_bulut_model||'claude-opus-5-5')}</select></div>`:''}
         <div><label for="ya-oto">Otomatik alt kategori</label><select id="ya-oto">${opt([['1','Açık'],['0','Kapalı (yalnız öneri)']],a.yz_otomatik_alt_aktif||'1')}</select></div>
         <div><label for="ya-otogun">Günlük en fazla (toplam)</label><input id="ya-otogun" type="number" min="0" max="500" value="${escH(a.yz_otomatik_alt_gunluk||'20')}"/></div>
         <div><label for="ya-ana">Otomatik ana kategori</label><select id="ya-ana">${opt([['1','Açık'],['0','Kapalı (yalnız öneri)']],a.yz_otomatik_ana_aktif||'1')}</select></div>
@@ -1202,7 +1202,7 @@ async function vYzOneriler(){
         <div><label for="ya-mgun">Metinden tanıma, kişi başı günlük</label><input id="ya-mgun" type="number" min="0" max="200" value="${escH(a.yz_metin_gunluk_limit||'20')}"/></div>
         <div><button class="btn btn-primary btn-sm" onclick="yoAyarKaydet()">Kaydet</button></div>
       </div>
-      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“, web’de „Fotoğraftan doldur“ düğmesi ve onay metni görünür. Model: küçük model (claude-haiku-5-5) önerilir; tanıma başına en çok iki çağrı.</p>`:''}
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“, web’de „Fotoğraftan doldur“ düğmesi ve onay metni görünür. Model: varsayılan claude-opus-5-5; tanıma başına en çok iki çağrı.</p>`:''}
     </div></div>
     <div class="card"><div class="card-body"><div class="mf-bar">
       <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['ana_otomatik','Otomatik ana kategori ('+zahl('ana_otomatik')+')'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>

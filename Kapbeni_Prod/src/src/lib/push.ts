@@ -149,7 +149,8 @@ async function kaydet() {
       if (l && onLinkRef) onLinkRef(l)
     })
     await PushNotifications.addListener('pushNotificationReceived', (n) => {
-      // App offen: Hinweis + Ton in der App (Android zeigt Vordergrund-Push sonst nicht an)
+      // App offen: Hinweis + Ton in der App. Ab App 0.18.0 (Fix 10) zeigt Android die Push zusätzlich in der
+      // Leiste (nativ, GuvenliPushPlugin/VordergrundBildirim; nicht, wenn genau dieser Chat offen ist).
       try { window.dispatchEvent(new CustomEvent('kapbeni:push', { detail: { baslik: n.title, icerik: n.body, link: n.data?.link, olay: n.data?.olay, tur: n.data?.tur } })) } catch { /* alt */ }
     })
     // Sprachwechsel → gleiche Registrierung mit neuer Sprache (Push-Texte in der Gerätesprache)
