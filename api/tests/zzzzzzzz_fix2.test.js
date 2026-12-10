@@ -55,8 +55,10 @@ async function aufraeumen() {
   }
 }
 
-test.before(aufraeumen);
+let altPaketZurueck = null;   // Fix 12: alte Pakete 2–6 nur für die Testdauer aktiv
+test.before(async () => { altPaketZurueck = await require('./_hilfe').altPaketlerAc(); await aufraeumen(); });
 test.after(async () => {
+  if (altPaketZurueck) await altPaketZurueck();
   Object.assign(F.B, { mail: ORIG.fmail, kolaybi: ORIG.fkolaybi });
   Object.assign(I.B, { iyzico: ORIG.iyzico, kolaybi: ORIG.ikolaybi, mail: ORIG.imail });
   await aufraeumen();

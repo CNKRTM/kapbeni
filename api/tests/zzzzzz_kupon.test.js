@@ -1,4 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
+const H12 = require('./_hilfe');
 //  Kupon-System (08.12.2026): Rechnung (Belegrabatt netto), Prüfungen, Rate-Limit,
 //  Reservierung/Limit ohne Wettlauf, Zahlung → kullanildi, Fehlschlag → iptal, İade → iade,
 //  Rechnung (KolayBi-Mock) mit subtotal_discount_amount, Admin-CRUD.
@@ -63,7 +64,9 @@ async function bestellung(userId, kod) {
 }
 const kullanim = async (sid) => (await q('SELECT * FROM kupon_kullanimlari WHERE siparis_id=$1', [sid])).rows[0];
 
+let altPaketZurueck = null;   // Fix 12: alte Pakete 2–6 nur für die Testdauer aktiv
 test.before(async () => {
+  altPaketZurueck = await H12.altPaketlerAc();
   await aufraeumen();
   // Kimlik-Pflicht (Paket 26-K): die Pflicht bleibt; nur die Testkonten gelten für die Dauer des Tests als geprüft, danach zurück
   kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[ZEYNEP, ELIF]])).rows;
@@ -73,6 +76,7 @@ test.before(async () => {
   if (a) MUH = (await testAdminOturum(a.email)).token;
 });
 test.after(async () => {
+  if (altPaketZurueck) await altPaketZurueck();
   Object.assign(F.B, { kolaybi: ORIG.kolaybi, mail: ORIG.mail });
   Object.assign(I.B, { iyzico: ORIG.iyzico, kolaybi: ORIG.ikolaybi, mail: ORIG.imail });
   await aufraeumen();

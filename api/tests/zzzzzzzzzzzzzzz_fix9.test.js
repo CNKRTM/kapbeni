@@ -2,7 +2,7 @@
 //  Fix-Paket 9 (10.12.2026)
 //  G7  Push-Texte ohne eigene Vorlage in der Sprache des Empfängers (pushCeviri, gleiche Vorlagen wie die Glocke).
 //  G2  Satıcı tipi: Meili-Feld, Filter /api/arama?satici_tipi=, PG-Rückfall, Kartenfeld satici_tipi, Abzeichen.
-//  G5  Admin: Süper-Kontingent ohne Zahlung (nur kurumsal, Gerekçe Pflicht, admin_log, Geri al).
+//  G5  Admin: Süper-Kontingent ohne Zahlung (Gerekçe Pflicht, admin_log, Geri al; seit Fix 12 auch bireysel).
 //  G10 AR/RTL: Firmen-/Nutzername als eigene Richtungseinheit (bdi).
 //  Testlücken aus 27-gewerbe: hesaplaKurumsal (bireysel 403, VKN 403), kontingentKullan (Einheit −1, Süper,
 //  super_hareketleri kaynak 'kontingent'), Kimlik-Pflicht für Gewerbe (Chat/Teklif 403 ohne, ok mit Kimlik).
@@ -184,7 +184,7 @@ test('G10: Firmenname in Detail und Satıcı-Profil als bdi', () => {
 });
 
 // ── G5 ──────────────────────────────────────────────────────────────────────
-test('G5: Admin vergibt Kontingent ohne Zahlung (nur kurumsal, Gerekçe Pflicht, admin_log, Geri al)', async () => {
+test('G5: Admin vergibt Kontingent ohne Zahlung (Gerekçe Pflicht, admin_log, Geri al; seit Fix 12 auch bireysel)', async () => {
   const cols = (await q(`SELECT column_name FROM information_schema.columns WHERE table_name='super_kontingent'`)).rows.map((r) => r.column_name);
   for (const c of ['kaynak', 'admin_id', 'sebep', 'iptal_sebebi', 'iptal_admin_id']) assert.ok(cols.includes(c), c);
   const { token } = await testAdminOturum(TEST_ADMIN_EMAIL);
@@ -193,8 +193,7 @@ test('G5: Admin vergibt Kontingent ohne Zahlung (nur kurumsal, Gerekçe Pflicht,
   const paket = (await q(`SELECT id, birim, gun FROM super_fiyatlar WHERE tur='kurumsal' ORDER BY birim LIMIT 1`)).rows[0];
   let r = await adminApi('POST', '/super/kontingent', { token, body: { musteri_no: mno, super_fiyat_id: paket.id } });
   assert.strictEqual(r.status, 400, 'ohne Gerekçe');
-  r = await adminApi('POST', '/super/kontingent', { token, body: { musteri_no: mnoB, super_fiyat_id: paket.id, sebep: 'Fix 9 Test bireysel' } });
-  assert.strictEqual(r.status, 400, 'bireysel abgelehnt');
+  // Fix 12: Bireysel-Konten bekommen jetzt ebenfalls Admin-Kontingente (Test in zzzzzzzzzzzzzzzzzz_fix12)
   r = await adminApi('POST', '/super/kontingent', { token, body: { musteri_no: mno, birim: 500, gun: 30, sebep: 'Fix 9 Test zu viel' } });
   assert.strictEqual(r.status, 400, 'Grenzen');
   r = await adminApi('POST', '/super/kontingent', { token, body: { musteri_no: mno, super_fiyat_id: paket.id, sebep: 'Fix 9 Test: Kulanz für Testkonto' } });

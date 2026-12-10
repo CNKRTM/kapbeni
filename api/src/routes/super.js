@@ -50,7 +50,7 @@ router.get('/onizleme', authMiddleware, async (req, res) => {
     res.json({ urun_adi: h.urun_adi, kalem_tipi: h.kalem_tipi, liste_fiyati: h.liste_fiyati, indirim: h.indirim, ara_toplam: h.ara_toplam,
       netto_toplam: h.netto_toplam, indirim_netto: h.indirim_netto, kupon: h.kupon_gorunum || null,
       kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam, gun: h.snapshot.gun, birim: h.snapshot.birim ?? null,
-      faktor: h.snapshot.faktor ?? 1, uzatma: !!h.snapshot.uzatma, mevcut_bitis: h.ilan?.super_aktif ? h.ilan.boost_bitis : null });
+      faktor: h.snapshot.faktor ?? 1, uzatma: !!h.snapshot.uzatma, kampanya: !!h.kampanya, mevcut_bitis: h.ilan?.super_aktif ? h.ilan.boost_bitis : null });
   } catch (e) { hataYanit(res, e, 'onizleme'); }
 });
 
@@ -69,7 +69,7 @@ const sepetGorunum = (h) => ({
   kalemler: h.kalemler.map((k) => ({ sira: k.sira, ilan_id: k.ilan_id, ilan_uuid: k.snapshot.ilan_uuid, baslik: k.snapshot.baslik, kod: k.snapshot.fiyat_kod,
     gun: k.gun, ad: k.ad, netto: k.netto_kurus / 100, kdv: k.kdv_kurus / 100, tutar: k.tutar_kurus / 100 })),
   kupon_kodu: h.kupon?.kod || null, kupon: h.kupon_gorunum || null, netto_toplam: h.netto_toplam, indirim_netto: h.indirim_netto, ara_toplam: h.matrah,
-  kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam,
+  kdv_orani: h.kdv_orani, kdv_tutari: h.kdv_tutari, toplam: h.toplam, kampanya: !!h.kampanya, liste_fiyati: h.liste_fiyati,
 });
 
 router.post('/sepet-onizleme', authMiddleware, async (req, res) => {

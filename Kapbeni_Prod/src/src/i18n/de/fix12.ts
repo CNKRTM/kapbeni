@@ -1,0 +1,33 @@
+// Übersetzungen Fix-Paket 12 (10.12.2026: Preisplan, Süper İlan / Kurumsal-Pakete, Startaktion „İlk 3 ay ücretsiz“) – Deutsch.
+// Schlüssel = türkischer Originaltext (lib/dil.ts). Die letzten drei Einträge sind Servermeldungen (lib/superIlan.js, routes/odeme.js).
+const s: Record<string, string> = {
+  "İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.": "Inserieren ist kostenlos. Hervorheben ist günstig.",
+  "Kap Beni’de ilan sayısı sınırı yok. İstersen ilanını Süper İlan ile ana sayfada ve kategorinde öne çıkan alanda gösterebilirsin.": "Bei Kap Beni gibt es keine Begrenzung der Anzahl von Inseraten. Wenn du möchtest, kannst du dein Inserat mit Süper İlan auf der Startseite und in deiner Kategorie im hervorgehobenen Bereich zeigen.",
+  "Bireysel – Süper İlan": "Privat – Süper İlan",
+  "Fiyatlara KDV dahildir.": "Die Preise enthalten MwSt. (KDV).",
+  "En avantajlı": "Am günstigsten",
+  "İlanın, seçtiğin süre boyunca ana sayfadaki ve kategorindeki Süper İlan alanında diğer Süper İlanlarla dönüşümlü gösterilir. Süper İlan satışı garanti etmez, yalnızca görünürlüğü artırır.": "Dein Inserat wird während der gewählten Dauer im Süper-İlan-Bereich der Startseite und deiner Kategorie im Wechsel mit anderen Süper-İlan-Inseraten gezeigt. Süper İlan garantiert keinen Verkauf, es erhöht nur die Sichtbarkeit.",
+  "Kurumsal – Süper Paketleri": "Gewerblich – Süper-Pakete",
+  "30 gün geçerli, fiyatlara KDV dahildir.": "30 Tage gültig, Preise inkl. MwSt. (KDV).",
+  "{n} Süper hafta": "{n} Süper-Wochen",
+  "1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.": "1 Süper-Woche bedeutet, dass ein Inserat 7 Tage als Süper İlan gezeigt wird. Du kannst die Wochen beliebig auf deine Inserate verteilen. Nicht genutzte Wochen verfallen nach 30 Tagen. Es gibt keine automatische Verlängerung.",
+  "Kap Beni yalnızca ilan platformudur, alım satımın tarafı değildir. Satıcılar T.C. kimlik numarası ile doğrulanır. Fiyatlara %{n} KDV dahildir; faturanız e-posta ile gönderilir.": "Kap Beni ist nur eine Inseratsplattform und nicht Partei des Kaufs oder Verkaufs. Verkäufer werden über die T.C.-Identitätsnummer verifiziert. Die Preise enthalten {n} % MwSt. (KDV); deine Rechnung wird per E-Mail gesendet.",
+  "İlk 3 ay ücretsiz": "Die ersten 3 Monate kostenlos",
+  "Kampanya: ücretsiz ({tarih} tarihine kadar)": "Aktion: kostenlos (bis {tarih})",
+  "Kampanya: ücretsiz": "Aktion: kostenlos",
+  "Kampanya": "Aktion",
+  "Fiyat (KDV dahil)": "Preis (inkl. MwSt.)",
+  "Kampanya süresince ücret alınmaz, ödeme sayfası açılmaz ve fatura düzenlenmez.": "Während der Aktion wird nichts berechnet, es öffnet sich keine Zahlungsseite und es wird keine Rechnung ausgestellt.",
+  "Ücretsiz etkinleştir": "Kostenlos aktivieren",
+  "Etkinleştiriliyor…": "Wird aktiviert…",
+  "Süper hakların hesabına tanımlandı.": "Deine Süper-Rechte wurden deinem Konto gutgeschrieben.",
+  "İlanların Süper oldu.": "Deine Inserate sind jetzt Süper.",
+  "Kampanya kapsamında ücretsiz etkinleştirildi. Sipariş no: {no}": "Im Rahmen der Aktion kostenlos aktiviert. Bestellnummer: {no}",
+  "Kampanya kapsamında ücretsiz, fatura düzenlenmez.": "Im Rahmen der Aktion kostenlos, es wird keine Rechnung ausgestellt.",
+  "Ücretsiz etkinleştirildi": "Kostenlos aktiviert",
+  "Paketleri gör": "Pakete ansehen",
+  "Kampanya süresince aktif bir Süper İlan uzatılamaz. Süresi bitince yeniden ücretsiz Süper yapabilirsin.": "Während der Aktion kann ein laufendes Süper İlan nicht verlängert werden. Nach Ablauf kannst du es erneut kostenlos zu Süper machen.",
+  "Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.": "Während der Aktion kann jeweils nur ein kostenloses Gewerbepaket genutzt werden. Nachdem du deine vorhandenen Rechte genutzt hast, kannst du ein neues erhalten.",
+  "Kampanya uygulanamadı. Lütfen tekrar deneyin.": "Die Aktion konnte nicht angewendet werden. Bitte versuche es erneut.",
+}
+export default s

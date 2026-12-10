@@ -102,8 +102,11 @@ async function hesapla(db, user, { paket_id, kredi_paket_id, kupon_kodu }, opt =
     snapshot: { isim: p.isim, fiyat: Number(p.fiyat), fiyat_kdv_dahil: p.fiyat_kdv_dahil !== false, ilan_hakki: p.ilan_hakki, sure_gun: p.sure_gun, hesap_tipi: p.hesap_tipi }, ...t };
 }
 
-/** Rechnungsangaben prüfen und normalisieren (Schnappschuss). */
-function faturaKontrol(user, f = {}) {
+/**
+ * Rechnungsangaben prüfen und normalisieren (Schnappschuss).
+ * Fix 12: opt.kampanya (0-TL-Bestellung der Startaktion, keine Rechnung) → fehlende Angaben werden nicht verlangt.
+ */
+function faturaKontrol(user, f = {}, opt = {}) {
   const s = (v, n) => String(v ?? '').trim().slice(0, n);
   const k = user.hesap_tipi === 'kurumsal';
   // Leere Felder aus dem Konto ergänzen (Kurumsal: Firmenangaben)
@@ -130,7 +133,8 @@ function faturaKontrol(user, f = {}) {
   } else if (!out.fatura_ad_soyad) eksik.push('ad_soyad');
   if (out.fatura_adres.length < 5) eksik.push('adres');
   if (!out.fatura_il) eksik.push('il');
-  if (eksik.length) throw new SiparisHata('Fatura bilgileri eksik veya hatalı.', 400, { alanlar: eksik });
+  if (eksik.length && !opt.kampanya) throw new SiparisHata('Fatura bilgileri eksik veya hatalı.', 400, { alanlar: eksik });
+  if (eksik.includes('vkn')) out.fatura_vkn = null;   // Kampagne: ungültige VKN nicht speichern
   return out;
 }
 
@@ -162,14 +166,14 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       (user_id, musteri_no, tur, kalem_tipi, paket_id, kredi_paket_id, urun_adi, urun_snapshot, kupon_id, kupon_kodu,
        liste_fiyati, indirim, ara_toplam, kdv_orani, kdv_tutari, toplam, saglayici_mod, odeme_son_tarih,
        fatura_ad_soyad, fatura_unvan, fatura_vkn, fatura_vergi_dairesi, fatura_adres, fatura_il, fatura_ilce, fatura_posta_kodu,
-       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi, super_fiyat_id, ilan_id)
+       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi, super_fiyat_id, ilan_id, kampanya)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now() + ($18 || ' minutes')::interval,
-              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34) RETURNING *`,
+              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35) RETURNING *`,
       [user.id, user.musteri_no || null, h.tur, h.kalem_tipi, h.paket?.id || null, h.kredi?.id || null, h.urun_adi, h.snapshot,
        h.kupon?.id || null, h.kupon?.kod || null, h.liste_fiyati, h.indirim, h.ara_toplam, h.kdv_orani, h.kdv_tutari, h.toplam, mod, String(SURE_DK),
        fatura.fatura_ad_soyad, fatura.fatura_unvan, fatura.fatura_vkn, fatura.fatura_vergi_dairesi, fatura.fatura_adres, fatura.fatura_il,
        fatura.fatura_ilce, fatura.fatura_posta_kodu, fatura.fatura_eposta, fatura.fatura_telefon, kaynak, ip || null,
-       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi, h.super?.id || null, h.ilan?.id || null]);
+       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi, h.super?.id || null, h.ilan?.id || null, !!h.kampanya]);
     for (const belge of Object.keys(BELGELER)) {
       const b = belgeBilgi(belge);
       await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -189,6 +193,7 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       // Sicherung: Summe der Zeilen = Kopf (ohne Rabatt) – sonst lieber gar keine Bestellung
       const sum = h.kalemler.reduce((a, k) => a + k.tutar_kurus, 0);
       if (!(Number(h.indirim_netto || 0) > 0) && sum !== h.toplam_kurus) throw new Error('kalem toplamı tutmuyor');
+      if (h.kampanya && h.toplam_kurus !== 0) throw new Error('kampanya toplamı 0 değil');
     }
     // Kupon: Reservierung in DIESER Transaktion (Limit ohne Wettlauf); scheitert sie, gibt es keine Bestellung
     if (h.kupon) await require('./kupon').rezerveEt(c, s, h);
@@ -202,7 +207,8 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
  * Erfolgreiche Zahlung genau einmal verbuchen. odeme = { paymentId, paymentTxId, paidPrice, taksit, paymentStatus }
  * Ergebnis: { art: 'verbucht'|'wiederholt'|'doppelt'|'eslesmedi', siparis }
  */
-async function odendiIsaretle(siparisId, odeme) {
+async function odendiIsaretle(siparisId, odeme, opt = {}) {
+  const kampanya = !!opt.kampanya;   // Fix 12: 0-TL-Bestellung der Startaktion (ohne Zahlung, ohne Rechnung)
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -215,6 +221,7 @@ async function odendiIsaretle(siparisId, odeme) {
       return { art: ayni ? 'wiederholt' : 'doppelt', siparis: s };
     }
     // Verfallene Bestellung, deren Zahlung doch noch ankommt: Geld ist geflossen → trotzdem verbuchen
+    if (kampanya && !(s.kampanya && Number(s.toplam) === 0)) { await c.query('ROLLBACK'); return { art: 'eslesmedi', siparis: s }; }
     const gec = s.durum === 'basarisiz' && s.durum_sebebi === 'sure_doldu';
     if (s.durum !== 'beklemede' && !gec) {
       await c.query('COMMIT');
@@ -269,15 +276,18 @@ async function odendiIsaretle(siparisId, odeme) {
     if (s.kupon_id) superDetay.kupon_sayildi = await require('./kupon').kullanildi(c, s.id);
     const { rows: [yeni] } = await c.query(`UPDATE paket_siparisleri SET durum='odendi', durum_sebebi=$2, odendi_at=now(), updated_at=now(),
         iyzico_payment_id=$3, iyzico_payment_tx_id=$4, iyzico_odeme_durumu=$5, odenen_tutar=$6, taksit=$7,
-        abonelik_id=$8, kredi_hareket_id=$9, fatura_durum='bekliyor'
+        abonelik_id=$8, kredi_hareket_id=$9, fatura_durum=$10
       WHERE id=$1 RETURNING *`,
-      [s.id, gec ? 'gec_odeme' : null, String(odeme.paymentId || ''), odeme.paymentTxId || null, odeme.paymentStatus || 'SUCCESS',
-       odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId]);
-    await olay(c, s.id, 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId, ...superDetay });
+      [s.id, kampanya ? 'kampanya' : gec ? 'gec_odeme' : null, String(odeme.paymentId || ''), odeme.paymentTxId || null, odeme.paymentStatus || 'SUCCESS',
+       odeme.paidPrice != null ? Number(odeme.paidPrice) : null, odeme.taksit || null, abonelikId, krediHareketId,
+       // Fix 12: Startaktion ohne Rechnung über 0 TL (Begründung im Bericht 27-fix12; Steuerberater bestätigen lassen)
+       kampanya ? 'yok' : 'bekliyor']);
+    await olay(c, s.id, kampanya ? 'kampanya_onay' : 'odendi', { paymentId: odeme.paymentId, tutar: Number(odeme.paidPrice), gec, kampanya, abonelik_id: abonelikId, kredi_hareket_id: krediHareketId, ...superDetay });
     await c.query('COMMIT');
     for (const uu of [superUuid, ...(superDetay.super_uuids || [])].filter(Boolean)) {
       try { await require('./meiliSync').syncListing(uu); } catch (e) { console.error('[siparis] meili', e.message); }
     }
+    if (kampanya) return { art: 'verbucht', siparis: yeni };   // keine Rechnung, keine „Ödemeniz alındı“-Meldung (Ergebnis sieht der Kunde sofort)
     // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
     try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }
     await odemeBildirimi(yeni, odeme);
@@ -309,6 +319,9 @@ async function odemeBildirimi(s, odeme = {}) {
   } catch (e) { console.error('[siparis] bildirim', e.message); }
 }
 
+/** Fix 12: 0-TL-Bestellung der Startaktion sofort verbuchen (kein Gateway, keine Rechnung). */
+const kampanyaTamamla = (siparisId) => odendiIsaretle(siparisId, { paymentId: 'KAMPANYA', paidPrice: 0, paymentStatus: 'KAMPANYA' }, { kampanya: true });
+
 /** Fehlgeschlagene Zahlung vermerken (nur offene Bestellungen). */
 async function basarisizIsaretle(siparisId, sebep, detay = {}) {
   const { rows } = await pool.query(`UPDATE paket_siparisleri SET durum='basarisiz', durum_sebebi=$2, basarisiz_at=now(), updated_at=now(),
@@ -334,7 +347,7 @@ function urunYapi(s) {
 /** Kundenansicht (ohne interne Kennungen). */
 const kundeGorunum = (s) => ({
   urun: urunYapi(s),
-  siparis_no: s.siparis_no, durum: s.durum, kalem_tipi: s.kalem_tipi, urun_adi: s.urun_adi, tur: s.tur,
+  siparis_no: s.siparis_no, durum: s.durum, kalem_tipi: s.kalem_tipi, urun_adi: s.urun_adi, tur: s.tur, kampanya: !!s.kampanya,
   liste_fiyati: Number(s.liste_fiyati), indirim: Number(s.indirim), ara_toplam: Number(s.ara_toplam), kdv_orani: Number(s.kdv_orani),
   kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
   created_at: s.created_at, odendi_at: s.odendi_at, odeme_son_tarih: s.odeme_son_tarih,
@@ -352,4 +365,4 @@ const kundeGorunum = (s) => ({
   sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
 });
 
-module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, tcknKontrol, TCKN_ZORUNLU, TCKN_GECERSIZ, TCKN_FARKLI, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, urunYapi, belgeBilgi, tutarlar };
+module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, tcknKontrol, TCKN_ZORUNLU, TCKN_GECERSIZ, TCKN_FARKLI, olustur, odendiIsaretle, kampanyaTamamla, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, urunYapi, belgeBilgi, tutarlar };

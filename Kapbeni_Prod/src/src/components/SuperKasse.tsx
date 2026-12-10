@@ -9,6 +9,8 @@
 //  Sitzung 24: Modus 'sepet' (Sammelkasse aus İlanlarım): mehrere İlanlar, eine Bestellung, eine
 //  iyzico-Zahlung (POST /api/super/sepet-siparis). Preise netto + 20 % KDV: Übersicht mit Ara toplam,
 //  Kupon indirimi, KDV %20, Toplam.
+//  Fix 12 (10.12.2026): Preise brutto (KDV dahil) aus der API; Startaktion → Normalpreis sichtbar, Toplam 0 TL,
+//  Knopf „Ücretsiz etkinleştir“, kein Gateway, keine Rechnungsfelder, kein Kupon (Server: kampanyaBaslat).
 //  Kupon (08.12.2026): Feld KuponAlani im Schritt Ödeme (alle Modi). Prüfung = Server-Vorschau mit kupon_kodu
 //  (onizleme bzw. sepet-onizleme); Rabatt netto als Belegrabatt, Zeile „Kupon indirimi (KOD) −x“ vor der KDV.
 //  Bestellung schickt kupon_kodu mit, der Server rechnet neu; ungültig → Meldung, Kupon wird entfernt.
@@ -28,7 +30,7 @@ import SuperVorteile from './kb/SuperVorteile'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
   superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
-  bruttoAusNetto, nettoMitFaktor,
+  bruttoMitFaktor, kampanyaMetni, KDV_ORANI,
   SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan, type SepetOzet,
 } from '../lib/super'
 
@@ -69,6 +71,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const [tckn, setTckn] = useState('')
   const [laeuft, setLaeuft] = useState(false)
   const [sonucBitis, setSonucBitis] = useState<string | null>(null)
+  // Fix 12: Ergebnis einer Bestellung der Startaktion (0 TL, ohne Zahlung)
+  const [kampanyaSonuc, setKampanyaSonuc] = useState<{ siparis_no: string } | null>(null)
   // Server-Vorschau (GET /super/onizleme): Faktor der gewählten İlan und der endgültige Betrag
   const [ozet, setOzet] = useState<any>(null)
   const [ozetHata, setOzetHata] = useState<string | null>(null)
@@ -123,15 +127,19 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   }, [fiyat, ilan, ozet, detay.vasitaEmlak])
   const stufe = fiyat?.bireysel.find((s) => s.kod === kod) || null
   const paket = fiyat?.kurumsal.find((s) => s.kod === kod) || null
-  // Sitzung 24: Admin-Preise sind netto; brutto je Zeile (bruttoAusNetto) wie im Server
-  const nettoLokal = kurumsalMod ? (paket?.fiyat || 0) : nettoMitFaktor(stufe?.fiyat || 0, faktor)
-  const betragLokal = bruttoAusNetto(nettoLokal)
+  // Fix 12: Admin-Preise sind brutto (KDV dahil); netto nur für die Übersicht, solange die Servervorschau fehlt
+  const kampanya = fiyat?.kampanya?.aktif ? fiyat.kampanya : null
+  const listeLokal = kurumsalMod ? (paket?.fiyat || 0) : bruttoMitFaktor(stufe?.fiyat || 0, faktor)
+  const betragLokal = kampanya ? 0 : listeLokal
+  const nettoLokal = Math.round((listeLokal * 100) / (100 + KDV_ORANI) * 100) / 100
   // Maßgeblich ist der Serverbetrag; die lokale Rechnung nur, solange die Vorschau fehlt
-  const ozetPasst = !!ozet && Number(ozet.toplam) > 0 && (kurumsalMod || ozet.gun === stufe?.gun)
+  const ozetPasst = !!ozet && (Number(ozet.toplam) > 0 || !!ozet.kampanya) && (kurumsalMod || ozet.gun === stufe?.gun)
+  const kampanyaAktif = sepetMod ? !!sepet?.kampanya : ozetPasst ? !!ozet.kampanya : !!kampanya
+  const listeFiyati = sepetMod ? Number(sepet?.liste_fiyati ?? sepet?.toplam ?? 0) : ozetPasst ? Number(ozet.liste_fiyati ?? listeLokal) : listeLokal
   const betrag = sepetMod ? Number(sepet?.toplam || 0) : ozetPasst ? Number(ozet.toplam) : betragLokal
   // Ara toplam = Netto-Summe VOR dem Kupon (Positionen zum Listenpreis), dann Kupon, dann KDV auf den Rest
   const araToplam = sepetMod ? Number(sepet?.netto_toplam ?? sepet?.ara_toplam ?? 0) : ozetPasst ? Number(ozet.netto_toplam ?? ozet.ara_toplam) : nettoLokal
-  const kdvTutar = sepetMod ? Number(sepet?.kdv_tutari || 0) : ozetPasst ? Number(ozet.kdv_tutari) : Math.round((betragLokal - nettoLokal) * 100) / 100
+  const kdvTutar = sepetMod ? Number(sepet?.kdv_tutari || 0) : ozetPasst ? Number(ozet.kdv_tutari) : Math.round((listeLokal - nettoLokal) * 100) / 100
   const kuponIndirim = sepetMod ? Number(sepet?.indirim_netto || 0) : ozetPasst ? Number(ozet.indirim_netto || 0) : 0
   const kuponBilgi = (sepetMod ? sepet?.kupon : ozetPasst ? ozet?.kupon : null) || null
 
@@ -177,9 +185,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     setHata(null); setHataAlan([])
     if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
     if (!kod && !sepetMod) return
-    // İl muss aus der Liste der 81 Provinzen stammen (Schreibweise der DB)
+    // İl muss aus der Liste der 81 Provinzen stammen (Schreibweise der DB); Startaktion: keine Rechnung → keine Prüfung
     let fb = fatura
-    if (iller.length) {
+    if (iller.length && !kampanyaAktif) {
       const bekannt = iller.find((x) => tuerkischGleich(x.ad, String(fatura.il || '').trim()))
       if (!bekannt) { setHata(t('Lütfen listeden bir il seçin.')); setHataAlan(['il']); return }
       if (bekannt.ad !== fatura.il) { fb = { ...fatura, il: bekannt.ad }; setFatura(fb) }
@@ -188,12 +196,20 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     setLaeuft(true)
     try {
       const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
-      const kp = kuponKod ? { kupon_kodu: kuponKod } : {}
+      const kp = kuponKod && !kampanyaAktif ? { kupon_kodu: kuponKod } : {}
       const r: any = sepetMod
         ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar, ...kp })
         : kurumsalMod
         ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar, ...kp })
         : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar, ...kp })
+      if (r?.kampanya && r?.siparis_no) {
+        // Startaktion: sofort verbucht, kein Gateway
+        setKampanyaSonuc({ siparis_no: r.siparis_no })
+        if (!kurumsalMod && !sepetMod && bitis) setSonucBitis(bitis.toISOString())
+        setAdim('tamam')
+        try { window.dispatchEvent(new Event(SUPER_DEGISTI)) } catch { /* alt */ }
+        return
+      }
       if (r?.odeme_url) { window.location.href = r.odeme_url; return }
       setHata(t('Ödeme sayfası açılamadı.'))
     } catch (e: any) {
@@ -284,11 +300,10 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       {ilan && <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('İlan')}: <b className="text-[var(--ink)]" dir="auto">{ilan.baslik}</b></p>}
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Süre')}>
         {(fiyat?.bireysel || []).map((s) => {
-          const n = nettoMitFaktor(s.fiyat, faktor)
-          const f = bruttoAusNetto(n)
+          const f = bruttoMitFaktor(s.fiyat, faktor)
           return radio(kod === s.kod, () => setKod(s.kod), (
             <>
-              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })} · {t('{netto} + %20 KDV', { netto: para(n) })}</small></span>
+              <span className="tx"><b>{t('Süper {n} gün', { n: s.gun })}</b><small>{t('günlük {tutar}', { tutar: para(f / s.gun) })} · {t('KDV dahil')}{kampanya ? ` · ${t('İlk 3 ay ücretsiz')}` : ''}</small></span>
               <span className="fy">{para(f)}</span>
             </>
           ), s.kod)
@@ -305,12 +320,12 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
 
   const schrittPaket = () => (
     <>
-      <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi. Kullanılmayan haklar ay sonunda sona erer.')}</p>
+      <p className="text-sm text-[var(--ink2)] m-0 mb-3">{t('1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.')}</p>
       <div className="kb-spr-secim" role="radiogroup" aria-label={t('Paket')}>
         {(fiyat?.kurumsal || []).map((p, k) => radio(kod === p.kod, () => setKod(p.kod), (
           <>
-            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('Ayda {n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(bruttoAusNetto(p.fiyat) / p.birim) })} · {t('{netto} + %20 KDV', { netto: para(p.fiyat) })}</small></span>
-            <span className="fy">{para(bruttoAusNetto(p.fiyat))}</span>
+            <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b><small>{t('{n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })} · {t('KDV dahil')}{kampanya ? ` · ${t('İlk 3 ay ücretsiz')}` : ''}</small></span>
+            <span className="fy">{para(p.fiyat)}</span>
           </>
         ), p.kod))}
       </div>
@@ -333,11 +348,11 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
             {sepetMod ? (<>
               {!sepet ? <tr><td colSpan={2}>{t('Yükleniyor…')}</td></tr> : sepet.kalemler.map((k) => (
                 <tr key={k.sira}><td><b style={{ color: 'var(--ink)' }} dir="auto">{k.baslik}</b><br /><small className="text-[var(--mute)]">{t('Süper {n} gün', { n: k.gun })}</small></td>
-                  <td style={{ whiteSpace: 'nowrap' }}><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('{netto} + %20 KDV', { netto: para(k.netto) })}</small></td></tr>
+                  <td style={{ whiteSpace: 'nowrap' }}><b>{para(k.tutar)}</b><br /><small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
               ))}
             </>) : kurumsalMod ? (<>
               <tr><td>{t('Paket')}</td><td><b>{t(KURUMSAL_AD[(fiyat?.kurumsal || []).findIndex((p) => p.kod === kod)] || 'Kurumsal')}</b></td></tr>
-              <tr><td>{t('İçerik')}</td><td>{t('Ayda {n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
+              <tr><td>{t('İçerik')}</td><td>{t('{n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
               <tr><td>{t('Süre')}</td><td>{t('{n} gün', { n: paket?.gun ?? 30 })}</td></tr>
             </>) : (<>
               <tr><td>{t('İlan')}</td><td><b>{ilan?.baslik}</b></td></tr>
@@ -345,19 +360,27 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               <tr><td>{t('Başlangıç')}</td><td>{ilan?.boost_bitis && kalanGun(ilan.boost_bitis) > 0 ? t('mevcut süre bitince') : t('hemen')}</td></tr>
               {bitis && <tr><td>{t('Bitiş')}</td><td>{tarihKisa(bitis)}</td></tr>}
             </>)}
+            {kampanyaAktif ? (<>
+              {/* Fix 12: Normalpreis bleibt sichtbar, kein Streichpreis, keine Prozentangabe */}
+              <tr><td>{t('Fiyat (KDV dahil)')}</td><td>{para(listeFiyati)}</td></tr>
+              <tr data-testid="kampanya-satir"><td>{kampanyaMetni(kampanya) || t('Kampanya: ücretsiz')}</td><td><bdi dir="ltr">−{para(listeFiyati)}</bdi></td></tr>
+            </>) : (<>
             <tr><td>{kuponIndirim > 0 ? t('Ara toplam (KDV hariç)') : t('Ara toplam')}</td><td>{para(araToplam)}</td></tr>
             {kuponIndirim > 0 && <tr><td>{kuponBilgi?.kod ? t('Kupon indirimi ({kod})', { kod: kuponBilgi.kod }) : t('Kupon indirimi')}</td><td><bdi dir="ltr">−{para(kuponIndirim)}</bdi></td></tr>}
-            <tr><td>{t('KDV %{n}', { n: 20 })}</td><td>{para(kdvTutar)}</td></tr>
+            <tr><td>{t('KDV %{n}', { n: KDV_ORANI })}</td><td>{para(kdvTutar)}</td></tr>
+            </>)}
             <tr><td className="font-extrabold" style={{ color: 'var(--ink)' }}>{t('Toplam')}</td><td><b style={{ fontSize: 16 }}>{para(betrag)}</b> <small className="text-[var(--mute)]">{t('KDV dahil')}</small></td></tr>
           </tbody></table>
         </div>
 
-        {!IST_APP && (<>
+        {!IST_APP && !kampanyaAktif && (<>
           <KuponAlani id="sk-kupon" aktif={kuponKod ? kuponBilgi : null} onUygula={kuponUygula} onKaldir={kuponKaldir} para={para} />
           {kuponHinweis && <p className="kb-f-err mt-1 mb-0" role="alert">{kuponHinweis}</p>}
           {kuponIndirim > 0 && <p className="kb-f-hint mt-1 mb-0">{t('Kupon indirimi KDV hariç tutardan düşülür; KDV indirimli tutar üzerinden hesaplanır.')}</p>}
         </>)}
 
+        {kampanyaAktif && <p className="kb-f-hint mt-3 mb-0" data-testid="kampanya-kasse">{t('Kampanya süresince ücret alınmaz, ödeme sayfası açılmaz ve fatura düzenlenmez.')}</p>}
+        {!kampanyaAktif && (<>
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--mute)] mt-4 mb-0">{t('Fatura bilgileri')} · {kur ? t('Kurumsal') : t('Bireysel')}</p>
         {kur ? (<>
           {feld('unvan', t('Unvan'))}
@@ -378,6 +401,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         {tcknNoetig(kur, betrag, tcknGrenze) && (
           <FaturaTcknAlani id="sk-tckn" wert={tckn} onChange={setTckn} grenze={tcknGrenze} maske={fatura.tckn_maske} fehler={hataAlan.includes('tckn')} para={para} />
         )}
+        </>)}
 
         <label className="kb-chk">
           <input type="checkbox" checked={onayMs} onChange={(e) => setOnayMs(e.target.checked)} />
@@ -391,12 +415,12 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
           {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026) */}
           {IST_APP ? null : (<>
-            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || odemeAktif === false || (sepetMod && !sepet)}
+            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || (odemeAktif === false && !kampanyaAktif) || (sepetMod && !sepet)}
               className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
-              {laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
+              {kampanyaAktif ? (laeuft ? t('Etkinleştiriliyor…') : t('Ücretsiz etkinleştir')) : laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
             </button>
-            {odemeAktif === false && <p className="kb-f-err text-center" role="alert">{t('Ödeme şu an kullanılamıyor: ödeme sağlayıcısı henüz yapılandırılmadı.')}</p>}
-            <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme iyzico altyapısıyla alınır.')}</p>
+            {odemeAktif === false && !kampanyaAktif && <p className="kb-f-err text-center" role="alert">{t('Ödeme şu an kullanılamıyor: ödeme sağlayıcısı henüz yapılandırılmadı.')}</p>}
+            {!kampanyaAktif && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }}>{t('Ödeme iyzico altyapısıyla alınır.')}</p>}
           </>)}
           {ozetHata && !hata && <p className="kb-f-err text-center" role="alert">{ozetHata}</p>}
           {hata && <p className="kb-f-err text-center" role="alert">{hata}{hataAlan.length && hata !== t('Lütfen listeden bir il seçin.') ? `: ${hataAlan.map((a) => (ALAN_AD[a] ? t(ALAN_AD[a]) : a)).join(', ')}` : ''}</p>}
@@ -408,8 +432,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const schrittTamam = () => (
     <div className="text-center">
       <i className="ti ti-circle-check" style={{ fontSize: 48, color: 'var(--green)' }} />
-      <h3 className="mt-2">{t('İlanın Süper oldu.')}</h3>
+      <h3 className="mt-2">{kampanyaSonuc && kurumsalMod ? t('Süper hakların hesabına tanımlandı.') : kampanyaSonuc && sepetMod ? t('İlanların Süper oldu.') : t('İlanın Süper oldu.')}</h3>
       {sonucBitis && <p className="text-sm text-[var(--ink2)]">{t('Bitiş: {tarih}', { tarih: tarihKisa(sonucBitis) })}</p>}
+      {kampanyaSonuc && <p className="text-sm text-[var(--ink2)]" data-testid="kampanya-sonuc">{t('Kampanya kapsamında ücretsiz etkinleştirildi. Sipariş no: {no}', { no: kampanyaSonuc.siparis_no })}</p>}
       <div className="flex gap-2 mt-4">
         {ilan && <button type="button" className="kb-btn kb-btn-ghost flex-1" onClick={() => git(`#/ilan/${encodeURIComponent(String(kennung(ilan)))}`)}>{t('İlanı gör')}</button>}
         <button type="button" className="kb-btn kb-btn-red flex-1" onClick={() => git('#/panel/ilanlarim')}>{t('İlanlarım')}</button>

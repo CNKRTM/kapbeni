@@ -3112,7 +3112,7 @@ async function kuponToggle(id){ try{ await apiOk('/paket-kuponlari/'+id+'/toggle
 // Reiter: #/superilan (Fiyatlar), /aktif, /siparisler, /kontingent
 // ═══════════════════════════════════════════════
 let _spData=null, _spEdit=null;
-function superKopf(aktiv){ return `<nav class="akte-tabs" style="margin-bottom:16px">${[['fiyatlar','Fiyatlar','#/superilan'],['aktif','Aktif Süper İlanlar','#/superilan/aktif'],['siparisler','Süper Siparişleri','#/superilan/siparisler'],['kontingent','Kurumsal Kontenjanlar','#/superilan/kontingent']]
+function superKopf(aktiv){ return `<nav class="akte-tabs" style="margin-bottom:16px">${[['fiyatlar','Fiyatlar','#/superilan'],['aktif','Aktif Süper İlanlar','#/superilan/aktif'],['siparisler','Süper Siparişleri','#/superilan/siparisler'],['kontingent','Kontenjanlar','#/superilan/kontingent']]
   .map(([k,l,h])=>`<a class="akte-tab${aktiv===k?' on':''}" href="${h}">${l}</a>`).join('')}</nav>`; }
 const spTL=n=>Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:2})+' ₺';
 async function vSuperIlan(){
@@ -3129,14 +3129,14 @@ async function vSuperIlan(){
     <td style="font-weight:600;color:#1a2e4a">${escH(f.ad)}</td>
     <td style="text-align:center">${f.tur==='kurumsal'?`${f.birim} × ${f.birim_gun} gün<br><span style="font-size:11.5px;color:#64748b">${f.gun} gün geçerli</span>`:`${f.gun} gün`}</td>
     <td style="text-align:right;font-weight:700">${spTL(f.fiyat)}</td>
-    <td style="text-align:right;color:#64748b">${spTL(Math.round(Math.round(Number(f.fiyat)*100)*(100+Number(f.kdv_orani||20))/100)/100)}</td>
+    <td style="text-align:right;color:#64748b">${spTL(f.netto)}</td>
     <td style="text-align:center;color:#64748b">%${fmt(f.kdv_orani)}</td>
     <td style="text-align:center">${f.sira}</td>
     <td style="text-align:center">${yaz?`<label class="toggle"><input type="checkbox" ${f.aktif?'checked':''} onchange="superAktif(${f.id},this.checked)"><span class="slider"></span></label>`:(f.aktif?'<span class="badge green">Aktif</span>':'<span class="badge gray">Kapalı</span>')}</td>
     <td style="text-align:center">${yaz?`<button class="btn btn-blue btn-sm" onclick="superDuzenle(${f.id})">Düzenle</button>`:''}</td></tr>`;
   const tablo=(tur,baslik)=>{ const l=_spData.fiyatlar.filter(f=>f.tur===tur); return `<div class="card" style="margin-bottom:16px">
     <div class="card-body" style="padding-bottom:0"><p class="section-title">${baslik}</p></div>
-    <div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>Kod</th><th>Ad</th><th style="text-align:center">${tur==='kurumsal'?'Birim':'Süre'}</th><th style="text-align:right">Fiyat (net, KDV hariç)</th><th style="text-align:right">Müşteri öder (KDV dahil)</th><th style="text-align:center">KDV</th><th style="text-align:center">Sıra</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
+    <div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>Kod</th><th>Ad</th><th style="text-align:center">${tur==='kurumsal'?'Birim':'Süre'}</th><th style="text-align:right">Fiyat (KDV dahil, müşteri öder)</th><th style="text-align:right">Net (KDV hariç)</th><th style="text-align:center">KDV</th><th style="text-align:center">Sıra</th><th style="text-align:center">Aktif</th><th></th></tr></thead>
     <tbody>${l.length?l.map(satir).join(''):`<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px">Kayıt yok</td></tr>`}</tbody></table></div></div>`; };
   const e=_spEdit||{kod:'',tur:'bireysel',ad:'',gun:'',birim:'',birim_gun:7,fiyat:'',kdv_orani:20,sira:0,aktif:true};
   const form=yaz?`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
@@ -3145,13 +3145,12 @@ async function vSuperIlan(){
       ${_spEdit?'':`<div><label for="sp-kod">Kod</label><input id="sp-kod" placeholder="örn. super_14" value="${escH(e.kod)}"></div>
       <div><label for="sp-tur">Hesap tipi</label><select id="sp-tur" onchange="el('sp-birim-k').style.display=this.value==='kurumsal'?'contents':'none'"><option value="bireysel">Bireysel</option><option value="kurumsal"${e.tur==='kurumsal'?' selected':''}>Kurumsal</option></select></div>`}
       <div style="grid-column:span 2"><label for="sp-ad">Ad</label><input id="sp-ad" value="${escH(e.ad)}" placeholder="örn. Süper İlan 14 Gün"></div>
-      <div><label for="sp-fiyat">Fiyat (₺, net – KDV hariç; müşteriye +%20 KDV ile gösterilir)</label><input id="sp-fiyat" type="number" step="0.01" min="1" value="${e.fiyat??''}"></div>
+      <div><label for="sp-fiyat">Fiyat (₺, KDV dahil – müşteriye bu tutar gösterilir)</label><input id="sp-fiyat" type="number" step="0.01" min="1" value="${e.fiyat??''}"></div>
       <div><label for="sp-gun">${e.tur==='kurumsal'?'Geçerlilik (gün)':'Süre (gün)'}</label><input id="sp-gun" type="number" min="1" max="365" value="${e.gun??''}"></div>
       <div id="sp-birim-k" style="display:${e.tur==='kurumsal'?'contents':'none'}">
         <div><label for="sp-birim">Birim (adet)</label><input id="sp-birim" type="number" min="1" value="${e.birim??''}"></div>
         <div><label for="sp-bgun">Birim başına gün</label><input id="sp-bgun" type="number" min="1" max="60" value="${e.birim_gun??7}"></div>
       </div>
-      <div><label for="sp-kdv">KDV %</label><input id="sp-kdv" type="number" min="0" max="50" value="${e.kdv_orani??20}"></div>
       <div><label for="sp-sira">Sıra</label><input id="sp-sira" type="number" value="${e.sira??0}"></div>
       <div style="display:flex;align-items:center;gap:8px;padding-top:20px"><input id="sp-aktif" type="checkbox" ${e.aktif?'checked':''} style="width:18px;height:18px"><label for="sp-aktif" style="margin:0">Aktif</label></div>
     </div>
@@ -3167,12 +3166,34 @@ async function vSuperIlan(){
       <td style="text-align:center;color:#64748b">${s7?spTL(Math.round(s7.fiyat*k.faktor*100)/100):'—'}</td>
       <td style="text-align:center">${yaz?`<button class="btn btn-secondary btn-sm" onclick="superFaktor(${k.kategori_id})">Kaydet</button>`:''}</td></tr>`; }).join('')}
     </tbody></table></div></div>`;
-  V(superKopf('fiyatlar')+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+faktor);
+  // Fix 12: Startaktion „İlk 3 ay ücretsiz“ + KDV-Satz
+  const k=_spData.kampanya||{};
+  const durumAd={kapali:['Kapalı','gray'],bekliyor:['Başlangıç bekleniyor','yellow'],aktif:['Aktif – Süper İlan ve kurumsal paketler 0 TL','green'],bitti:['Süresi doldu (kapalı sayılır)','red']}[k.durum||'kapali'];
+  const kampanya=`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
+    <p class="section-title">Kampanya: İlk 3 ay ücretsiz <span class="badge ${durumAd[1]}" style="margin-left:6px">${durumAd[0]}</span></p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 12px">Ne işe yarar: Açıkken ve tarih aralığındayken Süper İlan ve kurumsal Süper paketleri <b>0 TL</b>dir. Ödeme sayfası açılmaz, sipariş 0 TL ve „kampanya“ işaretiyle kaydedilir, fatura kesilmez. Sitede normal fiyat ve „Kampanya: ücretsiz (… tarihine kadar)“ yazısı görünür (indirim yüzdesi veya üstü çizili fiyat yok). Kötüye kullanıma karşı: aktif bir Süper kampanyada uzatılamaz, hesap başına aynı anda en fazla aşağıdaki sayıda ücretsiz Süper, kurumsal hesapta aynı anda tek ücretsiz paket. Tarih boşsa açarken bugünden itibaren 3 ay alınır.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px">
+      <div style="display:flex;align-items:center;gap:8px;padding-top:20px"><input id="kp-acik" type="checkbox" ${k.acik?'checked':''} ${yaz?'':'disabled'} style="width:18px;height:18px"><label for="kp-acik" style="margin:0">Kampanya açık</label></div>
+      <div><label for="kp-bas">Başlangıç</label><input id="kp-bas" type="date" value="${escH(k.baslangic||'')}" ${yaz?'':'disabled'}></div>
+      <div><label for="kp-bit">Bitiş (bu gün dahil)</label><input id="kp-bit" type="date" value="${escH(k.bitis||'')}" placeholder="${escH(k.oneri_bitis||'')}" ${yaz?'':'disabled'}></div>
+      <div><label for="kp-max">Hesap başına aynı anda ücretsiz Süper</label><input id="kp-max" type="number" min="1" max="100" value="${k.max_aktif||5}" ${yaz?'':'disabled'}></div>
+      <div><label for="kp-kdv">KDV % (tüm Süper fiyatları)</label><input id="kp-kdv" type="number" min="0" max="50" value="${_spData.kdv_orani??20}" ${yaz?'':'disabled'}></div>
+    </div>
+    ${yaz?`<div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" onclick="superKampanyaKaydet()">Kaydet</button></div>`:''}
+    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyatlar KDV dahil girilir ve gösterilir. KDV oranı değişirse KDV dahil fiyat aynı kalır, net tutar yeniden hesaplanır.</p>
+  </div></div>`;
+  V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+faktor);
+}
+async function superKampanyaKaydet(){
+  const acik=el('kp-acik').checked;
+  if(acik&&!(_spData?.kampanya?.acik)&&!confirm('Kampanya açılsın mı? Süper İlan ve kurumsal paketler bu süre boyunca 0 TL olur.')) return;
+  const b={acik,baslangic:el('kp-bas').value,bitis:el('kp-bit').value,max_aktif:Number(el('kp-max').value),kdv_orani:Number(el('kp-kdv').value)};
+  try{ await apiOk('/super/kampanya',{method:'PUT',body:JSON.stringify(b)}); showToast('Kaydedildi ✓'); vSuperIlan(); }catch{}
 }
 function superDuzenle(id){ _spEdit=(_spData?.fiyatlar||[]).find(x=>x.id===id)||null; vSuperIlan(); window.scrollTo(0,0); }
 async function superKaydet(){
   const n=v=>v===''?undefined:Number(v);
-  const b={ad:el('sp-ad').value.trim(),fiyat:n(el('sp-fiyat').value),gun:n(el('sp-gun').value),kdv_orani:n(el('sp-kdv').value),sira:n(el('sp-sira').value),aktif:el('sp-aktif').checked};
+  const b={ad:el('sp-ad').value.trim(),fiyat:n(el('sp-fiyat').value),gun:n(el('sp-gun').value),sira:n(el('sp-sira').value),aktif:el('sp-aktif').checked};
   const tur=_spEdit?_spEdit.tur:el('sp-tur').value;
   if(tur==='kurumsal'){ b.birim=n(el('sp-birim').value); b.birim_gun=n(el('sp-bgun').value); }
   try{
@@ -3206,7 +3227,7 @@ async function vSuperSiparisler(){
       <td><a href="#/siparisler" style="font-weight:600">${escH(s.siparis_no)}</a>${s.saglayici_mod!=='live'?' <span class="badge amber">Sandbox</span>':''}${s.test_verisi?' <span class="badge gray">Test</span>':''}</td>
       <td>${s.musteri_no?`<a href="#/musteri/${encodeURIComponent(s.musteri_no)}">${escH(s.musteri_no)}</a>`:'—'}<div style="font-size:11.5px;color:#94a3b8">${s.tur==='kurumsal'?'Kurumsal':'Bireysel'}</div></td>
       <td>${escH(s.urun_adi)}<div style="font-size:11.5px;color:#94a3b8">${escH(s.kod||'')}${s.faktor&&Number(s.faktor)!==1?' · faktör '+escH(s.faktor):''}</div></td>
-      <td style="text-align:right;font-weight:700">${spTL(s.toplam)}</td>
+      <td style="text-align:right;font-weight:700">${spTL(s.toplam)}${s.kampanya?'<div><span class="badge green" title="Kampanya: 0 TL, fatura yok">Kampanya</span></div>':''}</td>
       <td><span class="badge ${c}">${l}</span></td><td style="color:#64748b">${fmtDateTime(s.created_at)}</td></tr>`; }).join('')
     :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Henüz Süper İlan siparişi yok</td></tr>`}
   </tbody></table></div>`);
@@ -3219,7 +3240,7 @@ async function vSuperKontingent(){
   // Fix 9 (G5): Kontenjan ücretsiz tanımla – nur Gewerbekonten, Gerekçe Pflicht (admin_log)
   const form=yaz?`<div class="card" style="margin-bottom:14px"><div class="card-body">
     <p class="section-title" style="margin-bottom:4px">Ücretsiz kontenjan tanımla</p>
-    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;line-height:1.6">Yalnızca kurumsal hesaplar. Ödeme alınmaz, sipariş/fatura oluşmaz. Gerekçe işlem günlüğüne yazılır.</p>
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;line-height:1.6">Bireysel ve kurumsal tüm hesaplar. Ödeme alınmaz, sipariş/fatura oluşmaz. Gerekçe işlem günlüğüne yazılır.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
       <label style="font-size:12.5px">Müşteri no<input id="kt-mno" placeholder="KP-2026-0000000" autocomplete="off"></label>
       <label style="font-size:12.5px">Paket<select id="kt-paket">${paketler.map(f=>`<option value="${f.id}">${escH(f.ad)} · ${f.birim} × ${f.birim_gun} gün, ${f.gun} gün geçerli</option>`).join('')}<option value="">Serbest miktar…</option></select></label>

@@ -22,15 +22,25 @@ export function bruttoAusNetto(netto: number, oran = KDV_ORANI): number {
 }
 /** Netto × Faktor (Vasıta/Emlak), auf 2 Stellen wie im Server */
 export const nettoMitFaktor = (netto: number, faktor: number) => Math.round(netto * (faktor || 1) * 100) / 100
+/** Fix 12 (10.12.2026): Preise sind BRUTTO (inkl. KDV, so pflegt sie der Admin). Brutto × Faktor auf 2 Stellen wie im Server. */
+export const bruttoMitFaktor = (brutto: number, faktor: number) => Math.round(brutto * (faktor || 1) * 100) / 100
+
+/** Fix 12: Startaktion „İlk 3 ay ücretsiz“ (GET /super/fiyatlar → kampanya). Normalpreis bleibt sichtbar, kein Streichpreis. */
+export interface SuperKampanya { aktif: boolean; bitis: string | null }
+/** Hinweistext der Aktion, z. B. „Kampanya: ücretsiz (10.03.2027 tarihine kadar)“ */
+export function kampanyaMetni(k: SuperKampanya | null | undefined): string {
+  if (!k?.aktif) return ''
+  return k.bitis ? t('Kampanya: ücretsiz ({tarih} tarihine kadar)', { tarih: tarihKisa(k.bitis) }) : t('Kampanya: ücretsiz')
+}
 
 /** Build-Schalter (vite.config.ts, KAPBENI_PLAY=1 → aus): In der Direkt-APK fragt die App
  *  „Süper İlan'a çevirmek ister misiniz?“ und schickt auf Wunsch eine Mail mit Login-Link.
  *  In einer Play-Variante bleibt alles ausgeblendet (Google-Play-Zahlungsregeln). */
 export const SUPER_MAIL_APP: boolean = IST_APP && __KB_SUPER_MAIL__
 
-/** fiyat = NETTO (Admin-Preis); brutto über bruttoAusNetto() */
-export interface SuperFiyat { kod: string; gun: number; fiyat: number; ad?: string }
-export interface KurumsalFiyat { kod: string; birim: number; gun: number; fiyat: number; ad?: string }
+/** Fix 12: fiyat = BRUTTO (KDV dahil, Anzeige), netto nur zur Information */
+export interface SuperFiyat { kod: string; gun: number; fiyat: number; netto?: number; ad?: string }
+export interface KurumsalFiyat { kod: string; birim: number; gun: number; fiyat: number; netto?: number; ad?: string }
 /** Preis einer Laufzeit für eine bestimmte İlan (Faktor eingerechnet, vom Server) */
 export interface IlanSuperFiyat { kod: string; gun: number; netto: number; brutto: number }
 export interface SuperFiyatlar {
@@ -38,6 +48,8 @@ export interface SuperFiyatlar {
   kurumsal: KurumsalFiyat[]
   /** Faktor je Hauptkategorie (z. B. { vasita: 1, emlak: 1 }) – Form laut Vertrag offen, daher tolerant gelesen */
   kategori_faktor: Record<string, number> | number | null
+  /** Fix 12: Startaktion */
+  kampanya: SuperKampanya
 }
 export interface SuperIlan {
   ilan_id: string | number
@@ -69,15 +81,16 @@ export function superFiyatlar(): Promise<SuperFiyatlar> {
   if (!fiyatCache) {
     fiyatCache = ve.get<any>('/super/fiyatlar').then((d) => ({
       bireysel: (Array.isArray(d?.bireysel) ? d.bireysel : [])
-        // Seit Sitzung 24: Server liefert netto (+ fiyat = brutto); hier gilt fiyat = netto
-        .map((x: any) => ({ kod: String(x.kod), gun: sayi(x.gun), fiyat: sayi(x.netto ?? x.fiyat), ad: x.ad || undefined }))
+        // Fix 12: fiyat = brutto (Server), netto zur Information
+        .map((x: any) => ({ kod: String(x.kod), gun: sayi(x.gun), fiyat: sayi(x.fiyat), netto: sayi(x.netto), ad: x.ad || undefined }))
         .filter((x: SuperFiyat) => x.kod && x.gun > 0 && x.fiyat > 0)
         .sort((a: SuperFiyat, b: SuperFiyat) => a.gun - b.gun),
       kurumsal: (Array.isArray(d?.kurumsal) ? d.kurumsal : [])
-        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.netto ?? x.fiyat), ad: x.ad || undefined }))
+        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.fiyat), netto: sayi(x.netto), ad: x.ad || undefined }))
         .filter((x: KurumsalFiyat) => x.kod && x.birim > 0 && x.fiyat > 0)
         .sort((a: KurumsalFiyat, b: KurumsalFiyat) => a.birim - b.birim),
       kategori_faktor: d?.kategori_faktor ?? null,
+      kampanya: { aktif: !!d?.kampanya?.aktif, bitis: d?.kampanya?.bitis || null },
     })).catch((e) => { fiyatCache = null; throw e })
   }
   return fiyatCache
@@ -148,6 +161,8 @@ export interface SepetKalem { ilan_id: string | number; kod: string }
 export interface SepetOzet {
   kalemler: { sira: number; ilan_id: number; ilan_uuid: string; baslik: string; kod: string; gun: number; ad: string; netto: number; kdv: number; tutar: number }[]
   kupon_kodu: string | null; kupon?: import('./kupon').KuponBilgi | null; netto_toplam: number; indirim_netto: number; ara_toplam: number; kdv_orani: number; kdv_tutari: number; toplam: number
+  /** Fix 12: Startaktion (toplam 0, liste_fiyati = Normalpreis) */
+  kampanya?: boolean; liste_fiyati?: number
 }
 
 /** Läuft Süper an diesem Datensatz (API-Feld `super` oder boost_type+boost_bitis)? */

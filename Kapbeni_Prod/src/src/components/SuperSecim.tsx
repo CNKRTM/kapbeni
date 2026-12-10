@@ -4,7 +4,7 @@
 //
 //  - Je aktiver Anzeige ohne aktives Süper eine Checkbox und die Laufzeit (1 / 7 / 30 Gün).
 //  - Preise je Anzeige vom Server (GET /api/super/benim → super_fiyatlar, Faktor eingerechnet),
-//    netto + 20 % KDV, brutto je Zeile. Summe = Summe der Zeilen (wie Server/iyzico).
+//    seit Fix 12 brutto (KDV dahil) je Zeile. Summe = Summe der Zeilen (wie Server/iyzico).
 //  - „Kasaya geç“ öffnet die Kasse im Modus 'sepet' (eine Bestellung, eine Zahlung).
 //  - Vorauswahl aus der Mail: #/panel/ilanlarim?super=1&ilan=<uuid> (App.tsx merkt sich das in
 //    sessionStorage kb_ilanlarim_super / kb_ilanlarim_ilan), dann aufgeklappt und angehakt.
@@ -63,7 +63,6 @@ export default function SuperSecim() {
   }).filter((z) => !!z.f), [ilanlar, secim])
   // Summe der Zeilen in Kuruş (wie Server): brutto je Zeile, netto je Zeile
   const toplam = zeilen.reduce((a, z) => a + Math.round((z.f?.brutto || 0) * 100), 0) / 100
-  const net = zeilen.reduce((a, z) => a + Math.round((z.f?.netto || 0) * 100), 0) / 100
 
   if (!ilanlar || ilanlar.length === 0) return null
 
@@ -119,7 +118,7 @@ export default function SuperSecim() {
           <div style={{ borderTop: '1px solid var(--line)', marginTop: 8, paddingTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)' }}>{para(toplam)} <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>· {t('KDV dahil')}</small></div>
-              <small className="text-[var(--mute)]">{zeilen.length ? t('{n} ilan · {netto} + %20 KDV', { n: zeilen.length, netto: para(net) }) : t('Henüz ilan seçmedin.')}</small>
+              <small className="text-[var(--mute)]">{zeilen.length ? t('{n} ilan', { n: zeilen.length }) : t('Henüz ilan seçmedin.')}</small>
             </div>
             <button type="button" className="kb-btn kb-btn-red disabled:opacity-60" disabled={!zeilen.length}
               onClick={() => superKasseAc({ mod: 'sepet', sepet: zeilen.map((z) => ({ ilan_id: z.ilan.uuid || z.ilan.ilan_id, kod: z.f!.kod })) })}>

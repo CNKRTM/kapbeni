@@ -37,6 +37,9 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
   const istSuperKurumsal = s?.kalem_tipi === 'super_kurumsal'
   // Sitzung 24: Sammelkasse (mehrere İlanlar, eine Zahlung)
   const istSepet = s?.kalem_tipi === 'super_sepet'
+  // Fix 12: Bestellung der Startaktion (0 TL, ohne Zahlung, ohne Rechnung)
+  const kamp = !!s?.kampanya
+  const fat = kamp ? t('Kampanya kapsamında ücretsiz, fatura düzenlenmez.') : t('Faturan e-posta adresine gönderilecek.')
   const superBitis = s?.super?.boost_bitis || s?.boost_bitis || null
   const ilanlarim = () => { onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent('kapbeni:git', { detail: '#/panel/ilanlarim' })), 0) }
   // Uhr nur, solange wirklich nachgefragt wird; ohne Bestellnummer gilt der Abbruch (X)
@@ -46,7 +49,7 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
   const baslik = !siparisNo ? t('Ödeme tamamlanamadı')
     : !isLoggedIn ? t('Sipariş sonucu')
     : hata ? t('Sipariş bulunamadı')
-    : ok ? t('Ödemen alındı') : bekliyor ? t('Ödeme kontrol ediliyor…') : t('Ödeme tamamlanamadı')
+    : ok ? (kamp ? t('Ücretsiz etkinleştirildi') : t('Ödemen alındı')) : bekliyor ? t('Ödeme kontrol ediliyor…') : t('Ödeme tamamlanamadı')
 
   return createPortal(
     <div className="kb-ov" onClick={onClose}>
@@ -73,9 +76,9 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
         )}
         {ok && istSuper && <p className="text-sm text-[var(--ink2)] text-center mt-3">{superBitis
           ? t('İlanın Süper oldu. Bitiş: {tarih}.', { tarih: new Date(superBitis).toLocaleDateString(yerel(), { day: 'numeric', month: 'long' }) })
-          : t('İlanın Süper oldu.')} {t('Faturan e-posta adresine gönderilecek.')}</p>}
-        {ok && istSepet && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('{n} ilanın Süper oldu.', { n: (s?.kalemler || []).length || 1 })} {t('Faturan e-posta adresine gönderilecek.')}</p>}
-        {ok && istSuperKurumsal && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Süper hakların hesabına tanımlandı. İlanlarım bölümünden kullanabilirsin.')} {t('Faturan e-posta adresine gönderilecek.')}</p>}
+          : t('İlanın Süper oldu.')} {fat}</p>}
+        {ok && istSepet && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('{n} ilanın Süper oldu.', { n: (s?.kalemler || []).length || 1 })} {fat}</p>}
+        {ok && istSuperKurumsal && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Süper hakların hesabına tanımlandı. İlanlarım bölümünden kullanabilirsin.')} {fat}</p>}
         {ok && !istSuper && !istSuperKurumsal && !istSepet && <p className="text-sm text-[var(--ink2)] text-center mt-3">{t('Paketin hesabına tanımlandı. Faturan e-posta adresine gönderilecek.')}</p>}
         {s && !ok && !bekliyor && <p className="text-sm text-[var(--ink2)] text-center mt-3">{s.sebep || t('Ödeme tamamlanamadı.')} {istSuper || istSuperKurumsal || istSepet ? t('Tekrar dene.') : t('Paket tanımlanmadı. Dilersen yeniden deneyebilirsin.')}</p>}
         <div className="flex gap-2 mt-4">

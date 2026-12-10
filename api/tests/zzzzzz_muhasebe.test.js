@@ -1,4 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
+const H12 = require('./_hilfe');
 //  Etappe 2 (08.12.2026): Rechnung (KolayBi), İade, Admin-Muhasebe, PDF.
 //  Ohne echtes Geld, ohne KolayBi-/iyzico-Netz: KolayBi und iyzico werden über die
 //  Einspritzpunkte fatura.B / iade.B im Testprozess ersetzt (Mocks). Die echte
@@ -76,12 +77,15 @@ function kolaybiMock() {
   };
 }
 
+let altPaketZurueck = null;   // Fix 12: alte Pakete 2–6 nur für die Testdauer aktiv
 test.before(async () => {
+  altPaketZurueck = await H12.altPaketlerAc();
   await aufraeumen();
   MUH = await sitzung('muhasebe-test@test.kapbeni.com');
   DES = await sitzung('destek-test@test.kapbeni.com');
 });
 test.after(async () => {
+  if (altPaketZurueck) await altPaketZurueck();
   Object.assign(F.B, { kolaybi: ORIG.kolaybi, mail: ORIG.mail });
   Object.assign(I.B, { iyzico: ORIG.iyzico, kolaybi: ORIG.ikolaybi, mail: ORIG.imail });
   await aufraeumen();

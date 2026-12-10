@@ -1,0 +1,33 @@
+// Übersetzungen Fix-Paket 12 (10.12.2026: Preisplan, Süper İlan / Kurumsal-Pakete, Startaktion „İlk 3 ay ücretsiz“) – Ukrainisch.
+// Schlüssel = türkischer Originaltext (lib/dil.ts). Die letzten drei Einträge sind Servermeldungen (lib/superIlan.js, routes/odeme.js).
+const s: Record<string, string> = {
+  "İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.": "Розміщувати оголошення безкоштовно. Виділитися — недорого.",
+  "Kap Beni’de ilan sayısı sınırı yok. İstersen ilanını Süper İlan ile ana sayfada ve kategorinde öne çıkan alanda gösterebilirsin.": "На Kap Beni немає обмеження кількості оголошень. За бажання ви можете показати оголошення у виділеній зоні на головній сторінці та у своїй категорії за допомогою Süper İlan.",
+  "Bireysel – Süper İlan": "Приватним особам – Süper İlan",
+  "Fiyatlara KDV dahildir.": "Ціни включають ПДВ (KDV).",
+  "En avantajlı": "Найвигідніший",
+  "İlanın, seçtiğin süre boyunca ana sayfadaki ve kategorindeki Süper İlan alanında diğer Süper İlanlarla dönüşümlü gösterilir. Süper İlan satışı garanti etmez, yalnızca görünürlüğü artırır.": "Протягом обраного терміну ваше оголошення показується в зоні Süper İlan на головній сторінці та у вашій категорії по черзі з іншими оголошеннями Süper İlan. Süper İlan не гарантує продажу, а лише підвищує помітність.",
+  "Kurumsal – Süper Paketleri": "Компаніям – пакети Süper",
+  "30 gün geçerli, fiyatlara KDV dahildir.": "Діють 30 днів, ціни включають ПДВ (KDV).",
+  "{n} Süper hafta": "{n} тижнів Süper",
+  "1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.": "1 тиждень Süper — це показ одного вашого оголошення як Süper İlan протягом 7 днів. Тижні можна розподіляти між оголошеннями як завгодно. Невикористані тижні згоряють через 30 днів. Автоматичного продовження немає.",
+  "Kap Beni yalnızca ilan platformudur, alım satımın tarafı değildir. Satıcılar T.C. kimlik numarası ile doğrulanır. Fiyatlara %{n} KDV dahildir; faturanız e-posta ile gönderilir.": "Kap Beni — лише майданчик оголошень і не є стороною купівлі-продажу. Продавці перевіряються за номером посвідчення особи T.C. Ціни включають ПДВ {n}% (KDV); рахунок надсилається електронною поштою.",
+  "İlk 3 ay ücretsiz": "Перші 3 місяці безкоштовно",
+  "Kampanya: ücretsiz ({tarih} tarihine kadar)": "Акція: безкоштовно (до {tarih})",
+  "Kampanya: ücretsiz": "Акція: безкоштовно",
+  "Kampanya": "Акція",
+  "Fiyat (KDV dahil)": "Ціна (з ПДВ)",
+  "Kampanya süresince ücret alınmaz, ödeme sayfası açılmaz ve fatura düzenlenmez.": "Під час акції оплата не стягується, сторінка оплати не відкривається і рахунок не виставляється.",
+  "Ücretsiz etkinleştir": "Активувати безкоштовно",
+  "Etkinleştiriliyor…": "Активація…",
+  "Süper hakların hesabına tanımlandı.": "Права Süper зараховано на ваш акаунт.",
+  "İlanların Süper oldu.": "Ваші оголошення стали Süper.",
+  "Kampanya kapsamında ücretsiz etkinleştirildi. Sipariş no: {no}": "Активовано безкоштовно в межах акції. Номер замовлення: {no}",
+  "Kampanya kapsamında ücretsiz, fatura düzenlenmez.": "Безкоштовно в межах акції, рахунок не виставляється.",
+  "Ücretsiz etkinleştirildi": "Активовано безкоштовно",
+  "Paketleri gör": "Переглянути пакети",
+  "Kampanya süresince aktif bir Süper İlan uzatılamaz. Süresi bitince yeniden ücretsiz Süper yapabilirsin.": "Під час акції активне Süper İlan не можна продовжити. Після завершення ви знову зможете безкоштовно зробити його Süper.",
+  "Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.": "Під час акції одночасно можна використовувати лише один безкоштовний пакет для компаній. Новий можна отримати після використання поточних прав.",
+  "Kampanya uygulanamadı. Lütfen tekrar deneyin.": "Не вдалося застосувати акцію. Спробуйте ще раз.",
+}
+export default s

@@ -25,7 +25,6 @@ import { PuanRoller } from '../components/kb/Puan'
 import { t, tk, yerel, rtl } from '../lib/dil'
 import { wertIsole } from '../lib/bidi'
 import { urunAdi } from '../lib/urunAdi'   // Fix 8a (E4): Produktname in der UI-Sprache
-import { paketAdi, paketAdiCeviri } from '../lib/paket'
 import { SAYAC_DEGISTI, BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { kimlikTamamMi } from '../lib/tcDurum'
 // Paket B (Sammelliste 4, Punkte 4/5/6/13)
@@ -39,9 +38,10 @@ import { appSurum, type AppSurum } from '../lib/cihaz'
 import { surumMetni } from '../components/kb/SurumEtiketi'
 import { umbruchSchutz, VERSION_RE } from '../components/kb/KeinUmbruch'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para, superFiyatlar, kampanyaMetni, tarihKisa, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
 // Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
 import SuperSecim from '../components/SuperSecim'
+import { KURUMSAL_AD } from '../components/SuperKasse'
 import SuperMailSor from '../components/SuperMailSor'
 import { GB_HATA_KEY } from '../lib/girisBaglantisi'
 
@@ -159,8 +159,11 @@ export default function Dashboard({
   // Süper-Status (GET /api/super/benim): Schlüssel = ilan_id und uuid → boost_bitis
   const [superBitis, setSuperBitis] = useState<Record<string, string | null>>({})
   const [superHak, setSuperHak] = useState(0)
+  // Fix 12: Paketler-Reiter zeigt Süper-Preise bzw. Kontingent statt İlan-hakkı-Paketen
+  const [superKont, setSuperKont] = useState<SuperKontingent | null>(null)
+  const [spFiyat, setSpFiyat] = useState<SuperFiyatlar | null>(null)
   useEffect(() => {
-    if (!user || (tab !== 'ilanlarim' && tab !== 'genel')) return
+    if (!user || (tab !== 'ilanlarim' && tab !== 'genel' && tab !== 'paketler')) return
     let ok = true
     const laden = () => superBenim().then((b) => {
       if (!ok) return
@@ -168,6 +171,7 @@ export default function Dashboard({
       for (const i of b.ilanlar) { m[String(i.ilan_id)] = i.boost_bitis; if (i.uuid) m[i.uuid] = i.boost_bitis }
       setSuperBitis(m)
       setSuperHak(b.kontingent?.birim_kalan || 0)
+      setSuperKont(b.kontingent || null)
     }).catch(() => {})
     laden()
     window.addEventListener(SUPER_DEGISTI, laden)
@@ -203,8 +207,6 @@ export default function Dashboard({
   const [mesajOkunmamis, setMesajOkunmamis] = useState<number | null>(null)
   const [aramalar, setAramalar] = useState<any[]>([])
   const [sikayetler, setSikayetler] = useState<any[]>([])
-  const [paketler, setPaketler] = useState<any[]>([])
-  const [abonelik, setAbonelik] = useState<any | null>(null)
   const [siparisler, setSiparisler] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
@@ -303,8 +305,7 @@ export default function Dashboard({
       p = ve.get<any[]>('/sikayet/benim').then((d) => setSikayetler(Array.isArray(d) ? d : [])).catch(fehler)
     } else if (tab === 'paketler') {
       p = Promise.all([
-        ve.get<any[]>('/abonelik/paketler').then((d) => setPaketler(Array.isArray(d) ? d : [])).catch(fehler),
-        ve.get<any>('/abonelik/benim').then((d) => setAbonelik(d || null)).catch(() => setAbonelik(null)),
+        superFiyatlar().then(setSpFiyat).catch(fehler),
         odemeApi.siparislerim().then((d) => setSiparisler(Array.isArray(d) ? d : [])).catch(() => setSiparisler([])),
       ])
     } else {
@@ -693,25 +694,26 @@ export default function Dashboard({
       )
       case 'paketler': return (
         <>
-          {abonelik && (
-            <div className="kb-hs-kart" style={{ marginBottom: 12 }}>
-              <h2>{t('Aktif paketim')}</h2>
-              <div className="kb-hs-row">
-                <span className="ic"><i className="ti ti-gift" /></span>
-                <div className="tx"><b>{paketAdiCeviri(abonelik.paket_isim, abonelik.paket_ceviri)}</b><small>{t('{n} ilan hakkı kaldı · bitiş {tarih}', { n: abonelik.ilan_hakki_kalan ?? '–', tarih: tarih(abonelik.bitis) })}</small></div>
-              </div>
-            </div>
-          )}
+          {/* Fix 12 (Option A): nur Süper İlan (Bireysel) bzw. Kurumsal-Süper-Pakete; İlan vermek ücretsiz ve sınırsız */}
           <div className="kb-hs-kart">
-            <h2>{t('Paketler')}</h2>
-            {paketler.length === 0 ? bos('ti-gift', 'Şu anda paket bulunmuyor.') : paketler.map((p: any) => (
-              <div key={p.id} className="kb-hs-row">
+            <h2>{t('Süper İlan')}</h2>
+            <p className="kb-hs-not" style={{ marginTop: 0 }}>{t('İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.')}</p>
+            {spFiyat?.kampanya?.aktif && <p className="kb-hs-not" data-testid="kampanya-hesabim"><span className="kb-hs-tag ok">{t('İlk 3 ay ücretsiz')}</span> {kampanyaMetni(spFiyat.kampanya)}</p>}
+            {superKont && superKont.birim_kalan > 0 && (
+              <div className="kb-hs-row">
+                <span className="ic"><i className="ti ti-star" /></span>
+                <div className="tx"><b>{t('Süper hakkı kullan ({n} kaldı)', { n: superKont.birim_kalan })}</b>{superKont.bitis && <small>{t('Bitiş: {tarih}', { tarih: tarihKisa(superKont.bitis) })}</small>}</div>
+              </div>
+            )}
+            {(u?.hesap_tipi === 'kurumsal' ? (spFiyat?.kurumsal || []).map((p, k) => ({ kod: p.kod, ad: t(KURUMSAL_AD[k] || 'Kurumsal'), alt: t('{n} Süper hafta', { n: p.birim }) + ' · ' + t('{n} gün', { n: p.gun }), fiyat: p.fiyat }))
+              : (spFiyat?.bireysel || []).map((p) => ({ kod: p.kod, ad: t('Süper {n} gün', { n: p.gun }), alt: t('günlük {tutar}', { tutar: para(p.fiyat / p.gun) }), fiyat: p.fiyat }))).map((p) => (
+              <div key={p.kod} className="kb-hs-row">
                 <span className="ic"><i className="ti ti-box" /></span>
-                <div className="tx"><b>{paketAdi(p)}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })} · {p.hesap_tipi === 'kurumsal' ? t('Kurumsal') : t('Bireysel')}</small></div>
-                <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{Number(p.fiyat) ? formatFiyat(Number(p.fiyat)) : t('Ücretsiz')}</b>
+                <div className="tx"><b>{p.ad}</b><small>{p.alt} · {t('KDV dahil')}</small></div>
+                <b style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{para(p.fiyat)}</b>
               </div>
             ))}
-            {onOpenPaketler && paketler.length > 0 && <button className="kb-btn kb-btn-red kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>{IST_APP ? t('Paket ayrıntıları') : t('Paket satın al')}</button>}
+            {onOpenPaketler && <button className="kb-btn kb-btn-red kb-btn-sm" style={{ marginTop: 10 }} onClick={onOpenPaketler}>{IST_APP ? t('Paket ayrıntıları') : t('Paketleri gör')}</button>}
           </div>
           {siparisler.length > 0 && (
             <div className="kb-hs-kart" style={{ marginTop: 12 }}>
@@ -720,7 +722,7 @@ export default function Dashboard({
                 <div key={s.siparis_no} className="kb-hs-row kb-hs-sip" data-testid="siparis-satir">
                   {/* Nachtrag Handy-Test: Titel + Nummer bekommen die ganze Zeile, Betrag/Status/Knöpfe darunter (kb-hs-sip) */}
                   <span className="ic"><i className="ti ti-receipt" /></span>
-                  <div className="tx"><b><bdi>{urunAdi(s)}</bdi></b><small>{/* Fix 4: Kennungen/Datum isoliert – in AR sonst verdrehte Reihenfolge */}<bdi dir="ltr">{s.siparis_no}</bdi> · <bdi>{tarih(s.created_at)}</bdi>{s.sandbox ? <> · <bdi dir="ltr">test</bdi></> : null}</small></div>
+                  <div className="tx"><b><bdi>{urunAdi(s)}</bdi></b><small>{/* Fix 4: Kennungen/Datum isoliert – in AR sonst verdrehte Reihenfolge */}<bdi dir="ltr">{s.siparis_no}</bdi> · <bdi>{tarih(s.created_at)}</bdi>{s.sandbox ? <> · <bdi dir="ltr">test</bdi></> : null}{s.kampanya ? <> · {t('Kampanya')}</> : null}</small></div>
                   <span className="sip-r">
                     <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{para(Number(s.toplam))}</b>
                     {/* Fix 3 (Punkt 10): erstattete Bestellung deutlich kennzeichnen (İptal edildi / Kısmi iade) */}

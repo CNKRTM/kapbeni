@@ -91,14 +91,16 @@ async function odemeBaslat(req, res, hesaplaFn) {
     const b = req.body || {};
     if (b.onaylar?.mesafeli_satis !== true || b.onaylar?.on_bilgilendirme !== true)
       return res.status(400).json({ hata: 'Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formu onaylanmalıdır.', alan: 'onaylar' });
-    // Erst prüfen, ob überhaupt bezahlt werden kann — sonst wird nichts angelegt
-    const gw = await GW.ayar().catch(() => null);
-    const cfg = gw ? null : await iyzico.ayar().catch(() => null);
-    if (!gw && !cfg) return res.status(503).json({ hata: KULLANILAMIYOR });
     await PS.suresiDolanlar().catch(() => {});
     const acik = (await query(`SELECT count(*)::int n FROM paket_siparisleri WHERE user_id=$1 AND created_at > now() - interval '30 minutes'`, [req.user.id])).rows[0].n;
     if (acik >= 5) return res.status(429).json({ hata: 'Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.' });
     const h = await hesaplaFn(pool, req.user, b);
+    // Fix 12: Startaktion – 0 TL, ohne Gateway (auch wenn keine Zahlungsart eingerichtet ist), ohne Rechnung
+    if (h.kampanya) return kampanyaBaslat(req, res, h, b);
+    // Erst prüfen, ob überhaupt bezahlt werden kann — sonst wird nichts angelegt
+    const gw = await GW.ayar().catch(() => null);
+    const cfg = gw ? null : await iyzico.ayar().catch(() => null);
+    if (!gw && !cfg) return res.status(503).json({ hata: KULLANILAMIYOR });
     const fatura = PS.faturaKontrol(req.user, b.fatura || {});
     // K4: T.C./YKN ab Betrag nach Kupon ≥ Grenze (Sistem Ayarları), sonst null
     const tk = await PS.tcknKontrol(req.user, b.fatura || {}, h.toplam);
@@ -125,6 +127,20 @@ async function odemeBaslat(req, res, hesaplaFn) {
     console.error('[odeme] baslat', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' });
   }
 }
+// Fix 12: Bestellung der Startaktion anlegen und sofort verbuchen (Süper setzen bzw. Kontingent öffnen).
+// Kennzeichen paket_siparisleri.kampanya, saglayici_mod 'kampanya', fatura_durum 'yok'. Kein Gateway-Aufruf.
+async function kampanyaBaslat(req, res, h, b) {
+  const fatura = PS.faturaKontrol(req.user, b.fatura || {}, { kampanya: true });
+  const ip = istemciIp(req);
+  const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: 'kampanya' });
+  const v = await PS.kampanyaTamamla(s.id);
+  if (v.art !== 'verbucht') {
+    await PS.basarisizIsaretle(s.id, 'kampanya_uygulanamadi', { art: v.art });
+    return res.status(409).json({ hata: 'Kampanya uygulanamadı. Lütfen tekrar deneyin.', siparis_no: s.siparis_no });
+  }
+  res.status(201).json({ siparis_no: s.siparis_no, odeme_url: null, kampanya: true, toplam: 0 });
+}
+
 // Paket 26-G: Zahlung beim Gateway anlegen. Fehler des Gateways zur T.C. gehen als Feldfehler an die Kasse.
 async function gatewayBaslat(req, res, gw, s, h, opt) {
   await query(`UPDATE paket_siparisleri SET saglayici=$2, updated_at=now() WHERE id=$1`, [s.id, GW.SAGLAYICI]);

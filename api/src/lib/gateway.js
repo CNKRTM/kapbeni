@@ -209,6 +209,14 @@ function odemePayload(cfg, s, h, user, { ip, tckn, testHost = false }) {
   let kalem;
   if (Array.isArray(h?.kalemler) && h.kalemler.length) {
     kalem = h.kalemler.map((k) => zeile(k.kod || 'KAPBENI', k.ad, k.netto_kurus, k.kdv_orani, k.aciklama));
+    // Fix 12 (Bruttopreise 29/99/349 …): mehrere Zeilen ohne Kupon können in Summe um 1–2 Kuruş von der Gateway-Regel 1
+    // abweichen (Σ round(netto×1,2) ≠ round(Σ netto×1,2), z. B. 2 × 29 TL). Der Kunde zahlt exakt die Summe der
+    // Bruttopreise (toplam); ans Gateway geht dann EINE Sammelzeile mit dem Netto, das genau toplam ergibt.
+    // Rechnung (KolayBi) bleibt bei den Einzelzeilen aus siparis_kalemleri (KDV je Zeile).
+    const tk = KDV.kurus(s.toplam);
+    if (!(indirimNetto > 0) && kalem.length > 1 && odenenKurus(kalem, 0) !== tk && KDV.bruttoPasst(s.toplam, Number(s.kdv_orani) || 20)) {
+      kalem = [zeile('SUPER_SEPET', s.urun_adi, KDV.nettoAusBrutto(tk, Number(s.kdv_orani) || 20), s.kdv_orani, `${h.kalemler.length} ilan, toplu satır`)];
+    }
   } else {
     kalem = [zeile(kalemKod(s), s.urun_adi, KDV.kurus(netto), s.kdv_orani, null)];
   }

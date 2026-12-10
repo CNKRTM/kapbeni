@@ -4,18 +4,19 @@
 //  Entwurf A Abschnitt #paket. Reiter in der URL (Zurück funktioniert), Preise nur aus
 //  GET /api/super/fiyatlar (Preis/Tag bzw. je Süper hafta gerechnet), Umschalter
 //  Genel | Vasıta & Emlak nur bei Faktor ≠ 1. Darunter kompakt die İlan-Hakkı-/Kredi-
-//  Pakete (GET /abonelik/paketler, Kauf weiter über PackagesModal).
+//  Pakete (seit Fix 12 entfernt).
 //  Nur Sichtbarkeit versprechen; „Önerilen“ statt Beliebtheitsangaben (keine erfundenen Zahlen).
+//  Fix 12 (10.12.2026, Preisplan, Option A): nur noch Süper İlan (Bireysel) und Kurumsal-Süper-Kontingente;
+//  İlan-hakkı-/Abo-Pakete (paketler) entfernt. Preise brutto (KDV dahil) aus der API. Angemeldet sieht jedes Konto
+//  nur seine Art (Bireysel → Süper İlan, Kurumsal → Kontingente). Startaktion: Normalpreis + „İlk 3 ay ücretsiz“,
+//  kein Streichpreis, keine Wettbewerber. Texte nach Plan §9 (27-preisplan-wettbewerb.md).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ve } from '../api'
 import { useAuth } from '../context/AuthContext'
-import { formatFiyat } from '../components/ProductCard'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
-import { paketAdi } from '../lib/paket'
 import { IST_APP } from '../lib/app'
-import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoAusNetto, nettoMitFaktor, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
+import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoMitFaktor, kampanyaMetni, KDV_ORANI, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
 import AcKapat from '../components/kb/AcKapat'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
@@ -24,8 +25,6 @@ interface Props {
   tip: PaketTip
   onTip: (t: PaketTip) => void
   onBack: () => void
-  /** İlan-Hakkı-/Kredi-Pakete kaufen (vorhandenes PackagesModal) */
-  onIlanHakki: () => void
 }
 
 // Leistungszeilen: bei allen Stufen gleich, nur die Laufzeit unterscheidet sich (Gestaltung §2)
@@ -44,11 +43,13 @@ const SSS: [string, string][] = [
   ['Nasıl ödeme yaparım?', 'Kredi veya banka kartıyla, iyzico altyapısı üzerinden.'],
 ]
 
-export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
+export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
   const { isLoggedIn, user } = useAuth()
+  // Fix 12: angemeldet zählt die Kontoart, nicht der Reiter in der Adresse
+  const kontoTip: PaketTip | null = isLoggedIn ? ((user as any)?.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel') : null
+  const tip: PaketTip = kontoTip || tipUrl
   const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
   const [hata, setHata] = useState(false)
-  const [paketler, setPaketler] = useState<any[] | null>(null)
   const [vasitaEmlak, setVasitaEmlak] = useState(false)
   const [kontingent, setKontingent] = useState<SuperKontingent | null>(null)
   // Handy: empfohlene Karte offen, die anderen kompakt (Tippen klappt auf)
@@ -57,9 +58,6 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
 
   useEffect(() => { window.scrollTo({ top: 0 }) }, [])
   useEffect(() => { superFiyatlar().then(setFiyat).catch(() => setHata(true)) }, [])
-  useEffect(() => {
-    ve.get<any[]>('/abonelik/paketler').then((d) => setPaketler(Array.isArray(d) ? d : [])).catch(() => setPaketler([]))
-  }, [])
   // Kontingent (Kurumsal mit Abo) – nach Kauf/Einlösung neu laden
   useEffect(() => {
     if (!isLoggedIn) { setKontingent(null); return }
@@ -81,13 +79,12 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
 
   const faktor = fiyat ? faktorVasitaEmlak(fiyat.kategori_faktor) : 1
   const f = vasitaEmlak ? faktor : 1
-  const ilanHakki = (paketler || []).filter((p) => (p.hesap_tipi || 'bireysel') === tip)
-  const kurumsalKonto = (user as any)?.hesap_tipi === 'kurumsal'
+  const kampanya = fiyat?.kampanya?.aktif ? fiyat.kampanya : null
 
   const umschalten = (k: string) => setOffen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
-  // Sitzung 24: preis = brutto (groß, „KDV dahil“), netto klein „349 TL + %20 KDV“
-  const karte = (o: { kod: string; name: string; preis: number; netto: number; grau: string; acik?: string; knopf: string; hl: boolean; onKnopf: () => void; extra?: React.ReactNode }) => {
+  // Fix 12: preis = brutto (groß, „KDV dahil“); in der Startaktion darunter „İlk 3 ay ücretsiz“ (Normalpreis bleibt stehen)
+  const karte = (o: { kod: string; name: string; preis: number; grau: string; acik?: string; knopf: string; hl: boolean; rib?: string; onKnopf: () => void; extra?: React.ReactNode }) => {
     const zu = !o.hl && !offen.has(o.kod)
     return (
       <div key={o.kod} className={`kb-spr-kart${o.hl ? ' hl' : ''}${zu ? ' zu' : ''}`}>
@@ -95,11 +92,11 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
           <b>{o.name}</b><span>{para(o.preis)}</span><AcKapat acik={!zu} />
         </button>
         <div className="voll kb-spr-voll">
-          {o.hl && <span className="rib">{t('Önerilen')}</span>}
+          {o.hl && <span className="rib">{o.rib || t('Önerilen')}</span>}
           <h3>{o.name}</h3>
           <div className="fy">{para(o.preis)}</div>
           <div className="kdv">{t('KDV dahil')}</div>
-          <div className="kdv" style={{ opacity: 0.8 }}>{t('{netto} + %20 KDV', { netto: para(o.netto) })}</div>
+          {kampanya && <div><span className="kb-spr-etiket" data-testid="kampanya-etiket">{t('İlk 3 ay ücretsiz')}</span></div>}
           <div><span className="gri">{o.grau}</span></div>
           {o.acik && <p className="acik">{o.acik}</p>}
           <ul>{LEISTUNG.map((x) => <li key={x}><i className="ti ti-check" aria-hidden="true" />{t(x)}</li>)}</ul>
@@ -113,9 +110,14 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
 
   const bireysel = () => {
     const liste = fiyat?.bireysel || []
-    const mitte = liste.length >= 3 ? 1 : liste.length - 1
+    // Plan §9: längste Laufzeit = „En avantajlı“ (günstigster Tagespreis)
+    const enUzun = liste.reduce((m, s, k) => (s.gun > (liste[m]?.gun || 0) ? k : m), 0)
     return (
       <>
+        <div className="kb-spr-block" style={{ marginTop: 0 }}>
+          <h2>{t('Bireysel – Süper İlan')}</h2>
+          <p className="alt">{t('Fiyatlara KDV dahildir.')}</p>
+        </div>
         {faktor !== 1 && (
           <div className="kb-spr-ust">
             <div className="kb-spr-seg" role="group" aria-label={t('Kategori')}>
@@ -126,16 +128,16 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         )}
         <div className="kb-spr-pk">
           {liste.map((s, k) => {
-            const netto = nettoMitFaktor(s.fiyat, f)
-            const preis = bruttoAusNetto(netto)
+            const preis = bruttoMitFaktor(s.fiyat, f)
             return karte({
-              kod: s.kod, name: t('Süper {n} gün', { n: s.gun }), preis, netto, hl: k === mitte,
+              kod: s.kod, name: t('Süper {n} gün', { n: s.gun }), preis, hl: k === enUzun, rib: t('En avantajlı'),
               grau: t('günlük {tutar}', { tutar: para(preis / s.gun) }),
               knopf: t('Süper yap'),
               onKnopf: () => superKasseAc({ mod: 'bireysel', kod: s.kod, vasitaEmlak }),
             })
           })}
         </div>
+        <p className="kb-spr-hinweis">{t('İlanın, seçtiğin süre boyunca ana sayfadaki ve kategorindeki Süper İlan alanında diğer Süper İlanlarla dönüşümlü gösterilir. Süper İlan satışı garanti etmez, yalnızca görünürlüğü artırır.')}</p>
         {/* Fix 6: Mehrwert-Hinweis (keine Garantie, keine Zahlen) */}
         <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
         {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
@@ -151,18 +153,22 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
     const mitte = liste.length >= 3 ? 1 : liste.length - 1
     return (
       <>
+        <div className="kb-spr-block" style={{ marginTop: 0 }}>
+          <h2>{t('Kurumsal – Süper Paketleri')}</h2>
+          <p className="alt">{t('30 gün geçerli, fiyatlara KDV dahildir.')}</p>
+        </div>
         <div className="kb-spr-pk">
           {liste.map((p, k) => karte({
-            kod: p.kod, name: t(KURUMSAL_AD[k] || 'Kurumsal'), preis: bruttoAusNetto(p.fiyat), netto: p.fiyat, hl: k === mitte,
-            grau: t('Süper hafta başına {tutar}', { tutar: para(bruttoAusNetto(p.fiyat) / p.birim) }),
-            acik: t('Ayda {n} Süper hafta', { n: p.birim }),
+            kod: p.kod, name: t(KURUMSAL_AD[k] || 'Kurumsal'), preis: p.fiyat, hl: k === mitte,
+            grau: t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) }),
+            acik: t('{n} Süper hafta', { n: p.birim }),
             knopf: t('Paketi seç'),
             onKnopf: () => superKasseAc({ mod: 'kurumsal', kod: p.kod }),
           }))}
         </div>
-        <p className="kb-spr-hinweis">{t('1 Süper hafta = 1 ilanın 7 gün Süper gösterilmesi. Kullanılmayan haklar ay sonunda sona erer.')}</p>
+        <p className="kb-spr-hinweis">{t('1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.')}</p>
         <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
-        {isLoggedIn && !kurumsalKonto && <p className="kb-spr-hinweis">{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
+        {!isLoggedIn && <p className="kb-spr-hinweis">{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
         {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
             <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
@@ -174,8 +180,8 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
               <thead><tr><th />{liste.map((p, k) => <th key={p.kod}>{t(KURUMSAL_AD[k] || 'Kurumsal')}</th>)}</tr></thead>
               <tbody>
                 <tr><td>{t('Süper hafta / ay')}</td>{liste.map((p) => <td key={p.kod}>{p.birim}</td>)}</tr>
-                <tr><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(bruttoAusNetto(p.fiyat))}<br /><small>{t('{netto} + %20 KDV', { netto: para(p.fiyat) })}</small></td>)}</tr>
-                <tr><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(bruttoAusNetto(p.fiyat) / p.birim)}</td>)}</tr>
+                <tr><td>{t('Fiyat / ay')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat)}<br /><small>{t('KDV dahil')}</small></td>)}</tr>
+                <tr><td>{t('Süper hafta başına')}</td>{liste.map((p) => <td key={p.kod}>{para(p.fiyat / p.birim)}</td>)}</tr>
               </tbody>
             </table>
           </details>
@@ -191,11 +197,13 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
       </div>
       <header className="kb-spr-kopf">
         <span className="kb-eyebrow">{t('Paketler')}</span>
-        <h1>{t('İlanını öne çıkar')}</h1>
-        <p>{t('Süper İlan, ilanını ana sayfada, Keşfet’te ve kategorinde öne çıkan alanda gösterir.')}</p>
+        <h1>{t('İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.')}</h1>
+        <p>{t('Kap Beni’de ilan sayısı sınırı yok. İstersen ilanını Süper İlan ile ana sayfada ve kategorinde öne çıkan alanda gösterebilirsin.')}</p>
+        {kampanya && <p data-testid="kampanya-hinweis"><span className="kb-spr-etiket">★ {t('İlk 3 ay ücretsiz')}</span> {kampanyaMetni(kampanya)}</p>}
       </header>
 
-      <div className="kb-spr-reiter" ref={reiterRef}>
+      {/* Fix 12: Reiter nur ohne Anmeldung (angemeldet zeigt die Seite die Pakete der eigenen Kontoart) */}
+      <div className="kb-spr-reiter" ref={reiterRef} style={kontoTip ? { display: 'none' } : undefined}>
         <div className="kb-spr-seg" role="tablist" aria-label={t('Paket türü')}>
           <button type="button" role="tab" aria-selected={tip === 'bireysel'} aria-pressed={tip === 'bireysel'} onClick={() => onTip('bireysel')}>{t('Bireysel')}</button>
           <button type="button" role="tab" aria-selected={tip === 'kurumsal'} aria-pressed={tip === 'kurumsal'} onClick={() => onTip('kurumsal')}>{t('Kurumsal')}</button>
@@ -207,24 +215,6 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
       ) : !fiyat ? (
         <div className="kb-bos" style={{ maxWidth: 1000, margin: '0 auto' }}>{t('Yükleniyor…')}</div>
       ) : tip === 'kurumsal' ? kurumsal() : bireysel()}
-
-      {/* İlan-Hakkı-/Kredi-Pakete: kleiner und abgesetzt, damit sie nicht mit Süper konkurrieren */}
-      {paketler && ilanHakki.length > 0 && (
-        <section className="kb-spr-block">
-          <h2>{t('İlan hakkı paketleri')}</h2>
-          <p className="alt">{t('İlan hakkı ve süresi pakete göre değişir.')}</p>
-          <div className="kb-spr-liste">
-            {ilanHakki.map((p) => (
-              <button key={p.id} type="button" className="kb-spr-mini" style={{ textAlign: 'start' }} onClick={onIlanHakki}>
-                <span className="ic"><i className="ti ti-box" /></span>
-                <span className="tx"><b>{paketAdi(p)}</b><small>{t('{n} ilan hakkı · {g} gün', { n: p.ilan_hakki, g: p.sure_gun })}</small></span>
-                <span className="fy">{Number(p.fiyat) ? formatFiyat(Number(p.fiyat)) : t('Ücretsiz')}</span>
-              </button>
-            ))}
-          </div>
-          <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 12 }} onClick={onIlanHakki}>{t('İlan hakkı paketlerini gör')} <i className="ti ti-chevron-right" /></button>
-        </section>
-      )}
 
       {/* Süper İlan nasıl görünür? – Beispielkarte mit Etikett, ausdrücklich als Örnek gekennzeichnet */}
       <section className="kb-spr-block">
@@ -249,7 +239,7 @@ export default function Paketler({ tip, onTip, onBack, onIlanHakki }: Props) {
         ))}
       </section>
 
-      <p className="kb-spr-fuss">{t('Fiyatlar KDV hariç belirlenir; büyük gösterilen tutarlara %20 KDV dahildir.')}<br />{t('Kap Beni yalnızca görünürlük sağlar; alım-satımın tarafı değildir.')}</p>
+      <p className="kb-spr-fuss">{t('Kap Beni yalnızca ilan platformudur, alım satımın tarafı değildir. Satıcılar T.C. kimlik numarası ile doğrulanır. Fiyatlara %{n} KDV dahildir; faturanız e-posta ile gönderilir.', { n: KDV_ORANI })}</p>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
+const H12 = require('./_hilfe');
 //  Etappe 1 Zahlung (07.12.2026): Paket-Bestellung + iyzico Checkout Form.
 //  Ohne echtes Geld, ohne Kartendaten:
 //  - Altwege 410 (islemler, abonelik/krediler/vitaminler satin-al, Param)
@@ -40,7 +41,9 @@ async function aufraeumen() {
   if (kuponId) await q('DELETE FROM paket_kuponlari WHERE id=$1', [kuponId]);
 }
 
+let altPaketZurueck = null;   // Fix 12: alte Pakete 2–6 nur für die Testdauer aktiv
 test.before(async () => {
+  altPaketZurueck = await H12.altPaketlerAc();
   tK = await tokenFuer(KURUMSAL); tB = await tokenFuer(BIREYSEL);
   // Kimlik-Pflicht (Paket 26-K): die Pflicht bleibt; nur die beiden Testkonten gelten für die Dauer des Tests als geprüft, danach zurück
   kimlikVorher = (await q('SELECT id, tc_dogrulama_durumu FROM users WHERE id = ANY($1) AND test_verisi', [[KURUMSAL, BIREYSEL]])).rows;
@@ -49,6 +52,7 @@ test.before(async () => {
   kuponId = (await q("INSERT INTO paket_kuponlari (kod, indirim_tipi, indirim_degeri, kullanim_limiti, aktif) VALUES ('ODEMETEST10','yuzde',10,5,true) RETURNING id")).rows[0].id;
 });
 test.after(async () => {
+  if (altPaketZurueck) await altPaketZurueck();
   await aufraeumen();
   for (const k of kimlikVorher || []) await q('UPDATE users SET tc_dogrulama_durumu=$2 WHERE id=$1', [k.id, k.tc_dogrulama_durumu]);
   // iyzico-Einstellung exakt wiederherstellen

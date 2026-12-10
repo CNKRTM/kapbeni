@@ -149,7 +149,7 @@ test('Punkt 5: „isteğe bağlı“ mit echtem Leerzeichen und richtungsneutral
   assert.doesNotMatch(css, /\.kb-ivm \.iv-opt\{[^}]*margin-left/);
   assert.doesNotMatch(css, /\.kb-f \.opt\{[^}]*margin-left/);
   assert.match(lies(SRC, 'components', 'SellModal.tsx'), /<>\{' '\}<span className="iv-opt">\{t\('isteğe bağlı'\)\}<\/span><\/>/);
-  for (const f of [['components', 'AuthModal.tsx'], ['components', 'SuperKasse.tsx'], ['modals', 'PackagesModal.tsx']]) {
+  for (const f of [['components', 'AuthModal.tsx'], ['components', 'SuperKasse.tsx']]) {   // PackagesModal seit Fix 12 entfernt
     assert.match(lies(SRC, ...f), /<>\{' '\}<span className="opt">\{t\('isteğe bağlı'\)\}<\/span><\/>/, f.join('/'));
   }
   // Übersetzung AR vorhanden

@@ -193,5 +193,16 @@ async function kimlikSicher(ids) {
  */
 const NUR_TESTLAUF_SQL = "(user_agent IS NULL OR user_agent NOT ILIKE 'Mozilla/%')";
 
+/**
+ * Fix 12 (10.12.2026): Die alten İlan-hakkı-Pakete (paketler 2–6) sind seit dem Preisplan aktif=false.
+ * Tests des bestehenden Paket-Zahlwegs (Etappe 1, Kupon, Muhasebe, Fix 2) schalten sie für ihre Dauer ein und
+ * stellen danach den vorherigen Zustand je Zeile wieder her. Rückgabe: Funktion zum Zurücksetzen.
+ */
+async function altPaketlerAc() {
+  const vorher = (await q('SELECT id, aktif FROM paketler WHERE id BETWEEN 2 AND 6')).rows;
+  await q('UPDATE paketler SET aktif=true WHERE id BETWEEN 2 AND 6');
+  return async () => { for (const r of vorher) await q('UPDATE paketler SET aktif=$2 WHERE id=$1', [r.id, r.aktif]); };
+}
+
 module.exports = { NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
-  TEST_HOST, TURNSTILE_TEST_TOKEN, rufeRoh, testAdminAktiv, testAdminOturum, testAdminAufraeumen };
+  TEST_HOST, TURNSTILE_TEST_TOKEN, rufeRoh, testAdminAktiv, testAdminOturum, testAdminAufraeumen, altPaketlerAc };

@@ -3,28 +3,43 @@
 //  Preise bireysel/kurumsal (super_fiyatlar), Kategorie-Faktor je Hauptkategorie,
 //  laufende Süper-İlanlar, Süper-Bestellungen und Kurumsal-Kontingente.
 //  Rechte: Modul „paketler“ (admin/yetki.js) – Lesen = oku, Ändern = duzenle.
+//  Fix 12 (10.12.2026, Preisplan): Preise werden BRUTTO (inkl. KDV) gepflegt → super_fiyatlar.brutto_fiyat,
+//  fiyat = abgeleiteter Nettowert. KDV-Satz global als Ayar kdv_orani. Startaktion „İlk 3 ay ücretsiz“
+//  (GET/PUT /admin/api/super/kampanya). Admin-Kontingent jetzt für alle Konten (Burak: „gleiches Recht für alle“).
 // ════════════════════════════════════════════════════════════════════════════
 module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
   const q = (sql, p) => db.query(sql, p);
+  const KDV = require('../api/src/lib/kdv');
+  const KA = require('../api/src/lib/kampanya');
+  // Netto (2 Stellen) zu einem Brutto, passend zur Kasse (KDV.satirBrutto)
+  const nettoVon = (brutto, oran) => KDV.nettoAusBrutto(KDV.kurus(brutto), oran) / 100;
   const zahl = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
-  const SATIR = ['ad', 'fiyat', 'gun', 'birim', 'birim_gun', 'kdv_orani', 'aktif', 'sira'];
+  const SATIR = ['ad', 'brutto_fiyat', 'fiyat', 'kdv_orani', 'gun', 'birim', 'birim_gun', 'aktif', 'sira'];
 
   // Eingaben prüfen; tur entscheidet, ob birim Pflicht ist. → { w } oder { hata }
   function pruefen(b, tur, teil) {
     const w = {};
     if (b.ad !== undefined) { const ad = String(b.ad || '').trim().slice(0, 120); if (!ad) return { hata: 'Ad zorunlu' }; w.ad = ad; }
-    if (b.fiyat !== undefined) { const f = zahl(b.fiyat, 1, 1000000); if (f == null) return { hata: 'Fiyat 1 ile 1.000.000 TL arasında olmalı' }; w.fiyat = Math.round(f * 100) / 100; }
+    // Fix 12: eingegebener Preis = KDV dahil
+    if (b.fiyat !== undefined) { const f = zahl(b.fiyat, 1, 1000000); if (f == null) return { hata: 'Fiyat 1 ile 1.000.000 TL arasında olmalı' }; w.brutto_fiyat = Math.round(f * 100) / 100; }
     if (b.gun !== undefined) { const g = zahl(b.gun, 1, 365); if (g == null || !Number.isInteger(g)) return { hata: 'Gün 1–365 arası tam sayı olmalı' }; w.gun = g; }
     if (b.birim_gun !== undefined) { const g = zahl(b.birim_gun, 1, 60); if (g == null || !Number.isInteger(g)) return { hata: 'Birim günü 1–60 arası olmalı' }; w.birim_gun = g; }
-    if (b.kdv_orani !== undefined) { const k = zahl(b.kdv_orani, 0, 50); if (k == null) return { hata: 'KDV oranı 0–50 arası olmalı' }; w.kdv_orani = k; }
     if (b.sira !== undefined) { const s = zahl(b.sira, -1000, 1000); if (s == null) return { hata: 'Sıra geçersiz' }; w.sira = Math.round(s); }
     if (b.aktif !== undefined) w.aktif = b.aktif === true || b.aktif === 'true';
     if (tur === 'kurumsal' && b.birim !== undefined) { const n = zahl(b.birim, 1, 1000); if (n == null || !Number.isInteger(n)) return { hata: 'Birim 1–1000 arası tam sayı olmalı' }; w.birim = n; }
     if (!teil) {
-      for (const k of ['ad', 'fiyat', 'gun']) if (w[k] === undefined) return { hata: `${k} zorunlu` };
+      for (const k of ['ad', 'brutto_fiyat', 'gun']) if (w[k] === undefined) return { hata: `${k === 'brutto_fiyat' ? 'fiyat' : k} zorunlu` };
       if (tur === 'kurumsal' && w.birim === undefined) return { hata: 'Kurumsal pakette birim zorunlu' };
     }
     return { w };
+  }
+  // Brutto → Netto + KDV-Satz ergänzen; Bruttopreise, die sich nicht exakt aus einem Netto bilden lassen, ablehnen
+  async function bruttoErgaenzen(w) {
+    if (w.brutto_fiyat === undefined) return null;
+    const oran = await KA.kdvOrani(db);
+    if (!KDV.bruttoPasst(w.brutto_fiyat, oran)) return `Bu KDV dahil fiyat %${oran} KDV ile kuruşu kuruşuna bölünemiyor; 1 kuruş farklı bir tutar girin.`;
+    w.fiyat = nettoVon(w.brutto_fiyat, oran); w.kdv_orani = oran;
+    return null;
   }
 
   app.get('/admin/api/super/fiyatlar', adminAuth, async (req, res) => {
@@ -32,7 +47,9 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       const { rows } = await q('SELECT * FROM super_fiyatlar ORDER BY tur DESC, sira, id');
       const { rows: f } = await q(`SELECT k.id AS kategori_id, k.ad, k.slug, f.faktor, f.updated_at FROM kategoriler k
          LEFT JOIN super_kategori_faktor f ON f.kategori_id=k.id WHERE k.ust_id IS NULL ORDER BY k.sira, k.id`);
-      res.json({ fiyatlar: rows.map((r) => ({ ...r, fiyat: Number(r.fiyat), kdv_orani: Number(r.kdv_orani) })),
+      // Fix 12: fiyat = Brutto (KDV dahil, so wird gepflegt), netto zur Information
+      res.json({ fiyatlar: rows.map((r) => ({ ...r, fiyat: Number(r.brutto_fiyat), netto: Number(r.fiyat), kdv_orani: Number(r.kdv_orani) })),
+        kdv_orani: await KA.kdvOrani(db), kampanya: await kampanyaGorunum(),
         faktorler: f.map((r) => ({ ...r, faktor: r.faktor == null ? 1 : Number(r.faktor) })) });
     } catch (e) { hataYanit(res, e, 'super/fiyatlar'); }
   });
@@ -46,9 +63,10 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       if (tur === 'kurumsal' && !kod.startsWith('kurumsal_')) return res.status(400).json({ hata: 'Kurumsal kodlar „kurumsal_“ ile başlamalı' });
       if (tur === 'bireysel' && kod.startsWith('kurumsal_')) return res.status(400).json({ hata: 'Bireysel kod „kurumsal_“ ile başlayamaz' });
       const { w, hata } = pruefen(b, tur, false); if (hata) return res.status(400).json({ hata });
-      const { rows: [r] } = await q(`INSERT INTO super_fiyatlar (kod, tur, ad, gun, birim, birim_gun, fiyat, kdv_orani, aktif, sira)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [kod, tur, w.ad, w.gun, tur === 'kurumsal' ? w.birim : null, w.birim_gun ?? 7, w.fiyat, w.kdv_orani ?? 20, w.aktif !== false, w.sira ?? 0]);
+      const bh = await bruttoErgaenzen(w); if (bh) return res.status(400).json({ hata: bh });
+      const { rows: [r] } = await q(`INSERT INTO super_fiyatlar (kod, tur, ad, gun, birim, birim_gun, fiyat, brutto_fiyat, kdv_orani, aktif, sira)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [kod, tur, w.ad, w.gun, tur === 'kurumsal' ? w.birim : null, w.birim_gun ?? 7, w.fiyat, w.brutto_fiyat, w.kdv_orani, w.aktif !== false, w.sira ?? 0]);
       await Y.adminLog(req, { olay: 'super.fiyat_ekle', hedefTip: 'super_fiyat', hedefId: r.id, hedefOzet: kod, sonraki: w });
 
       res.json({ ok: true, fiyat: r });
@@ -63,6 +81,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       const alt = (await q('SELECT * FROM super_fiyatlar WHERE id=$1', [req.params.id])).rows[0];
       if (!alt) return res.status(404).json({ hata: 'Bulunamadı' });
       const { w, hata } = pruefen(req.body || {}, alt.tur, true); if (hata) return res.status(400).json({ hata });
+      const bh = await bruttoErgaenzen(w); if (bh) return res.status(400).json({ hata: bh });
       const k = Object.keys(w).filter((x) => SATIR.includes(x));
       if (!k.length) return res.status(400).json({ hata: 'Alan yok' });
       await q(`UPDATE super_fiyatlar SET ${k.map((x, i) => `${x}=$${i + 2}`).join(', ')}, updated_at=now() WHERE id=$1`, [alt.id, ...k.map((x) => w[x])]);
@@ -71,6 +90,56 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
 
       res.json({ ok: true });
     } catch (e) { hataYanit(res, e, 'super/fiyat_guncelle'); }
+  });
+
+  // ── Fix 12: Startaktion „İlk 3 ay ücretsiz“ + KDV-Satz ───────────────────────────────────────
+  async function kampanyaGorunum() {
+    const k = await KA.durum(db, { frisch: true });
+    return { ...k, bugun: KA.bugun(), oneri_bitis: KA.ayEkle(k.baslangic || KA.bugun(), 3) };
+  }
+  app.get('/admin/api/super/kampanya', adminAuth, async (req, res) => {
+    try { res.json({ kampanya: await kampanyaGorunum(), kdv_orani: await KA.kdvOrani(db) }); } catch (e) { hataYanit(res, e, 'super/kampanya'); }
+  });
+  // Body: { acik?: bool, baslangic?: 'YYYY-MM-DD'|'', bitis?: 'YYYY-MM-DD'|'', max_aktif?: 1–100, kdv_orani?: 0–50 }
+  // Einschalten ohne Daten: Start heute, Ende heute + 3 Monate (Burak: „ab Livegang/Aktivierung +3 Monate“).
+  app.put('/admin/api/super/kampanya', adminAuth, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const alt = await KA.ayarlar(db, { frisch: true });
+      const yeni = {};
+      const tarih = (v, ad) => { const s = String(v ?? '').trim(); if (s && !KA.TARIH.test(s)) throw Object.assign(new Error(`${ad} YYYY-AA-GG biçiminde olmalı`), { status: 400 }); return s; };
+      if (b.baslangic !== undefined) yeni.kampanya_ucretsiz_baslangic = tarih(b.baslangic, 'Başlangıç');
+      if (b.bitis !== undefined) yeni.kampanya_ucretsiz_bitis = tarih(b.bitis, 'Bitiş');
+      if (b.max_aktif !== undefined) { const n = zahl(b.max_aktif, 1, 100); if (n == null || !Number.isInteger(n)) return res.status(400).json({ hata: 'Aynı anda ücretsiz Süper sayısı 1–100 olmalı' }); yeni.kampanya_super_max_aktif = String(n); }
+      if (b.kdv_orani !== undefined) { const n = zahl(b.kdv_orani, 0, 50); if (n == null || !Number.isInteger(n)) return res.status(400).json({ hata: 'KDV oranı 0–50 arası tam sayı olmalı' }); yeni.kdv_orani = String(n); }
+      if (b.acik !== undefined) {
+        const acik = b.acik === true || b.acik === 'true' || b.acik === 1 || b.acik === '1';
+        yeni.kampanya_ucretsiz_acik = acik ? '1' : '0';
+        if (acik && alt.kampanya_ucretsiz_acik !== '1') {
+          const bas = yeni.kampanya_ucretsiz_baslangic ?? alt.kampanya_ucretsiz_baslangic ?? '';
+          const bit = yeni.kampanya_ucretsiz_bitis ?? alt.kampanya_ucretsiz_bitis ?? '';
+          // abgelaufener Zeitraum beim erneuten Einschalten → neu ab heute
+          if (!bas || (bit && bit < KA.bugun())) { yeni.kampanya_ucretsiz_baslangic = KA.bugun(); if (!b.bitis) yeni.kampanya_ucretsiz_bitis = KA.ayEkle(KA.bugun(), 3); }
+          else if (!bit) yeni.kampanya_ucretsiz_bitis = KA.ayEkle(bas, 3);
+        }
+      }
+      const bas = yeni.kampanya_ucretsiz_baslangic ?? alt.kampanya_ucretsiz_baslangic ?? '';
+      const bit = yeni.kampanya_ucretsiz_bitis ?? alt.kampanya_ucretsiz_bitis ?? '';
+      if (bas && bit && bit < bas) return res.status(400).json({ hata: 'Bitiş tarihi başlangıçtan önce olamaz' });
+      const degisen = Object.keys(yeni).filter((k) => (alt[k] ?? '') !== yeni[k]);
+      for (const k of degisen)
+        await q('INSERT INTO site_ayarlari(anahtar,deger,guncelleme) VALUES($1,$2,now()) ON CONFLICT (anahtar) DO UPDATE SET deger=$2, guncelleme=now()', [k, yeni[k]]);
+      // KDV-Satz geändert: Satz und Netto der Preiszeilen nachziehen (Brutto bleibt, Kunde zahlt denselben Preis)
+      if (degisen.includes('kdv_orani')) {
+        const oran = Number(yeni.kdv_orani);
+        const { rows } = await q('SELECT id, brutto_fiyat FROM super_fiyatlar');
+        for (const r of rows) await q('UPDATE super_fiyatlar SET kdv_orani=$2, fiyat=$3, updated_at=now() WHERE id=$1', [r.id, oran, nettoVon(r.brutto_fiyat, oran)]);
+      }
+      KA.onbellekSil();
+      if (degisen.length) await Y.adminLog(req, { olay: 'super.kampanya', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'ayar', hedefOzet: 'Süper İlan kampanyası / KDV',
+        onceki: Object.fromEntries(degisen.map((k) => [k, alt[k] ?? null])), sonraki: Object.fromEntries(degisen.map((k) => [k, yeni[k]])) });
+      res.json({ ok: true, degisen, kampanya: await kampanyaGorunum(), kdv_orani: await KA.kdvOrani(db) });
+    } catch (e) { if (e.status === 400) return res.status(400).json({ hata: e.message }); hataYanit(res, e, 'super/kampanya-kaydet'); }
   });
 
   app.put('/admin/api/super/faktor/:kategori_id(\\d+)', adminAuth, async (req, res) => {
@@ -106,8 +175,8 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
     try {
       const { rows } = await q(`SELECT s.id, s.siparis_no, s.musteri_no, s.tur, s.kalem_tipi, s.urun_adi, s.toplam, s.durum, s.durum_sebebi,
           s.saglayici_mod, s.ilan_id, s.urun_snapshot->>'kod' AS kod, s.urun_snapshot->>'gun' AS gun, s.urun_snapshot->>'faktor' AS faktor,
-          s.created_at, s.odendi_at, s.test_verisi
-        FROM paket_siparisleri s WHERE s.kalem_tipi IN ('super','super_kurumsal') ORDER BY s.id DESC LIMIT 200`);
+          s.created_at, s.odendi_at, s.test_verisi, s.kampanya
+        FROM paket_siparisleri s WHERE s.kalem_tipi IN ('super','super_kurumsal','super_sepet') ORDER BY s.id DESC LIMIT 200`);
       res.json(rows.map((r) => ({ ...r, toplam: Number(r.toplam) })));
     } catch (e) { hataYanit(res, e, 'super/siparisler'); }
   });
@@ -125,7 +194,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
   });
 
   // ── Fix 9 (G5): Kontingent ohne Zahlung (Kulanz, Test, Ausgleich) ─────────────────────────────
-  // Nur Gewerbekonten (hesap_tipi='kurumsal'), Begründung Pflicht (≥ 5 Zeichen), admin_log mit sebep.
+  // Seit Fix 12 für alle Konten (Bireysel und Kurumsal, Burak 10.12.2026), Begründung Pflicht (≥ 5 Zeichen), admin_log mit sebep.
   // Paket aus super_fiyatlar (tur='kurumsal') oder freie Menge (birim 1–200, gun 1–365, birim_gun 1–60).
   app.post('/admin/api/super/kontingent', adminAuth, async (req, res) => {
     try {
@@ -138,7 +207,6 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       const u = (await q(`SELECT id, musteri_no, hesap_tipi, durum, silindi_at, test_verisi, kb_gorunen_ad(users) AS ad
         FROM users WHERE ${mno ? 'musteri_no=$1' : 'id=$1'}`, [mno || uid])).rows[0];
       if (!u) return res.status(404).json({ hata: 'Müşteri bulunamadı' });
-      if (u.hesap_tipi !== 'kurumsal') return res.status(400).json({ hata: 'Kontenjan yalnızca kurumsal hesaplara tanımlanabilir' });
       if (u.silindi_at || u.durum === 'silindi') return res.status(400).json({ hata: 'Hesap silinmiş' });
       let birim, gun, bg, fid = null, paket = null;
       if (b.super_fiyat_id != null && b.super_fiyat_id !== '') {
@@ -155,7 +223,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
         VALUES ($1, NULL, $2, $3, $3, $4, now() + make_interval(days => $5), $6, 'admin', $7, $8) RETURNING *`,
       [u.id, fid, birim, bg, gun, !!u.test_verisi, req.admin?.id || null, sebep]);
       await Y.adminLog(req, { olay: 'super.kontingent_tanimla', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'super_kontingent', hedefId: k.id,
-        hedefOzet: `${u.musteri_no} · ${birim} birim / ${gun} gün${paket ? ' · ' + paket : ''} (ücretsiz)`,
+        hedefOzet: `${u.musteri_no} · ${u.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel'} · ${birim} birim / ${gun} gün${paket ? ' · ' + paket : ''} (ücretsiz)`,
         sonraki: { user_id: u.id, musteri_no: u.musteri_no, super_fiyat_id: fid, birim_toplam: birim, birim_gun: bg, gun, bitis: k.bitis }, sebep });
       res.status(201).json(k);
     } catch (e) { hataYanit(res, e, 'super/kontingent-tanimla'); }

@@ -1,0 +1,33 @@
+// Übersetzungen Fix-Paket 12 (10.12.2026: Preisplan, Süper İlan / Kurumsal-Pakete, Startaktion „İlk 3 ay ücretsiz“) – Arabisch.
+// Schlüssel = türkischer Originaltext (lib/dil.ts). Die letzten drei Einträge sind Servermeldungen (lib/superIlan.js, routes/odeme.js).
+const s: Record<string, string> = {
+  "İlan vermek ücretsiz. Öne çıkmak uygun fiyatlı.": "نشر الإعلانات مجاني. والتميّز بسعر مناسب.",
+  "Kap Beni’de ilan sayısı sınırı yok. İstersen ilanını Süper İlan ile ana sayfada ve kategorinde öne çıkan alanda gösterebilirsin.": "لا يوجد حد لعدد الإعلانات في Kap Beni. يمكنك إن شئت عرض إعلانك في المنطقة المميزة في الصفحة الرئيسية وفي فئتك باستخدام Süper İlan.",
+  "Bireysel – Süper İlan": "فردي – Süper İlan",
+  "Fiyatlara KDV dahildir.": "الأسعار تشمل ضريبة القيمة المضافة (KDV).",
+  "En avantajlı": "الأوفر",
+  "İlanın, seçtiğin süre boyunca ana sayfadaki ve kategorindeki Süper İlan alanında diğer Süper İlanlarla dönüşümlü gösterilir. Süper İlan satışı garanti etmez, yalnızca görünürlüğü artırır.": "يُعرض إعلانك طوال المدة التي تختارها في منطقة Süper İlan في الصفحة الرئيسية وفي فئتك بالتناوب مع إعلانات Süper İlan الأخرى. لا يضمن Süper İlan البيع، بل يزيد الظهور فقط.",
+  "Kurumsal – Süper Paketleri": "الشركات – باقات Süper",
+  "30 gün geçerli, fiyatlara KDV dahildir.": "صالحة 30 يومًا، والأسعار تشمل ضريبة القيمة المضافة (KDV).",
+  "{n} Süper hafta": "{n} أسابيع Süper",
+  "1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.": "أسبوع Süper واحد يعني عرض أحد إعلاناتك كـ Süper İlan لمدة 7 أيام. يمكنك توزيع الأسابيع على إعلاناتك كما تشاء. تنتهي الأسابيع غير المستخدمة بعد 30 يومًا. لا يوجد تجديد تلقائي.",
+  "Kap Beni yalnızca ilan platformudur, alım satımın tarafı değildir. Satıcılar T.C. kimlik numarası ile doğrulanır. Fiyatlara %{n} KDV dahildir; faturanız e-posta ile gönderilir.": "Kap Beni منصة إعلانات فقط وليست طرفًا في البيع أو الشراء. يتم التحقق من البائعين برقم الهوية التركية (T.C.). الأسعار تشمل ضريبة القيمة المضافة بنسبة {n}% (KDV)؛ وتُرسل فاتورتك بالبريد الإلكتروني.",
+  "İlk 3 ay ücretsiz": "أول 3 أشهر مجانًا",
+  "Kampanya: ücretsiz ({tarih} tarihine kadar)": "حملة: مجانًا (حتى {tarih})",
+  "Kampanya: ücretsiz": "حملة: مجانًا",
+  "Kampanya": "حملة",
+  "Fiyat (KDV dahil)": "السعر (شامل الضريبة)",
+  "Kampanya süresince ücret alınmaz, ödeme sayfası açılmaz ve fatura düzenlenmez.": "خلال الحملة لا يتم تحصيل أي رسوم ولا تُفتح صفحة دفع ولا تُصدر فاتورة.",
+  "Ücretsiz etkinleştir": "تفعيل مجاني",
+  "Etkinleştiriliyor…": "جارٍ التفعيل…",
+  "Süper hakların hesabına tanımlandı.": "تمت إضافة حقوق Süper إلى حسابك.",
+  "İlanların Süper oldu.": "أصبحت إعلاناتك Süper.",
+  "Kampanya kapsamında ücretsiz etkinleştirildi. Sipariş no: {no}": "تم التفعيل مجانًا ضمن الحملة. رقم الطلب: {no}",
+  "Kampanya kapsamında ücretsiz, fatura düzenlenmez.": "مجاني ضمن الحملة، ولا تُصدر فاتورة.",
+  "Ücretsiz etkinleştirildi": "تم التفعيل مجانًا",
+  "Paketleri gör": "عرض الباقات",
+  "Kampanya süresince aktif bir Süper İlan uzatılamaz. Süresi bitince yeniden ücretsiz Süper yapabilirsin.": "خلال الحملة لا يمكن تمديد Süper İlan نشط. عند انتهائه يمكنك جعله Süper مجانًا مرة أخرى.",
+  "Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.": "خلال الحملة يمكن استخدام باقة شركات مجانية واحدة فقط في الوقت نفسه. يمكنك الحصول على باقة جديدة بعد استخدام حقوقك الحالية.",
+  "Kampanya uygulanamadı. Lütfen tekrar deneyin.": "تعذّر تطبيق الحملة. يرجى المحاولة مرة أخرى.",
+}
+export default s

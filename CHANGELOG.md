@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.119.0 — 2026-12-10
+
+Fix 12: Preisplan (Süper 29/99/349 TL, Kurumsal-Kontingente 499/1.299/2.999 TL inkl. KDV), Startaktion İlk 3 ay ücretsiz (Admin-Schalter, 0-TL-Weg ohne Gateway), Bireysel-Admin-Kontingent, alte Pakete inaktiv
+
+- docs: Chronik Fix 11 (v1.118.0/v1.118.1)
+
 ## 1.118.1 — 2026-12-10
 
 Fix 11: MERSİS im İşletme-Fenster ohne Pflicht-Sternchen (wie Kayıt und Server)

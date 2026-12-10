@@ -16,11 +16,15 @@
 //  - Seit 07.12.2026 (Sitzung 24): super_fiyatlar.fiyat ist NETTO, brutto = lib/kdv.js je Zeile.
 //    Die öffentliche Liste liefert fiyat = brutto (Anzeige groß) und netto (Anzeige „+ %20 KDV“).
 //  - Sammelkasse: hesaplaSepet() → kalem_tipi 'super_sepet' mit Zeilen in siparis_kalemleri.
+//  - Fix 12 (10.12.2026, Preisplan): maßgeblich ist super_fiyatlar.brutto_fiyat (inkl. KDV, Satz aus Ayar kdv_orani,
+//    lib/kampanya.js). Zeilen über KDV.satirBrutto (29 / 99 / 349 TL kommen exakt an). fiyat (netto) nur noch Altleser.
+//    Startaktion (lib/kampanya.js): Betrag 0 TL, kampanya=true, kein Kupon; Missbrauchsschutz kampanyaKontrol*().
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
 const { oeffentlichSql } = require('./oeffentlich');
 const { SiparisHata } = require('./paketSiparis');
 const KDV = require('./kdv');
+const KA = require('./kampanya');
 
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
 
@@ -33,12 +37,17 @@ class SuperHata extends SiparisHata {}
 /** Öffentliche Preisliste (nur aktive Zeilen) + Faktor je Hauptkategorie (slug → Zahl). */
 async function fiyatListesi(db = pool) {
   const { rows } = await db.query('SELECT * FROM super_fiyatlar WHERE aktif ORDER BY sira, id');
+  const oran = await KA.kdvOrani(db);
+  const kamp = await KA.durum(db);
+  // fiyat = brutto (Anzeige, immer inkl. KDV), netto nur zur Information
+  const p = (r) => { const z = KDV.satirBrutto(r.brutto_fiyat, 1, oran); return { fiyat: z.tutar_kurus / 100, netto: z.netto_kurus / 100, kdv_orani: oran }; };
   const { rows: f } = await db.query(`SELECT k.slug, f.faktor FROM super_kategori_faktor f JOIN kategoriler k ON k.id=f.kategori_id
      WHERE k.ust_id IS NULL ORDER BY k.sira, k.id`);
   return {
-    bireysel: rows.filter((r) => r.tur === 'bireysel').map((r) => ({ kod: r.kod, gun: r.gun, netto: Number(r.fiyat), fiyat: KDV.bruttoTl(r.fiyat, r.kdv_orani), kdv_orani: Number(r.kdv_orani), ad: r.ad })),
-    kurumsal: rows.filter((r) => r.tur === 'kurumsal').map((r) => ({ kod: r.kod, birim: r.birim, birim_gun: r.birim_gun, gun: r.gun, netto: Number(r.fiyat), fiyat: KDV.bruttoTl(r.fiyat, r.kdv_orani), kdv_orani: Number(r.kdv_orani), ad: r.ad })),
-    kdv_dahil: false,
+    bireysel: rows.filter((r) => r.tur === 'bireysel').map((r) => ({ kod: r.kod, gun: r.gun, ...p(r), ad: r.ad })),
+    kurumsal: rows.filter((r) => r.tur === 'kurumsal').map((r) => ({ kod: r.kod, birim: r.birim, birim_gun: r.birim_gun, gun: r.gun, ...p(r), ad: r.ad })),
+    kdv_dahil: true,
+    kampanya: KA.oeffentlich(kamp),
     kategori_faktor: Object.fromEntries(f.map((x) => [x.slug, Number(x.faktor)])),
   };
 }
@@ -85,6 +94,31 @@ async function kuponUygula(db, user, kod, kapsam, satirlar, opt = {}) {
   return { ...r, gorunum: K.gorunum(r.kupon, r.indirimNettoKurus) };
 }
 
+// ── Fix 12: Missbrauchsschutz während der Startaktion ──────────────────────────
+// Begründung (Bericht 27-fix12): (1) Ein laufendes Süper wird in der Aktion nicht gratis verlängert – sonst ließe sich
+// ein İlan dauerhaft kostenlos oben halten und verdrängt andere (Startseite hat 8 Plätze, Rotation). (2) Je Konto
+// höchstens N gleichzeitig aktive Gratis-Süper (Ayar kampanya_super_max_aktif, Standard 5) – ein Händler mit vielen
+// İlanlar soll die Süper-Fläche nicht allein füllen. (3) Kurumsal: nur ein Gratis-Kontingent zur Zeit (erst wenn es
+// aufgebraucht oder abgelaufen ist, das nächste). Dazu gelten wie immer Kimlik-Pflicht (İlan muss yayında sein)
+// und die Bremse 5 Bestellungen je 30 min (routes/odeme.js).
+const KAMPANYA_UZATMA = 'Kampanya süresince aktif bir Süper İlan uzatılamaz. Süresi bitince yeniden ücretsiz Süper yapabilirsin.';
+async function kampanyaKontrolSuper(db, user, ilanlar, kamp) {
+  if (ilanlar.some((i) => i.super_aktif)) throw new SuperHata(KAMPANYA_UZATMA, 409, { kampanya: true });
+  // laufende Gratis-Süper: Kampagnen-Buchung, deren Ende noch in der Zukunft liegt (yeni_bitis hat ms-Genauigkeit,
+  // boost_bitis µs – deshalb kein Gleichheitsvergleich)
+  const { rows: [r] } = await db.query(`SELECT count(DISTINCT i.id)::int AS n FROM ilanlar i
+      JOIN super_hareketleri h ON h.ilan_id = i.id AND h.yeni_bitis > now()
+      JOIN paket_siparisleri s ON s.id = h.siparis_id AND s.kampanya
+     WHERE i.user_id = $1 AND ${superSql('i')}`, [user.id]);
+  if (r.n + ilanlar.length > kamp.max_aktif)
+    throw new SuperHata(`Kampanya süresince aynı anda en fazla ${kamp.max_aktif} ücretsiz Süper İlan kullanılabilir.`, 409, { kampanya: true, max_aktif: kamp.max_aktif });
+}
+async function kampanyaKontrolKurumsal(db, user) {
+  const { rows: [r] } = await db.query(`SELECT count(*)::int AS n FROM super_kontingent k JOIN paket_siparisleri s ON s.id = k.siparis_id AND s.kampanya
+     WHERE k.user_id = $1 AND k.iptal_at IS NULL AND k.bitis > now() AND k.birim_kalan > 0`, [user.id]);
+  if (r.n > 0) throw new SuperHata('Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.', 409, { kampanya: true });
+}
+
 /**
  * Preis für Süper auf ein eigenes İlan (bireysel-Stufe; auch kurumsal Konten dürfen einzeln kaufen).
  * Ergebnis passt zu paketSiparis.olustur(): { tur, kalem_tipi, super, ilan, kupon, urun_adi, snapshot, ...tutarlar }
@@ -94,15 +128,21 @@ async function hesaplaSuper(db, user, { ilan_id, kod, kupon_kodu }, opt = {}) {
   if (!f) throw new SuperHata('Süper İlan seçeneği bulunamadı.', 404);
   const ilan = await ilanKontrol(db, user, ilan_id);
   const ana = await anaKategori(db, ilan.kategori_id);
-  const netto = r2(Number(f.fiyat) * ana.faktor);   // Netto auf 2 Stellen (Faktor), brutto je Zeile in lib/kdv.js
+  const oran = await KA.kdvOrani(db);
+  const brutto = r2(Number(f.brutto_fiyat) * ana.faktor);   // Fix 12: Bruttopreis × Faktor, Netto daraus je Zeile
+  const z = KDV.satirBrutto(brutto, 1, oran);
+  const netto = z.netto_kurus / 100;
   // E2 (Fix 8a): einheitliche İlan-Nummer = ilan_no (wie auf der Detailseite); ilan_numarasi nur Rückfall für Altbestand
   const no = ilan.ilan_no || ilan.ilan_numarasi || ilan.id;
-  const k = await kuponUygula(db, user, kupon_kodu, 'super', [{ netto_kurus: KDV.kurus(netto), urun_kodu: f.kod }], opt);
-  return { tur: tur(user), kalem_tipi: 'super', super: f, ilan, kupon: k.kupon, kupon_gorunum: k.gorunum,
+  const kamp = await KA.durum(db, { frisch: true });
+  if (kamp.aktif) await kampanyaKontrolSuper(db, user, [ilan], kamp);
+  const k = kamp.aktif ? { kupon: null, gorunum: null, indirimNettoKurus: 0 }
+    : await kuponUygula(db, user, kupon_kodu, 'super', [{ netto_kurus: z.netto_kurus, urun_kodu: f.kod }], opt);
+  return { tur: tur(user), kalem_tipi: 'super', super: f, ilan, kupon: k.kupon, kupon_gorunum: k.gorunum, kampanya: kamp.aktif,
     urun_adi: `Kap Beni Süper İlan ${f.gun} gün (İlan No ${no})`,
-    snapshot: { kod: f.kod, ad: f.ad, gun: f.gun, fiyat: Number(f.fiyat), netto, faktor: ana.faktor, ana_kategori: ana.slug,
-      ilan_id: ilan.id, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, uzatma: !!ilan.super_aktif },
-    ...KDV.tutarlarNetto(netto, f.kdv_orani, k.indirimNettoKurus) };
+    snapshot: { kod: f.kod, ad: f.ad, gun: f.gun, fiyat: Number(f.fiyat), brutto, netto, faktor: ana.faktor, ana_kategori: ana.slug,
+      ilan_id: ilan.id, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, uzatma: !!ilan.super_aktif, ...(kamp.aktif ? { kampanya: true } : {}) },
+    ...(kamp.aktif ? KDV.kopfKampanya([z], oran) : KDV.kopfAusZeilen([z], k.indirimNettoKurus, oran)) };
 }
 
 /** Preis für ein Kurumsal-Kontingent. Nur kurumsal Konten (users.hesap_tipi, wie beim Paketkauf). */
@@ -111,11 +151,17 @@ async function hesaplaKurumsal(db, user, { kod, kupon_kodu }, opt = {}) {
   if (!require('./kurumsal').vknDurumu(user).ok) throw new SuperHata(require('./kurumsal').VKN_MESAJ, 403);   // Paket 26-K
   const f = (await db.query(`SELECT * FROM super_fiyatlar WHERE kod=$1 AND aktif AND tur='kurumsal'`, [String(kod || '').slice(0, 40)])).rows[0];
   if (!f) throw new SuperHata('Kurumsal Süper paketi bulunamadı.', 404);
-  const k = await kuponUygula(db, user, kupon_kodu, 'super_kurumsal', [{ netto_kurus: KDV.kurus(f.fiyat), urun_kodu: f.kod }], opt);
-  return { tur: 'kurumsal', kalem_tipi: 'super_kurumsal', super: f, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum,
+  const oran = await KA.kdvOrani(db);
+  const z = KDV.satirBrutto(f.brutto_fiyat, 1, oran);
+  const kamp = await KA.durum(db, { frisch: true });
+  if (kamp.aktif) await kampanyaKontrolKurumsal(db, user);
+  const k = kamp.aktif ? { kupon: null, gorunum: null, indirimNettoKurus: 0 }
+    : await kuponUygula(db, user, kupon_kodu, 'super_kurumsal', [{ netto_kurus: z.netto_kurus, urun_kodu: f.kod }], opt);
+  return { tur: 'kurumsal', kalem_tipi: 'super_kurumsal', super: f, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kampanya: kamp.aktif,
     urun_adi: `Kap Beni ${f.ad} (${f.birim} × ${f.birim_gun} gün Süper İlan, ${f.gun} gün geçerli)`,
-    snapshot: { kod: f.kod, ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, fiyat: Number(f.fiyat), netto: Number(f.fiyat) },
-    ...KDV.tutarlarNetto(Number(f.fiyat), f.kdv_orani, k.indirimNettoKurus) };
+    snapshot: { kod: f.kod, ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, fiyat: Number(f.fiyat), brutto: Number(f.brutto_fiyat), netto: z.netto_kurus / 100,
+      ...(kamp.aktif ? { kampanya: true } : {}) },
+    ...(kamp.aktif ? KDV.kopfKampanya([z], oran) : KDV.kopfAusZeilen([z], k.indirimNettoKurus, oran)) };
 }
 
 // Fester Rechnungstext je Laufzeit (D-1: gleicher Text = gleicher KolayBi-Artikel; ohne Datum/Nummer)
@@ -134,6 +180,7 @@ async function hesaplaSepet(db, user, b = {}, opt = {}) {
   if (liste.length > SEPET_MAX) throw new SuperHata(`En fazla ${SEPET_MAX} ilan seçebilirsiniz.`, 400);
   const { rows: fl } = await db.query(`SELECT * FROM super_fiyatlar WHERE aktif AND tur='bireysel'`);
   const fiyatlar = new Map(fl.map((f) => [f.kod, f]));
+  const oran = await KA.kdvOrani(db);
   const gesehen = new Set();
   const kalemler = [];
   for (const [k, x] of liste.entries()) {
@@ -144,20 +191,25 @@ async function hesaplaSepet(db, user, b = {}, opt = {}) {
     gesehen.add(ilan.id);
     if (ilan.super_aktif) throw new SuperHata('Bu ilan zaten Süper.', 409, { ilan_id: ilan.id });
     const ana = await anaKategori(db, ilan.kategori_id);
-    const netto = r2(Number(f.fiyat) * ana.faktor);
-    const s = KDV.satir(netto, 1, f.kdv_orani);
+    const brutto = r2(Number(f.brutto_fiyat) * ana.faktor);   // Fix 12: Bruttopreis
+    const s = KDV.satirBrutto(brutto, 1, oran);
+    const netto = s.netto_kurus / 100;
     const no = ilan.ilan_no || ilan.ilan_numarasi || ilan.id;   // E2: einheitlich ilan_no
     kalemler.push({ sira: k + 1, kalem_tipi: 'super', ilan_id: ilan.id, super_fiyat_id: f.id,
       kod: GATEWAY_KOD[f.gun] || `SUPER_ILAN_${f.gun}GUN`, ad: kalemAd(f.gun), aciklama: `İlan No ${no}`, adet: 1, gun: f.gun,
       faktor: ana.faktor, ...s,
-      snapshot: { fiyat_kod: f.kod, liste_netto: Number(f.fiyat), netto, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, ana_kategori: ana.slug } });
+      snapshot: { fiyat_kod: f.kod, liste_netto: Number(f.fiyat), liste_brutto: Number(f.brutto_fiyat), brutto, netto, ilan_uuid: String(ilan.uuid), ilan_no: no, baslik: ilan.baslik, ana_kategori: ana.slug } });
   }
+  // Fix 12: Startaktion – Zeilen zum Listenpreis, Kopf mit 100 % Belegrabatt, kein Kupon
+  const kamp = await KA.durum(db, { frisch: true });
+  if (kamp.aktif) await kampanyaKontrolSuper(db, user, kalemler.map(() => ({ super_aktif: false })), kamp);   // laufende Süper lehnt die Schleife oben schon ab
   // Kupon (08.12.2026): Belegrabatt netto auf den Kopf, Positionen bleiben beim vollen Listenpreis
-  const k = await kuponUygula(db, user, b.kupon_kodu, 'super', kalemler.map((s) => ({ netto_kurus: s.netto_kurus, urun_kodu: s.snapshot.fiyat_kod })), opt);
-  return { tur: tur(user), kalem_tipi: 'super_sepet', super: null, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kalemler,
+  const k = kamp.aktif ? { kupon: null, gorunum: null, indirimNettoKurus: 0 }
+    : await kuponUygula(db, user, b.kupon_kodu, 'super', kalemler.map((s) => ({ netto_kurus: s.netto_kurus, urun_kodu: s.snapshot.fiyat_kod })), opt);
+  return { tur: tur(user), kalem_tipi: 'super_sepet', super: null, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kalemler, kampanya: kamp.aktif,
     urun_adi: `Kap Beni Süper İlan (${kalemler.length} ilan)`,
-    snapshot: { adet: kalemler.length, kalemler: kalemler.map((s) => ({ ilan_id: s.ilan_id, ilan_uuid: s.snapshot.ilan_uuid, gun: s.gun, kod: s.kod })) },
-    ...KDV.kopfAusZeilen(kalemler, k.indirimNettoKurus) };
+    snapshot: { adet: kalemler.length, kalemler: kalemler.map((s) => ({ ilan_id: s.ilan_id, ilan_uuid: s.snapshot.ilan_uuid, gun: s.gun, kod: s.kod })), ...(kamp.aktif ? { kampanya: true } : {}) },
+    ...(kamp.aktif ? KDV.kopfKampanya(kalemler, oran) : KDV.kopfAusZeilen(kalemler, k.indirimNettoKurus, oran)) };
 }
 
 /**
@@ -228,13 +280,14 @@ async function benim(userId) {
     FROM ilanlar i WHERE i.user_id=$1 AND (${oeffentlichSql('i')} OR ${superSql('i')})
     ORDER BY (${superSql('i')}) DESC, i.created_at DESC LIMIT 200`, [userId]);
   // Süper-Preise je İlan (Kategorie-Faktor), netto + brutto – für die Auswahl in İlanlarım (Sammelkasse)
-  const { rows: fl } = await pool.query(`SELECT kod, gun, fiyat, kdv_orani FROM super_fiyatlar WHERE aktif AND tur='bireysel' ORDER BY sira, id`);
+  const { rows: fl } = await pool.query(`SELECT kod, gun, fiyat, brutto_fiyat FROM super_fiyatlar WHERE aktif AND tur='bireysel' ORDER BY sira, id`);
+  const oran = await KA.kdvOrani(pool);
   const faktorCache = new Map();
   const ilanlar = [];
   for (const r of rows) {
     if (!faktorCache.has(r.kategori_id)) faktorCache.set(r.kategori_id, (await anaKategori(pool, r.kategori_id)).faktor);
     const faktor = faktorCache.get(r.kategori_id);
-    const sf = fl.map((f) => { const netto = r2(Number(f.fiyat) * faktor); return { kod: f.kod, gun: f.gun, netto, brutto: KDV.bruttoTl(netto, f.kdv_orani) }; });
+    const sf = fl.map((f) => { const z = KDV.satirBrutto(r2(Number(f.brutto_fiyat) * faktor), 1, oran); return { kod: f.kod, gun: f.gun, netto: z.netto_kurus / 100, brutto: z.tutar_kurus / 100 }; });
     const { kategori_id, ...rest } = r;
     ilanlar.push({ ...rest, uuid: String(r.uuid), fiyat: Number(r.fiyat), faktor, super_fiyatlar: sf });
   }

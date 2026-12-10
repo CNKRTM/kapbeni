@@ -42,6 +42,25 @@ function satir(nettoTl, adet = 1, oran = KDV_ORANI) {
   return { netto_kurus: n, kdv_kurus: b - n, tutar_kurus: b, kdv_orani: Number(oran) };
 }
 
+/**
+ * Fix 12 (10.12.2026): Zeile aus einem BRUTTOPREIS (inkl. KDV, so steht er seit Fix 12 in super_fiyatlar.brutto_fiyat).
+ * tutar = brutto exakt; netto = brutto ÷ (1 + Satz) auf Kuruş gerundet; kdv = tutar − netto.
+ * Beispiel 29,00 → netto 24,17, KDV 4,83. Damit kommen 29 / 99 / 349 TL genau so an der Kasse an.
+ */
+function satirBrutto(bruttoTl, adet = 1, oran = KDV_ORANI) {
+  const b = kurus(bruttoTl) * Math.max(1, Math.trunc(Number(adet) || 1));
+  const n = nettoAusBrutto(b, oran);
+  return { netto_kurus: n, kdv_kurus: b - n, tutar_kurus: b, kdv_orani: Number(oran) };
+}
+/** Netto (Kuruş) zu Brutto (Kuruş), so gewählt, dass bruttoKurus(netto) wieder genau brutto ergibt (Gateway-Regel je Zeile). */
+function nettoAusBrutto(bKurus, oran = KDV_ORANI) {
+  const n = Math.round((bKurus * 100) / (100 + Number(oran)));
+  for (const x of [n, n - 1, n + 1]) if (bruttoKurus(x, oran) === bKurus) return x;
+  return n;
+}
+/** Lässt sich der Bruttopreis exakt aus einem Netto bilden? (Admin-Prüfung, sonst weicht die Kasse um 1 Kuruş ab) */
+const bruttoPasst = (bruttoTl, oran = KDV_ORANI) => bruttoKurus(nettoAusBrutto(kurus(bruttoTl), oran), oran) === kurus(bruttoTl);
+
 /** Brutto in TL zu einem Netto in TL (für Anzeigen/Preislisten). */
 const bruttoTl = (nettoTl, oran = KDV_ORANI) => tl(bruttoKurus(kurus(nettoTl), oran));
 
@@ -74,6 +93,22 @@ function tutarlarNetto(nettoTl, oran = KDV_ORANI, indirimNettoKurus = 0) {
   return kopfAusZeilen([s], indirimNettoKurus, oran);
 }
 
+/** Fix 12: wie tutarlarNetto, aber aus dem Bruttopreis (Ein-Zeilen-Bestellung). */
+function tutarlarBrutto(bruttoTl, oran = KDV_ORANI, indirimNettoKurus = 0) {
+  return kopfAusZeilen([satirBrutto(bruttoTl, 1, oran)], indirimNettoKurus, oran);
+}
+
+/**
+ * Fix 12, Startaktion: Kopf mit 100 % Belegrabatt. Zeilen bleiben beim Listenpreis (Dokumentation des Normalpreises),
+ * matrah = kdv = toplam = 0. Nur für Bestellungen mit kampanya=true.
+ */
+function kopfKampanya(satirlar, oran = KDV_ORANI) {
+  const netto = satirlar.reduce((a, s) => a + s.netto_kurus, 0);
+  const liste = satirlar.reduce((a, s) => a + s.tutar_kurus, 0);
+  return { liste_fiyati: tl(liste), indirim: tl(liste), toplam: 0, ara_toplam: 0, kdv_orani: Number(oran), kdv_tutari: 0,
+    netto_toplam: tl(netto), indirim_netto: tl(netto), matrah: 0, toplam_kurus: 0 };
+}
+
 /**
  * Kopf-Felder für paket_siparisleri aus Zeilen (Kuruş) + Belegrabatt (Kupon, netto).
  * liste_fiyati = Brutto vor Rabatt, indirim = Brutto-Differenz (Anzeige), ara_toplam = matrah (netto nach Rabatt).
@@ -86,4 +121,4 @@ function kopfAusZeilen(satirlar, indirimNettoKurus = 0, oran = KDV_ORANI) {
     matrah: tl(b.matrah_kurus), toplam_kurus: b.toplam_kurus };
 }
 
-module.exports = { KDV_ORANI, kurus, tl, tlStr, bruttoKurus, satir, bruttoTl, belge, tutarlarNetto, kopfAusZeilen };
+module.exports = { KDV_ORANI, kurus, tl, tlStr, bruttoKurus, satir, satirBrutto, nettoAusBrutto, bruttoPasst, bruttoTl, belge, tutarlarNetto, tutarlarBrutto, kopfKampanya, kopfAusZeilen };

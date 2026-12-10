@@ -101,7 +101,6 @@ import DestekMerkezi from './components/DestekMerkezi'
 import GSMModal from './modals/GSMModal'
 import { TELEFON_DOGRULA_OLAY, type TelefonDogrulaIstek } from './lib/telefonDogrula'
 import EditProfileModal from './modals/EditProfileModal'
-import PackagesModal from './modals/PackagesModal'
 import OdemeSonucModal from './modals/OdemeSonucModal'
 // Süper İlan (Sitzung 21): Preisseite #/paketler und Kasse (Einstieg über Ereignis SUPER_AC)
 import Paketler, { type PaketTip } from './pages/Paketler'
@@ -188,10 +187,9 @@ export default function App() {
   const [showEditProfile, setShowEditProfile] = useState(false)
   const showPackages = ekRoute === 'paketler'
   const [odemeSonuc, setOdemeSonuc] = useState(ODEME_SONUC)
-  // Sitzung 21: #/paketler ist eine echte Seite (Reiter ?tip=); die İlan-Hakkı-/Kredi-Pakete
-  // kauft man weiter im bisherigen PackagesModal, das jetzt von der Seite aus geöffnet wird.
+  // Sitzung 21: #/paketler ist eine echte Seite (Reiter ?tip=). Fix 12 (Option A): İlan-hakkı-Pakete und
+  // PackagesModal entfernt – es gibt nur noch Süper İlan und Kurumsal-Süper-Kontingente.
   const [paketTip, setPaketTip] = useState<PaketTip | null>(initialNav?.paketTip ?? null)
-  const [ilanHakkiAcik, setIlanHakkiAcik] = useState(false)
   const [superKasse, setSuperKasse] = useState<SuperAcDetay | null>(null)
   const setShowPackages = (an: boolean, tip?: PaketTip) => {
     if (an) { if (tip) setPaketTip(tip); setEkRoute('paketler') } else zurueck(() => setEkRoute(null))
@@ -1144,7 +1142,6 @@ export default function App() {
             tip={paketTip || ((user as any)?.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel')}
             onTip={(tp) => { naechsteErsetzenRef.current = true; setPaketTip(tp) }}
             onBack={() => setShowPackages(false)}
-            onIlanHakki={() => setIlanHakkiAcik(true)}
           />
         ) : (
         <AnimatePresence mode="wait">
@@ -1406,7 +1403,6 @@ export default function App() {
           }}
         />
       )}
-      {ilanHakkiAcik && <PackagesModal onClose={() => setIlanHakkiAcik(false)} />}
       {/* Paket 26-K: Hinweis „Kimlik doğrulaması gerekli“ (403 KIMLIK_GEREKLI oder Vorabprüfung) */}
       <KimlikGerekliModal onKimlikSayfasi={() => panelAc('kimlik')} />
       {superKasse && <SuperKasse detay={superKasse} onClose={() => setSuperKasse(null)} onGiris={() => setShowAuthModal(true)} />}
