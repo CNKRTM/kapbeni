@@ -1393,7 +1393,7 @@ export default function App() {
           initialTab={destekTab}
         />
       )}
-      <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} />
+      <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} onKimlik={() => panelAc('kimlik')} />
       <AuthModal key={authSchluessel} isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
       {showGSMModal && !gsmIstek && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {gsmIstek && <GSMModal kimlik onClose={(ok) => { const i = gsmIstek; setGsmIstek(null); i.bitti(!!ok) }} />}

@@ -3221,7 +3221,7 @@ async function vSuperKontingent(){
     <p class="section-title" style="margin-bottom:4px">Ücretsiz kontenjan tanımla</p>
     <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;line-height:1.6">Yalnızca kurumsal hesaplar. Ödeme alınmaz, sipariş/fatura oluşmaz. Gerekçe işlem günlüğüne yazılır.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
-      <label style="font-size:12.5px">Müşteri no<input id="kt-mno" placeholder="KB-000000" autocomplete="off"></label>
+      <label style="font-size:12.5px">Müşteri no<input id="kt-mno" placeholder="KP-2026-0000000" autocomplete="off"></label>
       <label style="font-size:12.5px">Paket<select id="kt-paket">${paketler.map(f=>`<option value="${f.id}">${escH(f.ad)} · ${f.birim} × ${f.birim_gun} gün, ${f.gun} gün geçerli</option>`).join('')}<option value="">Serbest miktar…</option></select></label>
       <label style="font-size:12.5px" class="kt-serbest hidden">Birim (1–200)<input id="kt-birim" type="number" min="1" max="200" value="5"></label>
       <label style="font-size:12.5px" class="kt-serbest hidden">Geçerlilik (gün)<input id="kt-gun" type="number" min="1" max="365" value="30"></label>

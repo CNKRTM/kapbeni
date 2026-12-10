@@ -451,7 +451,8 @@ test('Sitzung 26 – Namensabgleich mit ausgeschriebenen Umlauten, YKN, Geburtsj
     const d10 = ((t % 10) + 10) % 10; const d11 = (d.reduce((x, y) => x + y, 0) + d10) % 10; return n9 + d10 + d11; };
   const ykn = pz('991234567');
   assert.ok(yknGecerli(ykn)); assert.ok(!yknGecerli(ykn.slice(0, 10) + ((Number(ykn[10]) + 1) % 10)));
-  assert.ok(!yknGecerli(testTc(Date.now() + 811)), 'TCKN ohne 99 ist keine YKN');
+  // Fix 11: Seed 10000000–89999999, sonst beginnt testTc gelegentlich mit 99 (wackeliger Test)
+  assert.ok(!yknGecerli(testTc(10000000 + (Date.now() % 80000000))), 'TCKN ohne 99 ist keine YKN');
   assert.strictEqual(dogumYiliEslesir('740812', 1974), true); assert.strictEqual(dogumYiliEslesir('740812', 1975), false);
   assert.strictEqual(dogumYiliEslesir('740812', null), null);
   assert.match(belgeHmac('D', 'T22000129'), /^[0-9a-f]{64}$/); assert.strictEqual(belgeHmac('D', null), null);

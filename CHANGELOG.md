@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.118.0 — 2026-12-10
+
+Fix 11: kayitli_satici-Trigger, Kimlik-Hinweis im İşletme-Fenster, Sicil Pflicht, Mağaza-Abzeichen, admin_log-Daten, Firmenadresse, Kabul-Rückfrage, RTL-Namen
+
+- docs: Chronik Fix 10 (v1.117.0, App 0.18.0)
+
 ## 1.117.0 — 2026-12-10
 
 Fix-Paket 10: YZ-Modell wieder Opus (Standard und Einstellung, Haiku-Migration zurückgenommen), Hinweis zu Vordergrund-Pushes ab App 0.18.0

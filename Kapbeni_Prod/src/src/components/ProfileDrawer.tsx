@@ -57,7 +57,8 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
     finally { setUploading(false) }
   }
 
-  const displayName = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : [u.ad, u.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
+  // Fix 11 (N10): Kurumsal-Konten zeigen den Firmennamen statt des Yetkili
+  const displayName = u.takma_ad_aktif && u.takma_ad ? u.takma_ad : (u.hesap_tipi === 'kurumsal' && u.firma_adi) || [u.ad, u.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
   const git = (tab: string) => { onNavigate(tab); onClose() }
 
   return createPortal(
@@ -77,7 +78,7 @@ export default function ProfileDrawer({ onClose: onCloseProp, onNavigate }: Prop
           </button>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleAvatarChange} />
           <div className="tx">
-            <b>{displayName}</b>
+            <b><bdi dir="auto">{displayName}</bdi></b>
             <small>{u.email}</small>
             <button className="kb-lnk" onClick={() => git('profilim')}>{t('Profilim')} →</button>
           </div>

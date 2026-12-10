@@ -40,7 +40,9 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
     Promise.all([saticiApi.getProfil(sellerId), saticiApi.getIlanlar(sellerId)])
       .then(([p, d]: [any, any]) => {
         setProfil(p)
-        setIlanlar(((d && d.ilanlar) || []).map((l: any) => ({ ...ilanZuListing(l), sellerName: p?.ad || '' })))
+        // Fix 11 (N5): Mağaza-Karten tragen wie in Keşfet das Abzeichen „Kurumsal satıcı“ (Satıcı-Route liefert kein satici_tipi)
+        const kur = p?.hesap_tipi === 'kurumsal'
+        setIlanlar(((d && d.ilanlar) || []).map((l: any) => ({ ...ilanZuListing(l), sellerName: (kur && p?.firma_adi) || p?.ad || '', ...(kur ? { kurumsal: true } : {}) })))
       })
       .catch(() => setProfil(null))
       .finally(() => setLoading(false))

@@ -99,7 +99,10 @@ module.exports = function yetkiKur({ db, clientIp }) {
 
   // Geheimnisse nie ins Protokoll
   const GEHEIM_RE = /pass|sifre|token|secret|api_key|key|tc_no|hash|credential/i;
+  // Fix 11 (N11): Date-Objekte als ISO-Text speichern – vorher landeten sie als {} im Protokoll
+  // (Object.entries(Date) ist leer). Ungültige Daten werden null.
   function sauber(o) {
+    if (o instanceof Date) return Number.isNaN(o.getTime()) ? null : o.toISOString();
     if (!o || typeof o !== 'object') return o ?? null;
     if (Array.isArray(o)) return o.slice(0, 50).map(sauber);
     const r = {};

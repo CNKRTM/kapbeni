@@ -32,10 +32,15 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 const falten = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/ı/g, 'i').replace(/\s+/g, ' ').trim();
 
-/** Was fehlt noch? (für Erinnerungskarte und Schritt). Pflicht je İşletme türü, alles überspringbar. */
+/** Was fehlt noch? (für Erinnerungskarte und Schritt). Pflicht je İşletme türü, alles überspringbar.
+ *  Fix 11: auch die Kimlik des Yetkili ('kimlik', N1 – Belge/Logo-Upload ist ohne sie gesperrt) und
+ *  Sicil/Oda (N3, Pflicht für „Kayıtlı satıcı“), damit „Tüm bilgiler tamam“ nicht zu früh erscheint. */
 function eksikler(u, belgeler) {
   const hat = (t) => belgeler.some((b) => b.tur === t && b.durum !== 'reddedildi');
   const e = [];
+  if (u.tc_dogrulama_durumu !== 'dogrulandi') e.push('kimlik');
+  if (!String(u.ticaret_sicil_no || '').trim()) e.push('ticaret_sicil_no');
+  if (u.isletme_turu === 'esnaf' && !String(u.oda_adi || '').trim()) e.push('oda_adi');
   if (!u.sehir || !u.ilce) e.push('il_ilce');
   if (!String(u.ticari_adres || '').trim()) e.push('adres');
   if (!u.avatar_url) e.push('logo');
@@ -59,7 +64,8 @@ function sokakAus(u) {
 
 async function kunde(req, res) {
   const { rows } = await query(
-    'SELECT id, hesap_tipi, isletme_turu, firma_adi, sehir, ilce, ticari_adres, mersis_no, avatar_url FROM users WHERE id=$1', [req.user.id]);
+    `SELECT id, hesap_tipi, isletme_turu, firma_adi, sehir, ilce, ticari_adres, mersis_no, avatar_url, ticaret_sicil_no, oda_adi,
+            tc_dogrulama_durumu FROM users WHERE id=$1`, [req.user.id]);
   const u = rows[0];
   if (!u || u.hesap_tipi !== 'kurumsal') { res.status(403).json({ hata: 'Bu bölüm yalnızca kurumsal hesaplar içindir.' }); return null; }
   return u;
@@ -75,6 +81,9 @@ router.get('/', authMiddleware, async (req, res) => {
     res.json({
       isletme_turu: u.isletme_turu, firma_adi: u.firma_adi, il: u.sehir || '', ilce: u.ilce || '',
       sokak: sokakAus(u), ticari_adres: u.ticari_adres || '', mersis_no: u.mersis_no || '', avatar_url: u.avatar_url || null,
+      ticaret_sicil_no: u.ticaret_sicil_no || '', oda_adi: u.oda_adi || '',
+      // Fix 11 (N1): Uploads (Belge, Logo) brauchen die geprüfte Kimlik (lib/kimlikZorunlu) – der Wizard zeigt das vorab
+      kimlik_tamam: u.tc_dogrulama_durumu === 'dogrulandi',
       belgeler: belgeler.map((b) => ({ ...b, etiket: BELGE_TUR[b.tur] })), eksik: eksikler(u, belgeler),
       belge_turleri: BELGE_TUR, max_mb: MAX_MB,
     });
@@ -96,6 +105,9 @@ router.put('/adres', authMiddleware, async (req, res) => {
     if (sokak.length > 500) return res.status(400).json({ hata: 'Adres en fazla 500 karakter olabilir.', alan: 'sokak' });
     const eingabe = { ticari_adres: `${sokak}, ${ilce.ad} / ${il.ad}` };
     if (b.mersis_no !== undefined) eingabe.mersis_no = b.mersis_no;
+    // Fix 11 (N3): Sicil und Oda im selben Schritt (Pflicht für „Kayıtlı satıcı“)
+    if (b.ticaret_sicil_no !== undefined) eingabe.ticaret_sicil_no = b.ticaret_sicil_no;
+    if (b.oda_adi !== undefined) eingabe.oda_adi = b.oda_adi;
     const r = kurumsal.dogrula(eingabe, { tur: u.isletme_turu });
     if (r.hata) return res.status(400).json({ hata: r.hata, alan: r.alan === 'ticari_adres' ? 'sokak' : r.alan });
     await query('UPDATE users SET sehir=$1, ilce=$2 WHERE id=$3', [il.ad, ilce.ad, u.id]);

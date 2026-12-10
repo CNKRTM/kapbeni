@@ -45,7 +45,7 @@ const vkn = testVkn();
 const basis = () => ({
   email: MAIL, password: PW, firma_adi: 'Test Ticaret Ltd. Şti. (G2-Test)', isletme_turu: 'sirket', vkn,
   vergi_dairesi: 'Kadıköy', ticari_adres: 'Test Mah. Örnek Sok. No 1, Kadıköy/İstanbul', isletme_telefon: '0212 555 01 00',
-  yetkili_kisi: 'Test Yetkili', tc_no: testTc(Date.now() % 1e8), dogum_yili: 1980,
+  yetkili_kisi: 'Test Yetkili', tc_no: testTc(Date.now() % 1e8), dogum_yili: 1980, ticaret_sicil_no: 'TEST-000001',
 });
 
 test('v1.60 Formatregeln (lib/kurumsal, ohne Kayıt-Limit): Unvan mit Rechtsform, Adresse, Vergi dairesi, Telefon +90', () => {
@@ -75,10 +75,13 @@ test('Kayıt: falsche VKN, Şirket mit TCKN, fehlende Adresse → 400 mit Feld',
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.alan, 'isletme_telefon');
   r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: { ...basis(), kep_adresi: 'firma@gmail.com' } });
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.alan, 'kep_adresi');
+  // Fix 11 (N3): Sicil ist bei der Kayıt Pflicht (wie für „Kayıtlı satıcı“)
+  r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: { ...basis(), ticaret_sicil_no: '' } });
+  assert.strictEqual(r.status, 400); assert.strictEqual(r.body.alan, 'ticaret_sicil_no');
   assert.strictEqual((await q('SELECT count(*)::int c FROM users WHERE email=$1', [MAIL])).rows[0].c, 0);
 });
 
-test('Kayıt gültig: noch kein Abzeichen (Sicil fehlt), Verlauf „kayit“', async () => {
+test('Kayıt gültig: noch kein Abzeichen (Kimlik fehlt), Verlauf „kayit“', async () => {
   const r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: basis() });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   const u = (await q('SELECT id, uuid, kayitli_satici, isletme_telefon, isletme_eposta FROM users WHERE email=$1', [MAIL])).rows[0];
@@ -92,20 +95,25 @@ test('Kayıt gültig: noch kein Abzeichen (Sicil fehlt), Verlauf „kayit“', a
   const t = await tokenFuer(uid);
   const a = (await api('GET', '/ayarlar', { token: t })).body;
   // P14: keine T.C. bei der Kayıt → auch die Kimlik des Yetkili fehlt („tc“, kommt über die App)
-  assert.deepStrictEqual(a.kurumsal_eksikler.map((x) => x.alan), ['ticaret_sicil_no', 'tc']);
+  assert.deepStrictEqual(a.kurumsal_eksikler.map((x) => x.alan), ['tc']);
   for (const k of ['password_hash', 'tc_hmac', 'tc_no_hash', 'token_version']) assert.ok(!(k in a), `${k} darf nicht ausgeliefert werden`);
   const p = (await api('GET', `/satici/${uuid}/profil`)).body;
   assert.strictEqual(p.kayitli_satici, false);
   assert.ok(p.kunye.satirlar.length > 0);
-  // Kimlik-Prüfung wie Admin test-dogrula (eigenes Konto, wird am Ende gelöscht) → nur noch Sicil fehlt
+  // Kimlik-Prüfung wie Admin test-dogrula (eigenes Konto, wird am Ende gelöscht) → vollständig.
+  // Fix 11 (N2): Der DB-Trigger setzt das Abzeichen schon bei der Kimlik-Änderung, ohne Speichern der Firmendaten.
   await kimlikSicher(uid);
-  assert.deepStrictEqual((await api('GET', '/ayarlar', { token: t })).body.kurumsal_eksikler.map((x) => x.alan), ['ticaret_sicil_no']);
+  assert.deepStrictEqual((await api('GET', '/ayarlar', { token: t })).body.kurumsal_eksikler.map((x) => x.alan), []);
+  assert.strictEqual((await q('SELECT kayitli_satici FROM users WHERE id=$1', [uid])).rows[0].kayitli_satici, true);
 });
 
 test('Hesabım: falsche VKN 400, Sicil ergänzen → Kayıtlı satıcı, Verlauf', async () => {
   const t = await tokenFuer(uid);
   let r = await api('PATCH', '/ayarlar', { token: t, body: { vkn: falscheVkn(vkn) } });
   assert.strictEqual(r.status, 400); assert.strictEqual(r.body.alan, 'vkn');
+  // Sicil leeren → Abzeichen weg, wieder eintragen → zurück
+  r = await api('PATCH', '/ayarlar', { token: t, body: { ticaret_sicil_no: '' } });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.kayitli_satici, false);
   r = await api('PATCH', '/ayarlar', { token: t, body: { ticaret_sicil_no: 'TEST-000001', kep_adresi: 'testticaret@hs01.kep.tr' } });
   assert.strictEqual(r.status, 200); assert.strictEqual(r.body.kayitli_satici, true);
   const u = (await q('SELECT kayitli_satici, kayitli_satici_at FROM users WHERE id=$1', [uid])).rows[0];

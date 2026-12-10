@@ -43,6 +43,7 @@ const GRUPPEN = [
   ['camasir makinesi', 'camasir makinasi'],
   ['bulasik makinesi', 'bulasik makinasi'],
   ['kulaklik', 'headset'],
+  ['airfryer', 'air fryer', 'fritoz'],   // Fix 11 (N4)
 ]
 // Einseitig: gängige Schreibweisen → Markenname
 const EINSEITIG = {

@@ -72,7 +72,8 @@ test('API: Registrierung (bireysel + kurumsal) speichert E.164, lehnt falsche VK
     assert.strictEqual(r.status, 400);
     r = await api('POST', '/auth/kurumsal-kayit', { testHost: true, body: { email: mail2, phone: tel2, password: 'Test-1234!',
       isletme_turu: 'sirket', ticari_adres: 'Örnek Mah. Test Sok. No:1 Kadıköy/İstanbul', isletme_telefon: '02125554433',
-      firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990 } });
+      firma_adi: 'Test Ltd', vkn: '1111111114', vergi_dairesi: 'Kadıköy', yetkili_kisi: 'Ayşe Test', tc_no: testTc(zeit + 1), dogum_yili: 1990,
+      ticaret_sicil_no: 'TEST-F-1' } });   // Fix 11 (N3): Sicil Pflicht
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     const k = (await q('SELECT hesap_tipi, vkn, vergi_dairesi, ad, soyad FROM users WHERE email=$1', [mail2])).rows[0];
     assert.deepStrictEqual([k.hesap_tipi, k.vkn, k.vergi_dairesi, k.soyad], ['kurumsal', '1111111114', 'Kadıköy', 'Test']);

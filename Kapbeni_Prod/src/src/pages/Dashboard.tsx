@@ -226,13 +226,17 @@ export default function Dashboard({
   // Paket B (P6): Teklif-Aktionen
   const [tutarFenster, setTutarFenster] = useState<{ art: 'karsi' | 'yeni'; tk: any } | null>(null)
   const [kabulTk, setKabulTk] = useState<any | null>(null)
+  // Fix 11 (N13/G11): „Kabul“ erst nach Rückfrage (vorher wirkte der Klick sofort)
+  const [kabulOnay, setKabulOnay] = useState<{ tk: any; art: 'kabul' | 'karsi_kabul' } | null>(null)
+  const [kabulLaeuft, setKabulLaeuft] = useState(false)
   const [engelTk, setEngelTk] = useState<any | null>(null)
   const [engelLaeuft, setEngelLaeuft] = useState(false)
   const [engeller, setEngeller] = useState<{ id: string; ad: string; created_at: string }[]>([])
   // P4: Übergabeart beim „Satıldı“ mit Käufer
   const [satisTeslim, setSatisTeslim] = useState<'elden' | 'kargo'>('elden')
 
-  const displayName = u?.takma_ad_aktif && u?.takma_ad ? u.takma_ad : [u?.ad, u?.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
+  // Fix 11 (N10): Kurumsal-Konten zeigen den Firmennamen statt des Yetkili
+  const displayName = u?.takma_ad_aktif && u?.takma_ad ? u.takma_ad : (u?.hesap_tipi === 'kurumsal' && u?.firma_adi) || [u?.ad, u?.soyad].filter(Boolean).join(' ') || t('Kullanıcı')
   // Paket A (P14/P15): nur die geprüfte Kimlik zählt (Chip-Prüfung in der App)
   const tcKayitli = kimlikTamamMi(u)
 
@@ -567,13 +571,13 @@ export default function Dashboard({
                       <div className="kb-tk-btn">
                         <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => teklifStatus(tk.id, 'reddedildi')}>{t('Reddet')}</button>
                         <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => setTutarFenster({ art: 'karsi', tk })}>{t('Karşı teklif')}</button>
-                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => teklifStatus(tk.id, 'kabul')}>{t('Kabul')}</button>
+                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setKabulOnay({ tk, art: 'kabul' })}>{t('Kabul')}</button>
                       </div>
                     )}
                     {teklifRol === 'alici' && tk.status === 'karsi' && (
                       <div className="kb-tk-btn">
                         <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => karsiCevap(tk.id, 'karsi_red')}>{t('Reddet')}</button>
-                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => karsiCevap(tk.id, 'karsi_kabul')}>{t('Kabul et')}</button>
+                        <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setKabulOnay({ tk, art: 'karsi_kabul' })}>{t('Kabul et')}</button>
                       </div>
                     )}
                     {teklifRol === 'alici' && tk.status === 'reddedildi' && tk.ilan_durum === 'aktif' && neuesteId.has(tk.id) && (
@@ -599,7 +603,7 @@ export default function Dashboard({
           {engeller.map((e) => (
             <div key={e.id} className="kb-hs-row">
               <span className="ic"><i className="ti ti-ban" /></span>
-              <div className="tx"><b>{e.ad}</b><small>{tarih(e.created_at)}</small></div>
+              <div className="tx"><b><bdi dir="auto">{e.ad}</bdi></b><small>{tarih(e.created_at)}</small></div>
               <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => l.filter((x) => x.id !== e.id))).catch((er) => setHata(er?.message || t('Engel kaldırılamadı.')))}>{t('Engeli kaldır')}</button>
             </div>
           ))}
@@ -789,7 +793,7 @@ export default function Dashboard({
         <div className="kb-hs-me">
           <span className="kb-hs-av">{u?.avatar_url ? <img src={u.avatar_url} alt="" /> : (displayName[0] || '?').toUpperCase()}</span>
           <div>
-            <b>{displayName}</b>
+            <b><bdi dir="auto">{displayName}</bdi></b>
             <small>{u?.musteri_no || u?.email}</small>
           </div>
         </div>
@@ -897,6 +901,18 @@ export default function Dashboard({
         text={engelTk?.engelledim ? t('{ad} yeniden sana mesaj gönderebilir ve teklif verebilir.', { ad: wertIsole(engelTk?.karsi_ad || '', rtl()) })
           : t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: wertIsole(engelTk?.karsi_ad || '', rtl()) })}
         onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelTk(null)} />
+      <OnayModal offen={kabulOnay != null} titel={t('Teklifi kabul et')} icon="circle-check" bestaetigen={t('Kabul et')} laeuft={kabulLaeuft}
+        text={kabulOnay ? t('{fiyat} tutarındaki teklifi kabul ediyorsun. Karşı tarafa bildirim gider.', {
+          fiyat: formatFiyat(Number(kabulOnay.art === 'karsi_kabul' ? kabulOnay.tk.karsi_fiyat : kabulOnay.tk.teklif_fiyat) || 0) }) : ''}
+        onBestaetigen={async () => {
+          if (!kabulOnay) return
+          setKabulLaeuft(true)
+          try {
+            if (kabulOnay.art === 'kabul') await teklifStatus(kabulOnay.tk.id, 'kabul')
+            else await karsiCevap(kabulOnay.tk.id, 'karsi_kabul')
+          } finally { setKabulLaeuft(false); setKabulOnay(null) }
+        }}
+        onAbbrechen={() => setKabulOnay(null)} />
       {onOpenSell && <HizliIlanModal offen={hizliOffen} onKapat={() => setHizliOffen(false)} onIlanVer={onOpenSell} />}
       <OnayModal
         offen={aktion != null}

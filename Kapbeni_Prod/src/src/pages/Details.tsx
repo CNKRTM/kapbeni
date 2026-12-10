@@ -605,7 +605,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <div style={{ flex: 1, minWidth: 0 }}>
                 {/* Fix 9 (G10): Nutzername/Firmenname als eigene Richtungseinheit (bdi = dir auto, lib/bidi.ts) – in AR stand
                     der Punkt von „Ltd. Şti.“ sonst am falschen Ende */}
-                <b><bdi>{saticiAdi}</bdi></b>
+                {/* Fix 11 (G6): Name führt zum Satıcı-Profil/Mağaza – auch für den Eigentümer (eigene Mağaza) */}
+                {sellerUuid && onViewSeller
+                  ? <b><button type="button" className="kb-lnk" style={{ font: 'inherit', color: 'inherit', textAlign: 'start' }}
+                      onClick={() => onViewSeller(sellerUuid)} data-testid="satici-adi-link"><bdi>{saticiAdi}</bdi></button></b>
+                  : <b><bdi>{saticiAdi}</bdi></b>}
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small><bdi>{listing.sellerName}</bdi></small>}
                 <div className="tags">
                   <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>
@@ -628,6 +632,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               {sellerUuid && onViewSeller && !isOwner && (
                 <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onViewSeller(sellerUuid)}>
                   <i className="ti ti-user" /> {digerIlan > 0 ? t('Satıcının diğer ilanları ({n})', { n: digerIlan }) : t('Satıcı profili')}
+                </button>
+              )}
+              {sellerUuid && onViewSeller && isOwner && (
+                <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onViewSeller(sellerUuid)} data-testid="kendi-magaza">
+                  <i className={`ti ${kurumsalMi ? 'ti-building-store' : 'ti-user'}`} /> {kurumsalMi ? t('Mağazamı gör') : t('Profilimi gör')}
                 </button>
               )}
               {/* Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat; Anruf mit einem Tipp */}

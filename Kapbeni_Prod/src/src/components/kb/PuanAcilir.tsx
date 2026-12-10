@@ -65,7 +65,7 @@ export default function PuanAcilir({ kullaniciId, rol = 'satici', ort, say, onSi
               {(veri.degerlendirmeler || []).slice(0, 10).map((d: any) => (
                 <div key={d.id} className="kb-puanac-yorum">
                   <div className="ust">
-                    <b>{d.degerlendiren_ad}</b><Yildizlar puan={Number(d.puan) || 0} />
+                    <b><bdi dir="auto">{d.degerlendiren_ad}</bdi></b><Yildizlar puan={Number(d.puan) || 0} />
                     <small>{tarih(d.created_at)}{d.teslim_sekli ? ' · ' + (d.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}{d.ilan_baslik ? ' · ' + d.ilan_baslik : ''}</small>
                   </div>
                   {d.yorum && <p dir="auto">{d.yorum}</p>}

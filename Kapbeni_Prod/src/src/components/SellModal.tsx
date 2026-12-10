@@ -45,6 +45,9 @@ import { mitWaehrung, wertIsole } from '../lib/bidi'
 // Kategorienamen stehen (Schlüssel = Kategorie-Slug). Nutzerwörter sind Türkisch, deshalb nicht übersetzt.
 const KAT_ES_ANLAM: Record<string, string[]> = {
   aydinlatma: ['lamba', 'masa lambası', 'abajur', 'lambader', 'aplik', 'avize', 'spot', 'ampul', 'led şerit'],
+  // Fix 11 (N4): Küchen- und Haushaltsgeräte fanden weder „airfryer“ noch „fritöz“
+  'elektrikli-ev-aletleri': ['airfryer', 'air fryer', 'fritöz', 'fritoz', 'tost makinesi', 'blender', 'mikser', 'mikrodalga',
+    'kettle', 'su ısıtıcı', 'çay makinesi', 'elektrikli süpürge', 'robot süpürge', 'ütü', 'saç kurutma', 'mutfak robotu', 'doğrayıcı'],
 }
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in

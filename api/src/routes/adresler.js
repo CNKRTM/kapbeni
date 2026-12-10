@@ -9,10 +9,27 @@ const TIPLER = ['teslimat', 'fatura'];
 const tipAus = (v) => (TIPLER.includes(v) ? v : null);
 const ID_RE = /^\d{1,9}$/;
 
+/**
+ * Fix 11 (N12): Kurumsal-Konten haben ihre Firmenadresse in users.ticari_adres (Satıcı bilgileri). Solange
+ * keine eigene Fatura-Adresse gespeichert ist, erscheint sie hier als Fatura-Adresse (nur lesen, id=null,
+ * kaynak='kurumsal'). Geändert wird sie in Hesabım › Satıcı bilgileri; keine Kopie in der Tabelle, damit es
+ * nur eine Quelle gibt.
+ */
+function firmaAdresi(u) {
+  if (!u || u.hesap_tipi !== 'kurumsal' || !String(u.ticari_adres || '').trim()) return null;
+  let satir = String(u.ticari_adres).trim();
+  const ende = u.sehir && u.ilce ? `, ${u.ilce} / ${u.sehir}` : null;
+  if (ende && satir.endsWith(ende)) satir = satir.slice(0, -ende.length);
+  return { id: null, kaynak: 'kurumsal', salt_okunur: true, tip: 'fatura', baslik: u.firma_adi || 'Firma adresi',
+    adres_satiri: satir, ilce: ende ? u.ilce : null, il: ende ? u.sehir : null, posta_kodu: null, ulke: 'Türkiye' };
+}
+
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const r = await pool.query('SELECT * FROM adresler WHERE kullanici_id=$1 ORDER BY id', [req.user.id]);
-    res.json(r.rows);
+    const u = (await pool.query('SELECT hesap_tipi, firma_adi, ticari_adres, sehir, ilce FROM users WHERE id=$1', [req.user.id])).rows[0];
+    const firma = r.rows.some((a) => a.tip === 'fatura') ? null : firmaAdresi(u);
+    res.json(firma ? [firma, ...r.rows] : r.rows);
   } catch (e) { console.error('[adresler]', e.message); res.status(500).json({ hata: 'Adresler yüklenemedi.' }); }
 });
 
@@ -49,3 +66,4 @@ router.delete('/:id', authenticateToken, async (req, res) => {
   } catch (e) { console.error('[adresler]', e.message); res.status(500).json({ hata: 'Adres silinemedi.' }); }
 });
 module.exports = router;
+module.exports.firmaAdresi = firmaAdresi;

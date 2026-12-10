@@ -116,7 +116,10 @@ function dogrula(b, { tur: turAlt } = {}) {
   return { werte };
 }
 
-const tcKayitli = (u) => ['bekliyor', 'dogrulandi'].includes(u?.tc_dogrulama_durumu);
+// Fix 11 (N2): Für das Abzeichen zählt nur die geprüfte Kimlik ('dogrulandi'). Seit 26-K (Kimlik-Pflicht,
+// Burak 08.12.2026) ist eine nur eingetippte T.C. ('bekliyor') keine Kimlik mehr. Dieselbe Regel steht im
+// DB-Trigger kb_kayitli_satici_mi (api/migrations/20261210_fix11_kayitli_satici.sql) – beide gleich halten.
+const tcKayitli = (u) => u?.tc_dogrulama_durumu === 'dogrulandi';
 
 /** Fehlende Pflichtangaben als [{alan, etiket}] (leer = vollständig). */
 function eksikler(u) {
@@ -131,7 +134,10 @@ const kayitliMi = (u) => u?.hesap_tipi === 'kurumsal' && eksikler(u).length === 
 
 const SPALTEN = 'id, hesap_tipi, tc_dogrulama_durumu, kayitli_satici, ' + ALANLAR.join(', ');
 
-/** Abzeichen neu berechnen (nach jeder Änderung). Liefert den neuen Zustand. */
+/** Abzeichen neu berechnen (nach jeder Änderung). Liefert den neuen Zustand.
+ *  Fix 11: Der DB-Trigger trg_kayitli_satici rechnet bei jeder Änderung selbst (auch Kimlik-Freigabe,
+ *  Widerruf, Admin, SQL). Diese Funktion bleibt als Rückfall und Lesehilfe; ist der Wert schon richtig,
+ *  schreibt sie nichts. */
 async function durumGuncelle(db, userId) {
   const { rows } = await db.query(`SELECT ${SPALTEN} FROM users WHERE id=$1`, [userId]);
   const u = rows[0]; if (!u) return false;

@@ -131,7 +131,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
             <h3>{titel}</h3>
             {modus.art === 'yaz' && (
               <>
-                <p className="kb-det-sub">{modus.karsi_ad} · <bdi dir="auto">{modus.baslik}</bdi></p>
+                <p className="kb-det-sub">{/* Fix 11 (G10): Firmen-/Nutzername als eigene Richtungseinheit – in AR stand der Punkt von „Ltd. Şti.“ vorne */}<bdi dir="auto">{modus.karsi_ad}</bdi> · <bdi dir="auto">{modus.baslik}</bdi></p>
                 <div className="kb-dg-sterne" role="radiogroup" aria-label={t('Puan')}>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" role="radio" aria-checked={puan === n} aria-label={t('{n} yıldız', { n })}
@@ -155,7 +155,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                   {(['adimla', 'kisaltilmis', 'anonim'] as AdMod[]).map((m) => (
                     <label key={m} className={adMod === m ? 'on' : ''}>
                       <input type="radio" name="dg-ad" value={m} checked={adMod === m} onChange={() => setAdMod(m)} />
-                      <span>{m === 'adimla' ? t('Adımla') : m === 'kisaltilmis' ? t('Kısaltılmış') : t('Anonim')} <small>· {adOnizleme[m]}</small></span>
+                      <span>{m === 'adimla' ? t('Adımla') : m === 'kisaltilmis' ? t('Kısaltılmış') : t('Anonim')} <small>· <bdi dir="auto">{adOnizleme[m]}</bdi></small></span>
                     </label>
                   ))}
                 </div>

@@ -112,8 +112,8 @@ router.post('/kayit', async (req, res) => {
 });
 
 // Kurumsal kayıt (G2): Pflichtangaben über lib/kurumsal.js. Bei der Kayıt Pflicht: İşletme türü, Unvan,
-// VKN/TCKN (Prüfziffer), Vergi dairesi, Açık adres, Telefon, Yetkili + T.C. Sicil, Oda, MERSİS, KEP können im
-// Hesabım nachgetragen werden; das Abzeichen „Kayıtlı satıcı“ gibt es erst, wenn alles vollständig ist.
+// VKN/TCKN (Prüfziffer), Vergi dairesi, Açık adres, Telefon, Yetkili, Ticaret/Esnaf sicil no (Fix 11) und bei Esnaf
+// die Oda. MERSİS und KEP können im Hesabım nachgetragen werden; das Abzeichen „Kayıtlı satıcı“ gibt es erst, wenn alles vollständig ist.
 const kurumsalLib = require('../lib/kurumsal');
 const KAYIT_PFLICHT = ['isletme_turu', 'firma_adi', 'vkn', 'vergi_dairesi', 'ticari_adres', 'isletme_telefon', 'yetkili_kisi'];
 router.post('/kurumsal-kayit', async (req, res) => {
@@ -127,7 +127,9 @@ router.post('/kurumsal-kayit', async (req, res) => {
     if (eingabe.isletme_turu === undefined) eingabe.isletme_turu = String(b.vkn || '').replace(/\D/g, '').length === 11 ? 'sahis' : 'sirket';
     const r = kurumsalLib.dogrula(eingabe);
     if (r.hata) return res.status(400).json({ hata: r.hata, alan: r.alan });
-    const eksik = KAYIT_PFLICHT.find((k) => !r.werte[k]);
+    // Fix 11 (N3): dieselben Pflichtfelder wie für „Kayıtlı satıcı“ (lib/kurumsal.pflicht): Ticaret/Esnaf sicil no
+    // und bei Esnaf die Oda sind jetzt schon bei der Kayıt Pflicht – das Formular markiert sie mit *.
+    const eksik = [...new Set([...KAYIT_PFLICHT, ...kurumsalLib.pflicht(r.werte.isletme_turu)])].find((k) => !r.werte[k]);
     if (eksik) return res.status(400).json({ hata: `${kurumsalLib.ETIKET[eksik]} zorunludur.`, alan: eksik });
     // Auch bei Kurumsal ist die einzige Pruefung die Kimlik des Yetkili – seit P14 per Chip in der App,
     // nicht mehr als Eingabe bei der Kayıt.

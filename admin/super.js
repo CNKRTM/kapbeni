@@ -174,7 +174,10 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       if (o.iptal_at) return res.status(409).json({ hata: 'Kontenjan zaten geri alınmış' });
       const { rows: [k] } = await q(`UPDATE super_kontingent SET iptal_at=now(), iptal_sebebi=$2, iptal_admin_id=$3 WHERE id=$1 AND iptal_at IS NULL RETURNING *`,
         [id, sebep, req.admin?.id || null]);
+      // Fix 11 (N11): Kurzbeschreibung auch beim Zurücknehmen (vorher hedef_ozet = null)
+      const ku = (await q('SELECT musteri_no FROM users WHERE id=$1', [o.user_id])).rows[0];
       await Y.adminLog(req, { olay: 'super.kontingent_iptal', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'super_kontingent', hedefId: id,
+        hedefOzet: `${ku?.musteri_no || 'müşteri ' + o.user_id} · ${o.birim_kalan}/${o.birim_toplam} birim geri alındı`,
         onceki: { birim_kalan: o.birim_kalan, bitis: o.bitis }, sonraki: { iptal_at: k && k.iptal_at }, sebep });
       res.json(k || o);
     } catch (e) { hataYanit(res, e, 'super/kontingent-iptal'); }

@@ -553,6 +553,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                       </span>
                     )}
                   </div>
+                  {/* Fix 11 (N12): Firmenadresse aus den Satıcı bilgileri (nur lesen, Änderung dort) */}
+                  {addr.kaynak === 'kurumsal' && <p className="text-[11px] text-gray-500 mt-0.5">{t('Profil Ayarları’ndaki işletme adresin; orada değiştirebilirsin.')}</p>}
                   {addr.ad_soyad && (
                     <p className="text-xs text-gray-600 mt-0.5">
                       {addr.ad_soyad}{addr.telefon ? ` · ${addr.telefon}` : ''}
@@ -562,7 +564,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                     {[addr.adres_satiri, addr.ilce, addr.il].filter(Boolean).join(', ')}
                   </p>
                 </div>
-                <div className="flex flex-col gap-1 flex-shrink-0">
+                {!addr.salt_okunur && <div className="flex flex-col gap-1 flex-shrink-0">
                   <button onClick={() => setEditAddress(addr)} className="text-gray-400 hover:text-primary p-1" aria-label={t('Düzenle')}>
                     <PenLine className="w-4 h-4" />
                   </button>
@@ -571,7 +573,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
-                </div>
+                </div>}
               </div>
             ))}
 
@@ -707,7 +709,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                 <ul className="space-y-2">
                   {engeller.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span>{e.ad} <span className="text-xs text-gray-400">· {new Date(e.created_at).toLocaleDateString(yerel())}</span></span>
+                      <span><bdi dir="auto">{e.ad}</bdi> <span className="text-xs text-gray-400">· {new Date(e.created_at).toLocaleDateString(yerel())}</span></span>
                       <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => engelApi.kaldir(e.id).then(() => setEngeller((l) => (l || []).filter((x) => x.id !== e.id))).catch(() => {})}>{t('Engeli kaldır')}</button>
                     </li>
                   ))}

@@ -281,6 +281,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       ['mersis', !mersis || mersis.length === 16, t('MERSİS No 16 haneli olmalıdır.')],
       ['kep', !kep.trim() || /^[^\s@]+@[^\s@]+\.kep\.tr$/i.test(kep.trim()), t('KEP adresi “.kep.tr” ile bitmelidir.')],
       ['yetkili', yetkili.trim().split(/\s+/).length >= 2, t('Yetkili kişinin adını ve soyadını gir.')],
+      // Fix 11 (N3): Sicil (und bei Esnaf die Oda) sind Pflicht für „Kayıtlı satıcı“ – Server prüft dasselbe
+      ['sicil', !!sicil.trim(), isletmeTuru === 'esnaf' ? t('Esnaf sicil numarasını gir.') : t('Ticaret sicil numarasını gir.')],
+      ['oda', isletmeTuru !== 'esnaf' || !!oda.trim(), t('Kayıtlı olduğun odayı gir.')],
       ...ortakKontrol(),
     ])) return
     setLoading(true)
@@ -549,18 +552,19 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
                 {feld('istel', t('İşletme telefonu'), true, isTelFeld, t('Sabit hat veya cep: alan koduyla 10 hane (başında 0 olmadan), ya da 444 XX XX.'))}
                 {feld('yetkili', t('Yetkili kişi (ad soyad)'), true, eingabe('yetkili', yetkili, setYetkili, { ac: 'name', max: 255, blur: (v) => (v.trim().split(/\s+/).length >= 2 ? null : t('Yetkili kişinin adını ve soyadını girin.')) }))}
                 {feld('mail', t('E-posta'), true, eingabe('mail', email, setEmail, { type: 'email', im: 'email', ac: 'email', ph: 'info@firma.com' }), t('Hesap e-postası; profilde işletme e-postası olarak gösterilir (Hesabım’dan değiştirilebilir).'))}
+                {/* Fix 11 (N3): Sicil ist Pflicht (Kayıtlı satıcı), Oda Pflicht bei Esnaf – nicht mehr im Bereich „şimdi veya sonra“ */}
+                <div className="kb-row2">
+                  {feld('sicil', isletmeTuru === 'esnaf' ? t('Esnaf sicil no') : t('Ticaret sicil no'), true, eingabe('sicil', sicil, setSicil, { max: 40, ph: t('Sicil numaranız') }))}
+                  {feld('oda', t('Kayıtlı olduğu oda'), isletmeTuru === 'esnaf', eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? t('ör. Elektrikçiler Odası') : t('ör. İstanbul Ticaret Odası'), max: 160 }))}
+                </div>
                 <details className="kb-au-ek">
-                  <summary>{t('Sicil, oda, MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span><AcKapat /></summary>
-                  <div className="kb-row2">
-                    {feld('sicil', isletmeTuru === 'esnaf' ? t('Esnaf sicil no') : t('Ticaret sicil no'), false, eingabe('sicil', sicil, setSicil, { max: 40 }))}
-                    {feld('oda', t('Kayıtlı olduğu oda'), false, eingabe('oda', oda, setOda, { ph: isletmeTuru === 'esnaf' ? t('ör. Elektrikçiler Odası') : t('ör. İstanbul Ticaret Odası'), max: 160 }))}
-                  </div>
+                  <summary>{t('MERSİS, KEP')} <span className="opt">{t('şimdi veya sonra')}</span><AcKapat /></summary>
                   <div className="kb-row2">
                     {feld('mersis', t('MERSİS no'), false, eingabe('mersis', mersis, setMersis, { im: 'numeric', max: 16, ph: t('16 hane (varsa)'), nurZiffern: true }))}
                     {feld('kep', t('KEP adresi'), false, eingabe('kep', kep, setKep, { type: 'email', im: 'email', ph: t('firma@hs01.kep.tr (varsa)'), max: 160 }))}
                   </div>
                 </details>
-                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> {t('Zorunlu ticari bilgilerin tamamı girildiğinde profilinde “Kayıtlı satıcı” rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.')}</p>
+                <p className="kb-au-not" style={{ textAlign: 'left' }}><i className="ti ti-circle-check" /> {t('Zorunlu ticari bilgiler tamamlanıp yetkili kişinin kimliği doğrulandığında profilinde “Kayıtlı satıcı” rozeti görünür. Bilgiler yalnızca biçim olarak kontrol edilir.')}</p>
                 {feld('sifre', t('Şifre'), true, sifreFeld('sifre', password, setPassword, 'new-password', true))}
                 {sozlesmeBlock(true)}
                 <Turnstile key={tab} onToken={setTsToken} sifirla={tsSifirla} />
