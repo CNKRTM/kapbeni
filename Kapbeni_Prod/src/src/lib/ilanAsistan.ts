@@ -68,6 +68,10 @@ function durumKodu(h?: string): string | undefined {
 
 // Englische ML-Kit-Labels → SPA-Kategorie-Slugs (GET /api/kategoriler). Nur bei guven ≥ 0,7.
 // Bewusst klein: lieber kein Vorschlag als ein falscher.
+// E2E3: Formbegriffe, die nur zusammen mit einem Fahrzeug-Begriff auf Fahrzeugteile deuten
+const FORM_ETIKET = new Set(['wheel', 'tire'])
+const FAHRZEUG_ETIKET = new Set(['car', 'vehicle', 'motor vehicle', 'land vehicle', 'motorcycle', 'bicycle', 'truck',
+  'automotive tire', 'automotive wheel system', 'alloy wheel', 'rim', 'spoke', 'tread', 'synthetic rubber'])
 const ETIKET_KATEGORI: Record<string, string> = {
   'mobile phone': 'telefon', 'cell phone': 'telefon', 'smartphone': 'telefon',
   'computer': 'bilgisayar', 'laptop': 'bilgisayar', 'computer keyboard': 'bilgisayar', 'monitor': 'bilgisayar',
@@ -140,11 +144,15 @@ function ausGeraet(s: AnalizSonuc): FotoOneri {
   let kategoriGrund: string | undefined
   const sortiert = [...(s.etiketler || [])].sort((a, b) => b.guven - a.guven)
   const allgemeinDa = sortiert.some((e) => e.guven >= 0.5 && ALLGEMEIN_ELEKTRONIK.has(e.ad.toLowerCase()))
+  const fahrzeugDa = sortiert.some((e) => e.guven >= 0.5 && FAHRZEUG_ETIKET.has(e.ad.toLowerCase()))
   for (const e of sortiert) {
     if (e.guven < 0.7) break
     const ad = e.ad.toLowerCase()
     const grund = `${e.ad} %${Math.round(e.guven * 100)}`
     if (ALLGEMEIN_ELEKTRONIK.has(ad)) { kategoriSlug = 'elektronik'; kategoriGrund = grund; break }
+    // E2E3 (10.12.2026): „Wheel“/„Tire“ kommen bei jedem runden Gegenstand (Saugroboter, Zylinder-Lautsprecher) –
+    // ohne Fahrzeug-Begriff daneben und unter 95 % keine Kategorie „Jant & Lastik“
+    if (FORM_ETIKET.has(ad) && !fahrzeugDa && e.guven < 0.95) continue
     const k = ETIKET_KATEGORI[ad]
     if (!k) continue
     // Unterkategorie nur bei hoher Sicherheit ohne Gegenhinweis, sonst die allgemeinere Kategorie

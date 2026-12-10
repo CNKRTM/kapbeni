@@ -94,6 +94,10 @@ const ETIKET = {
 const ALLGEMEIN = new Set(['gadget', 'electronics', 'electronic device', 'electronic instrument', 'measuring instrument',
   'electrical supply', 'cable', 'circuit', 'calculator', 'multimeter']);
 const SPEZIFISCH_SCHWELLE = 0.9;
+// E2E3: Formbegriffe, die nur zusammen mit einem Fahrzeug-Begriff auf Fahrzeugteile deuten
+const FORM = new Set(['wheel', 'tire', 'rim']);
+const FAHRZEUG = new Set(['car', 'vehicle', 'motor vehicle', 'land vehicle', 'motorcycle', 'bicycle', 'truck', 'automotive tire',
+  'automotive wheel system', 'alloy wheel', 'spoke', 'tread', 'synthetic rubber']);
 
 // Zusätzliche Synonyme (TR + EN, für Fototext/OCR und Titel), werden beim Import in es_anlamlar gemischt.
 const EK_ES_ANLAM = {
@@ -276,6 +280,7 @@ function punkte(c, { etiketler = [], metin = '', baslik = '', marka = '', model 
   const et = (etiketler || []).filter((e) => e && e.ad).map((e) => ({ ad: String(e.ad).toLowerCase().trim(), guven: Math.max(0, Math.min(1, Number(e.guven) || 0)) }))
     .sort((a, b) => b.guven - a.guven).slice(0, 10);
   const allgemeinDa = et.some((e) => e.guven >= 0.5 && ALLGEMEIN.has(e.ad));
+  const fahrzeugDa = et.some((e) => e.guven >= 0.5 && FAHRZEUG.has(e.ad));
   let allgemeinGezaehlt = false;
   for (const e of et) {
     if (e.guven < 0.6) continue;
@@ -285,6 +290,9 @@ function punkte(c, { etiketler = [], metin = '', baslik = '', marka = '', model 
     if (ALLGEMEIN.has(e.ad)) { if (!allgemeinGezaehlt) add(c.nBySlug.get('elektronik'), e.guven * 0.6, grund); allgemeinGezaehlt = true; continue; }
     const z = ETIKET[e.ad];
     if (!z) continue;
+    // E2E3 (10.12.2026): „Wheel“/„Tire“ kommen bei jedem runden Gegenstand (Saugroboter, Lautsprecher) –
+    // ohne Fahrzeug-Begriff daneben nur schwach zählen (bleibt unter der Zuordnungsschwelle)
+    if (FORM.has(e.ad) && !fahrzeugDa && e.guven < 0.95) { add(c.nBySlug.get(typeof z === 'string' ? z : z.e), e.guven * 0.5, grund); continue; }
     if (typeof z === 'string') add(c.nBySlug.get(z), e.guven * 1.1, grund);
     else if (e.guven >= SPEZIFISCH_SCHWELLE && !allgemeinDa) add(c.nBySlug.get(z.s), e.guven * 1.1, grund);
     else add(c.nBySlug.get(z.e), e.guven * 0.8, grund);

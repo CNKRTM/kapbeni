@@ -975,6 +975,10 @@ html:has([aria-modal="true"]){overflow:hidden}
 @container (max-width:260px){
  .kb-hs-ilan .alt>button{flex-direction:column;gap:2px;min-height:50px;padding:4px;font-size:11.5px;line-height:1.15;white-space:normal;text-overflow:clip}
  .kb-hs-ilan .alt>button i{font-size:17px}
+ /* E2E3 (10.12.2026): laufendes Süper + Kontingent – Etikett und Knopf teilten sich die schmale Zeile, der Text
+    stand Buchstabe für Buchstabe untereinander. Jetzt Etikett oben, Knopf darunter in voller Breite. */
+ .kb-hs-ilan .alt:has(.kb-spr-etiket){flex-wrap:wrap}
+ .kb-hs-ilan .alt:has(.kb-spr-etiket)>button{flex:1 1 100%;flex-direction:row;min-height:40px}
  .kb-hs-ilan .mehr{position:absolute;top:8px;right:8px;z-index:4}
  .kb-hs-ilan .mehr summary{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:var(--kb-shadow-sm)}
  .kb-hs-ilan .mehr[open] summary{box-shadow:inset 0 0 0 1.5px var(--ink),var(--kb-shadow-sm)}

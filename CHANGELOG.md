@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.121.3 — 2026-12-10
+
+E2E3: Kategoriesuche (Türkisch-Faltung, matkap/darbeli/vidalama), YZ Wheel/Tire nur mit Fahrzeug, kein 400 bei /yz/tanimla, Süper-Zeile Hesabım
+
 ## 1.121.2 — 2026-12-10
 
 E2E3: Süper yap nach dem Veröffentlichen schließt die Kasse nicht mehr (geriTusu)

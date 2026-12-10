@@ -24,7 +24,7 @@ import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
 import Combobox from './Combobox'
 import IlIlceAlanlari from './IlIlceAlanlari'
-import { illerYukle, ilcelerYukle, tuerkischGleich } from '../data/iller'
+import { illerYukle, ilcelerYukle, tuerkischGleich, tuerkischFalten } from '../data/iller'
 import { useGeriKapat } from '../lib/geriTusu'
 import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
@@ -48,6 +48,9 @@ const KAT_ES_ANLAM: Record<string, string[]> = {
   // Fix 11 (N4): Küchen- und Haushaltsgeräte fanden weder „airfryer“ noch „fritöz“
   'elektrikli-ev-aletleri': ['airfryer', 'air fryer', 'fritöz', 'fritoz', 'tost makinesi', 'blender', 'mikser', 'mikrodalga',
     'kettle', 'su ısıtıcı', 'çay makinesi', 'elektrikli süpürge', 'robot süpürge', 'ütü', 'saç kurutma', 'mutfak robotu', 'doğrayıcı'],
+  // E2E3 (10.12.2026): „matkap“, „darbeli“, „vidalama“ fanden keine Kategorie (Makita-Akkuschrauber)
+  'elektrikli-el-aletleri': ['matkap', 'darbeli', 'vidalama', 'akülü matkap', 'şarjlı matkap', 'tornavida', 'avuç taşlama',
+    'spiral', 'dekupaj', 'kırıcı delici', 'hilti', 'zımpara makinesi'],
 }
 
 // Grenzen bewusst hier als Konstanten: dieselben Zahlen stehen in
@@ -571,11 +574,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   }
 
   const treffer = useMemo(() => {
-    const q = kleinTr(suche.trim())
+    // E2E3 (10.12.2026): ohne Türkisch-Faltung fand „hoparlor“ (Tastatur ohne ö) keine Kategorie – jetzt
+    // werden Suchtext, Name und Suchwörter gleich gefaltet (ö→o, ş→s, ı→i …, Leerzeichen/Zeichen weg).
+    const q = tuerkischFalten(suche.trim())
     if (q.length < 2) return []
     // Sammelliste 27, P7: Name ODER ein Suchwort aus KAT_ES_ANLAM (z. B. „lamba“ → Aydınlatma)
     const passt = (label: string, slug: string) =>
-      kleinTr(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some((w) => { const k = kleinTr(w); return k.startsWith(q) || q.startsWith(k) })
+      tuerkischFalten(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some((w) => { const k = tuerkischFalten(w); return k.startsWith(q) || q.startsWith(k) })
     const out: { h: Category; slug: string; titel: string; pfad: string }[] = []
     for (const h of kategoriler) {
       if (passt(h.label, h.id)) out.push({ h, slug: h.id, titel: h.label, pfad: h.label })
@@ -789,6 +794,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const yzTaniHole = async (analiz: AnalizSonuc, o0: FotoOneri): Promise<YzEslesme | null> => {
     const r = await yzEslestir(analiz, o0)
     if (r?.yasakli || (r?.kategori && (r.guven ?? 0) >= 0.75) || !yzBulut?.metin || !user) return r
+    // E2E3 (10.12.2026): ohne Titel, Marke und Fototext lehnt /yz/tanimla mit 400 ab (nur Etiketten reichen
+    // dem Server nicht) – dann gar nicht erst fragen, sonst steht bei jedem Foto ohne Text ein 400 im Log.
+    if (!o0.baslik && !o0.marka && !(analiz.metin || '').trim()) return r
     const m = await yzMetinTani({ baslik: o0.baslik, marka: o0.marka, model: o0.model, metin: (analiz.metin || '').slice(0, 600), etiketler: (analiz.etiketler || []).slice(0, 8) })
     return m && (m.kategori || m.oneriler?.length || m.yasakli) ? m : r
   }
