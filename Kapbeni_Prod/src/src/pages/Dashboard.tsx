@@ -55,6 +55,7 @@ function aramaOzet(a: any): string {
     min || max ? `${min ? formatFiyat(Number(min)) : '0'} – ${max ? formatFiyat(Number(max)) : '∞'}` : '',
     Array.isArray(f.durum) && f.durum.length ? f.durum.map((d: string) => t(DURUM_ETIKET[d] || d)).join(', ') : '',
     f.videolu ? t('Videolu') : '',
+    f.saticiTipi === 'kurumsal' ? t('Kurumsal satıcı') : f.saticiTipi === 'bireysel' ? t('Bireysel satıcı') : '',   // Fix 9 (G2)
     ...Object.entries(f.oz || {}).map(([, w]) => (Array.isArray(w) ? w.join(', ') : '')),
   ].filter(Boolean)
   return teile.join(' · ') || t('Tüm ilanlar')

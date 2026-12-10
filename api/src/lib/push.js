@@ -136,6 +136,17 @@ function mesajOlustur({ token, baslik, icerik, link, tur, kanal, olay, ses, resi
   };
 }
 
+/** Titel/Text für ein Gerät in dessen Sprache (push_cihazlari.dil = App-Sprache, Rückfall Türkisch).
+ *  1. feste Vorlage aus pushMetin (o.metin), 2. Fix 9 (G7): sonst den türkischen Bildirim-Text über
+ *  pushCeviri übersetzen (gleiche Vorlagen/Übersetzungen wie die Glocke in der SPA), 3. sonst Türkisch. */
+function metinSec(o, dil) {
+  const vorlage = o.metin && pushMetin.metin(o.metin.anahtar, o.metin.p, dil);
+  if (vorlage) return { baslik: String(vorlage.baslik || o.baslik || 'Kap Beni').slice(0, 120), icerik: String(vorlage.icerik ?? o.icerik ?? '').slice(0, 240) };
+  let b = o.baslik || 'Kap Beni', i = o.icerik ?? '';
+  try { const pc = require('./pushCeviri'); b = pc.cevir(b, dil) || b; i = i ? pc.cevir(i, dil) : i; } catch { /* Türkisch lassen */ }
+  return { baslik: String(b).slice(0, 120), icerik: String(i ?? '').slice(0, 240) };
+}
+
 /** Push an alle Geräte eines Benutzers.
  *  o = { baslik, icerik, link, tur, olay, metin:{anahtar,p}, zorla }
  *   - tur: Art (s. TURLER); alt: kanal 'mesajlar'|'teklifler'
@@ -179,9 +190,7 @@ async function gonderDetay(userId, o = {}) {
         if (!r.rows[0]) return;   // schon gesendet
         logId = r.rows[0].id;
       }
-      const vorlage = o.metin && pushMetin.metin(o.metin.anahtar, o.metin.p, c.dil);
-      const baslik = String((vorlage && vorlage.baslik) || o.baslik || 'Kap Beni').slice(0, 120);
-      const icerik = String((vorlage && vorlage.icerik) ?? o.icerik ?? '').slice(0, 240);
+      const { baslik, icerik } = metinSec(o, c.dil);
       const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal, olay: o.olay, ses, resim: o.resim });
       const t0 = Date.now();
       const r = await cihazaGonder(projectId, token, mesaj);
@@ -216,4 +225,4 @@ async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, gonderDetay, mesajOlustur, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };
+module.exports = { gonder, gonderDetay, mesajOlustur, metinSec, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

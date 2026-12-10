@@ -75,6 +75,7 @@ export default function Discover({
   const [maxPrice, setMaxPrice] = useState('')
   const [durum, setDurum] = useState<string[]>([])
   const [videolu, setVideolu] = useState(false)
+  const [saticiTipi, setSaticiTipi] = useState<'' | 'bireysel' | 'kurumsal'>('')   // Fix 9 (G2)
   const [sort, setSort] = useState<Siralama>('onerilen')
   const [ozSecim, setOzSecim] = useState<Record<string, string[]>>({})
   const [ozAralik, setOzAralik] = useState<Record<string, { min: string; max: string }>>({})
@@ -93,17 +94,18 @@ export default function Discover({
     setIl(f.il || ''); setIlce(f.ilce || '')
     setMinPrice(f.min != null ? String(f.min) : ''); setMaxPrice(f.max != null ? String(f.max) : '')
     setDurum(f.durum || []); setVideolu(!!f.videolu); setSort(f.siralama || 'onerilen')
+    setSaticiTipi(f.saticiTipi === 'bireysel' || f.saticiTipi === 'kurumsal' ? f.saticiTipi : '')
     setOzSecim(f.oz || {})
     setOzAralik(Object.fromEntries(Object.entries(f.ozAralik || {}).map(([k, r]) => [k, { min: r.min != null ? String(r.min) : '', max: r.max != null ? String(r.max) : '' }])))
   }, [vorgabe?.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Aktueller Filter als ein Objekt (für die Abfrage und „Aramayı kaydet“)
   const filtre: AramaFiltre = useMemo(() => ({
-    kategori: selectedCategory, il, ilce, min: zahl(minPrice), max: zahl(maxPrice), durum, videolu, siralama: sort,
+    kategori: selectedCategory, il, ilce, min: zahl(minPrice), max: zahl(maxPrice), durum, videolu, saticiTipi, siralama: sort,
     oz: Object.fromEntries(Object.entries(ozSecim).filter(([, w]) => w.length)),
     ozAralik: Object.fromEntries(Object.entries(ozAralik).map(([k, r]) => [k, { min: zahl(r.min), max: zahl(r.max) }])
       .filter(([, r]) => (r as any).min != null || (r as any).max != null)),
-  }), [selectedCategory, il, ilce, minPrice, maxPrice, durum, videolu, sort, ozSecim, ozAralik])
+  }), [selectedCategory, il, ilce, minPrice, maxPrice, durum, videolu, saticiTipi, sort, ozSecim, ozAralik])
 
   // ── Abfrage gegen den Server ──────────────────────────────────
   const [sonuc, setSonuc] = useState<AramaSonuc | null>(null)
@@ -223,6 +225,7 @@ export default function Discover({
   if (minPrice || maxPrice) aktive.push({ k: 'fiyat', l: `${minPrice ? fmt(minPrice) : '0'} – ${mitWaehrung(maxPrice ? fmt(maxPrice) : '∞')}`, weg: () => { setMinPrice(''); setMaxPrice('') } })
   for (const d of durum) aktive.push({ k: 'durum-' + d, l: t(DURUM_SECENEKLERI.find((x) => x.kod === d)?.etiket || d), weg: () => setDurum((p) => p.filter((x) => x !== d)) })
   if (videolu) aktive.push({ k: 'video', l: t('Videolu'), weg: () => setVideolu(false) })
+  if (saticiTipi) aktive.push({ k: 'satici', l: saticiTipi === 'kurumsal' ? t('Kurumsal satıcı') : t('Bireysel satıcı'), weg: () => setSaticiTipi('') })
   for (const [alan, werte] of Object.entries(ozSecim)) for (const w of werte)
     aktive.push({ k: `oz-${alan}-${w}`, l: `${tanimEtiket(alan)}: ${w}`, weg: () => setOzSecim((p) => ({ ...p, [alan]: (p[alan] || []).filter((x) => x !== w) })) })
   for (const [alan, r] of Object.entries(ozAralik)) if (r.min || r.max)
@@ -230,7 +233,7 @@ export default function Discover({
   const filtreSayisi = aktive.filter((a) => a.k !== 'q').length
 
   const filtreTemizle = () => {
-    setIl(''); setIlce(''); setMinPrice(''); setMaxPrice(''); setDurum([]); setVideolu(false)
+    setIl(''); setIlce(''); setMinPrice(''); setMaxPrice(''); setDurum([]); setVideolu(false); setSaticiTipi('')
     setOzSecim({}); setOzAralik({})
   }
 
@@ -353,6 +356,27 @@ export default function Discover({
           </div>
         )
       })}
+
+      {/* Fix 9 (G2): Satıcı tipi – Bireysel / Kurumsal (Zähler aus der Facette, leere ausgeblendet außer gewählt) */}
+      {(() => {
+        const st = fc?.satici_tipi || {}
+        const opt = (['bireysel', 'kurumsal'] as const).filter((k) => saticiTipi === k || !fc || (st[k] || 0) > 0)
+        if (!opt.length) return null
+        return (
+          <div className="kb-fg">
+            <h4>{t('Satıcı tipi')}</h4>
+            <div className="kb-fchips">
+              {opt.map((k) => (
+                <button key={k} type="button" className={`kb-fchip${saticiTipi === k ? ' on' : ''}`} aria-pressed={saticiTipi === k}
+                  onClick={() => setSaticiTipi(saticiTipi === k ? '' : k)}>
+                  <i className={`ti ${k === 'kurumsal' ? 'ti-building-store' : 'ti-user'}`} /> {k === 'kurumsal' ? t('Kurumsal satıcı') : t('Bireysel satıcı')}
+                  {fc && <span className="kb-fn">{st[k] || 0}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* E-Fix #15: leere Facette „Videolu 0“ ausblenden (außer sie ist gerade gewählt) */}
       {(videolu || !fc || fc.videolu > 0) && (

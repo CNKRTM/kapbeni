@@ -64,6 +64,9 @@ img,video{max-width:100%}
 .kb-card .ft{font-size:11.5px;font-weight:700;color:var(--mute);margin:-3px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kb-card .ft.vhb{color:var(--green)}
 .kb-card .lo{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb-card .lo i{font-size:13px}
+/* Fix 9 (G2): Abzeichen „Kurumsal satıcı“ auf der Karte (wie .kb-det-tag.kur) */
+.kb-card .kur{display:inline-flex;align-items:center;gap:3px;max-width:100%;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--ink);color:#fff;margin:-2px 0 6px;white-space:nowrap;overflow:hidden}
+.kb-card .kur span{overflow:hidden;text-overflow:ellipsis}.kb-card .kur i{font-size:12px}
 .kb-card.liste{display:grid;grid-template-columns:140px 1fr}.kb-card.liste .ph{aspect-ratio:auto;height:100%;min-height:110px}
 .kb-card.super .ph{aspect-ratio:1}
 .kb-badge{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink);backdrop-filter:blur(4px);z-index:1}

@@ -115,11 +115,68 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
   // Kurumsal-Kontingente
   app.get('/admin/api/super/kontingent', adminAuth, async (req, res) => {
     try {
-      const { rows } = await q(`SELECT k.*, u.musteri_no, kb_gorunen_ad(u) AS firma, s.siparis_no,
+      const { rows } = await q(`SELECT k.*, u.musteri_no, kb_gorunen_ad(u) AS firma, s.siparis_no, au.ad_soyad AS admin_ad,
           (SELECT count(*)::int FROM super_hareketleri h WHERE h.kontingent_id=k.id) AS kullanim
         FROM super_kontingent k LEFT JOIN users u ON u.id=k.user_id LEFT JOIN paket_siparisleri s ON s.id=k.siparis_id
+        LEFT JOIN admin_users au ON au.id=k.admin_id
         ORDER BY (k.iptal_at IS NULL AND k.bitis > now()) DESC, k.bitis DESC LIMIT 200`);
       res.json(rows);
     } catch (e) { hataYanit(res, e, 'super/kontingent'); }
+  });
+
+  // ── Fix 9 (G5): Kontingent ohne Zahlung (Kulanz, Test, Ausgleich) ─────────────────────────────
+  // Nur Gewerbekonten (hesap_tipi='kurumsal'), Begründung Pflicht (≥ 5 Zeichen), admin_log mit sebep.
+  // Paket aus super_fiyatlar (tur='kurumsal') oder freie Menge (birim 1–200, gun 1–365, birim_gun 1–60).
+  app.post('/admin/api/super/kontingent', adminAuth, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const sebep = String(b.sebep || '').trim().slice(0, 1000);
+      if (sebep.length < 5) return res.status(400).json({ hata: 'Gerekçe zorunlu (en az 5 karakter)' });
+      const mno = String(b.musteri_no || '').trim().slice(0, 40);
+      const uid = zahl(b.user_id, 1, 2147483647);
+      if (!mno && !uid) return res.status(400).json({ hata: 'Müşteri no gerekli' });
+      const u = (await q(`SELECT id, musteri_no, hesap_tipi, durum, silindi_at, test_verisi, kb_gorunen_ad(users) AS ad
+        FROM users WHERE ${mno ? 'musteri_no=$1' : 'id=$1'}`, [mno || uid])).rows[0];
+      if (!u) return res.status(404).json({ hata: 'Müşteri bulunamadı' });
+      if (u.hesap_tipi !== 'kurumsal') return res.status(400).json({ hata: 'Kontenjan yalnızca kurumsal hesaplara tanımlanabilir' });
+      if (u.silindi_at || u.durum === 'silindi') return res.status(400).json({ hata: 'Hesap silinmiş' });
+      let birim, gun, bg, fid = null, paket = null;
+      if (b.super_fiyat_id != null && b.super_fiyat_id !== '') {
+        const f = (await q(`SELECT * FROM super_fiyatlar WHERE id=$1 AND tur='kurumsal'`, [zahl(b.super_fiyat_id, 1, 2147483647)])).rows[0];
+        if (!f) return res.status(400).json({ hata: 'Paket bulunamadı' });
+        birim = Number(f.birim); gun = Number(f.gun); bg = Number(f.birim_gun || 7); fid = f.id; paket = f.ad;
+      } else {
+        birim = zahl(b.birim, 1, 200); gun = zahl(b.gun, 1, 365); bg = zahl(b.birim_gun ?? 7, 1, 60);
+        if (![birim, gun, bg].every((x) => x != null && Number.isInteger(x))) return res.status(400).json({ hata: 'Birim 1–200, gün 1–365, birim günü 1–60 tam sayı olmalı' });
+      }
+      if (!(birim > 0)) return res.status(400).json({ hata: 'Paket birimi geçersiz' });
+      const { rows: [k] } = await q(`INSERT INTO super_kontingent (user_id, siparis_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis,
+          test_verisi, kaynak, admin_id, sebep)
+        VALUES ($1, NULL, $2, $3, $3, $4, now() + make_interval(days => $5), $6, 'admin', $7, $8) RETURNING *`,
+      [u.id, fid, birim, bg, gun, !!u.test_verisi, req.admin?.id || null, sebep]);
+      await Y.adminLog(req, { olay: 'super.kontingent_tanimla', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'super_kontingent', hedefId: k.id,
+        hedefOzet: `${u.musteri_no} · ${birim} birim / ${gun} gün${paket ? ' · ' + paket : ''} (ücretsiz)`,
+        sonraki: { user_id: u.id, musteri_no: u.musteri_no, super_fiyat_id: fid, birim_toplam: birim, birim_gun: bg, gun, bitis: k.bitis }, sebep });
+      res.status(201).json(k);
+    } catch (e) { hataYanit(res, e, 'super/kontingent-tanimla'); }
+  });
+
+  // Admin-Kontingent zurücknehmen (nur kaynak='admin'; Bestellungen laufen über İade)
+  app.post('/admin/api/super/kontingent/:id/iptal', adminAuth, async (req, res) => {
+    try {
+      const id = zahl(req.params.id, 1, 2147483647);
+      if (!id || !Number.isInteger(id)) return res.status(400).json({ hata: 'Geçersiz kayıt' });
+      const sebep = String((req.body || {}).sebep || '').trim().slice(0, 1000);
+      if (sebep.length < 5) return res.status(400).json({ hata: 'Gerekçe zorunlu (en az 5 karakter)' });
+      const o = (await q('SELECT * FROM super_kontingent WHERE id=$1', [id])).rows[0];
+      if (!o) return res.status(404).json({ hata: 'Kayıt bulunamadı' });
+      if (o.kaynak !== 'admin') return res.status(409).json({ hata: 'Siparişle alınan kontenjan buradan geri alınamaz (iade süreci kullanılır)' });
+      if (o.iptal_at) return res.status(409).json({ hata: 'Kontenjan zaten geri alınmış' });
+      const { rows: [k] } = await q(`UPDATE super_kontingent SET iptal_at=now(), iptal_sebebi=$2, iptal_admin_id=$3 WHERE id=$1 AND iptal_at IS NULL RETURNING *`,
+        [id, sebep, req.admin?.id || null]);
+      await Y.adminLog(req, { olay: 'super.kontingent_iptal', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'super_kontingent', hedefId: id,
+        onceki: { birim_kalan: o.birim_kalan, bitis: o.bitis }, sonraki: { iptal_at: k && k.iptal_at }, sebep });
+      res.json(k || o);
+    } catch (e) { hataYanit(res, e, 'super/kontingent-iptal'); }
   });
 };

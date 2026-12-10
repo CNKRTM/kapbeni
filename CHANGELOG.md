@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.116.0 — 2026-12-10
+
+Fix-Paket 9: Kurumsal-Abzeichen und Filter Satıcı tipi in der Suche, Admin-Kontingent ohne Zahlung mit Gerekçe, Pushes in der Empfängersprache, längerer In-App-Hinweis, bdi für Firmennamen (AR), g09 an Kimlik-Pflicht angepasst
+
 ## 1.115.0 — 2026-12-10
 
 Fix 8b Phase 3: K8 Arka planı kaldır (nur Süper İlan, Web-Modell MediaPipe MagicTouch selbst gehostet, Server-Sperre, Original zurückholen)

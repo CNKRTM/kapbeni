@@ -21,6 +21,7 @@ const DOC_SELECT = `
          i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
          ${oeffentlichSql('i')} AS sichtbar,
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
+         u.hesap_tipi AS u_tip,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
          k2.ad AS k2_ad, k2.slug AS k2_slug, k3.ad AS k3_ad, k3.slug AS k3_slug,
          (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
@@ -78,6 +79,8 @@ function toDoc(i) {
     // G1: Verkäuferschnitt für die Sterne auf der Karte (nur wenn ≥ 1 Bewertung)
     satici_puan_ort: i.u_sp_say > 0 ? Number(i.u_sp_ort) : null,
     satici_puan_say: Number(i.u_sp_say) || 0,
+    // Fix 9 (G2): Satıcı tipi für Kartenabzeichen „Kurumsal satıcı“ und Filter (bireysel | kurumsal)
+    satici_tipi: i.u_tip === 'kurumsal' ? 'kurumsal' : 'bireysel',
     one_cikan: oneCikan,
     super: istSuper,
     super_bitis: istSuper && i.boost_bitis ? new Date(i.boost_bitis).getTime() : 0,
@@ -121,7 +124,7 @@ async function deleteListing(uuid) {
 const EINSTELLUNGEN = {
   searchableAttributes: ['baslik_n', 'oz_n', 'kategori_n', 'aciklama_n'],
   filterableAttributes: ['kat', 'ana_kat', 'kategori_slug', 'kategori_id', 'sehir', 'sehir_n', 'ilce', 'ilce_n',
-    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis'],
+    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis', 'satici_tipi'],
   sortableAttributes: ['created_at', 'fiyat', 'one_cikan', 'super', 'super_bitis'],
   // Gewählte Sortierung (Fiyat ↑/↓, En yeni) gilt streng; ohne Sortierung („Önerilen“) zählen Relevanz,
   // danach Hervorhebung und Aktualität (auch bei leerer Suche). Treffer enthalten immer alle Wörter

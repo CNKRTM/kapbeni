@@ -3213,17 +3213,52 @@ async function vSuperSiparisler(){
 }
 async function vSuperKontingent(){
   Vloading();
-  const d=await api('/super/kontingent').catch(()=>[]);
-  V(superKopf('kontingent')+`<div class="card" style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th>Firma</th><th>Sipariş</th><th style="text-align:center">Kalan / Toplam</th><th style="text-align:center">Kullanım</th><th>Geçerlilik</th><th>Durum</th></tr></thead><tbody>
-    ${(d||[]).length?d.map(k=>{ const aktiv=!k.iptal_at&&new Date(k.bitis)>new Date(); return `<tr>
+  const yaz=darf('paketler','duzenle');
+  const [d,fd]=await Promise.all([api('/super/kontingent').catch(()=>[]), yaz?api('/super/fiyatlar').catch(()=>null):null]);
+  const paketler=((fd&&fd.fiyatlar)||[]).filter(f=>f.tur==='kurumsal');
+  // Fix 9 (G5): Kontenjan ücretsiz tanımla – nur Gewerbekonten, Gerekçe Pflicht (admin_log)
+  const form=yaz?`<div class="card" style="margin-bottom:14px"><div class="card-body">
+    <p class="section-title" style="margin-bottom:4px">Ücretsiz kontenjan tanımla</p>
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;line-height:1.6">Yalnızca kurumsal hesaplar. Ödeme alınmaz, sipariş/fatura oluşmaz. Gerekçe işlem günlüğüne yazılır.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+      <label style="font-size:12.5px">Müşteri no<input id="kt-mno" placeholder="KB-000000" autocomplete="off"></label>
+      <label style="font-size:12.5px">Paket<select id="kt-paket">${paketler.map(f=>`<option value="${f.id}">${escH(f.ad)} · ${f.birim} × ${f.birim_gun} gün, ${f.gun} gün geçerli</option>`).join('')}<option value="">Serbest miktar…</option></select></label>
+      <label style="font-size:12.5px" class="kt-serbest hidden">Birim (1–200)<input id="kt-birim" type="number" min="1" max="200" value="5"></label>
+      <label style="font-size:12.5px" class="kt-serbest hidden">Geçerlilik (gün)<input id="kt-gun" type="number" min="1" max="365" value="30"></label>
+      <label style="font-size:12.5px" class="kt-serbest hidden">Birim günü<input id="kt-bg" type="number" min="1" max="60" value="7"></label>
+    </div>
+    <label style="font-size:12.5px;display:block;margin-top:10px">Gerekçe (zorunlu)<textarea id="kt-sebep" rows="2" placeholder="Örn. test hesabı, telafi, kampanya…"></textarea></label>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-success" id="kt-ok">Ücretsiz tanımla</button></div>
+  </div></div>`:'';
+  V(superKopf('kontingent')+form+`<div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Firma</th><th>Kaynak</th><th style="text-align:center">Kalan / Toplam</th><th style="text-align:center">Kullanım</th><th>Geçerlilik</th><th>Durum</th>${yaz?'<th></th>':''}</tr></thead><tbody>
+    ${(d||[]).length?d.map(k=>{ const aktiv=!k.iptal_at&&new Date(k.bitis)>new Date(); const adm=k.kaynak==='admin'; return `<tr>
       <td>${escH(k.firma||'—')}${k.musteri_no?`<br><a href="#/musteri/${encodeURIComponent(k.musteri_no)}" style="font-size:11.5px">${escH(k.musteri_no)}</a>`:''}</td>
-      <td>${escH(k.siparis_no||'—')}</td>
+      <td>${adm?`<span class="badge blue">Admin (ücretsiz)</span><br><span style="font-size:11.5px;color:#64748b">${escH(k.admin_ad||'')}${k.sebep?' · '+escH(k.sebep):''}</span>`:escH(k.siparis_no||'—')}</td>
       <td style="text-align:center;font-weight:700">${k.birim_kalan} / ${k.birim_toplam}</td>
       <td style="text-align:center">${k.kullanim}</td>
       <td style="color:#64748b">${fmtDate(k.baslangic)} – ${fmtDate(k.bitis)}</td>
-      <td>${k.iptal_at?'<span class="badge gray">İade</span>':aktiv?'<span class="badge green">Aktif</span>':'<span class="badge gray">Süresi doldu</span>'}${k.test_verisi?' <span class="badge gray">Test</span>':''}</td></tr>`; }).join('')
-    :`<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:32px">Henüz kurumsal kontenjan yok</td></tr>`}
+      <td>${k.iptal_at?`<span class="badge gray">${adm?'Geri alındı':'İade'}</span>${k.iptal_sebebi?`<br><span style="font-size:11.5px;color:#64748b">${escH(k.iptal_sebebi)}</span>`:''}`:aktiv?'<span class="badge green">Aktif</span>':'<span class="badge gray">Süresi doldu</span>'}${k.test_verisi?' <span class="badge gray">Test</span>':''}</td>
+      ${yaz?`<td>${adm&&!k.iptal_at?`<button class="btn btn-secondary btn-sm" onclick="superKontIptal(${k.id})">Geri al</button>`:''}</td>`:''}</tr>`; }).join('')
+    :`<tr><td colspan="${yaz?7:6}" style="text-align:center;color:#94a3b8;padding:32px">Henüz kurumsal kontenjan yok</td></tr>`}
   </tbody></table></div>`);
+  if(!yaz) return;
+  const serbest=()=>document.querySelectorAll('.kt-serbest').forEach(x=>x.classList.toggle('hidden',el('kt-paket').value!==''));
+  el('kt-paket').onchange=serbest; serbest();
+  el('kt-ok').onclick=async()=>{
+    const sebep=el('kt-sebep').value.trim(), mno=el('kt-mno').value.trim();
+    if(!mno) return showToast('Müşteri no gerekli','err');
+    if(sebep.length<5) return showToast('Gerekçe zorunlu (en az 5 karakter)','err');
+    const b={musteri_no:mno,sebep}; const pid=el('kt-paket').value;
+    if(pid) b.super_fiyat_id=Number(pid); else Object.assign(b,{birim:Number(el('kt-birim').value),gun:Number(el('kt-gun').value),birim_gun:Number(el('kt-bg').value)});
+    el('kt-ok').disabled=true;
+    try{ await apiOk('/super/kontingent',{method:'POST',body:JSON.stringify(b)}); showToast('Kontenjan tanımlandı'); vSuperKontingent(); }
+    catch{ el('kt-ok').disabled=false; }
+  };
+}
+async function superKontIptal(id){
+  const s=await sebepModal('Kontenjan geri alınsın mı?','Kalan birimler kullanılamaz hâle gelir. Gerekçe işlem günlüğüne yazılır (en az 5 karakter).','Geri al'); if(s==null) return;
+  if(s.trim().length<5) return showToast('Gerekçe en az 5 karakter olmalı','err');
+  try{ await apiOk('/super/kontingent/'+id+'/iptal',{method:'POST',body:JSON.stringify({sebep:s})}); showToast('Kontenjan geri alındı'); vSuperKontingent(); }catch{}
 }
 
 // ═══════════════════════════════════════════════

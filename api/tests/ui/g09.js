@@ -10,15 +10,18 @@
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('/opt/_pwtest/node_modules/playwright-core');
-const { q, pool, tokenFuer, api, adminGiris } = require('../_hilfe');
+const { q, pool, tokenFuer, api, adminGiris, kimlikSicher } = require('../_hilfe');
 const kurumsal = require('../../src/lib/kurumsal');
 const dg = require('../../src/lib/degerlendirme');
 
 const BASIS = process.env.UI_BASIS || 'https://kapbeni.com';
 const ADMIN = process.env.UI_ADMIN || BASIS + '/kapbeniadmin/admin';
 const AUS = '/tmp/kp-ui';
-const CHROME = fs.readdirSync('/root/.cache/ms-playwright').filter((d) => d.startsWith('chromium_headless_shell'))
-  .map((d) => path.join('/root/.cache/ms-playwright', d, 'chrome-linux', 'headless_shell')).find((p) => fs.existsSync(p));
+// Fix 9 (G1): Browser – UI_CHROME, sonst Playwright-Cache (alter Server), sonst Snap-Chromium (VM 102)
+const PW = '/root/.cache/ms-playwright';
+const CHROME = process.env.UI_CHROME || (fs.existsSync(PW) ? fs.readdirSync(PW).filter((d) => d.startsWith('chromium_headless_shell'))
+  .map((d) => path.join(PW, d, 'chrome-linux', 'headless_shell')).find((p) => fs.existsSync(p)) : null)
+  || ['/snap/bin/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 const fehler = [];
 const pruefe = (bed, text) => { if (!bed) fehler.push(text); console.log(`${bed ? 'OK  ' : 'FEHL'} ${text}`); return !!bed; };
 const VPS = [{ width: 1280, height: 900, n: '1280' }, { width: 375, height: 812, n: '375' }];
@@ -41,6 +44,9 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
     VALUES($1,3,'Örnek ilan (test) – Değerlendirme E2E','Örnek veri: Stufe G E2E, wird sofort entfernt.',1250,'az_kullanilmis','aktif','İstanbul','Kadıköy',true,true)
     RETURNING id, uuid`, [ELIF])).rows[0];
   const katSlug = (await q('SELECT slug FROM kategoriler WHERE id=3')).rows[0].slug;
+  // Fix 9 (G1): Kimlik-Pflicht (08.12.2026) – Chat/Teklif nur mit geprüfter Kimlik. Für den Lauf temporär
+  // auf 'dogrulandi' (yontem 'test'), im finally exakt zurück.
+  const kimlikZurueck = await kimlikSicher([ELIF, AYSE, KAYA]);
   const browser = await chromium.launch({ executablePath: CHROME });
   const konsole = [];
   const kontext = async (vp, token, adminTok) => {
@@ -239,6 +245,7 @@ const KAYA_MUSTER = { ticaret_sicil_no: 'TEST-123456', isletme_telefon: '+902120
     pruefe(false, 'Abbruch: ' + e.message.split(String.fromCharCode(10))[0]);
   } finally {
     await browser.close();
+    await kimlikZurueck().catch((e) => console.error('Kimlik zurücksetzen:', e.message));
     // ── Aufräumen ──
     const d = (await q('SELECT id FROM degerlendirmeler WHERE ilan_id=$1', [ilan.id])).rows.map((r) => r.id);
     if (d.length) {

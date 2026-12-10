@@ -146,6 +146,9 @@ function kayitliAramaSql(s) {
   if (f.ilce) { p.push(faltenJs(f.ilce)); w.push(`${faltenSql("COALESCE(i.ilce,'')")} = $${p.length}`); }
   if (Array.isArray(f.durum) && f.durum.length) { p.push(f.durum.map(String)); w.push(`i.durum = ANY($${p.length}::text[])`); }
   if (f.videolu) w.push(require('./videoSuper').videoSql('i'));   // K6: nur sichtbare Videos (Süper)
+  // Fix 9 (G2): Satıcı tipi
+  if (f.saticiTipi === 'kurumsal') w.push(`EXISTS (SELECT 1 FROM users su WHERE su.id=i.user_id AND su.hesap_tipi='kurumsal')`);
+  else if (f.saticiTipi === 'bireysel') w.push(`NOT EXISTS (SELECT 1 FROM users su WHERE su.id=i.user_id AND su.hesap_tipi='kurumsal')`);
   return { sql: `SELECT count(*)::int AS n, (array_agg(i.baslik ORDER BY i.created_at DESC))[1] AS son
     FROM ilanlar i WHERE ${w.join(' AND ')}`, p };
 }

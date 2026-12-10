@@ -32,8 +32,12 @@ export function sesCal(zorla = false): void {
   } catch { /* alt */ }
 }
 
-interface Hinweis { id: string; baslik: string; icerik: string; link?: string }
-interface OlayVeri { tip?: string; konusma_id?: number; mesaj_id?: number; baslik?: string; icerik?: string; link?: string; olay?: string }
+interface Hinweis { id: string; baslik: string; icerik: string; link?: string; tur?: string }
+interface OlayVeri { tip?: string; konusma_id?: number; mesaj_id?: number; baslik?: string; icerik?: string; link?: string; olay?: string; tur?: string }
+// Fix 9 (G8): Android zeigt eine Push bei offener App nicht in der Leiste (FCM liefert sie nur an die App).
+// Teklif/Hesap/Değerlendirme bleiben deshalb länger stehen als Chat-Hinweise und haben ein eigenes Symbol.
+const DAUER = (tur?: string) => (tur && tur !== 'mesajlar' ? 12000 : 6000)
+const IKON: Record<string, string> = { teklifler: 'ti-tag', hesap: 'ti-user-check', degerlendirme: 'ti-star', fiyat: 'ti-bell', oneri: 'ti-sparkles' }
 
 export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string) => void }) {
   const [liste, setListe] = useState<Hinweis[]>([])
@@ -50,7 +54,7 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
       if (document.visibilityState === 'visible') sesCal()
       const id = schluessel + ':' + jetzt
       setListe((l) => [...l.slice(-2), { id, ...h }])
-      setTimeout(() => setListe((l) => l.filter((x) => x.id !== id)), 6000)
+      setTimeout(() => setListe((l) => l.filter((x) => x.id !== id)), DAUER(h.tur))
     }
     const ausLink = (link?: string) => { const m = String(link || '').match(/mesajlar\/(\d+)/); return m ? Number(m[1]) : undefined }
     const olay = (e: Event) => {
@@ -62,7 +66,7 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
       const d = (e as CustomEvent<OlayVeri>).detail || {}
       // Server-olay „mesaj:<id>“ ist derselbe Schlüssel wie beim Socket-Ereignis
       const k = d.olay || ('push:' + (d.baslik || '') + (d.icerik || ''))
-      neu(k, { baslik: d.baslik || 'Kap Beni', icerik: d.icerik || '', link: d.link }, ausLink(d.link))
+      neu(k, { baslik: d.baslik || 'Kap Beni', icerik: d.icerik || '', link: d.link, tur: d.tur }, ausLink(d.link))
     }
     window.addEventListener(OLAY, olay)
     window.addEventListener('kapbeni:push', push)
@@ -75,7 +79,7 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
       {liste.map((h) => (
         <div key={h.id} className="kb-uib-k" role="status">
           <button className="kb-uib-ic" onClick={() => { setListe((l) => l.filter((x) => x.id !== h.id)); if (h.link) onLink(h.link) }}>
-            <i className="ti ti-message-circle" aria-hidden="true" />
+            <i className={`ti ${IKON[h.tur || ''] || 'ti-message-circle'}`} aria-hidden="true" />
             <span><b>{bildirimCevir(h.baslik)}</b>{h.icerik && <small>{bildirimCevir(h.icerik)}</small>}</span>
           </button>
           <button className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setListe((l) => l.filter((x) => x.id !== h.id))}><i className="ti ti-x" /></button>

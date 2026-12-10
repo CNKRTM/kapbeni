@@ -128,7 +128,8 @@ function ozet(u) {
 /** SQL-Spalten für Karten: Verkäuferschnitt des İlan-Eigentümers (Alias der ilanlar-Tabelle). */
 const kartPuanSql = (a = 'i') =>
   `(SELECT CASE WHEN sp.satici_puan_say>0 THEN sp.satici_puan_ort END FROM users sp WHERE sp.id=${a}.user_id) AS satici_puan_ort,
-   (SELECT sp.satici_puan_say FROM users sp WHERE sp.id=${a}.user_id) AS satici_puan_say`;
+   (SELECT sp.satici_puan_say FROM users sp WHERE sp.id=${a}.user_id) AS satici_puan_say,
+   (SELECT CASE WHEN sp.hesap_tipi='kurumsal' THEN 'kurumsal' ELSE 'bireysel' END FROM users sp WHERE sp.id=${a}.user_id) AS satici_tipi`;   // Fix 9 (G2): Kartenabzeichen
 
 // ── Paket B: Blind-Sichtbarkeit ─────────────────────────────────────────────
 const BLIND_GUN = 14;

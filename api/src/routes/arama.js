@@ -71,6 +71,8 @@ function specAus(qp) {
     durum: String(qp.durum || '').split(',').map((x) => x.trim()).filter((x) => ozellik.DURUM_KODLARI.includes(x)),
     videolu: qp.videolu === '1' || qp.videolu === 'true',
     marka: metin(qp.marka, 80),
+    // Fix 9 (G2): Satıcı tipi (bireysel | kurumsal), sonst kein Filter
+    saticiTipi: ['bireysel', 'kurumsal'].includes(String(qp.satici_tipi || '')) ? String(qp.satici_tipi) : '',
     oz: {}, ozAralik: {},
     siralama: ({ 'en-yeni': 'en-yeni', latest: 'en-yeni', ucuz: 'ucuz', 'en-dusuk': 'ucuz', priceAsc: 'ucuz',
       pahali: 'pahali', 'en-yuksek': 'pahali', priceDesc: 'pahali' })[qp.siralama] || 'onerilen',
@@ -106,6 +108,7 @@ function meiliGruppen(s) {
   // K6 (Fix 8a): Video zählt nur bei laufendem Süper (has_video im Index ist schon so gesetzt, Ablaufzeit hier zusätzlich)
   if (s.videolu) g.video = require('../lib/videoSuper').yalnizSuper() ? [`has_video = true AND super = true AND super_bitis > ${Date.now()}`] : ['has_video = true']
   if (s.marka) g.marka = [`marka = ${zit(s.marka)}`]
+  if (s.saticiTipi) g.satici = [`satici_tipi = ${zit(s.saticiTipi)}`]
   for (const [a, w] of Object.entries(s.oz)) g['oz:' + a] = [`oz.${a} IN [${w.map(zit).join(', ')}]`]
   for (const [a, r] of Object.entries(s.ozAralik)) {
     const x = []
@@ -119,7 +122,7 @@ const filterAus = (g, ohne = []) => ['ilan_durum = "aktif"', ...Object.entries(g
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
   'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi', 'satici_puan_ort', 'satici_puan_say',
-  'super', 'super_bitis']
+  'super', 'super_bitis', 'satici_tipi']
 const hitZuIlan = (h) => ({
   uuid: h.uuid, baslik: h.baslik, fiyat: h.fiyat, kategori_ad: h.kategori_ad, kategori_slug: h.kategori_slug,
   sehir: h.sehir, ilce: h.ilce, ana_foto: h.ana_foto, durum: h.durum, created_at: h.created_at,
@@ -128,6 +131,7 @@ const hitZuIlan = (h) => ({
   // Sitzung 21: Süper nur, solange das Enddatum im Dokument in der Zukunft liegt (Index wird beim Ablauf ohnehin nachgezogen)
   super: !!h.super && Number(h.super_bitis) > Date.now(),
   satici_puan_ort: h.satici_puan_ort ?? null, satici_puan_say: h.satici_puan_say || 0,
+  satici_tipi: h.satici_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel',
 })
 
 async function meiliSuche(s, alanlar, strategie = 'all') {
@@ -137,9 +141,9 @@ async function meiliSuche(s, alanlar, strategie = 'all') {
   const ozSecim = alanlar.filter((a) => a.tip === 'secim').map((a) => 'oz.' + a.alan_adi)
   const ozSayi = alanlar.filter((a) => a.tip === 'sayi').map((a) => 'oz.' + a.alan_adi)
   // Facette → Gruppe, deren eigener Filter beim Zählen weggelassen wird
-  const disj = { sehir: ['sehir', 'ilce'], ilce: ['ilce'], durum: ['durum'] }
+  const disj = { sehir: ['sehir', 'ilce'], ilce: ['ilce'], durum: ['durum'], satici_tipi: ['satici'] }
   for (const a of alanlar) if (a.tip === 'secim') disj['oz.' + a.alan_adi] = ['oz:' + a.alan_adi]
-  const facets = ['kat', 'ana_kat', 'sehir', 'durum', 'has_video', 'fiyat', ...ozSecim, ...ozSayi]
+  const facets = ['kat', 'ana_kat', 'sehir', 'durum', 'has_video', 'fiyat', 'satici_tipi', ...ozSecim, ...ozSayi]
   if (s.il) facets.push('ilce')
   // Erst alle Wörter verlangen (genaue Zähler); findet das nichts, gelockert (Wörter von hinten weglassen)
   const haupt = { q: qn, filter: filterAus(g), facets, page: s.sayfa, hitsPerPage: s.limit, attributesToRetrieve: RUECKGABE, matchingStrategy: strategie }
@@ -175,13 +179,15 @@ async function meiliSuche(s, alanlar, strategie = 'all') {
     sayfa: r.page || s.sayfa,
     toplamSayfa: r.totalPages || 0,
     facetler: { kat: fd.kat || {}, ana_kat: fd.ana_kat || {}, sehir: fd.sehir || {}, ilce: fd.ilce || {}, durum: fd.durum || {},
-      videolu: (fd.has_video && fd.has_video.true) || 0, oz },
+      videolu: (fd.has_video && fd.has_video.true) || 0, satici_tipi: fd.satici_tipi || {}, oz },
     istatistik: { fiyat: fs.fiyat || null, oz: ozStat },
     kaynak: 'meili',
   }
 }
 
 // ── Postgres-Rückfall (gleiche Filter, Facetten ohne Disjunktion) ────────────
+// Fix 9 (G2): Satıcı tipi des İlan-Eigentümers (bireysel | kurumsal), gleiche Regel wie meiliSync
+const SATICI_TIPI_SQL = `(SELECT CASE WHEN u.hesap_tipi='kurumsal' THEN 'kurumsal' ELSE 'bireysel' END FROM users u WHERE u.id=i.user_id)`
 const FOLD = (x) => `translate(lower(translate(COALESCE(${x},''),'İI','ii')),'çğıöşüâîû','cgiosuaiu')`
 const PG_FROM = `FROM ilanlar i
   LEFT JOIN kategoriler k ON k.id=i.kategori_id
@@ -204,6 +210,7 @@ function pgWhere(s) {
   if (s.max != null) w.push(`i.fiyat <= ${add(s.max)}`)
   if (s.durum.length) w.push(`i.durum = ANY(${add(s.durum)})`)
   if (s.videolu) w.push(require('../lib/videoSuper').videoSql('i'))   // K6
+  if (s.saticiTipi) w.push(`${SATICI_TIPI_SQL} = ${add(s.saticiTipi)}`)   // Fix 9 (G2)
   const ozE = (alan, bed) => `EXISTS (SELECT 1 FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
       WHERE v.ilan_id=i.id AND t.alan_adi=${add(alan)} AND ${bed})`
   if (s.marka) w.push(ozE('marka', `lower(v.deger)=lower(${add(s.marka)})`))
@@ -233,14 +240,15 @@ async function pgSuche(s, alanlar) {
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
         WHERE v.ilan_id=i.id) AS ozellik_degerleri
     ${PG_FROM} WHERE ${where} ORDER BY ${order} LIMIT $${n + 1} OFFSET $${n + 2}`, [...params, s.limit, (s.sayfa - 1) * s.limit])
-  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.fiyat, k.slug s1, k2.slug s2, k3.slug s3 ${PG_FROM} WHERE ${where}`
-  const [cnt, kat, sehir, ilce, durum, fiyat] = await Promise.all([
+  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.fiyat, ${SATICI_TIPI_SQL} AS satici_tipi, k.slug s1, k2.slug s2, k3.slug s3 ${PG_FROM} WHERE ${where}`
+  const [cnt, kat, sehir, ilce, durum, fiyat, stip] = await Promise.all([
     query(`SELECT count(*)::int c, count(*) FILTER (WHERE has_video)::int v FROM (${sub}) f`, params),
     query(`SELECT s, count(*)::int c FROM (${sub}) f CROSS JOIN LATERAL unnest(ARRAY[s1,s2,s3]) s WHERE s IS NOT NULL GROUP BY s`, params),
     query(`SELECT sehir s, count(*)::int c FROM (${sub}) f WHERE sehir IS NOT NULL AND sehir<>'' GROUP BY 1`, params),
     s.il ? query(`SELECT ilce s, count(*)::int c FROM (${sub}) f WHERE ilce IS NOT NULL AND ilce<>'' GROUP BY 1`, params) : { rows: [] },
     query(`SELECT durum s, count(*)::int c FROM (${sub}) f WHERE durum IS NOT NULL GROUP BY 1`, params),
     query(`SELECT min(fiyat)::float mn, max(fiyat)::float mx FROM (${sub}) f`, params),
+    query(`SELECT satici_tipi s, count(*)::int c FROM (${sub}) f GROUP BY 1`, params),
   ])
   const obj = (r) => Object.fromEntries(r.rows.map((x) => [x.s, x.c]))
   const katO = obj(kat)
@@ -259,7 +267,7 @@ async function pgSuche(s, alanlar) {
   return {
     ilanlar: rows,
     toplam, sayfa: s.sayfa, toplamSayfa: Math.ceil(toplam / s.limit),
-    facetler: { kat: katO, ana_kat: anaO, sehir: obj(sehir), ilce: obj(ilce), durum: obj(durum), videolu: cnt.rows[0].v, oz },
+    facetler: { kat: katO, ana_kat: anaO, sehir: obj(sehir), ilce: obj(ilce), durum: obj(durum), videolu: cnt.rows[0].v, satici_tipi: obj(stip), oz },
     istatistik: { fiyat: fiyat.rows[0].mn != null ? { min: fiyat.rows[0].mn, max: fiyat.rows[0].mx } : null, oz: {} },
     kaynak: 'postgres',
   }

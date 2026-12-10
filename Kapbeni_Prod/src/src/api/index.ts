@@ -385,6 +385,8 @@ export interface Listing {
   /** Fix-Paket 2: false = nicht (mehr) öffentlich (nur Favoritenliste liefert das Feld); ilanDurum für das Etikett */
   yayinda?: boolean
   ilanDurum?: string
+  /** Fix 9 (G2): İlan eines Gewerbekontos (API-Feld satici_tipi='kurumsal') → Abzeichen „Kurumsal satıcı“ auf der Karte */
+  kurumsal?: boolean
 }
 
 /** Etikett Fiyat türü (Stufe A, Punkt 8). Teklif gibt es nur bei „Pazarlık payı var“. */
@@ -484,6 +486,7 @@ export const ilanZuListing = (d: any): Listing => {
   boostBitis: d.boost_bitis || null,
   yayinda: typeof d.yayinda === 'boolean' ? d.yayinda : undefined,
   ilanDurum: d.ilan_durum || undefined,
+  kurumsal: d.satici_tipi === 'kurumsal' || d.hesap_tipi === 'kurumsal' || undefined,
   }
 }
 

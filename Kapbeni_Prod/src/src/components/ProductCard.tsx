@@ -87,6 +87,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           {listing.saticiPuanSay ? <PuanKisa ort={listing.saticiPuan} say={listing.saticiPuanSay} etiket="Satıcı puanı" /> : null}
           {formatFiyat(listing.price ?? 0)}{listing.price ? <small className="kb-birim">{t(fiyatBirimiEk(listing.ozellik))}</small> : null}</div>
         <div className="tt" title={title} dir="auto">{title}</div>
+        {/* Fix 9 (G2): Gewerbekonto kennzeichnen (gleiche Pille wie „Kurumsal satıcı“ auf der Detailseite) */}
+        {listing.kurumsal && <div className="kur"><i className="ti ti-building-store" aria-hidden="true" /><span>{t('Kurumsal satıcı')}</span></div>}
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
         {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{t(fiyatTuru(listing.pazarlik))}</div>}
         {ort && <div className="lo"><i className="ti ti-map-pin" /><span>{ort}</span></div>}

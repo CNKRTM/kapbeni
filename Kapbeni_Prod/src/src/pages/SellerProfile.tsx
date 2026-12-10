@@ -70,8 +70,9 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
         <div className="kb-sp-kopf">
           <span className="kb-hs-av lg">{profil.avatar_url ? <img src={profil.avatar_url} alt="" /> : (ad[0] || '?').toUpperCase()}</span>
           <div>
-            <h1>{ad}</h1>
-            {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}>{profil.ad}</div>}
+            {/* Fix 9 (G10): Namen als eigene Richtungseinheit (bdi), Künye-Werte dir="auto" */}
+            <h1><bdi>{ad}</bdi></h1>
+            {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}><bdi>{profil.ad}</bdi></div>}
             <div className="tags">
               {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> {t('Kurumsal')}</span>}
               <GuvenRozeti kayitliSatici={profil.kayitli_satici === true} kayitTarihi={profil.kayit_tarihi}
@@ -102,7 +103,7 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
           <h2 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 10px' }}><i className="ti ti-building-store" /> {t('Satıcı bilgileri')}</h2>
           <dl className="kb-kunye">
             {profil.kunye.satirlar.map((r: { etiket: string; deger: string }) => (
-              <div key={r.etiket} style={{ display: 'contents' }}><dt>{r.etiket}</dt><dd>{r.deger}</dd></div>
+              <div key={r.etiket} style={{ display: 'contents' }}><dt>{r.etiket}</dt><dd dir="auto">{r.deger}</dd></div>
             ))}
           </dl>
           <p className="kb-hs-not" style={{ marginTop: 10 }}>

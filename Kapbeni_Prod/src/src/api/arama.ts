@@ -22,6 +22,8 @@ export interface AramaFiltre {
   max?: number | null
   durum?: string[]
   videolu?: boolean
+  /** Fix 9 (G2): Satıcı tipi */
+  saticiTipi?: 'bireysel' | 'kurumsal' | ''
   oz?: Record<string, string[]>
   ozAralik?: Record<string, { min?: number | null; max?: number | null }>
   siralama?: Siralama
@@ -36,6 +38,7 @@ export interface AramaSonuc {
   facetler: {
     kat: Record<string, number>; ana_kat: Record<string, number>; sehir: Record<string, number>; ilce: Record<string, number>
     durum: Record<string, number>; videolu: number; oz: Record<string, Record<string, number>>
+    satici_tipi?: Record<string, number>
   }
   istatistik: { fiyat: { min: number; max: number } | null; oz: Record<string, { min: number; max: number }> }
   alanlar: AramaAlan[]
@@ -54,6 +57,7 @@ export function aramaParametre(q: string, f: AramaFiltre, sayfa = 1, limit = 24)
   if (f.max != null && !Number.isNaN(f.max)) p.set('max', String(f.max))
   if (f.durum?.length) p.set('durum', f.durum.join(','))
   if (f.videolu) p.set('videolu', '1')
+  if (f.saticiTipi === 'bireysel' || f.saticiTipi === 'kurumsal') p.set('satici_tipi', f.saticiTipi)
   for (const [a, w] of Object.entries(f.oz || {})) if (w.length) p.set('oz_' + a, w.join('|'))
   for (const [a, r] of Object.entries(f.ozAralik || {})) {
     if (r.min != null && !Number.isNaN(r.min)) p.set('ozmin_' + a, String(r.min))

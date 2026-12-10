@@ -603,8 +603,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-det-satici">
               <span className="av">{sellerAvatar ? <img src={sellerAvatar} alt="" /> : (saticiAdi || '?').charAt(0)}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{saticiAdi}</b>
-                {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small>{listing.sellerName}</small>}
+                {/* Fix 9 (G10): Nutzername/Firmenname als eigene Richtungseinheit (bdi = dir auto, lib/bidi.ts) – in AR stand
+                    der Punkt von „Ltd. Şti.“ sonst am falschen Ende */}
+                <b><bdi>{saticiAdi}</bdi></b>
+                {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small><bdi>{listing.sellerName}</bdi></small>}
                 <div className="tags">
                   <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>
                   {/* G2/G3: grünes Abzeichen mit Tooltip „Üyelik tarihi“, ehrlich abgestuft; „Yeni üye“ < 30 Tage */}
