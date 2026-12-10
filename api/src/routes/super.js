@@ -6,7 +6,7 @@
 //  GET  /onizleme            (auth) ?kod=&ilan_id=  Beträge (wie /odeme/paket/onizleme)
 //  POST /siparis             (auth) {ilan_id, kod, onaylar, fatura} → iyzico wie /odeme/paket/baslat
 //  POST /kurumsal-siparis    (auth, nur kurumsal) {kod, onaylar, fatura} → wie oben
-//  POST /kontingent-kullan   (auth, nicht mit Link-Sitzung) {ilan_id} → 1 Einheit, 7 Tage Süper
+//  POST /kontingent-kullan   (auth, seit Fix 13 auch Link-Sitzung und App) {ilan_id} → 1 Einheit, 7 Tage Süper
 //  Sitzung 24 (Sammelkasse, KDV netto + 20 %, Login-Link):
 //  POST /sepet-onizleme      (auth, auch Link-Sitzung) {kalemler:[{ilan_id,kod}], kupon_kodu?} → Zeilen + Kopf (netto/KDV/brutto)
 //  Kupon (08.12.2026): kupon_kodu in onizleme/sepet-onizleme (Rate-Limit) und in allen *siparis (Server prüft neu,
@@ -28,16 +28,15 @@ const hataYanit = (res, e, yer) => {
 };
 
 router.get('/fiyatlar', async (req, res) => {
-  try { res.set('Cache-Control', 'public, max-age=60'); res.json(await SI.fiyatListesi()); }
+  // Fix 13: kurz cachen (wie lib/kampanya.js, 10 s), damit An/Aus der Aktion in App und Web schnell ankommt
+  try { res.set('Cache-Control', 'public, max-age=10'); res.json(await SI.fiyatListesi()); }
   catch (e) { hataYanit(res, e, 'fiyatlar'); }
 });
 
 router.get('/benim', authMiddleware, async (req, res) => {
   try {
-    const d = await SI.benim(req.user.id);
-    // Link-Sitzung aus der Mail: Kurumsal-Kontingent nicht anbieten (Einlösen nur mit normaler Anmeldung)
-    if (req.girisKapsam && d && typeof d === 'object') d.kontingent = null;
-    res.json(d);
+    // Fix 13: Kontingent auch in der Link-Sitzung zeigen (Einlösen kostet kein Geld, wie die 0-TL-Aktion)
+    res.json(await SI.benim(req.user.id));
   } catch (e) { hataYanit(res, e, 'benim'); }
 });
 
@@ -117,9 +116,10 @@ router.post('/baglanti-iste', authMiddleware, async (req, res) => {
   } catch (e) { hataYanit(res, e, 'baglanti-iste'); }
 });
 
+// Fix 13 (10.12.2026, Burak „Ja, Fix 13“): Einlösen ist ein Vorgang ohne Geldfluss → auch in der App und in der
+// Link-Sitzung aus der Mail erlaubt (gleich wie die 0-TL-Aktion über /siparis). Unverändert streng: Kimlik-Pflicht
+// (lib/kimlikZorunlu.js), Eigentümer und Status der İlan, Restguthaben und Ablauf (SI.kontingentKullan, mit Sperre).
 router.post('/kontingent-kullan', authMiddleware, async (req, res) => {
-  // Doppelt gesichert (Middleware-Whitelist + hier): Link-Sitzung verbraucht kein Kontingent
-  if (req.girisKapsam) return res.status(403).json({ hata: 'Bu işlem için e-posta ve şifrenizle giriş yapmanız gerekir.', giris_gerekli: true });
   try { res.json({ ok: true, ...(await SI.kontingentKullan(req.user, (req.body || {}).ilan_id)) }); }
   catch (e) { hataYanit(res, e, 'kontingent'); }
 });

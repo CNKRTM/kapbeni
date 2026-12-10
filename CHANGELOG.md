@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.120.0 — 2026-12-10
+
+Fix 13: Süper-Hak und Startaktion 0 TL in der App, Kampagnenstatus nach Resume, Aktion immer mit Ende (Trigger), saglayici kampanya, 0-TL-Kasse ohne Zahlungsschritt, türkische Anführungszeichen
+
+- docs: Chronik Fix 12 (v1.119.0, App 0.19.0)
+
 ## 1.119.0 — 2026-12-10
 
 Fix 12: Preisplan (Süper 29/99/349 TL, Kurumsal-Kontingente 499/1.299/2.999 TL inkl. KDV), Startaktion İlk 3 ay ücretsiz (Admin-Schalter, 0-TL-Weg ohne Gateway), Bireysel-Admin-Kontingent, alte Pakete inaktiv

@@ -6,6 +6,7 @@
 //  Wahrheit am İlan: boost_type='super' + boost_bitis > jetzt (bzw. Feld `super`).
 //  Texte versprechen nur Sichtbarkeit – keine güvence, keine Klick-/Verkaufszahlen.
 // ════════════════════════════════════════════════════════════════════════════
+import { useEffect, useState } from 'react'
 import { ve } from '../api'
 import { t, yerel, rtl } from './dil'
 import { mitWaehrung, ltrIsole } from './bidi'
@@ -75,11 +76,60 @@ export interface SuperBenim { ilanlar: SuperIlan[]; kontingent: SuperKontingent 
 /** Zahl sicher lesen (numeric aus Postgres kommt als Text) */
 const sayi = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 
-let fiyatCache: Promise<SuperFiyatlar> | null = null
-/** Öffentliche Preisliste; einmal je Seitenaufruf geladen (Fehler → nächster Aufruf versucht neu). */
-export function superFiyatlar(): Promise<SuperFiyatlar> {
-  if (!fiyatCache) {
-    fiyatCache = ve.get<any>('/super/fiyatlar').then((d) => ({
+// Fix 13 (10.12.2026): Die Preisliste (mit Kampagnen-Status) blieb in der App bis zum Neustart im Modul-Cache.
+// Jetzt: kurzer Cache (FIYAT_TTL_MS), beim Öffnen von Paketseite/Kasse frisch (taze → höchstens TAZE_MS alt),
+// beim Zurückkehren in App/Tab (resume, visibilitychange) neu laden und SUPER_FIYAT_DEGISTI melden.
+// Maßgeblich bleibt der Server: die Kasse rechnet immer über /super/onizleme bzw. /sepet-onizleme.
+const FIYAT_TTL_MS = 30_000
+const TAZE_MS = 5_000
+/** Ereignis: Preisliste/Kampagne neu geladen und geändert → Anzeigen laden über superFiyatlar() neu */
+export const SUPER_FIYAT_DEGISTI = 'kapbeni:super-fiyat-degisti'
+let fiyatCache: { p: Promise<SuperFiyatlar>; zeit: number; json?: string } | null = null
+let wachAktiv = false
+
+/** Öffentliche Preisliste. taze=true (Paketseite, Kasse): höchstens 5 s alt, sonst 30 s. Fehler → nächster Aufruf versucht neu. */
+export function superFiyatlar(opt: { taze?: boolean } = {}): Promise<SuperFiyatlar> {
+  vordergrundWache()
+  const alter = fiyatCache ? Date.now() - fiyatCache.zeit : Infinity
+  if (!fiyatCache || alter > (opt.taze ? TAZE_MS : FIYAT_TTL_MS)) {
+    const vorher = fiyatCache?.json
+    const eintrag: { p: Promise<SuperFiyatlar>; zeit: number; json?: string } = { p: fiyatLaden(), zeit: Date.now() }
+    fiyatCache = eintrag
+    eintrag.p.then((f) => {
+      eintrag.json = JSON.stringify(f)
+      // Änderung (z. B. Kampagne an/aus) an alle offenen Anzeigen melden
+      if (vorher && vorher !== eintrag.json) { try { window.dispatchEvent(new Event(SUPER_FIYAT_DEGISTI)) } catch { /* alt */ } }
+    }).catch(() => { if (fiyatCache === eintrag) fiyatCache = null })
+  }
+  return fiyatCache.p
+}
+
+/** Rückkehr in App/Tab: Preisliste frisch holen (meldet SUPER_FIYAT_DEGISTI nur bei Änderung). Einmal je Seite. */
+function vordergrundWache() {
+  if (wachAktiv || typeof window === 'undefined') return
+  wachAktiv = true
+  const neu = () => { if (fiyatCache && Date.now() - fiyatCache.zeit > TAZE_MS) superFiyatlar({ taze: true }).catch(() => {}) }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neu() })
+  // App: visibilitychange kommt in der WebView nicht immer → zusätzlich Capacitor „resume“
+  if (IST_APP) import('@capacitor/app').then(({ App }) => App.addListener('resume', neu)).catch(() => {})
+}
+
+/** Hook: Preisliste frisch beim Einhängen, neu bei SUPER_FIYAT_DEGISTI (App-Resume, Tab-Rückkehr). */
+export function useSuperFiyatlar(): { fiyat: SuperFiyatlar | null; hata: boolean } {
+  const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
+  const [hata, setHata] = useState(false)
+  useEffect(() => {
+    let ok = true
+    const laden = () => superFiyatlar({ taze: true }).then((f) => { if (ok) { setFiyat(f); setHata(false) } }).catch(() => { if (ok) setHata(true) })
+    laden()
+    window.addEventListener(SUPER_FIYAT_DEGISTI, laden)
+    return () => { ok = false; window.removeEventListener(SUPER_FIYAT_DEGISTI, laden) }
+  }, [])
+  return { fiyat, hata }
+}
+
+function fiyatLaden(): Promise<SuperFiyatlar> {
+  return ve.get<any>('/super/fiyatlar').then((d) => ({
       bireysel: (Array.isArray(d?.bireysel) ? d.bireysel : [])
         // Fix 12: fiyat = brutto (Server), netto zur Information
         .map((x: any) => ({ kod: String(x.kod), gun: sayi(x.gun), fiyat: sayi(x.fiyat), netto: sayi(x.netto), ad: x.ad || undefined }))
@@ -91,9 +141,7 @@ export function superFiyatlar(): Promise<SuperFiyatlar> {
         .sort((a: KurumsalFiyat, b: KurumsalFiyat) => a.birim - b.birim),
       kategori_faktor: d?.kategori_faktor ?? null,
       kampanya: { aktif: !!d?.kampanya?.aktif, bitis: d?.kampanya?.bitis || null },
-    })).catch((e) => { fiyatCache = null; throw e })
-  }
-  return fiyatCache
+    }))
 }
 
 /** Eigene İlanlar mit Süper-Status + Kontingent (auth). */
@@ -219,11 +267,18 @@ export function ilanFaktor(ilan: SuperIlan | null | undefined, kf: SuperFiyatlar
 // ── Einstieg „Süper yap“ von überall (İlanlarım, Detailseite, Paketseite) ──
 // App.tsx hört auf das Ereignis und öffnet die Kasse; so braucht keine Seite neue Props.
 export const SUPER_AC = 'kapbeni:super-ac'
-export interface SuperAcDetay { mod?: 'bireysel' | 'kurumsal' | 'sepet'; ilanId?: string | number; kod?: string; vasitaEmlak?: boolean; sepet?: SepetKalem[] }
+export interface SuperAcDetay {
+  mod?: 'bireysel' | 'kurumsal' | 'sepet'; ilanId?: string | number; kod?: string; vasitaEmlak?: boolean; sepet?: SepetKalem[]
+  /** Fix 13: Vorgang ohne Geldfluss (Kontingent einlösen bzw. Startaktion 0 TL) – nur dann öffnet die Kasse in der App */
+  ucretsiz?: boolean
+}
+/** Fix 13: In der App sind nur Vorgänge ohne Geldfluss erlaubt – Kontingent übrig oder Startaktion aktiv */
+export const appUcretsizYol = (hak: number, kampanyaAktif: boolean): boolean => hak > 0 || kampanyaAktif
 export function superKasseAc(d: SuperAcDetay = {}): void {
   // Google-Play-Regeln (07.12.2026): In der App wird Süper nicht verkauft und auf keinen anderen
-  // Zahlungsweg verwiesen. Die Kasse öffnet sich dort nie (Server sperrt App-Käufe zusätzlich mit 403).
-  if (IST_APP) return
+  // Zahlungsweg verwiesen (Server sperrt App-Käufe zusätzlich mit 403). Fix 13: Vorgänge ohne Geldfluss
+  // (Kontingent einlösen, Startaktion 0 TL) öffnen die Kasse auch in der App – sie zeigt dort nur diese Wege.
+  if (IST_APP && !d.ucretsiz) return
   try { window.dispatchEvent(new CustomEvent<SuperAcDetay>(SUPER_AC, { detail: d })) } catch { /* alt */ }
 }
 /** Nach Kauf/Einlösung: Listen (İlanlarım, Detail) laden den Süper-Status neu */

@@ -55,7 +55,7 @@ const s: Record<string, string> = {
   "Şirket (Ltd., A.Ş. vb.)": "Компанія (Ltd., A.Ş. тощо)",
   "Şahıs şirketi": "Фізична особа-підприємець",
   "Esnaf / sanatkâr": "Ремісник / дрібний підприємець",
-  "* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.": "* Обов'язково для значка «Зареєстрований продавець». Також потрібен турецький ідентифікаційний номер (T.C.) уповноваженої особи (розділ «Особа»). Торгова назва, податкова інспекція, податковий номер (номер T.C. приховано), реєстраційний номер, палата, адреса, телефон і e-mail підприємства, KEP та ім'я уповноваженої особи публічно відображаються у вашому профілі в розділі «Дані продавця».",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Обов'язково для значка «Зареєстрований продавець». Також потрібен турецький ідентифікаційний номер (T.C.) уповноваженої особи (розділ «Особа»). Торгова назва, податкова інспекція, податковий номер (номер T.C. приховано), реєстраційний номер, палата, адреса, телефон і e-mail підприємства, KEP та ім'я уповноваженої особи публічно відображаються у вашому профілі в розділі «Дані продавця».",
   "Değişiklik geçmişini gizle": "Приховати історію змін",
   "Değişiklik geçmişi": "Історія змін",
   "Kayıt yok.": "Записів немає.",
@@ -325,7 +325,7 @@ const s: Record<string, string> = {
   "0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.": "Можна ввести 0532…, 532… або +90 532…; номер зберігається як {x}.",
   "Telefon doğrulandı": "Телефон підтверджено",
   "Telefonu doğrula (isteğe bağlı)": "Підтвердити телефон (за бажанням)",
-  "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "Турецький ідентифікаційний номер (T.C.) можна додати в акаунті в розділі «Особа (T.C.)».",
+  "T.C. kimlik numaranızı panelde “Kimlik (T.C.)” bölümünden ekleyebilirsiniz.": "Турецький ідентифікаційний номер (T.C.) можна додати в акаунті в розділі «Особа (T.C.)».",
   // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
   "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "Якщо ви ввімкнете рекламні листи, ми зможемо надсилати вам комерційні листи з акціями, знижками та пропозиціями щодо просування вашого оголошення. Ви можете відкликати згоду тут будь-коли. Інформаційні листи щодо вашого оголошення від цього не залежать; ними можна керувати в розділі Сповіщення › Сповіщення електронною поштою.",
   "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde “Kullanıcıyı engelle” ile ekleyebilirsin.": "Ви нікого не заблокували. Додати користувача можна в чаті або у вхідних пропозиціях через «Заблокувати користувача».",

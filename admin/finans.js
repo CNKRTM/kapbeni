@@ -33,7 +33,8 @@ module.exports = function finansRouten(app, { db, adminAuth, Y, hataYanit }) {
         FROM paket_siparisleri s ${where} ORDER BY s.id DESC LIMIT ${lim} OFFSET ${(sayfa - 1) * lim}`, p);
       const { rows: [o] } = await db.query(`SELECT count(*)::int toplam_adet,
           count(*) FILTER (WHERE durum='odendi')::int odendi, count(*) FILTER (WHERE durum='beklemede')::int beklemede,
-          count(*) FILTER (WHERE durum='basarisiz')::int basarisiz, COALESCE(sum(toplam) FILTER (WHERE durum='odendi'),0)::float ciro
+          count(*) FILTER (WHERE durum='basarisiz')::int basarisiz, COALESCE(sum(toplam) FILTER (WHERE durum='odendi'),0)::float ciro,
+          count(*) FILTER (WHERE saglayici='kampanya')::int kampanya
         FROM paket_siparisleri s ${where}`, p);
       res.json({ satirlar: rows, ozet: o, sayfa, sayfa_boyu: lim });
     } catch (e) { hataYanit(res, e, 'siparisler'); }
@@ -60,7 +61,8 @@ module.exports = function finansRouten(app, { db, adminAuth, Y, hataYanit }) {
   app.get('/admin/api/odemeler', adminAuth, async (req, res) => {
     try {
       const ay = /^\d{4}-\d{2}$/.test(req.query.ay || '') ? req.query.ay : null;
-      const p = []; let w = "WHERE s.durum IN ('odendi','iade')";
+      // Fix 13: Bestellungen der Startaktion (saglayici 'kampanya', 0 TL) sind keine Zahlungen
+      const p = []; let w = "WHERE s.durum IN ('odendi','iade') AND s.saglayici <> 'kampanya'";
       if (ay) { p.push(ay + '-01'); w += ` AND s.odendi_at >= $1::date AND s.odendi_at < ($1::date + interval '1 month')`; }
       const { rows } = await db.query(`SELECT s.siparis_no, s.musteri_no, s.tur, s.urun_adi, s.ara_toplam, s.kdv_tutari, s.toplam, s.odenen_tutar, s.durum,
           s.saglayici, s.saglayici_mod, s.iyzico_payment_id, s.odendi_at, s.fatura_durum, s.fatura_no, s.test_verisi,
@@ -80,7 +82,7 @@ module.exports = function finansRouten(app, { db, adminAuth, Y, hataYanit }) {
       const z = liste.find((x) => x.key === 'iyzico') || {};
       const cfg = await iyzico.ayar().catch(() => null);
       const { rows: [say] } = await db.query(`SELECT count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int son24,
-          count(*) FILTER (WHERE durum='odendi' AND odendi_at > now() - interval '24 hours')::int odendi24,
+          count(*) FILTER (WHERE durum='odendi' AND saglayici <> 'kampanya' AND odendi_at > now() - interval '24 hours')::int odendi24,
           count(*) FILTER (WHERE durum='beklemede')::int acik, max(odendi_at) AS son_odeme FROM paket_siparisleri`);
       res.json({
         mod: z.mod, readiness: z.readiness, aktif_kullanim: !!cfg, sandbox: cfg ? cfg.sandbox : null, basis: cfg ? cfg.basis : null,

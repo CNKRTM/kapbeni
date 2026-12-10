@@ -55,7 +55,7 @@ const s: Record<string, string> = {
   "Şirket (Ltd., A.Ş. vb.)": "شركة (Ltd.، A.Ş. وغيرها)",
   "Şahıs şirketi": "مؤسسة فردية",
   "Esnaf / sanatkâr": "حِرفي / صاحب مهنة",
-  "* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.": "* إلزامي للحصول على شارة «بائع مسجّل». يلزم أيضًا رقم الهوية التركية (T.C.) للشخص المفوّض (قسم الهوية). يُعرض الاسم التجاري ومكتب الضرائب والرقم الضريبي (رقم T.C. مُخفى جزئيًا) والسجل والغرفة والعنوان وهاتف النشاط وبريده الإلكتروني وعنوان KEP واسم الشخص المفوّض علنًا في ملفك الشخصي ضمن «بيانات البائع».",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* إلزامي للحصول على شارة «بائع مسجّل». يلزم أيضًا رقم الهوية التركية (T.C.) للشخص المفوّض (قسم الهوية). يُعرض الاسم التجاري ومكتب الضرائب والرقم الضريبي (رقم T.C. مُخفى جزئيًا) والسجل والغرفة والعنوان وهاتف النشاط وبريده الإلكتروني وعنوان KEP واسم الشخص المفوّض علنًا في ملفك الشخصي ضمن «بيانات البائع».",
   "Değişiklik geçmişini gizle": "إخفاء سجل التغييرات",
   "Değişiklik geçmişi": "سجل التغييرات",
   "Kayıt yok.": "لا توجد سجلات.",
@@ -325,7 +325,7 @@ const s: Record<string, string> = {
   "0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.": "يمكنك كتابة ‎0532…‎ أو ‎532…‎ أو ‎+90 532…‎؛ ويُحفظ بالشكل {x}.",
   "Telefon doğrulandı": "تم تأكيد الهاتف",
   "Telefonu doğrula (isteğe bağlı)": "تأكيد الهاتف (اختياري)",
-  "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "يمكنك إضافة رقم هويتك التركية (T.C.) من قسم «الهوية (T.C.)» في حسابك.",
+  "T.C. kimlik numaranızı panelde “Kimlik (T.C.)” bölümünden ekleyebilirsiniz.": "يمكنك إضافة رقم هويتك التركية (T.C.) من قسم «الهوية (T.C.)» في حسابك.",
   // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
   "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "إذا فعّلت رسائل البريد الترويجية، فقد نرسل إليك رسائل تجارية تتضمن حملات وتخفيضات واقتراحات لإبراز إعلانك. يمكنك سحب موافقتك من هنا في أي وقت. لا يتأثر بهذا الإعداد بريد المعلومات المتعلق بإعلانك؛ تتحكم فيه من الإشعارات › إشعارات البريد الإلكتروني.",
   "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde “Kullanıcıyı engelle” ile ekleyebilirsin.": "لم تحظر أي مستخدم. يمكنك الإضافة من المحادثة أو من العروض الواردة عبر «حظر المستخدم».",

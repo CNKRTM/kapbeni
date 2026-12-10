@@ -29,14 +29,18 @@ test('gültiger Link → Link-Sitzung, nur erlaubte Routen', async () => {
   assert.strictEqual((ben.body.user || ben.body).oturum_kapsam, 'super_kasse');
   const sb = await api('GET', '/super/benim', { token: t });
   assert.strictEqual(sb.status, 200);
-  assert.strictEqual(sb.body.kontingent, null, 'Link-Sitzung: kein Kurumsal-Kontingent angeboten');
+  // Fix 13: Kontingent einlösen ist ohne Geldfluss → in der Link-Sitzung angeboten (Feld vorhanden, ggf. null)
+  assert.ok('kontingent' in sb.body, 'Link-Sitzung: Kontingent-Feld vorhanden');
   assert.strictEqual((await api('GET', '/ilanlar/benim', { token: t })).status, 200);
-  // Gesperrt: Ayarlar, Passwort, T.C., Konto löschen, Mail-Anforderung, Kurumsal-Kontingent, Bestellübersicht
-  for (const [m, p] of [['GET', '/ayarlar'], ['PUT', '/auth/sifre'], ['PUT', '/auth/tc'], ['DELETE', '/users/me'], ['POST', '/super/baglanti-iste'], ['GET', '/mesajlar/konusmalar'], ['POST', '/super/kontingent-kullan'], ['GET', '/odeme/siparislerim']]) {
+  // Gesperrt: Ayarlar, Passwort, T.C., Konto löschen, Mail-Anforderung, Bestellübersicht
+  for (const [m, p] of [['GET', '/ayarlar'], ['PUT', '/auth/sifre'], ['PUT', '/auth/tc'], ['DELETE', '/users/me'], ['POST', '/super/baglanti-iste'], ['GET', '/mesajlar/konusmalar'], ['GET', '/odeme/siparislerim']]) {
     const x = await api(m, p, { token: t, body: m === 'GET' ? undefined : {} });
     assert.strictEqual(x.status, 403, `${m} ${p} → ${x.status}`);
     assert.strictEqual(x.body.giris_gerekli, true);
   }
+  // Fix 13: Kontingent einlösen erlaubt (kein Geldfluss) – ohne gültiges İlan fachlicher Fehler, aber kein 403
+  const kk = await api('POST', '/super/kontingent-kullan', { token: t, body: {} });
+  assert.notStrictEqual(kk.body.giris_gerekli, true, JSON.stringify(kk.body));   // ggf. Kimlik-Pflicht (403 kimlik), aber keine Link-Sperre
   const { rows: log } = await q(`SELECT olay FROM giris_baglanti_log WHERE baglanti_id=$1`, [ids.at(-1)]);
   const olaylar = log.map((l) => l.olay);
   assert.ok(olaylar.includes('istendi') && olaylar.includes('kullanildi') && olaylar.includes('engellendi'), olaylar.join(','));

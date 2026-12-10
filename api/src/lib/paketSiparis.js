@@ -166,14 +166,16 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       (user_id, musteri_no, tur, kalem_tipi, paket_id, kredi_paket_id, urun_adi, urun_snapshot, kupon_id, kupon_kodu,
        liste_fiyati, indirim, ara_toplam, kdv_orani, kdv_tutari, toplam, saglayici_mod, odeme_son_tarih,
        fatura_ad_soyad, fatura_unvan, fatura_vkn, fatura_vergi_dairesi, fatura_adres, fatura_il, fatura_ilce, fatura_posta_kodu,
-       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi, super_fiyat_id, ilan_id, kampanya)
+       fatura_eposta, fatura_telefon, kaynak, ip, user_agent, test_verisi, super_fiyat_id, ilan_id, kampanya, saglayici)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now() + ($18 || ' minutes')::interval,
-              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35) RETURNING *`,
+              $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36) RETURNING *`,
       [user.id, user.musteri_no || null, h.tur, h.kalem_tipi, h.paket?.id || null, h.kredi?.id || null, h.urun_adi, h.snapshot,
        h.kupon?.id || null, h.kupon?.kod || null, h.liste_fiyati, h.indirim, h.ara_toplam, h.kdv_orani, h.kdv_tutari, h.toplam, mod, String(SURE_DK),
        fatura.fatura_ad_soyad, fatura.fatura_unvan, fatura.fatura_vkn, fatura.fatura_vergi_dairesi, fatura.fatura_adres, fatura.fatura_il,
        fatura.fatura_ilce, fatura.fatura_posta_kodu, fatura.fatura_eposta, fatura.fatura_telefon, kaynak, ip || null,
-       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi, h.super?.id || null, h.ilan?.id || null, !!h.kampanya]);
+       String(userAgent || '').slice(0, 500) || null, !!user.test_verisi, h.super?.id || null, h.ilan?.id || null, !!h.kampanya,
+       // Fix 13: Bestellung der Startaktion läuft über keinen Zahlungsanbieter → saglayici 'kampanya' (Check in der DB)
+       h.kampanya ? 'kampanya' : 'iyzico']);
     for (const belge of Object.keys(BELGELER)) {
       const b = belgeBilgi(belge);
       await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,

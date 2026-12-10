@@ -38,7 +38,7 @@ import { appSurum, type AppSurum } from '../lib/cihaz'
 import { surumMetni } from '../components/kb/SurumEtiketi'
 import { umbruchSchutz, VERSION_RE } from '../components/kb/KeinUmbruch'
 // Süper İlan (Sitzung 21): Status je eigener İlan + Einstieg „Süper yap“ / „Uzat“ / Kontingent
-import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para, superFiyatlar, kampanyaMetni, tarihKisa, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
+import { superBenim, superKasseAc, kalanGun, SUPER_DEGISTI, SUPER_MAIL_APP, para, useSuperFiyatlar, appUcretsizYol, kampanyaMetni, tarihKisa, type SuperKontingent } from '../lib/super'
 // Sitzung 24: Süper-Sammelkasse (Auswahl in İlanlarım, Web) und App-Frage mit Mail-Link (Direkt-APK)
 import SuperSecim from '../components/SuperSecim'
 import { KURUMSAL_AD } from '../components/SuperKasse'
@@ -161,7 +161,9 @@ export default function Dashboard({
   const [superHak, setSuperHak] = useState(0)
   // Fix 12: Paketler-Reiter zeigt Süper-Preise bzw. Kontingent statt İlan-hakkı-Paketen
   const [superKont, setSuperKont] = useState<SuperKontingent | null>(null)
-  const [spFiyat, setSpFiyat] = useState<SuperFiyatlar | null>(null)
+  // Fix 13: Preisliste/Kampagne frisch beim Öffnen und nach App-Resume (vorher Modul-Cache bis zum Neustart)
+  const { fiyat: spFiyat } = useSuperFiyatlar()
+  const spKampanya = !!spFiyat?.kampanya?.aktif
   useEffect(() => {
     if (!user || (tab !== 'ilanlarim' && tab !== 'genel' && tab !== 'paketler')) return
     let ok = true
@@ -305,7 +307,6 @@ export default function Dashboard({
       p = ve.get<any[]>('/sikayet/benim').then((d) => setSikayetler(Array.isArray(d) ? d : [])).catch(fehler)
     } else if (tab === 'paketler') {
       p = Promise.all([
-        superFiyatlar().then(setSpFiyat).catch(fehler),
         odemeApi.siparislerim().then((d) => setSiparisler(Array.isArray(d) ? d : [])).catch(() => setSiparisler([])),
       ])
     } else {
@@ -417,12 +418,14 @@ export default function Dashboard({
         const kalan = superKalan(l)
         // App (Google Play, 07.12.2026): kein Kauf in der App. Direkt-APK (Sitzung 24, Build-Schalter SUPER_MAIL_APP):
         // Frage „Süper İlan'a çevirmek ister misiniz?“ → Mail mit Login-Link. Play-Variante: nur Status.
-        if (IST_APP && kalan <= 0) return SUPER_MAIL_APP ? <div className="alt"><SuperMailSor ilanId={l.id} kompakt /></div> : null
+        // Fix 13: App – Kontingent einlösen bzw. Startaktion 0 TL (nur ohne laufendes Süper) direkt in der App.
+        const appUcretsiz = IST_APP && appUcretsizYol(superHak, spKampanya && kalan <= 0)
+        if (IST_APP && kalan <= 0 && !appUcretsiz) return SUPER_MAIL_APP ? <div className="alt"><SuperMailSor ilanId={l.id} kompakt /></div> : null
         return (
           <div className="alt">
             {kalan > 0 && <span className="kb-spr-etiket" style={{ flex: 'none' }}>★ {t('Süper · {n} gün kaldı', { n: kalan })}</span>}
-            {!IST_APP && <button onClick={() => superKasseAc({ mod: 'bireysel', ilanId: l.id })}>
-              <i className="ti ti-star" /> {superHak > 0 ? t('Süper hakkı kullan ({n} kaldı)', { n: superHak }) : kalan > 0 ? t('Uzat') : t('Süper yap')}
+            {(!IST_APP || appUcretsiz) && <button data-testid="ilan-super-knopf" onClick={() => superKasseAc({ mod: 'bireysel', ilanId: l.id, ucretsiz: appUcretsiz })}>
+              <i className="ti ti-star" /> {superHak > 0 ? t('Süper hakkı kullan ({n} kaldı)', { n: superHak }) : kalan > 0 ? t('Uzat') : IST_APP ? t('Ücretsiz Süper yap') : t('Süper yap')}
             </button>}
           </div>
         )
@@ -703,6 +706,8 @@ export default function Dashboard({
               <div className="kb-hs-row">
                 <span className="ic"><i className="ti ti-star" /></span>
                 <div className="tx"><b>{t('Süper hakkı kullan ({n} kaldı)', { n: superKont.birim_kalan })}</b>{superKont.bitis && <small>{t('Bitiş: {tarih}', { tarih: tarihKisa(superKont.bitis) })}</small>}</div>
+                {/* Fix 13: Einlösen auch in der App (kein Geldfluss) – Kasse beginnt mit der İlan-Auswahl */}
+                <button type="button" className="kb-btn kb-btn-red kb-btn-sm" style={{ whiteSpace: 'nowrap' }} data-testid="hak-kullan" onClick={() => superKasseAc({ mod: 'bireysel', ucretsiz: true })}>{t('İlan seç')}</button>
               </div>
             )}
             {(u?.hesap_tipi === 'kurumsal' ? (spFiyat?.kurumsal || []).map((p, k) => ({ kod: p.kod, ad: t(KURUMSAL_AD[k] || 'Kurumsal'), alt: t('{n} Süper hafta', { n: p.birim }) + ' · ' + t('{n} gün', { n: p.gun }), fiyat: p.fiyat }))

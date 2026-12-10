@@ -29,14 +29,15 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const kapsamSecret = () => crypto.createHmac('sha256', String(process.env.JWT_SECRET || '')).update('kapbeni-giris-baglantisi-super-kasse-v1').digest('hex');
 
 // Erlaubte Routen mit Link-Sitzung: [Methode, Pfad-Regex auf req.originalUrl ohne Query]
-// Nur İlanlarım-Ansicht, Süper-Auswahl und Kasse/Zahlung (Nacharbeit 07.12.2026): kein Kurumsal-Kontingent
-// (kontingent-kullan kostet ohne Zahlung), keine Bestellübersicht (siparislerim). GET /odeme/siparis/KB-…
-// bleibt für die Ergebnisanzeige nach der Zahlung.
+// Nur İlanlarım-Ansicht, Süper-Auswahl und Kasse/Zahlung (Nacharbeit 07.12.2026), keine Bestellübersicht
+// (siparislerim). GET /odeme/siparis/KB-… bleibt für die Ergebnisanzeige nach der Zahlung.
+// Fix 13 (10.12.2026): kontingent-kullan freigegeben – Einlösen eines (Admin-)Kontingents kostet nichts und
+// ist damit gleichwertig zur 0-TL-Aktion, die über /super/siparis schon erlaubt war.
 const IZINLI = [
   ['GET', /^\/api\/auth\/ben\/?$/],
   ['GET', /^\/api\/ilanlar\/benim(\/arsiv)?\/?$/],
   ['GET', /^\/api\/super\/(benim|onizleme)\/?$/],
-  ['POST', /^\/api\/super\/(sepet-onizleme|sepet-siparis|siparis)\/?$/],
+  ['POST', /^\/api\/super\/(sepet-onizleme|sepet-siparis|siparis|kontingent-kullan)\/?$/],
   ['GET', /^\/api\/odeme\/(config|fatura-bilgisi)\/?$/],
   ['GET', /^\/api\/odeme\/siparis\/KB-\d{6,}\/?$/],
 ];

@@ -85,8 +85,12 @@ router.get('/paket/onizleme', authMiddleware, async (req, res) => {
 // Gemeinsamer Start einer Bestellung mit iyzico Checkout Form (Paket/Kredi und seit Sitzung 21 Süper İlan).
 // hesaplaFn(db, user, body) liefert das Preisobjekt (wirft PS.SiparisHata o. ä. mit status) – Preis nie vom Client.
 async function odemeBaslat(req, res, hesaplaFn) {
-  // App-Store-Regeln für digitale Güter: Kauf nur auf der Website
-  if (appIstemci(req)) return res.status(403).json({ hata: 'Paket satın alma web sitesinden yapılır.', web: true });
+  // App-Store-Regeln für digitale Güter: Kauf nur auf der Website.
+  // Fix 13 (10.12.2026): Vorgänge ohne Geldfluss (Startaktion 0 TL) sind in der App erlaubt – der Server prüft
+  // vorab, ob die Aktion läuft, und nach der Berechnung noch einmal, dass wirklich 0 TL anfallen.
+  const app = appIstemci(req);
+  const APP_SPERRE = { hata: 'Paket satın alma web sitesinden yapılır.', web: true };
+  if (app && !(await require('../lib/kampanya').durum(pool).catch(() => ({}))).aktif) return res.status(403).json(APP_SPERRE);
   try {
     const b = req.body || {};
     if (b.onaylar?.mesafeli_satis !== true || b.onaylar?.on_bilgilendirme !== true)
@@ -97,6 +101,8 @@ async function odemeBaslat(req, res, hesaplaFn) {
     const h = await hesaplaFn(pool, req.user, b);
     // Fix 12: Startaktion – 0 TL, ohne Gateway (auch wenn keine Zahlungsart eingerichtet ist), ohne Rechnung
     if (h.kampanya) return kampanyaBaslat(req, res, h, b);
+    // Fix 13: alles mit Betrag bleibt in der App gesperrt
+    if (app) return res.status(403).json(APP_SPERRE);
     // Erst prüfen, ob überhaupt bezahlt werden kann — sonst wird nichts angelegt
     const gw = await GW.ayar().catch(() => null);
     const cfg = gw ? null : await iyzico.ayar().catch(() => null);
@@ -128,11 +134,12 @@ async function odemeBaslat(req, res, hesaplaFn) {
   }
 }
 // Fix 12: Bestellung der Startaktion anlegen und sofort verbuchen (Süper setzen bzw. Kontingent öffnen).
-// Kennzeichen paket_siparisleri.kampanya, saglayici_mod 'kampanya', fatura_durum 'yok'. Kein Gateway-Aufruf.
+// Kennzeichen paket_siparisleri.kampanya, saglayici und saglayici_mod 'kampanya' (Fix 13), fatura_durum 'yok'. Kein Gateway-Aufruf.
 async function kampanyaBaslat(req, res, h, b) {
   const fatura = PS.faturaKontrol(req.user, b.fatura || {}, { kampanya: true });
   const ip = istemciIp(req);
-  const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: 'kampanya' });
+  const kaynak = appIstemci(req) ? 'app' : req.girisKapsam ? 'web_baglanti' : 'web';   // Fix 13: 0-TL-Aktion auch aus der App
+  const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak, mod: 'kampanya' });
   const v = await PS.kampanyaTamamla(s.id);
   if (v.art !== 'verbucht') {
     await PS.basarisizIsaretle(s.id, 'kampanya_uygulanamadi', { art: v.art });

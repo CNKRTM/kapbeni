@@ -31,7 +31,7 @@ const sirketTuruVar = (v) => {
 function unvanHata(v, tur) {
   if (v.length < 3) return tur === 'sirket' ? 'Ticaret unvanını girin (en az 3 karakter).' : 'Ad soyad / unvan girin (en az 3 karakter).';
   if (!/[a-zA-ZÇĞİÖŞÜçğıöşü]/.test(v)) return 'Unvan harf içermelidir.';
-  if (tur === 'sirket' && !sirketTuruVar(v)) return 'Ticaret unvanı şirket türünü içermelidir (ör. „Ltd. Şti.“ veya „A.Ş.“).';
+  if (tur === 'sirket' && !sirketTuruVar(v)) return 'Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).';
   return null;
 }
 const ADRES_HATA = 'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).';
@@ -74,7 +74,7 @@ function dogrula(b, { tur: turAlt } = {}) {
     if (!hat(k)) continue;
     const v = text(k);
     if (v.length > MAX[k]) return { hata: `${ETIKET[k]} en fazla ${MAX[k]} karakter olabilir.`, alan: k };
-    if (k === 'ticaret_sicil_no' && v && !/^[0-9A-Za-zÇĞİÖŞÜçğıöşü\-\/ .]{1,40}$/.test(v)) return { hata: 'Sicil numarası yalnızca rakam, harf, „-“ ve „/“ içerebilir.', alan: k };
+    if (k === 'ticaret_sicil_no' && v && !/^[0-9A-Za-zÇĞİÖŞÜçğıöşü\-\/ .]{1,40}$/.test(v)) return { hata: 'Sicil numarası yalnızca rakam, harf, “-” ve “/” içerebilir.', alan: k };
     if (k === 'yetkili_kisi' && v && v.split(' ').length < 2) return { hata: 'Yetkili kişinin adını ve soyadını girin.', alan: k };
     if (k === 'firma_adi' && v) { const h = unvanHata(v, tur); if (h) return { hata: h, alan: k }; }
     if (k === 'vergi_dairesi' && v && !VD_MUSTER.test(v)) return { hata: 'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).', alan: k };
@@ -110,7 +110,7 @@ function dogrula(b, { tur: turAlt } = {}) {
     const v = text(k).toLowerCase();
     if (v.length > MAX[k]) return { hata: `${ETIKET[k]} çok uzun.`, alan: k };
     if (v && !EPOSTA.test(v)) return { hata: `Geçerli bir ${k === 'kep_adresi' ? 'KEP adresi (ör. firma@hs01.kep.tr)' : 'e-posta adresi'} girin.`, alan: k };
-    if (k === 'kep_adresi' && v && !/\.kep\.tr$/.test(v)) return { hata: 'KEP adresi „.kep.tr“ ile bitmelidir.', alan: k };
+    if (k === 'kep_adresi' && v && !/\.kep\.tr$/.test(v)) return { hata: 'KEP adresi “.kep.tr” ile bitmelidir.', alan: k };
     werte[k] = v || null;
   }
   return { werte };

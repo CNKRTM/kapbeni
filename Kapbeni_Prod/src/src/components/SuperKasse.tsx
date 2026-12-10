@@ -14,6 +14,10 @@
 //  Kupon (08.12.2026): Feld KuponAlani im Schritt Ödeme (alle Modi). Prüfung = Server-Vorschau mit kupon_kodu
 //  (onizleme bzw. sepet-onizleme); Rabatt netto als Belegrabatt, Zeile „Kupon indirimi (KOD) −x“ vor der KDV.
 //  Bestellung schickt kupon_kodu mit, der Server rechnet neu; ungültig → Meldung, Kupon wird entfernt.
+//  Fix 13 (10.12.2026): In der App öffnet die Kasse nur für Vorgänge ohne Geldfluss (superKasseAc ucretsiz):
+//  Kontingent einlösen und Startaktion 0 TL. Kein Kaufknopf, kein Kupon, keine Zahlungsart; ohne Kampagne endet
+//  der Weg mit einem neutralen Hinweis. Preisliste frisch (useSuperFiyatlar), Betrag immer aus der Servervorschau.
+//  0-TL-Kasse: Schritt heißt „Onay“ statt „Ödeme“, die Schrittleiste mit nur einem Schritt entfällt.
 // ════════════════════════════════════════════════════════════════════════════
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useState } from 'react'
@@ -29,9 +33,9 @@ import FaturaTcknAlani, { tcknNoetig } from './FaturaTcknAlani'
 import SuperVorteile from './kb/SuperVorteile'
 import { useIller, tuerkischGleich } from '../data/iller'
 import {
-  superFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
+  useSuperFiyatlar, superBenim, superApi, kalanGun, para, tarihKisa, ilanFaktor, faktorVasitaEmlak,
   bruttoMitFaktor, kampanyaMetni, KDV_ORANI,
-  SUPER_DEGISTI, type SuperAcDetay, type SuperFiyatlar, type SuperBenim, type SuperIlan, type SepetOzet,
+  SUPER_DEGISTI, type SuperAcDetay, type SuperBenim, type SuperIlan, type SepetOzet,
 } from '../lib/super'
 
 const ALAN_AD: Record<string, string> = { unvan: 'Unvan', vkn: 'Vergi no', vergi_dairesi: 'Vergi dairesi', ad_soyad: 'Ad soyad', adres: 'Adres', il: 'İl', tckn: 'T.C. kimlik no / YKN' }
@@ -49,8 +53,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const sepetMod = detay.mod === 'sepet' && Array.isArray(detay.sepet) && detay.sepet.length > 0
   const zu = useGeriKapat(true, onClose, { escape: true })
 
-  const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
-  const [fiyatHata, setFiyatHata] = useState(false)
+  // Fix 13: frisch beim Öffnen, neu nach App-Resume (Kampagne an/aus ohne Neustart)
+  const { fiyat, hata: fiyatHata } = useSuperFiyatlar()
   const [benim, setBenim] = useState<SuperBenim | null>(null)
   const [adim, setAdim] = useState<Adim>(sepetMod ? 'odeme' : kurumsalMod ? 'paket' : 'ilan')
   // Sammelkasse: Zeilen + Kopf vom Server (POST /super/sepet-onizleme)
@@ -79,10 +83,6 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   // Kupon: angewandter Code (null = keiner); Beträge kommen aus sepet/ozet
   const [kuponKod, setKuponKod] = useState<string | null>(null)
   const [kuponHinweis, setKuponHinweis] = useState<string | null>(null)
-
-  useEffect(() => {
-    superFiyatlar().then(setFiyat).catch(() => setFiyatHata(true))
-  }, [])
 
   useEffect(() => {
     if (!isLoggedIn) return
@@ -178,7 +178,12 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     return new Date(basis.getTime() + stufe.gun * 86400000)
   }, [stufe, ilan])
 
-  const adimlar: [Adim, string][] = sepetMod ? [['odeme', 'Ödeme']] : kurumsalMod ? [['paket', 'Paket'], ['odeme', 'Ödeme']] : [['ilan', 'İlan'], ['sure', 'Süre'], ['odeme', 'Ödeme']]
+  // Fix 13: in der 0-TL-Aktion heißt der letzte Schritt „Onay“ (keine Zahlung); ein einzelner Schritt wird nicht angezeigt
+  const sonAd = kampanyaAktif ? 'Onay' : 'Ödeme'
+  const adimlar: [Adim, string][] = sepetMod ? [['odeme', sonAd]] : kurumsalMod ? [['paket', 'Paket'], ['odeme', sonAd]] : [['ilan', 'İlan'], ['sure', 'Süre'], ['odeme', sonAd]]
+  const adimLeiste = !(kampanyaAktif && adimlar.length === 1)
+  // Fix 13: App ohne kostenlosen Weg (kein Kontingent, keine Aktion) → nichts anbieten
+  const appGesperrt = IST_APP && !kontingent && !kampanya
   const adimIdx = adimlar.findIndex(([a]) => a === (adim === 'hak' ? 'sure' : adim))
 
   const odemeyeGec = async () => {
@@ -271,8 +276,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
       )}
       {ilan && kalanGun(ilan.boost_bitis) > 0 && <p className="kb-f-hint">{t('Bu ilan zaten Süper; yeni süre kalan süreye eklenir.')}</p>}
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
-        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!ilan}
+        <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={!ilan || appGesperrt}
           onClick={() => setAdim(kontingent ? 'hak' : 'sure')}>{t('Devam et')}</button>
+        {appGesperrt && <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }} data-testid="app-gesperrt">{t('Bu işlem uygulamada kullanılamıyor.')}</p>}
       </div>
     </>
   )
@@ -289,7 +295,8 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         <button type="button" className="kb-btn kb-btn-red w-full disabled:opacity-60" disabled={laeuft} onClick={hakKullan}>
           ★ {laeuft ? t('İşleniyor…') : t('Süper hakkı kullan')}
         </button>
-        <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => setAdim('sure')}>{t('Hak kullanmadan satın al')}</button>
+        {/* Fix 13: App – ohne Hak nur weiter, wenn die Startaktion läuft (0 TL) */}
+        {(!IST_APP || kampanya) && <button type="button" className="kb-btn kb-btn-ghost w-full" onClick={() => setAdim('sure')}>{IST_APP ? t('Ücretsiz Süper yap') : t('Hak kullanmadan satın al')}</button>}
         {hata && <p className="kb-f-err text-center" role="alert">{hata}</p>}
       </div>
     </>
@@ -413,8 +420,9 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         </label>
 
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
-          {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026) */}
-          {IST_APP ? null : (<>
+          {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026).
+              Fix 13: Startaktion 0 TL ist ohne Geldfluss → Knopf „Ücretsiz etkinleştir“ auch in der App. */}
+          {IST_APP && !kampanyaAktif ? <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }} data-testid="app-gesperrt">{t('Bu işlem uygulamada kullanılamıyor.')}</p> : (<>
             <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || (odemeAktif === false && !kampanyaAktif) || (sepetMod && !sepet)}
               className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
               {kampanyaAktif ? (laeuft ? t('Etkinleştiriliyor…') : t('Ücretsiz etkinleştir')) : laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
@@ -451,7 +459,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         <div className="grab" />
         <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={zu}><i className="ti ti-x" /></button>
         <h3 className="pr-11">{kurumsalMod ? t('Kurumsal Süper paketi') : sepetMod ? t('Süper İlan · {n} ilan', { n: detay.sepet?.length || 0 }) : t('Süper İlan')}</h3>
-        {adim !== 'tamam' && isLoggedIn && (
+        {adim !== 'tamam' && isLoggedIn && adimLeiste && (
           <div className="kb-spr-adim" aria-label={t('Adımlar')}>
             {adimlar.map(([a, ad], k) => <span key={a} className={k === adimIdx ? 'on' : k < adimIdx ? 'ok' : ''}>{k < adimIdx ? <i className="ti ti-check" /> : `${k + 1}.`} {t(ad)}</span>)}
           </div>

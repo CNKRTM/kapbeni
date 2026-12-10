@@ -72,7 +72,7 @@ const FATURA = { yok: '—', bekliyor: 'Fatura bekliyor', olusturuldu: 'Fatura d
 /** Sipariş özeti */
 function siparisOzetiHtml(s) {
   return sayfa(`${kopf('Sipariş Özeti', `Sipariş ${kac(s.siparis_no)} · ${kac(tarih(s.created_at))}`)}
-    <div class="iki">${alici(s)}<div><b>Sipariş</b>Durum: ${kac(DURUM[s.durum] || s.durum)}<br>Ödeme: ${kac(tarih(s.odendi_at))}${s.saglayici_mod !== 'live' ? ' <i>(test/sandbox)</i>' : ''}<br>
+    <div class="iki">${alici(s)}<div><b>Sipariş</b>Durum: ${kac(DURUM[s.durum] || s.durum)}<br>Ödeme: ${kac(tarih(s.odendi_at))}${s.saglayici === 'kampanya' ? ' <i>(kampanya, ödeme yok)</i>' : s.saglayici_mod !== 'live' ? ' <i>(test/sandbox)</i>' : ''}<br>
       Fatura: ${kac(FATURA[s.fatura_durum] || s.fatura_durum)}${s.fatura_no ? ' · No ' + kac(s.fatura_no) : ''}</div></div>
     ${tutarTablosu(s)}<div class="uyari">${FATURA_DEGIL}</div>`, 'Sipariş Özeti ' + s.siparis_no);
 }
@@ -80,7 +80,7 @@ function siparisOzetiHtml(s) {
 /** Ödeme makbuzu (nur für bezahlte Bestellungen) */
 function odemeMakbuzuHtml(s) {
   return sayfa(`${kopf('Ödeme Makbuzu', `Sipariş ${kac(s.siparis_no)} · ödeme ${kac(tarih(s.odendi_at))}`)}
-    <div class="iki">${alici(s)}<div><b>Ödeme</b>Ödeme kuruluşu: iyzico${s.saglayici_mod !== 'live' ? ' (test/sandbox)' : ''}<br>Tutar: <b>${tl(s.odenen_tutar ?? s.toplam)}</b><br>
+    <div class="iki">${alici(s)}<div><b>Ödeme</b>Ödeme kuruluşu: ${s.saglayici === 'kampanya' ? 'yok (kampanya, 0 TL)' : 'iyzico' + (s.saglayici_mod !== 'live' ? ' (test/sandbox)' : '')}<br>Tutar: <b>${tl(s.odenen_tutar ?? s.toplam)}</b><br>
       Taksit: ${s.taksit ? kac(String(s.taksit)) : 'Tek çekim'}<br>İşlem no: ${kac(s.iyzico_payment_id || '—')}</div></div>
     ${tutarTablosu(s)}<div class="uyari">${FATURA_DEGIL} Kart bilgileri Kap Beni’de saklanmaz.</div>`, 'Ödeme Makbuzu ' + s.siparis_no);
 }

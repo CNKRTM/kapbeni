@@ -55,7 +55,7 @@ const s: Record<string, string> = {
   "Şirket (Ltd., A.Ş. vb.)": "Kapitalgesellschaft (Ltd., A.Ş. usw.)",
   "Şahıs şirketi": "Einzelunternehmen",
   "Esnaf / sanatkâr": "Kleingewerbe / Handwerk",
-  "* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.": "* Pflicht für das Abzeichen „Registrierter Verkäufer“. Außerdem wird die T.C.-Identitätsnummer der vertretungsberechtigten Person benötigt (Bereich Identität). Firmenname, Finanzamt, Steuernummer (T.C.-Nr. maskiert), Registernummer, Kammer, Adresse, Telefon und E-Mail des Unternehmens, KEP und Name der vertretungsberechtigten Person werden in deinem Profil unter „Verkäuferangaben“ öffentlich angezeigt.",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Pflicht für das Abzeichen „Registrierter Verkäufer“. Außerdem wird die T.C.-Identitätsnummer der vertretungsberechtigten Person benötigt (Bereich Identität). Firmenname, Finanzamt, Steuernummer (T.C.-Nr. maskiert), Registernummer, Kammer, Adresse, Telefon und E-Mail des Unternehmens, KEP und Name der vertretungsberechtigten Person werden in deinem Profil unter „Verkäuferangaben“ öffentlich angezeigt.",
   "Değişiklik geçmişini gizle": "Änderungsverlauf ausblenden",
   "Değişiklik geçmişi": "Änderungsverlauf",
   "Kayıt yok.": "Keine Einträge.",
@@ -325,7 +325,7 @@ const s: Record<string, string> = {
   "0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.": "Du kannst 0532…, 532… oder +90 532… eingeben; gespeichert wird als {x}.",
   "Telefon doğrulandı": "Telefon bestätigt",
   "Telefonu doğrula (isteğe bağlı)": "Telefon bestätigen (optional)",
-  "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "Deine T.C.-Identitätsnummer kannst du in deinem Konto im Bereich „Identität (T.C.)“ hinzufügen.",
+  "T.C. kimlik numaranızı panelde “Kimlik (T.C.)” bölümünden ekleyebilirsiniz.": "Deine T.C.-Identitätsnummer kannst du in deinem Konto im Bereich „Identität (T.C.)“ hinzufügen.",
   // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
   "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "Wenn du Werbe-E-Mails einschaltest, können wir dir geschäftliche E-Mails mit Aktionen, Rabatten und Vorschlägen zum Hervorheben deiner Anzeige senden. Du kannst deine Zustimmung hier jederzeit widerrufen. Info-E-Mails zu deiner Anzeige sind davon nicht betroffen; sie steuerst du unter Benachrichtigungen › E-Mail-Benachrichtigungen.",
   "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde “Kullanıcıyı engelle” ile ekleyebilirsin.": "Du hast niemanden blockiert. Im Chat oder bei eingehenden Preisangeboten kannst du jemanden mit „Nutzer blockieren“ hinzufügen.",

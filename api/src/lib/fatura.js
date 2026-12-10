@@ -94,7 +94,7 @@ function senaryoBelirle(s, user) {
   const m = user?.efatura_mukellef;
   if (m === true) return { ok: true, senaryo: 'TEMELFATURA', tip: 'e_fatura', grund: 'e-Fatura mükellefi (elle kaydedildi)' };
   if (m === false) return { ok: true, senaryo: 'EARSIVFATURA', tip: 'e_arsiv', grund: 'e-Fatura mükellefi değil (elle kaydedildi)' };
-  return { ok: false, grund: `e-Fatura mükellefiyeti belirlenmedi (VKN ${s.fatura_vkn || '—'}). Admin › Faturalar’da „Mükellef: evet/hayır“ seçin; sorgu: GİB e-Fatura kayıtlı kullanıcılar listesi.` };
+  return { ok: false, grund: `e-Fatura mükellefiyeti belirlenmedi (VKN ${s.fatura_vkn || '—'}). Admin › Faturalar’da “Mükellef: evet/hayır” seçin; sorgu: GİB e-Fatura kayıtlı kullanıcılar listesi.` };
 }
 
 /** Schreiben in die Bestellung (nur benannte Felder). */
@@ -169,7 +169,7 @@ async function isleIc(siparisId, { zorla }) {
   const cfg = a.cfg;
   // Kein echter Beleg für Testzahlungen, kein Testbeleg für echte Zahlungen
   if (cfg.mod === 'live' && (B.ortam() !== 'prod' || s.saglayici_mod !== 'live')) {
-    const m = 'Staging/Sandbox ödemesi: canlı KolayBi hesabında yasal belge kesilmez (yalnız Prod ve gerçek ödeme). Test için KolayBi modunu „test“ yapın.';
+    const m = 'Staging/Sandbox ödemesi: canlı KolayBi hesabında yasal belge kesilmez (yalnız Prod ve gerçek ödeme). Test için KolayBi modunu “test” yapın.';
     if (s.fatura_hata !== m) { await guncelle(s.id, { fatura_hata: m, fatura_sonraki_deneme: new Date(Date.now() + 864e5) }); await olay(s.id, 'fatura_bekliyor', { mesaj: m }); }
     return { sonuc: 'bekliyor', mesaj: m };
   }
@@ -179,7 +179,7 @@ async function isleIc(siparisId, { zorla }) {
     return { sonuc: 'bekliyor', mesaj: m };
   }
   if (!zorla && s.fatura_durum === 'hata' && s.fatura_sonraki_deneme && new Date(s.fatura_sonraki_deneme) > new Date()) return { sonuc: 'atlandi', mesaj: 'bekleme süresi' };
-  if (!zorla && s.fatura_durum === 'hata' && (s.fatura_deneme || 0) >= AZAMI_DENEME) return { sonuc: 'atlandi', mesaj: 'azami deneme — elle „Yeniden dene“' };
+  if (!zorla && s.fatura_durum === 'hata' && (s.fatura_deneme || 0) >= AZAMI_DENEME) return { sonuc: 'atlandi', mesaj: 'azami deneme — elle “Yeniden dene”' };
 
   const user = s.user_id ? (await pool.query('SELECT id, email, efatura_mukellef FROM users WHERE id=$1', [s.user_id])).rows[0] : null;
   const K = B.kolaybi;

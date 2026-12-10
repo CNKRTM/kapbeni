@@ -31,14 +31,14 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
           count(*) FILTER (WHERE s.durum='odendi' AND s.fatura_durum IN ('bekliyor','hata'))::int belgesiz,
           count(*) FILTER (WHERE s.fatura_durum IN ('olusturuldu','gonderildi'))::int faturali,
           count(*) FILTER (WHERE s.test_verisi)::int test_adet
-        FROM paket_siparisleri s WHERE s.durum IN ('odendi','iade') AND s.odendi_at IS NOT NULL${tf}
+        FROM paket_siparisleri s WHERE s.durum IN ('odendi','iade') AND s.odendi_at IS NOT NULL AND s.saglayici <> 'kampanya'${tf}
         GROUP BY 1 ORDER BY 1 DESC LIMIT 24`);
       const { rows: [g] } = await db.query(`SELECT count(*) FILTER (WHERE s.durum='odendi' AND s.fatura_durum IN ('bekliyor','hata'))::int belgesiz,
           count(*) FILTER (WHERE s.fatura_durum='hata')::int fatura_hata, count(*) FILTER (WHERE s.durum='beklemede')::int acik_odeme,
           count(*) FILTER (WHERE s.durum='odendi' AND (s.odendi_at AT TIME ZONE 'Europe/Istanbul')::date = (now() AT TIME ZONE 'Europe/Istanbul')::date)::int bugun_adet,
           COALESCE(sum(s.toplam) FILTER (WHERE s.durum='odendi' AND (s.odendi_at AT TIME ZONE 'Europe/Istanbul')::date = (now() AT TIME ZONE 'Europe/Istanbul')::date),0)::float bugun_brutto,
           count(*) FILTER (WHERE s.test_verisi AND s.durum IN ('odendi','iade'))::int test_adet
-        FROM paket_siparisleri s WHERE true${tf}`);
+        FROM paket_siparisleri s WHERE s.saglayici <> 'kampanya'${tf}`);   // Fix 13: Startaktion (0 TL, ohne Zahlung) zählt nicht
       const { rows: [ia] } = await db.query(`SELECT count(*) FILTER (WHERE i.durum IN ('isleniyor','hata','bekliyor'))::int acik, count(*) FILTER (WHERE i.durum='manuel')::int manuel
         FROM siparis_iadeleri i JOIN paket_siparisleri s ON s.id=i.siparis_id WHERE true${tf}`);
       const k = await kolaybi.ayar();
@@ -49,7 +49,7 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
   async function aySatirlari(ay, q) {
     const { rows } = await db.query(`SELECT s.siparis_no, s.urun_adi, s.ara_toplam, s.kdv_tutari, s.toplam, s.durum, s.odendi_at, s.fatura_durum, s.fatura_no, s.test_verisi,
         COALESCE(NULLIF(s.fatura_unvan,''), s.fatura_ad_soyad) AS musteri
-      FROM paket_siparisleri s WHERE s.durum IN ('odendi','iade') AND to_char(s.odendi_at AT TIME ZONE 'Europe/Istanbul','YYYY-MM')=$1${testFiltre(q)} ORDER BY s.odendi_at`, [ay]);
+      FROM paket_siparisleri s WHERE s.durum IN ('odendi','iade') AND s.saglayici <> 'kampanya' AND to_char(s.odendi_at AT TIME ZONE 'Europe/Istanbul','YYYY-MM')=$1${testFiltre(q)} ORDER BY s.odendi_at`, [ay]);
     const t = (f) => Math.round(rows.reduce((x, r) => x + Number(r[f] || 0), 0) * 100) / 100;
     const iadeler = rows.filter((r) => r.durum === 'iade');
     return { ay, satirlar: rows, test: rows.some((r) => r.test_verisi), ozet: { adet: rows.length, netto: t('ara_toplam'), kdv: t('kdv_tutari'), brutto: t('toplam'),
@@ -73,7 +73,7 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
   // ── 📄 Faturalar ────────────────────────────────────────────────────────
   app.get('/admin/api/faturalar', adminAuth, async (req, res) => {
     try {
-      const w = ["s.durum IN ('odendi','iade')"]; const p = [];
+      const w = ["s.durum IN ('odendi','iade')", "s.saglayici <> 'kampanya'"]; const p = [];   // Fix 13: keine 0-TL-Aktion (keine Rechnung)
       const add = (sql, v) => { p.push(v); w.push(sql.replace('?', '$' + p.length)); };
       if (req.query.belgesiz === '1') w.push("s.durum='odendi' AND s.fatura_durum IN ('bekliyor','hata')");
       if (['bekliyor', 'olusturuldu', 'gonderildi', 'hata', 'iptal'].includes(req.query.durum)) add('s.fatura_durum = ?', req.query.durum);

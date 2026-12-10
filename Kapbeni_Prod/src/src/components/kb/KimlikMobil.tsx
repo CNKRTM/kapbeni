@@ -173,7 +173,7 @@ export default function KimlikMobil() {
           <div style={{ fontSize: 13, color: 'var(--mute)', marginTop: 4 }}>
             {baglandi ? t('Uygulama bağlandı · kimlik okunuyor…') : t('Kalan süre {s}', { s: kalan(kod.son, simdi) })}
           </div>
-          <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Kap Beni uygulamasını aç, ‚Kimliğimi doğrula‘ de ve bu kodu gir.')}</p>
+          <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Kap Beni uygulamasını aç, “Kimliğimi doğrula” de ve bu kodu gir.')}</p>
         </div>
       )}
       {kod && !offen && !kk && !deneme && <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Kodun süresi doldu. Yeni kod oluşturabilirsiniz.')}</p>}

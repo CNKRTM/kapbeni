@@ -55,7 +55,7 @@ const s: Record<string, string> = {
   "Şirket (Ltd., A.Ş. vb.)": "Company (Ltd., A.Ş. etc.)",
   "Şahıs şirketi": "Sole proprietorship",
   "Esnaf / sanatkâr": "Tradesperson / craftsperson",
-  "* „Kayıtlı satıcı“ rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde „Satıcı bilgileri“ altında herkese açık gösterilir.": "* Required for the “Registered seller” badge. The authorised person's Turkish ID number (T.C. kimlik no) is also required (Identity section). Trade name, tax office, tax number (T.C. no masked), registry, chamber, address, business phone and email, KEP and the authorised person's name are shown publicly on your profile under “Seller details”.",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin T.C. kimlik numarası da gerekir (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (T.C. no maskeli), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Required for the “Registered seller” badge. The authorised person's Turkish ID number (T.C. kimlik no) is also required (Identity section). Trade name, tax office, tax number (T.C. no masked), registry, chamber, address, business phone and email, KEP and the authorised person's name are shown publicly on your profile under “Seller details”.",
   "Değişiklik geçmişini gizle": "Hide change history",
   "Değişiklik geçmişi": "Change history",
   "Kayıt yok.": "No entries.",
@@ -325,7 +325,7 @@ const s: Record<string, string> = {
   "0532…, 532… veya +90 532… yazabilirsiniz; {x} olarak kaydedilir.": "You can enter 0532…, 532… or +90 532…; it is saved as {x}.",
   "Telefon doğrulandı": "Phone confirmed",
   "Telefonu doğrula (isteğe bağlı)": "Confirm phone (optional)",
-  "T.C. kimlik numaranızı panelde „Kimlik (T.C.)“ bölümünden ekleyebilirsiniz.": "You can add your Turkish ID number (T.C. kimlik no) in your account under “Identity (T.C.)”.",
+  "T.C. kimlik numaranızı panelde “Kimlik (T.C.)” bölümünden ekleyebilirsiniz.": "You can add your Turkish ID number (T.C. kimlik no) in your account under “Identity (T.C.)”.",
   // P6 (07.12.2026): Ayarlar Promosyon, Kayıtlı aramalar, Engellenenler, Servermeldungen, Turnstile, Einzahl (#1, lib/dil.ts)
   "Promosyon e-postalarını açarsan sana kampanya, indirim ve ilanını öne çıkarma önerileri içeren ticari e-postalar gönderebiliriz. Onayını istediğin zaman buradan geri alabilirsin. İlanınla ilgili bilgi e-postaları bu ayardan etkilenmez; onları Bildirimler › E-posta bildirimleri ile yönetirsin.": "If you turn on promotional emails, we may send you commercial emails with campaigns, discounts and suggestions for featuring your listing. You can withdraw your consent here at any time. Information emails about your listing are not affected; you manage them under Notifications › Email notifications.",
   "Engellediğin kullanıcı yok. Sohbette veya gelen tekliflerde “Kullanıcıyı engelle” ile ekleyebilirsin.": "You haven't blocked anyone. You can add someone with “Block user” in a chat or in incoming offers.",

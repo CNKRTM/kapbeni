@@ -812,7 +812,7 @@ const SIDEBAR=[
   ]},
   // Paket D1 (Sammelliste 4 P20): App-Verwaltung nach Cankartım-Muster
   {id:'uygulama',label:'Uygulama',items:[
-    {id:'surumyonetimi',icon:'📲',label:'Versiyon Yönetimi',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulama son/minimum sürüm, test APK, „Yeni neler var“ (7 dil).'},
+    {id:'surumyonetimi',icon:'📲',label:'Versiyon Yönetimi',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulama son/minimum sürüm, test APK, “Yeni neler var” (7 dil).'},
     {id:'uygulamahatalari',icon:'🐞',label:'Uygulama hataları',modul:'uygulama',yeni:'2026-12-07',aciklama:'Uygulamadan gelen çökme ve hata raporları, gruplu.'},
     {id:'uygulamaistatistik',icon:'📈',label:'İstatistikler',modul:'uygulama',yeni:'2026-12-07',aciklama:'Kurulum, aktif cihaz, sürüm dağılımı, APK indirmeleri.'},
     {id:'aktifcihazlar',icon:'📱',label:'Aktif Cihazlar',modul:'uygulama',yeni:'2026-12-07'},
@@ -1131,7 +1131,7 @@ async function ytYeni(ustId){
   const ok=await yzModal(u?'Alt düğüm ekle: '+u.yol:'Ana düğüm ekle',`
     <div><label for="ytn-ad">Ad</label><input id="ytn-ad"/></div>
     <div><label for="ytn-es">Eş anlamlılar (virgülle)</label><textarea id="ytn-es" rows="2"></textarea></div>
-    <p style="font-size:12px;color:#64748b;margin:0">Düğüm „YZ“ kaynağıyla eklenir. Canlı kategori eşlemesini sonra „Düzenle“ ile seçin.</p>`,
+    <p style="font-size:12px;color:#64748b;margin:0">Düğüm “YZ” kaynağıyla eklenir. Canlı kategori eşlemesini sonra “Düzenle” ile seçin.</p>`,
     'Ekle',()=>el('ytn-ad').value.trim().length<2?'Ad gerekli':null);
   if(!ok) return;
   await apiOk('/yz/taksonomi',{method:'POST',body:JSON.stringify({ad:el('ytn-ad').value.trim(),ust_id:ustId||null,es_anlamlar:el('ytn-es').value})})
@@ -1171,7 +1171,7 @@ async function vYzOneriler(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
       <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">YZ kategori önerileri</p>
-      YZ önce ürünü belirler (fotoğraf, üzerindeki yazı, marka, başlık/açıklama; ör. ARKO kutusu → „El kremi“), sonra kategori seçer. Emin değilse kullanıcıya 2–3 öneri gösterir; kullanıcı her zaman değiştirebilir.
+      YZ önce ürünü belirler (fotoğraf, üzerindeki yazı, marka, başlık/açıklama; ör. ARKO kutusu → “El kremi”), sonra kategori seçer. Emin değilse kullanıcıya 2–3 öneri gösterir; kullanıcı her zaman değiştirebilir.
       Uygun kategori yoksa YZ <b>ana veya alt kategori</b> açar ve hemen herkese yayınlar (kategori listesi dahil, 7 dilde ad).
       Açmadan önce benzerlik kontrolü yapılır: Türkçe harf katlama, kök, yazım farkı (edit mesafesi), eş anlamlar, mevcut çeviriler ve son olarak YZ’nin kendi karşılaştırması (ör. Kozmetik / Kosmetik / Güzellik aynı sayılır). Pasif yapılmış bir kategoriye benzeyen ad yeniden açılmaz.
       Koruma: en az güven eşiği, ad kuralları (1–4 kelime, marka/model veya fotoğraftaki tek kelime değil), yasaklı ifadeler ve ürün grupları, kullanıcı başı ve toplam günlük sınır. Yasaklı ürünlere hiçbir zaman kategori önerilmez. Her açılış, ad değişikliği, birleştirme ve pasif yapma işlem günlüğüne yazılır.
@@ -1202,7 +1202,7 @@ async function vYzOneriler(){
         <div><label for="ya-mgun">Metinden tanıma, kişi başı günlük</label><input id="ya-mgun" type="number" min="0" max="200" value="${escH(a.yz_metin_gunluk_limit||'20')}"/></div>
         <div><button class="btn btn-primary btn-sm" onclick="yoAyarKaydet()">Kaydet</button></div>
       </div>
-      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada „Daha iyi tanı“, web’de „Fotoğraftan doldur“ düğmesi ve onay metni görünür. Model: varsayılan claude-opus-5-5; tanıma başına en çok iki çağrı.</p>`:''}
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">Bulut tanıma maliyet ve KVKK (yurt dışına aktarım) kararı gerektirir; yalnız Süper Admin açabilir. Açıkken uygulamada “Daha iyi tanı”, web’de “Fotoğraftan doldur” düğmesi ve onay metni görünür. Model: varsayılan claude-opus-5-5; tanıma başına en çok iki çağrı.</p>`:''}
     </div></div>
     <div class="card"><div class="card-body"><div class="mf-bar">
       <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['ana_otomatik','Otomatik ana kategori ('+zahl('ana_otomatik')+')'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>
@@ -1269,12 +1269,12 @@ async function yoAdlandir(id){
 }
 async function yoPasif(id,aktif){
   const o=yoGet(id); if(!o) return;
-  if(!await yzModal(aktif?'Kategori yeniden aktif olsun mu?':'Kategori pasif yapılsın mı?',`<p style="font-size:13px;color:#475569;margin:0">„${escH(o.kategori_ad||o.ad)}“ ${aktif?'yeniden kategori listesinde görünür.':`kategori listesinden gizlenir. İçindeki ${+o.ilan_sayisi} ilan kategorisini korur; YZ benzer adı yeniden açmaz.`}</p>`,aktif?'Aktif yap':'Pasif yap')) return;
+  if(!await yzModal(aktif?'Kategori yeniden aktif olsun mu?':'Kategori pasif yapılsın mı?',`<p style="font-size:13px;color:#475569;margin:0">“${escH(o.kategori_ad||o.ad)}” ${aktif?'yeniden kategori listesinde görünür.':`kategori listesinden gizlenir. İçindeki ${+o.ilan_sayisi} ilan kategorisini korur; YZ benzer adı yeniden açmaz.`}</p>`,aktif?'Aktif yap':'Pasif yap')) return;
   await apiOk(`/yz/oneriler/${id}/pasif`,{method:'POST',body:JSON.stringify({aktif})}).then(()=>{ YZ_CANLI=null; showToast(aktif?'Aktif yapıldı':'Pasif yapıldı'); vYzOneriler(); }).catch(()=>{});
 }
 async function yoSil(id){
   const o=yoGet(id); if(!o) return;
-  if(!await yzModal('Kategori silinsin mi?',`<p style="font-size:13px;color:#475569;margin:0">„${escH(o.kategori_ad||o.ad)}“ silinir. İçindeki ${+o.ilan_sayisi} ilan üst kategoriye taşınır.</p>`,'Sil')) return;
+  if(!await yzModal('Kategori silinsin mi?',`<p style="font-size:13px;color:#475569;margin:0">“${escH(o.kategori_ad||o.ad)}” silinir. İçindeki ${+o.ilan_sayisi} ilan üst kategoriye taşınır.</p>`,'Sil')) return;
   await apiOk(`/yz/oneriler/${id}/sil`,{method:'POST'}).then(r=>{ YZ_CANLI=null; showToast('Silindi'+(r.tasinan?` · ${r.tasinan} ilan taşındı`:'')); vYzOneriler(); }).catch(()=>{});
 }
 
@@ -1482,7 +1482,7 @@ const AKTE_REITER=[['ozet','Özet'],['zaman','Zaman çizelgesi'],['ilanlar','İl
 const AKTE_REITER_MODUL={finans:'finans',mesajlar:'mesajlar',degerlendirmeler:'degerlendirmeler',zaman:'musteri_detay',favoriler:'musteri_detay',sikayetler:'musteri_detay',engeller:'musteri_detay',ip:'musteri_detay',belgeler:'musteri_detay',izinler:'musteri_detay',notlar:'musteri_detay'};
 const akteReiterSichtbar=r=>!AKTE_REITER_MODUL[r]||darf(AKTE_REITER_MODUL[r],'oku');
 let AKTE=null;
-let SON_LISTE='#/musteriler';   // letzte Listenadresse samt Filtern (Link „← Müşteri listesi“)   // {no, d} — Kopfdaten zwischengespeichert, damit Reiterwechsel nicht alles neu laedt
+let SON_LISTE='#/musteriler';   // letzte Listenadresse samt Filtern (Link “← Müşteri listesi”)   // {no, d} — Kopfdaten zwischengespeichert, damit Reiterwechsel nicht alles neu laedt
 const akteNeu=()=>{ AKTE=null; };
 async function vMusteri(no,reiter){
   if(!AKTE_REITER.some(x=>x[0]===reiter)||!akteReiterSichtbar(reiter)){ const ilk=akteReiterSichtbar('zaman')?'zaman':'ozet'; history.replaceState(null,'','#/musteri/'+encodeURIComponent(no)+'/'+ilk); reiter=ilk; }
@@ -1891,7 +1891,7 @@ async function aFinans(no,box){
     ${(d.siparisler||[]).length?d.siparisler.map(s=>`<tr><td style="white-space:nowrap">${sipLink(s.siparis_no)}${s.test_verisi?' <span class="badge gray">TEST</span>':''}<div style="font-size:11.5px;color:#94a3b8">${fmtDateTime(s.created_at)}</div></td>
       <td>${escH(s.urun_adi||'')}<div style="font-size:11.5px;color:#94a3b8">${escH(s.kalem_tipi||'')}${s.kupon_kodu?' · kupon '+escH(s.kupon_kodu):''}</div></td>
       <td style="text-align:right;white-space:nowrap">${tl2(s.odenen_tutar??s.toplam)}</td><td>${sipRozet(s.durum)}${s.iade_at?`<div style="font-size:11.5px;color:#64748b">iade ${fmtDateTime(s.iade_at)}</div>`:''}</td>
-      <td style="font-size:12px">${s.odendi_at?fmtDateTime(s.odendi_at):'—'}<div style="color:#94a3b8">${escH(s.saglayici||'')}${s.saglayici_mod?' · '+(s.saglayici_mod==='live'?'canlı':'sandbox'):''}</div></td>
+      <td style="font-size:12px">${s.odendi_at?fmtDateTime(s.odendi_at):'—'}<div style="color:#94a3b8">${escH(s.saglayici||'')}${s.saglayici_mod?' · '+(s.saglayici_mod==='live'?'canlı':s.saglayici_mod==='kampanya'?'ödeme yok':'sandbox'):''}</div></td>
       <td style="font-size:12.5px">${fat(s)}</td></tr>`).join('')
       :'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">Sipariş yok</td></tr>'}</tbody></table></div>
     <div class="card" style="overflow-x:auto;margin-top:12px"><div class="card-body" style="padding:14px 16px 4px"><p class="section-title" style="margin:0">İadeler</p></div>
@@ -1944,7 +1944,7 @@ async function aIp(no,box){
   const d=await api('/musteriler/'+encodeURIComponent(no)+'/ip');
   const R={dusuk:['düşük','green'],orta:['orta','amber'],yuksek:['yüksek','red']};
   box.innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
-    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 14px;color:#1e3a8a;line-height:1.5;font-size:13px">Her giriş, kayıt, ilan oluşturma/düzenleme/silme, mesaj, teklif ve şikayet için IP adresi, IP'den tahmini şehir (GeoIP, sunucuda çevrimdışı) ve cihaz/tarayıcı (User-Agent) kaydedilir. Saklama süresi: 5651 sayılı Kanun gereği 2 yıl, sonra otomatik silinir. Sağlayıcı (ISP) bilgisi için ayrı veri tabanı gerekir; yoksa „—“.</div>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 14px;color:#1e3a8a;line-height:1.5;font-size:13px">Her giriş, kayıt, ilan oluşturma/düzenleme/silme, mesaj, teklif ve şikayet için IP adresi, IP'den tahmini şehir (GeoIP, sunucuda çevrimdışı) ve cihaz/tarayıcı (User-Agent) kaydedilir. Saklama süresi: 5651 sayılı Kanun gereği 2 yıl, sonra otomatik silinir. Sağlayıcı (ISP) bilgisi için ayrı veri tabanı gerekir; yoksa “—”.</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
       <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">IP adresleri (${d.ipler.length})</p>${d.ipler.map(x=>`<div class="ozb-row"><span class="mono">${escH(x.ip)}</span><span style="color:#64748b;text-align:right">${escH(x.sehir||'—')} · ${escH(x.isp||'—')} · ${x.n}×<br><span style="font-size:11.5px">${fmtDate(x.ilk)} – ${fmtDate(x.son)}</span></span></div>`).join('')||'<p style="color:#94a3b8;font-size:13px">Kayıt yok</p>'}</div></div>
       <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Cihazlar (${d.cihazlar.length})</p>${d.cihazlar.map(x=>`<div class="ozb-row"><span>${escH(x.cihaz)}</span><span style="color:#64748b;text-align:right">${escH(x.os)} · ${escH(x.tarayici)} · ${x.n}×</span></div>`).join('')||'<p style="color:#94a3b8;font-size:13px">Kayıt yok</p>'}</div></div>
@@ -2124,7 +2124,7 @@ async function vRiskliIlan(){
     ${d.riskli.length?d.riskli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="riSorunYok('${u(i)}')">✓ Sorun yok</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="riGizle('${u(i)}')">Gizle</button>`:''))).join(''):bos('✓ İşaretli ilan yok')}
     ${d.bekleyen.length?`<p class="section-title" style="margin:10px 0 0">Eski onay kuyruğu (${d.bekleyen.length})</p><p style="margin:0;font-size:12.5px;color:#64748b">Ön onay kaldırılmadan önce bekletilen ilanlar. Yayına almak için tıklayın.</p>`+d.bekleyen.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="ilanOnayla(${+i.id})">✅ Yayına al</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="ilanReddet(${+i.id})">✕ Reddet</button>`:''))).join(''):''}
     ${(d.test||[]).length?`<details style="margin-top:10px"><summary class="section-title" style="cursor:pointer;margin:0">Test verisi · yalnız YZ işareti (${d.test.length}) <span style="font-weight:500;font-size:12px;color:#64748b">— sayaçlara girmez</span></summary>
-      <p style="margin:6px 0 8px;font-size:12.5px;color:#64748b">Test hesaplarının ilanları „test/örnek“ yazdığı için YZ tarafından işaretlenir. Şikayet gelirse yukarıdaki listeye taşınır.</p>
+      <p style="margin:6px 0 8px;font-size:12.5px;color:#64748b">Test hesaplarının ilanları “test/örnek” yazdığı için YZ tarafından işaretlenir. Şikayet gelirse yukarıdaki listeye taşınır.</p>
       <div style="display:flex;flex-direction:column;gap:12px">${d.test.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="riSorunYok('${u(i)}')">✓ Sorun yok</button>`:''))).join('')}</div></details>`:''}
     ${d.gizli.length?`<p class="section-title" style="margin:10px 0 0">Gizlenen ilanlar (${d.gizli.length})</p>`+d.gizli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-secondary btn-sm" onclick="riGoster('${u(i)}')">↩ Tekrar yayınla</button>`:''))).join(''):''}
   </div>`);
@@ -2208,7 +2208,7 @@ async function sikayetDurum(id,durum){
   vIlanSikayet();
 }
 async function sikayetGizle(id){
-  const s=await sebepModal('İlanı gizle','Şikayet „incelendi“ olur, ilan listeden ve aramadan kaldırılır. Sebep satıcıya bildirim olarak gider.','Gizle'); if(s==null) return;
+  const s=await sebepModal('İlanı gizle','Şikayet “incelendi” olur, ilan listeden ve aramadan kaldırılır. Sebep satıcıya bildirim olarak gider.','Gizle'); if(s==null) return;
   await apiOk('/ilan-sikayet/'+id,{method:'PATCH',body:JSON.stringify({durum:'incelendi',gizle_sebep:s})});
   showToast('İlan gizlendi'); sbSayacLaden(); vIlanSikayet();
 }
@@ -2242,7 +2242,7 @@ async function vDegerlendirmeler(){
       ${sel('puan',[['','Tüm puanlar'],['1','1 ★'],['2','2 ★'],['3','3 ★'],['4','4 ★'],['5','5 ★']])}
       ${sel('sikayetli',[['','Şikayet: hepsi'],['1','Yalnız şikayetli']])}
       <input id="dg-ara" value="${escH(f.ara)}" placeholder="Ara: müşteri no, ad, yorum, ilan" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')dgFiltre('ara',this.value)">
-      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Değerlendirmeler ön incelemesiz yayınlanır; karşılıklı ve kör: yeni bir değerlendirme karşı taraf da değerlendirene veya 14 gün dolana kadar „Bekliyor“ durumundadır ve herkese görünmez. Yalnızca etkileşim olan alıcı/satıcı (iki taraflı mesajlaşma, kabul edilen teklif, satıldı + seçilen alıcı) değerlendirebilir.</p>
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Değerlendirmeler ön incelemesiz yayınlanır; karşılıklı ve kör: yeni bir değerlendirme karşı taraf da değerlendirene veya 14 gün dolana kadar “Bekliyor” durumundadır ve herkese görünmez. Yalnızca etkileşim olan alıcı/satıcı (iki taraflı mesajlaşma, kabul edilen teklif, satıldı + seçilen alıcı) değerlendirebilir.</p>
     </div></div>
     <div class="card"><div style="overflow-x:auto"><table>
       <thead><tr><th>Tarih</th><th>Değerlendiren → Değerlendirilen</th><th style="text-align:center">Puan</th><th>Yorum / Yanıt</th><th>İlan</th><th style="text-align:center">Durum</th><th style="text-align:center">İşlem</th></tr></thead>
@@ -2403,7 +2403,7 @@ async function vKimlik(){
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulama bekliyor</p><div class="val" style="color:#1d4ed8">${fmt(o.bekliyor)}</div></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Doğrulandı</p><div class="val" style="color:#15803d">${fmt(o.dogrulandi)}</div></div>
     </div>
-    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Doğrulama yöntemi: <strong>${escH(d.modu||'algoritma')}</strong>. „algoritma“ = yalnızca T.C. kontrol haneleri; NVİ/KPS veya KYC sağlayıcısı bağlı olmadığı için durum „doğrulama bekliyor“ kalır. T.C. numarası saklanmaz; yalnızca HMAC özeti (görünmez) ve son iki hane (maske) tutulur. Durum elle „doğrulandı“ yapılamaz.</div></div>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b">Doğrulama yöntemi: <strong>${escH(d.modu||'algoritma')}</strong>. “algoritma” = yalnızca T.C. kontrol haneleri; NVİ/KPS veya KYC sağlayıcısı bağlı olmadığı için durum “doğrulama bekliyor” kalır. T.C. numarası saklanmaz; yalnızca HMAC özeti (görünmez) ve son iki hane (maske) tutulur. Durum elle “doğrulandı” yapılamaz.</div></div>
     ${ul?kimlikUlkeKart(ul):''}
     <div class="gun-sec">${[['hepsi','Tümü'],['kayitli','Kayıtlı'],['bekliyor','Bekliyor'],['dogrulandi','Doğrulandı'],['yok','Kayıtlı değil']].map(([v,l])=>`<button class="${v===f?'on':''}" onclick="location.hash='#/kimlik?durum=${v}'">${l}</button>`).join('')}</div>
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>T.C. durumu</th><th>Yöntem</th><th>Hesap</th><th>Kayıt</th></tr></thead><tbody>
@@ -2426,7 +2426,7 @@ function kimlikUlkeKart(ul){
   const ak=ul.aktif_adedi!=null?ul.aktif_adedi:ul.ulkeler.length, kp=ul.kapali_adedi||0;
   return `<div class="card"><div class="card-body">
     <p class="section-title" style="margin-bottom:4px">Desteklenen ülkeler (NFC kimlik / pasaport) · ${fmt(ul.ulkeler.length)}</p>
-    <p style="font-size:12px;color:#64748b;margin-bottom:8px">${kopf}. Çipli kimlik kartı ve pasaportlar (ICAO 9303) bu ülkelerin kök sertifikasıyla otomatik doğrulanır. Bir ülkeyi kapatmak için üzerine tıklayın; kapalı ülkelerin belgeleri uygulamada „desteklenmiyor“ olarak reddedilir (en geç 1 dakika içinde geçerli). Liste güncellemesi sunucuda <code>api/scripts/csca-masterliste.js</code> ile yapılır.</p>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px">${kopf}. Çipli kimlik kartı ve pasaportlar (ICAO 9303) bu ülkelerin kök sertifikasıyla otomatik doğrulanır. Bir ülkeyi kapatmak için üzerine tıklayın; kapalı ülkelerin belgeleri uygulamada “desteklenmiyor” olarak reddedilir (en geç 1 dakika içinde geçerli). Liste güncellemesi sunucuda <code>api/scripts/csca-masterliste.js</code> ile yapılır.</p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
       <input id="ulAra" class="input" placeholder="Ülke ara…" oninput="ulFiltre()" style="flex:1 1 160px;min-width:0;max-width:260px">
       <div class="gun-sec" id="ulSec" style="margin:0">${[['hepsi','Tümü · '+fmt(ul.ulkeler.length)],['aktif','Aktif · '+fmt(ak)],['kapali','Kapalı · '+fmt(kp)]].map(([v,l])=>`<button data-v="${v}" class="${v==='hepsi'?'on':''}" onclick="ulSecim('${v}')">${l}</button>`).join('')}</div>
@@ -2455,7 +2455,7 @@ async function ulDegistir(kod){
   const x=_ulKart&&_ulKart.ulkeler.find(u=>u.kod===kod); if(!x) return;
   const yeni=x.aktif===false;
   const soru=yeni?`${x.ad} (${kod}) yeniden açılsın mı? Bu ülkenin çipli belgeleri tekrar doğrulanır.`
-    :`${x.ad} (${kod}) kapatılsın mı? Bu ülkenin kimlik kartı ve pasaportları uygulamada „desteklenmiyor“ olarak reddedilir. Mevcut doğrulamalar değişmez.`;
+    :`${x.ad} (${kod}) kapatılsın mı? Bu ülkenin kimlik kartı ve pasaportları uygulamada “desteklenmiyor” olarak reddedilir. Mevcut doğrulamalar değişmez.`;
   if(!confirm(soru)) return;
   try{
     const r=await api('/kimlik/ulkeler/'+encodeURIComponent(kod),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({aktif:yeni})});
@@ -2497,12 +2497,12 @@ async function vSurumYonetimi(){
         <label style="font-size:12.5px">APK adresi<select id="uy-${id}-apk"><option value="">—</option>${d.dosyalar.filter(f=>!f.baglanti).map(f=>`<option value="${escH(f.url)}"${f.url===s.apk_url?' selected':''}>${escH(f.ad)} · ${uyMb(f.boyut)}</option>`).join('')}${s.apk_url&&!d.dosyalar.some(f=>f.url===s.apk_url)?`<option value="${escH(s.apk_url)}" selected>${escH(s.apk_url)}</option>`:''}</select></label>
         <label style="font-size:12.5px">SHA-256 <a href="#" onclick="uyShaHesapla('${id}');return false" style="font-size:11.5px">hesapla</a><input id="uy-${id}-sha" value="${escH(s.sha256||'')}" style="font-family:monospace;font-size:11px"></label>
       </div>`:''}
-      <p style="font-size:12.5px;font-weight:700;margin:14px 0 6px">„Yeni neler var“ (7 dil, uygulamada güncelleme penceresinde gösterilir)</p>
+      <p style="font-size:12.5px;font-weight:700;margin:14px 0 6px">“Yeni neler var” (7 dil, uygulamada güncelleme penceresinde gösterilir)</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">
         ${UY_DILLER.map(([k,ad])=>`<label style="font-size:12px">${ad}<textarea id="uy-${id}-y-${k}" rows="2"${k==='ar'?' dir="rtl"':''}>${escH(y[k]||'')}</textarea></label>`).join('')}
       </div>
       <div style="margin-top:12px;display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" onclick="uySurumKaydet('${s.platform}','${s.kanal}')"${darf('uygulama','duzenle')?'':' disabled'}>Kaydet</button>
-        <span style="font-size:12px;color:#64748b">Uygulama açılışta ve öne gelince <code>/api/mobile/surum</code> sorar. Kod &lt; minimum → zorunlu güncelleme; kod &lt; son → „Yeni sürüm var“.</span></div>
+        <span style="font-size:12px;color:#64748b">Uygulama açılışta ve öne gelince <code>/api/mobile/surum</code> sorar. Kod &lt; minimum → zorunlu güncelleme; kod &lt; son → “Yeni sürüm var”.</span></div>
     </div></div>`;};
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     ${kart(satir('android','test'))}${kart(satir('android','store'))}${kart(satir('ios','store'))}
@@ -2639,9 +2639,9 @@ function bsKart(b){
   return `<div class="card"><div class="card-body">
     <p class="section-title" style="margin-bottom:8px">Favorilere benzer Süper İlan bildirimleri <span style="font-size:11.5px;font-weight:600;color:#64748b">(ürün görselli push)</span></p>
     <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#1e3a5f;line-height:1.6;margin-bottom:12px">
-      <b>ⓘ Bu özellik ne yapar?</b> Hesabım › Bildirimler bölümünde „Favorilerime benzer Süper İlanlar“ seçeneğini kendisi açan kullanıcılar, favorilerine eklediği ilanlara benzer Süper İlanları (aynı kategori, öncelikle aynı şehir ve benzer fiyat) ürün görselli push olarak alır; aynı bildirim zil simgesinde de görünür.<br>
+      <b>ⓘ Bu özellik ne yapar?</b> Hesabım › Bildirimler bölümünde “Favorilerime benzer Süper İlanlar” seçeneğini kendisi açan kullanıcılar, favorilerine eklediği ilanlara benzer Süper İlanları (aynı kategori, öncelikle aynı şehir ve benzer fiyat) ürün görselli push olarak alır; aynı bildirim zil simgesinde de görünür.<br>
       <b>Günlük üst sınır</b> alıcı başına ve gün başınadır (TSİ). Sessiz saatlerde gönderim yapılmaz. Aynı ilan aynı kişiye bir kez gönderilir; kendi ilanları, satılmış, gizli veya yayında olmayan ilanlar ve zaten favorideki ilanlar gönderilmez.<br>
-      <b>Sayaç</b> kişiye önerilen her ilanı bir kez sayar (zil kaydı oluşturulan öneri). „Telefona ulaştı“, push’un en az bir cihaza iletildiği önerilerdir; FCM anahtarı yokken öneri yalnızca zilde görünür.<br>
+      <b>Sayaç</b> kişiye önerilen her ilanı bir kez sayar (zil kaydı oluşturulan öneri). “Telefona ulaştı”, push’un en az bir cihaza iletildiği önerilerdir; FCM anahtarı yokken öneri yalnızca zilde görünür.<br>
       <b>İzin olmadan hiçbir şey gönderilmez.</b> Seçenek varsayılan olarak kapalıdır; açma ve kapatma zaman damgasıyla kaydedilir. Hukuki dayanak: avukat onayı, Hesabım’daki ayrı izin anahtarı şartıyla.
     </div>
     <div class="kpi-grid" style="margin:0 0 12px">${statCard('Bugün',fmt(s.bugun),'öneri','#1a2e4a','🔔')}${statCard('Son 7 gün',fmt(s.gun7),'öneri')}${statCard('Son 30 gün',fmt(s.gun30),'öneri')}${statCard('Toplam',fmt(s.toplam),fmt(s.alici)+' alıcı')}${statCard('Telefona ulaştı',fmt(s.push_ulasti),'toplam')}${statCard('İzin veren',fmt(b.izin.acik),fmt(b.izin.acik_test)+' test hesabı')}</div>
@@ -2719,7 +2719,7 @@ async function vKimlikBekleyen(){
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">24 saat içinde silinecek</p><div class="val" style="color:#b91c1c">${fmt(o.bugun_silinecek)}</div></div>
       <div class="stat-card"><p style="font-size:12px;color:#64748b;margin:0">Test hesabı</p><div class="val">${fmt(o.test)}</div></div>
     </div>
-    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b;line-height:1.6">Kimliğini doğrulamamış satıcıların ilanları yayına girmez (durum „kimlik bekleniyor“). 1. ve 3. günde hatırlatma gider; ${d.silme_gun}. günde yalnızca bekleyen ilanlar silinir, hesap kalır. Kimlik uygulamada doğrulanınca ilanlar otomatik yayına girer. Günlük iş her gün 10:00’da çalışır.</div></div>
+    <div class="card"><div class="card-body" style="font-size:12.5px;color:#64748b;line-height:1.6">Kimliğini doğrulamamış satıcıların ilanları yayına girmez (durum “kimlik bekleniyor”). 1. ve 3. günde hatırlatma gider; ${d.silme_gun}. günde yalnızca bekleyen ilanlar silinir, hesap kalır. Kimlik uygulamada doğrulanınca ilanlar otomatik yayına girer. Günlük iş her gün 10:00’da çalışır.</div></div>
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><table><thead><tr><th>Müşteri</th><th>Ad</th><th>İlan</th><th>Başlangıç</th><th>Hatırlatma</th><th>Silme tarihi</th><th></th></tr></thead><tbody>
       ${d.saticilar.map(x=>`<tr><td>${noRozet(x.musteri_no,null,x.hesap_tipi)}${x.test_verisi?' <span class="kp-test">TEST</span>':''}</td>
         <td>${escH(x.hesap_tipi==='kurumsal'&&x.firma_adi?x.firma_adi:[x.ad,x.soyad].filter(Boolean).join(' '))}<div style="font-size:11.5px;color:#94a3b8;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(x.basliklar||'')}</div></td>
@@ -2824,7 +2824,7 @@ async function vKurumsalOnay(){
       ${sel('durum',[['','Tümü'],['kayitli','Kayıtlı satıcı'],['eksik','Bilgiler eksik'],['hatali','Biçim hatalı']])}
       ${sel('test',[['','Test verisi: hepsi'],['0','Test hariç'],['1','Yalnız test']])}
       <input value="${escH(f.ara)}" placeholder="Ara: unvan, müşteri no, VKN, e-posta" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')kkFiltre('ara',this.value)">
-      <p style="width:100%;font-size:12px;color:#64748b;margin:0">„Kayıtlı satıcı“ rozeti zorunlu bilgiler eksiksiz ve biçimce geçerli olduğunda otomatik verilir. Burada yalnızca biçim (kontrol haneleri, uzunluk) gösterilir; GİB/MERSİS/oda kaydıyla eşleştirme yapılmaz, ilanlar ön incelemeden geçmez.</p>
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">“Kayıtlı satıcı” rozeti zorunlu bilgiler eksiksiz ve biçimce geçerli olduğunda otomatik verilir. Burada yalnızca biçim (kontrol haneleri, uzunluk) gösterilir; GİB/MERSİS/oda kaydıyla eşleştirme yapılmaz, ilanlar ön incelemeden geçmez.</p>
     </div></div>
     <div style="display:flex;flex-direction:column;gap:12px">${(d.kullanicilar||[]).map(kart).join('')||'<div class="card"><div class="card-body" style="text-align:center;padding:40px;color:#94a3b8">Kayıt bulunamadı</div></div>'}</div>`);
 }
@@ -3082,7 +3082,7 @@ function kuponFormu(id){
       <div style="grid-column:1/-1"><label>Kapsam</label><div style="display:flex;gap:16px;flex-wrap:wrap">${KP_KAPSAM.map(([v,l])=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500;cursor:pointer"><input type="checkbox" class="kp-kapsam" value="${v}" ${kap.includes(v)?'checked':''} style="width:16px;height:16px"/>${l}</label>`).join('')}</div></div>
       <div style="grid-column:1/-1"><label>Ürün kısıtı (opsiyonel – seçilmezse kapsamdaki tüm ürünler)</label>
         <div style="display:flex;gap:6px 16px;flex-wrap:wrap;max-height:160px;overflow:auto;padding:8px;border:1px solid #e2e8f0;border-radius:10px">${_kpUrun.map(u=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500;font-size:13px;cursor:pointer"><input type="checkbox" class="kp-urun" value="${escH(u.kod)}" ${urun.includes(u.kod)?'checked':''} style="width:15px;height:15px"/>${escH(u.ad)}</label>`).join('')||'<span style="color:#94a3b8">Ürün bulunamadı</span>'}</div></div>
-      <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input id="kp-test" type="checkbox" ${k?.test_verisi?'checked':''} style="width:18px;height:18px"/>Test kuponu (listede „TEST“)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input id="kp-test" type="checkbox" ${k?.test_verisi?'checked':''} style="width:18px;height:18px"/>Test kuponu (listede “TEST”)</label>
       <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input id="kp-aktif" type="checkbox" ${!k||k.aktif?'checked':''} style="width:18px;height:18px"/>Aktif</label>
     </div>
     <p id="kp-hata" style="color:#b91c1c;font-size:13px;margin:12px 0 0;display:none"></p>
@@ -3099,7 +3099,7 @@ async function kuponKaydet(){
     test_verisi:el('kp-test').checked,aktif:el('kp-aktif').checked};
   if(!el('kp-kod').disabled) body.kod=(el('kp-kod').value||'').trim().toUpperCase();
   const h=el('kp-hata'); h.style.display='none';
-  if(!_kpEdit&&!body.kod){ h.textContent='Kupon kodu girin veya „Kod üret“e basın.'; h.style.display=''; return; }
+  if(!_kpEdit&&!body.kod){ h.textContent='Kupon kodu girin veya “Kod üret”e basın.'; h.style.display=''; return; }
   try{
     await apiOk('/paket-kuponlari'+(_kpEdit?'/'+_kpEdit:''),{method:_kpEdit?'PUT':'POST',body:JSON.stringify(body)});
     showToast(_kpEdit?'Kupon güncellendi ✓':'Kupon oluşturuldu ✓'); vKuponlar();
@@ -3156,7 +3156,7 @@ async function vSuperIlan(){
     </div>
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" onclick="superKaydet()">${_spEdit?'Güncelle':'Ekle'}</button>
       ${_spEdit?`<button class="btn btn-secondary" onclick="_spEdit=null;vSuperIlan()">İptal</button>`:''}</div>
-    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyat her zaman sunucuda hesaplanır: bireysel fiyat × ilanın ana kategorisinin faktörü. Kurumsal: 1 birim = 1 ilan için „birim başına gün“ kadar Süper; kullanılmayan birimler geçerlilik sonunda düşer.</p>
+    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyat her zaman sunucuda hesaplanır: bireysel fiyat × ilanın ana kategorisinin faktörü. Kurumsal: 1 birim = 1 ilan için “birim başına gün” kadar Süper; kullanılmayan birimler geçerlilik sonunda düşer.</p>
   </div></div>`:'';
   const faktor=`<div class="card"><div class="card-body" style="padding-bottom:0"><p class="section-title">Kategori faktörü (ana kategoriler)</p>
     <p style="font-size:12.5px;color:#64748b;margin:-4px 0 10px">Bireysel Süper İlan fiyatı bu faktörle çarpılır (ör. Araba/Emlak için 2,0). Başlangıç her yerde 1,0.</p></div>
@@ -3171,7 +3171,7 @@ async function vSuperIlan(){
   const durumAd={kapali:['Kapalı','gray'],bekliyor:['Başlangıç bekleniyor','yellow'],aktif:['Aktif – Süper İlan ve kurumsal paketler 0 TL','green'],bitti:['Süresi doldu (kapalı sayılır)','red']}[k.durum||'kapali'];
   const kampanya=`<div class="card" style="margin-bottom:16px;max-width:760px"><div class="card-body">
     <p class="section-title">Kampanya: İlk 3 ay ücretsiz <span class="badge ${durumAd[1]}" style="margin-left:6px">${durumAd[0]}</span></p>
-    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 12px">Ne işe yarar: Açıkken ve tarih aralığındayken Süper İlan ve kurumsal Süper paketleri <b>0 TL</b>dir. Ödeme sayfası açılmaz, sipariş 0 TL ve „kampanya“ işaretiyle kaydedilir, fatura kesilmez. Sitede normal fiyat ve „Kampanya: ücretsiz (… tarihine kadar)“ yazısı görünür (indirim yüzdesi veya üstü çizili fiyat yok). Kötüye kullanıma karşı: aktif bir Süper kampanyada uzatılamaz, hesap başına aynı anda en fazla aşağıdaki sayıda ücretsiz Süper, kurumsal hesapta aynı anda tek ücretsiz paket. Tarih boşsa açarken bugünden itibaren 3 ay alınır.</p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 12px">Ne işe yarar: Açıkken ve tarih aralığındayken Süper İlan ve kurumsal Süper paketleri <b>0 TL</b>dir. Ödeme sayfası açılmaz, sipariş 0 TL ve “kampanya” işaretiyle kaydedilir, fatura kesilmez. Sitede normal fiyat ve “Kampanya: ücretsiz (… tarihine kadar)” yazısı görünür (indirim yüzdesi veya üstü çizili fiyat yok). Kötüye kullanıma karşı: aktif bir Süper kampanyada uzatılamaz, hesap başına aynı anda en fazla aşağıdaki sayıda ücretsiz Süper, kurumsal hesapta aynı anda tek ücretsiz paket. Aktif kampanyanın her zaman bir bitiş tarihi vardır: tarih boşsa (SQL ile açılsa bile) başlangıçtan itibaren 3 ay otomatik yazılır.${k.bitis_turetildi?' <b>Bitiş tarihi kayıtlı değildi, otomatik hesaplandı.</b>':''}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px">
       <div style="display:flex;align-items:center;gap:8px;padding-top:20px"><input id="kp-acik" type="checkbox" ${k.acik?'checked':''} ${yaz?'':'disabled'} style="width:18px;height:18px"><label for="kp-acik" style="margin:0">Kampanya açık</label></div>
       <div><label for="kp-bas">Başlangıç</label><input id="kp-bas" type="date" value="${escH(k.baslangic||'')}" ${yaz?'':'disabled'}></div>
@@ -3224,7 +3224,7 @@ async function vSuperSiparisler(){
   const DURUM={beklemede:['Beklemede','amber'],odendi:['Ödendi','green'],basarisiz:['Başarısız','red'],iptal:['İptal','gray'],iade:['İade','gray']};
   V(superKopf('siparisler')+`<div class="card" style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Ürün</th><th style="text-align:right">Tutar</th><th>Durum</th><th>Tarih</th></tr></thead><tbody>
     ${(d||[]).length?d.map(s=>{ const [l,c]=DURUM[s.durum]||[s.durum,'gray']; return `<tr>
-      <td><a href="#/siparisler" style="font-weight:600">${escH(s.siparis_no)}</a>${s.saglayici_mod!=='live'?' <span class="badge amber">Sandbox</span>':''}${s.test_verisi?' <span class="badge gray">Test</span>':''}</td>
+      <td><a href="#/siparisler" style="font-weight:600">${escH(s.siparis_no)}</a>${s.saglayici_mod!=='live'&&s.saglayici_mod!=='kampanya'?' <span class="badge amber">Sandbox</span>':''}${s.test_verisi?' <span class="badge gray">Test</span>':''}</td>
       <td>${s.musteri_no?`<a href="#/musteri/${encodeURIComponent(s.musteri_no)}">${escH(s.musteri_no)}</a>`:'—'}<div style="font-size:11.5px;color:#94a3b8">${s.tur==='kurumsal'?'Kurumsal':'Bireysel'}</div></td>
       <td>${escH(s.urun_adi)}<div style="font-size:11.5px;color:#94a3b8">${escH(s.kod||'')}${s.faktor&&Number(s.faktor)!==1?' · faktör '+escH(s.faktor):''}</div></td>
       <td style="text-align:right;font-weight:700">${spTL(s.toplam)}${s.kampanya?'<div><span class="badge green" title="Kampanya: 0 TL, fatura yok">Kampanya</span></div>':''}</td>
@@ -3277,7 +3277,8 @@ async function vSuperKontingent(){
   };
 }
 async function superKontIptal(id){
-  const s=await sebepModal('Kontenjan geri alınsın mı?','Kalan birimler kullanılamaz hâle gelir. Gerekçe işlem günlüğüne yazılır (en az 5 karakter).','Geri al'); if(s==null) return;
+  // Fix 13: bereits eingelöste Süper-Tage bleiben bestehen (gewollt) – im Dialog deutlich sagen
+  const s=await sebepModal('Kontenjan geri alınsın mı?','Yalnızca kalan (kullanılmamış) birimler kullanılamaz hâle gelir. Önemli: Daha önce kullanılmış birimlerle başlatılan Süper süreleri geri alınmaz; ilgili ilanlar bitiş tarihine kadar Süper kalır. Gerekçe işlem günlüğüne yazılır (en az 5 karakter).','Geri al'); if(s==null) return;
   if(s.trim().length<5) return showToast('Gerekçe en az 5 karakter olmalı','err');
   try{ await apiOk('/super/kontingent/'+id+'/iptal',{method:'POST',body:JSON.stringify({sebep:s})}); showToast('Kontenjan geri alındı'); vSuperKontingent(); }catch{}
 }
@@ -3325,11 +3326,11 @@ async function vVitrin(){
     <div class="card"><div class="card-body" style="font-size:13px;color:#475569;line-height:1.65">
       <p style="font-weight:800;color:#1a2e4a;margin:0 0 4px">Vitrin nedir?</p>
       Ana sayfanın en üstündeki büyük, kayan görsel alanıdır (slider). Sitede <b>tam olarak</b> bu listedeki <b>açık</b> ve <b>tarih aralığındaki</b> slaytlar, <b>buradaki sırayla</b> gösterilir; başka kaynak yoktur.
-      Sırayı kartları sürükleyerek (veya ↑ ↓ ile) değiştirin. Her slayt: görsel, kategori, etiket, başlık, kısa metin ve en fazla 2 düğme (hedef: kategori, „İlan ver“ veya tüm ilanlar).
-      Metinler 7 dilde girilebilir; boş bırakılan dilde Türkçe metin gösterilir. Etiket boşsa kategori adı kullanılır. „Yakında“ kategorilerinde etiket otomatik eklenir, metni siz belirlersiniz.
+      Sırayı kartları sürükleyerek (veya ↑ ↓ ile) değiştirin. Her slayt: görsel, kategori, etiket, başlık, kısa metin ve en fazla 2 düğme (hedef: kategori, “İlan ver” veya tüm ilanlar).
+      Metinler 7 dilde girilebilir; boş bırakılan dilde Türkçe metin gösterilir. Etiket boşsa kategori adı kullanılır. “Yakında” kategorilerinde etiket otomatik eklenir, metni siz belirlersiniz.
       Sağ üstteki küçük kart, seçili kategorinin en yeni gerçek ilanını gösterir (örnek/test ilanları hariç).
       Görsel masaüstünde geniş (21:9), telefonda dikey (4:5) kırpılır; önizleme ikisini de gösterir.
-      Kap Beni yalnızca platformdur: güvence, güvenli ödeme, taksit, cüzdan, kargo takibi, „Hemen Al“, „incelenir“ gibi ifadeler sunucu tarafından reddedilir.
+      Kap Beni yalnızca platformdur: güvence, güvenli ödeme, taksit, cüzdan, kargo takibi, “Hemen Al”, “incelenir” gibi ifadeler sunucu tarafından reddedilir.
     </div></div>
     ${yaz?'<div><button class="btn btn-primary btn-sm" id="vt-yeni" onclick="vtForm()">+ Yeni slayt</button></div>':''}
     <div id="vt-form-box"></div>
@@ -3412,7 +3413,7 @@ function vtForm(id){
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px">
       ${id?'':'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-aktif" checked> Hemen yayınla</label>'}
-      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-ornek" ${x.ornek?'checked':''} onchange="vtCanli()"> Örnek içerik (sitede „Örnek“ etiketi)</label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-ornek" ${x.ornek?'checked':''} onchange="vtCanli()"> Örnek içerik (sitede “Örnek” etiketi)</label>
       ${id&&x.gorsel_url?'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vt-gsil" onchange="vtCanli()"> Görseli kaldır</label>':''}
     </div>
     <p style="font-size:12px;font-weight:700;color:#475569;margin:0">Önizleme (sitedeki gibi, seçili dilde)</p>
@@ -3455,7 +3456,7 @@ function vtCanli(){
   for(const [d2] of VT_DILLER){ const s=el('vt-ds-'+d2); if(s) s.textContent=(d2==='tr'?x.baslik:x.ceviri[d2]?.baslik)?' ✓':''; }
   const alle=[x.baslik,x.alt_baslik,x.etiket,x.cta_text,x.cta2_text,...Object.values(x.ceviri).flatMap(v=>Object.values(v))].join(' ');
   const m=alle.match(VT_YASAK);
-  el('vt-uyari').textContent=m?`„${m[0]}“ ifadesi kullanılamaz; kayıt reddedilir.`:(x.cta2_link&&!x.cta2_text?'2. düğme için Türkçe metin girin.':'');
+  el('vt-uyari').textContent=m?`“${m[0]}” ifadesi kullanılamaz; kayıt reddedilir.`:(x.cta2_link&&!x.cta2_text?'2. düğme için Türkçe metin girin.':'');
 }
 async function vtKaydet(id){
   const x=vtDaten(), fd=new FormData();
@@ -3477,7 +3478,7 @@ async function vtSira(i,yon){
 }
 async function vtSil(id){
   const x=VT.slaytlar.find(s=>s.id===id);
-  const s2=await sebepModal('Slaytı sil','„'+(x?.baslik||'')+'“ ve görseli kalıcı olarak silinir. Yalnızca gizlemek için „Kapat“ yeterlidir.','Sil',{zorunlu:false});
+  const s2=await sebepModal('Slaytı sil','“'+(x?.baslik||'')+'” ve görseli kalıcı olarak silinir. Yalnızca gizlemek için “Kapat” yeterlidir.','Sil',{zorunlu:false});
   if(s2==null) return;
   await apiOk('/vitrin/'+id,{method:'DELETE'}); showToast('Slayt silindi'); vVitrin();
 }
@@ -3684,9 +3685,9 @@ async function vKategoriler(){
       ${zeile(k,0,ana.length,i).replace('border-top:1px solid #f1f5f9;','')}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding-left:54px">
         ${k.yakinda?'<span class="badge gray">YAKINDA</span>':(k.yeni&&!abgelaufen?'<span class="badge red">YENİ</span>':'')}
-        ${yaz?`<label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> „Yeni“ etiketi</label>
+        ${yaz?`<label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="kat-yeni" data-id="${k.id}" ${k.yeni?'checked':''} onchange="katYeni(${k.id})"> “Yeni” etiketi</label>
         <label style="display:flex;gap:5px;align-items:center;margin:0">bitiş <input type="date" id="kat-yb-${k.id}" value="${escH(k.yeni_bitis||'')}" style="padding:3px 6px;font-size:12px" onchange="katYeni(${k.id})"></label>
-        <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0" title="Sitede „Yeni“ yerine „Yakında“ gösterilir; kategori açık kalır"><input type="checkbox" class="kat-yakinda" data-id="${k.id}" ${k.yakinda?'checked':''} onchange="katYakinda(${k.id})"> „Yakında“ etiketi</label>
+        <label style="display:flex;gap:5px;align-items:center;font-weight:600;margin:0" title="Sitede “Yeni” yerine “Yakında” gösterilir; kategori açık kalır"><input type="checkbox" class="kat-yakinda" data-id="${k.id}" ${k.yakinda?'checked':''} onchange="katYakinda(${k.id})"> “Yakında” etiketi</label>
         ${abgelaufen?'<span style="color:#b45309">Süresi doldu, sitede gösterilmiyor</span>':''}`:''}
         <span style="color:#94a3b8">Simge: ${escH(k.icon||'—')}</span></div>
       </div></div>`; }).join('')}
@@ -3721,7 +3722,7 @@ function katZielOptionen(d,{ausserId=null,maxLevel=3,leer=''}={}){
 }
 function katTasiAc(id){
   const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
-  katModal('Kategoriyi taşı',`<p style="font-size:13px;color:#475569;margin:0">„${escH(katYol(d,id))}“ alt kategorileriyle birlikte yeni üst kategorinin sonuna taşınır. İlanlar kategorisinde kalır; arama dizini güncellenir. En fazla 3 seviye.</p>
+  katModal('Kategoriyi taşı',`<p style="font-size:13px;color:#475569;margin:0">“${escH(katYol(d,id))}” alt kategorileriyle birlikte yeni üst kategorinin sonuna taşınır. İlanlar kategorisinde kalır; arama dizini güncellenir. En fazla 3 seviye.</p>
     <div><label for="kt-ust">Yeni üst kategori</label><select id="kt-ust">${katZielOptionen(d,{ausserId:id,maxLevel:2,leer:'— Ana kategori olarak —'})}</select></div>`,
     'Taşı',async()=>{ const v=el('kt-ust').value; const r=await apiOk('/kategoriler/'+id+'/tasi',{method:'POST',body:JSON.stringify({ust_id:v?+v:null})});
       showToast('Taşındı ✓'+(r.guncellenen_ilan?` · ${r.guncellenen_ilan} ilan güncellendi`:'')); vKategoriler(); });
@@ -3729,15 +3730,15 @@ function katTasiAc(id){
 }
 function katIlanTasiAc(id){
   const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
-  katModal('İlanları taşı',`<p style="font-size:13px;color:#475569;margin:0">Doğrudan „${escH(katYol(d,id))}“ kategorisindeki <b>${k.ilan}</b> ilan ve kayıtlı aramalar hedef kategoriye taşınır. İlanlar yayında kalır, arama dizini güncellenir. Kategoriye özel özellik değerleri hedefte görünmeyebilir.</p>
+  katModal('İlanları taşı',`<p style="font-size:13px;color:#475569;margin:0">Doğrudan “${escH(katYol(d,id))}” kategorisindeki <b>${k.ilan}</b> ilan ve kayıtlı aramalar hedef kategoriye taşınır. İlanlar yayında kalır, arama dizini güncellenir. Kategoriye özel özellik değerleri hedefte görünmeyebilir.</p>
     <div><label for="kit-h">Hedef kategori</label><select id="kit-h">${katZielOptionen(d,{leer:'— seçin —'})}</select></div>`,
     'Taşı',async()=>{ const h=+el('kit-h').value; if(!h) throw new Error('Hedef kategori seçin'); if(h===id) throw new Error('Hedef aynı kategori');
       const r=await apiOk('/kategoriler/'+id+'/ilanlari-tasi',{method:'POST',body:JSON.stringify({hedef_id:h})}); showToast(`${r.tasinan} ilan taşındı ✓`); vKategoriler(); });
 }
 async function katAktif(id,aktif){
   const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
-  katModal(aktif?'Kategori gösterilsin mi?':'Kategori gizlensin mi?',`<p style="font-size:13px;color:#475569;margin:0">${aktif?`„${escH(katYol(d,id))}“ yeniden sitede ve ilan verme adımında görünür.`
-    :`„${escH(katYol(d,id))}“ ve alt kategorileri sitede ve ilan verme adımında gizlenir. Kategori silinmez, istediğiniz zaman yeniden gösterilebilir. İçinde ilan varsa önce ilanları taşıyın.`}</p>`,
+  katModal(aktif?'Kategori gösterilsin mi?':'Kategori gizlensin mi?',`<p style="font-size:13px;color:#475569;margin:0">${aktif?`“${escH(katYol(d,id))}” yeniden sitede ve ilan verme adımında görünür.`
+    :`“${escH(katYol(d,id))}” ve alt kategorileri sitede ve ilan verme adımında gizlenir. Kategori silinmez, istediğiniz zaman yeniden gösterilebilir. İçinde ilan varsa önce ilanları taşıyın.`}</p>`,
     aktif?'Göster':'Gizle',async()=>{ await apiOk('/kategoriler/'+id+'/aktif',{method:'PATCH',body:JSON.stringify({aktif})}); showToast(aktif?'Kategori gösteriliyor ✓':'Kategori gizlendi'); vKategoriler(); });
 }
 async function katMeili(){
@@ -3768,13 +3769,13 @@ function ozTanimDuzenle(tid){
 async function katYeni(id){
   const yeni=document.querySelector('.kat-yeni[data-id="'+id+'"]').checked, bitis=el('kat-yb-'+id).value||null;
   await apiOk('/kategoriler/'+id+'/yeni',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yeni,yeni_bitis:bitis})});
-  showToast(yeni?'„Yeni“ etiketi kaydedildi ✓':'„Yeni“ etiketi kaldırıldı'); vKategoriler();
+  showToast(yeni?'“Yeni” etiketi kaydedildi ✓':'“Yeni” etiketi kaldırıldı'); vKategoriler();
 }
 // 03.12.2026: „Yakında“-Etikett (geht auf der Website vor „Yeni“); die Kategorie bleibt nutzbar
 async function katYakinda(id){
   const yakinda=document.querySelector('.kat-yakinda[data-id="'+id+'"]').checked;
   await apiOk('/kategoriler/'+id+'/yakinda',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yakinda})});
-  showToast(yakinda?'„Yakında“ etiketi kaydedildi ✓':'„Yakında“ etiketi kaldırıldı'); vKategoriler();
+  showToast(yakinda?'“Yakında” etiketi kaydedildi ✓':'“Yakında” etiketi kaldırıldı'); vKategoriler();
 }
 async function vOzellikler(){
   const {q}=aktuelleRoute(); const kid=+(q.get('k')||0);
@@ -3839,7 +3840,8 @@ const SIP_DURUM={beklemede:['Ödeme bekleniyor','amber'],odendi:['Ödendi','gree
 const FAT_DURUM={yok:['—','gray'],bekliyor:['Fatura bekliyor','amber'],olusturuldu:['Oluşturuldu','blue'],gonderildi:['Gönderildi','green'],hata:['Hata','red'],iptal:['İptal','gray']};
 const sipRozet=d=>{const [t,c]=SIP_DURUM[d]||[d,'gray'];return `<span class="badge ${c}">${escH(t)}</span>`;};
 const fatRozet=d=>{const [t,c]=FAT_DURUM[d]||[d,'gray'];return `<span class="badge ${c}">${escH(t)}</span>`;};
-const modRozet=m=>m==='live'?'<span class="badge red">Canlı</span>':'<span class="badge blue">Sandbox</span>';
+// Fix 13: Bestellungen der Startaktion (saglayici_mod 'kampanya') laufen über keinen Zahlungsanbieter
+const modRozet=m=>m==='live'?'<span class="badge red">Canlı</span>':m==='kampanya'?'<span class="badge green" title="Kampanya: 0 TL, ödeme ve fatura yok">Kampanya</span>':'<span class="badge blue">Sandbox</span>';
 
 async function vSiparisler(){
   const {arg,q}=aktuelleRoute();
@@ -3852,7 +3854,7 @@ async function vSiparisler(){
   const sel=(id,opts,val)=>`<select id="${id}" onchange="sipFiltre()">${opts.map(([v,l])=>`<option value="${v}" ${v===(val||'')?'selected':''}>${l}</option>`).join('')}</select>`;
   V(`<div class="kpi-grid">
       ${statCard('Sipariş',o.toplam_adet??0,'filtreye göre','#1a2e4a','🧾')}
-      ${statCard('Ödendi',o.odendi??0,tlFmt(o.ciro),'#15803d','✅')}
+      ${statCard('Ödendi',o.odendi??0,tlFmt(o.ciro)+(o.kampanya?' · '+o.kampanya+' kampanya (0 TL)':''),'#15803d','✅')}
       ${statCard('Ödeme bekleniyor',o.beklemede??0,'30 dk sonra düşer','#b45309','⏳')}
       ${statCard('Başarısız',o.basarisiz??0,'','#b91c1c','✖')}
     </div>
@@ -4023,7 +4025,7 @@ async function vIyzico(){
     <div class="card" style="margin-bottom:16px"><div class="card-body">
       <p style="font-weight:700;color:#1a2e4a;font-size:15px;margin-bottom:8px">Bağlantı</p>
       <table style="font-size:13px"><tbody>
-        ${satir('Ödeme alınabilir mi',d.aktif_kullanim?'<span class="badge green">Evet</span>':'<span class="badge red">Hayır — müşteri „Ödeme şu an kullanılamıyor“ görür</span>')}
+        ${satir('Ödeme alınabilir mi',d.aktif_kullanim?'<span class="badge green">Evet</span>':'<span class="badge red">Hayır — müşteri “Ödeme şu an kullanılamıyor” görür</span>')}
         ${satir('Hedef sunucu',escH(d.basis||'—')+(d.sandbox?' <span class="badge blue">Sandbox</span>':''))}
         ${satir('Ortam',d.ortam==='prod'?'Prod':'Staging (canlı mod kilitli, her zaman Sandbox)')}
         ${satir('Geri dönüş (Callback) URL',`<code>${escH(d.callback_url)}</code>`)}
@@ -4069,7 +4071,7 @@ async function mhPdf(yol,btn){
   }catch{ showToast('PDF alınamadı','err'); } finally{ if(btn) btn.disabled=false; }
 }
 const kbBanner=k=>k&&k.durum!=='hazir'?`<div class="card" style="margin-bottom:14px;background:#fffbeb;border-color:#fde68a"><div class="card-body" style="font-size:13px;color:#92400e">
-  <b>KolayBi bağlı değil.</b> Ödenen siparişler „Fatura bekliyor“ durumunda kalır, ödeme engellenmez. ${k.durum==='eksik'&&k.eksik?.length?'Eksik: '+escH(k.eksik.join(', '))+'. ':''}Fatura Cankartim sunucusu üzerinden kesilir (KolayBi) · durum: <a href="#/kolaybi">KolayBi</a></div></div>`:'';
+  <b>KolayBi bağlı değil.</b> Ödenen siparişler “Fatura bekliyor” durumunda kalır, ödeme engellenmez. ${k.durum==='eksik'&&k.eksik?.length?'Eksik: '+escH(k.eksik.join(', '))+'. ':''}Fatura Cankartim sunucusu üzerinden kesilir (KolayBi) · durum: <a href="#/kolaybi">KolayBi</a></div></div>`:'';
 
 async function vFinansOzet(){
   Vloading();
@@ -4317,10 +4319,10 @@ async function vKolaybi(){
     <div class="card" style="margin-bottom:16px"><div class="card-body">
       <p style="font-weight:700;color:#1a2e4a;font-size:15px;margin-bottom:8px">Bağlantı</p>
       <table style="font-size:13px"><tbody>
-        ${satir('Durum',d.durum==='kapali'?'<span class="badge gray">KolayBi bağlı değil</span> — ödeme etkilenmez, siparişler „Fatura bekliyor“':d.durum==='eksik'?'<span class="badge red">Eksik: '+escH((d.eksik||[]).join(', '))+'</span>':'<span class="badge green">Anahtar kayıtlı</span>')}
+        ${satir('Durum',d.durum==='kapali'?'<span class="badge gray">KolayBi bağlı değil</span> — ödeme etkilenmez, siparişler “Fatura bekliyor”':d.durum==='eksik'?'<span class="badge red">Eksik: '+escH((d.eksik||[]).join(', '))+'</span>':'<span class="badge green">Anahtar kayıtlı</span>')}
         ${satir('Hedef sunucu',escH(d.basis||'—'))}
-        ${satir('Ortam',d.ortam==='prod'?'Prod':'Staging — canlı KolayBi’de yasal belge kesilmez (yalnız Prod + gerçek iyzico ödemesi). Test için mod „test“ (KolayBi sandbox).')}
-        ${satir('Otomatik fatura',d.otomatik?'Açık (ödeme sonrası kuyruk, 10 dk’da bir)':'Kapalı (yalnız „Fatura oluştur“ düğmesi)')}
+        ${satir('Ortam',d.ortam==='prod'?'Prod':'Staging — canlı KolayBi’de yasal belge kesilmez (yalnız Prod + gerçek iyzico ödemesi). Test için mod “test” (KolayBi sandbox).')}
+        ${satir('Otomatik fatura',d.otomatik?'Açık (ödeme sonrası kuyruk, 10 dk’da bir)':'Kapalı (yalnız “Fatura oluştur” düğmesi)')}
         ${satir('Son bağlantı testi',d.son_test_at?`${fmtDateTime(d.son_test_at)} · <span class="badge ${d.son_test_sonuc==='ok'?'green':'red'}">${d.son_test_sonuc==='ok'?'Başarılı':'Hata'}</span> ${escH(d.son_test_mesaj||'')}`:'Henüz test yapılmadı')}
         ${satir('Kuyruk son çalışma',fmtDateTime(d.cron_son))}${satir('Sonraki deneme',fmtDateTime(k.sonraki))}
       </tbody></table>
@@ -4573,12 +4575,12 @@ function entRender(){
   ${!_ent.duzenle?`<p style="font-size:12.5px;color:#64748b;margin-bottom:12px">Yalnız görüntüleme: kaydetme ve test süper admin yetkisi ister.</p>`:''}
   <div class="card" style="margin-bottom:16px"><div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px">
     <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">İlan yayında e-postası</p>
-    <p style="font-size:12.5px;color:#64748b;margin-top:2px">İlan yayına girince sahibine bir kez bilgi e-postası gider (ilan başlığı, fotoğraf, bağlantılar). Reklam veya satış içermez. Kullanıcının „E-posta bildirimleri“ ayarı kapalıysa gönderilmez.</p></div>
+    <p style="font-size:12.5px;color:#64748b;margin-top:2px">İlan yayına girince sahibine bir kez bilgi e-postası gider (ilan başlığı, fotoğraf, bağlantılar). Reklam veya satış içermez. Kullanıcının “E-posta bildirimleri” ayarı kapalıysa gönderilmez.</p></div>
     <label class="toggle"><input type="checkbox" id="ent-ilan-yayinda" ${_ent.ilanYayinda!==false?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this,'ilan_yayinda_eposta')"><span class="slider"></span></label>
   </div>
   <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-top:1px solid #f1f5f9">
     <div><p style="font-weight:700;color:#1a2e4a;font-size:14px">E-postada Süper İlan butonu (ticari ileti – İYS/onay gerekli)</p>
-    <p style="font-size:12.5px;color:#64748b;margin-top:2px">Açıkken e-postaya „Süper İlan'a çevir“ butonu eklenir (fiyat yok). Bu, e-postayı ticari elektronik ileti yapar: canlıda İYS kaydı ve alıcı onayı olmadan açmayın. İlan gönderim anında zaten Süper ise buton gösterilmez. Varsayılan: kapalı.</p></div>
+    <p style="font-size:12.5px;color:#64748b;margin-top:2px">Açıkken e-postaya “Süper İlan'a çevir” butonu eklenir (fiyat yok). Bu, e-postayı ticari elektronik ileti yapar: canlıda İYS kaydı ve alıcı onayı olmadan açmayın. İlan gönderim anında zaten Süper ise buton gösterilmez. Varsayılan: kapalı.</p></div>
     <label class="toggle"><input type="checkbox" id="ent-super-buton" ${_ent.superButon?'checked':''} ${_ent.ayarDuzenle===false?'disabled':''} onchange="ilanYayindaKaydet(this,'ilan_yayinda_super_buton')"><span class="slider"></span></label>
   </div></div>
   <div class="card" style="margin-bottom:16px;border-color:#e2e8f0;background:#f8fafc"><div class="card-body" style="display:flex;gap:12px;align-items:flex-start;padding:16px 20px">

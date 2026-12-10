@@ -167,6 +167,6 @@ const s: Record<string, string> = {
   'T.C. kimlik bilgisi girildi · doğrulama bekliyor': 'T.C.-Identitätsangaben eingetragen · Prüfung ausstehend',
   'T.C. kimlik doğrulandı': 'T.C.-Identität verifiziert',
   'T.C. kimlik doğrulanamadı': 'T.C.-Identität konnte nicht verifiziert werden',
-  'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum „doğrulama bekliyor“ olarak görünür.': 'Die Nummer wurde anhand der Prüfziffern kontrolliert. Da der Abgleich mit dem amtlichen Register noch nicht erfolgt ist, lautet der Status „Prüfung ausstehend“.',
+  'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum “doğrulama bekliyor” olarak görünür.': 'Die Nummer wurde anhand der Prüfziffern kontrolliert. Da der Abgleich mit dem amtlichen Register noch nicht erfolgt ist, lautet der Status „Prüfung ausstehend“.',
 }
 export default s

@@ -82,7 +82,7 @@ const s: Record<string, string> = {
   "İlanını öne çıkar": "Feature your listing",
   "İlanını öne çıkar.": "Feature your listing.",
   "İçerik": "Contents",
-  "‚Süper‘ etiketiyle işaretlenir": "Marked with the “Super” label",
+  "“Süper” etiketiyle işaretlenir": "Marked with the “Super” label",
   // E2E 23 (07.12.2026): Fehlermeldungen der API (/api/super, /api/odeme), übersetzt über t(hata)
   "İlan bulunamadı.": "Listing not found.",
   "Bu ilan size ait değil.": "This listing does not belong to you.",

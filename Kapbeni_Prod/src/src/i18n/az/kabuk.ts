@@ -158,7 +158,7 @@ const s: Record<string, string> = {
   'Ad soyad / unvan girin (en az 3 karakter).': 'Ad soyad / ad daxil et (ən azı 3 simvol).',
   'Unvan en fazla 255 karakter olabilir.': 'Ad ən çox 255 simvol ola bilər.',
   'Unvan harf içermelidir.': 'Ad hərf ehtiva etməlidir.',
-  'Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).': 'Ticarət adı şirkət növünü ehtiva etməlidir (məs. „Ltd. Şti.“ və ya „A.Ş.“).',
+  'Ticaret unvanı şirket türünü içermelidir (ör. “Ltd. Şti.” veya “A.Ş.”).': 'Ticarət adı şirkət növünü ehtiva etməlidir (məs. “Ltd. Şti.” və ya “A.Ş.”).',
   'Adres en fazla 600 karakter olabilir.': 'Ünvan ən çox 600 simvol ola bilər.',
   'Açık adresi mahalle, cadde/sokak, kapı no, ilçe ve il ile girin (en az 15 karakter, numara dahil).': 'Tam ünvanı məhəllə, küçə, qapı nömrəsi, rayon və vilayət ilə daxil et (ən azı 15 simvol, nömrə daxil).',
   'Vergi dairesinin adını girin (yalnızca harf, ör. Kadıköy).': 'Vergi idarəsinin adını daxil et (yalnız hərf, məs. Kadıköy).',
@@ -167,6 +167,6 @@ const s: Record<string, string> = {
   'T.C. kimlik bilgisi girildi · doğrulama bekliyor': 'T.C. şəxsiyyət məlumatı daxil edildi · təsdiq gözlənilir',
   'T.C. kimlik doğrulandı': 'T.C. şəxsiyyəti təsdiqləndi',
   'T.C. kimlik doğrulanamadı': 'T.C. şəxsiyyətini təsdiqləmək mümkün olmadı',
-  'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum „doğrulama bekliyor“ olarak görünür.': 'Nömrə yoxlama rəqəmləri ilə yoxlanıldı. Rəsmi qeydiyyatla uyğunlaşdırma hələ aparılmadığı üçün status „təsdiq gözlənilir“ kimi görünür.',
+  'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum “doğrulama bekliyor” olarak görünür.': 'Nömrə yoxlama rəqəmləri ilə yoxlanıldı. Rəsmi qeydiyyatla uyğunlaşdırma hələ aparılmadığı üçün status “təsdiq gözlənilir” kimi görünür.',
 }
 export default s

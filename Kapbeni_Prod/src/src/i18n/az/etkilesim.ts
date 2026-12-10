@@ -101,7 +101,7 @@ const s: Record<string, string> = {
   "Satıcı isterse banka bilgilerini sohbette kart olarak gönderir. Ürünü görmeden ödeme yapmayın.": "Satıcı istəsə bank məlumatlarını söhbətdə kart kimi göndərir. Məhsulu görmədən ödəniş etməyin.",
   "Alıcıyı seçersen ikiniz de birbirinizi değerlendirebilirsiniz.": "Alıcını seçsən, hər ikiniz bir-birinizi qiymətləndirə bilərsiniz.",
   "Ürünü aldın mı?": "Məhsulu aldın?",
-  "Sohbette “Bu ürünü aldım” diyebilirsin; satıcı onaylayınca değerlendirme açılır.": "Söhbətdə „Bu məhsulu aldım“ deyə bilərsən; satıcı təsdiqləyəndə qiymətləndirmə açılır.",
+  "Sohbette “Bu ürünü aldım” diyebilirsin; satıcı onaylayınca değerlendirme açılır.": "Söhbətdə “Bu məhsulu aldım” deyə bilərsən; satıcı təsdiqləyəndə qiymətləndirmə açılır.",
   "Değerlendirin": "Qiymətləndirin",
   "Alışverişten sonra birbirinizi 1–5 yıldızla değerlendirin.": "Alış-verişdən sonra bir-birinizi 1–5 ulduzla qiymətləndirin.",
   "Mesajlara git": "Mesajlara keç",

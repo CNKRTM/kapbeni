@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext'
 import { KURUMSAL_AD } from '../components/SuperKasse'
 import { t } from '../lib/dil'
 import { IST_APP } from '../lib/app'
-import { superFiyatlar, superBenim, superKasseAc, para, faktorVasitaEmlak, bruttoMitFaktor, kampanyaMetni, KDV_ORANI, SUPER_DEGISTI, type SuperFiyatlar, type SuperKontingent } from '../lib/super'
+import { useSuperFiyatlar, superBenim, superKasseAc, appUcretsizYol, para, faktorVasitaEmlak, bruttoMitFaktor, kampanyaMetni, KDV_ORANI, SUPER_DEGISTI, type SuperKontingent } from '../lib/super'
 import AcKapat from '../components/kb/AcKapat'
 
 export type PaketTip = 'bireysel' | 'kurumsal'
@@ -31,7 +31,7 @@ interface Props {
 const LEISTUNG = [
   'Ana sayfadaki Süper İlanlar alanında dönüşümlü gösterilir',
   'Keşfet’te ve kategorinde üst sıralarda',
-  '‚Süper‘ etiketiyle işaretlenir',
+  '“Süper” etiketiyle işaretlenir',   // Fix 13: türkische Anführungszeichen (vorher deutsche ‚…‘)
 ]
 
 const SSS: [string, string][] = [
@@ -48,8 +48,8 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
   // Fix 12: angemeldet zählt die Kontoart, nicht der Reiter in der Adresse
   const kontoTip: PaketTip | null = isLoggedIn ? ((user as any)?.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel') : null
   const tip: PaketTip = kontoTip || tipUrl
-  const [fiyat, setFiyat] = useState<SuperFiyatlar | null>(null)
-  const [hata, setHata] = useState(false)
+  // Fix 13: frisch beim Öffnen und nach App-Resume (Kampagne an/aus ohne Neustart sichtbar)
+  const { fiyat, hata } = useSuperFiyatlar()
   const [vasitaEmlak, setVasitaEmlak] = useState(false)
   const [kontingent, setKontingent] = useState<SuperKontingent | null>(null)
   // Handy: empfohlene Karte offen, die anderen kompakt (Tippen klappt auf)
@@ -57,7 +57,6 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
   const reiterRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { window.scrollTo({ top: 0 }) }, [])
-  useEffect(() => { superFiyatlar().then(setFiyat).catch(() => setHata(true)) }, [])
   // Kontingent (Kurumsal mit Abo) – nach Kauf/Einlösung neu laden
   useEffect(() => {
     if (!isLoggedIn) { setKontingent(null); return }
@@ -80,6 +79,8 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
   const faktor = fiyat ? faktorVasitaEmlak(fiyat.kategori_faktor) : 1
   const f = vasitaEmlak ? faktor : 1
   const kampanya = fiyat?.kampanya?.aktif ? fiyat.kampanya : null
+  // Fix 13: App – Kaufknopf nur, wenn kein Geld fließt (Startaktion 0 TL); Kontingent einlösen immer
+  const knopfZeigen = !IST_APP || appUcretsizYol(0, !!kampanya)
 
   const umschalten = (k: string) => setOffen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
@@ -101,8 +102,8 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
           {o.acik && <p className="acik">{o.acik}</p>}
           <ul>{LEISTUNG.map((x) => <li key={x}><i className="ti ti-check" aria-hidden="true" />{t(x)}</li>)}</ul>
           {o.extra}
-          {/* App (Google Play, 07.12.2026): kein Kaufknopf */}
-          {!IST_APP && <button type="button" className={`kb-btn ${o.hl ? 'kb-btn-red' : 'kb-btn-ghost'}`} onClick={o.onKnopf}>{o.knopf}</button>}
+          {/* App (Google Play, 07.12.2026): kein Kaufknopf; Fix 13: in der Startaktion (0 TL) erlaubt */}
+          {knopfZeigen && <button type="button" className={`kb-btn ${o.hl ? 'kb-btn-red' : 'kb-btn-ghost'}`} onClick={o.onKnopf}>{o.knopf}</button>}
         </div>
       </div>
     )
@@ -133,16 +134,17 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
               kod: s.kod, name: t('Süper {n} gün', { n: s.gun }), preis, hl: k === enUzun, rib: t('En avantajlı'),
               grau: t('günlük {tutar}', { tutar: para(preis / s.gun) }),
               knopf: t('Süper yap'),
-              onKnopf: () => superKasseAc({ mod: 'bireysel', kod: s.kod, vasitaEmlak }),
+              onKnopf: () => superKasseAc({ mod: 'bireysel', kod: s.kod, vasitaEmlak, ucretsiz: !!kampanya }),
             })
           })}
         </div>
         <p className="kb-spr-hinweis">{t('İlanın, seçtiğin süre boyunca ana sayfadaki ve kategorindeki Süper İlan alanında diğer Süper İlanlarla dönüşümlü gösterilir. Süper İlan satışı garanti etmez, yalnızca görünürlüğü artırır.')}</p>
         {/* Fix 6: Mehrwert-Hinweis (keine Garantie, keine Zahlen) */}
         <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
-        {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
+        {/* Fix 13: Kontingent einlösen kostet nichts → auch in der App */}
+        {kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
-            <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
+            <button type="button" className="kb-lnk" data-testid="hak-ilan-sec" onClick={() => superKasseAc({ mod: 'bireysel', ucretsiz: true })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
         )}
       </>
     )
@@ -163,15 +165,16 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
             grau: t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) }),
             acik: t('{n} Süper hafta', { n: p.birim }),
             knopf: t('Paketi seç'),
-            onKnopf: () => superKasseAc({ mod: 'kurumsal', kod: p.kod }),
+            onKnopf: () => superKasseAc({ mod: 'kurumsal', kod: p.kod, ucretsiz: !!kampanya }),
           }))}
         </div>
         <p className="kb-spr-hinweis">{t('1 Süper hafta, bir ilanının 7 gün Süper İlan olarak gösterilmesidir. Haftaları ilanların arasında dilediğin gibi dağıtabilirsin. Kullanılmayan haftalar 30 gün sonunda sona erer. Otomatik yenileme yoktur.')}</p>
         <p className="kb-spr-hinweis"><i className="ti ti-bell" aria-hidden="true" /> {t('Süper İlanın, benzer ilanları favorilerine ekleyen veya yakın zamanda arayan ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.')}</p>
         {!isLoggedIn && <p className="kb-spr-hinweis">{t('Kurumsal paketler yalnız kurumsal hesaplar içindir.')}</p>}
-        {!IST_APP && kontingent && kontingent.birim_kalan > 0 && (
+        {/* Fix 13: Kontingent einlösen kostet nichts → auch in der App */}
+        {kontingent && kontingent.birim_kalan > 0 && (
           <p className="kb-spr-hinweis"><span className="kb-spr-etiket">★ {t('Süper hakkı kullan ({n} kaldı)', { n: kontingent.birim_kalan })}</span>{' '}
-            <button type="button" className="kb-lnk" onClick={() => superKasseAc({ mod: 'bireysel' })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
+            <button type="button" className="kb-lnk" data-testid="hak-ilan-sec" onClick={() => superKasseAc({ mod: 'bireysel', ucretsiz: true })}>{t('İlan seç')} <i className="ti ti-chevron-right" /></button></p>
         )}
         {liste.length > 0 && (
           <details className="kb-spr-block kb-spr-tablo">

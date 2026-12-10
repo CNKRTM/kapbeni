@@ -11,6 +11,13 @@
 //  Während der Aktion kosten Süper İlan und Kurumsal-Kontingente 0 TL: Bestellung mit kampanya=true,
 //  ohne Gateway und ohne Rechnung (lib/paketSiparis.js kampanyaTamamla). Die Oberfläche zeigt den
 //  Normalpreis und den Hinweis „Kampanya: ücretsiz (… tarihine kadar)“ – kein Streichpreis, keine Prozentangabe.
+//
+//  Fix 13 (10.12.2026): Eine aktive Aktion hat IMMER ein Enddatum (Standard Start + 3 Monate).
+//   1. DB-Trigger trg_kampanya_bitis (Migration 20261210_fix13_kampanya.sql) schreibt Start/Ende fest, sobald der
+//      Schalter auf '1' steht und ein Datum fehlt – egal ob Admin, API oder SQL.
+//   2. durum() leitet beim Lesen zusätzlich ein Ende ab, falls der Trigger umgangen wurde (z. B. COPY/Restore):
+//      Anker = Start, sonst der Zeitpunkt, an dem der Schalter gesetzt wurde (site_ayarlari.guncelleme). Der Anker
+//      ist fest, damit sich das Ende nicht täglich verschiebt.
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../db/pool');
 
@@ -18,6 +25,7 @@ const ANAHTAR = ['kampanya_ucretsiz_acik', 'kampanya_ucretsiz_baslangic', 'kampa
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_AKTIF_STD = 5;
 const KDV_STD = 20;
+const STANDART_AY = 3;   // Fix 13: Standardlaufzeit einer Aktion ohne Enddatum (Monate)
 
 /** Heutiges Datum in der Türkei als 'YYYY-MM-DD' (sv-SE liefert ISO-Form). */
 const bugun = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
@@ -34,8 +42,11 @@ function ayEkle(tarih, n) {
 let _c = null; let _t = 0;
 async function ayarlar(db = pool, { frisch = false } = {}) {
   if (!frisch && _c && Date.now() - _t < 10000) return _c;
-  const { rows } = await db.query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [ANAHTAR]);
+  const { rows } = await db.query('SELECT anahtar, deger, guncelleme FROM site_ayarlari WHERE anahtar = ANY($1)', [ANAHTAR]);
   const o = Object.fromEntries(rows.map((r) => [r.anahtar, r.deger]));
+  // Fix 13: Zeitpunkt des Einschaltens (Anker für ein abgeleitetes Ende, siehe Kopf)
+  const ac = rows.find((r) => r.anahtar === 'kampanya_ucretsiz_acik');
+  Object.defineProperty(o, '_acik_zaman', { value: ac?.guncelleme || null, enumerable: false });
   _c = o; _t = Date.now();
   return o;
 }
@@ -55,15 +66,21 @@ async function durum(db = pool, { simdi = new Date(), frisch = false } = {}) {
   const o = await ayarlar(db, { frisch }).catch(() => ({}));
   const acik = o.kampanya_ucretsiz_acik === '1';
   const bas = TARIH.test(o.kampanya_ucretsiz_baslangic || '') ? o.kampanya_ucretsiz_baslangic : null;
-  const bit = TARIH.test(o.kampanya_ucretsiz_bitis || '') ? o.kampanya_ucretsiz_bitis : null;
+  let bit = TARIH.test(o.kampanya_ucretsiz_bitis || '') ? o.kampanya_ucretsiz_bitis : null;
+  // Fix 13: aktive Aktion ohne Ende → Ende ableiten (Start bzw. Einschaltzeitpunkt + 3 Monate)
+  let bitisTuretildi = false;
+  if (acik && !bit) {
+    const anker = bas || (o._acik_zaman ? bugun(new Date(o._acik_zaman)) : bugun(simdi));
+    bit = ayEkle(anker, STANDART_AY); bitisTuretildi = true;
+  }
   const h = bugun(simdi);
   let d = 'kapali';
   if (acik) d = bas && h < bas ? 'bekliyor' : bit && h > bit ? 'bitti' : 'aktif';
   const m = parseInt(o.kampanya_super_max_aktif, 10);
-  return { acik, baslangic: bas, bitis: bit, aktif: d === 'aktif', durum: d, max_aktif: Number.isFinite(m) && m >= 1 && m <= 100 ? m : MAX_AKTIF_STD };
+  return { acik, baslangic: bas, bitis: bit, bitis_turetildi: bitisTuretildi, aktif: d === 'aktif', durum: d, max_aktif: Number.isFinite(m) && m >= 1 && m <= 100 ? m : MAX_AKTIF_STD };
 }
 
 /** Öffentliche Form für /api/super/fiyatlar (nur was die Oberfläche braucht). */
 const oeffentlich = (k) => ({ aktif: !!k.aktif, bitis: k.aktif ? k.bitis : null });
 
-module.exports = { ANAHTAR, TARIH, MAX_AKTIF_STD, KDV_STD, bugun, ayEkle, ayarlar, onbellekSil, kdvOrani, durum, oeffentlich };
+module.exports = { ANAHTAR, TARIH, MAX_AKTIF_STD, KDV_STD, STANDART_AY, bugun, ayEkle, ayarlar, onbellekSil, kdvOrani, durum, oeffentlich };

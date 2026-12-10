@@ -82,7 +82,7 @@ const s: Record<string, string> = {
   "İlanını öne çıkar": "Elanını önə çıxar",
   "İlanını öne çıkar.": "Elanını önə çıxar.",
   "İçerik": "Məzmun",
-  "‚Süper‘ etiketiyle işaretlenir": "“Super” nişanı ilə işarələnir",
+  "“Süper” etiketiyle işaretlenir": "“Super” nişanı ilə işarələnir",
   // E2E 23 (07.12.2026): Fehlermeldungen der API (/api/super, /api/odeme), übersetzt über t(hata)
   "İlan bulunamadı.": "Elan tapılmadı.",
   "Bu ilan size ait değil.": "Bu elan sizə aid deyil.",
