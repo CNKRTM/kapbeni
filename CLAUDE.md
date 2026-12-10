@@ -3038,3 +3038,26 @@ Bericht: `uebergabe/27-fix9-ergebnis.md` (Hauptordner). Freeze `/opt/_archiv/kap
   Admin lokal :3002, da die öffentliche Admin-Adresse auch vom Server aus per IP gesperrt ist), 51/51.
 - Tests: neu `zzzzzzzzzzzzzzz_fix9.test.js` (12). Suite 59 Dateien gegen :3911/:3922 mit MEDYA_R2_TEST: 330 Tests, 324 bestanden, 6 übersprungen, 0 Fehler.
 - G3/G4 (zwei Paketsysteme für Gewerbe, `ilan_hakki` nie durchgesetzt) nur analysiert, Empfehlung im Bericht.
+
+### 2026-12-10 — Fix 8b Phase 1: Suchverlauf für Süper-Push, Video-Dateischutz, Adress-Typ (v1.113.0)
+Bericht `uebergabe/27-fix8b-ergebnis.md` (Abschnitt „Phase 1“). Migration `api/migrations/20261210_fix8b_1.sql` (Tabelle `arama_gecmisi`, `benzer_super_gonderim.kaynak`, `adresler.tip` mit CHECK).
+- **K9.3 Suchverlauf:** `GET /api/arama?gecmis=1` speichert über `benzerSuper.aramaKaydet` nur mit Token und `users.push_benzer_super` (gefalteter Begriff, Kategorie, Stadt, Preisspanne; max. 20 je Nutzer). `arama_log` bleibt ohne Personenbezug. `adayBul` wählt aus Favoriten UND Suchen (gleiche Ausschlüsse, Tageshöchstzahl, Ruhezeit), Titel „Aramana benzer Süper İlan“ (`benzer_super_a*`, 7 Sprachen). 30 Tage (Cron `arama_gecmisi` 04:05), Widerruf und Kontolöschung löschen sofort. `METIN_SURUM` v2-2026-12-10.
+- **Video-Dateischutz:** `videoSuper.dosyaKoruma()` vor express.static: Video/Poster ohne aktives Süper 404, Eigentümer signiert `?vs=` (6 h), Cache-Control `private`. nginx unverändert.
+- **Adressen:** `adresler.tip` ('teslimat' = İletişim, 'fatura') in POST/PUT/GET.
+- Test `zzzzzzzzzzzzzz_fix8b_p1` (6); `zzzzzzzzzzz_fix6` angepasst.
+
+### 2026-12-10 — Fix 8b Phase 2: K5 YZ-Produkterkennung, fehlende Kategorien (v1.114.0, keine App-Version)
+Bericht `uebergabe/27-fix8b-ergebnis.md` (Phase 2). Migration `api/migrations/20261210_fix8b_2.sql` (Checks `yz_kategori_onerileri` + `ana_otomatik`/`pasif`/`metin`, Tabelle `yz_metin_kullanim`, site_ayarlari `yz_kategori_benzerlik_esik` 0.85, `_min_guven` 0.80, `_secim_esik` 0.75, `_kullanici_gunluk` 2, `yz_otomatik_ana_aktif`, `yz_metin_aktif`, `yz_metin_gunluk_limit` 20; `yz_bulut_model` → claude-haiku-5-5 mit admin_log).
+- `api/src/lib/yzKategori.js`: höchstens zwei Claude-Aufrufe (`ai.claudeYapi`, effort low, json_schema, Zeitlimit, kein Wiederholen, Systemprompt gecacht). Aufruf 1 Produkt → bis 3 Kategorien aus dem Live-Baum, Wahl nur ≥ secim_esik mit Abstand 0,1, sonst Vorschläge. Neuanlage nach Namensregeln, Sperrbegriffen, Dublettenprüfung (Faltung, Stamm, Synonyme, Levenshtein, Übersetzungen, auch inaktive), Bremsen; Aufruf 2 Modellurteil + Übersetzungen. Neue Kategorie sofort aktiv mit `ceviriler`, Taxonomieknoten kaynak 'yz', `yz_kategori_onerileri`, audit_log + admin_log `yz.kategori_olustur`. Keine Websuche. Attrappe nur mit `YZ_TEST_ATTRAPPE=1` + `KAPBENI_TEST_INSTANZ=1`.
+- API: `/yz/tani` über die Pipeline, neu `POST /yz/tanimla` (Text, angemeldet, Tageslimit), `/yz/durum` mit `metin`.
+- Admin: Liste „YZ tarafından oluşturulan kategoriler“, Pasif yap (`POST /admin/api/yz/oneriler/:id/pasif`), Birleştir hängt Unterkategorien um, neue Schwellen.
+- SPA SellModal: „Tanınan ürün → Pfad (%)“, Vorschlags-Chips, schwache Zuordnung nur Vorschlag, YZ-Beschreibung ruft `/yz/tanimla`, Web „Fotoğraftan doldur“ über die Cloud-Stufe (`i18n/*/fix8b_p2.ts`). App-Version in Phase 3.
+- Test `zzzzzzzzzzzzzz_fix8b_p2` (9 Fälle).
+
+### 2026-12-10 — Fix 8b Phase 3: K8 „Arka planı kaldır“ nur Süper İlan (v1.115.0, App 0.16.0)
+Bericht `uebergabe/27-fix8b-ergebnis.md` (Phase 3). Migration `api/migrations/20261210_fix8b_3.sql` (`ilan_fotograflar.orijinal_url`, `arka_plan_at`).
+- Freistellen nur auf dem Gerät, der Server bekommt nur das fertige Bild (weißer Hintergrund). `POST /api/ilanlar/:uuid/fotograflar/:fotoId/arka-plan` (Eigentümer, nur mit aktivem Süper, sonst 403 `arka_plan_super_gerekli`; Original bleibt in `orijinal_url`), `POST …/orijinal` holt es zurück (ohne Süper). Fremde sehen `orijinal_url` nie. PUT, Archiv, Kontolöschung und erneutes Freistellen räumen beide Dateien ab.
+- Web: `lib/arkaPlan.ts` + `components/kb/ArkaPlanModal.tsx` (Tippen wählt Objekte, Seç/Önce/Sonra). Modell MediaPipe MagicTouch (`public/modeller/arka-plan/`, Apache-2.0, SHA-256 `e24338a7…cd25`, `LIZENZ.txt`), Laufzeit `@mediapipe/tasks-vision` 0.10.21 (1.x sendet Nutzungsdaten an Google – nicht hochziehen), WASM per Vite-Plugin nach `vendor/mediapipe/`, lazy, kein CDN. SellModal-Knöpfe je Foto beim Bearbeiten, ohne Süper Sperrhinweis; SuperVorteile ohne „Yakında“; Texte `i18n/*/fix8b_p3.ts`.
+- App: Plugin `KapBeniArkaPlan` (ML Kit Subject Segmentation, Play-Services-Modul; fehlt es: Download anstoßen, Web-Modell). iOS vorbereitet (Apple Vision, `mobil/README.md`).
+- Test `zzzzzzzzzzzzzz_fix8b_p3` (5 Fälle), Suite 58/58.
+App-Zeile: - **0.16.0 (vc 46)**, 10.12.2026, Web v1.115.0 (eb4cbe0, `app-v0.16.0`): Plugin `KapBeniArkaPlan` + SPA (K5, K8, K9.3). SHA-256 `88ad32af…7dd7e4`, https://kapbeni.com/indir/KapBeni-0.16.0-test.apk, Symlink → 0.16.0, Sürüm Yönetimi android/test = 0.16.0 (46) mit „Yeni neler var“ in 7 Sprachen (Admin-API, Test-Admin 3 danach aus). Nicht installiert.
