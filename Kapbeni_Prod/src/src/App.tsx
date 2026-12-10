@@ -216,8 +216,17 @@ export default function App() {
   const [authSchluessel, setAuthSchluessel] = useState(0)
   const warAngemeldet = useRef(false)
   useEffect(() => {
-    if (warAngemeldet.current && !isLoggedIn) setAuthSchluessel((n) => n + 1)
+    if (warAngemeldet.current && !isLoggedIn) {
+      setAuthSchluessel((n) => n + 1)
+      // Fix 8a (E11): nach dem Abmelden nicht auf einer leeren Konto-Seite (#/panel/paketler, Ayarlar …)
+      // stehen bleiben – zurück zur Startseite. Öffentliche Seiten (İlan, Keşfet) bleiben.
+      if (ekRoute === 'paketler' || ['dashboard', 'ayarlar', 'messages', 'favorites', 'profile'].includes(activeTab)) {
+        setEkRoute(null); setSelectedListing(null); setActiveTab('home')
+        window.scrollTo({ top: 0 })
+      }
+    }
     warAngemeldet.current = !!isLoggedIn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn])
   const [kimlikDavet, setKimlikDavet] = useState(false)
   const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
@@ -292,13 +301,24 @@ export default function App() {
   // Kategorie-Vorwahl fuer die İlan-ver-Maske (Stufe 3): aus einer Kategorieseite geoeffnet = deren Slug.
   // Manche Aufrufer geben das Klick-Ereignis mit, deshalb nur echte Zeichenketten uebernehmen.
   const [sellVorwahl, setSellVorwahl] = useState<string | null>(null)
+  // Fix 8a (E10): Klick auf „+ İlan ver“ während die Sitzung noch geladen wird (Token da, Nutzer noch nicht)
+  // ging bisher ins Leere bzw. öffnete erneut das Anmeldefenster. Jetzt merken und nach dem Laden öffnen.
+  const sellNachLaden = useRef<{ k: unknown } | null>(null)
   const openSell = (k?: unknown) => {
+    if (!isLoggedIn && oturumYukleniyor) { sellNachLaden.current = { k: typeof k === 'string' ? k : undefined }; return }
     if (!isLoggedIn) { setShowAuthModal(true); return }
     // Paket 26-K: ohne geprüfte Kimlik kein İlan ver (Server sperrt ebenfalls) – Hinweis statt halb ausgefüllter Maske
     if (user && !kimlikTamamMi(user)) { kimlikGerekliGoster(); return }
     setSellVorwahl(typeof k === 'string' ? k : (activeTab === 'discover' ? selectedCategory : null))
     setShowSellModal(true)
   }
+  useEffect(() => {
+    if (!sellNachLaden.current || oturumYukleniyor) return
+    const w = sellNachLaden.current
+    sellNachLaden.current = null
+    if (isLoggedIn) openSell(w.k)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, oturumYukleniyor])
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialNav?.sohbetId ?? null)
   // F1: Beim Abmelden/Kontowechsel offene Unterhaltung des vorherigen Kontos vergessen.
   // Nur wenn vorher ein Konto angemeldet war – der Start (gast → Konto) behält Direktlinks #/mesajlar/<id>.
@@ -813,6 +833,10 @@ export default function App() {
         ilce: d.ilce || '',
         fotograflar: (d.fotograflar || []).map((f: any) => f.url).filter(Boolean),
         videoUrl: d.video_url || null,
+        // Fix-Paket 8a (K6): Video nur bei aktivem bezahltem Süper (API: super = boost_type='super' AND boost_bitis > now())
+        superAktif: d.super === true || (d.boost_type === 'super' && !!d.boost_bitis && new Date(d.boost_bitis).getTime() > Date.now()),
+        // Fix 8a (K6): ausgeblendetes Video – Löschdatum für den Hinweis in „İlanı düzenle“
+        videoSilinme: d.video_gizli && d.video_silinme_tarihi ? String(d.video_silinme_tarihi) : null,
         pazarlik: !!d.pazarlik,
         eldenTeslim: d.elden_teslim !== false,
         kargoVar: d.kargo_var !== false,

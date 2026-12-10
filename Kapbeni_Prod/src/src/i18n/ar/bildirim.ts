@@ -75,12 +75,12 @@ const s: Record<string, string> = {
   "alıcıyı": "المشتري",
   "Filtre araması": "بحث بالفلاتر",
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
-  "Süper İlan iptal edildi": "تم إلغاء Süper İlan",
-  "Süper İlan süren kısaldı": "تم تقصير مدة Süper İlan",
-  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهى Süper İlan لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}. يبقى الإعلان منشورًا كالمعتاد.",
-  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "تم تقصير مدة Süper İlan لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.",
+  "Süper İlan iptal edildi": "تم إلغاء الإعلان المميز",
+  "Süper İlan süren kısaldı": "تم تقصير مدة الإعلان المميز",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "انتهى الإعلان المميز لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}. يبقى الإعلان منشورًا كالمعتاد.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "تم تقصير مدة الإعلان المميز لإعلانك \"{ilan}\" بسبب استرداد الطلب {siparis}. المبلغ المسترد: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
-  "Favorine benzer Süper İlan": "Süper İlan مشابه لمفضلتك",
+  "Favorine benzer Süper İlan": "إعلان مميز مشابه لمفضلتك",
   "\"{ilan}\" · {fiyat} · {sehir}": "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}": "\"{ilan}\" · {sehir}",

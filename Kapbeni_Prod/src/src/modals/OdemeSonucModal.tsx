@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { odemeApi } from '../api'
 import { para } from '../lib/super'
 import { t, yerel } from '../lib/dil'
+import { urunAdi } from '../lib/urunAdi'   // Fix 8a (E4)
 
 const tl = (n: number) => para(Number(n))   // Fix 3: zentrale Geldformatierung
 
@@ -63,7 +64,7 @@ export default function OdemeSonucModal({ siparisNo, onClose, onHesabim }: { sip
           <div className="mt-3 p-4 rounded-[var(--r)]" style={{ background: 'var(--bg)' }}>
             <table className="w-full text-sm"><tbody>
               <tr><td className="text-[var(--ink2)]">{t('Sipariş no')}</td><td className="text-right font-extrabold text-[var(--ink)]"><bdi dir="ltr">{s.siparis_no}</bdi></td></tr>
-              <tr><td className="text-[var(--ink2)]">{t('Ürün')}</td><td className="text-right">{s.urun_adi}</td></tr>
+              <tr><td className="text-[var(--ink2)]">{t('Ürün')}</td><td className="text-right">{urunAdi(s)}</td></tr>
               {Number(s.indirim_netto) > 0 && <tr><td className="text-[var(--ink2)]">{t('Kupon indirimi ({kod})', { kod: s.kupon_kodu || '' })}</td><td className="text-right"><bdi dir="ltr">−{tl(Number(s.indirim_netto))}</bdi> <small className="text-[var(--mute)]">{t('KDV hariç')}</small></td></tr>}
               <tr><td className="text-[var(--ink2)]">{t('Tutar (KDV dahil)')}</td><td className="text-right font-extrabold text-[var(--ink)]">{tl(s.toplam)}</td></tr>
             </tbody></table>

@@ -207,6 +207,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
       const bilgi = await login(loginEmail.trim(), loginPassword, tsToken)
       // Anmeldung hat einen Löschantrag widerrufen (Auftragssammlung H): Hinweis zeigen, dann schließen.
       if (bilgi) { setNotice(bilgi); setTimeout(onClose, 4000); return }
+      // Fix 8a (E10): Fokus aus dem Fenster nehmen, bevor es schließt (kein Fokus/Tastatur-Rest auf einem
+      // gleich entfernten Element; der nächste Klick im Header landet sicher beim Knopf)
+      try { (document.activeElement as HTMLElement | null)?.blur?.() } catch { /* alt */ }
       onClose()
     } catch (err: any) {
       setError(err.message || t('Giriş yapılamadı. Bilgilerini kontrol et.'))

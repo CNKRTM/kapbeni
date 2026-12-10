@@ -21,7 +21,7 @@ const s: Record<string, string> = {
   "İlanın kaydedilir ve kimliğin doğrulanınca otomatik olarak yayına girer. 7 gün içinde doğrulanmazsa bekleyen ilan silinir; hesabın kalır.": "Deine Anzeige wird gespeichert und geht automatisch online, sobald deine Identität bestätigt ist. Ohne Bestätigung innerhalb von 7 Tagen wird die wartende Anzeige gelöscht; dein Konto bleibt.",
   "Kimlik doğrulanıyor…": "Identität wird geprüft…",
   "Kimliğimi şimdi doğrula": "Identität jetzt bestätigen",
-  "Uygulama yüklüyse: Hesabım › Kimlik bölümünde kod oluşturup uygulamada girebilirsin.": "App schon installiert? Erstelle unter Hesabım › Kimlik einen Code und gib ihn in der App ein.",
+  "Uygulama yüklüyse: Hesabım › Kimlik bölümünde kod oluşturup uygulamada girebilirsin.": "App schon installiert? Erstelle unter Mein Konto › Identität einen Code und gib ihn in der App ein.",
   "İlanın kaydedildi – kimliğin doğrulanınca yayına girer": "Deine Anzeige ist gespeichert – sie geht online, sobald deine Identität bestätigt ist",
   "Kimliğini Kap Beni uygulamasında doğrula. 7 gün içinde doğrulanmazsa bu ilan silinir; hesabın kalır.": "Bestätige deine Identität in der Kap-Beni-App. Ohne Bestätigung innerhalb von 7 Tagen wird diese Anzeige gelöscht; dein Konto bleibt.",
   "İlanın yayına alınıyor.": "Deine Anzeige wird veröffentlicht.",
@@ -35,7 +35,7 @@ const s: Record<string, string> = {
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Identitätsprüfung, Sichtbarkeit des Namens, Telefonbestätigung (optional)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "Wie dein Name für andere Nutzer erscheint (vollständig oder abgekürzt, z. B. B*** Ö***), stellst du im Bereich „Kimlik“ ein.",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "Deine Identität bestätigst du in der Kap-Beni-App; den Status und wie dein Name angezeigt wird, siehst du im Bereich „Kimlik“.",
-  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Pflicht für das Abzeichen „Kayıtlı satıcı“. Auch die Identität der vertretungsberechtigten Person muss bestätigt sein (Bereich Kimlik). Firmenname, Finanzamt, Steuernummer (eine 11-stellige T.C.-Nummer wird nicht angezeigt), Register, Kammer, Adresse, Geschäftstelefon und -E-Mail, KEP und Name der vertretungsberechtigten Person werden im Profil unter „Satıcı bilgileri“ öffentlich gezeigt.",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Pflicht für das Abzeichen „Registrierter Verkäufer“. Auch die Identität der vertretungsberechtigten Person muss bestätigt sein (Bereich Identität). Firmenname, Finanzamt, Steuernummer (eine 11-stellige T.C.-Nummer wird nicht angezeigt), Register, Kammer, Adresse, Geschäftstelefon und -E-Mail, KEP und Name der vertretungsberechtigten Person werden im Profil unter „Angaben zum Verkäufer“ öffentlich gezeigt.",
   // Kimlik-Fix 07.12.2026: Prüfnamen und Sätze aus /kimlik/app/dogrula (Server liefert TR, SPA übersetzt per t())
   "Çip verisi değişmemiş": "Chipdaten unverändert",
   "Çip imzası": "Chip-Signatur",
@@ -87,7 +87,7 @@ const s: Record<string, string> = {
   "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Stöbern, Suchen und der Support funktionieren auch ohne Identitätsprüfung.",
   "Daha sonra": "Später",
   "Zorunlu": "Pflicht",
-  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Für Firmenfunktionen trage zuerst eine gültige Steuernummer (VKN) ein (Hesabım › Satıcı bilgileri).",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Für Firmenfunktionen trage zuerst eine gültige Steuernummer (VKN) ein (Mein Konto › Angaben zum Verkäufer).",
   // Sitzung 26 (08.12.2026): NFC für alle eMRTD nach ICAO 9303 (fremde Ausweise/Pässe)
   "Kimliği veren ülkenin imzası doğrulandı.": "Die Signatur des ausstellenden Staates ist bestätigt.",
   "Kimliği veren ülkenin imzası doğrulanamadı.": "Die Signatur des ausstellenden Staates konnte nicht bestätigt werden.",

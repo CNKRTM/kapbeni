@@ -73,15 +73,24 @@ function auswahl(row, felder) {
 }
 
 /** Eine İlan-Zeile für öffentliche Listen (Karte). */
+// Fix-Paket 8a (K6): Video nur bei aktivem Süper – sonst Video-Felder leer (lib/videoSuper.js, ausgeblendet, nicht gelöscht).
+// Für die Berechnung braucht ausblenden() super bzw. boost_type/boost_bitis aus der Rohzeile.
+function videoFiltre(o, row) {
+  if (!('has_video' in o) && !('video_url' in o)) return o
+  const sicht = require('./videoSuper').ausblenden({ ...o, super: row.super, boost_type: row.boost_type, boost_bitis: row.boost_bitis })
+  for (const k of ['has_video', 'video_url', 'video_poster_url', 'video_durum']) if (k in o) o[k] = sicht[k]
+  return o
+}
+
 function oeffentlichListe(row) {
-  return auswahl(row, [...ILAN_FELDER, ...LISTE_EK])
+  return videoFiltre(auswahl(row, [...ILAN_FELDER, ...LISTE_EK]), row || {})
 }
 
 /** Eine İlan-Zeile für die öffentliche Detailansicht (fremder Betrachter). */
 function oeffentlichDetay(row) {
   const o = auswahl(row, [...ILAN_FELDER, ...DETAY_EK])
   if (Array.isArray(o.fotograflar)) o.fotograflar = o.fotograflar.map((f) => auswahl(f, FOTO_FELDER))
-  return o
+  return videoFiltre(o, row || {})
 }
 
 module.exports = { oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }

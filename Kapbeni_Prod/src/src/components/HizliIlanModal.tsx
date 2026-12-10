@@ -117,7 +117,7 @@ export default function HizliIlanModal({ offen, onKapat, onIlanVer }: Props) {
               <span><strong>{t('Telefon, IBAN, WhatsApp')}</strong> {t('açıklamaya yazılmaz. Yapay zekâ denetimi bu tür ilanları reddeder; iletişim kapbeni mesajlarıyla olur.')}</span>
             </div>
             <p className="text-xs text-gray-500 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" /> {t('İlan formundaki')} <strong>“{t('KI ile açıklama öner')}”</strong> {t('size bir taslak hazırlar.')}
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> {t('İlan formundaki')} <strong>“{t('YZ ile açıklama öner')}”</strong> {t('size bir taslak hazırlar.')}
             </p>
           </div>
         )}

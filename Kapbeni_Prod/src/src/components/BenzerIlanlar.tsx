@@ -15,8 +15,9 @@ import KbSlider from './kb/KbSlider'
 import { ve, ilanZuListing, saticiApi } from '../api'
 import type { Listing } from '../api'
 import ProductCard from './ProductCard'
-import { useKategoriAgac, mitAnzahl } from '../data/kategoriAgac'
-import { t } from '../lib/dil'
+import { useKategoriAgac, mitAnzahl, kategoriAdi } from '../data/kategoriAgac'
+import type { Category } from '../data/kategoriAgac'
+import { t, tk } from '../lib/dil'
 
 interface Props {
   ilanId: string
@@ -29,6 +30,13 @@ interface Antwort {
   kategori: { id: number; ad: string; slug: string } | null
   ilanlar: any[]
   diger_ilanlar: any[]
+}
+
+/** Fix 8a (E4): Anzeigename der Kategorie in der UI-Sprache. Erst aus dem (übersetzten) Kategoriebaum,
+ *  sonst der DB-Name über tk() – vorher stand hier der rohe türkische Name aus der API. */
+function katAnzeige(kats: Category[], slug: string, ad: string): string {
+  const l = slug ? kategoriAdi(kats, slug) : ''
+  return l && l !== slug ? l : tk(ad)
 }
 
 /** Waagerechter Streifen – Stufe E: gemeinsamer KbSlider (nur ganze Karten, Auto-Slide, rote Pfeile) */
@@ -89,7 +97,7 @@ export default function BenzerIlanlar({ ilanId, onSelect, onToggleFavorite, onSe
         {/* E-Fix #6: ohne Treffer in derselben Kategorie heißt die Reihe ehrlich „Diğer ilanlar“ */}
         <h2>{!laedt && !gleiche.length && andere.length ? t('Diğer ilanlar') : t('Benzer ilanlar')}</h2>
         {daten?.kategori && gleiche.length > 0 && (
-          <span className="kb-benzer-k">{daten.kategori.ad}</span>
+          <span className="kb-benzer-k">{/* Fix 8a (E4): Kategoriename in der UI-Sprache */}{katAnzeige(kategoriler, daten.kategori.slug, daten.kategori.ad)}</span>
         )}
       </div>
 

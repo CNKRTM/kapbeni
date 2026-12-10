@@ -75,12 +75,12 @@ const s: Record<string, string> = {
   "alıcıyı": "the buyer",
   "Filtre araması": "Filter search",
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
-  "Süper İlan iptal edildi": "Süper İlan cancelled",
-  "Süper İlan süren kısaldı": "Süper İlan period shortened",
-  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Süper İlan of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}. The listing stays online as usual.",
-  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "The Süper İlan period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.",
+  "Süper İlan iptal edildi": "Super listing cancelled",
+  "Süper İlan süren kısaldı": "Super listing period shortened",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "The Super status of your listing “{ilan}” ended because order {siparis} was refunded. Refund: {tutar}. The listing stays online as usual.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "The Super period of your listing “{ilan}” was shortened because order {siparis} was refunded. Refund: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
-  "Favorine benzer Süper İlan": "Süper İlan similar to your favourite",
+  "Favorine benzer Süper İlan": "Super listing similar to your favourite",
   "\"{ilan}\" · {fiyat} · {sehir}": "“{ilan}” · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "“{ilan}” · {fiyat}",
   "\"{ilan}\" · {sehir}": "“{ilan}” · {sehir}",

@@ -1503,7 +1503,7 @@ function akteRahmen(d){
     ['Son ilan',g==null?'—':g===0?'bugün':g+' gün önce',d.son_ilan?fmtDate(d.son_ilan):'—'],
     ['Mesaj',fmt(K.mesaj?.n),`gönderilen · ${K.mesaj?.konusma||0} konuşma · ${K.mesaj?.riskli||0} riskli`],['Teklif',fmt((K.teklif?.verilen||0)+(K.teklif?.alinan||0)),`${K.teklif?.verilen||0} verilen · ${K.teklif?.alinan||0} alınan · ${K.teklif?.kabul||0} kabul`],
     ['Şikayet',fmt(K.sikayet?.hakkinda),`hakkında · ${K.sikayet?.acik||0} açık · ${K.sikayet?.eden||0} kendi`],
-    kur&&d.paket?['Paket',escH(d.paket.isim),d.paket.bitis?fmtDate(d.paket.bitis)+' bitiş':'']:['KI güven ort.',il.ai_ort??'—','ilanlar üzerinden']];
+    kur&&d.paket?['Paket',escH(d.paket.isim),d.paket.bitis?fmtDate(d.paket.bitis)+' bitiş':'']:['YZ güven ort.',il.ai_ort??'—','ilanlar üzerinden']];
   const firma=kur?[['Ticaret unvanı',u.firma_adi],['Vergi kimlik no',(u.vkn||'—')+(d.vkn_gecerli===true?' ✓':d.vkn_gecerli===false?' ✗ geçersiz':'')],['Vergi dairesi',u.vergi_dairesi],
     ['İşletme türü',{sirket:'Şirket',sahis:'Şahıs işletmesi',esnaf:'Esnaf'}[u.isletme_turu]||u.isletme_turu],['Ticaret / esnaf sicil no',u.ticaret_sicil_no],['Oda',u.oda_adi],
     ['MERSİS no',u.mersis_no],['KEP adresi',u.kep_adresi],['İşletme telefonu',u.isletme_telefon],['İşletme e-postası',u.isletme_eposta],['Yetkili',u.yetkili_kisi],['Sektör',u.sektor],['Ticari adres',u.ticari_adres],
@@ -1678,8 +1678,8 @@ function tlSpalten(e){
   const kanal=[e.cihaz,e.tarayici,e.os].filter(x=>x&&x!=='—').join(' · ')||'—';
   if(e.tur==='ilan'&&e.ilan) return [['İlan',`${escH(e.ilan.baslik)}${e.ilan.arsiv?' <span class="badge gray">arşiv</span>':''}`],['Kategori / marka',escH([e.ilan.kategori,e.ilan.marka].filter(Boolean).join(' · ')||'—')],
     ['Fiyat / durum',`${fmtTL(e.detay?.fiyat_yeni??e.ilan.fiyat)}${e.detay?.fiyat_eski?` <span style="color:#94a3b8;text-decoration:line-through">${fmtTL(e.detay.fiyat_eski)}</span>`:''} · ${ilanDurumBadge(e.ilan.durum)}`],
-    ['KI moderasyon',e.detay?.ai_skor!=null?`Güven ${e.detay.ai_skor} → ${e.detay.ai_skor>=40?'otomatik yayın':'onay kuyruğu'}`:e.olay==='ilan_kaldirildi'||e.olay==='ilan_reddedildi'?escH(e.detay?.sebep||'Admin işlemi'):'—']];
-  if(e.tur==='mesaj') return [['Mesaj',escH(e.mesaj?.metin||'—')],['KI kontrol',e.mesaj?.tehlikeli?`<span class="badge red">Riskli: ${escH(RISK_TUR[e.mesaj.tehlike_turu]||e.mesaj.tehlike_turu||'')}</span>`:'Temiz'],
+    ['YZ moderasyon',e.detay?.ai_skor!=null?`Güven ${e.detay.ai_skor} → ${e.detay.ai_skor>=40?'otomatik yayın':'onay kuyruğu'}`:e.olay==='ilan_kaldirildi'||e.olay==='ilan_reddedildi'?escH(e.detay?.sebep||'Admin işlemi'):'—']];
+  if(e.tur==='mesaj') return [['Mesaj',escH(e.mesaj?.metin||'—')],['YZ kontrol',e.mesaj?.tehlikeli?`<span class="badge red">Riskli: ${escH(RISK_TUR[e.mesaj.tehlike_turu]||e.mesaj.tehlike_turu||'')}</span>`:'Temiz'],
     ['İlgili ilan',escH(e.mesaj?.baslik||'—')],['İşlem',e.mesaj?.tehlikeli?'Alıcıya uyarı gösterildi':'—']];
   if(e.tur==='teklif'&&e.teklif) return [['Teklif',fmtTL(e.teklif.teklif_fiyat)],['İlan',escH(e.teklif.baslik||'—')],['Durum',escH(e.teklif.status||'—')],['Yön',e.olay==='teklif_alindi'?'Alınan':'Verilen']];
   if(e.tur==='sikayet') return [['Şikayet',escH(e.detay?.sikayet_tipi||'—')],['İlan',escH(e.ilan?.baslik||'—')],['IP',escH(e.ip||'—')],['Konum',escH(yer)]];
@@ -1743,7 +1743,7 @@ async function aIlanlar(no,box){
   const il=d.ilanlar||[];
   box.innerHTML=`<div class="card"><div class="card-body" style="padding:14px 16px 4px"><p class="section-title" style="margin:0">Mevcut ilanlar (${il.length})</p>
     <p style="font-size:12px;color:#64748b;margin-top:2px">Görseller doğrudan ilandan gelir, kopya tutulmaz.</p></div>
-    <div style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th></th><th>İlan no</th><th>Başlık</th><th>Kategori / marka</th><th>Fiyat</th><th>Yayın</th><th>KI güven</th><th>Durum</th><th></th></tr></thead><tbody>
+    <div style="overflow-x:auto"><table style="min-width:860px"><thead><tr><th></th><th>İlan no</th><th>Başlık</th><th>Kategori / marka</th><th>Fiyat</th><th>Yayın</th><th>YZ güven</th><th>Durum</th><th></th></tr></thead><tbody>
     ${il.length?il.map(x=>`<tr><td>${(x.fotolar||[])[0]?`<img class="ent-img" style="width:48px;height:48px" ${imgKlein(x.fotolar[0],'48px')} alt="" loading="lazy">`:''}</td>
       <td class="mono" style="font-size:12px">#${escH(x.ilan_no||x.ilan_numarasi||x.id)}</td><td style="font-weight:600;max-width:240px">${escH(x.baslik)}<div style="font-size:11.5px;color:#64748b">${escH(ZUSTAND[x.durum]||'')}${(x.fotolar||[]).length>1?' · '+x.fotolar.length+' görsel':''}</div></td>
       <td style="font-size:12.5px">${escH([x.ust_kategori,x.kategori_ad].filter(Boolean).join(' › ')||'—')}${x.marka?`<div style="color:#64748b">${escH(x.marka)}</div>`:''}</td>
@@ -1802,10 +1802,10 @@ async function ilanDetay(uuid){
       ['Yayın tarihi',fmtTam(i.created_at)],['Son değişiklik',fmtTam(i.updated_at)],['Son geçerlilik',i.son_gecerlilik?fmtDate(i.son_gecerlilik):'—'],
       ['Satıldı',i.satildi_at?fmtTam(i.satildi_at)+(i.alici_no?' · alıcı '+i.alici_no+' '+(i.alici_ad||''):' · alıcı seçilmedi'):'—'],
       ['Görüntülenme',fmt(i.goruntulenme??i.views??0)],['Favori / teklif / konuşma / şikayet',`${S.favori||0} / ${S.teklif||0} / ${S.konusma||0} / ${S.sikayet||0}`],
-      ['KI güven',(i.ai_score??'—')+(i.ai_karar?' · '+i.ai_karar:'')],['Admin kontrolü',i.admin_kontrol_at?fmtTam(i.admin_kontrol_at):'—'],
+      ['YZ güven',(i.ai_score??'—')+(i.ai_karar?' · '+i.ai_karar:'')],['Admin kontrolü',i.admin_kontrol_at?fmtTam(i.admin_kontrol_at):'—'],
       ['Gizlendi',i.gizli_at?fmtTam(i.gizli_at)+' · '+(i.gizleyen||i.gizli_kaynak||'')+(i.gizli_sebep?' — '+i.gizli_sebep:''):'—'],['Video',i.video_url?(i.video_durum||'var'):'—']]
       .map(([k,v])=>`<div class="ozb-row"><span style="color:#64748b">${k}</span><strong style="text-align:right">${escH(v==null||v===''?'—':String(v))}</strong></div>`).join('')}
-    ${i.ai_not?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">KI NOTU</p><div style="background:#fef2f2;border-radius:8px;padding:10px 14px;font-size:13px">${escH(i.ai_not)}</div>`:''}
+    ${i.ai_not?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">YZ NOTU</p><div style="background:#fef2f2;border-radius:8px;padding:10px 14px;font-size:13px">${escH(i.ai_not)}</div>`:''}
     ${ozListe(r.ozellikler)}
     ${(r.bayraklar||[]).length?`<p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">RİSK İŞARETLERİ</p>`+r.bayraklar.map(b=>`<div class="ozb-row"><span>${escH({kufur:'Küfür (otomatik)',yasakli_urun:'Yasaklı ürün (otomatik)',foto_tekrar:'Aynı fotoğraf',limit:'Saatlik sınır'}[b.tip]||b.tip)} · ${escH(b.aciklama||'')}</span><strong>${b.cozuldu?'incelendi':'açık'} · ${fmtDate(b.olusturma_tarihi)}</strong></div>`).join(''):''}
     <p style="font-size:12px;font-weight:700;color:#64748b;margin-top:12px">AÇIKLAMA</p><div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:13px;white-space:pre-wrap">${escH(i.aciklama||'—')}</div></div>`;
@@ -2071,8 +2071,8 @@ async function ilanYayinDurum(uuid,durum){
 function riGrund(i){
   const g=[];
   if(i.sikayet_acik) g.push(`<span class="badge red"><div class="dot red"></div>${i.sikayet_acik} açık şikayet</span>`);
-  if(i.ai_karar==='hata') g.push('<span class="badge gray"><div class="dot gray"></div>KI kontrolü yapılamadı</span>');
-  else if(i.ai_score!=null){ const c=i.ai_score<40?'red':i.ai_score<70?'amber':'green'; g.push(`<span class="badge ${c}"><div class="dot ${c}"></div>KI güven ${i.ai_score}</span>`); }
+  if(i.ai_karar==='hata') g.push('<span class="badge gray"><div class="dot gray"></div>YZ kontrolü yapılamadı</span>');
+  else if(i.ai_score!=null){ const c=i.ai_score<40?'red':i.ai_score<70?'amber':'green'; g.push(`<span class="badge ${c}"><div class="dot ${c}"></div>YZ güven ${i.ai_score}</span>`); }
   if(i.test_verisi) g.push('<span class="kp-test">TEST VERİSİ</span>');
   return g.join(' ');
 }
@@ -2101,8 +2101,8 @@ async function vRiskliIlan(){
     <p class="section-title" style="margin:6px 0 0">İşaretli ilanlar (${d.riskli.length})</p>
     ${d.riskli.length?d.riskli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="riSorunYok('${u(i)}')">✓ Sorun yok</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="riGizle('${u(i)}')">Gizle</button>`:''))).join(''):bos('✓ İşaretli ilan yok')}
     ${d.bekleyen.length?`<p class="section-title" style="margin:10px 0 0">Eski onay kuyruğu (${d.bekleyen.length})</p><p style="margin:0;font-size:12.5px;color:#64748b">Ön onay kaldırılmadan önce bekletilen ilanlar. Yayına almak için tıklayın.</p>`+d.bekleyen.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="ilanOnayla(${+i.id})">✅ Yayına al</button><button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="ilanReddet(${+i.id})">✕ Reddet</button>`:''))).join(''):''}
-    ${(d.test||[]).length?`<details style="margin-top:10px"><summary class="section-title" style="cursor:pointer;margin:0">Test verisi · yalnız KI işareti (${d.test.length}) <span style="font-weight:500;font-size:12px;color:#64748b">— sayaçlara girmez</span></summary>
-      <p style="margin:6px 0 8px;font-size:12.5px;color:#64748b">Test hesaplarının ilanları „test/örnek“ yazdığı için KI tarafından işaretlenir. Şikayet gelirse yukarıdaki listeye taşınır.</p>
+    ${(d.test||[]).length?`<details style="margin-top:10px"><summary class="section-title" style="cursor:pointer;margin:0">Test verisi · yalnız YZ işareti (${d.test.length}) <span style="font-weight:500;font-size:12px;color:#64748b">— sayaçlara girmez</span></summary>
+      <p style="margin:6px 0 8px;font-size:12.5px;color:#64748b">Test hesaplarının ilanları „test/örnek“ yazdığı için YZ tarafından işaretlenir. Şikayet gelirse yukarıdaki listeye taşınır.</p>
       <div style="display:flex;flex-direction:column;gap:12px">${d.test.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-success btn-sm" onclick="riSorunYok('${u(i)}')">✓ Sorun yok</button>`:''))).join('')}</div></details>`:''}
     ${d.gizli.length?`<p class="section-title" style="margin:10px 0 0">Gizlenen ilanlar (${d.gizli.length})</p>`+d.gizli.map(i=>riKart(i,bak(i)+(yaz?`<button class="btn btn-secondary btn-sm" onclick="riGoster('${u(i)}')">↩ Tekrar yayınla</button>`:''))).join(''):''}
   </div>`);
@@ -2332,7 +2332,7 @@ async function vOneriler(){
   Vloading();
   // Paket C: Geri bildirimler (mit İlan-Link aus İlan/Chat) + Öneriler (Destek-Merkezi); Texte immer escaped
   const [d,gb]=await Promise.all([api('/oneriler').catch(()=>[]),api('/geri-bildirimler').catch(()=>[])]);
-  const ilanLink=g=>g.ilan_uuid?`<a href="/#/ilan/${encodeURIComponent(g.ilan_uuid)}" target="_blank" rel="noopener" style="color:#b61722;font-weight:700">${escH(g.ilan_baslik||'İlan')}${g.ilan_numarasi?' · İlan no '+escH(g.ilan_numarasi):''}</a>${g.ilan_durum&&g.ilan_durum!=='aktif'?` <span class="badge gray">${escH(g.ilan_durum)}</span>`:''}`:'';
+  const ilanLink=g=>g.ilan_uuid?`<a href="/#/ilan/${encodeURIComponent(g.ilan_uuid)}" target="_blank" rel="noopener" style="color:#b61722;font-weight:700">${escH(g.ilan_baslik||'İlan')}${(g.ilan_no||g.ilan_numarasi)?' · İlan no '+escH(g.ilan_no||g.ilan_numarasi):''}</a>${g.ilan_durum&&g.ilan_durum!=='aktif'?` <span class="badge gray">${escH(g.ilan_durum)}</span>`:''}`:'';
   const gbKart=g=>`<div class="card"><div class="card-body">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
         <div style="flex:1;min-width:0">
@@ -2454,7 +2454,7 @@ const KB_ISLEM={kayit:'Kayıt',hatirlatma1:'1. hatırlatma',hatirlatma3:'2. hat�
 // ═══════════════════════════════════════════════
 const UY_DILLER=[['tr','Türkçe'],['de','Deutsch'],['en','English'],['ar','العربية'],['ru','Русский'],['uk','Українська'],['az','Azərbaycanca']];
 const UY_HATA_DURUM={yeni:['Yeni','red'],inceleniyor:['İnceleniyor','amber'],duzeltildi:['Düzeltildi','green'],yoksay:['Yok say','']};
-const UY_PUSH_DURUM={gonderildi:['Gönderildi','green'],hata:['Hata','red'],gecersiz:['Geçersiz cihaz','amber'],yapilandirilmamis:['Yapılandırılmamış',''],cihaz_yok:['Cihaz yok',''],gonderiliyor:['Gönderiliyor','amber'],kapali:['Kapalı','']};
+const UY_PUSH_DURUM={gonderildi:['Gönderildi','green'],hata:['Hata','red'],gecersiz:['Geçersiz cihaz','amber'],yapilandirilmamis:['Yapılandırılmamış',''],cihaz_yok:['Cihaz yok',''],gonderiliyor:['Gönderiliyor','amber'],kapali:['Kapalı',''],kayit_hatasi:['Kayıt hatası (uygulama)','red']};
 const uyBadge=(m,k)=>{const x=m[k]||[k,''];return `<span class="badge ${x[1]}">${escH(x[0])}</span>`;};
 const uyMb=b=>b==null?'—':(b/1048576).toFixed(1)+' MB';
 async function vSurumYonetimi(){
@@ -2642,6 +2642,20 @@ async function bsKaydet(){
   const r=await apiOk('/uygulama/benzer-super/ayar',{method:'POST',body:JSON.stringify(b)}).catch(()=>null); if(!r) return;
   showToast('Ayarlar kaydedildi ✓'); vPushTanilama();
 }
+// Fix-Paket 8a (E12d): Deneme bildirimi an eine Kullanıcı-ID (POST /uygulama/push/deneme)
+async function pushDenemeGonder(){
+  const uid=parseInt(el('pd-uid').value,10), out=el('pd-sonuc'), btn=el('pd-btn');
+  if(!uid||uid<1){ out.innerHTML='<span style="color:#b91c1c">Geçerli bir kullanıcı ID girin.</span>'; return; }
+  btn.disabled=true; out.textContent='Gönderiliyor…';
+  try{
+    const r=await fetch(API+'/uygulama/push/deneme',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({user_id:uid})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){ out.innerHTML=`<span style="color:#b91c1c">${escH(j.hata||'Gönderilemedi')}</span>`; return; }
+    const ok=j.gonderildi>0;
+    out.innerHTML=`<span class="badge ${ok?'green':j.durum==='cihaz_yok'?'amber':'red'}">${escH((UY_PUSH_DURUM[j.durum]||[j.durum])[0])}</span> ${j.musteri_no?noRozet(j.musteri_no):''} · cihaz ${fmt(j.cihaz)} · iletildi ${fmt(j.gonderildi)} · hata ${fmt(j.hata)}${(j.hatalar||[]).length?' · '+escH(j.hatalar.join(', ')):''}`;
+  }catch(e){ out.innerHTML='<span style="color:#b91c1c">Gönderilemedi</span>'; }
+  finally{ setTimeout(()=>{ if(el('pd-btn')) el('pd-btn').disabled=false; },15000); }
+}
 async function vPushTanilama(){
   Vloading();
   const d=await api('/uygulama/push').catch(()=>null); if(!d) return;
@@ -2650,11 +2664,19 @@ async function vPushTanilama(){
   V(`<div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:6px">Firebase (FCM) ${fcm}</p>
       <p style="font-size:12.5px;color:#64748b;line-height:1.6">Hizmet hesabı anahtarı yalnızca Entegrasyonlar › Firebase Push sayfasında girilir. Anahtar yokken bildirimler hesapta ve uygulama içinde görünür, telefona push gitmez.
-      Android kanalları: ${Object.entries(d.kanallar).map(([k,v])=>`<code>${escH(v)}</code>`).join(' ')} (Kap Beni sesi), <code>${escH(d.kanal_telefon)}</code> (telefon sesi), <code>${escH(d.kanal_sessiz)}</code> (sessiz). iOS sesi: <code>${escH(d.ios_ses)}</code>.</p></div></div>
+      Android kanalları: ${Object.entries(d.kanal_gruplari||{}).map(([k,v])=>`<code>${escH(k)}</code> <span style="font-size:11.5px">(${v.map(escH).join(', ')})</span>`).join(' · ')} (Kap Beni sesi), <code>${escH(d.kanal_telefon)}</code> (telefon sesi), <code>${escH(d.kanal_sessiz)}</code> (sessiz). iOS sesi: <code>${escH(d.ios_ses)}</code>.</p></div></div>
     <div class="kpi-grid" style="margin:0">${statCard('Kayıtlı cihaz',fmt(d.toplam.n),fmt(d.toplam.kullanici)+' hesap','#1a2e4a','📱')}${d.durumlar.map(x=>statCard((UY_PUSH_DURUM[x.durum]||[x.durum])[0],fmt(x.n),'son 7 gün')).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
       <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Cihazlar (platform · dil)</p>${d.cihazlar.map(c=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(c.platform)} · ${escH(c.dil)}</span><b>${fmt(c.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Kayıtlı cihaz yok</span>'}</div></div>
-      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Hatalar (7 gün)</p>${d.hatalar.map(h=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(h.hata||'?')}</span><b>${fmt(h.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">Hata yok</span>'}</div></div>
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Hatalar (7 gün)</p>${d.hatalar.map(h=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(h.hata||'?')}</span><b>${fmt(h.n)}</b></div>`).join('')||'<span style="color:#94a3b8;font-size:13px">FCM gönderim hatası yok</span>'}
+        ${d.ozet7&&d.ozet7.cihaz_yok?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:12.5px;color:#92400e;line-height:1.5"><b>Kayıtlı cihaz yok:</b> ${fmt(d.ozet7.cihaz_yok)} gönderim (${fmt(d.ozet7.cihaz_yok_kullanici)} hesap) cihaz bulunamadığı için yapılamadı. Bu hesaplarda uygulamada bildirim izni verilmemiş veya cihaz kaydı (token) sunucuya ulaşmamış olabilir.</div>`:''}
+        ${d.ozet7&&d.ozet7.kayit_hatasi?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;font-size:12.5px;color:#991b1b;line-height:1.5"><b>Cihaz kayıt hatası (uygulama bildirdi):</b> ${fmt(d.ozet7.kayit_hatasi)} kez, ${fmt(d.ozet7.kayit_hatasi_kullanici)} hesap.${(d.kayit_hatalari||[]).map(h=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span style="word-break:break-word">${escH(h.hata||'?')}</span><b>${fmt(h.n)}</b></div>`).join('')}</div>`:''}</div></div>
+      <div class="card"><div class="card-body"><p class="section-title" style="margin-bottom:8px">Deneme bildirimi gönder</p>
+        <p style="font-size:12.5px;color:#64748b;line-height:1.5;margin:0 0 8px">Kullanıcının tüm kayıtlı cihazlarına deneme bildirimi gider (bildirim ayarlarından bağımsız). En fazla 15 saniyede bir. İşlem günlüğüne yazılır.</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="pd-uid" type="number" min="1" placeholder="Kullanıcı ID" style="max-width:150px"${d.deneme_yetki?'':' disabled'}>
+          <button class="btn btn-primary btn-sm" id="pd-btn" onclick="pushDenemeGonder()"${d.deneme_yetki?'':' disabled'}>Deneme bildirimi gönder</button></div>
+        <div id="pd-sonuc" style="margin-top:8px;font-size:12.5px"></div>
+        ${d.deneme_yetki?'':'<p style="font-size:11.5px;color:#94a3b8;margin-top:6px">Yetki gerekli: Uygulama › düzenle</p>'}</div></div>
     </div>
     ${bs?bsKart(bs):''}
     <div class="card"><div class="card-body" style="padding:0;overflow-x:auto"><p class="section-title" style="padding:12px 14px 0">Son push denemeleri (150)</p><table><thead><tr><th>Zaman</th><th>Müşteri</th><th>Tür</th><th>Kanal</th><th>Dil</th><th>Durum</th><th>Deneme</th><th>Süre</th><th>Olay</th></tr></thead><tbody>
@@ -2810,7 +2832,7 @@ async function vRiskliHesaplar(){
   V(`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${sel('yeni',[['','Tüm hesaplar'],['1','Yalnız yeni (7 gün)']])}
       ${sel('test',[['','Test verisi: hepsi'],['0','Test hariç'],['1','Yalnız test']])}
-      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Son 30 günün sinyalleri: şüpheli mesaj (desen/KI), dolandırıcılık şikayeti, engellenme, başka hesaptaki aynı fotoğraf, yeni hesap saatlik sınırı. Puan yalnızca sıralama içindir; otomatik işlem yapılmaz.</p>
+      <p style="width:100%;font-size:12px;color:#64748b;margin:0">Son 30 günün sinyalleri: şüpheli mesaj (desen/YZ), dolandırıcılık şikayeti, engellenme, başka hesaptaki aynı fotoğraf, yeni hesap saatlik sınırı. Puan yalnızca sıralama içindir; otomatik işlem yapılmaz.</p>
     </div></div>
     <div class="card"><div style="overflow-x:auto"><table>
       <thead><tr><th>Müşteri</th><th style="text-align:center">Puan</th><th>Sinyaller</th><th>Kayıt</th><th style="text-align:center">İşlem</th></tr></thead>
@@ -3145,7 +3167,7 @@ async function vSuperAktif(){
   const KAYNAK={siparis:'Sipariş',kontingent:'Kontenjan',iade:'İade',admin:'Admin'};
   V(superKopf('aktif')+`<div class="card" style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th>İlan</th><th>Satıcı</th><th>Bitiş</th><th>Kalan</th><th>Son kaynak</th><th>İlk alım</th></tr></thead><tbody>
     ${(d||[]).length?d.map(i=>{ const kalan=Math.max(0,Math.ceil((new Date(i.boost_bitis)-Date.now())/86400000)); return `<tr>
-      <td><div style="font-weight:600;color:#1a2e4a">${escH(i.baslik)}</div><div style="font-size:11.5px;color:#94a3b8">No ${escH(i.ilan_numarasi||i.id)}${i.test_verisi?' · <span class="badge gray">Örnek</span>':''}</div></td>
+      <td><div style="font-weight:600;color:#1a2e4a">${escH(i.baslik)}</div><div style="font-size:11.5px;color:#94a3b8">No ${escH(i.ilan_no||i.ilan_numarasi||i.id)}${i.test_verisi?' · <span class="badge gray">Örnek</span>':''}</div></td>
       <td>${escH(i.satici||'—')}${i.musteri_no?`<br><a href="#/musteri/${encodeURIComponent(i.musteri_no)}" style="font-size:11.5px">${escH(i.musteri_no)}</a>`:''}</td>
       <td>${fmtDateTime(i.boost_bitis)}</td>
       <td><span class="badge ${kalan<=1?'amber':'green'}">${kalan} gün</span></td>
@@ -3485,12 +3507,14 @@ async function vMedyaAyarlar(){
     <div class="card"><div class="card-body" style="display:grid;gap:12px"><p class="section-title" style="margin:0">Video</p>
       ${feld('video_max_sn','En uzun video','sn','Daha uzun videolar yüklemede reddedilir')}${feld('video_yukseklik','Yükseklik','px','H.264, faststart')}
       ${feld('video_crf','CRF','','Yüksek = küçük dosya')}${feld('video_ses_kbit','Ses','kbit/s','AAC')}${feld('video_max_mb','Kaydedilen en büyük boyut','MB','Video bu boyutun altına küçültülür (bit hızı sınırı); yükleme sınırı 90 MB kalır, orijinal silinir')}
-      ${feld('paralel','Paralel iş','','ffmpeg ~4,6 çekirdek kullanır')}</div></div>
+      ${feld('paralel','Paralel iş','','ffmpeg ~4,6 çekirdek kullanır')}
+      <div><label for="ma-video_yalniz_super">Video yalnız Süper İlanlarda</label><select id="ma-video_yalniz_super" ${ro} style="max-width:220px"><option value="1"${a.video_yalniz_super!==0?' selected':''}>Açık (standart)</option><option value="0"${a.video_yalniz_super===0?' selected':''}>Kapalı (tüm ilanlar)</option></select>
+        <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Açıkken video yalnız aktif Süper İlanlarda yüklenir ve gösterilir. Süper bitince video gizlenir (silinmez); 90 gün Süper alınmazsa video silinir (günlük iş, protokol: video_silme_log).</p></div></div></div>
   </div>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center">${d.duzenleyebilir?'<button class="btn btn-primary" onclick="medyaAyarKaydet()">Kaydet</button>':'<span class="badge gray">Yalnızca süper yönetici değiştirebilir</span>'}</div>`);
 }
 async function medyaAyarKaydet(){
-  const keys=['lg_px','lg_q','sm_px','sm_q','video_max_sn','video_yukseklik','video_crf','video_ses_kbit','video_max_mb','paralel'];
+  const keys=['lg_px','lg_q','sm_px','sm_q','video_max_sn','video_yukseklik','video_crf','video_ses_kbit','video_max_mb','paralel','video_yalniz_super'];
   const body={}; for(const k of keys) body[k]=+el('ma-'+k).value;
   const r=await fetch(API+'/medya/ayarlar',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({}));
   if(!r.ok) return showToast(j.hata||'Kaydedilemedi','err');

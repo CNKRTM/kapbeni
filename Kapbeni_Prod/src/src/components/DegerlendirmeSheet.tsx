@@ -161,7 +161,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                 </div>
               </>
             )}
-            {modus.art === 'cevap' && <p className="kb-det-sub" dir="auto">“{modus.yorum || '—'}” · {modus.ad}</p>}
+            {modus.art === 'cevap' && <p className="kb-det-sub" dir="auto">“{modus.yorum || '—'}” · <bdi dir="auto">{modus.ad}</bdi></p>}
             {modus.art === 'sikayet' && (
               <div className="kb-det-radio">
                 {NEDENLER.map(([v, l]) => (

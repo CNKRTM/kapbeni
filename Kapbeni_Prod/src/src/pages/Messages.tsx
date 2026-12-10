@@ -19,7 +19,8 @@ import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeShe
 import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
 import { BANKA_HINWEIS } from '../components/kb/BankaBilgileri'
 import { git } from '../components/TeklifAksiyon'
-import { t, yerel } from '../lib/dil'
+import { t, yerel, rtl } from '../lib/dil'
+import { wertIsole } from '../lib/bidi'
 import { IlanAsistan, ilanAsistanVar, base64Oku } from '../lib/ilanAsistan'
 import OnayModal from '../components/OnayModal'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -533,7 +534,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 className={`kb-msg-li${activeChat && activeChat.karsi_uuid && activeChat.karsi_uuid === chat.karsi_uuid ? ' on' : activeChat?.id === chat.id ? ' on' : ''}${ungelesen > 0 ? ' yeni' : ''}`}>
                 <span className="th">{chat.ilan_foto ? <IlanResim url={chat.ilan_foto} sizes="52px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">
-                  <b><bdi>{getName(chat)}</bdi></b>
+                  <b><bdi dir="auto">{getName(chat)}</bdi></b>
                   {/* E2E-1 F3: Titel kürzt sich, der Chip „+N ilan“ bleibt immer sichtbar; F16: <bdi> isoliert lateinische Inhalte in RTL */}
                   <small><bdi className="ttl" dir="auto">{chat.baslik}</bdi>{anzahl > 1 && <span className="kb-msg-plus">{t('+{n} ilan', { n: anzahl - 1 })}</span>}</small>
                   <em dir="auto">{chat.son_mesaj ? t(chat.son_mesaj) : '–'}</em>
@@ -558,7 +559,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 <span className="th">{activeChat.ilan_foto ? <IlanResim url={activeChat.ilan_foto} sizes="44px" /> : <i className="ti ti-photo" />}</span>
                 <span className="tx">
                   <b dir="auto">{activeChat.baslik}</b>
-                  <small>{kopfPreis != null && <strong>{formatFiyat(Number(kopfPreis) || 0)}</strong>}{activeChat.anlasma_fiyat != null && ' (' + t('anlaşılan fiyat') + ')'} · <bdi>{getName(activeChat)}</bdi>{benAlici(activeChat) ? ' (' + t('satıcı') + ')' : ' (' + t('alıcı') + ')'}
+                  <small>{kopfPreis != null && <strong>{formatFiyat(Number(kopfPreis) || 0)}</strong>}{activeChat.anlasma_fiyat != null && ' (' + t('anlaşılan fiyat') + ')'} · <bdi dir="auto">{getName(activeChat)}</bdi>{benAlici(activeChat) ? ' (' + t('satıcı') + ')' : ' (' + t('alıcı') + ')'}
                     {activeChat.ilan_durum && activeChat.ilan_durum !== 'aktif' ? ' · ' + t('yayında değil') : ''}</small>
                 </span>
               </button>
@@ -570,7 +571,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                     {benAlici(activeChat) && activeChat.karsi_uuid && !engelli && (
                       <button role="menuitem" onClick={() => setBaskaUuid(activeChat.karsi_uuid)}><i className="ti ti-message-plus" /> {t('Başka bir ilanı sor')}</button>
                     )}
-                    <button role="menuitem" onClick={() => setGbVorgabe({ konu: ilanKonu(activeChat.baslik, activeChat.ilan_numarasi), ilan_uuid: activeChat.ilan_uuid, konusma_id: activeChat.id })}>
+                    <button role="menuitem" onClick={() => setGbVorgabe({ konu: ilanKonu(activeChat.baslik, activeChat.ilan_no || activeChat.ilan_numarasi), ilan_uuid: activeChat.ilan_uuid, konusma_id: activeChat.id })}>
                       <i className="ti ti-message-report" /> {t('Geri bildirim gönder')}</button>
                     <button role="menuitem" onClick={() => setSikayetId(activeChat.id)}><i className="ti ti-flag" /> {t('Şikayet et')}</button>
                     <button role="menuitem" onClick={() => (activeChat.engelledim ? engelUmschalten() : setEngelOnay(true))} disabled={!activeChat.karsi_uuid}>
@@ -585,7 +586,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               <span><b>{t('Kapora göndermeyin, ürünü görmeden ödeme yapmayın.')}</b> {t('Kap Beni ödeme almaz ve satışa taraf değildir; kod (SMS, kargo) paylaşmayın.')}</span></div>
             {kisiChats.length > 1 && (
               <div className="kb-msg-kisi">
-                <label htmlFor="msg-kisi"><i className="ti ti-list" aria-hidden="true" /> {t('{ad} ile {n} ilan', { ad: getName(activeChat), n: kisiChats.length })}</label>
+                <label htmlFor="msg-kisi"><i className="ti ti-list" aria-hidden="true" /> {t('{ad} ile {n} ilan', { ad: wertIsole(getName(activeChat), rtl()), n: kisiChats.length })}</label>
                 <select id="msg-kisi" className="kb-inp" value={String(activeChat.id)}
                   onChange={(e) => { const z = kisiChats.find((c) => String(c.id) === e.target.value); if (z) oeffne(z, true) }}>
                   {kisiChats.map((c) => <option key={c.id} value={String(c.id)} dir="auto">{c.baslik}{c.okunmamis > 0 ? ` (${c.okunmamis})` : ''}</option>)}
@@ -699,7 +700,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               </>
             )}
             <OnayModal offen={engelOnay} titel={t('Kullanıcıyı engelle')} icon="ban" bestaetigen={t('Engelle')} laeuft={engelLaeuft}
-              text={t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: getName(activeChat) })}
+              text={t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: wertIsole(getName(activeChat), rtl()) })}
               onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelOnay(false)} />
             <SohbetSikayet konusmaId={sikayetId} onKapat={() => setSikayetId(null)} />
             <OnayModal offen={bankaOnay} titel={t('Banka bilgilerini gönder')} icon="building-bank" bestaetigen={t('Gönder')} laeuft={bankaLaeuft}

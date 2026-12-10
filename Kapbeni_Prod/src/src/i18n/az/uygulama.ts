@@ -19,7 +19,7 @@ const s: Record<string, string> = {
   'Bildirimlere izin ver': 'Bildirişlərə icazə ver',
   'Bildirimlere izin verildi': 'Bildirişlərə icazə verilib',
   'Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.': 'Bildirişlərin telefonuna çatıb-çatmadığını yoxla. Tətbiqi bağlayıb gözləyə bilərsən.',
-  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Alıcı yazanda və ya təklif gələndə sənə dərhal xəbər verək. Hansı bildirişləri alacağını Hesabım › Bildirimler bölməsində seçə bilərsən.',
+  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Alıcı yazanda və ya təklif gələndə sənə dərhal xəbər verək. Hansı bildirişləri alacağını Hesabım › Bildirişlər bölməsində seçə bilərsən.',
   'Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.': 'Bu ayar bu versiyada birbaşa açılmır. Telefonun Ayarlar › Tətbiqlər › Kap Beni bölməsindən aça bilərsən.',
   'Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.': 'Bu hesaba qeydiyyatlı telefon yoxdur. Kap Beni tətbiqində daxil ol və bildiriş icazəsi ver.',
   'Bu sürüm artık desteklenmiyor. Devam etmek için Kap Beni’yi güncelle.': 'Bu versiya artıq dəstəklənmir. Davam etmək üçün Kap Beni-ni yenilə.',
@@ -85,6 +85,6 @@ const s: Record<string, string> = {
   'İzin ver': 'İcazə ver',
   'Şimdi değil': 'İndi yox',
   '“Arka planda yüksek güç tüketimi”ne izin ver (Ayarlar › Pil).': '„Arxa planda yüksək enerji sərfiyyatı“na icazə ver (Ayarlar › Batareya).',
-  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '„Kap Beni“ öz qısa səsimizi çalır. „Telefonun sesi“ telefonundakı bildiriş səsindən istifadə edir.',
+  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '„Kap Beni“ öz qısa səsimizi çalır. „Telefonun səsi“ telefonundakı bildiriş səsindən istifadə edir.',
 }
 export default s

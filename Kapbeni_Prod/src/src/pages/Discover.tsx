@@ -19,7 +19,7 @@ import IlIlceAlanlari from '../components/IlIlceAlanlari'
 import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
 import { ilanZuListing } from '../api'
-import { t, tk, yerel, rtl } from '../lib/dil'
+import { t, tk, tkYol, yerel, rtl } from '../lib/dil'
 import { mitWaehrung, wertIsole, suchZitat } from '../lib/bidi'
 
 interface Props {
@@ -501,7 +501,7 @@ export default function Discover({
               <div className="kb-bos-row">
                 {katVorschlag.map((k) => (
                   <button key={k.slug} type="button" className="kb-chip" onClick={() => { onClearSearch?.(); onSelectCategory(k.slug) }}>
-                    <i className="ti ti-folder" /> {k.ad}{k.yol && <span className="kb-sub-n">{k.yol}</span>}
+                    <i className="ti ti-folder" /> {tk(k.ad)}{k.yol && <span className="kb-sub-n">{tkYol(k.yol)}</span>}
                   </button>
                 ))}
               </div>

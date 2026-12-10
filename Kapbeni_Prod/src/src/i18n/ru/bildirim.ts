@@ -75,12 +75,12 @@ const s: Record<string, string> = {
   "alıcıyı": "покупателя",
   "Filtre araması": "Поиск по фильтрам",
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
-  "Süper İlan iptal edildi": "Süper İlan отменён",
-  "Süper İlan süren kısaldı": "Срок Süper İlan сокращён",
-  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашего объявления «{ilan}» завершён из-за возврата заказа {siparis}. Возврат: {tutar}. Объявление остаётся опубликованным как обычно.",
-  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Срок Süper İlan для вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.",
+  "Süper İlan iptal edildi": "Супер-объявление отменено",
+  "Süper İlan süren kısaldı": "Срок Супер-объявления сокращён",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Супер-размещение вашего объявления «{ilan}» завершено из-за возврата заказа {siparis}. Возврат: {tutar}. Объявление остаётся опубликованным как обычно.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Срок Супер-размещения вашего объявления «{ilan}» сокращён из-за возврата заказа {siparis}. Возврат: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
-  "Favorine benzer Süper İlan": "Süper İlan, похожее на ваше избранное",
+  "Favorine benzer Süper İlan": "Супер-объявление, похожее на ваше избранное",
   "\"{ilan}\" · {fiyat} · {sehir}": "«{ilan}» · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "«{ilan}» · {fiyat}",
   "\"{ilan}\" · {sehir}": "«{ilan}» · {sehir}",

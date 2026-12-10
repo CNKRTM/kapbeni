@@ -33,9 +33,9 @@ const s: Record<string, string> = {
   "Kimliğini doğrula": "Подтвердите личность",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "Объявлений, ожидающих проверки личности: {n}. После подтверждения они опубликуются; без подтверждения в течение 7 дней будут удалены.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Проверка личности, видимость имени, подтверждение телефона (по желанию)",
-  "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "Как ваше имя видят другие (полностью или сокращённо, напр. B*** Ö***), можно выбрать в разделе «Kimlik» (Личность).",
-  "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "Личность подтверждается в приложении Kap Beni; статус и отображение имени — в разделе «Kimlik» (Личность).",
-  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Обязательно для значка «Kayıtlı satıcı». Личность уполномоченного лица тоже должна быть подтверждена (раздел «Личность»). Название, налоговая инспекция, налоговый номер (11-значный номер T.C. не показывается), реестр, палата, адрес, телефон и e-mail компании, KEP и имя уполномоченного публично показываются в профиле в разделе «Satıcı bilgileri».",
+  "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "Как ваше имя видят другие (полностью или сокращённо, напр. B*** Ö***), можно выбрать в разделе «Личность».",
+  "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "Личность подтверждается в приложении Kap Beni; статус и отображение имени — в разделе «Личность».",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Обязательно для значка «Зарегистрированный продавец». Личность уполномоченного лица тоже должна быть подтверждена (раздел «Личность»). Название, налоговая инспекция, налоговый номер (11-значный номер T.C. не показывается), реестр, палата, адрес, телефон и e-mail компании, KEP и имя уполномоченного публично показываются в профиле в разделе «Сведения о продавце».",
   // Kimlik-Fix 07.12.2026: Prüfnamen und Sätze aus /kimlik/app/dogrula (Server liefert TR, SPA übersetzt per t())
   "Çip verisi değişmemiş": "Данные чипа не изменены",
   "Çip imzası": "Подпись чипа",
@@ -87,7 +87,7 @@ const s: Record<string, string> = {
   "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Просмотр, поиск и поддержка доступны без подтверждения личности.",
   "Daha sonra": "Позже",
   "Zorunlu": "Обязательно",
-  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Для функций для компаний сначала укажите действительный налоговый номер (VKN) (Hesabım › Satıcı bilgileri).",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "Для функций для компаний сначала укажите действительный налоговый номер (VKN) (Мой аккаунт › Сведения о продавце).",
   // Sitzung 26 (08.12.2026): NFC für alle eMRTD nach ICAO 9303 (fremde Ausweise/Pässe)
   "Kimliği veren ülkenin imzası doğrulandı.": "Подпись государства, выдавшего документ, подтверждена.",
   "Kimliği veren ülkenin imzası doğrulanamadı.": "Не удалось подтвердить подпись государства, выдавшего документ.",

@@ -572,5 +572,6 @@ const s: Record<string, string> = {
   'İkisi de olur': 'Hər ikisi olar',
   'İmarsız': 'Təyinatsız',
   'İnşaat firmasından': 'Tikinti şirkətindən',
+  'Günlük': 'Gündəlik',   // Fix 8a (K2): fehlte
 }
 export default s

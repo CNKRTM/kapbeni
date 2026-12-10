@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.112.0 — 2026-12-10
+
+Fix-Paket 8a: Push-Registrierung mit Wiederholung und Fehlermeldung, Video nur für Süper İlan, einheitliche İlan-Nummer, Übersetzungen, Adreslerim, Teklif-Hinweis, AR-Bidi, İlan-ver-Korrekturen K1–K4/K7, Süper-Vorteile, Push tanılama
+
 ## 1.111.0 — 2026-12-09
 
 Fix-Paket 7: Glocke mit Produktbild für Favorilerime benzer Süper İlanlar (Vorschau _sm über kaynak_id, Rückfall-Icon, Hinweis bei nicht öffentlichem İlan in 7 Sprachen)

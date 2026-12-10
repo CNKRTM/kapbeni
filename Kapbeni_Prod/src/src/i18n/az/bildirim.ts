@@ -75,12 +75,12 @@ const s: Record<string, string> = {
   "alıcıyı": "alıcını",
   "Filtre araması": "Filtr axtarışı",
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
-  "Süper İlan iptal edildi": "Süper İlan ləğv edildi",
-  "Süper İlan süren kısaldı": "Süper İlan müddəti qısaldı",
-  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanınızın Süper İlan-ı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}. Elan adi qaydada yayımda qalır.",
-  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "\"{ilan}\" elanınızın Süper İlan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
+  "Süper İlan iptal edildi": "Super Elan ləğv edildi",
+  "Süper İlan süren kısaldı": "Super Elan müddəti qısaldı",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "\"{ilan}\" elanınızın Super Elanı {siparis} nömrəli sifarişin geri qaytarılması səbəbilə bitdi. Geri ödəniş: {tutar}. Elan adi qaydada yayımda qalır.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "\"{ilan}\" elanınızın Super Elan müddəti {siparis} nömrəli sifarişin geri qaytarılması səbəbilə qısaldı. Geri ödəniş: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
-  "Favorine benzer Süper İlan": "Seçilmişinizə bənzər Süper İlan",
+  "Favorine benzer Süper İlan": "Seçilmişinizə bənzər Super Elan",
   "\"{ilan}\" · {fiyat} · {sehir}": "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}": "\"{ilan}\" · {sehir}",

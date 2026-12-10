@@ -197,7 +197,9 @@ router.post('/iyzico-callback', express.urlencoded({ extended: false, limit: '20
 // Kundenansicht der Bestellung: bei Süper İlan zusätzlich das aktuelle Bitiş-Datum des İlans bzw. das Ende des Kontingents
 const SIPARIS_SQL = `SELECT s.*,
     (SELECT CASE WHEN ${require('../lib/superIlan').superSql('i')} THEN i.boost_bitis END FROM ilanlar i WHERE i.id=s.ilan_id) AS super_boost_bitis,
-    (SELECT k.bitis FROM super_kontingent k WHERE k.siparis_id=s.id AND k.iptal_at IS NULL) AS super_kontingent_bitis
+    (SELECT k.bitis FROM super_kontingent k WHERE k.siparis_id=s.id AND k.iptal_at IS NULL) AS super_kontingent_bitis,
+    -- E2/E4 (Fix 8a): aktuelle einheitliche İlan-Nummer (ilan_no) für die Anzeige in der UI-Sprache (Feld urun)
+    (SELECT i.ilan_no FROM ilanlar i WHERE i.id=s.ilan_id) AS ilan_no_guncel
   FROM paket_siparisleri s`;
 
 const _sonSorgu = new Map();
@@ -213,7 +215,8 @@ router.get('/siparis/:no', authMiddleware, async (req, res) => {
     await GW.esitle(s);
     s = (await query(`${SIPARIS_SQL} WHERE s.id=$1`, [s.id])).rows[0];
   }
-  if (s.kalem_tipi === 'super_sepet') s.kalemler = (await query('SELECT * FROM siparis_kalemleri WHERE siparis_id=$1 ORDER BY sira', [s.id])).rows;
+  if (s.kalem_tipi === 'super_sepet') s.kalemler = (await query(`SELECT sk.*, (SELECT i.ilan_no FROM ilanlar i WHERE i.id=sk.ilan_id) AS ilan_no_guncel
+    FROM siparis_kalemleri sk WHERE sk.siparis_id=$1 ORDER BY sk.sira`, [s.id])).rows;
   res.json(PS.kundeGorunum(s));
 });
 

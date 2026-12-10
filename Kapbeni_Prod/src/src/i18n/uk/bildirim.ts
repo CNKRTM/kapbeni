@@ -75,12 +75,12 @@ const s: Record<string, string> = {
   "alıcıyı": "покупця",
   "Filtre araması": "Пошук за фільтрами",
   // Fix 3 (Punkt 12): Süper durch İade/Storno beendet bzw. gekürzt
-  "Süper İlan iptal edildi": "Süper İlan скасовано",
-  "Süper İlan süren kısaldı": "Термін Süper İlan скорочено",
-  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Süper İlan для вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}. Оголошення залишається опублікованим як зазвичай.",
-  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Термін Süper İlan для вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.",
+  "Süper İlan iptal edildi": "Супер-оголошення скасовано",
+  "Süper İlan süren kısaldı": "Термін Супер-оголошення скорочено",
+  "\"{ilan}\" ilanının Süper İlan’ı {siparis} numaralı siparişin iadesi nedeniyle sona erdi. Ücret iadesi: {tutar}. İlanın normal şekilde yayında kalmaya devam ediyor.": "Супер-розміщення вашого оголошення «{ilan}» завершено через повернення замовлення {siparis}. Повернення: {tutar}. Оголошення залишається опублікованим як зазвичай.",
+  "\"{ilan}\" ilanının Süper İlan süresi {siparis} numaralı siparişin iadesi nedeniyle kısaldı. Ücret iadesi: {tutar}.": "Термін Супер-розміщення вашого оголошення «{ilan}» скорочено через повернення замовлення {siparis}. Повернення: {tutar}.",
   // Fix 6: Favorilere benzer Süper İlan (Glocke)
-  "Favorine benzer Süper İlan": "Süper İlan, схоже на ваше обране",
+  "Favorine benzer Süper İlan": "Супер-оголошення, схоже на ваше обране",
   "\"{ilan}\" · {fiyat} · {sehir}": "«{ilan}» · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "«{ilan}» · {fiyat}",
   "\"{ilan}\" · {sehir}": "«{ilan}» · {sehir}",

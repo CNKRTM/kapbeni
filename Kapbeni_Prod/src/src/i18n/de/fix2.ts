@@ -24,7 +24,7 @@ const s: Record<string, string> = {
   "İade edilecek tutar": "Erstattungsbetrag",
   "İade edilen: {tutar}": "Erstattet: {tutar}",
   "Kesinti, ödeme kuruluşu ve işlem masrafları içindir ve iade edilmez.": "Der Abzug deckt Zahlungsdienstleister- und Bearbeitungskosten und wird nicht erstattet.",
-  "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "Süper İlan endet sofort; deine Anzeige bleibt als normale Anzeige online.",
+  "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "Die Super-Anzeige endet sofort; deine Anzeige bleibt als normale Anzeige online.",
   "Paket hakların hesabından kaldırılır.": "Die Paketleistungen werden aus deinem Konto entfernt.",
   "Not (isteğe bağlı)": "Notiz (optional)",
   "{tutar} iade edileceğini ve kesintinin iade edilmeyeceğini onaylıyorum.": "Ich bestätige, dass {tutar} erstattet werden und der Abzug nicht erstattet wird.",

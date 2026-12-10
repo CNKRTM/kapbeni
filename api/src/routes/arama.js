@@ -103,7 +103,8 @@ function meiliGruppen(s) {
   if (s.max != null) f.push(`fiyat <= ${s.max}`)
   if (f.length) g.fiyat = f
   if (s.durum.length) g.durum = [`durum IN [${s.durum.map(zit).join(', ')}]`]
-  if (s.videolu) g.video = ['has_video = true']
+  // K6 (Fix 8a): Video zählt nur bei laufendem Süper (has_video im Index ist schon so gesetzt, Ablaufzeit hier zusätzlich)
+  if (s.videolu) g.video = require('../lib/videoSuper').yalnizSuper() ? [`has_video = true AND super = true AND super_bitis > ${Date.now()}`] : ['has_video = true']
   if (s.marka) g.marka = [`marka = ${zit(s.marka)}`]
   for (const [a, w] of Object.entries(s.oz)) g['oz:' + a] = [`oz.${a} IN [${w.map(zit).join(', ')}]`]
   for (const [a, r] of Object.entries(s.ozAralik)) {
@@ -122,7 +123,7 @@ const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'katego
 const hitZuIlan = (h) => ({
   uuid: h.uuid, baslik: h.baslik, fiyat: h.fiyat, kategori_ad: h.kategori_ad, kategori_slug: h.kategori_slug,
   sehir: h.sehir, ilce: h.ilce, ana_foto: h.ana_foto, durum: h.durum, created_at: h.created_at,
-  ozellik_degerleri: h.oz || null, has_video: !!h.has_video, pazarlik: !!h.pazarlik, ad: h.satici_ad || '',
+  ozellik_degerleri: h.oz || null, has_video: !!h.has_video && (!require('../lib/videoSuper').yalnizSuper() || (!!h.super && Number(h.super_bitis) > Date.now())), pazarlik: !!h.pazarlik, ad: h.satici_ad || '',
   aciklama: String(h.aciklama || '').slice(0, 200), one_cikan: h.one_cikan || 0, test_verisi: !!h.test_verisi,
   // Sitzung 21: Süper nur, solange das Enddatum im Dokument in der Zukunft liegt (Index wird beim Ablauf ohnehin nachgezogen)
   super: !!h.super && Number(h.super_bitis) > Date.now(),
@@ -202,7 +203,7 @@ function pgWhere(s) {
   if (s.min != null) w.push(`i.fiyat >= ${add(s.min)}`)
   if (s.max != null) w.push(`i.fiyat <= ${add(s.max)}`)
   if (s.durum.length) w.push(`i.durum = ANY(${add(s.durum)})`)
-  if (s.videolu) w.push('i.has_video = true')
+  if (s.videolu) w.push(require('../lib/videoSuper').videoSql('i'))   // K6
   const ozE = (alan, bed) => `EXISTS (SELECT 1 FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
       WHERE v.ilan_id=i.id AND t.alan_adi=${add(alan)} AND ${bed})`
   if (s.marka) w.push(ozE('marka', `lower(v.deger)=lower(${add(s.marka)})`))
@@ -224,7 +225,7 @@ async function pgSuche(s, alanlar) {
     : `(${superSql('i')}) DESC, i.created_at DESC`
   const n = params.length
   const { rows } = await query(`SELECT i.uuid, i.baslik, left(i.aciklama, 200) AS aciklama, i.fiyat, k.ad AS kategori_ad, k.slug AS kategori_slug,
-      i.sehir, i.ilce, i.durum, i.created_at, i.has_video, i.pazarlik, i.test_verisi, ${superSql('i')} AS super,
+      i.sehir, i.ilce, i.durum, i.created_at, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.pazarlik, i.test_verisi, ${superSql('i')} AS super,
       (CASE WHEN ${superSql('i')} THEN 3 ELSE 0 END) AS one_cikan,
       (SELECT kb_gorunen_ad(u) FROM users u WHERE u.id=i.user_id) AS ad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
@@ -232,7 +233,7 @@ async function pgSuche(s, alanlar) {
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
         WHERE v.ilan_id=i.id) AS ozellik_degerleri
     ${PG_FROM} WHERE ${where} ORDER BY ${order} LIMIT $${n + 1} OFFSET $${n + 2}`, [...params, s.limit, (s.sayfa - 1) * s.limit])
-  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, i.has_video, i.fiyat, k.slug s1, k2.slug s2, k3.slug s3 ${PG_FROM} WHERE ${where}`
+  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.fiyat, k.slug s1, k2.slug s2, k3.slug s3 ${PG_FROM} WHERE ${where}`
   const [cnt, kat, sehir, ilce, durum, fiyat] = await Promise.all([
     query(`SELECT count(*)::int c, count(*) FILTER (WHERE has_video)::int v FROM (${sub}) f`, params),
     query(`SELECT s, count(*)::int c FROM (${sub}) f CROSS JOIN LATERAL unnest(ARRAY[s1,s2,s3]) s WHERE s IS NOT NULL GROUP BY s`, params),

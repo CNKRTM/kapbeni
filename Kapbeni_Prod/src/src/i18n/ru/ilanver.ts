@@ -108,7 +108,6 @@ const s: Record<string, string> = {
   'ör. Satılık 3+1 daire, deniz manzaralı': 'напр. Продаётся квартира 3+1 с видом на море',
   'ör. Tertemiz iPhone 15 Pro, 256 GB': 'напр. iPhone 15 Pro в идеальном состоянии, 256 ГБ',
   'Hazırlanıyor…': 'Подготовка…',
-  'KI ile açıklama öner': 'Предложить описание с ИИ',
   'Öneriyi kontrol et; telefon, IBAN veya WhatsApp bilgisi ekleme.': 'Проверьте предложение; не добавляйте телефон, IBAN или WhatsApp.',
   'Ürünü, durumunu ve önemli detayları anlat.': 'Опишите товар, его состояние и важные детали.',
   'en az 10 karakter': 'не менее 10 символов',

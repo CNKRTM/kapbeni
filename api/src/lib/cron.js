@@ -145,7 +145,7 @@ function kayitliAramaSql(s) {
   if (f.il) { p.push(faltenJs(f.il)); w.push(`${faltenSql("COALESCE(i.sehir,'')")} = $${p.length}`); }
   if (f.ilce) { p.push(faltenJs(f.ilce)); w.push(`${faltenSql("COALESCE(i.ilce,'')")} = $${p.length}`); }
   if (Array.isArray(f.durum) && f.durum.length) { p.push(f.durum.map(String)); w.push(`i.durum = ANY($${p.length}::text[])`); }
-  if (f.videolu) w.push('COALESCE(i.has_video,false)=true');
+  if (f.videolu) w.push(require('./videoSuper').videoSql('i'));   // K6: nur sichtbare Videos (Süper)
   return { sql: `SELECT count(*)::int AS n, (array_agg(i.baslik ORDER BY i.created_at DESC))[1] AS son
     FROM ilanlar i WHERE ${w.join(' AND ')}`, p };
 }
@@ -306,6 +306,14 @@ plan('ilan_yayinda_mail', '* * * * *', async () => {
 plan('benzer_super', '37 * * * *', async () => {
   try { const o = await require('./benzerSuper').lauf(); if (o.gonderilen || o.hata) console.log('[CRON] Benzer Süper:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Benzer Süper hatası:', err.message); }
+});
+
+// Fix-Paket 8a (K6, 10.12.2026): Video nur für Süper İlan – täglich 04:40 „seit wann ohne Süper“ pflegen
+// (ilanlar.video_gizli_at) und Videos löschen, die seit über 90 Tagen ohne Süper sind (Protokoll video_silme_log).
+// Läuft nie in der Testinstanz (KAPBENI_TEST_INSTANZ=1 lädt cron.js gar nicht).
+plan('video_super', '40 4 * * *', async () => {
+  try { const o = await require('./videoSuper').gunlukLauf(); if (o.silinen || o.isaretlenen || o.temizlenen) console.log('[CRON] Video/Süper:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Video/Süper hatası:', err.message); }
 });
 
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)

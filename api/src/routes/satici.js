@@ -75,7 +75,7 @@ router.get('/:id/ilanlar', async (req, res) => {
     if (!u.rows[0]) return res.json({ ilanlar: [] })
     const r = await pool.query(
       // E-Fix #5: test_verisi (Örnek-Abzeichen), pazarlik, Merkmale (Preiseinheit), Foto-Rückfall wie in der Liste
-      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, i.test_verisi, i.pazarlik, i.has_video,
+      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, i.test_verisi, i.pazarlik, ${require('../lib/videoSuper').videoSql('i')} AS has_video,   -- K6: Video nur bei Süper
               ${require('../lib/superIlan').superSql('i')} AS super,
               (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
           JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri, k.ad AS kategori_ad, k.slug AS kategori_slug,

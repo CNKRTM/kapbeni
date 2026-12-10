@@ -13,12 +13,14 @@ const STANDARD = {
   lg_px: 1200, lg_q: 75, sm_px: 480, sm_q: 70,
   video_max_sn: 60, video_yukseklik: 720, video_crf: 28, video_ses_kbit: 64, video_max_mb: 10,   // P10: gespeichert ≤ 10 MB
   paralel: 2,
+  video_yalniz_super: 1,   // Fix-Paket 8a (K6): 1 = Video nur bei aktivem Süper (lib/videoSuper.js), 0 = für alle
 };
 // [min, max] — Video hoechstens 60 s und hoechstens 2 parallel sind harte Vorgaben.
 const GRENZEN = {
   lg_px: [800, 2000], lg_q: [50, 95], sm_px: [240, 800], sm_q: [40, 95],
   video_max_sn: [5, 60], video_yukseklik: [360, 1080], video_crf: [18, 35], video_ses_kbit: [48, 192], video_max_mb: [4, 10],
   paralel: [1, 2],
+  video_yalniz_super: [0, 1],
 };
 
 function begrenzen(k, v) {

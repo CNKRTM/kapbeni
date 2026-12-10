@@ -129,8 +129,17 @@ async function inseratMitVideo(token, video) {
   for (const [k, v] of Object.entries({ baslik: TITEL, aciklama: 'Automatischer Videotest, wird sofort gelöscht.', fiyat: '100',
     kategori_id: String(kat), sehir: 'Aksaray', ilce: 'Merkez', durum: 'kullanilmis' })) f.append(k, v);
   f.append('fotograflar', new Blob([await handyFoto()], { type: 'image/jpeg' }), 'handy.jpg');
-  f.append('video', new Blob([video], { type: 'video/mp4' }), 'test.mp4');
-  return api('POST', '/ilanlar', { token, form: f });
+  // Fix 8a (K6): Video nur bei aktivem Süper. Deshalb erst ohne Video anlegen, Süper NUR an dieser
+  // Testanzeige per SQL setzen und das Video per PUT nachreichen (wie „İlanı düzenle“ nach dem Süper-Kauf).
+  const a = await api('POST', '/ilanlar', { token, form: f });
+  if (a.status !== 201) return a;
+  const uuid = a.body.ilan.uuid;
+  await q("UPDATE ilanlar SET boost_type='super', boost_bitis=now() + interval '1 hour' WHERE uuid=$1 AND user_id=$2 AND baslik=$3", [uuid, TESTKONTO, TITEL]);
+  const v = new FormData();
+  v.append('video', new Blob([video], { type: 'video/mp4' }), 'test.mp4');
+  const r = await api('PUT', `/ilanlar/${uuid}`, { token, form: v });
+  r.uuid = uuid;
+  return r;
 }
 async function warteAufJob(id, sek = 90) {
   for (let i = 0; i < sek; i++) {
@@ -141,12 +150,19 @@ async function warteAufJob(id, sek = 90) {
   throw new Error(`Job ${id} nicht fertig geworden`);
 }
 
-test('Video laenger als 60 s: 400 schon vor dem Anlegen', async () => {
+test('Video laenger als 60 s: 400, kein Video angelegt', async () => {
   const token = await tokenFuer(TESTKONTO);
   const vorher = (await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1 AND baslik=$2', [TESTKONTO, TITEL])).rows[0].n;
   const r = await inseratMitVideo(token, testVideo(65, '160x120'));
-  assert.strictEqual(r.status, 400, JSON.stringify(r.body));
-  assert.match(r.body.hata, /en fazla 60 saniye/);
+  try {
+    assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+    assert.match(r.body.hata, /en fazla 60 saniye/);
+    // Fix 8a: die Anzeige gibt es (ohne Video), am Video hat sich nichts geändert
+    const v = (await q('SELECT video_url, video_is_id FROM ilanlar WHERE uuid=$1', [r.uuid])).rows[0];
+    assert.ok(v && !v.video_url && !v.video_is_id, 'kein Video angelegt');
+  } finally {
+    if (r.uuid) { await api('DELETE', `/ilanlar/${r.uuid}`, { token }); await arsivAufraeumen(r.uuid); }
+  }
   const nachher = (await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1 AND baslik=$2', [TESTKONTO, TITEL])).rows[0].n;
   assert.strictEqual(nachher, vorher);
 });
@@ -158,9 +174,9 @@ test('Video: Job → 720p H.264/AAC/faststart + WebP-Poster; kaputte Datei → h
   let uuid = null;
   try {
     const r = await inseratMitVideo(token, testVideo(3, '1920x1080'));
-    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-    uuid = r.body.ilan.uuid;
-    assert.strictEqual(r.body.ilan.video_durum, 'isleniyor');
+    uuid = r.uuid || null;
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.strictEqual((await q('SELECT video_durum FROM ilanlar WHERE uuid=$1', [uuid])).rows[0].video_durum, 'isleniyor');
     let d = (await api('GET', `/ilanlar/${uuid}`, { token })).body;
     assert.ok(!d.video_url || d.video_durum === 'tamam', 'vor dem Ende kein halbes Video');
     const job = (await q("SELECT id FROM medya_isleri WHERE ilan_uuid=$1 AND tip='video' ORDER BY id DESC LIMIT 1", [uuid])).rows[0];

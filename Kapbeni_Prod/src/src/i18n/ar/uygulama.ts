@@ -19,7 +19,7 @@ const s: Record<string, string> = {
   'Bildirimlere izin ver': 'السماح بالإشعارات',
   'Bildirimlere izin verildi': 'تم السماح بالإشعارات',
   'Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.': 'اختبر ما إذا كانت الإشعارات تصل إلى هاتفك. يمكنك إغلاق التطبيق والانتظار.',
-  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'سنخبرك فورًا عندما يكتب لك مشترٍ أو يصل عرض. اختر الإشعارات التي تريدها من Hesabım › Bildirimler.',
+  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'سنخبرك فورًا عندما يكتب لك مشترٍ أو يصل عرض. اختر الإشعارات التي تريدها من حسابي › الإشعارات.',
   'Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.': 'لا يمكن فتح هذا الإعداد مباشرة في هذا الإصدار. افتحه من الإعدادات › التطبيقات › Kap Beni.',
   'Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.': 'لا يوجد هاتف مسجل لهذا الحساب. سجّل الدخول في تطبيق Kap Beni واسمح بالإشعارات.',
   'Bu sürüm artık desteklenmiyor. Devam etmek için Kap Beni’yi güncelle.': 'هذا الإصدار لم يعد مدعومًا. حدّث Kap Beni للمتابعة.',
@@ -85,6 +85,6 @@ const s: Record<string, string> = {
   'İzin ver': 'السماح',
   'Şimdi değil': 'ليس الآن',
   '“Arka planda yüksek güç tüketimi”ne izin ver (Ayarlar › Pil).': 'اسمح بـ „استهلاك طاقة عالٍ في الخلفية“ (الإعدادات › البطارية).',
-  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '„Kap Beni“ يشغّل صوتنا القصير الخاص. „Telefonun sesi“ يستخدم صوت إشعارات هاتفك.',
+  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '«Kap Beni» يشغّل صوتنا القصير الخاص. «صوت الهاتف» يستخدم صوت إشعارات هاتفك.',
 }
 export default s

@@ -106,6 +106,12 @@ export function tk(tr: string): string {
   return dbKatalog[tr]?.[aktif] || katalog[tr] || tr
 }
 
+/** Fix 8a (E4): Kategoriepfad „A › B › C“ aus der DB, jedes Glied über tk() übersetzt. */
+export function tkYol(yol: string | null | undefined): string {
+  if (!yol) return ''
+  return String(yol).split(' › ').map((x) => tk(x.trim())).join(' › ')
+}
+
 // P9 (08.12.2026): Übersetzungen aus dem Admin (GET /api/kategoriler/katalog-ceviri) gehen den
 // statischen Sprachdateien vor. Geladen von data/kategoriAgac.ts zusammen mit dem Kategoriebaum.
 let dbKatalog: Record<string, Partial<Record<string, string>>> = {}

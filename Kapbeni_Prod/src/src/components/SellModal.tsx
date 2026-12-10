@@ -92,6 +92,10 @@ export interface IlanVorgabe {
   ilce: string
   fotograflar: string[]    // URLs in Anzeigereihenfolge
   videoUrl: string | null
+  /** Fix-Paket 8a (K6): İlan hat gerade ein aktives bezahltes Süper (API-Feld `super` aus GET /ilanlar/:uuid,
+   *  = boost_type='super' AND boost_bitis > now()). Nur dann ist das Video-Feld offen. */
+  superAktif?: boolean
+  videoSilinme?: string | null
   /** Kategorie-Merkmale { tanim_id: wert } aus GET /api/ilanlar/:uuid */
   ozellikler?: Record<string, string>
   pazarlik?: boolean
@@ -322,6 +326,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const secimBekliyor = useRef(false)
   const startMitWahl = useRef(schritt === -1).current
   const videoRef = useRef<HTMLInputElement>(null)
+  // Fix-Paket 8a (K4): in der App bei JEDEM Foto (bis 8) die Wahl Kamera oder Galerie wie beim ersten;
+  // ein Kamerafoto geht wie beim ersten durch „Fotoğrafı ayarla“ (FotoKirp, Standard Orijinal)
+  const kameraRef = useRef<HTMLInputElement>(null)
+  const [fotoKaynak, setFotoKaynak] = useState(false)
+  const [fotoKirp, setFotoKirp] = useState<File | null>(null)
+  // Fix-Paket 8a (K6): Video nur bei aktivem bezahltem Süper (beim Neuanlegen nie)
+  const videoErlaubt = bearbeiten && !!vorgabe?.superAktif
 
   // ── Fix 3 (Punkt 8): Entwurf lokal sichern, beim Schließen nachfragen, beim Öffnen anbieten ──
   const konto = user?.id != null ? String(user.id) : ''
@@ -382,6 +393,25 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     setTaslakTeklif(null)
   }
   const taslakYeni = () => { if (konto) taslakSil(konto); setTaslakTeklif(null) }
+
+  // ── Fix-Paket 8a (K3): İl/İlçe vorbelegen – zuletzt verwendeter Ort (neueste eigene Anzeige, auch pasif),
+  // sonst Profil (Hesabım). Nur beim Neuanlegen und nur, solange das Feld noch leer ist; bleibt änderbar.
+  const konumRef = useRef({ city, district })
+  konumRef.current = { city, district }
+  const konumVorbelegt = useRef(false)
+  useEffect(() => {
+    if (bearbeiten || !konto || konumVorbelegt.current) return
+    konumVorbelegt.current = true
+    const profil = { il: String(user?.sehir || '').trim(), ilce: String(user?.ilce || '').trim() }
+    ve.get<{ il: string | null; ilce: string | null }>('/ilanlar/son-konum')
+      .then((d) => (d && d.il ? { il: String(d.il).trim(), ilce: String(d.ilce || '').trim() } : profil))
+      .catch(() => profil)
+      .then((k) => {
+        if (!k.il || konumRef.current.city.trim()) return
+        setCity(k.il); setDistrict(k.ilce)
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bearbeiten, konto])
 
   // P15: nur eine geprüfte Kimlik zählt (Status vom Server, die T.C. selbst kommt nie an)
   const kimlikOk = kimlikTamamMi(user)
@@ -576,6 +606,18 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     setBilder((p) => [...p, ...nehmen.map((datei) => ({ art: 'neu' as const, datei, vorschau: URL.createObjectURL(datei) }))])
     return nehmen
   }
+  /** K4: Kamerafoto prüfen (Format/HEIC wie beim ersten) und zum Zuschnitt geben */
+  const kameraFotoSecildi = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const roh = Array.from(e.target.files || [])
+    if (e.target) e.target.value = ''
+    if (!roh.length) return
+    setFotoHazirlaniyor('okunuyor')
+    try {
+      setFotoKirp(await okunurFoto(roh[0], { onDonusum: () => setFotoHazirlaniyor('donusum') }))
+    } catch (err) {
+      setErrors((p) => ({ ...p, foto: fotoHataMetni(err, roh[0].name) }))
+    } finally { setFotoHazirlaniyor('') }
+  }
   const removeImage = (idx: number) => {
     setBilder((p) => {
       const weg = p[idx]
@@ -591,6 +633,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const f = (e.target.files || [])[0]
     if (e.target) e.target.value = ''
     if (!f) return
+    if (!videoErlaubt) { setErrors((p) => ({ ...p, video: t("Video, Süper İlan'a özeldir.") })); return }
     if (!VIDEO_TYPEN.includes(f.type)) { setErrors((p) => ({ ...p, video: t('Sadece MP4, WebM veya MOV yükleyebilirsiniz.') })); return }
     if (f.size > VIDEO_BYTE) { setErrors((p) => ({ ...p, video: t('Video en fazla 90MB olabilir (seçilen: {mb}MB).', { mb: (f.size / 1048576).toFixed(1) }) })); return }
     const neueUrl = URL.createObjectURL(f)
@@ -668,7 +711,6 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const modelOrnek = () => hauptId === 'araba' || hauptId === 'diger-araclar' ? t('ör. Clio 1.0 TCe')
     : hauptId === 'motosiklet' ? t('ör. PCX 125')
     : hauptId === 'telefon' ? t('ör. iPhone 15 Pro')
-    : hauptId === 'elektronik' ? t('ör. ürün üzerindeki model adı veya numarası')
     : t('ör. model adı veya numarası')
   // Paket E: auch Ebene 3; `liste` für den frisch geladenen Baum nach einer neu angelegten Kategorie
   const kategoriTreffer = (k?: string, liste: Category[] = kategoriler) => {
@@ -1092,7 +1134,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         await Promise.resolve(onSave({
           uuid: vorgabe.uuid, baslik: title.trim(), aciklama: description.trim(), fiyat, kategoriSlug: slug,
           durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik: pazarlikWert, ...teslim,
-          neueDateien, video, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
+          neueDateien, video: videoErlaubt ? video : null, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
         }))
         return
       }
@@ -1112,7 +1154,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         isFavorite: false,
         condition: DURUM_ETIKET[condition] || '',
       }
-      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, video, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
+      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, videoErlaubt ? video : null, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
       // Fix 3: veröffentlicht → Entwurf verwerfen
       if (sonuc?.ilan?.uuid && konto) taslakSil(konto)
@@ -1338,7 +1380,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               <div className="iv-lbrow">
                 <label htmlFor="iv_aciklama">{lab(t('Açıklama'), true)}</label>
                 <button type="button" className="iv-mini" onClick={kiOner} disabled={kiLaeuft}>
-                  <i className="ti ti-sparkles" aria-hidden="true" />{kiLaeuft ? t('Hazırlanıyor…') : t('KI ile açıklama öner')}
+                  <i className="ti ti-sparkles" aria-hidden="true" />{kiLaeuft ? t('Hazırlanıyor…') : t('YZ ile açıklama öner')}
                 </button>
               </div>
               {kiOneri && (
@@ -1381,6 +1423,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <h2>{t('Fotoğraflar')}<span style={{ color: 'var(--red)' }}>*</span>
         <small>{t('En az 1, en fazla {n} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.', { n: FOTO_MAX })}</small></h2>
       <input ref={fileRef} type="file" multiple accept="image/*" hidden onChange={handleFiles} />
+      <input ref={kameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void kameraFotoSecildi(e)} />
       <div className="iv-ph" data-f="foto">
         {bilder.map((b, i) => (
           <div key={b.art === 'bestand' ? b.url : b.vorschau}>
@@ -1390,12 +1433,27 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         ))}
         {bilder.length < FOTO_MAX && (
-          <button type="button" className="add" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="add" data-testid="iv-foto-ekle" aria-expanded={IST_APP ? fotoKaynak : undefined}
+            onClick={() => (IST_APP ? setFotoKaynak((v) => !v) : fileRef.current?.click())} disabled={!!fotoHazirlaniyor}>
             <i className="ti ti-camera-plus" aria-hidden="true" />{t('Fotoğraf ekle')}
             <small style={{ fontWeight: 600, color: 'var(--mute)' }}>{bilder.length} / {FOTO_MAX}</small>
           </button>
         )}
       </div>
+      {IST_APP && fotoKaynak && bilder.length < FOTO_MAX && (
+        <div role="group" aria-label={t('Fotoğrafı nereden eklemek istersin?')} data-testid="iv-foto-kaynak">
+          <p className="iv-note" style={{ marginTop: 12 }}>{t('Fotoğrafı nereden eklemek istersin?')}</p>
+          <div className="iv-yz-kaynak">
+            <button type="button" onClick={() => { setFotoKaynak(false); kameraRef.current?.click() }}><i className="ti ti-camera" aria-hidden="true" />{t('Kamerayla çek')}</button>
+            <button type="button" onClick={() => { setFotoKaynak(false); fileRef.current?.click() }}><i className="ti ti-photo" aria-hidden="true" />{t('Galeriden seç')}</button>
+          </div>
+        </div>
+      )}
+      {fotoKirp && (
+        <FotoKirp datei={fotoKirp}
+          onAbbruch={() => setFotoKirp(null)}
+          onFertig={(f) => { setFotoKirp(null); void dateienUebernehmen([f]) }} />
+      )}
       {bad.has('foto') && <div className="iv-err">{t('En az bir fotoğraf ekle.')}</div>}
       {fotoHazirlaniyor === 'donusum' && <p className="iv-note" role="status">{t('Bu fotoğraf biçimi telefonda açılamıyor; Kap Beni sunucusunda JPEG’e dönüştürülüyor (kaydedilmez)…')}</p>}
       {errors.foto && <div className="iv-err" role="alert">{errors.foto}</div>}
@@ -1404,8 +1462,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
       <div className="iv-vid">
         <div className="iv-lbrow"><span className="iv-lb">{t('Video')}{' '}<span className="iv-opt">{t('isteğe bağlı')}</span></span><span className="iv-opt">{videoVorschau ? '1 / 1' : '0 / 1'}</span></div>
-        <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={handleVideo} />
-        {videoVorschau ? (
+        <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={handleVideo} disabled={!videoErlaubt} />
+        {/* Fix-Paket 8a (K6): ohne aktives Süper sichtbar, aber gesperrt (beim Neuanlegen immer). Ein schon
+            vorhandenes Video bleibt sichtbar und lässt sich entfernen, aber nicht ersetzen. */}
+        {!videoErlaubt && !videoVorschau ? (
+          <button type="button" className="add" disabled aria-disabled="true" data-testid="iv-video-kilitli" style={{ opacity: 0.55, cursor: 'not-allowed' }}>
+            <i className="ti ti-lock" aria-hidden="true" />{t('Video ekle')}
+          </button>
+        ) : videoVorschau ? (
           <div style={{ position: 'relative' }}>
             <video src={videoVorschau} controls playsInline />
             <button type="button" onClick={removeVideo} aria-label={t('Videoyu kaldır')}
@@ -1414,7 +1478,14 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         ) : (
           <button type="button" className="add" onClick={() => videoRef.current?.click()}><i className="ti ti-video-plus" aria-hidden="true" />{t('Video ekle')}</button>
         )}
-        <div className="iv-hint">{t('1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.')}</div>
+        {videoErlaubt
+          ? <div className="iv-hint">{t('1 video, en fazla 60 saniye ve 90MB (MP4, WebM, MOV). Kaydettikten sonra en fazla 10MB olacak şekilde küçültülür (720p); orijinal dosya saklanmaz.')}</div>
+          : <div className="iv-hint" data-testid="iv-video-super"><i className="ti ti-lock" aria-hidden="true" /> {t("Video, Süper İlan'a özeldir.")}{' '}
+              {bearbeiten ? t('İlanın Süper olduğunda video ekleyebilirsin.') : t('İlanın yayına girdikten sonra Süper yapıp video ekleyebilirsin.')}</div>}
+        {bearbeiten && !videoErlaubt && videoVorschau && vorgabe?.videoSilinme && (
+          <div className="iv-hint" data-testid="iv-video-gizli"><i className="ti ti-eye-off" aria-hidden="true" />{' '}
+            {t('Videonuz gizlendi: video yalnız Süper İlanlarda görünür. {tarih} tarihine kadar Süper alınmazsa video silinir.', { tarih: new Date(vorgabe.videoSilinme).toLocaleDateString(yerel()) })}</div>
+        )}
         {errors.video && <div className="iv-err">{errors.video}</div>}
       </div>
       <p className="iv-note">{t('İpucu: Gün ışığında, sade bir arka planla ve farklı açılardan çek.')}{maske === 'emlak' ? ' ' + t('Emlakta her odadan bir fotoğraf iyi olur.') : ''}</p>
@@ -1474,18 +1545,17 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const sYayinla = () => (
     <>
       <div className="iv-box">
-        <h2>{t('Kimlik ve yayın')}</h2>
-        <div className="iv-tcb">
+        {/* Fix-Paket 8a (K7): geprüfte Kimlik → keine Kimlik-Karte, kein „doğrulandı“-Hinweis, Titel nur „Yayınla“ */}
+        <h2>{kimlikOk ? t('Yayınla') : t('Kimlik ve yayın')}</h2>
+        {!kimlikOk && <div className="iv-tcb">
           <i className="ti ti-id" aria-hidden="true" />
           <div>
             <b>{t('Kimlik doğrulama')}</b>
             <p>{t('Kap Beni’de tek kontrol satıcının kimliğidir. Kimliğin, kartının çipinden okunur ve yüzünle eşleştirilir; numaran kimseye gösterilmez.')}
               {(user as any)?.hesap_tipi === 'kurumsal' ? ' ' + t('(kurumsal hesaplarda yetkili kişinin)') : ''}</p>
           </div>
-        </div>
-        {kimlikOk ? (
-          <div className="iv-tcok" data-testid="iv-kimlik-ok"><i className="ti ti-circle-check" aria-hidden="true" />{t('Kimliğin doğrulandı ✓')}</div>
-        ) : bearbeiten ? null : (
+        </div>}
+        {kimlikOk || bearbeiten ? null : (
           <div className="iv-kimlik-bekliyor" data-testid="iv-kimlik-bekliyor"
             style={{ border: '1px solid #f59e0b', background: '#fffbeb', borderRadius: 12, padding: '12px 14px', margin: '10px 0' }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 800, color: '#b45309' }}>
@@ -1602,7 +1672,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 <div className="iv-h">
                   <span className="kb-eyebrow">{bearbeiten ? t('İlanı düzenle') : t('İlan ver')}</span>
                   <h1>{bearbeiten ? t('İlanını güncelle') : t('Birkaç adımda ilanını yayınla')}</h1>
-                  <p>{t('Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.')}</p>
+                  <p>{kimlikOk ? t('Kategori, bilgiler, fotoğraflar ve fiyat.') : t('Kategori, bilgiler, fotoğraflar, fiyat ve kimlik.')}</p>
                 </div>
                 {taslakTeklif && (
                   <div className="iv-box" role="status" data-testid="taslak-teklif" style={{ margin: '0 0 14px' }}>
@@ -1635,7 +1705,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
                 {schritt === 2 && sFotos()}
                 {schritt === 3 && sFiyat()}
                 {schritt === 4 && sYayinla()}
-                <KbMehrHinweis ziel={ivmRef} unten={84} abh={[schritt]} />
+                {/* Fix-Paket 8a (E7): die Pille verdeckte in Schritt 2 die Beschreibung und in Schritt 5 die Vorschau –
+                    sie verschwindet, sobald eines dieser Elemente in den sichtbaren Bereich kommt; in Schritt 5 ganz aus */}
+                {schritt !== 4 && <KbMehrHinweis ziel={ivmRef} unten={84} abh={[schritt]} frei="#iv_aciklama, .iv-vid, [data-f='kural'], [data-f='il']" />}
                 {schritt >= 0 && <div className="iv-act">
                   <button type="button" className="kb-btn kb-btn-ghost" style={{ visibility: schritt || startMitWahl ? 'visible' : 'hidden' }} onClick={() => geheZu(schritt === 0 ? -1 : Math.max(0, schritt - 1))}>{t('‹ Geri')}</button>
                   <small>{schritt ? t('Adım {n} / 5 · {ad}', { n: schritt + 1, ad: t(SCHRITTE[schritt]) }) : ''}</small>

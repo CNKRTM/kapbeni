@@ -16,13 +16,13 @@ import { ve } from '../../api'
 import { t, aktifDil, yerel } from '../../lib/dil'
 import { IST_APP, APP_INDIR_URL } from '../../lib/app'
 import { ayarAc, cihazBilgi, type CihazBilgi, type AyarHedef } from '../../lib/cihaz'
-import { izinDurumu, izinIste, type PushIzin } from '../../lib/push'
+import { izinDurumu, izinIste, pushKayitHatasi, pushYenidenKaydet, type PushIzin } from '../../lib/push'
 import { sesCal, sesTercihiYaz } from './UygulamaIciBildirim'
 import AcKapat from './AcKapat'
 
 type Tur = 'mesajlar' | 'teklifler' | 'fiyat' | 'hesap' | 'degerlendirme'
 type Ses = 'kapbeni' | 'telefon' | 'sessiz'
-interface Tercih { turler: Record<Tur, boolean>; ses: Ses; cihaz: number; sunucu: 'hazir' | 'kapali' | 'yapilandirilmamis'; benzer_super?: { acik: boolean; zaman: string | null } }
+interface Tercih { turler: Record<Tur, boolean>; ses: Ses; cihaz: number; sunucu: 'hazir' | 'kapali' | 'yapilandirilmamis'; benzer_super?: { acik: boolean; zaman: string | null; gunluk_max?: number; sessiz_bas?: number; sessiz_bit?: number } }
 
 const TURLER: { key: Tur; label: string; desc: string; icon: string }[] = [
   { key: 'mesajlar', label: 'Mesajlar', desc: 'Yeni mesaj geldiğinde', icon: 'ti-message-circle' },
@@ -122,7 +122,17 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
     try {
       const r = await ve.post<{ durum: string; gonderildi: number; cihaz: number; hata?: string }>('/bildirimler/push-deneme', {})
       if (r.durum === 'yapilandirilmamis') setDeneme({ yuk: false, ok: false, mesaj: t('Bildirim sunucusu henüz kurulmadı. Kurulunca bildirimler otomatik başlar.') })
-      else if (!r.cihaz) setDeneme({ yuk: false, ok: false, mesaj: t('Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.') })
+      else if (!r.cihaz) {
+        // Fix 8a (E3): In der App mit erteilter Erlaubnis ist „melde dich an und erlaube“ irreführend –
+        // dann konnte dieses Gerät nicht registriert werden. Neuer Versuch im Hintergrund.
+        const hata = pushKayitHatasi()
+        if (IST_APP && izin === 'granted') {
+          pushYenidenKaydet()
+          setDeneme({ yuk: false, ok: false, mesaj: hata
+            ? t('Bu telefon bildirimler için henüz kaydedilemedi (hata: {hata}). Uygulama birkaç dakika içinde tekrar deneyecek; sorun sürerse uygulamayı kapatıp yeniden aç.', { hata })
+            : t('Bu telefon bildirimler için henüz kaydedilemedi. Uygulama birkaç dakika içinde tekrar deneyecek; sorun sürerse uygulamayı kapatıp yeniden aç.') })
+        } else setDeneme({ yuk: false, ok: false, mesaj: t('Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.') })
+      }
       else if (r.gonderildi > 0) setDeneme({ yuk: false, ok: true, mesaj: t('Deneme bildirimi gönderildi. Birkaç saniye içinde telefonunda görünmeli.') })
       else setDeneme({ yuk: false, ok: false, mesaj: t('Gönderilemedi: {hata}', { hata: r.hata || '—' }) })
     } catch (e) { setDeneme({ yuk: false, ok: false, mesaj: (e as Error)?.message || t('Gönderilemedi.') }) }
@@ -179,7 +189,10 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
           <div className="kb-ba-satir">
             <i className="ti ti-heart" />
             <div><b>{t('Favorilerime benzer Süper İlanlar')}</b>
-              <small>{t('Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın. Günde en fazla 2 bildirim, gece gönderilmez. İstediğin zaman kapatabilirsin.')}</small>
+              {/* Fix 8a (E5): Tageshöchstzahl aus der Admin-Einstellung (GET /bildirimler/push-tercih → benzer_super.gunluk_max) */}
+              <small>{t('Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın.')}{' '}
+                {(() => { const n = tercih?.benzer_super?.gunluk_max; return n == null ? t('Gece gönderilmez.') : n <= 0 ? t('Bu öneriler şu anda gönderilmiyor.') : n === 1 ? t('Günde en fazla 1 bildirim, gece gönderilmez.') : t('Günde en fazla {n} bildirim, gece gönderilmez.', { n }) })()}{' '}
+                {t('İstediğin zaman kapatabilirsin.')}</small>
               {tercih?.benzer_super?.zaman && <small>{t(tercih.benzer_super.acik ? 'Açıldı: {tarih}' : 'Kapatıldı: {tarih}', { tarih: new Date(tercih.benzer_super.zaman).toLocaleString(yerel(), { dateStyle: 'short', timeStyle: 'short' }) })}</small>}
             </div>
             <Sw on={!!tercih?.benzer_super?.acik} disabled={!tercih} label={t('Favorilerime benzer Süper İlanlar')} onClick={() => tercih && benzerSuperKaydet(!tercih.benzer_super?.acik)} />

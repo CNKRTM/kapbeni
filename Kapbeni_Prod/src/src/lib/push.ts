@@ -96,15 +96,54 @@ async function tokenGonder(token: string) {
   }).catch(() => {})
 }
 
+// ── Fix 8a (E1/E3): Registrierungsfehler ─────────────────────────────────────
+let sonHata: string | null = null
+let tekrarSayisi = 0
+let tekrarZamanlayici: ReturnType<typeof setTimeout> | null = null
+const TEKRAR_MS = [30_000, 120_000, 600_000]
+
+/** Letzter Fehler der Token-Registrierung (null = keiner bzw. Token da). Für Hesabım › Bildirimler. */
+export function pushKayitHatasi(): string | null { return sonToken ? null : sonHata }
+/** true, wenn dieses Gerät einen Push-Token hat. */
+export function pushTokenVar(): boolean { return !!sonToken }
+
+function hataMelde(hata: string) {
+  try { if (!localStorage.getItem('sg_token')) return } catch { return }
+  appSurum().then((s) => ve.post('/bildirimler/push-kayit-hatasi', {
+    hata, app_surum: s.surum, platform: platform() === 'ios' ? 'ios' : 'android',
+  })).catch(() => {})
+}
+
+function tekrarPlanla() {
+  if (tekrarZamanlayici || sonToken || tekrarSayisi >= TEKRAR_MS.length) return
+  tekrarZamanlayici = setTimeout(() => {
+    tekrarZamanlayici = null; tekrarSayisi++
+    PushNotifications.register().catch(() => {})
+  }, TEKRAR_MS[tekrarSayisi])
+}
+
+/** Erneut registrieren (z. B. nach „Deneme bildirimi“ ohne Gerät oder beim Zurückkehren in die App). */
+export async function pushYenidenKaydet(): Promise<void> {
+  if (!IST_APP || !pluginVar('PushNotifications') || sonToken) return
+  try { if ((await izinDurumu()) !== 'granted') return; tekrarSayisi = 0; await kaydet() } catch { /* still */ }
+}
+
 async function kaydet() {
   if (!dinleyiciler) {
     dinleyiciler = true
     await PushNotifications.addListener('registration', (t) => {
       sonToken = t.value
+      sonHata = null; tekrarSayisi = 0
       try { localStorage.setItem(TOKEN_KEY, t.value) } catch { /* privat */ }
       tokenGonder(t.value)
     })
-    await PushNotifications.addListener('registrationError', () => { /* ohne google-services.json: still */ })
+    // Fix 8a (E1/E3): Fehler merken, dem Server melden (Admin › Push tanılama) und später erneut versuchen.
+    // FirebaseMessaging versucht nach SERVICE_NOT_AVAILABLE selbst nicht noch einmal („Won't retry“).
+    await PushNotifications.addListener('registrationError', (e) => {
+      sonHata = String(e?.error || 'hata').slice(0, 200)
+      if (sonHata !== 'firebase-yapilandirilmamis') hataMelde(sonHata)
+      tekrarPlanla()
+    })
     await PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
       const l = a?.notification?.data?.link
       if (l && onLinkRef) onLinkRef(l)
@@ -115,6 +154,10 @@ async function kaydet() {
     })
     // Sprachwechsel → gleiche Registrierung mit neuer Sprache (Push-Texte in der Gerätesprache)
     window.addEventListener(DIL_DEGISTI, () => { if (sonToken) tokenGonder(sonToken) })
+    // Fix 8a: App wieder im Vordergrund und noch kein Token → erneut registrieren
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !sonToken && sonHata) { tekrarSayisi = 0; PushNotifications.register().catch(() => {}) }
+    })
   }
   await kanallariKur()
   await PushNotifications.register()

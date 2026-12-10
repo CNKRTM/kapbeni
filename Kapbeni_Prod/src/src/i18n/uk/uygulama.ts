@@ -19,7 +19,7 @@ const s: Record<string, string> = {
   'Bildirimlere izin ver': 'Дозволити сповіщення',
   'Bildirimlere izin verildi': 'Сповіщення дозволено',
   'Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.': 'Перевірте, чи доходять сповіщення до телефона. Можна закрити застосунок і зачекати.',
-  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Ми одразу повідомимо, коли покупець напише або надійде пропозиція. Які сповіщення отримувати, можна вибрати в Hesabım › Bildirimler.',
+  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Ми одразу повідомимо, коли покупець напише або надійде пропозиція. Які сповіщення отримувати, можна вибрати в розділі «Мій акаунт › Сповіщення».',
   'Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.': 'У цій версії налаштування не можна відкрити напряму. Відкрийте його в Налаштування › Застосунки › Kap Beni.',
   'Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.': 'До цього акаунта не прив\'язано телефон. Увійдіть у застосунок Kap Beni і дозвольте сповіщення.',
   'Bu sürüm artık desteklenmiyor. Devam etmek için Kap Beni’yi güncelle.': 'Ця версія більше не підтримується. Оновіть Kap Beni, щоб продовжити.',
@@ -85,6 +85,6 @@ const s: Record<string, string> = {
   'İzin ver': 'Дозволити',
   'Şimdi değil': 'Не зараз',
   '“Arka planda yüksek güç tüketimi”ne izin ver (Ayarlar › Pil).': 'Дозвольте «Високе енергоспоживання у фоні» (Налаштування › Батарея).',
-  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '«Kap Beni» відтворює наш короткий звук. «Telefonun sesi» використовує звук сповіщень телефона.',
+  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '«Kap Beni» відтворює наш короткий звук. «Звук телефона» використовує звук сповіщень телефона.',
 }
 export default s

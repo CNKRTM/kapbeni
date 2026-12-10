@@ -62,7 +62,7 @@ async function ilanKontrol(db, user, ilanId, { forUpdate = false } = {}) {
   const s = String(ilanId ?? '').trim();
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
   if (!uuid && !/^\d{1,10}$/.test(s)) throw new SuperHata('İlan bulunamadı.', 404);
-  const { rows: [i] } = await db.query(`SELECT i.id, i.uuid, i.baslik, i.user_id, i.kategori_id, i.ilan_numarasi, i.boost_type, i.boost_bitis,
+  const { rows: [i] } = await db.query(`SELECT i.id, i.uuid, i.baslik, i.user_id, i.kategori_id, i.ilan_no, i.ilan_numarasi, i.boost_type, i.boost_bitis,
       ${oeffentlichSql('i')} AS yayinda, ${superSql('i')} AS super_aktif
     FROM ilanlar i WHERE ${uuid ? 'i.uuid=$1' : 'i.id=$1::int'} ${forUpdate ? 'FOR UPDATE OF i' : ''}`, [s]);
   if (!i) throw new SuperHata('İlan bulunamadı.', 404);
@@ -95,7 +95,8 @@ async function hesaplaSuper(db, user, { ilan_id, kod, kupon_kodu }, opt = {}) {
   const ilan = await ilanKontrol(db, user, ilan_id);
   const ana = await anaKategori(db, ilan.kategori_id);
   const netto = r2(Number(f.fiyat) * ana.faktor);   // Netto auf 2 Stellen (Faktor), brutto je Zeile in lib/kdv.js
-  const no = ilan.ilan_numarasi || ilan.id;
+  // E2 (Fix 8a): einheitliche İlan-Nummer = ilan_no (wie auf der Detailseite); ilan_numarasi nur Rückfall für Altbestand
+  const no = ilan.ilan_no || ilan.ilan_numarasi || ilan.id;
   const k = await kuponUygula(db, user, kupon_kodu, 'super', [{ netto_kurus: KDV.kurus(netto), urun_kodu: f.kod }], opt);
   return { tur: tur(user), kalem_tipi: 'super', super: f, ilan, kupon: k.kupon, kupon_gorunum: k.gorunum,
     urun_adi: `Kap Beni Süper İlan ${f.gun} gün (İlan No ${no})`,
@@ -145,7 +146,7 @@ async function hesaplaSepet(db, user, b = {}, opt = {}) {
     const ana = await anaKategori(db, ilan.kategori_id);
     const netto = r2(Number(f.fiyat) * ana.faktor);
     const s = KDV.satir(netto, 1, f.kdv_orani);
-    const no = ilan.ilan_numarasi || ilan.id;
+    const no = ilan.ilan_no || ilan.ilan_numarasi || ilan.id;   // E2: einheitlich ilan_no
     kalemler.push({ sira: k + 1, kalem_tipi: 'super', ilan_id: ilan.id, super_fiyat_id: f.id,
       kod: GATEWAY_KOD[f.gun] || `SUPER_ILAN_${f.gun}GUN`, ad: kalemAd(f.gun), aciklama: `İlan No ${no}`, adet: 1, gun: f.gun,
       faktor: ana.faktor, ...s,
@@ -221,7 +222,7 @@ async function kontingentKullan(user, ilanId) {
 
 /** Eigene İlanlar mit Süper-Status (für die Auswahl beim Kauf). */
 async function benim(userId) {
-  const { rows } = await pool.query(`SELECT i.id AS ilan_id, i.uuid, i.baslik, i.fiyat, i.ilan_numarasi, i.sehir, i.ilce, i.kategori_id,
+  const { rows } = await pool.query(`SELECT i.id AS ilan_id, i.uuid, i.baslik, i.fiyat, i.ilan_no, i.ilan_numarasi, i.sehir, i.ilce, i.kategori_id,
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS resim,
       CASE WHEN ${superSql('i')} THEN i.boost_bitis END AS boost_bitis, ${oeffentlichSql('i')} AS yayinda
     FROM ilanlar i WHERE i.user_id=$1 AND (${oeffentlichSql('i')} OR ${superSql('i')})

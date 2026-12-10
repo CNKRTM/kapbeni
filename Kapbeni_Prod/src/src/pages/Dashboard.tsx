@@ -22,7 +22,9 @@ import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import SiparisIptalSheet, { type IptalSiparis } from '../components/SiparisIptalSheet'
 import { PuanRoller } from '../components/kb/Puan'
-import { t, yerel } from '../lib/dil'
+import { t, tk, yerel, rtl } from '../lib/dil'
+import { wertIsole } from '../lib/bidi'
+import { urunAdi } from '../lib/urunAdi'   // Fix 8a (E4): Produktname in der UI-Sprache
 import { paketAdi, paketAdiCeviri } from '../lib/paket'
 import { SAYAC_DEGISTI, BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { kimlikTamamMi } from '../lib/tcDurum'
@@ -48,7 +50,7 @@ function aramaOzet(a: any): string {
   const f = a.filtreler || {}
   const min = f.min ?? a.fiyat_min, max = f.max ?? a.fiyat_max
   const teile = [
-    a.arama_terimi && a.kategori_ad ? a.kategori_ad : '',
+    a.arama_terimi && a.kategori_ad ? tk(a.kategori_ad) : '',   // Fix 8a (E4): Kategoriename übersetzt
     [f.il, f.ilce].filter(Boolean).join(' / '),
     min || max ? `${min ? formatFiyat(Number(min)) : '0'} – ${max ? formatFiyat(Number(max)) : '∞'}` : '',
     Array.isArray(f.durum) && f.durum.length ? f.durum.map((d: string) => t(DURUM_ETIKET[d] || d)).join(', ') : '',
@@ -549,7 +551,7 @@ export default function Dashboard({
                   <span className="th">{tk.foto ? <IlanResim url={tk.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                   <div className="tx">
                     <b dir="auto">{tk.baslik}</b>
-                    <small><strong style={{ color: 'var(--ink)' }}>{formatFiyat(Number(tk.teklif_fiyat) || 0)}</strong> · {zamanOnce(tk.created_at)}{tk.karsi_ad ? ` · ${tk.karsi_ad}` : ''}</small>
+                    <small><strong style={{ color: 'var(--ink)' }}>{formatFiyat(Number(tk.teklif_fiyat) || 0)}</strong> · {zamanOnce(tk.created_at)}{/* Fix 8a (E9b): maskierter Name als eigene Einheit, in AR nicht verdreht */}{tk.karsi_ad ? <> · <bdi dir="auto">{tk.karsi_ad}</bdi></> : null}</small>
                     {tk.karsi_fiyat != null && (
                       <small className="kb-tk-karsi"><i className="ti ti-arrows-exchange" /> {teklifRol === 'satici' ? t('Karşı teklifin: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) }) : t('Satıcının karşı teklifi: {fiyat}', { fiyat: formatFiyat(Number(tk.karsi_fiyat)) })}</small>
                     )}
@@ -621,7 +623,7 @@ export default function Dashboard({
                       <span className="th">{b.foto ? <IlanResim url={b.foto} sizes="56px" /> : <i className="ti ti-photo" />}</span>
                       <div className="tx">
                         <b dir="auto">{b.baslik}</b>
-                        <small>{b.karsi_rol === 'satici' ? t('Satıcı') : t('Alıcı')}: {b.karsi_ad} · {b.kaynak === 'satis' || b.kaynak === 'secildi' ? t('satış işaretlendi') : b.kaynak === 'teklif' ? t('teklif kabul edildi') : t('mesajlaştınız')}{b.teslim_sekli ? ' · ' + (b.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}</small>
+                        <small>{b.karsi_rol === 'satici' ? t('Satıcı') : t('Alıcı')}: <bdi dir="auto">{b.karsi_ad}</bdi> · {b.kaynak === 'satis' || b.kaynak === 'secildi' ? t('satış işaretlendi') : b.kaynak === 'teklif' ? t('teklif kabul edildi') : t('mesajlaştınız')}{b.teslim_sekli ? ' · ' + (b.teslim_sekli === 'kargo' ? t('Kargo ile') : t('Elden teslim')) : ''}</small>
                       </div>
                       <div className="ac">
                         <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => setDgModus({ art: 'yaz', ilan_uuid: b.ilan_uuid, baslik: b.baslik, karsi_id: b.karsi_id, karsi_ad: b.karsi_ad, karsi_rol: b.karsi_rol, teslim_sekli: b.teslim_sekli })}>
@@ -638,7 +640,7 @@ export default function Dashboard({
                   <div key={d.id} className="kb-hs-row" style={{ alignItems: 'flex-start' }}>
                     <span className="ic"><i className="ti ti-user" /></span>
                     <div className="tx">
-                      <b>{dgReiter === 'aldiklarim' ? d.degerlendiren_ad : d.degerlendirilen_ad}
+                      <b><bdi dir="auto">{dgReiter === 'aldiklarim' ? d.degerlendiren_ad : d.degerlendirilen_ad}</bdi>
                         <span className="kb-hs-tag" style={{ marginLeft: 6 }}>{d.rol === 'satici' ? (dgReiter === 'aldiklarim' ? t('satıcı olarak') : t('satıcıyı')) : (dgReiter === 'aldiklarim' ? t('alıcı olarak') : t('alıcıyı'))}</span>
                         {d.durum === 'gizli' && <span className="kb-hs-tag red" style={{ marginLeft: 6 }}>{t('Yayından kaldırıldı')}</span>}
                         {d.durum === 'bekliyor' && <span className="kb-hs-tag gold" style={{ marginLeft: 6 }} title={t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür.')}>{t('Henüz görünmüyor')}</span>}
@@ -668,7 +670,7 @@ export default function Dashboard({
             <div key={a.id} className="kb-hs-row">
               <span className="ic"><i className="ti ti-search" /></span>
               <button className="tx" style={{ textAlign: 'left' }} disabled={!onAramaAc} onClick={() => onAramaAc?.(a)}>
-                <b>{a.arama_terimi || a.kategori_ad || t('Filtre araması')}</b>
+                <b>{a.arama_terimi || (a.kategori_ad ? tk(a.kategori_ad) : '') || t('Filtre araması')}</b>
                 <small>{aramaOzet(a)}</small>
               </button>
               {/* P6: Treffer-Bildirim je Suche an/aus (PUT /kayitli-aramalar/:id/bildirim schaltet um) */}
@@ -713,7 +715,7 @@ export default function Dashboard({
                 <div key={s.siparis_no} className="kb-hs-row kb-hs-sip" data-testid="siparis-satir">
                   {/* Nachtrag Handy-Test: Titel + Nummer bekommen die ganze Zeile, Betrag/Status/Knöpfe darunter (kb-hs-sip) */}
                   <span className="ic"><i className="ti ti-receipt" /></span>
-                  <div className="tx"><b><bdi>{s.urun_adi}</bdi></b><small>{/* Fix 4: Kennungen/Datum isoliert – in AR sonst verdrehte Reihenfolge */}<bdi dir="ltr">{s.siparis_no}</bdi> · <bdi>{tarih(s.created_at)}</bdi>{s.sandbox ? <> · <bdi dir="ltr">test</bdi></> : null}</small></div>
+                  <div className="tx"><b><bdi>{urunAdi(s)}</bdi></b><small>{/* Fix 4: Kennungen/Datum isoliert – in AR sonst verdrehte Reihenfolge */}<bdi dir="ltr">{s.siparis_no}</bdi> · <bdi>{tarih(s.created_at)}</bdi>{s.sandbox ? <> · <bdi dir="ltr">test</bdi></> : null}</small></div>
                   <span className="sip-r">
                     <b style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', display: 'block' }}>{para(Number(s.toplam))}</b>
                     {/* Fix 3 (Punkt 10): erstattete Bestellung deutlich kennzeichnen (İptal edildi / Kısmi iade) */}
@@ -891,8 +893,8 @@ export default function Dashboard({
         onSatildi={(tk) => { oeffneAktion('satildi', tk.ilan_uuid); window.setTimeout(() => setAliciSecim(tk.karsi_uuid || ''), 0) }} />
       <OnayModal offen={engelTk != null} titel={engelTk?.engelledim ? t('Engeli kaldır') : t('Kullanıcıyı engelle')} icon="ban"
         bestaetigen={engelTk?.engelledim ? t('Engeli kaldır') : t('Engelle')} laeuft={engelLaeuft}
-        text={engelTk?.engelledim ? t('{ad} yeniden sana mesaj gönderebilir ve teklif verebilir.', { ad: engelTk?.karsi_ad || '' })
-          : t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: engelTk?.karsi_ad || '' })}
+        text={engelTk?.engelledim ? t('{ad} yeniden sana mesaj gönderebilir ve teklif verebilir.', { ad: wertIsole(engelTk?.karsi_ad || '', rtl()) })
+          : t('{ad} sana mesaj gönderemez ve ilanlarına teklif veremez; sen de ona yazamazsın. Engeli istediğin zaman kaldırabilirsin. Karşı tarafa bildirim gitmez.', { ad: wertIsole(engelTk?.karsi_ad || '', rtl()) })}
         onBestaetigen={engelUmschalten} onAbbrechen={() => setEngelTk(null)} />
       {onOpenSell && <HizliIlanModal offen={hizliOffen} onKapat={() => setHizliOffen(false)} onIlanVer={onOpenSell} />}
       <OnayModal

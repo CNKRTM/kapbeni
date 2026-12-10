@@ -113,7 +113,11 @@ async function tercihOku(userId) {
   for (const [k, kol] of Object.entries(TERCIH_ALANLARI)) turler[k] = u[kol] !== false;
   const d = await push.durum();
   // Fix 6: Zustimmung „Favorilerime benzer Süper İlanlar“ (Standard aus) mit Zeitpunkt der letzten Änderung
-  const benzer_super = await require('../lib/benzerSuper').izinOku(userId);
+  const bs = require('../lib/benzerSuper');
+  const benzer_super = await bs.izinOku(userId);
+  // E5 (Fix-Paket 8a): Tageshöchstzahl und Ruhezeit aus den Admin-Ayarlar, damit der Hinweistext stimmt
+  try { const a = await bs.ayarlar(); Object.assign(benzer_super, { gunluk_max: a.gunluk_max, sessiz_bas: a.sessiz_bas, sessiz_bit: a.sessiz_bit }); }
+  catch { /* Text fällt auf die allgemeine Form zurück */ }
   return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum, benzer_super };
 }
 router.get('/push-tercih', authMiddleware, async (req, res) => {
@@ -151,5 +155,26 @@ router.post('/push-deneme', authMiddleware, async (req, res) => {
   const s = await push.gonderDetay(req.user.id, { tur: 'mesajlar', zorla: true, olay: `deneme:${req.user.id}:${simdi}`,
     metin: { anahtar: 'deneme', p: {} }, baslik: 'Kap Beni deneme bildirimi', icerik: 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.', link: '/#/panel/bildirimler' });
   res.json({ durum: s.durum, gonderildi: s.gonderildi, hata: s.hata, cihaz: s.cihaz, hatalar: s.hatalar.slice(0, 5) });
+});
+// Fix-Paket 8a (E1/E3, E12): Die App meldet, dass die Push-Registrierung (Token) fehlgeschlagen ist.
+// Schreibt push_log mit durum 'kayit_hatasi' (Admin › Push tanılama zählt es getrennt), höchstens 1× je 10 min
+// je Nutzer (weitere Meldungen in der Zeit: ok ohne Eintrag). Sendet nichts an Geräte.
+const sonKayitHatasi = new Map();
+router.post('/push-kayit-hatasi', authMiddleware, async (req, res) => {
+  try {
+    const simdi = Date.now();
+    if (simdi - (sonKayitHatasi.get(req.user.id) || 0) < 10 * 60 * 1000) return res.json({ ok: true, kaydedildi: false });
+    sonKayitHatasi.set(req.user.id, simdi);
+    if (sonKayitHatasi.size > 5000) sonKayitHatasi.clear();
+    const b = req.body || {};
+    // Steuerzeichen raus, auf 200 Zeichen kürzen (Spalte push_log.hata varchar(200))
+    const temiz = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+    const surum = temiz(b.app_surum, 20);
+    const hata = (temiz(b.hata, 200) || 'bilinmiyor');
+    const platform = ['android', 'ios', 'web'].includes(b.platform) ? b.platform : null;
+    await query(`INSERT INTO push_log(user_id, platform, olay, durum, hata) VALUES($1,$2,$3,'kayit_hatasi',$4)`,
+      [req.user.id, platform, surum ? `kayit-hatasi:${surum}`.slice(0, 80) : 'kayit-hatasi', hata]);
+    res.json({ ok: true, kaydedildi: true });
+  } catch (e) { console.error('[bildirimler/push-kayit-hatasi]', e.message); res.status(500).json({ hata: 'Kaydedilemedi.' }); }
 });
 module.exports = router;

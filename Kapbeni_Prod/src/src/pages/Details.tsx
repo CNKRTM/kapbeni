@@ -22,6 +22,7 @@ import IlanResim, { MedyaIsleniyor } from '../components/IlanResim'
 import { useGeriKapat } from '../lib/geriTusu'
 import GeriBildirimSheet, { ilanKonu, type GbVorgabe } from '../components/GeriBildirimSheet'
 import { t, tk, yerel } from '../lib/dil'
+import { BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { eksikAlanaGit } from '../lib/ileri'
 // Sitzung 21: „Süper yap“ für den Besitzer
 import SuperSahipKutu from '../components/SuperSahipKutu'
@@ -318,6 +319,30 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       .catch(() => setTeklifGecmisi([]))
   }
 
+  // Fix 8a (E8): Stand des eigenen letzten Teklif laden (auch nach Neuladen) und beim Zurückkehren
+  // in den Tab/bei neuen Benachrichtigungen auffrischen – vorher blieb „Teklifin iletildi…“ stehen,
+  // obwohl der Verkäufer längst abgelehnt hatte.
+  useEffect(() => {
+    if (!user || !listing?.id) return
+    let aktiv = true
+    const laden = () => {
+      ve.get<any[]>(`/teklifler?rol=alici&ilan_uuid=${listing.id}`)
+        .then((d) => { if (aktiv) setTeklifGecmisi(Array.isArray(d) ? d : []) })
+        .catch(() => {})
+    }
+    laden()
+    const sichtbar = () => { if (document.visibilityState === 'visible') laden() }
+    window.addEventListener('focus', laden)
+    window.addEventListener(BILDIRIM_YENILE, laden)
+    document.addEventListener('visibilitychange', sichtbar)
+    return () => {
+      aktiv = false
+      window.removeEventListener('focus', laden)
+      window.removeEventListener(BILDIRIM_YENILE, laden)
+      document.removeEventListener('visibilitychange', sichtbar)
+    }
+  }, [user, listing?.id])
+
   // overnight6 Phase 3c: Teklif gönder (echtes Backend erwartet ilan_uuid = listing.id, Token-Auth über ve)
   const handleTeklifGonder = async () => {
     if (!teklifFiyat || parseFloat(teklifFiyat) <= 0) return
@@ -451,7 +476,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <>
                 <button type="button" className="kb-det-pf l" aria-label={t('Önceki')} onClick={() => springe(-1)}><i className="ti ti-chevron-left" /></button>
                 <button type="button" className="kb-det-pf r" aria-label={t('Sonraki')} onClick={() => springe(1)}><i className="ti ti-chevron-right" /></button>
-                <span className="kb-det-z">{i + 1} / {stationen.length}</span>
+                <span className="kb-det-z" dir="ltr">{/* Fix 8a (E9a): in AR nicht „2/1“ */}<bdi dir="ltr">{i + 1} / {stationen.length}</bdi></span>
               </>
             )}
             {jetzt?.art === 'foto' && (
@@ -551,7 +576,18 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 )}
               </div>
             )}
-            {teklifOk && !isOwner && <p className="kb-det-hint" role="status"><i className="ti ti-check" aria-hidden="true" /> {t('Teklifin iletildi. Durumunu Hesabım › Tekliflerim bölümünde görebilirsin.')}</p>}
+            {/* Fix 8a (E8): Hinweis nach dem Stand des letzten eigenen Teklif statt immer „iletildi“ */}
+            {!isOwner && (() => {
+              const son = teklifGecmisi[0]
+              const st = son ? String(son.status || '') : (teklifOk ? 'bekliyor' : '')
+              if (!st) return null
+              if (st === 'bekliyor') return <p className="kb-det-hint" role="status"><i className="ti ti-check" aria-hidden="true" /> {t('Teklifin iletildi. Durumunu Hesabım › Tekliflerim bölümünde görebilirsin.')}</p>
+              if (st === 'karsi') return <p className="kb-det-hint" role="status"><i className="ti ti-arrows-exchange" aria-hidden="true" /> {t('Satıcı karşı teklif verdi: {fiyat}. Hesabım › Tekliflerim bölümünden kabul edebilir veya reddedebilirsin.', { fiyat: formatFiyat(Number(son?.karsi_fiyat) || 0) })}</p>
+              if (st === 'kabul') return <p className="kb-det-hint" role="status"><i className="ti ti-circle-check" aria-hidden="true" /> {t('Teklifin kabul edildi. Ayrıntıları satıcıyla mesajlaşarak konuşabilirsin.')}</p>
+              if (st === 'reddedildi') return <p className="kb-det-hint" role="status"><i className="ti ti-info-circle" aria-hidden="true" /> {teklifMoeglich ? t('Teklifin kabul edilmedi. İstersen yeni bir teklif verebilirsin.') : t('Teklifin kabul edilmedi.')}</p>
+              if (st === 'suresi_doldu' || st === 'suresi-doldu') return <p className="kb-det-hint" role="status"><i className="ti ti-clock" aria-hidden="true" /> {teklifMoeglich ? t('Teklifinin süresi doldu. İstersen yeni bir teklif verebilirsin.') : t('Teklifinin süresi doldu.')}</p>
+              return null
+            })()}
             {!isOwner && ek && !satildi && (kiraArt
               ? <p className="kb-det-hint">{t('Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.')}</p>
               : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">{t('Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.')}</p>)}

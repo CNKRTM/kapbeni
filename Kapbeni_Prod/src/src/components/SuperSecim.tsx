@@ -15,6 +15,7 @@ import { t } from '../lib/dil'
 import { superBenim, superKasseAc, kalanGun, para, SUPER_DEGISTI, type SuperIlan } from '../lib/super'
 import IlanResim from './IlanResim'
 import AcKapat from './kb/AcKapat'
+import SuperVorteile from './kb/SuperVorteile'
 
 const STANDARD_GUN = 7
 
@@ -113,6 +114,8 @@ export default function SuperSecim() {
               </div>
             )
           })}
+          {/* Fix 8a (K9): Vorteile von Süper İlan */}
+          <SuperVorteile />
           <div style={{ borderTop: '1px solid var(--line)', marginTop: 8, paddingTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)' }}>{para(toplam)} <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>· {t('KDV dahil')}</small></div>

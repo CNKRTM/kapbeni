@@ -16,6 +16,7 @@ import AuthModal from '../components/AuthModal'
 import { IST_APP } from '../lib/app'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
 import { t, yerel } from '../lib/dil'
+import OnayModal from '../components/OnayModal'
 
 interface Props {
   onBack?: () => void
@@ -130,6 +131,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
   useGeriKapat(IST_APP && showLogoutDialog, () => setShowLogoutDialog(false))
   const [editAddress, setEditAddress] = useState<any>(null)
   const [savingAddress, setSavingAddress] = useState(false)
+  // Fix 8a (E6): Adresse erst nach Rückfrage löschen (OnayModal)
+  const [adresSil, setAdresSil] = useState<any>(null)
+  const [adresSilLaeuft, setAdresSilLaeuft] = useState(false)
 
   const applyUser = (u: any) => {
     if (!u) return
@@ -292,10 +296,14 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
   }
 
   const handleDeleteAddress = async (id: any) => {
+    setAdresSilLaeuft(true)
     try {
       await ve.del(`/adresler/${id}`)
       await loadAddresses()
-    } catch {}
+    } catch {} finally {
+      setAdresSilLaeuft(false)
+      setAdresSil(null)
+    }
   }
 
   // Fehler sichtbar machen statt verschlucken: vorher wurde der Nutzer auch
@@ -321,7 +329,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
 
   const NAV_ITEMS = [
     { key: 'profil', icon: User, label: t('Profil Ayarları'), desc: t('Ad, soyad, GSM, bio') },
-    { key: 'adresler', icon: MapPin, label: t('Teslimat & Fatura Adreslerim'), desc: t('Kayıtlı adresleriniz') },
+    { key: 'adresler', icon: MapPin, label: t('Adreslerim'), desc: t('Kayıtlı adresleriniz') },   // Fix 8a (E6): ohne „Teslimat“
     { key: 'kimlik', icon: ShieldCheck, label: t('Kimlik'), desc: t('Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)') },
     { key: 'gizlilik', icon: Lock, label: t('Gizlilik'), desc: t('Şifre, profil görünürlüğü') },
     { key: 'bildirimler', icon: Bell, label: t('Bildirimler'), desc: t('Mesaj, teklif, ilan bildirimleri') },
@@ -527,6 +535,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
       case 'adresler':
         return (
           <div className="space-y-3">
+            {/* Fix 8a (E6): Kap Beni liefert nicht – Adressen sind nur für Paketrechnungen und eigene Unterlagen */}
+            <p className="kb-hs-not" style={{ marginTop: 0 }}><Info className="w-4 h-4 inline-block align-[-3px] mr-1" />{t('Adreslerin yalnızca Kap Beni paket faturaların ve kendi kayıtların içindir. Kap Beni teslimat yapmaz.')}</p>
             {addresses.length === 0 && !editAddress && (
               <p className="text-sm text-gray-500 text-center py-6">{t('Henüz kayıtlı adresiniz yok.')}</p>
             )}
@@ -539,7 +549,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                     <p className="font-bold text-sm text-gray-900 truncate">{addr.baslik || t('Adres')}</p>
                     {addr.tip && (
                       <span className="text-[10px] font-bold uppercase text-primary bg-primary/10 rounded-full px-2 py-0.5">
-                        {addr.tip === 'fatura' ? t('Fatura') : t('Teslimat')}
+                        {addr.tip === 'fatura' ? t('Fatura adresi') : t('İletişim adresi')}
                       </span>
                     )}
                   </div>
@@ -557,7 +567,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                     <PenLine className="w-4 h-4" />
                   </button>
                   {addr.id != null && (
-                    <button onClick={() => handleDeleteAddress(addr.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t('Sil')}>
+                    <button onClick={() => setAdresSil(addr)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t('Sil')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -620,7 +630,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                         onClick={() => setEditAddress({ ...editAddress, tip: at })}
                         className={`flex-1 py-2 text-sm font-bold transition-colors ${(editAddress.tip || 'teslimat') === at ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                       >
-                        {at === 'teslimat' ? t('Teslimat') : t('Fatura')}
+                        {/* DB-/API-Wert bleibt 'teslimat', angezeigt wird „İletişim adresi“ */}
+                        {at === 'teslimat' ? t('İletişim adresi') : t('Fatura adresi')}
                       </button>
                     ))}
                   </div>
@@ -869,7 +880,8 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                       <Icon className={`w-[18px] h-[18px] ${active ? 'text-[var(--red)]' : 'text-[var(--ink)]'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-bold truncate ${active ? 'text-[var(--red)]' : 'text-[var(--ink)]'}`}>{item.label}</p>
+                      {/* Fix 8a (E6): Titel umbrechen statt abschneiden */}
+                      <p className={`text-sm font-bold leading-snug break-words ${active ? 'text-[var(--red)]' : 'text-[var(--ink)]'}`}>{item.label}</p>
                       <p className="text-xs text-gray-400 truncate">{item.desc}</p>
                     </div>
                     <ChevronRight className={`w-4 h-4 flex-shrink-0 ${active ? 'text-primary' : 'text-gray-300'}`} />
@@ -987,6 +999,19 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
         </div>,
         document.body
       )}
+
+      {/* Fix 8a (E6): Adresse löschen nur nach Rückfrage */}
+      <OnayModal
+        offen={adresSil != null}
+        titel={t('Adresi sil')}
+        text={t('“{ad}” adresi silinsin mi? Bu işlem geri alınamaz.', { ad: adresSil?.baslik || t('Adres') })}
+        bestaetigen={t('Sil')}
+        gefaehrlich
+        icon="trash"
+        laeuft={adresSilLaeuft}
+        onBestaetigen={() => { if (adresSil?.id != null) handleDeleteAddress(adresSil.id) }}
+        onAbbrechen={() => { if (!adresSilLaeuft) setAdresSil(null) }}
+      />
     </div>
   )
 }

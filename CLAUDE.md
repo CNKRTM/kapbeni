@@ -2859,6 +2859,21 @@ Auftrag Burak (App 0.7.1 mit automatischer Code-Übernahme). Bericht `uebergabe/
 - Tests: `/root/kp-otp071-zusatz.js` (Fetch-Stub, keine SMS: 7 Sprachen, Varianten, Fehler-20-Rückfall, Code der Zeile gültig,
   räumt Testnummer ab) und `/root/kp-otp071-test.js` (= Stufe-2-Test, ASCII-Prüfung lässt LF zu) – beide grün.
 
+### 2026-12-09 — Fix 6: Favorilerime benzer Süper İlanlar (v1.110.0, App 0.13.0)
+Bericht `uebergabe/27-fix6-ergebnis.md`. `lib/benzerSuper.js` (Cron :37, Tabellen `bildirim_izin_log`, `benzer_super_gonderim`, `users.push_benzer_super`), Push-Typ `oneri` mit Bild, Schalter „Öneriler“ in BildirimAyarlari, Hinweis Paketler/SuperKasse, Admin-Karte in Push tanılama, Assistent `.wt` + RTL-Combobox.
+
+### 2026-12-09/10 — Fix 7: FCM live, Glocke mit Produktbild (v1.111.0, App 0.14.0)
+Bericht `uebergabe/27-fix7-ergebnis.md`. FCM live (kapbeni-57054), `google-services.json` in kapbeni-app; `GET /bildirimler` liefert für benzer_super/oneri `resim` (_sm) und `ilan_kapali` (oeffentlichSql über kaynak_id); Glocke mit Vorschaubild, Icon ti-sparkles, Hinweis bei nicht öffentlichem İlan (i18n fix7.ts); Test `zzzzzzzzzzzz_fix7`.
+
+### 2026-12-10 — Fix 8a: E2E-Befunde E1–E12, Korrekturen K1–K4, K6, K7, K9 (v1.112.0, App 0.15.0)
+Bericht `uebergabe/27-fix8a-ergebnis.md`. Migration `api/migrations/20261210_fix8a.sql` (`ilanlar.video_gizli_at`, Tabelle `video_silme_log`).
+- **E1 FCM-Token:** Ursache serverseitig bei Google (Projekt kapbeni-57054 erst am 09.12. angelegt, FCM-Registrierung lieferte bis ca. 02:45 TSİ `ERR_SERVICE_NOT_AVAILABLE`, danach `SUCCESSFUL`, ohne Codeänderung). App: `lib/push.ts` merkt `registrationError`, meldet ihn an `POST /bildirimler/push-kayit-hatasi` (push_log `kayit_hatasi`, 1×/10 min) und versucht erneut (30 s/2 min/10 min, beim Zurückkehren in die App). E3: eigene Meldung „Bu telefon … henüz kaydedilemedi“ (i18n fix8a_push.ts).
+- **K6 Video nur Süper:** `lib/videoSuper.js`; Sichtbarkeit aus `boost_type='super' AND boost_bitis>now()` (ausblenden, nicht löschen), Upload ohne Süper 403 `video_super_gerekli`, Cron `video_super` 04:40 löscht nach 90 Tagen ohne Süper (`video_silme_log`), Schalter `medya_ayarlari.video_yalniz_super` (Standard an). Eigentümerfelder `super_aktif`, `video_yukleme_izni`, `video_gizli`, `video_silinme_tarihi`. Grenze: `/uploads/*.mp4` liefert nginx weiter direkt aus.
+- **E2:** einheitlich `ilanlar.ilan_no` (Süper-Produktname, Sammelkasse, Mesajlar, Geri bildirim, Admin); alte Bestellungen/Rechnungen unverändert. **E4:** Siparişlerim-Produktname in UI-Sprache (`urun`-Struktur aus `kundeGorunum`, SPA `lib/urunAdi.ts`), Kategorienamen übersetzt (`tkYol` in `lib/dil.ts`). **E5:** Tageshöchstzahl aus `benzer_super_gunluk_max`.
+- **E12 Admin › Push tanılama:** Hinweis cihaz_yok/kayit_hatasi (7 Tage), Kanalgruppen, admin_log Login `oturum/giris`, Knopf „Deneme bildirimi gönder“ (`POST /admin/api/uygulama/push/deneme`, Recht uygulama/duzenle, 1×/15 s, adminLog).
+- **UI:** E6 „Adreslerim“ (İletişim/Fatura adresi, Hinweis „Kap Beni teslimat yapmaz“, Löschen mit OnayModal), E7 „Daha fazla“-Pille im Assistenten, E8 Teklif-Hinweis je Status, E9 AR-Bidi (Bildzähler, maskierte Namen), Hero-Text am Handy, E10 İlan-ver-Klick während Sitzung lädt, E11 Abmelden → Startseite. K1 Zuschnitt „Orijinal“ als Standard (FotoKirp), K2 „YZ“ statt „KI“ + Sprachprüfung der Übersetzungen, K3 İl/İlçe vorbelegt (`GET /api/ilanlar/son-konum`: letzte eigene Anzeige, sonst Profil), K4 Kamera/Galerie bei jedem Foto, K7 Schritt „Yayınla“ ohne Kimlik-Karte bei geprüfter Kimlik, K9 Süper-Vorteile (`SuperVorteile.tsx`, Hintergrund „yakında“).
+- Tests `zzzzzzzzzzzzz_fix8a_{ilanver,push,server,ui}`.
+
 ### App-Versionen (Android, Repo `CNKRTM/kapbeni-app`)
 Einzige Versionsquelle `mobil/version.properties` (build.gradle liest sie). Release mit `werkzeuge/app-release.sh patch|minor|major|X.Y.Z "Text"`
 (zählt versionName + versionCode, CHANGELOG, Commit „App x.y.z (vc n): …“, Tag `app-vX.Y.Z`, Push vom PC), Bau mit `werkzeuge/app-bau.sh`.

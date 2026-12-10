@@ -19,7 +19,7 @@ router.get('/boosted', async (req, res) => {
     const katSql = slug ? `AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
         OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))` : '';
     const { rows } = await pool.query(`
-      SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.boost_bitis, true AS super, i.ilan_numarasi, i.views,
+      SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.boost_bitis, true AS super, i.ilan_no, i.ilan_numarasi, i.views,
              kb_gorunen_ad(u) AS satici_ad,
              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
              i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, ${require('../lib/degerlendirme').kartPuanSql('i')}, k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -36,6 +36,27 @@ router.get('/boosted', async (req, res) => {
   } catch (err) {
     console.error('[ilanlar/boosted]', err.message);
     res.status(500).json({ error: 'Sunucu hatası' });
+  }
+});
+
+// ── Fix-Paket 8a (K3): Vorbelegung İl/İlçe im İlan-ver-Assistenten ─────────
+// Zuletzt verwendeter Ort = neueste eigene Anzeige mit Ort (jeder Zustand, auch pasif);
+// gibt es keine, İl/İlçe aus dem Profil (Hesabım). Nur für den eingeloggten Nutzer selbst.
+// Muss vor ilanlar.js stehen, sonst schluckt der /:uuid-Detailhandler den Pfad.
+router.get('/son-konum', authMiddleware, async (req, res) => {
+  try {
+    const { rows: [ilan] } = await pool.query(
+      `SELECT sehir, ilce FROM ilanlar
+        WHERE user_id=$1 AND COALESCE(TRIM(sehir),'')<>''
+        ORDER BY created_at DESC NULLS LAST, id DESC LIMIT 1`, [req.user.id]);
+    if (ilan) return res.json({ il: ilan.sehir.trim(), ilce: (ilan.ilce || '').trim() || null, kaynak: 'ilan' });
+    const { rows: [u] } = await pool.query('SELECT sehir, ilce FROM users WHERE id=$1', [req.user.id]);
+    const il = (u?.sehir || '').trim();
+    if (il) return res.json({ il, ilce: (u.ilce || '').trim() || null, kaynak: 'profil' });
+    res.json({ il: null, ilce: null, kaynak: null });
+  } catch (err) {
+    console.error('[ilanlar/son-konum]', err.message);
+    res.status(500).json({ hata: 'Sunucu hatası' });
   }
 });
 

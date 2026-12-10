@@ -19,7 +19,7 @@ const s: Record<string, string> = {
   'Bildirimlere izin ver': 'Benachrichtigungen erlauben',
   'Bildirimlere izin verildi': 'Benachrichtigungen erlaubt',
   'Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.': 'Teste, ob Benachrichtigungen dein Telefon erreichen. Du kannst die App schließen und warten.',
-  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Wir sagen dir sofort Bescheid, wenn jemand schreibt oder ein Angebot kommt. Welche Benachrichtigungen du bekommst, wählst du unter Hesabım › Bildirimler.',
+  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Wir sagen dir sofort Bescheid, wenn jemand schreibt oder ein Angebot kommt. Welche Benachrichtigungen du bekommst, wählst du unter Mein Konto › Benachrichtigungen.',
   'Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.': 'Diese Einstellung lässt sich in dieser Version nicht direkt öffnen. Du findest sie unter Einstellungen › Apps › Kap Beni.',
   'Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.': 'Für dieses Konto ist kein Telefon registriert. Melde dich in der Kap-Beni-App an und erlaube Benachrichtigungen.',
   'Bu sürüm artık desteklenmiyor. Devam etmek için Kap Beni’yi güncelle.': 'Diese Version wird nicht mehr unterstützt. Bitte aktualisiere Kap Beni, um fortzufahren.',

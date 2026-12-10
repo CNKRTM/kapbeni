@@ -70,7 +70,8 @@ function toDoc(i) {
     durum: i.durum || '',
     oz,
     pazarlik: !!i.pazarlik,
-    has_video: !!i.has_video,
+    // K6 (Fix 8a): Video nur bei aktivem Süper im Index (Ablauf/Kauf ziehen den Index ohnehin nach)
+    has_video: !!i.has_video && (!require('./videoSuper').yalnizSuper() || !!i.super_aktif),
     // D3: Muster-İlan (Etikett „Örnek“)
     test_verisi: !!i.test_verisi,
     satici_ad: satici,

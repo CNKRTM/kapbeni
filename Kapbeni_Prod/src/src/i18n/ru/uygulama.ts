@@ -19,7 +19,7 @@ const s: Record<string, string> = {
   'Bildirimlere izin ver': 'Разрешить уведомления',
   'Bildirimlere izin verildi': 'Уведомления разрешены',
   'Bildirimlerin telefonuna ulaşıp ulaşmadığını dene. Uygulamayı kapatıp bekleyebilirsin.': 'Проверьте, доходят ли уведомления до телефона. Можно закрыть приложение и подождать.',
-  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Мы сразу сообщим, когда покупатель напишет или придёт предложение. Какие уведомления получать, можно выбрать в Hesabım › Bildirimler.',
+  'Bir alıcı yazdığında veya teklif geldiğinde sana hemen haber verelim. Hangi bildirimleri alacağını Hesabım › Bildirimler bölümünden seçebilirsin.': 'Мы сразу сообщим, когда покупатель напишет или придёт предложение. Какие уведомления получать, можно выбрать в разделе «Мой аккаунт › Уведомления».',
   'Bu ayar bu sürümde doğrudan açılamıyor. Telefonun Ayarlar › Uygulamalar › Kap Beni bölümünden açabilirsin.': 'В этой версии настройку нельзя открыть напрямую. Откройте её в Настройки › Приложения › Kap Beni.',
   'Bu hesaba kayıtlı telefon yok. Kap Beni uygulamasında giriş yap ve bildirim izni ver.': 'К этому аккаунту не привязан телефон. Войдите в приложение Kap Beni и разрешите уведомления.',
   'Bu sürüm artık desteklenmiyor. Devam etmek için Kap Beni’yi güncelle.': 'Эта версия больше не поддерживается. Обновите Kap Beni, чтобы продолжить.',
@@ -85,6 +85,6 @@ const s: Record<string, string> = {
   'İzin ver': 'Разрешить',
   'Şimdi değil': 'Не сейчас',
   '“Arka planda yüksek güç tüketimi”ne izin ver (Ayarlar › Pil).': 'Разрешите «Высокое энергопотребление в фоне» (Настройки › Батарея).',
-  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '«Kap Beni» воспроизводит наш короткий звук. «Telefonun sesi» использует звук уведомлений телефона.',
+  '“Kap Beni” kendi kısa sesimizi çalar. “Telefonun sesi” telefonundaki bildirim sesini kullanır.': '«Kap Beni» воспроизводит наш короткий звук. «Звук телефона» использует звук уведомлений телефона.',
 }
 export default s

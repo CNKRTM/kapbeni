@@ -1585,3 +1585,15 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 /* Fix 5 (Punkt 5): Feldname und „isteğe bağlı“/Pflichtstern in RTL getrennt halten (vorher margin-left → in AR
    klebte „اختياري“ direkt am Feldnamen: „الموديلاختياري“). margin-inline-start greift auf der richtigen Seite,
    dazu ein echtes Leerzeichen im JSX (Text/Vorlesen) und Abstand 3 px statt 6 px (Summe bleibt gleich). */
+
+/* ── Fix 8a (10.12.2026) ─────────────────────────────────────────────────────
+   E9d: Hero am Handy (320–699 px): der Untertitel liegt fast über dem ganzen Bild (Slider ~220 px hoch,
+   Text ~185 px). Der bisherige Verlauf dunkelte nur das untere Drittel ab → Text auf hellen Bildstellen
+   kaum lesbar. Kräftigerer Verlauf bis weit nach oben + Textschatten, nur bei Fotos (verlauf = ohne Foto). */
+@media(max-width:699px){
+  .kb-slide:not(.verlauf)::after{background:linear-gradient(0deg,rgba(10,12,18,.9) 0%,rgba(10,12,18,.74) 45%,rgba(10,12,18,.38) 78%,rgba(10,12,18,.18) 100%)}
+  .kb-cap h1,.kb-cap p{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .kb-cap p{color:#fff}
+}
+/* E9c: Fußzeile – E-Mail-Adresse (inline-flex, kein Umbruchpunkt) ragte bei 320 px 15 px aus der Spalte. */
+.kb-ft li>a[href^="mailto:"]{display:inline-block;overflow-wrap:anywhere}

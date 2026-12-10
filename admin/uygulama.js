@@ -227,13 +227,51 @@ module.exports = function uygulama(app, { db, adminAuth, Y, hataYanit }) {
       const durumlar = (await q(`SELECT durum, count(*)::int n FROM push_log WHERE created_at > now() - interval '7 days' GROUP BY 1 ORDER BY 2 DESC`)).rows;
       const hatalar = (await q(`SELECT hata, count(*)::int n, max(created_at) son FROM push_log WHERE created_at > now() - interval '7 days'
         AND durum IN ('hata','gecersiz') GROUP BY 1 ORDER BY 2 DESC LIMIT 20`)).rows;
+      // Fix-Paket 8a (E12): „Hata yok“ verschwieg, dass Sendungen mangels Gerät ausfielen → eigene Zähler.
+      // kayit_hatasi = die App meldet, dass die Token-Registrierung scheiterte (POST /api/bildirimler/push-kayit-hatasi).
+      const ozet7 = (await q(`SELECT count(*) FILTER (WHERE durum='cihaz_yok')::int cihaz_yok,
+          count(DISTINCT user_id) FILTER (WHERE durum='cihaz_yok')::int cihaz_yok_kullanici,
+          count(*) FILTER (WHERE durum='kayit_hatasi')::int kayit_hatasi,
+          count(DISTINCT user_id) FILTER (WHERE durum='kayit_hatasi')::int kayit_hatasi_kullanici
+        FROM push_log WHERE created_at > now() - interval '7 days'`)).rows[0];
+      const kayitHatalari = (await q(`SELECT hata, count(*)::int n, max(created_at) son FROM push_log WHERE created_at > now() - interval '7 days'
+        AND durum='kayit_hatasi' GROUP BY 1 ORDER BY 2 DESC LIMIT 20`)).rows;
+      // Kanal → Arten (kb_fiyat_v1 dient fiyat und oneri; vorher doppelt aufgelistet)
+      const kanalGruplari = {};
+      for (const [tur, v] of Object.entries(push.TURLER)) (kanalGruplari[v.kanal] = kanalGruplari[v.kanal] || []).push(tur);
       const log = (await q(`SELECT l.id, l.created_at, l.platform, l.olay, l.tur, l.kanal, l.dil, l.durum, l.hata, l.deneme, l.sure_ms,
           u.musteri_no, COALESCE(u.test_verisi,false) test_verisi
         FROM push_log l LEFT JOIN users u ON u.id=l.user_id ORDER BY l.created_at DESC LIMIT 150`)).rows;
-      res.json({ fcm: d, cihazlar, toplam, durumlar, hatalar, log,
+      res.json({ fcm: d, cihazlar, toplam, durumlar, hatalar, log, ozet7, kayit_hatalari: kayitHatalari, kanal_gruplari: kanalGruplari,
+        deneme_yetki: Y.darf(req, 'uygulama', 'duzenle'),
         kanallar: Object.fromEntries(Object.entries(push.TURLER).map(([k, v]) => [k, v.kanal])), kanal_telefon: push.KANAL_TELEFON,
         kanal_sessiz: push.KANAL_SESSIZ, ios_ses: push.IOS_SES });
     } catch (e) { hataYanit(res, e, 'uygulama-push'); }
+  });
+
+  // ── Fix-Paket 8a (E12d): Deneme bildirimi an EINE Kullanıcı-ID (Admin) ─────────────────────────
+  // Recht: Modul uygulama/duzenle (Tabelle yetki.js + ausdrücklich hier). Höchstens 1× je 15 s (je Admin).
+  // Gleicher Weg wie der Testknopf in Hesabım (zorla = Schalter der Art egal), Ergebnis + admin_log.
+  const sonAdminDeneme = new Map();
+  app.post('/admin/api/uygulama/push/deneme', adminAuth, async (req, res) => {
+    try {
+      if (!Y.darf(req, 'uygulama', 'duzenle')) return res.status(403).json({ hata: 'Bu işlem için yetkiniz yok' });
+      const userId = Number(req.body?.user_id);
+      if (!Number.isInteger(userId) || userId < 1) return res.status(400).json({ hata: 'Geçerli bir kullanıcı ID girin.' });
+      const simdi = Date.now();
+      if (simdi - (sonAdminDeneme.get(req.admin.id) || 0) < 15000) return res.status(429).json({ hata: 'Lütfen 15 saniye bekleyip tekrar deneyin.' });
+      const u = (await q('SELECT id, musteri_no, COALESCE(test_verisi,false) test_verisi FROM users WHERE id=$1 AND silindi_at IS NULL', [userId])).rows[0];
+      if (!u) return res.status(404).json({ hata: 'Kullanıcı bulunamadı.' });
+      sonAdminDeneme.set(req.admin.id, simdi);
+      const push = require('../api/src/lib/push');
+      const s = await push.gonderDetay(userId, { tur: 'mesajlar', zorla: true, olay: 'deneme-admin:' + userId + ':' + simdi,
+        metin: { anahtar: 'deneme', p: {} }, baslik: 'Kap Beni deneme bildirimi', icerik: 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.',
+        link: '/#/panel/bildirimler' });
+      const sonuc = { durum: s.durum, gonderildi: s.gonderildi, hata: s.hata, cihaz: s.cihaz, hatalar: (s.hatalar || []).slice(0, 5) };
+      await Y.adminLog(req, { olay: 'uygulama.push_deneme', modul: 'uygulama', aksiyon: 'duzenle', hedefTip: 'user', hedefId: userId,
+        hedefOzet: u.musteri_no, sonraki: sonuc });
+      res.json({ ok: true, musteri_no: u.musteri_no, ...sonuc });
+    } catch (e) { hataYanit(res, e, 'uygulama-push-deneme'); }
   });
 
   // ── Fix 6: „Favorilerime benzer Süper İlanlar“ (Push mit Produktvorschau) ───────────────────

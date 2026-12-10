@@ -11,7 +11,7 @@ import { KbMehrHinweis } from './KbScrollHint'
 import { type Listing } from '../../api'
 import { oneriGetir, sonAramalar, sonAramaEkle, sonAramaSil, type Oneri } from '../../api/arama'
 import { kleinUrl } from '../../lib/medya'
-import { t, yerel, rtl } from '../../lib/dil'
+import { t, tk, tkYol, yerel, rtl } from '../../lib/dil'
 import { mitWaehrung, wertIsole } from '../../lib/bidi'
 
 interface Props {
@@ -190,14 +190,14 @@ export default function CanliArama({ suchbegriff, onSuche, onIlan, onFiltre, fil
               <div key={'k' + e.slug}>
                 {i === abschnitt('inkat') && <div className="kb-sugg-h"><span>{t('Kategorilerde ara')}</span></div>}
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-category" aria-hidden="true" /></span>
-                  <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {e.ad}</span></b><small>{t('{n} ilan', { n: e.adet })}</small></span></>, 'kb' + e.slug)}
+                  <span style={{ minWidth: 0 }}><b>“{e.q}” <span className="kb-sugg-in">— {tk(e.ad)}</span></b><small>{t('{n} ilan', { n: e.adet })}</small></span></>, 'kb' + e.slug)}
               </div>
             )
             if (e.art === 'kat') return (
               <div key={'c' + e.slug}>
                 {i === abschnitt('kat') && <div className="kb-sugg-h"><span>{t('Kategoriler')}</span></div>}
                 {knopf(e, i, <><span className="kb-sugg-ic"><i className="ti ti-folder" aria-hidden="true" /></span>
-                  <span style={{ minWidth: 0 }}><b>{e.ad}</b>{e.yol && <small>{e.yol}</small>}</span></>, 'cb' + e.slug)}
+                  <span style={{ minWidth: 0 }}><b>{tk(e.ad)}</b>{e.yol && <small>{tkYol(e.yol)}</small>}</span></>, 'cb' + e.slug)}
               </div>
             )
             const l = e.l

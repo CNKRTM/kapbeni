@@ -1,15 +1,25 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  Foto zuschneiden (Burak 06.12.2026): Bild im Rahmen 4:3 (wie die İlan-Karte)
-//  mit dem Daumen verschieben, mit zwei Fingern / Mausrad / Regler / +− zoomen.
+//  Foto zuschneiden (Burak 06.12.2026): Bild im Rahmen mit dem Daumen verschieben,
+//  mit zwei Fingern / Mausrad / Regler / +− zoomen.
+//  Fix-Paket 8a (K1, 10.12.2026): Standard ist „Orijinal“ – der Rahmen hat das Seitenverhältnis
+//  des Fotos, zuerst ist also das VOLLSTÄNDIGE Bild zu sehen, nichts wird vorab beschnitten.
+//  Feste Verhältnisse (4:3 wie die İlan-Karte, 1:1, 3:4) nur auf Wunsch über die Chips.
+//  Unverändert übernommen (Orijinal, kein Zoom/Versatz) = Originaldatei ohne Neukodierung.
 //  Ergebnis ist ein neues JPEG (Datei), das Original wird nicht verändert.
 //  Läuft komplett im Gerät (Canvas), nichts geht an einen Server.
 // ════════════════════════════════════════════════════════════════════════════
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../../lib/dil'
 import { useGeriKapat } from '../../lib/geriTusu'
 
-const ORAN = 4 / 3
+type OranArt = 'orijinal' | '4:3' | '1:1' | '3:4'
+const ORANLAR: { art: OranArt; wert: number | null; etiket: string }[] = [
+  { art: 'orijinal', wert: null, etiket: 'Orijinal' },
+  { art: '4:3', wert: 4 / 3, etiket: '4:3' },
+  { art: '1:1', wert: 1, etiket: 'Kare' },
+  { art: '3:4', wert: 3 / 4, etiket: '3:4' },
+]
 const ZOOM_MAX = 4
 const AUSGABE_MAX = 2000 // längste Kante des Ergebnisses in px
 
@@ -18,7 +28,8 @@ type Lage = { s: number; x: number; y: number } // s = Faktor auf die Mindestgr�
 export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; onFertig: (f: File) => void; onAbbruch: () => void }) {
   const [url, setUrl] = useState('')
   const [bild, setBild] = useState<{ w: number; h: number } | null>(null)
-  const [rahmen, setRahmen] = useState({ w: 320, h: 240 })
+  const [platz, setPlatz] = useState({ w: 320, h: 400 })   // verfügbarer Platz in der Bühne
+  const [oranArt, setOranArt] = useState<OranArt>('orijinal')
   const [lage, setLage] = useState<Lage>({ s: 1, x: 0, y: 0 })
   const [hata, setHata] = useState('')
   const [laeuft, setLaeuft] = useState(false)
@@ -41,19 +52,31 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
     return () => window.clearTimeout(z)
   }, [bild])
 
-  // Rahmengröße aus dem verfügbaren Platz
+  // Verfügbaren Platz messen; der Rahmen ergibt sich daraus und aus dem gewählten Verhältnis
   useEffect(() => {
     const messen = () => {
       const el = buehne.current
       if (!el) return
-      const bw = Math.min(el.clientWidth - 24, 640), bh = el.clientHeight - 24
-      const w = Math.max(200, Math.min(bw, bh * ORAN))
-      setRahmen({ w: Math.round(w), h: Math.round(w / ORAN) })
+      setPlatz({ w: Math.max(120, Math.min(el.clientWidth - 24, 640)), h: Math.max(120, el.clientHeight - 24) })
     }
     messen()
     window.addEventListener('resize', messen)
     return () => window.removeEventListener('resize', messen)
   }, [])
+
+  // Seitenverhältnis: Orijinal = das des Fotos (vor dem Laden vorläufig 4:3)
+  const oran = useMemo(() => {
+    const fest = ORANLAR.find((o) => o.art === oranArt)?.wert
+    if (fest) return fest
+    return bild && bild.w > 0 && bild.h > 0 ? bild.w / bild.h : 4 / 3
+  }, [oranArt, bild])
+  const rahmen = useMemo(() => {
+    const w = Math.min(platz.w, platz.h * oran)
+    return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(w / oran)) }
+  }, [platz, oran])
+  const oranWaehlen = (a: OranArt) => { setOranArt(a); setLage({ s: 1, x: 0, y: 0 }) }
+  // Nichts verändert → Originaldatei weitergeben (keine Neukodierung, volle Auflösung)
+  const unveraendert = oranArt === 'orijinal' && lage.s <= 1.001 && Math.abs(lage.x) < 0.5 && Math.abs(lage.y) < 0.5
 
   // Mindestmaßstab: Bild füllt den Rahmen ganz aus
   const basis = bild ? Math.max(rahmen.w / bild.w, rahmen.h / bild.h) : 1
@@ -105,6 +128,7 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
   const fertig = async () => {
     const img = imgRef.current
     if (!img || !bild) return
+    if (unveraendert) { onFertig(datei); return }
     setLaeuft(true)
     try {
       const m = basis * lage.s // px im Rahmen je Bildpixel
@@ -149,6 +173,16 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
         </div>
       </div>
       <div className="kb-kirp-fuss">
+        <div role="radiogroup" aria-label={t('Kırpma oranı')} style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {ORANLAR.map((o) => (
+            <button key={o.art} type="button" role="radio" aria-checked={oranArt === o.art} disabled={laeuft}
+              onClick={() => oranWaehlen(o.art)}
+              style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, fontSize: 13, fontWeight: 700, color: '#fff',
+                background: oranArt === o.art ? 'var(--red)' : 'rgba(255,255,255,.12)' }}>
+              {o.art === '4:3' || o.art === '3:4' ? <bdi dir="ltr">{o.etiket}</bdi> : t(o.etiket)}
+            </button>
+          ))}
+        </div>
         <p>{hata || t('Parmağınla kaydır, iki parmakla yakınlaştır veya uzaklaştır.')}</p>
         <div className="kb-kirp-zoom">
           <button type="button" aria-label={t('Uzaklaştır')} onClick={() => zoomAuf(lage.s / 1.25)}><i className="ti ti-zoom-out" /></button>
@@ -156,7 +190,7 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
           <button type="button" aria-label={t('Yakınlaştır')} onClick={() => zoomAuf(lage.s * 1.25)}><i className="ti ti-zoom-in" /></button>
         </div>
         <button type="button" className={`kb-btn kb-btn-red kb-ileri${bild ? '' : ' eksik'}`} style={{ width: '100%' }} onClick={fertig} disabled={!bild || laeuft}>
-          {laeuft ? t('Fotoğraf hazırlanıyor…') : t('Kırp ve devam et')}
+          {laeuft ? t('Fotoğraf hazırlanıyor…') : unveraendert ? t('Devam et') : t('Kırp ve devam et')}
         </button>
       </div>
     </div>,

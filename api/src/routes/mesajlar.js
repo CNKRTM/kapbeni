@@ -42,7 +42,7 @@ router.post('/konusma', authMiddleware, async (req, res) => {
 router.get('/konusmalar', authMiddleware, async (req, res) => {
   try {
     const { rows } = await query(
-      `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum, i.ilan_numarasi,
+      `SELECT k.*, i.baslik, i.uuid as ilan_uuid, i.fiyat as ilan_fiyat, i.ilan_durum, i.ilan_numarasi, i.ilan_no,   -- E2 (Fix 8a): SPA zeigt ilan_no
               i.elden_teslim, i.kargo_var,
               -- Paket B: Deal, Bankdaten, „Bu ürünü aldım“, eigene Bewertung
               ${ANLASMA_SQL} AS anlasma,

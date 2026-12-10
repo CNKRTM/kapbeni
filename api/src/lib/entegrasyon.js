@@ -42,7 +42,7 @@ const TURNSTILE_TEST = { siteKey: '1x00000000000000000000AA', secretKey: '1x0000
 // varsayilan (Standard), envSadece (nur .env, in der Maske nicht editierbar),
 // tip ('text'|'textarea'|'select'), secenekler (bei select).
 const SAGLAYICILAR = [
-  { key: 'claude', ad: 'Claude (Anthropic)', aciklama: 'KI-Moderation, açıklama önerisi, mesaj kontrolü', kategori: 'yapay_zeka', ikon: '🤖',
+  { key: 'claude', ad: 'Claude (Anthropic)', aciklama: 'YZ moderasyonu, açıklama önerisi, mesaj kontrolü', kategori: 'yapay_zeka', ikon: '🤖',
     modlar: ['disabled', 'live'], varsayilanMod: 'live',
     alanlar: [
       { key: 'apiKey', label: 'API Key (ANTHROPIC_API_KEY, .env)', secret: true, zorunlu: true, env: 'ANTHROPIC_API_KEY', envSadece: true },

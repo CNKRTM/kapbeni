@@ -16,6 +16,7 @@ const { superSql } = require('../lib/superIlan');   // Sitzung 21: Süper = boos
 // Zustand (4 Stufen) und Kategorie-Merkmale/Marke — Auftragssammlung M
 const ozellik = require('../lib/ozellik');
 const videoLib = require('../lib/video');
+const videoSuper = require('../lib/videoSuper');   // Fix-Paket 8a (K6): Video nur für Süper İlan
 const bildLib = require('../lib/bild');
 const olay = require('../lib/olay');
 // Einstellungen (Groessen/Qualitaet) und Job-Protokoll der Medien-Engine
@@ -237,7 +238,7 @@ router.get('/', async (req, res) => {
     if (tarihMap[ilan_tarihi]){ where.push(`i.created_at >= NOW() - INTERVAL '${tarihMap[ilan_tarihi]}'`); }
     if (satici_puani){ where.push(`u.puan >= $${p}`); params.push(satici_puani); p++; }
     if (plus_ilan==='true') where.push(superSql('i'));   // alter Parametername, heute = nur Süper-İlanlar
-    if (videolu==='true') where.push("i.has_video=true");
+    if (videolu==='true') where.push(videoSuper.videoSql('i'));   // K6: nur sichtbare Videos (Süper)
     // P4: Filter cuzdan_guvende entfernt (Altlast, Kap Beni ist am Verkauf nicht beteiligt)
     if (ucretsiz_kargo==='true') where.push("i.ucretsiz_kargo=true");
     if (elden_al==='true') where.push("i.elden_al_kartla_ode=true");
@@ -302,7 +303,8 @@ router.get('/benim', authMiddleware, async (req, res) => {
     const { rows } = await query(`SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad,
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${cond} ORDER BY i.created_at DESC`, p);
-    res.json({ ilanlar: rows });
+    // K6: Eigentümer sieht, ob sein Video wegen fehlendem Süper ausgeblendet ist (super_aktif, video_gizli, video_silinme_tarihi)
+    res.json({ ilanlar: rows.map((r) => ({ ...r, ...videoSuper.eigentuemerFelder(r) })) });
   } catch(e){ res.status(500).json({ hata: e.message }); }
 });
 
@@ -393,6 +395,8 @@ router.get('/:uuid', async (req, res) => {
     delete antwort.video_is_id;
     // G1: gewählter Käufer ist intern; Altwert users.puan (Standard 5.00) nie als Bewertung zeigen
     delete antwort.alici_id; delete antwort.satici_puan;
+    // K6: Eigentümer bekommt den Video-Zustand (Video bleibt für ihn sichtbar, mit Hinweis video_gizli)
+    if (istEigentuemer) Object.assign(antwort, videoSuper.eigentuemerFelder(antwort));
     // P4: Fremde Betrachter bekommen nur die öffentliche Feldliste; der Eigentümer weiter alles (Bearbeiten-Maske).
     res.json(istEigentuemer ? antwort : oeffentlichDetay(antwort));
   } catch(e) { res.status(500).json({ hata: e.message }); }
@@ -423,7 +427,7 @@ router.get('/:uuid/benzer', async (req, res) => {
     // Reihenfolge wie in der Kategorieliste: bezahlte Platzierung zuerst, dann neu.
     // E-Fix #5: test_verisi (Örnek-Abzeichen), created_at, pazarlik, Merkmale (Preiseinheit) wie in der Liste
     const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, ${superSql('i')} AS super,
-        i.test_verisi, i.created_at, i.pazarlik, i.has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
+        i.test_verisi, i.created_at, i.pazarlik, ${videoSuper.videoSql('i')} AS has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
           JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri,
         k.ad AS kategori_ad, k.slug AS kategori_slug,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
@@ -484,6 +488,8 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     if (!eldenTeslim && !kargoVar) return res.status(400).json({ hata: 'En az bir teslim şekli seçin.' });
     const fotoDateien = (req.files && req.files.fotograflar) || [];
     const videoDatei = ((req.files && req.files.video) || [])[0] || null;
+    // K6: ein neues İlan hat nie ein aktives Süper → Video erst nach dem Süper-Kauf über „İlanı düzenle“
+    if (videoDatei && !(await videoSuper.yuklemeIzni(null))) return res.status(403).json(videoSuper.YUKLEME_RED);
     // G3: neue Konten (< 7 Tage) höchstens 3 İlanlar je Stunde
     const lim = await dlLib.limit({ query }, req.user.id, 'ilan');
     if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
@@ -611,6 +617,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
 
     const neueFotos = (req.files && req.files.fotograflar) || [];
     const videoDatei = ((req.files && req.files.video) || [])[0] || null;
+    // K6: Video nur bei aktivem Süper (vor ffprobe, nichts wird geschrieben)
+    if (videoDatei && !(await videoSuper.yuklemeIzni(ilan))) return res.status(403).json(videoSuper.YUKLEME_RED);
     const pruefung = {};
     const medienFehler = await medienPruefen(neueFotos, videoDatei, pruefung);
     if (medienFehler) return res.status(400).json({ hata: medienFehler });

@@ -92,7 +92,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
   // Laufende Süper-İlanlar
   app.get('/admin/api/super/aktif', adminAuth, async (req, res) => {
     try {
-      const { rows } = await q(`SELECT i.id, i.uuid, i.baslik, i.boost_bitis, i.test_verisi, i.ilan_numarasi, u.musteri_no, kb_gorunen_ad(u) AS satici,
+      const { rows } = await q(`SELECT i.id, i.uuid, i.baslik, i.boost_bitis, i.test_verisi, i.ilan_no, i.ilan_numarasi, u.musteri_no, kb_gorunen_ad(u) AS satici,
           (SELECT h.kaynak FROM super_hareketleri h WHERE h.ilan_id=i.id ORDER BY h.id DESC LIMIT 1) AS son_kaynak,
           (SELECT min(h.created_at) FROM super_hareketleri h WHERE h.ilan_id=i.id) AS ilk_alim
         FROM ilanlar i LEFT JOIN users u ON u.id=i.user_id

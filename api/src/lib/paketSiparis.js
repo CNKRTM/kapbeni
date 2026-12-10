@@ -318,8 +318,22 @@ async function basarisizIsaretle(siparisId, sebep, detay = {}) {
   if (rows.length) await require('./kupon').serbestBirak(pool, siparisId).catch((e) => console.error('[siparis] kupon', e.message));
 }
 
+/**
+ * E4 (Fix-Paket 8a): Produktname strukturiert, damit die SPA ihn in der UI-Sprache baut (lib/urunAdi.ts).
+ * urun_adi bleibt der gespeicherte türkische Text (Rechnung/Beleg = Rechtsdokument, unverändert).
+ * ilan_no = einheitliche Nummer der Detailseite (ilanlar.ilan_no, E2); Rückfall Snapshot (Altbestand: ilan_numarasi).
+ */
+function urunYapi(s) {
+  const sn = s.urun_snapshot || {};
+  if (s.kalem_tipi === 'super') return { tip: 'super', gun: sn.gun ?? null, ilan_no: s.ilan_no_guncel || sn.ilan_no || null };
+  if (s.kalem_tipi === 'super_kurumsal') return { tip: 'super_kurumsal', ad: sn.ad || null, birim: sn.birim ?? null, birim_gun: sn.birim_gun ?? null, gun: sn.gun ?? null };
+  if (s.kalem_tipi === 'super_sepet') return { tip: 'super_sepet', adet: sn.adet ?? (Array.isArray(sn.kalemler) ? sn.kalemler.length : null) };
+  return null;
+}
+
 /** Kundenansicht (ohne interne Kennungen). */
 const kundeGorunum = (s) => ({
+  urun: urunYapi(s),
   siparis_no: s.siparis_no, durum: s.durum, kalem_tipi: s.kalem_tipi, urun_adi: s.urun_adi, tur: s.tur,
   liste_fiyati: Number(s.liste_fiyati), indirim: Number(s.indirim), ara_toplam: Number(s.ara_toplam), kdv_orani: Number(s.kdv_orani),
   kdv_tutari: Number(s.kdv_tutari), toplam: Number(s.toplam), para_birimi: s.para_birimi, kupon_kodu: s.kupon_kodu,
@@ -329,7 +343,7 @@ const kundeGorunum = (s) => ({
   netto_toplam: s.netto_toplam != null ? Number(s.netto_toplam) : null, indirim_netto: Number(s.indirim_netto || 0),
   matrah: s.matrah != null ? Number(s.matrah) : null,
   kalemler: Array.isArray(s.kalemler) ? s.kalemler.map((k) => ({ sira: k.sira, ilan_id: k.ilan_id, ilan_uuid: k.snapshot?.ilan_uuid || null,
-    baslik: k.snapshot?.baslik || null, ad: k.ad, gun: k.gun, netto: k.netto_kurus / 100, kdv: k.kdv_kurus / 100, tutar: k.tutar_kurus / 100,
+    baslik: k.snapshot?.baslik || null, ad: k.ad, gun: k.gun, ilan_no: k.ilan_no_guncel || k.snapshot?.ilan_no || null, netto: k.netto_kurus / 100, kdv: k.kdv_kurus / 100, tutar: k.tutar_kurus / 100,
     boost_bitis: k.yeni_bitis || null })) : undefined,
   super: ['super', 'super_kurumsal'].includes(s.kalem_tipi) ? { kod: s.urun_snapshot?.kod || null, gun: s.urun_snapshot?.gun ?? null,
     birim: s.urun_snapshot?.birim ?? null, ilan_id: s.ilan_id || null, ilan_uuid: s.urun_snapshot?.ilan_uuid || null,
@@ -338,4 +352,4 @@ const kundeGorunum = (s) => ({
   sebep: s.durum === 'basarisiz' ? (s.durum_sebebi === 'sure_doldu' ? 'Ödeme süresi doldu.' : 'Ödeme tamamlanamadı.') : null,
 });
 
-module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, tcknKontrol, TCKN_ZORUNLU, TCKN_GECERSIZ, TCKN_FARKLI, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, belgeBilgi, tutarlar };
+module.exports = { SURE_DK, SiparisHata, hesapla, faturaKontrol, tcknKontrol, TCKN_ZORUNLU, TCKN_GECERSIZ, TCKN_FARKLI, olustur, odendiIsaretle, basarisizIsaretle, suresiDolanlar, olay, kundeGorunum, urunYapi, belgeBilgi, tutarlar };

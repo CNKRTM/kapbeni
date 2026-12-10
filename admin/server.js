@@ -174,7 +174,7 @@ app.post('/admin/api/giris', async (req, res) => {
       [rows[0].id, JSON.stringify({ yontem: 'sifre', email: email.slice(0, 120), ...(th ? { host: 'test' } : {}) }), ip]);   // 07.12.2026: E-Mail auch bei Erfolg
     // Anmeldungen über den Testhost zusätzlich ins admin_log (Aktionen des Testkontos lückenlos nachvollziehbar)
     if (th) await Y.adminLog(Object.assign(Object.create(req), { admin: { id: rows[0].id }, oturum: { id: sid } }),
-      { olay: 'admin.giris', hedefTip: 'admin', hedefId: rows[0].id, hedefOzet: email.slice(0, 120),
+      { olay: 'admin.giris', modul: 'oturum', aksiyon: 'giris', hedefTip: 'admin',   // Fix 8a (E12c): Modul/Aksiyon befüllt hedefId: rows[0].id, hedefOzet: email.slice(0, 120),
         sonraki: { host: 'test.kapbeni.com', test_hesabi: !!rows[0].sadece_test_host } });
     res.json({ token: adminToken(rows[0], sid), admin: adminOzet(rows[0]) });
   } catch (e) { console.error('[admin/giris]', e.message); res.status(500).json({ hata: 'Giriş yapılamadı' }); }
@@ -207,7 +207,7 @@ const cikisZatenKapali = async (req, res, next) => {
     await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,detay,ip_adresi) VALUES('admin.cikis','admin',$1,$2,$3)`,
       [d.id, JSON.stringify({ oturum_durumu: durum }), ip]);
     await Y.adminLog(Object.assign(Object.create(req), { admin: { id: d.id }, oturum: { id: o.id } }),
-      { olay: 'admin.cikis', modul: 'oturum', hedefTip: 'admin', hedefId: d.id,
+      { olay: 'admin.cikis', modul: 'oturum', aksiyon: 'cikis', hedefTip: 'admin', hedefId: d.id,
         sonraki: { oturum_id: o.id, oturum_durumu: durum, ...(adminTestHost(req) ? { host: 'test.kapbeni.com' } : {}) } });
     return res.json({ ok: true, oturum_durumu: durum });
   } catch (e) { console.error('[admin/cikis]', e.message); return next(); }
@@ -216,7 +216,7 @@ app.post('/admin/api/cikis', cikisZatenKapali, adminAuth, async (req, res) => {
   await db.query('UPDATE admin_oturumlar SET kapandi_at=NOW() WHERE id=$1', [req.oturum.id]);
   await db.query(`INSERT INTO audit_log(olay,kaynak,admin_id,ip_adresi) VALUES('admin.cikis','admin',$1,$2)`, [req.admin.id, clientIp(req).slice(0, 45)]);
   // Fix-Paket 2 (Admin-Test Befund 15): Abmelden auch im İşlem günlüğü (admin_log), Modul „oturum“
-  await Y.adminLog(req, { olay: 'admin.cikis', modul: 'oturum', hedefTip: 'admin', hedefId: req.admin.id,
+  await Y.adminLog(req, { olay: 'admin.cikis', modul: 'oturum', aksiyon: 'cikis', hedefTip: 'admin', hedefId: req.admin.id,
     sonraki: { oturum_id: req.oturum.id, ...(adminTestHost(req) ? { host: 'test.kapbeni.com' } : {}) } });
   res.json({ ok: true });
 });
@@ -788,7 +788,7 @@ app.get('/admin/api/geri-bildirimler', adminAuth, async (req, res) => {
     const { rows } = await db.query(
       `SELECT g.id, g.kategori, g.konu, g.metin, g.status, g.created_at, g.konusma_id,
               u.musteri_no, COALESCE(NULLIF(u.firma_adi,''), trim(COALESCE(u.ad,'') || ' ' || COALESCE(u.soyad,''))) AS kullanici_ad,
-              i.uuid AS ilan_uuid, i.baslik AS ilan_baslik, i.ilan_numarasi, i.ilan_durum
+              i.uuid AS ilan_uuid, i.baslik AS ilan_baslik, i.ilan_no, i.ilan_numarasi, i.ilan_durum
          FROM geri_bildirimler g
          LEFT JOIN users u ON u.id=g.user_id
          LEFT JOIN ilanlar i ON i.id=g.ilan_id

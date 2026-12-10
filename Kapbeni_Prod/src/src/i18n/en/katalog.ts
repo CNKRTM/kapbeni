@@ -587,5 +587,6 @@ const s: Record<string, string> = {
   'İkisi de olur': 'Either is fine',
   'İmarsız': 'Not zoned',
   'İnşaat firmasından': 'From developer',
+  'Malzeme': 'Material',   // Fix 8a (K2): fehlte
 }
 export default s

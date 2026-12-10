@@ -35,7 +35,7 @@ const s: Record<string, string> = {
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "Identity verification, name visibility, phone confirmation (optional)",
   "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "You can choose how your name appears to other users (full or abbreviated, e.g. B*** Ö***) in the “Kimlik” (Identity) section.",
   "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "You verify your identity in the Kap Beni app; you can see the status and how your name is shown in the “Kimlik” (Identity) section.",
-  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Required for the “Kayıtlı satıcı” badge. The authorised person's identity must also be verified (Identity section). Trade name, tax office, tax number (an 11-digit T.C. number is not shown), registry, chamber, address, business phone and e-mail, KEP and the authorised person's name are shown publicly in your profile under “Satıcı bilgileri”.",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* Required for the “Registered seller” badge. The authorised person's identity must also be verified (Identity section). Trade name, tax office, tax number (an 11-digit T.C. number is not shown), registry, chamber, address, business phone and e-mail, KEP and the authorised person's name are shown publicly in your profile under “Seller details”.",
   // Kimlik-Fix 07.12.2026: Prüfnamen und Sätze aus /kimlik/app/dogrula (Server liefert TR, SPA übersetzt per t())
   "Çip verisi değişmemiş": "Chip data unchanged",
   "Çip imzası": "Chip signature",
@@ -87,7 +87,7 @@ const s: Record<string, string> = {
   "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "Browsing, searching and Support work without identity verification.",
   "Daha sonra": "Later",
   "Zorunlu": "Required",
-  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "For business features, first add a valid tax ID (VKN) (Hesabım › Satıcı bilgileri).",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "For business features, first add a valid tax ID (VKN) (My account › Seller details).",
   // Sitzung 26 (08.12.2026): NFC für alle eMRTD nach ICAO 9303 (fremde Ausweise/Pässe)
   "Kimliği veren ülkenin imzası doğrulandı.": "The signature of the issuing country has been verified.",
   "Kimliği veren ülkenin imzası doğrulanamadı.": "The signature of the issuing country could not be verified.",

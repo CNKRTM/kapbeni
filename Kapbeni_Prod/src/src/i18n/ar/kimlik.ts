@@ -33,9 +33,9 @@ const s: Record<string, string> = {
   "Kimliğini doğrula": "تحقّق من هويتك",
   "{n} ilanın kimlik doğrulaması bekliyor. Doğrulanınca yayına girer; 7 gün içinde doğrulanmazsa silinir.": "{n} من إعلاناتك بانتظار التحقق من الهوية. تُنشر بعد التحقق؛ وإذا لم يتم التحقق خلال 7 أيام تُحذف.",
   "Kimlik doğrulama, ad görünürlüğü, telefon onayı (isteğe bağlı)": "التحقق من الهوية، ظهور الاسم، تأكيد الهاتف (اختياري)",
-  "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "يمكنك اختيار كيف يظهر اسمك للمستخدمين الآخرين (كاملًا أو مختصرًا، مثل B*** Ö***) من قسم „Kimlik“ (الهوية).",
-  "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "تتحقق من هويتك في تطبيق Kap Beni؛ ويمكنك رؤية الحالة وكيف يظهر اسمك في قسم „Kimlik“ (الهوية).",
-  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* إلزامي لشارة „Kayıtlı satıcı“. يجب أيضًا التحقق من هوية الشخص المفوَّض (قسم الهوية). يُعرض الاسم التجاري ومكتب الضرائب والرقم الضريبي (لا يُعرض رقم T.C. المكوَّن من 11 خانة) والسجل والغرفة والعنوان وهاتف وبريد المنشأة وKEP واسم المفوَّض علنًا في ملفك تحت „Satıcı bilgileri“.",
+  "Adının diğer kullanıcılara nasıl görüneceğini (tam veya kısaltılmış, ör. B*** Ö***) “Kimlik” bölümünden seçebilirsin.": "يمكنك اختيار كيف يظهر اسمك للمستخدمين الآخرين (كاملًا أو مختصرًا، مثل B*** Ö***) من قسم «الهوية».",
+  "Kimliğini Kap Beni uygulamasında doğrularsın; durumu ve adının nasıl görüneceğini panelde “Kimlik” bölümünde görebilirsin.": "تتحقق من هويتك في تطبيق Kap Beni؛ ويمكنك رؤية الحالة وكيف يظهر اسمك في قسم «الهوية».",
+  "* “Kayıtlı satıcı” rozeti için zorunlu. Yetkili kişinin kimliği de doğrulanmalıdır (Kimlik bölümü). Ticaret unvanı, vergi dairesi, vergi no (11 haneli T.C. no gösterilmez), sicil, oda, adres, işletme telefonu ve e-postası, KEP ve yetkili adı profilinde “Satıcı bilgileri” altında herkese açık gösterilir.": "* إلزامي لشارة «بائع مسجّل». يجب أيضًا التحقق من هوية الشخص المفوَّض (قسم الهوية). يُعرض الاسم التجاري ومكتب الضرائب والرقم الضريبي (لا يُعرض رقم T.C. المكوَّن من 11 خانة) والسجل والغرفة والعنوان وهاتف وبريد المنشأة وKEP واسم المفوَّض علنًا في ملفك تحت «بيانات البائع».",
   // Kimlik-Fix 07.12.2026: Prüfnamen und Sätze aus /kimlik/app/dogrula (Server liefert TR, SPA übersetzt per t())
   "Çip verisi değişmemiş": "بيانات الشريحة لم تتغير",
   "Çip imzası": "توقيع الشريحة",
@@ -87,7 +87,7 @@ const s: Record<string, string> = {
   "Göz atmak, aramak ve Destek kimlik doğrulaması olmadan da kullanılabilir.": "التصفح والبحث والدعم متاحة دون التحقق من الهوية.",
   "Daha sonra": "لاحقًا",
   "Zorunlu": "إلزامي",
-  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "لاستخدام ميزات الشركات أضف أولاً رقمًا ضريبيًا صالحًا (VKN) (Hesabım › Satıcı bilgileri).",
+  "Kurumsal özellikler için önce geçerli bir Vergi Kimlik No ekleyin (Hesabım › Satıcı bilgileri).": "لاستخدام ميزات الشركات أضف أولاً رقمًا ضريبيًا صالحًا (VKN) (حسابي › بيانات البائع).",
   // Sitzung 26 (08.12.2026): NFC für alle eMRTD nach ICAO 9303 (fremde Ausweise/Pässe)
   "Kimliği veren ülkenin imzası doğrulandı.": "تم التحقق من توقيع الدولة المُصدِرة.",
   "Kimliği veren ülkenin imzası doğrulanamadı.": "تعذّر التحقق من توقيع الدولة المُصدِرة.",

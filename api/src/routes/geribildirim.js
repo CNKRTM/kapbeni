@@ -12,7 +12,7 @@ const KATEGORI = ['oneri', 'hata', 'tesekkur', 'sikayet', 'soru', 'diger', 'ilan
 
 router.get('/oneriler', authMiddleware, async (req, res) => {
   try {
-    const { rows } = await query(`SELECT DISTINCT ON (i.id) i.uuid AS ilan_uuid, i.baslik, i.ilan_numarasi, k.id AS konusma_id,
+    const { rows } = await query(`SELECT DISTINCT ON (i.id) i.uuid AS ilan_uuid, i.baslik, COALESCE(i.ilan_no, i.ilan_numarasi) AS ilan_numarasi, k.id AS konusma_id,   -- E2 (Fix 8a): einheitlich ilan_no
         GREATEST(k.created_at, (SELECT MAX(m.created_at) FROM mesajlar m WHERE m.konusma_id=k.id)) AS zaman
       FROM konusmalar k JOIN ilanlar i ON i.id=k.ilan_id
       WHERE k.alici_id=$1 OR k.satici_id=$1 ORDER BY i.id, zaman DESC NULLS LAST`, [req.user.id]);

@@ -251,7 +251,9 @@ test('Oberfläche: Schalter in Hesabım (Web+App), Hinweis beim Süper-Kauf, Tex
   assert.match(ba, /benzer_super: acik, kaynak: IST_APP \? 'app' : 'web'/);
   assert.match(ba, /on=\{!!tercih\?\.benzer_super\?\.acik\}/, 'nur an, wenn Server „acik“ meldet');
   const H = 'Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.';
-  assert.ok(lies(SRC, 'components', 'SuperKasse.tsx').includes(`t('${H}')`));
+  // Fix 8a (K9): der Hinweis steht jetzt in der Vorteilsliste SuperVorteile, die SuperKasse einbindet
+  const kasse = lies(SRC, 'components', 'SuperKasse.tsx'), vorteile = lies(SRC, 'components', 'kb', 'SuperVorteile.tsx');
+  assert.ok(kasse.includes(`t('${H}')`) || (/SuperVorteile/.test(kasse) && (vorteile.includes(`'${H}'`))));
   assert.ok(lies(SRC, 'pages', 'Paketler.tsx').includes(`t('${H}')`));
   const tr = ['Öneriler', 'Favorilerime benzer Süper İlanlar', 'Açıldı: {tarih}', 'Kapatıldı: {tarih}', 'Tarayıcıda bu öneriler zil simgesinde görünür.', H];
   for (const d of ['de', 'en', 'ar', 'ru', 'uk', 'az']) {

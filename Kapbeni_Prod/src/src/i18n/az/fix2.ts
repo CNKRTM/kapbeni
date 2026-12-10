@@ -24,7 +24,7 @@ const s: Record<string, string> = {
   "İade edilecek tutar": "Geri qaytarılacaq məbləğ",
   "İade edilen: {tutar}": "Geri qaytarıldı: {tutar}",
   "Kesinti, ödeme kuruluşu ve işlem masrafları içindir ve iade edilmez.": "Tutulma ödəniş təşkilatı və əməliyyat xərcləri üçündür və geri qaytarılmır.",
-  "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "Süper İlan dərhal bitir; elanın adi elan kimi yayımda qalır.",
+  "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "Super Elan dərhal bitir; elanın adi elan kimi yayımda qalır.",
   "Paket hakların hesabından kaldırılır.": "Paket hüquqların hesabından silinir.",
   "Not (isteğe bağlı)": "Qeyd (istəyə bağlı)",
   "{tutar} iade edileceğini ve kesintinin iade edilmeyeceğini onaylıyorum.": "{tutar} geri qaytarılacağını və tutulmanın geri qaytarılmayacağını təsdiq edirəm.",
