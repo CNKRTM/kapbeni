@@ -3174,3 +3174,9 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - App 0.22.5 (vc 57) in Sürüm Yönetimi android/test, SHA 04bea0bf…25f; testhost 36e09f9b…3e9 auf dem Handy. App 0.22.4 wurde getaggt, aber nicht veröffentlicht (enthielt noch die Kollision).
 - Konto 547 (b.oezarikan@googlemail.com; b.oezarikan@gmail.com gibt es nicht) auf Buraks Wunsch über „Ücretsiz kontenjan tanımla“: Kontingent #137, 10 Einheiten, 30 Tage, Gerekçe „Burak Test Arka plan“. Sonst nichts geändert.
 - Test-İlan #3453 „TEST Fix17d Kupa boyanmis“ (642) bleibt.
+
+### 12.12.2026 – Fix 17e (Web v1.123.7, App 0.22.6)
+- Burak: gewählter Kategorie-Chip (auch „Tüm kategoriler“) auf Startseite und Keşfet in Markenrot statt grün. Umgesetzt als Variante der Auswahl-Optik: Container-Klasse **kb-wahl-marke** setzt --wahl-an auf --marke-an (#D32F2F); die Regeln „gewählt“ nutzen background:var(--wahl-an,var(--sec)). Gesetzt an KategoriLeiste (.kb-cats) und Keşfet-Unterkategorien (.kb-subcats). Formular-Auswahlen (İlan ver, Filter, Raster/Liste, Hesabım, Zustimmung) bleiben grün.
+- Kontrast: Weiß auf --red #E53935 nur 4,2:1, deshalb #D32F2F (5,0:1, AA); Grün #167A45 5,4:1. Im fix17-Test geprüft.
+- İlan-ver-Startkarte „Yapay zekâ desteğiyle / Kendim seçerim“: weiß mit grauer Linie, gewählt (Foto-Quelle offen, aria-pressed) grün mit weißem Haken; das feste „on“ ist weg.
+- App 0.22.6 (vc 58) in Sürüm Yönetimi android/test (SHA 81a4f6ca…0e33), testhost auf dem Handy (642).
