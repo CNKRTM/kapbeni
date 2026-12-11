@@ -98,7 +98,7 @@ export default function Combobox({
           fokusWert.current = value || null
           // Markieren erst nach dem Klick/Tippen, sonst setzt der Browser die Schreibmarke wieder ans Ende
           const el = e.currentTarget
-          if (value) requestAnimationFrame(() => { try { if (document.activeElement === el) el.select() } catch { /* alt */ } })
+          if (value) requestAnimationFrame(() => { try { if (document.activeElement === el && fokusWert.current !== null) el.select() } catch { /* alt */ } })
         }}
         onClick={() => setOffen(true)}
         onBlur={() => { fokusWert.current = null }}
