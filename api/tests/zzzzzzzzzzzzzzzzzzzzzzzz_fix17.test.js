@@ -167,6 +167,8 @@ test('UI: Schalter je Foto für alle, gesperrt ohne Süper, Süper-Wahl beim Ein
   assert.match(sm, /const arkaPlanErlaubt = superAktiv \|\| superPlan !== ''/);
   // App: Süper-Wege nur ohne Geldfluss (Kontingent, Startaktion)
   assert.match(sm, /const satinYolu = !hakVar && \(!IST_APP \|\| kampanyaAktif\)/);
+  // Handy-Durchklick: nach eingelöstem Süper-Hak keine Frage „Süper İlan'a çevirmek ister misiniz?“ mehr
+  assert.match(sm, /SUPER_MAIL_APP && superPlan !== 'hak' &&/);
   const modal = lies(SRC, 'components', 'kb', 'ArkaPlanModal.tsx');
   assert.match(modal, /if \(onYerel\) \{ onYerel\(blob\); return \}/);
   assert.match(lies(SRC, 'App.tsx'), /arka_plan_bekleyen_url: f\.arka_plan_bekleyen_url/);

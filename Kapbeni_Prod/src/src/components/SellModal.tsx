@@ -1918,7 +1918,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       {/* App 0.7.0 (Direkt-APK): statt der Kasse die Frage „Süper İlan'a çevirmek ister misiniz?“ –
           Mail mit Login-Link (einmal, 30 min) in İlanlarım/Kasse. Play-Variante (KAPBENI_PLAY=1) blendet aus. */}
-      {fertig?.aktif && !bearbeiten && SUPER_MAIL_APP && (
+      {/* Fix 17: Süper-Hak schon eingelöst → İlan ist Süper, keine Süper-Frage mehr (Handy-Durchklick 11.12.2026) */}
+      {fertig?.aktif && !bearbeiten && SUPER_MAIL_APP && superPlan !== 'hak' && (
         <div style={{ maxWidth: 420, margin: '0 auto 18px', textAlign: 'left' }}><SuperMailSor ilanId={fertig.uuid} /></div>
       )}
       <div className="row">

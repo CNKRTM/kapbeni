@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.2 — 2026-12-11
+
+Fix 17: nach eingelöstem Süper-Hak keine Süper-Frage mehr auf dem Fertig-Bildschirm (App)
+
 ## 1.123.1 — 2026-12-11
 
 Fix 17: Arka-plan-Schalter untereinander (Beschriftung einzeilig)
