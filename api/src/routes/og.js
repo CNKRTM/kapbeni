@@ -74,6 +74,10 @@ function sayfa(req, o, hash) {
 function gonder(res, html) {
   if (!html) return res.status(503).type('text/plain').send('Kap Beni');
   res.set('Cache-Control', 'public, max-age=300');
+  // Diese Antwort IST die SPA-Seite (sonst liefert nginx index.html ohne diese Köpfe). helmet-Köpfe der API
+  // entfernen, die die Seite verändern: CSP „script-src 'self'“ blockte das Umleitungs-Skript (Fund Kurz-
+  // Verifikation 11.12.) und würde Turnstile/externe Bilder sperren; COOP stört Anmelde-Popups.
+  for (const k of ['Content-Security-Policy', 'Cross-Origin-Opener-Policy', 'Referrer-Policy', 'Origin-Agent-Cluster']) res.removeHeader(k);
   res.type('html').send(html);
 }
 

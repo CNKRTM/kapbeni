@@ -247,6 +247,9 @@ test('OG-Tags: İlan-Detail (Titel, Bild = freigestelltes Hauptbild), Mağaza, u
   assert.strictEqual((h.match(/property="og:title"/g) || []).length, 1, 'genau ein og:title');
   assert.match(h, /history\.replaceState\(null,'',"\/#\/ilan\//, 'Menschen → Hash-Adresse');
   assert.match(h, /<script type="module"/, 'normale SPA');
+  // wie index.html von nginx: keine CSP der API (sonst blockt script-src 'self' das Umleitungs-Skript)
+  assert.strictEqual(r.headers.get('content-security-policy'), null, 'keine CSP');
+  assert.strictEqual(r.headers.get('cross-origin-opener-policy'), null, 'kein COOP');
   // unbekannt / Unsinn → Standard, kein Fehler, kein Skript-Einschleusen
   const u = await (await fetch(`${basis}/api/og/ilan/%3Cscript%3Ealert(1)%3C%2Fscript%3E`)).text();
   assert.doesNotMatch(u, /<script>alert/); assert.match(u, /og:image" content="https:\/\/[^"]+\/og-kapbeni\.png"/);

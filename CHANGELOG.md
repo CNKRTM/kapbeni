@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.122.1 — 2026-12-11
+
+Fix 16: OG-Seite /ilan /satici ohne helmet-CSP/COOP der API (Umleitungs-Skript wurde blockiert), Test ergänzt
+
 ## 1.122.0 — 2026-12-11
 
 Fix 16: Web-Push (VAPID, Service Worker, Produktbild), Glocke/Live-Hinweis mit Produktbild, Kanal kb_oneri_v1, OG-Tags İlan/Mağaza/Start, kein doppeltes Wasserzeichen, Hochformat contain, Kurumsal-Stundenbremse für geprüfte Konten mit Kontingent, ein Abzeichen für geprüfte Kurumsal-Verkäufer, Test-IP je Testdatei
