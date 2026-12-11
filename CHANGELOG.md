@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.1 — 2026-12-11
+
+Fix 17: Arka-plan-Schalter untereinander (Beschriftung einzeilig)
+
 ## 1.123.0 — 2026-12-11
 
 Fix 17: Schalter Orijinal/Beyaz arka plan je Foto schon beim Einstellen (für alle sichtbar, ohne Süper gesperrt, Süper-Hak/Süper-Wahl in İlan ver, Vormerkung bis Süper aktiv), einheitliche Auswahl-Optik grün mit Häkchen
