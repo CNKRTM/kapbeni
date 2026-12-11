@@ -1706,3 +1706,25 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-ivm .iv-ph>div.iv-phz{aspect-ratio:auto;overflow:visible;background:none;border-radius:0}
 .kb-ivm .iv-phz .iv-phq{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--bg)}
 .kb-ivm .iv-ph.mit-ap>button.add{aspect-ratio:1}
+
+/* ── Fix 17 Nachtrag 2 (Burak 11.12.2026 „Ja, alle drei“): Kategorie-Chips, Unterkategorie-Pillen, Zustimmungs-Kästchen
+   in derselben Auswahl-Optik: nicht gewählt weiß + graue Haarlinie + dunkle Schrift, gewählt grün + weiße Schrift + Haken. */
+.kb-kchip,.kb-kchip.all{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--sec-line)}
+.kb-kchip.all .kb-ki{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,22,30,.08),0 3px 10px rgba(20,22,30,.08)}
+.kb-kchip:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.kb-kchip.on,.kb-kchip.on:hover{background:var(--sec);color:#fff;box-shadow:none}
+.kb-kchip.on .kb-ki{background:#fff;color:var(--sec);box-shadow:none}
+.kb-kchip.on::after{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--sec-haken) center/contain no-repeat;mask:var(--sec-haken) center/contain no-repeat}
+.kb-kgz-rail button.on{background:var(--sec);color:#fff}
+.kb-kgz-rail button.on .kb-ki{background:#fff;color:var(--sec);box-shadow:none}
+/* Unterkategorien im İlan-ver-Schritt 1: Auswahlknöpfe (ein Tippen wählt und geht weiter) */
+.kb-ivm .iv-subs button{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--sec-line)}
+.kb-ivm .iv-subs button:hover,.kb-ivm .iv-subs button:focus-visible{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--sec)}
+.kb-ivm .iv-subs button:active{background:var(--sec);color:#fff;box-shadow:none}
+/* Zustimmung im Schritt 5: weißes Kästchen mit grauer Linie, angehakt grün mit weißem Haken; Fehler darf rot umrandet sein */
+.kb-ivm .iv-chk input{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--sec-line);display:grid;place-items:center;cursor:pointer;transition:background .15s}
+.kb-ivm .iv-chk input::before{content:"";width:14px;height:14px;background:#fff;-webkit-mask:var(--sec-haken) center/contain no-repeat;mask:var(--sec-haken) center/contain no-repeat;transform:scale(0);transition:transform .12s}
+.kb-ivm .iv-chk input:checked{background:var(--sec);box-shadow:none}
+.kb-ivm .iv-chk input:checked::before{transform:scale(1)}
+.kb-ivm .iv-chk input:focus-visible{outline:2px solid var(--sec);outline-offset:2px}
+.kb-ivm .iv-chk.bad input:not(:checked){box-shadow:inset 0 0 0 2px var(--red2)}

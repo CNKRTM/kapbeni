@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.5 — 2026-12-11
+
+Fix 17 Nachtrag 2: Kategorie-Chips, Unterkategorie-Pillen und Zustimmungs-Kästchen in der Auswahl-Optik (grün mit Haken)
+
+- Chronik: Fix 17 Nachtrag (v1.123.3/.4, App 0.22.2/0.22.3)
+
 ## 1.123.4 — 2026-12-11
 
 Fix 17 Nachtrag: Markierung beim Fokus nur, solange noch nicht getippt wurde

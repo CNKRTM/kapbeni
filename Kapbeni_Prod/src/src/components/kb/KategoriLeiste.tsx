@@ -21,7 +21,8 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin, onKategori }: Pr
     <div className="kb-cats">
       <div className="kb-wrap">
         <KbSlider chips gap={8}>
-          <button type="button" className="kb-kchip all" onClick={() => onGezgin(null)}>
+          {/* Fix 17 Nachtrag 2: ohne gewählte Kategorie ist „Tüm kategoriler“ die aktive Wahl (grün) */}
+          <button type="button" className={`kb-kchip all${!aktivHaupt ? ' on' : ''}`} aria-pressed={!aktivHaupt} onClick={() => onGezgin(null)}>
             <KatIcon icon="ti-layout-grid" />{t('Tüm kategoriler')}
           </button>
           {kategoriler.map((k) => (
@@ -29,6 +30,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin, onKategori }: Pr
               key={k.id}
               type="button"
               className={`kb-kchip${aktivHaupt === k.id ? ' on' : ''}`}
+              aria-pressed={aktivHaupt === k.id}
               onClick={() => onKategori(k.id)}
             >
               <KatIcon icon={k.icon} />{k.label}<KatEtiket kat={k} />

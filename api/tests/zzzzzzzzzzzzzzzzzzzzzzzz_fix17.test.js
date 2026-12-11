@@ -186,6 +186,19 @@ test('İl/İlçe/Marke: Tippen ersetzt den vorbelegten Wert (kein „İzmirAnkar
   assert.equal(ersetze('İzmir', 'İzmi'), 'İzmi');     // Löschen bleibt Löschen
 });
 
+test('Nachtrag 2: Kategorie-Chips, Unterkategorie-Pillen und Zustimmungs-Kästchen in der Auswahl-Optik', () => {
+  const css = lies(SRC, 'styles', 'kb.css');
+  const teil = css.slice(css.indexOf('Fix 17 Nachtrag 2'));
+  assert.ok(teil.length > 100, 'Block fehlt');
+  assert.match(teil, /\.kb-kchip\.on,\.kb-kchip\.on:hover\{background:var\(--sec\);color:#fff/);
+  assert.match(teil, /\.kb-kchip,\.kb-kchip\.all\{background:#fff;color:var\(--ink\);box-shadow:inset 0 0 0 1px var\(--sec-line\)\}/);
+  assert.match(teil, /\.kb-ivm \.iv-subs button\{background:#fff;color:var\(--ink\);box-shadow:inset 0 0 0 1px var\(--sec-line\)\}/);
+  assert.match(teil, /\.kb-ivm \.iv-chk input:checked\{background:var\(--sec\)/);
+  const kl = lies(SRC, 'components', 'kb', 'KategoriLeiste.tsx');
+  assert.match(kl, /kb-kchip all\$\{!aktivHaupt \? ' on' : ''\}/);
+  assert.match(kl, /aria-pressed=\{aktivHaupt === k\.id\}/);
+});
+
 test('Einheitliche Auswahl-Optik: grün mit weißer Schrift lesbar (WCAG AA), zentral in kb.css', () => {
   const css = lies(SRC, 'styles', 'kb.css');
   const m = css.match(/--sec:#([0-9A-Fa-f]{6})/);
