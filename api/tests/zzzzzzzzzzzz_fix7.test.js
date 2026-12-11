@@ -80,7 +80,9 @@ test('GET /bildirimler: öffentliches İlan → Vorschau _sm, nicht öffentlich/
   }
   const m = nach.get(idMesaj);
   assert.ok(m);
-  assert.ok(!('resim' in m) && !('ilan_kapali' in m), 'andere Typen ohne neue Felder');
+  // Fix 16: Glocke zeigt für jede İlan-bezogene Meldung (Nachricht, Teklif, Bewertung) das Produktbild; Sperre nur bei Öneriler
+  assert.ok(!('ilan_kapali' in m), 'Nachricht ohne Sperrfeld');
+  assert.ok(m.resim === null || /_sm\.webp$|^https?:/.test(m.resim), 'Nachricht: Produktbild oder null: ' + m.resim);
   // keine internen Hilfsspalten nach außen
   for (const b of r.body.bildirimler) assert.ok(!Object.keys(b).some((k) => k.startsWith('_')), 'keine _-Felder');
 });

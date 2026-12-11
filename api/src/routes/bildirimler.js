@@ -13,7 +13,13 @@ const sayilar = canli.sayilar;
 // Für sie geht über kaynak_id das Titelbild des İlan mit (kleine Variante _sm), aber nur solange das
 // İlan öffentlich ist (lib/oeffentlich.js). Sonst kein Bild und ilan_kapali=true: die Glocke zeigt dann
 // beim Klick eine freundliche Meldung statt eines toten Links.
+// Fix 16 (E2E3): auch Teklif, Nachricht, Verkauf, Bewertung und Süper-Meldungen zeigen das Produktbild
+// (İlan über kaynak_tip/kaynak_id, lib/bild.kaynakIlanSql). Diese Typen betreffen den Empfänger selbst
+// (eigene oder angefragte Anzeige) → Bild, solange das İlan existiert, ohne ilan_kapali-Sperre.
+// Bild = ilan_fotograflar.url (nach „Arka planı kaldır“ die freigestellte Fassung, lib/bild.anaFotoSql).
 const RESIMLI_TIPLER = ['benzer_super', 'oneri'];
+const ILAN_KAYNAKLI = ['ilan', 'teklif', 'konusma', 'degerlendirme', 'satis'];
+const { anaFotoSql, kaynakIlanSql } = require('../lib/bild');
 /** Vorschau-URL zum gespeicherten Foto: _sm-Variante, sonst das Foto selbst (nur eigene/HTTPS-Adressen). */
 function vorschauUrl(url) {
   if (!url) return null;
@@ -32,14 +38,14 @@ router.get('/', authMiddleware, async (req, res) => {
               il.acik AS _acik, il.foto AS _foto
          FROM bildirimler b
          LEFT JOIN LATERAL (
-           SELECT ${oeffentlichSql('i')} AS acik,
-                  (SELECT f.url FROM ilan_fotograflar f WHERE f.ilan_id=i.id ORDER BY f.ana_foto DESC, f.sira, f.id LIMIT 1) AS foto
+           SELECT ${oeffentlichSql('i')} AS acik, ${anaFotoSql('i')} AS foto
              FROM ilanlar i
-            WHERE b.tip = ANY($3::text[]) AND b.kaynak_tip='ilan' AND i.id=b.kaynak_id
+            WHERE b.kaynak_tip = ANY($4::text[]) AND b.kaynak_id IS NOT NULL
+              AND i.id = ${kaynakIlanSql('b.kaynak_tip', 'b.kaynak_id')}
          ) il ON true
-        WHERE b.user_id=$1 ORDER BY b.olusturma_tarihi DESC, b.id DESC LIMIT $2`, [req.user.id, limit, RESIMLI_TIPLER]);
+        WHERE b.user_id=$1 ORDER BY b.olusturma_tarihi DESC, b.id DESC LIMIT $2`, [req.user.id, limit, RESIMLI_TIPLER, ILAN_KAYNAKLI]);
     const liste = rows.map(({ _resimli, _acik, _foto, ...b }) => {
-      if (!_resimli) return b;
+      if (!_resimli) return _foto ? { ...b, resim: vorschauUrl(_foto) } : b;
       const acik = _acik === true;   // gelöschtes İlan → keine Zeile → nicht öffentlich
       return { ...b, resim: acik ? vorschauUrl(_foto) : null, ilan_kapali: !acik };
     });
@@ -60,7 +66,7 @@ router.put('/tumu-oku', authMiddleware, async (req, res) => {
   res.json({ ok: true });
 });
 // Paket D1: keine Zahl → nächste Route (DELETE /push-cihaz kam vorher nie an, sonst weiter 400)
-const idGecerli = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : req.params.id === 'push-cihaz' ? next('route') : res.status(400).json({ hata: 'Geçersiz id' }));
+const idGecerli = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : ['push-cihaz', 'web-push'].includes(req.params.id) ? next('route') : res.status(400).json({ hata: 'Geçersiz id' }));
 router.put('/:id/oku', authMiddleware, idGecerli, async (req, res) => {
   await query('UPDATE bildirimler SET okundu=true WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
   canli.bildir(req.user.id);
@@ -118,7 +124,11 @@ async function tercihOku(userId) {
   // E5 (Fix-Paket 8a): Tageshöchstzahl und Ruhezeit aus den Admin-Ayarlar, damit der Hinweistext stimmt
   try { const a = await bs.ayarlar(); Object.assign(benzer_super, { gunluk_max: a.gunluk_max, sessiz_bas: a.sessiz_bas, sessiz_bit: a.sessiz_bit }); }
   catch { /* Text fällt auf die allgemeine Form zurück */ }
-  return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum, benzer_super };
+  // Fix 16: Web-Push (Browser-Abos dieses Kontos, Server bereit?)
+  const wp = require('../lib/webPush');
+  const { rows: [w] } = await query('SELECT count(*)::int AS n FROM web_push_abonelik WHERE user_id=$1', [userId]);
+  return { turler, ses: u.push_ses || 'kapbeni', cihaz: u.cihaz || 0, sunucu: d.durum, benzer_super,
+    web: { aktif: wp.aktifMi(), abonelik: w?.n || 0 } };
 }
 router.get('/push-tercih', authMiddleware, async (req, res) => {
   try { res.json(await tercihOku(req.user.id)); }
@@ -154,7 +164,8 @@ router.post('/push-deneme', authMiddleware, async (req, res) => {
   sonDeneme.set(req.user.id, simdi);
   const s = await push.gonderDetay(req.user.id, { tur: 'mesajlar', zorla: true, olay: `deneme:${req.user.id}:${simdi}`,
     metin: { anahtar: 'deneme', p: {} }, baslik: 'Kap Beni deneme bildirimi', icerik: 'Bu bildirimi görüyor ve duyuyorsanız her şey hazır.', link: '/#/panel/bildirimler' });
-  res.json({ durum: s.durum, gonderildi: s.gonderildi, hata: s.hata, cihaz: s.cihaz, hatalar: s.hatalar.slice(0, 5) });
+  res.json({ durum: s.durum, gonderildi: s.gonderildi, hata: s.hata, cihaz: s.cihaz, hatalar: s.hatalar.slice(0, 5),
+    web: s.web ? { durum: s.web.durum, gonderildi: s.web.gonderildi, abonelik: s.web.abonelik } : null });
 });
 // Fix-Paket 8a (E1/E3, E12): Die App meldet, dass die Push-Registrierung (Token) fehlgeschlagen ist.
 // Schreibt push_log mit durum 'kayit_hatasi' (Admin › Push tanılama zählt es getrennt), höchstens 1× je 10 min
@@ -176,5 +187,29 @@ router.post('/push-kayit-hatasi', authMiddleware, async (req, res) => {
       [req.user.id, platform, surum ? `kayit-hatasi:${surum}`.slice(0, 80) : 'kayit-hatasi', hata]);
     res.json({ ok: true, kaydedildi: true });
   } catch (e) { console.error('[bildirimler/push-kayit-hatasi]', e.message); res.status(500).json({ hata: 'Kaydedilemedi.' }); }
+});
+// ── Fix 16: Web-Push (Browser-Benachrichtigungen der Website, lib/webPush.js) ─────────────────────────
+// Öffentlicher VAPID-Schlüssel (für PushManager.subscribe); ohne Schlüssel aktif=false.
+router.get('/web-push/anahtar', (req, res) => {
+  const k = require('../lib/webPush').anahtar();
+  res.set('Cache-Control', 'no-cache');
+  res.json(k ? { aktif: true, anahtar: k.pub } : { aktif: false, anahtar: null });
+});
+// Abo speichern (nach ausdrücklicher Erlaubnis im Browser). Ein Abo gehört immer genau einem Konto.
+router.post('/web-push', authMiddleware, async (req, res) => {
+  try {
+    const wp = require('../lib/webPush');
+    if (!wp.aktifMi()) return res.status(503).json({ hata: 'Tarayıcı bildirimleri şu anda kullanılamıyor.' });
+    const r = await wp.kaydet(req.user.id, req.body || {}, req.headers['user-agent']);
+    if (r.hata) return res.status(r.status || 400).json({ hata: r.hata });
+    res.json({ ok: true });
+  } catch (e) { console.error('[bildirimler/web-push]', e.message); res.status(500).json({ hata: 'Bildirim aboneliği kaydedilemedi.' }); }
+});
+// Abo löschen (Abmelden im Browser, Abmelden vom Konto). Ohne endpoint: alle Browser-Abos des Kontos.
+router.delete('/web-push', authMiddleware, async (req, res) => {
+  try {
+    await require('../lib/webPush').sil(req.user.id, req.body?.endpoint ? String(req.body.endpoint) : null);
+    res.json({ ok: true });
+  } catch (e) { console.error('[bildirimler/web-push DELETE]', e.message); res.status(500).json({ hata: 'Bildirim aboneliği silinemedi.' }); }
 });
 module.exports = router;

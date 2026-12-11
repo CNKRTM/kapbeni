@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.122.0 — 2026-12-11
+
+Fix 16: Web-Push (VAPID, Service Worker, Produktbild), Glocke/Live-Hinweis mit Produktbild, Kanal kb_oneri_v1, OG-Tags İlan/Mağaza/Start, kein doppeltes Wasserzeichen, Hochformat contain, Kurumsal-Stundenbremse für geprüfte Konten mit Kontingent, ein Abzeichen für geprüfte Kurumsal-Verkäufer, Test-IP je Testdatei
+
+- docs(chronik): E2E3 Geschäftskunde mit 30-Tage-Paket (v1.121.2, v1.121.3)
+
 ## 1.121.3 — 2026-12-10
 
 E2E3: Kategoriesuche (Türkisch-Faltung, matkap/darbeli/vidalama), YZ Wheel/Tire nur mit Fahrzeug, kein 400 bei /yz/tanimla, Süper-Zeile Hesabım

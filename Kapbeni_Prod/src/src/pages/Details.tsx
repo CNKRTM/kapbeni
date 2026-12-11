@@ -10,7 +10,8 @@ import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import OnayModal from '../components/OnayModal'
 import { PuanRoller } from '../components/kb/Puan'
 import PuanAcilir from '../components/kb/PuanAcilir'
-import GuvenRozeti from '../components/kb/GuvenRozeti'
+import GuvenRozeti, { kurumsalDogrulandi } from '../components/kb/GuvenRozeti'
+import { hochformatMarkieren } from '../components/IlanResim'
 
 // +905312345671 → 0531 234 56 71
 function telefonGoster(e164: string): string {
@@ -468,7 +469,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <video src={jetzt.url} poster={medien.poster || undefined} preload="metadata" controls playsInline />
             ) : (
               // Nur Fotos öffnen die Lightbox; beim Video kollidierte der Klick mit den Bedienelementen.
-              <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} />
+              <img alt={listing.title} src={jetzt?.url || listing.image} referrerPolicy="no-referrer" onClick={() => setLightbox(true)} onLoad={hochformatMarkieren} />
             )}
             {(durumEtiket || listing.condition) && <span className={`kb-badge${durumSinifi(ek?.durumKod || listing.durumKod)}`}>{t(durumEtiket || listing.condition)}</span>}
             {(ek?.ornek || listing.ornek) && <span className="kb-badge orn">{t('Örnek')}</span>}
@@ -612,9 +613,11 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   : <b><bdi>{saticiAdi}</bdi></b>}
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small><bdi>{listing.sellerName}</bdi></small>}
                 <div className="tags">
-                  <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>
+                  {/* Fix 16: geprüfter Geschäftskunde → nur der grüne Block (GuvenRozeti), kein schwarzer Chip davor */}
+                  {!kurumsalDogrulandi(kurumsalMi, kurumsal?.kayitli, tcDogrulandi ? 'dogrulandi' : null) &&
+                    <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>}
                   {/* G2/G3: grünes Abzeichen mit Tooltip „Üyelik tarihi“, ehrlich abgestuft; „Yeni üye“ < 30 Tage */}
-                  <GuvenRozeti kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
+                  <GuvenRozeti kurumsal={kurumsalMi} kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
                     tcDurumu={tcDogrulandi ? 'dogrulandi' : ek?.tcKayitli ? 'bekliyor' : null} />
                   {tcDogrulandi && <a className="kb-det-how" href="#/kimlik-dogrulama">{t('Nasıl doğrulanır?')}</a>}
                 </div>

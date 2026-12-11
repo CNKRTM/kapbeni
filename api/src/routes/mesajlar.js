@@ -54,7 +54,7 @@ router.get('/konusmalar', authMiddleware, async (req, res) => {
                  WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id LIMIT 1) x) AS satis,
               EXISTS (SELECT 1 FROM degerlendirmeler d WHERE d.ilan_id=k.ilan_id AND d.degerlendiren=$1
                  AND d.degerlendirilen=(CASE WHEN k.alici_id=$1 THEN k.satici_id ELSE k.alici_id END)) AS dg_yapildi,
-              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ilan_foto,
+              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira, id LIMIT 1) as ilan_foto,
               -- E2E 1: bei Kurumsal-Konten den Firmennamen zeigen (vorher stand der Yetkili-Vorname im Chat)
               -- Paket A (P3): zentrale Namensregel (Firma › Takma ad › voller Name nur mit Zustimmung › maskiert)
               kb_gorunen_ad(ua) as alici_ad,
@@ -129,7 +129,7 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
     // (olay mesaj:<id>), Text in der Gerätesprache (lib/pushMetin.js). Der Nachrichtentext steht im
     // Live-Ereignis nur, wenn die Musterprüfung sauber ist und keine KI-Prüfung mehr aussteht.
     if (bilgi[0]) require('../lib/push').gonder(alan, {
-      tur: 'mesajlar', olay: `mesaj:${rows[0].id}`,
+      tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, ilanId: k[0].ilan_id,
       metin: { anahtar: alan === k[0].satici_id ? 'mesaj_satici' : 'mesaj_alici', p: { ad: kimden, ilan: ilanKisa } },
       baslik: `${kimden} size mesaj gönderdi`,
       icerik: alan === k[0].satici_id
@@ -193,7 +193,7 @@ router.post('/konusma/:id/kargo', authMiddleware, async (req, res) => {
     await bildirim.gonder({ userId: k[0].alici_id, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k[0].id,
       baslik, icerik: `Takip numarası: ${no}. Gönderi takibini ${firma.ad} yapar; Kap Beni gönderi takibi yapmaz.`,
       link: `/#/mesajlar/${k[0].id}` });
-    require('../lib/push').gonder(k[0].alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, baslik, icerik: `Takip numarası: ${no}`, link: `/#/mesajlar/${k[0].id}` }).catch(() => {});
+    require('../lib/push').gonder(k[0].alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, ilanId: k[0].ilan_id, baslik, icerik: `Takip numarası: ${no}`, link: `/#/mesajlar/${k[0].id}` }).catch(() => {});
     require('../lib/canli').olay(k[0].alici_id, { tip: 'mesaj', konusma_id: k[0].id, mesaj_id: rows[0].id, ts: Date.now(), baslik, icerik: '', link: `/#/mesajlar/${k[0].id}` });
     // Paket B (P4): Kargo-Zeit für die Bewertungs-Erinnerung (3 Tage nach der Kargo-Nummer)
     await query(`UPDATE satis_kayitlari SET kargo_at=COALESCE(kargo_at, NOW()), teslim_sekli='kargo'
@@ -241,7 +241,7 @@ router.post('/konusma/:id/banka', authMiddleware, async (req, res) => {
     const baslik = `${(bilgi[0] && bilgi[0].ad) || 'Satıcı'} banka bilgilerini paylaştı`;
     await bildirim.gonder({ userId: k.alici_id, tip: 'mesaj', kaynakTip: 'konusma', kaynakId: k.id, baslik,
       icerik: `"${bildirim.kisalt(k.baslik, 60)}": Ödemeyi kendi bankandan yaparsın. Kap Beni bu ödemeye aracılık etmez.`, link: `/#/mesajlar/${k.id}` });
-    require('../lib/push').gonder(k.alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, baslik, icerik: `"${bildirim.kisalt(k.baslik, 50)}"`, link: `/#/mesajlar/${k.id}` }).catch(() => {});
+    require('../lib/push').gonder(k.alici_id, { tur: 'mesajlar', olay: `mesaj:${rows[0].id}`, ilanId: k.ilan_id, baslik, icerik: `"${bildirim.kisalt(k.baslik, 50)}"`, link: `/#/mesajlar/${k.id}` }).catch(() => {});
     require('../lib/canli').olay(k.alici_id, { tip: 'mesaj', konusma_id: k.id, mesaj_id: rows[0].id, ts: Date.now(), baslik, icerik: '', link: `/#/mesajlar/${k.id}` });
     res.json({ mesaj: rows[0] });
   } catch (e) { console.error('[mesajlar/banka]', e.message); res.status(500).json({ hata: 'Banka bilgileri gönderilemedi.' }); }

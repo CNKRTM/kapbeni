@@ -20,6 +20,7 @@ import { ayarAc, cihazBilgi, type CihazBilgi, type AyarHedef } from '../../lib/c
 import { izinDurumu, izinIste, pushKayitHatasi, pushYenidenKaydet, type PushIzin } from '../../lib/push'
 import { sesCal, sesTercihiYaz } from './UygulamaIciBildirim'
 import AcKapat from './AcKapat'
+import { webPushDurum, webPushAc, webPushKapat, WEBPUSH_DEGISTI, type WebPushDurum } from '../../lib/webPush'
 
 type Tur = 'mesajlar' | 'teklifler' | 'fiyat' | 'hesap' | 'degerlendirme'
 type Ses = 'kapbeni' | 'telefon' | 'sessiz'
@@ -80,6 +81,34 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
   const [deneme, setDeneme] = useState<{ yuk: boolean; mesaj?: string; ok?: boolean }>({ yuk: false })
   const [marka, setMarka] = useState<Marka>('diger')
   const [ayarNot, setAyarNot] = useState('')
+  // Fix 16: Web-Push (nur Website)
+  const [web, setWeb] = useState<WebPushDurum>('desteklenmiyor')
+  const [webYuk, setWebYuk] = useState(false)
+  const [webNot, setWebNot] = useState<{ ok: boolean; t: string } | null>(null)
+  useEffect(() => {
+    if (IST_APP) return
+    const f = () => { webPushDurum().then(setWeb).catch(() => {}) }
+    f(); window.addEventListener(WEBPUSH_DEGISTI, f)
+    return () => window.removeEventListener(WEBPUSH_DEGISTI, f)
+  }, [])
+  const webAc = async () => {
+    setWebYuk(true); setWebNot(null)
+    try {
+      const z = await webPushAc(); setWeb(z)
+      if (z === 'engellendi') setWebNot({ ok: false, t: t('Bildirimler bu tarayıcıda engellenmiş. Adres çubuğundaki kilit simgesinden izin verebilirsin.') })
+      else if (z === 'acik') setWebNot({ ok: true, t: t('Tarayıcı bildirimleri açıldı.') })
+    } catch (e) { setWebNot({ ok: false, t: (e as Error)?.message ? t((e as Error).message) : t('Tarayıcı bildirimleri açılamadı.') }) }
+    finally { setWebYuk(false) }
+  }
+  const webKapat = async () => { setWebYuk(true); setWebNot(null); try { setWeb(await webPushKapat()) } finally { setWebYuk(false) } }
+  const webDeneme = async () => {
+    setWebYuk(true); setWebNot(null)
+    try {
+      const r = await ve.post<{ web?: { gonderildi: number } | null }>('/bildirimler/push-deneme', {})
+      setWebNot(r.web && r.web.gonderildi > 0 ? { ok: true, t: t('Deneme bildirimi bu tarayıcıya gönderildi.') } : { ok: false, t: t('Gönderilemedi.') })
+    } catch (e) { setWebNot({ ok: false, t: (e as Error)?.message || t('Gönderilemedi.') }) }
+    finally { setWebYuk(false) }
+  }
 
   const yukle = useCallback(async () => {
     try { const r = await ve.get<Tercih>('/bildirimler/push-tercih'); setTercih(r); sesTercihiYaz(r.ses); setHata('') } catch (e) { setHata((e as Error)?.message || t('Ayarlar yüklenemedi.')) }
@@ -144,7 +173,7 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
     denied: { t: 'Bildirimler telefonda kapalı', renk: 'var(--red)', icon: 'ti-circle-x' },
     prompt: { t: 'Bildirim izni henüz verilmedi', renk: 'var(--ink)', icon: 'ti-alert-circle' },
     yok: { t: 'Bu uygulama sürümü bildirimleri henüz desteklemiyor. Yeni sürüm gelince otomatik açılır.', renk: 'var(--ink)', icon: 'ti-info-circle' },
-    web: { t: 'Anlık bildirimler Kap Beni uygulamasında çalışır. Tarayıcıda bildirimleri zil simgesinde görürsün.', renk: 'var(--ink)', icon: 'ti-info-circle' },
+    web: { t: 'Telefonda anlık bildirimleri Kap Beni uygulaması gönderir. Bu tarayıcı için bildirimleri aşağıdan açabilirsin.', renk: 'var(--ink)', icon: 'ti-info-circle' },
   }
   const kapaliKanallar = (cihaz.kanallar || []).filter((k) => k.importance === 0)
   const m = MARKALAR.find((x) => x.key === marka) || MARKALAR[MARKALAR.length - 1]
@@ -170,6 +199,26 @@ export default function BildirimAyarlari({ telefonAcik }: { telefonAcik?: boolea
           {ayarNot && <p className="kb-ba-kucuk">{ayarNot}</p>}
         </div>
       </details>
+
+      {!IST_APP && (
+        <details className="kb-ba-blok" open data-testid="web-push-blok">
+          <summary><i className="ti ti-browser" /> {t('Tarayıcı bildirimleri')}<AcKapat /></summary>
+          <div className="kb-ba-ic">
+            <p className="kb-ba-kucuk">{t('Site kapalıyken de yeni mesaj, teklif ve diğer bildirimler bu tarayıcıda ürün görseliyle görünür. İstediğin zaman kapatabilirsin.')}</p>
+            {web === 'acik' && <p className="kb-ba-durum" style={{ color: 'var(--green)' }}><i className="ti ti-circle-check" /> {t('Bu tarayıcıda bildirimler açık')}</p>}
+            {web === 'engellendi' && <p className="kb-ba-durum" style={{ color: 'var(--red)' }}><i className="ti ti-circle-x" /> {t('Bildirimler bu tarayıcıda engellenmiş. Adres çubuğundaki kilit simgesinden izin verebilirsin.')}</p>}
+            {web === 'desteklenmiyor' && <p className="kb-ba-durum"><i className="ti ti-info-circle" /> {t('Bu tarayıcı anlık bildirimleri desteklemiyor.')}</p>}
+            {web === 'sunucu_kapali' && <p className="kb-ba-durum"><i className="ti ti-info-circle" /> {t('Tarayıcı bildirimleri şu anda kullanılamıyor.')}</p>}
+            <div className="kb-ba-btns">
+              {web === 'kapali' && <button className="kb-btn kb-btn-red kb-btn-sm" disabled={webYuk} onClick={webAc} data-testid="web-push-ac"><i className="ti ti-bell" /> {t('Tarayıcı bildirimlerini aç')}</button>}
+              {web === 'acik' && <button className="kb-btn kb-btn-ghost kb-btn-sm" disabled={webYuk} onClick={webDeneme}><i className="ti ti-send" /> {t('Deneme bildirimi gönder')}</button>}
+              {web === 'acik' && <button className="kb-btn kb-btn-ghost kb-btn-sm" disabled={webYuk} onClick={webKapat} data-testid="web-push-kapat"><i className="ti ti-bell-off" /> {t('Tarayıcı bildirimlerini kapat')}</button>}
+            </div>
+            {webNot && <p className="kb-ba-durum" role="status" style={{ color: webNot.ok ? 'var(--green)' : 'var(--ink)' }}>{webNot.t}</p>}
+            <p className="kb-ba-kucuk">{t('Site açıkken yeni teklif ve mesajlarda kısa bir ses çalar. Sesi “Bildirim sesi” bölümünden “Sessiz” seçerek kapatabilirsin.')}</p>
+          </div>
+        </details>
+      )}
 
       <details className="kb-ba-blok" open>
         <summary><i className="ti ti-bell" /> {t('Anlık bildirimler')}<AcKapat /></summary>

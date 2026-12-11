@@ -183,12 +183,13 @@ async function eineGroesse(eingabe, kante, qualitaet, wzOpt) {
  * Wirft, wenn sharp die Datei nicht lesen kann (= Inhaltspruefung).
  * Rueckgabe: { lg, sm, breite, hoehe, vorher, nachher }.
  */
-async function bildVarianten(eingabe, ayar = {}) {
+async function bildVarianten(eingabe, ayar = {}, opt = {}) {
   const a = { ...VARIANTEN_STANDARD, ...ayar };
   const t0 = Date.now();
   const meta = await sharp(eingabe).metadata();   // wirft bei Nicht-Bildern
   if (!meta.width || !meta.height) throw new Error('kein lesbares Bild');
-  const lg = await eineGroesse(eingabe, a.lg_px, a.lg_q, {});
+  // Fix 16: opt.zeichen === false → _lg ohne neues Zeichen (Quelle trägt es schon, z. B. „Arka planı kaldır“)
+  const lg = await eineGroesse(eingabe, a.lg_px, a.lg_q, opt.zeichen === false ? null : {});
   const sm = await eineGroesse(eingabe, a.sm_px, a.sm_q, WZ_SM);
   return { lg, sm, breite: meta.width, hoehe: meta.height, vorher: eingabe.length, nachher: lg.length + sm.length, ms: Date.now() - t0 };
 }
@@ -202,7 +203,24 @@ async function kleinAusGross(eingabe, ayar = {}) {
     .webp({ quality: a.sm_q }).toBuffer();
 }
 
+// ── Fix 16: Titelbild eines İlan für Vorschauen (Glocke, Teklif, Bewertung, Push, OG) ───────────────
+// Eine Regel für alle Stellen: zuerst das Hauptfoto, sonst das erste nach Reihenfolge. ilan_fotograflar.url
+// ist nach „Arka planı kaldır“ die freigestellte Fassung (das Original steht in orijinal_url), also zeigen
+// alle Vorschauen automatisch die freigestellte Fassung, solange sie aktiv ist.
+const anaFotoSql = (alias = 'i') =>
+  `(SELECT f.url FROM ilan_fotograflar f WHERE f.ilan_id=${alias}.id ORDER BY f.ana_foto DESC, f.sira, f.id LIMIT 1)`;
+
+/** İlan-ID zur Quelle einer Benachrichtigung (bildirimler.kaynak_tip/kaynak_id) als SQL-Ausdruck. */
+const kaynakIlanSql = (tip, id) => `(CASE ${tip}
+    WHEN 'ilan' THEN ${id}
+    WHEN 'teklif' THEN (SELECT t.ilan_id FROM teklifler t WHERE t.id=${id})
+    WHEN 'konusma' THEN (SELECT k.ilan_id FROM konusmalar k WHERE k.id=${id})
+    WHEN 'degerlendirme' THEN (SELECT d.ilan_id FROM degerlendirmeler d WHERE d.id=${id})
+    WHEN 'satis' THEN (SELECT s.ilan_id FROM satis_kayitlari s WHERE s.id=${id})
+  END)`;
+
 module.exports = {
+  anaFotoSql, kaynakIlanSql,
   inseratsBildVerarbeiten, bildVarianten, kleinAusGross, kleinUrl, VARIANTEN_STANDARD, WZ_SM,
   MAX_KANTE, WEBP_QUALITAET, WZ_DECKKRAFT, WZ_ANTEIL, WZ_WINKEL, LOGO,
 };

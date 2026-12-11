@@ -92,6 +92,7 @@ app.use('/api/kategoriler',require('./routes/kategoriler'));
 app.use('/api/yz',         require('./routes/yz'));          // Paket E: YZ-Taxonomie, Erkennung, Cloud-Stufe
 app.use('/api/iller',      require('./routes/iller'));
 app.use('/api/bildirimler',                            require('./routes/bildirimler'));
+app.use('/api/og',         require('./routes/og'));        // Fix 16: Teilen-Vorschau /ilan/<id>, /satici/<id> (nginx)
 app.use('/api/sepet',                                  require('./routes/sepet'));
 app.use('/api/tickets',    require('./routes/tickets'));
 // Stufe D2: alte Selfie-KYC abgeschaltet (410 + Log). routes/kyc.js und der Dienst kapbeni-kyc bleiben

@@ -867,7 +867,10 @@ router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, n
     if (!f || !f.buffer || !FOTO_TYPEN.has(f.mimetype || '') || !['jpeg', 'png', 'webp'].includes(bildFormat.formatErkennen(f.buffer)))
       return res.status(400).json({ hata: 'Fotoğraf biçimi desteklenmiyor. JPEG, PNG veya WebP yükleyin.' });
     let v;
-    try { v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar()); }
+    // Fix 16 (E2E3): Die SPA (Web und App) stellt immer das gespeicherte _lg frei, und das trägt schon das
+    // Wasserzeichen (auf dem Produkt bleibt es erhalten). Ein zweites Zeichen hier ergab ein doppeltes
+    // (versetzt, wenn ML Kit in anderer Größe liefert) → _lg ohne neues Zeichen; _sm wie immer ohne.
+    try { v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar(), { zeichen: false }); }
     catch { return res.status(400).json({ hata: 'Fotoğraf işlenemedi. Lütfen tekrar deneyin.' }); }
     const basis = `${z.uuid}_${Date.now()}_ap${z.foto_id}`;
     const url = `/uploads/ilanlar/${basis}_lg.webp`;

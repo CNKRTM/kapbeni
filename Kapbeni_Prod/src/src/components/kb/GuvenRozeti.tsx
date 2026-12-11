@@ -5,6 +5,8 @@
 //   2. Kimliği Doğrulanmış Satıcı – Chip + Lebendprüfung + Gesicht in der App bestanden, T.C. passt (Sammelliste 2)
 //   (3. „T.C. kimlik girildi“ seit Paket A entfallen)
 //  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
+//  Fix 16 (Burak 11.12.2026): Kurumsal + Kayıtlı + Kimlik 'dogrulandi' → EIN Block „Kimliği ve kayıtları doğrulanmış
+//  kurumsal satıcı“ (statt der Chips „Kurumsal satıcı“ + „Kayıtlı satıcı“). Einzelverkäufer unverändert.
 //  Dazu „Yeni üye“ in den ersten 30 Tagen.
 //  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
 // ════════════════════════════════════════════════════════════════════════════
@@ -20,9 +22,14 @@ export const uyelikTarihi = (ts?: string | null) => {
 }
 export const yeniUyeMi = (ts?: string | null) => !!ts && Date.now() - new Date(ts).getTime() < 30 * 86400000
 
-type Props = { kayitliSatici?: boolean; tcDurumu?: string | null; kayitTarihi?: string | null }
+type Props = { kayitliSatici?: boolean; tcDurumu?: string | null; kayitTarihi?: string | null; kurumsal?: boolean }
 
-export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Props) {
+/** Fix 16: ein gemeinsamer Block für geprüfte Geschäftskunden (Kimlik geprüft + Pflichtangaben vollständig).
+ *  Der Trigger kayitli_satici setzt „Kayıtlı“ ohnehin nur mit geprüfter Kimlik; hier werden beide Bedingungen geprüft. */
+export const kurumsalDogrulandi = (kurumsal?: boolean, kayitliSatici?: boolean, tcDurumu?: string | null) =>
+  !!kurumsal && !!kayitliSatici && tcDurumu === 'dogrulandi'
+
+export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi, kurumsal }: Props) {
   const [auf, setAuf] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   const [tipX, setTipX] = useState(0)
@@ -51,18 +58,21 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi }: Pr
 
   // Paket A (P14, 06.12.2026): Stufe „T.C. kimlik girildi“ entfällt – die T.C. wird nicht mehr eingegeben,
   // nur die Chip-Prüfung in der App zählt.
-  const stufe: 'kayitli' | 'tc' | null = kayitliSatici ? 'kayitli' : tcDurumu === 'dogrulandi' ? 'tc' : null
+  const stufe: 'kurumsal' | 'kayitli' | 'tc' | null = kurumsalDogrulandi(kurumsal, kayitliSatici, tcDurumu) ? 'kurumsal'
+    : kayitliSatici ? 'kayitli' : tcDurumu === 'dogrulandi' ? 'tc' : null
   const tarih = uyelikTarihi(kayitTarihi)
   const yeni = yeniUyeMi(kayitTarihi)
   if (!stufe && !yeni) return null
-  const text = stufe === 'kayitli' ? t('Kayıtlı satıcı') : t('Kimliği Doğrulanmış Satıcı')
-  const erklaerung = stufe === 'kayitli'
+  const text = stufe === 'kurumsal' ? t('Kimliği ve kayıtları doğrulanmış kurumsal satıcı') : stufe === 'kayitli' ? t('Kayıtlı satıcı') : t('Kimliği Doğrulanmış Satıcı')
+  const erklaerung = stufe === 'kurumsal'
+    ? t('Yetkili kişinin kimlik kartı çipi Kap Beni uygulamasıyla okundu ve yüzü eşleşti; zorunlu ticari bilgiler (unvan, vergi no, sicil, adres, iletişim) eksiksiz girildi. Ticari bilgiler biçim olarak kontrol edilir. Kap Beni alım-satımın tarafı değildir.')
+    : stufe === 'kayitli'
     ? t('Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.')
     : t('Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')
   return (
     <>
       {stufe && (
-        <button ref={ref} type="button" className={`kb-rozet${auf ? ' auf' : ''}`}
+        <button ref={ref} type="button" className={`kb-rozet${stufe === 'kurumsal' ? ' kur' : ''}${auf ? ' auf' : ''}`} data-testid={stufe === 'kurumsal' ? 'rozet-kurumsal-dogrulandi' : undefined}
           aria-expanded={auf} onPointerEnter={ausrichten} onFocus={ausrichten}
           onClick={(e) => { e.stopPropagation(); ausrichten(); setAuf(!auf) }}>
           <i className="ti ti-circle-check-filled" aria-hidden="true" />{text}

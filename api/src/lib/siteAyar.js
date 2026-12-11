@@ -63,6 +63,8 @@ const LIMIT_ALANLAR = [
   ['limit_mesaj_saat', 'Mesaj / saat', 30, 1, 1000],
   ['limit_konusma_saat', 'Yeni konuşma / saat', 10, 1, 1000],
   ['limit_teklif_saat', 'Teklif / saat', 10, 1, 1000],
+  // Fix 16: neue Kurumsal-Konten mit geprüfter Kimlik UND aktivem Süper-Kontingent (zahlende Geschäftskunden)
+  ['limit_kurumsal_ilan_saat', 'İlan / saat (doğrulanmış kurumsal, aktif kontenjan)', 30, 1, 1000],
 ];
 
 // Rechnung (Paket 26-G, K4): ab diesem Betrag (TL, brutto nach Kupon) ist die T.C./YKN Pflicht.
@@ -151,7 +153,7 @@ async function limitler(query) {
   let o = {};
   try { o = await oku(query); } catch { /* Standard */ }
   const w = (k) => { const L = LIMIT_ALANLAR.find((x) => x[0] === k); const n = parseInt(o[k], 10); return Number.isFinite(n) && n >= L[3] && n <= L[4] ? n : L[2]; };
-  return { yeniGun: w('limit_yeni_gun'), ilan: w('limit_ilan_saat'), mesaj: w('limit_mesaj_saat'), konusma: w('limit_konusma_saat'), teklif: w('limit_teklif_saat') };
+  return { yeniGun: w('limit_yeni_gun'), ilan: w('limit_ilan_saat'), mesaj: w('limit_mesaj_saat'), konusma: w('limit_konusma_saat'), teklif: w('limit_teklif_saat'), kurumsalIlan: w('limit_kurumsal_ilan_saat') };
 }
 
 /** Rechnungs-Einstellungen: { tcknGrenze } mit Standardwert. */

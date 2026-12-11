@@ -81,7 +81,7 @@ async function bekleyenler(userId) {
     SELECT a.ilan_id, a.karsi_id, a.karsi_rol, a.kaynak, i.uuid AS ilan_uuid, i.baslik, i.fiyat, i.ilan_durum,
            (SELECT s.teslim_sekli FROM satis_kayitlari s WHERE s.ilan_id=a.ilan_id AND s.durum='onaylandi'
               AND (s.alici_id=a.karsi_id OR s.satici_id=a.karsi_id) LIMIT 1) AS teslim_sekli,
-           (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS foto,
+           (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira, id LIMIT 1) AS foto,
            u.uuid AS karsi_uuid, u.ad, u.soyad, u.takma_ad, u.takma_ad_aktif, u.hesap_tipi, u.firma_adi, u.ad_goster
       FROM (${ADAY_SQL}) a
       JOIN ilanlar i ON i.id=a.ilan_id

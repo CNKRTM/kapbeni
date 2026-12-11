@@ -74,12 +74,36 @@ async function limit(db, userId, art) {
   const saat = g[art] || L.saat;
   const { rows: [u] } = await db.query('SELECT created_at FROM users WHERE id=$1', [userId]);
   if (!u || !u.created_at || Date.now() - new Date(u.created_at).getTime() > g.yeniGun * 86400000) return null;
+  let grenze = saat;
+  // Fix 16 (E2E3 #11): zahlende Geschäftskunden liefen in den ersten 7 Tagen in die Bremse 3 İlanlar/Stunde.
+  // Ausnahme nur für İlanlar und nur, wenn alles zusammen gilt: Kurumsal-Konto, aktiv, Kimlik geprüft UND
+  // ein laufendes Süper-Kontingent (nicht storniert, nicht abgelaufen). Dann gilt limit_kurumsal_ilan_saat
+  // (Standard 30) – weiter eine Grenze, damit ein übernommenes Konto nicht unbegrenzt einstellt.
+  if (art === 'ilan') grenze = await kurumsalIlanGrenze(db, userId, g, saat);
   const { rows: [z] } = await db.query(L.sql, [userId]).catch(() => ({ rows: [{ c: 0 }] }));
-  if ((z?.c || 0) < saat) return null;
+  if ((z?.c || 0) < grenze) return null;
+  if (grenze !== saat) {
+    await db.query(`INSERT INTO risk_bayraklari(kullanici_id, tip, aciklama, kaynak)
+      SELECT $1::int, 'limit', $2::text, 'ilan' WHERE NOT EXISTS (SELECT 1 FROM risk_bayraklari WHERE kullanici_id=$1::int AND tip='limit' AND kaynak='ilan' AND olusturma_tarihi > NOW() - INTERVAL '1 hour')`,
+      [userId, `Doğrulanmış kurumsal hesap saatlik ilan sınırına ulaştı (${grenze}/saat)`]).catch((e) => console.error('[dolandiricilik] limit-Markierung', e.message));
+    return { status: 429, hata: L.metin(grenze), limit: art, saat: grenze };
+  }
   await db.query(`INSERT INTO risk_bayraklari(kullanici_id, tip, aciklama, kaynak)
     SELECT $1::int, 'limit', $2::text, $3::text WHERE NOT EXISTS (SELECT 1 FROM risk_bayraklari WHERE kullanici_id=$1::int AND tip='limit' AND kaynak=$3::text AND olusturma_tarihi > NOW() - INTERVAL '1 hour')`,
     [userId, `Yeni hesap saatlik ${art} sınırına ulaştı (${saat}/saat)`, art]).catch((e) => console.error('[dolandiricilik] limit-Markierung', e.message));
   return { status: 429, hata: L.metin(saat), limit: art, saat };
+}
+
+/** Fix 16: Grenze İlanlar/Stunde für neue Konten – erhöht für geprüfte Kurumsal-Konten mit aktivem Kontingent. */
+async function kurumsalIlanGrenze(db, userId, g, saat) {
+  try {
+    const { rows: [k] } = await db.query(`SELECT 1 AS ok FROM users u
+       WHERE u.id=$1 AND u.hesap_tipi='kurumsal' AND u.tc_dogrulandi=true AND COALESCE(u.durum,'aktif')='aktif' AND u.silindi_at IS NULL
+         AND EXISTS (SELECT 1 FROM super_kontingent sk WHERE sk.user_id=u.id AND sk.iptal_at IS NULL AND sk.bitis > now())`, [userId]);
+    if (!k) return saat;
+    const n = Number(g.kurumsalIlan) || 30;
+    return Math.max(saat, n);
+  } catch { return saat; }
 }
 
 /** true, wenn a b blockiert hat oder umgekehrt. */
@@ -126,4 +150,4 @@ async function fotoTekrarKontrol(db, ilanId, userId) {
   } catch (e) { console.error('[dolandiricilik] fotoTekrar:', e.message); return 0; }
 }
 
-module.exports = { tara, falten, limit, grenzen, LIMITLER, YENI_GUN, engelliMi, ENGEL_HATA, fotoIzi, fotoTekrarKontrol };
+module.exports = { tara, falten, limit, grenzen, kurumsalIlanGrenze, LIMITLER, YENI_GUN, engelliMi, ENGEL_HATA, fotoIzi, fotoTekrarKontrol };

@@ -7,6 +7,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Kap Beni – Türkiye'nin ikinci el alışveriş platformu" />
     <title>Kap Beni – İkinci El Alışveriş</title>
+    <!-- Fix 16: Vorschau beim Teilen (Startseite). İlan-Detail und Mağaza ersetzen den Block serverseitig
+         (api/src/routes/og.js, Adressen /ilan/<id> und /satici/<id>). Bild absolut, weil Crawler keine relativen Adressen auflösen. -->
+    <!-- og:start -->
+    <meta property="og:site_name" content="Kap Beni" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Kap Beni – İkinci El Alışveriş" />
+    <meta property="og:description" content="Kap Beni – Türkiye'nin ikinci el alışveriş platformu" />
+    <meta property="og:url" content="https://kapbeni.com/" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:image" content="https://kapbeni.com/og-kapbeni.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Kap Beni – İkinci El Alışveriş" />
+    <meta name="twitter:description" content="Kap Beni – Türkiye'nin ikinci el alışveriş platformu" />
+    <meta name="twitter:image" content="https://kapbeni.com/og-kapbeni.png" />
+    <!-- og:end -->
     <!-- GLOBAL ICON RULE: Tabler Icons thin-line on white circles with shadow. Never use Lucide for new icons. -->
     <!-- Lokal gevendort statt ueber ein externes CDN — kein Drittanbieter-
          Request beim Seitenaufruf. Quelle: npm @tabler/icons-webfont@3.0.0,

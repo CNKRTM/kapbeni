@@ -17,7 +17,8 @@ import { registerPlugin } from '@capacitor/core'
 import { ve } from '../api'
 import { IST_APP } from './app'
 import { pluginVar, platform, appSurum, installId, cihazBilgi } from './cihaz'
-import { aktifDil, DIL_DEGISTI } from './dil'
+import { aktifDil, DIL_DEGISTI, t } from './dil'
+import { webPushBaslat, webPushCikis } from './webPush'
 
 type Abo = { remove: () => Promise<void> }
 type IzinDurumu = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale'
@@ -44,6 +45,8 @@ export const KANALLAR: Kanal[] = [
   { id: 'kb_mesajlar_v1', name: 'Mesajlar', description: 'Yeni mesajlar', importance: 5, visibility: 1, sound: 'kb_msg', vibration: true, lights: true, lightColor: '#E53935' },
   { id: 'kb_teklifler_v1', name: 'Teklifler', description: 'Teklif, karşı teklif, kabul ve ret', importance: 5, visibility: 1, sound: 'kb_msg', vibration: true, lights: true, lightColor: '#E53935' },
   { id: 'kb_fiyat_v1', name: 'Fiyat düşüşü', description: 'Takip ettiğin ilanlarda fiyat düşüşü', importance: 4, visibility: 1, sound: 'kb_msg', vibration: true },
+  // Fix 16: eigener Kanal für „Favorilerime/Aramalarıma benzer Süper İlanlar“ (vorher kb_fiyat_v1). Server sendet ihn ab App vc 51.
+  { id: 'kb_oneri_v1', name: 'Öneriler', description: 'Favorilerine ve aramalarına benzer Süper İlanlar', importance: 4, visibility: 1, sound: 'kb_msg', vibration: true },
   { id: 'kb_hesap_v1', name: 'Hesap ve kimlik', description: 'Kimlik doğrulama, ilan durumu, hesap', importance: 4, visibility: 1, sound: 'kb_msg', vibration: true },
   { id: 'kb_degerlendirme_v1', name: 'Değerlendirme', description: 'Değerlendirme ve hatırlatmalar', importance: 4, visibility: 1, sound: 'kb_msg', vibration: true },
   { id: 'kb_telefon_v1', name: 'Bildirimler (telefon sesi)', description: 'Telefonun bildirim sesiyle', importance: 5, visibility: 1, vibration: true },
@@ -75,7 +78,9 @@ export async function izinIste(): Promise<PushIzin> {
 
 async function kanallariKur() {
   if (platform() !== 'android') return
-  for (const k of KANALLAR) await PushNotifications.createChannel(k).catch(() => {})
+  // Fix 16: kb_oneri_v1 heißt in der App-Sprache (gleiche Texte wie nativ BildirimKanallari.ONERI_METIN),
+  // sonst würde dieser Aufruf den nativ übersetzten Namen auf Türkisch zurückstellen
+  for (const k of KANALLAR) await PushNotifications.createChannel(k.id === 'kb_oneri_v1' ? { ...k, name: t('Öneriler'), description: t(k.description || '') } : k).catch(() => {})
   for (const id of ESKI_KANALLAR) await PushNotifications.deleteChannel({ id }).catch(() => {})
 }
 
@@ -168,7 +173,9 @@ async function kaydet() {
  *  Erklärschirm beim ersten Start (PushIzinEkrani) bzw. Hesabım › Bildirimler. */
 export async function pushBaslat(onLink: (link: string) => void) {
   onLinkRef = onLink
-  if (!IST_APP || !pluginVar('PushNotifications')) return
+  // Fix 16: Website → Web-Push (nur vorhandenes, selbst eingeschaltetes Abo auffrischen, keine Abfrage)
+  if (!IST_APP) { webPushBaslat(onLink).catch(() => {}); return }
+  if (!pluginVar('PushNotifications')) return
   try {
     if ((await izinDurumu()) !== 'granted') return
     if (sonToken) { await tokenGonder(sonToken); return }   // Kontowechsel: gleicher Token, neues Konto
@@ -178,6 +185,7 @@ export async function pushBaslat(onLink: (link: string) => void) {
 
 /** Abmelden: Gerät beim Server abmelden. VOR dem Entfernen von sg_token aufrufen (ve liest den Token sofort). */
 export function pushCikis(): void {
+  if (!IST_APP) { webPushCikis(); return }   // Fix 16: Browser-Abo dieses Kontos löschen
   let t = sonToken
   try { t = t || localStorage.getItem(TOKEN_KEY) } catch { /* privat */ }
   if (!t) return

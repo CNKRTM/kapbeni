@@ -31,7 +31,7 @@ router.get('/', authMiddleware, async (req, res) => {
       cond += ` AND i.uuid=$${p.length + 1}`; p.push(req.query.ilan_uuid);
     }
     const { rows } = await query(`SELECT t.*, i.baslik, i.uuid as ilan_uuid, i.ilan_durum, i.fiyat AS ilan_fiyat,
-       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as foto,
+       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira, id LIMIT 1) as foto,
        ku.uuid AS karsi_uuid, kb_gorunen_ad(ku) AS karsi_ad,
        EXISTS (SELECT 1 FROM kullanici_engeller e WHERE e.engelleyen=$1 AND e.engellenen=ku.id) AS engelledim,
        (SELECT k.id FROM konusmalar k WHERE k.ilan_id=t.ilan_id AND k.alici_id=t.alici_id LIMIT 1) AS konusma_id,

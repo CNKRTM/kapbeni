@@ -278,7 +278,8 @@ export default function App() {
   // Sammelliste 2, Punkt 19 / Paket D1: Push-Registrierung nach Login und bei Kontowechsel (nur App mit Plugin).
   // Der Token geht auch ohne FCM-Schlüssel an den Server – die Geräte sind dann bekannt.
   useEffect(() => {
-    if (IST_APP_K && isLoggedIn && user?.id) pushBaslat((l) => bildirimGitRef.current(l))
+    // Fix 16: auch auf der Website (Web-Push: nur eigenes, schon eingeschaltetes Abo auffrischen, keine Abfrage)
+    if (isLoggedIn && user?.id) pushBaslat((l) => bildirimGitRef.current(l))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn, user?.id])
   // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini

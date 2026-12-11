@@ -54,12 +54,13 @@ async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakT
         `UPDATE bildirimler SET baslik=$1, icerik=$2, link=$3, olusturma_tarihi=now()
           WHERE user_id=$4 AND tip='mesaj' AND kaynak_tip=$5 AND kaynak_id=$6 AND okundu=false RETURNING id`,
         [b, ic, link, userId, kaynakTip, kaynakId]);
-      if (rows[0]) { pushAt(userId, tip, b, ic, link, push, rows[0].id); return rows[0].id; }
+      if (rows[0]) { pushAt(userId, tip, b, ic, link, push, rows[0].id, kaynakTip, kaynakId); return rows[0].id; }
     }
     const { rows } = await query(
       `INSERT INTO bildirimler(user_id, tip, baslik, icerik, link, kaynak_tip, kaynak_id)
        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [userId, tip, b, ic, link, kaynakTip, kaynakId]);
-    pushAt(userId, tip, b, ic, link, push, rows[0].id);
+    pushAt(userId, tip, b, ic, link, push, rows[0].id, kaynakTip, kaynakId);
+    canliOlay(userId, tip, b, ic, link, rows[0].id, kaynakTip, kaynakId);
     return rows[0].id;
   } catch (e) {
     console.warn('[bildirim] nicht gespeichert:', e.message);
@@ -72,14 +73,29 @@ async function gonder({ userId, tip, baslik, icerik = null, link = null, kaynakT
 /** Push nach gespeicherter Meldung (nur wenn der Nutzer die Meldungsart nicht abgeschaltet hat).
  *  push: undefined = automatisch nach PUSH_OTOMATIK, false = nie, true/Objekt = immer (Objekt überschreibt Texte).
  *  Wartet nicht – die Antwort an den Absender verzögert sich dadurch nicht. */
-function pushAt(userId, tip, baslik, icerik, link, push, bildirimId) {
+function pushAt(userId, tip, baslik, icerik, link, push, bildirimId, kaynakTip = null, kaynakId = null) {
   try {
     if (push === false || (push === undefined && !PUSH_OTOMATIK.has(tip))) return;
     const o = push && typeof push === 'object' ? push : {};
+    // Fix 16: Quelle mitgeben → Web-Push zeigt das Produktbild (lib/webPush.ilanResmi)
     require('./push').gonder(userId, { baslik: o.baslik || baslik, icerik: o.icerik ?? icerik, link: o.link || link,
-      tur: o.tur || o.kanal || pushTur(tip), metin: o.metin, olay: o.olay || (bildirimId ? `bildirim:${bildirimId}:${tip}` : undefined) })
+      tur: o.tur || o.kanal || pushTur(tip), metin: o.metin, olay: o.olay || (bildirimId ? `bildirim:${bildirimId}:${tip}` : undefined),
+      kaynak: kaynakTip && kaynakId ? { tip: kaynakTip, id: kaynakId } : undefined })
       .catch(() => {});
   } catch (e) { console.warn('[bildirim] push:', e.message); }
+}
+
+// Fix 16 (E2E3): Live-Hinweis + Ton auf der offenen Website auch bei Teklif (bisher nur Chat-Nachrichten).
+// Socket-Ereignis 'olay' (lib/canli.js) mit demselben Schlüssel wie die Push (bildirim:<id>:<tip>), damit die
+// SPA ein Ereignis aus Socket und Push (App im Vordergrund) nur einmal zeigt. Chat ('mesaj') sendet seins selbst.
+const CANLI_TIPLER = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme', 'satis', 'benzer_super']);
+async function canliOlay(userId, tip, baslik, icerik, link, bildirimId, kaynakTip, kaynakId) {
+  try {
+    if (!CANLI_TIPLER.has(tip)) return;
+    const resim = kaynakTip && kaynakId ? await require('./webPush').ilanResmi({ kaynak: { tip: kaynakTip, id: kaynakId } }) : null;
+    require('./canli').olay(userId, { tip: 'bildirim', bildirim_tip: tip, bildirim_id: bildirimId, tur: pushTur(tip),
+      olay: `bildirim:${bildirimId}:${tip}`, baslik, icerik: kisalt(icerik || '', 300), link: link || '', resim, ts: Date.now() });
+  } catch { /* nie stören */ }
 }
 
 /** Meldungen zu einer Quelle als gelesen markieren (z.B. Konversation geoeffnet). Wirft nie. */
@@ -96,4 +112,4 @@ const fiyatTL = (n) => {
   return Number.isFinite(x) ? x.toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' TL' : String(n ?? '');
 };
 
-module.exports = { gonder, okunduYap, kisalt, fiyatTL, TERCIH, pushTur };
+module.exports = { gonder, okunduYap, kisalt, fiyatTL, TERCIH, pushTur, CANLI_TIPLER };

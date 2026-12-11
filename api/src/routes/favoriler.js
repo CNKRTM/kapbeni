@@ -8,7 +8,7 @@ const { oeffentlichListe, oeffentlichSql } = require('../lib/oeffentlich');
 // Kein Filter auf öffentlich sichtbar: eigene Favoriten bleiben in der Liste wie bisher.
 router.get('/', authMiddleware, async (req,res)=>{
   const {rows}=await query(`SELECT i.*, k.ad as kategori_ad, k.slug as kategori_slug,
-     (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto,
+     (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY ana_foto DESC, sira, id LIMIT 1) as ana_foto,
      ${oeffentlichSql('i')} AS yayinda   -- Fix-Paket 2: nicht (mehr) veröffentlichte Favoriten kennzeichnen
      FROM favoriler f JOIN ilanlar i ON i.id=f.ilan_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
      WHERE f.user_id=$1 ORDER BY f.id DESC`,[req.user.id]);

@@ -15,6 +15,7 @@ import { t, yerel } from '../lib/dil'
 import { bildirimCevir } from '../lib/bildirimMetin'
 import { useAuth } from '../context/AuthContext'
 import { umbruchSchutz } from './kb/KeinUmbruch'
+import { webPushDurum, webPushAc, type WebPushDurum } from '../lib/webPush'
 
 interface Props {
   sayi: number
@@ -108,6 +109,12 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
 
   useEffect(() => { if (acik) yukle(); else setKapaliId(null) }, [acik])
 
+  // Fix 16: Hinweis „Tarayıcı bildirimlerini aç“ in der Glocke (nur Website, nur wenn noch nicht entschieden).
+  // Die Erlaubnis-Abfrage kommt erst beim Klick auf den Knopf (Nutzergeste), nie automatisch.
+  const [web, setWeb] = useState<WebPushDurum>('desteklenmiyor')
+  useEffect(() => { if (acik && !IST_APP) webPushDurum().then(setWeb).catch(() => {}) }, [acik])
+  const webAcTikla = async () => { try { setWeb(await webPushAc()) } catch { /* Zustand bleibt */ } }
+
   // Aussenklick und Escape schliessen
   useEffect(() => {
     if (!acik) return
@@ -180,6 +187,13 @@ export default function BildirimZili({ sayi, onDegisti, onGit, gorunum }: Props)
               <button onClick={tumunuOku} className="kb-lnk" style={{ fontSize: 12.5, minHeight: 40 }}>{t('Tümünü okundu işaretle')}</button>
             )}
           </div>
+          {!IST_APP && web === 'kapali' && (
+            <div className="flex items-center gap-2 px-4 py-2 border-b border-[var(--line)] bg-[var(--bg)]" data-testid="zil-web-push">
+              <i className="ti ti-browser text-[var(--red)]" aria-hidden="true" />
+              <span className="flex-1 text-xs text-[var(--ink2)]">{t('Site kapalıyken de bildirim almak ister misin?')}</span>
+              <button onClick={webAcTikla} className="kb-lnk" style={{ fontSize: 12.5, minHeight: 36 }}>{t('Tarayıcı bildirimlerini aç')}</button>
+            </div>
+          )}
           <div className="max-h-[60vh] md:max-h-[420px] overflow-y-auto">
             {liste === null ? (
               <p className="px-4 py-8 text-center text-sm text-[var(--mute)]">{t('Yükleniyor...')}</p>

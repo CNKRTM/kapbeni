@@ -9,7 +9,7 @@ import { useState, useEffect } from 'react'
 import { saticiApi, ilanZuListing, type Listing } from '../api'
 import ProductCard from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
-import GuvenRozeti from '../components/kb/GuvenRozeti'
+import GuvenRozeti, { kurumsalDogrulandi } from '../components/kb/GuvenRozeti'
 import { PuanRoller, Yildizlar, puanText } from '../components/kb/Puan'
 import PuanAcilir from '../components/kb/PuanAcilir'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
@@ -76,8 +76,9 @@ export default function SellerProfile({ sellerId, onBack, onSelectProduct, onTog
             <h1><bdi>{ad}</bdi></h1>
             {kurumsal && profil.firma_adi && profil.ad && profil.ad !== profil.firma_adi && <div style={{ fontSize: 13, color: 'var(--ink2)' }}><bdi>{profil.ad}</bdi></div>}
             <div className="tags">
-              {kurumsal && <span className="kb-hs-tag"><i className="ti ti-building-store" /> {t('Kurumsal')}</span>}
-              <GuvenRozeti kayitliSatici={profil.kayitli_satici === true} kayitTarihi={profil.kayit_tarihi}
+              {/* Fix 16: geprüfter Geschäftskunde → nur der grüne Block */}
+              {kurumsal && !kurumsalDogrulandi(kurumsal, profil.kayitli_satici === true, profil.tc_dogrulandi === true ? 'dogrulandi' : profil.tc_durumu) && <span className="kb-hs-tag"><i className="ti ti-building-store" /> {t('Kurumsal')}</span>}
+              <GuvenRozeti kurumsal={!!kurumsal} kayitliSatici={profil.kayitli_satici === true} kayitTarihi={profil.kayit_tarihi}
                 tcDurumu={profil.tc_dogrulandi === true ? 'dogrulandi' : profil.tc_durumu} />
               {profil.kayit_tarihi && <UyelikChip tarih={profil.kayit_tarihi} />}
             </div>

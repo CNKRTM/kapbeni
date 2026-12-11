@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t, yerel } from '../lib/dil'
+import { API_KOK } from '../lib/app'
 
 interface Props {
   /** UUID des Inserats — daraus entsteht die geteilte Adresse. */
@@ -79,7 +80,10 @@ export default function PaylasMenu({ ilanId, baslik, fiyat }: Props) {
 
   // Die Adresse wird aufgebaut statt window.location.href zu nehmen: so wird
   // immer genau dieses Inserat geteilt, unabhängig davon, was gerade im Hash steht.
-  const adresse = `${window.location.origin}/#/ilan/${encodeURIComponent(ilanId)}`
+  // Fix 16 (OG-Tags): Pfad statt Hash – nur /ilan/<id> erreicht den Server (api routes/og.js liefert
+  // Titel, Bild und Beschreibung für die Vorschau in WhatsApp & Co. und leitet Menschen auf /#/ilan/<id>).
+  // In der App ist die eigene Herkunft localhost → öffentliche Adresse der Website (API_KOK).
+  const adresse = `${API_KOK || window.location.origin}/ilan/${encodeURIComponent(ilanId)}`
   const text = `${baslik} — ₺${Number(fiyat || 0).toLocaleString(yerel())} | Kap Beni`
 
   useEffect(() => {

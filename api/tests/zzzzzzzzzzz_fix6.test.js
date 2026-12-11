@@ -205,7 +205,8 @@ test('FCM-Nachricht: Bild für Android/iOS/allgemein, Deep Link, Kanal; ohne htt
   assert.strictEqual(m.apns.fcm_options.image, 'https://kapbeni.com/uploads/ilanlar/x_lg.webp');
   assert.strictEqual(m.apns.payload.aps['mutable-content'], 1);
   assert.strictEqual(m.data.link, '/#/ilan/abc');
-  assert.strictEqual(m.android.notification.channel_id, 'kb_fiyat_v1', 'vorhandener Kanal, keine neue Kanal-ID');
+  // Fix 16: eigener Kanal kb_oneri_v1 (ab App vc 51; ältere Geräte weiter kb_fiyat_v1, Test in fix16)
+  assert.strictEqual(m.android.notification.channel_id, 'kb_oneri_v1', 'Kanal Öneriler')
   const ohne = push.mesajOlustur({ token: 't', baslik: 'B', icerik: 'I', tur: 'oneri', kanal: 'kb_fiyat_v1', ses: 'sessiz', resim: 'javascript:alert(1)' });
   assert.strictEqual(ohne.notification.image, undefined);
   assert.strictEqual(ohne.android.notification.image, undefined);

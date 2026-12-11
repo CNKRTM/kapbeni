@@ -30,9 +30,10 @@ const TURLER = {
   fiyat:         { kolon: 'push_fiyat',         kanal: 'kb_fiyat_v1' },
   hesap:         { kolon: 'push_hesap',         kanal: 'kb_hesap_v1' },
   degerlendirme: { kolon: 'push_degerlendirme', kanal: 'kb_degerlendirme_v1' },
-  // Fix 6: „Favorilerime benzer Süper İlanlar“ – Zustimmung Standard AUS (users.push_benzer_super),
-  // vorhandener Kanal kb_fiyat_v1 (Takip/Fırsat), damit kein neuer Android-Kanal nötig ist
-  oneri:         { kolon: 'push_benzer_super',  kanal: 'kb_fiyat_v1' },
+  // Fix 6: „Favorilerime benzer Süper İlanlar“ – Zustimmung Standard AUS (users.push_benzer_super).
+  // Fix 16 (E2E3): eigener Kanal kb_oneri_v1 „Öneriler“ (Ton kb_msg, Importance 4) statt „Fiyat düşüşü“.
+  // Den Kanal legt erst App 0.21.0 (vc 51) an → ältere Apps bekommen weiter kb_fiyat_v1 (kanalFuerGeraet).
+  oneri:         { kolon: 'push_benzer_super',  kanal: 'kb_oneri_v1', eskiKanal: 'kb_fiyat_v1', abKod: 51 },
 };
 const KANAL_TELEFON = 'kb_telefon_v1';
 const KANAL_SESSIZ = 'kb_sessiz_v1';
@@ -41,6 +42,14 @@ const SESLER = new Set(['kapbeni', 'telefon', 'sessiz']);
 // Alte Aufrufe übergaben kanal 'mesajlar' | 'teklifler'
 const turBul = (o) => (TURLER[o.tur] ? o.tur : TURLER[o.kanal] ? o.kanal : 'mesajlar');
 const kanalBul = (tur, ses) => (ses === 'telefon' ? KANAL_TELEFON : ses === 'sessiz' ? KANAL_SESSIZ : TURLER[tur].kanal);
+/** Fix 16: Kanal für ein bestimmtes Gerät – neue Kanäle erst ab der App-Version, die sie anlegt
+ *  (unbekannter Kanal → Android nähme den Standardkanal bzw. „Sonstige“). surum_kodu fehlt → alter Kanal. */
+function kanalFuerGeraet(tur, ses, surumKodu) {
+  const k = kanalBul(tur, ses);
+  const T = TURLER[tur];
+  if (T && T.eskiKanal && k === T.kanal && !(Number(surumKodu) >= T.abKod)) return T.eskiKanal;
+  return k;
+}
 
 const ZEITLIMIT_MS = 8000;
 const WARTEN_MS = [1000, 3000];
@@ -157,6 +166,15 @@ function metinSec(o, dil) {
  *     aufgeklappt groß; iOS nur mit Notification Service Extension (mutable-content ist gesetzt)
  *  Rückgabe: { durum, gonderildi, hata, cihaz } – wartet, aber wirft nie. */
 async function gonderDetay(userId, o = {}) {
+  // Fix 16: Web-Push (Browser-Abos) parallel zu FCM – gleiche Schalter, gleiche Texte, eigenes Protokoll
+  const webP = (o.web === false ? Promise.resolve(null) : require('./webPush').gonder(userId, o)).catch(() => null);
+  const sonuc = await fcmDetay(userId, o);
+  sonuc.web = await webP;
+  return sonuc;
+}
+
+/** FCM-Teil von gonderDetay (App-Geräte). */
+async function fcmDetay(userId, o = {}) {
   const sonuc = { durum: 'yapilandirilmamis', gonderildi: 0, hata: 0, cihaz: 0, hatalar: [] };
   try {
     const tur = turBul(o);
@@ -165,7 +183,7 @@ async function gonderDetay(userId, o = {}) {
     if (u[0].an === false && !o.zorla) { sonuc.durum = 'kapali'; return sonuc; }
     const ses = SESLER.has(u[0].push_ses) ? u[0].push_ses : 'kapbeni';
     const kanal = kanalBul(tur, ses);
-    const { rows } = await query('SELECT id, token, platform, dil FROM push_cihazlari WHERE user_id=$1', [userId]);
+    const { rows } = await query('SELECT id, token, platform, dil, surum_kodu FROM push_cihazlari WHERE user_id=$1', [userId]);
     sonuc.cihaz = rows.length;
     const a = await aktifMi();
     if (!a) {
@@ -191,10 +209,11 @@ async function gonderDetay(userId, o = {}) {
         logId = r.rows[0].id;
       }
       const { baslik, icerik } = metinSec(o, c.dil);
-      const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal, olay: o.olay, ses, resim: o.resim });
+      const ck = kanalFuerGeraet(tur, ses, c.surum_kodu);
+      const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal: ck, olay: o.olay, ses, resim: o.resim });
       const t0 = Date.now();
       const r = await cihazaGonder(projectId, token, mesaj);
-      const z = { userId, cihazId: c.id, platform: c.platform, olay: o.olay, tur, kanal, dil: c.dil, deneme: r.deneme, sure: Date.now() - t0 };
+      const z = { userId, cihazId: c.id, platform: c.platform, olay: o.olay, tur, kanal: ck, dil: c.dil, deneme: r.deneme, sure: Date.now() - t0 };
       if (r.ok) { sonuc.gonderildi++; z.durum = 'gonderildi'; }
       else {
         sonuc.hata++; sonuc.hatalar.push(r.kod);
@@ -225,4 +244,4 @@ async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, gonderDetay, mesajOlustur, metinSec, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };
+module.exports = { gonder, gonderDetay, mesajOlustur, metinSec, kanalBul, kanalFuerGeraet, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

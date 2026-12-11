@@ -61,8 +61,14 @@ async function rufeRoh(url, { method = 'GET', headers = {}, body, testHost = fal
 }
 
 /** Anfrage gegen die lokale API; liefert { status, body }. testHost: über test.kapbeni.com (siehe oben). */
+// Fix 16: In der Testinstanz (KAPBENI_TEST_INSTANZ=1) bekommt jede Testdatei (eigener Prozess bei node --test)
+// eine eigene Test-IP aus 198.18.0.0/15 (RFC 2544, nie im Netz). X-Real-IP gilt nur von 127.0.0.1 (lib/olay.js).
+// Sonst teilen sich alle Dateien des Laufs das Limit „/api 120 je Minute“ von 127.0.0.1 und spätere Dateien
+// scheitern mit 429, obwohl sie einzeln grün sind. Tests mit eigener X-Real-IP behalten ihre.
+const TEST_IP = `198.18.${(process.pid >> 8) & 255}.${(process.pid & 255) || 1}`;
 async function api(methode, pfad, { token, body, form, headers: extra = {}, testHost = false } = {}) {
   const headers = { ...extra };
+  if (process.env.KAPBENI_TEST_INSTANZ === "1" && !Object.keys(headers).some((k) => k.toLowerCase() === "x-real-ip")) headers["X-Real-IP"] = TEST_IP;
   if (token) headers.Authorization = `Bearer ${token}`;
   let daten;
   if (form) daten = form;

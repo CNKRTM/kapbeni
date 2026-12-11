@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lib/dil'
 import { bildirimCevir } from '../../lib/bildirimMetin'
+import { API_KOK } from '../../lib/app'
 
 declare global { interface Window { __kbAktifKonusma?: number | null } }
 
@@ -32,8 +33,8 @@ export function sesCal(zorla = false): void {
   } catch { /* alt */ }
 }
 
-interface Hinweis { id: string; baslik: string; icerik: string; link?: string; tur?: string }
-interface OlayVeri { tip?: string; konusma_id?: number; mesaj_id?: number; baslik?: string; icerik?: string; link?: string; olay?: string; tur?: string }
+interface Hinweis { id: string; baslik: string; icerik: string; link?: string; tur?: string; resim?: string | null }
+interface OlayVeri { tip?: string; konusma_id?: number; mesaj_id?: number; baslik?: string; icerik?: string; link?: string; olay?: string; tur?: string; resim?: string | null }
 // Fix 9 (G8): Android zeigt eine Push bei offener App nicht in der Leiste (FCM liefert sie nur an die App).
 // Fix 10: Ab App 0.18.0 erscheint sie nativ zusätzlich in der Leiste; der Banner bleibt (Web, ältere Apps).
 // Teklif/Hesap/Değerlendirme bleiben deshalb länger stehen als Chat-Hinweise und haben ein eigenes Symbol.
@@ -60,6 +61,12 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
     const ausLink = (link?: string) => { const m = String(link || '').match(/mesajlar\/(\d+)/); return m ? Number(m[1]) : undefined }
     const olay = (e: Event) => {
       const d = (e as CustomEvent<OlayVeri>).detail || {}
+      // Fix 16 (E2E3): Teklif & Co. live auf der Website – Socket-Ereignis 'bildirim' (api lib/bildirim.js canliOlay),
+      // Schlüssel = olay der Push (bildirim:<id>:<tip>) → mit der Vordergrund-Push der App nur einmal
+      if (d.tip === 'bildirim' && d.olay) {
+        neu(d.olay, { baslik: d.baslik || 'Kap Beni', icerik: d.icerik || '', link: d.link, tur: d.tur, resim: d.resim })
+        return
+      }
       if (d.tip !== 'mesaj' || !d.mesaj_id) return
       neu('mesaj:' + d.mesaj_id, { baslik: d.baslik || t('Yeni mesaj'), icerik: d.icerik || '', link: d.link }, d.konusma_id)
     }
@@ -80,7 +87,9 @@ export default function UygulamaIciBildirim({ onLink }: { onLink: (link: string)
       {liste.map((h) => (
         <div key={h.id} className="kb-uib-k" role="status">
           <button className="kb-uib-ic" onClick={() => { setListe((l) => l.filter((x) => x.id !== h.id)); if (h.link) onLink(h.link) }}>
-            <i className={`ti ${IKON[h.tur || ''] || 'ti-message-circle'}`} aria-hidden="true" />
+            {h.resim && /^(\/uploads\/|https:\/\/)/.test(h.resim)
+              ? <img src={h.resim.startsWith('/') ? (API_KOK || '') + h.resim : h.resim} alt="" className="kb-uib-img" data-testid="uib-resim" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
+              : <i className={`ti ${IKON[h.tur || ''] || 'ti-message-circle'}`} aria-hidden="true" />}
             <span><b>{bildirimCevir(h.baslik)}</b>{h.icerik && <small>{bildirimCevir(h.icerik)}</small>}</span>
           </button>
           <button className="kb-x kb-x-xs" aria-label={t('Kapat')} onClick={() => setListe((l) => l.filter((x) => x.id !== h.id))}><i className="ti ti-x" /></button>

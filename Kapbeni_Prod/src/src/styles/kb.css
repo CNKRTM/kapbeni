@@ -1608,3 +1608,13 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 }
 /* E9c: Fußzeile – E-Mail-Adresse (inline-flex, kein Umbruchpunkt) ragte bei 320 px 15 px aus der Spalte. */
 .kb-ft li>a[href^="mailto:"]{display:inline-block;overflow-wrap:anywhere}
+
+/* ── Fix 16 (11.12.2026) ─────────────────────────────────────────────────────
+   Hochformat-Fotos (IlanResim/hochformatMarkieren setzen .kb-hoch) auf Karten und in der Detail-Galerie
+   nicht beschneiden: ganz zeigen (contain) auf weichem, hellem Hintergrund. Querformat bleibt cover. */
+.kb-card .ph img.kb-hoch,.kb-det-gal img.kb-hoch,.th img.kb-hoch{object-fit:contain;background:radial-gradient(circle at 50% 45%,#FFFFFF 0%,#F1F3F6 70%,#E9ECF0 100%)}
+.kb-card:hover .ph img.kb-hoch{transform:scale(1.02)}
+/* Live-Hinweis (UygulamaIciBildirim) mit Produktbild */
+.kb-uib-img{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;background:var(--bg);border:1px solid var(--line)}
+/* Abzeichen geprüfter Geschäftskunde (GuvenRozeti Stufe kurumsal): ein grüner Block, darf umbrechen */
+.kb-rozet.kur{white-space:normal;text-align:start;line-height:1.3}
