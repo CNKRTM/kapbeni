@@ -174,6 +174,18 @@ test('UI: Schalter je Foto für alle, gesperrt ohne Süper, Süper-Wahl beim Ein
   assert.match(lies(SRC, 'App.tsx'), /arka_plan_bekleyen_url: f\.arka_plan_bekleyen_url/);
 });
 
+test('İl/İlçe/Marke: Tippen ersetzt den vorbelegten Wert (kein „İzmirAnkar“)', () => {
+  const cb = lies(SRC, 'components', 'Combobox.tsx');
+  assert.match(cb, /fokusWert\.current = value \|\| null/);
+  assert.match(cb, /el\.select\(\)/);
+  assert.match(cb, /if \(alt && v\.length > alt\.length && v\.includes\(alt\)\) v = v\.replace\(alt, ''\)/);
+  // Nachbildung der Ersetzungsregel: Markierung griff nicht, Nutzer tippt „Ankar“ hinter „İzmir“
+  const ersetze = (alt, v) => (alt && v.length > alt.length && v.includes(alt)) ? v.replace(alt, '') : v;
+  assert.equal(ersetze('İzmir', 'İzmirAnkar'), 'Ankar');
+  assert.equal(ersetze('İzmir', 'A'), 'A');           // Markierung griff: nur das Getippte
+  assert.equal(ersetze('İzmir', 'İzmi'), 'İzmi');     // Löschen bleibt Löschen
+});
+
 test('Einheitliche Auswahl-Optik: grün mit weißer Schrift lesbar (WCAG AA), zentral in kb.css', () => {
   const css = lies(SRC, 'styles', 'kb.css');
   const m = css.match(/--sec:#([0-9A-Fa-f]{6})/);

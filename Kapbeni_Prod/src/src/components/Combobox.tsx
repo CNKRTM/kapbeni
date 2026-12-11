@@ -36,6 +36,9 @@ export default function Combobox({
   // Beim Oeffnen per Klick die ganze Liste zeigen, erst Tippen filtert.
   const [filtern, setFiltern] = useState(false)
   const huelle = useRef<HTMLDivElement>(null)
+  // Fix 17 Nachtrag: Wert beim Fokus merken. Das erste Tippen ersetzt den vorbelegten Ort (z. B. „İzmir“),
+  // statt ihn zu verlängern („İzmirAnkar“). Beim Fokus wird der Text zusätzlich markiert.
+  const fokusWert = useRef<string | null>(null)
   const liste = useRef<HTMLUListElement>(null)
 
   const treffer = useMemo(() => {
@@ -90,9 +93,23 @@ export default function Combobox({
         value={value}
         disabled={disabled}
         placeholder={placeholder}
-        onFocus={() => { setOffen(true); setFiltern(false) }}
+        onFocus={(e) => {
+          setOffen(true); setFiltern(false)
+          fokusWert.current = value || null
+          // Markieren erst nach dem Klick/Tippen, sonst setzt der Browser die Schreibmarke wieder ans Ende
+          const el = e.currentTarget
+          if (value) requestAnimationFrame(() => { try { if (document.activeElement === el) el.select() } catch { /* alt */ } })
+        }}
         onClick={() => setOffen(true)}
-        onChange={(e) => { onChange(e.target.value); setOffen(true); setFiltern(true); setAktiv(-1) }}
+        onBlur={() => { fokusWert.current = null }}
+        onChange={(e) => {
+          let v = e.target.value
+          const alt = fokusWert.current
+          fokusWert.current = null
+          // Markierung hat nicht gegriffen (z. B. Android-WebView): Getipptes ersetzt den alten Wert
+          if (alt && v.length > alt.length && v.includes(alt)) v = v.replace(alt, '')
+          onChange(v); setOffen(true); setFiltern(true); setAktiv(-1)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setOffen(true); setAktiv((a) => Math.min(a + 1, treffer.length - 1)) }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAktiv((a) => Math.max(a - 1, 0)) }

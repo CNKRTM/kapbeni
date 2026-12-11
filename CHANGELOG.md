@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.3 — 2026-12-11
+
+Fix 17 Nachtrag: İl/İlçe/Marke – Tippen ersetzt den vorbelegten Ort (Text beim Fokus markiert)
+
+- Chronik: Fix 17 (v1.123.0–.2, App 0.22.0/0.22.1)
+
 ## 1.123.2 — 2026-12-11
 
 Fix 17: nach eingelöstem Süper-Hak keine Süper-Frage mehr auf dem Fertig-Bildschirm (App)
