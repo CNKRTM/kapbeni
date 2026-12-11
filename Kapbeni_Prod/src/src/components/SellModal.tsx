@@ -1152,7 +1152,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <input ref={yzFileRef} type="file" accept="image/*" hidden onChange={(e) => void yzFotoSecildi(e)} />
       <input ref={yzKameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void yzFotoSecildi(e)} />
       <div className="iv-basla-sec">
-        <button type="button" className="on" aria-expanded={yzKaynak} onClick={() => setYzKaynak((v) => !v)} disabled={yzLaeuft || !!fotoHazirlaniyor}>
+        {/* Fix 17e: Formular-Auswahl (grün mit Haken), gewählt solange die Foto-Quelle offen ist */}
+        <button type="button" aria-pressed={yzKaynak} aria-expanded={yzKaynak} onClick={() => setYzKaynak((v) => !v)} disabled={yzLaeuft || !!fotoHazirlaniyor}>
           <i className="ti ti-sparkles" aria-hidden="true" />
           <b>{yzLaeuft ? t('Fotoğraf telefonunda okunuyor…') : fotoHazirlaniyor ? t('Fotoğraf hazırlanıyor…') : t('Yapay zekâ desteğiyle')}</b>
           <small>{t('Önce fotoğrafı çek veya seç. Telefonun kategori, başlık, açıklama ve marka/model önerir; sen kontrol edip tamamlarsın.')}</small>

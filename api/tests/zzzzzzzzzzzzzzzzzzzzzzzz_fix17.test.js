@@ -199,11 +199,29 @@ test('Auswahl-Klasse kollidiert nicht mit der Abschnitts-Klasse kb-sec der Start
   assert.match(sm, /className="kb-wahl" data-testid="iv-ap-beyaz"/);
 });
 
+test('Fix 17e: Marken-Variante (rot) für Kategorie-Chips, Formular-Auswahl bleibt grün, Startkarte grün', () => {
+  const css = lies(SRC, 'styles', 'kb.css');
+  assert.match(css, /\.kb-wahl-marke\{--wahl-an:var\(--marke-an\)\}/);
+  assert.match(css, /--marke-an:#D32F2F/);
+  assert.match(css, /background:var\(--wahl-an,var\(--sec\)\);color:#fff;box-shadow:none/);
+  assert.match(css, /\.kb-kchip\.on,\.kb-kchip\.on:hover\{background:var\(--wahl-an,var\(--sec\)\)/);
+  // Kontrast Weiß auf Markenrot und Grün >= 4.5
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const f of ['#D32F2F', '#167A45']) assert.ok(1.05 / (lum(f) + 0.05) >= 4.5, f);
+  assert.match(lies(SRC, 'components', 'kb', 'KategoriLeiste.tsx'), /className="kb-cats kb-wahl-marke"/);
+  assert.match(lies(SRC, 'pages', 'Discover.tsx'), /className="kb-subcats kb-wahl-marke"/);
+  const sm = lies(SRC, 'components', 'SellModal.tsx');
+  assert.match(sm, /aria-pressed=\{yzKaynak\} aria-expanded=\{yzKaynak\}/);
+  assert.match(css, /\.iv-basla-sec button\[aria-pressed="true"\]\{background:var\(--sec\);box-shadow:none\}/);
+  // Formular-Container tragen die Marken-Variante nicht
+  assert.ok(!sm.includes('kb-wahl-marke'));
+});
+
 test('Nachtrag 2: Kategorie-Chips, Unterkategorie-Pillen und Zustimmungs-Kästchen in der Auswahl-Optik', () => {
   const css = lies(SRC, 'styles', 'kb.css');
   const teil = css.slice(css.indexOf('Fix 17 Nachtrag 2'));
   assert.ok(teil.length > 100, 'Block fehlt');
-  assert.match(teil, /\.kb-kchip\.on,\.kb-kchip\.on:hover\{background:var\(--sec\);color:#fff/);
+  assert.match(teil, /\.kb-kchip\.on,\.kb-kchip\.on:hover\{background:var\(--wahl-an,var\(--sec\)\);color:#fff/);
   assert.match(teil, /\.kb-kchip,\.kb-kchip\.all\{background:#fff;color:var\(--ink\);box-shadow:inset 0 0 0 1px var\(--sec-line\)\}/);
   assert.match(teil, /\.kb-ivm \.iv-subs button\{background:#fff;color:var\(--ink\);box-shadow:inset 0 0 0 1px var\(--sec-line\)\}/);
   assert.match(teil, /\.kb-ivm \.iv-chk input:checked\{background:var\(--sec\)/);

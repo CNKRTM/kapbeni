@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.7 — 2026-12-11
+
+Fix 17e: gewählte Kategorie-Chips in Markenrot (Variante kb-wahl-marke), İlan-ver-Startkarte in grüner Auswahl-Optik
+
+- Chronik: Fix 17 Nachtrag 2 und Fix 17d (Klassen-Kollision kb-sec)
+
 ## 1.123.6 — 2026-12-11
 
 Fix 17d: Auswahl-Klasse kb-sec in kb-wahl umbenannt (kollidierte mit Startseiten-Abschnitten, Layout verzerrt)

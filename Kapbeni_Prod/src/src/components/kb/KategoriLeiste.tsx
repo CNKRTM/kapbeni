@@ -18,7 +18,7 @@ export default function KategoriLeiste({ aktiverSlug, onGezgin, onKategori }: Pr
   const { kategoriler } = useKategoriAgac()
   const aktivHaupt = hauptKategorie(kategoriler, aktiverSlug)?.id
   return (
-    <div className="kb-cats">
+    <div className="kb-cats kb-wahl-marke">
       <div className="kb-wrap">
         <KbSlider chips gap={8}>
           {/* Fix 17 Nachtrag 2: ohne gewählte Kategorie ist „Tüm kategoriler“ die aktive Wahl (grün) */}

@@ -426,7 +426,7 @@ export default function Discover({
 
         {/* Unterkategorien der aktuellen Ebene */}
         {(ebene.length > 0 || tuemue) && (
-          <KbSlider chips gap={8} className="kb-subcats" label={t('Alt kategoriler')}>
+          <KbSlider chips gap={8} className="kb-subcats kb-wahl-marke" label={t('Alt kategoriler')}>
             {tuemue && (
               <button type="button" className="kb-chip" onClick={() => onSelectCategory(tuemue!.ziel)}>
                 <i className="ti ti-arrow-left" /> {tuemue.label}

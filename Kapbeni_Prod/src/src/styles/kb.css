@@ -1647,7 +1647,7 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-wahl.on,.kb-wahl[aria-pressed="true"],.kb-wahl[aria-checked="true"],
 .kb-ivm .iv-ch.on,.kb-ivm .iv-seg button[aria-checked="true"],
 .kb-spr-seg button[aria-pressed="true"],.kb-view-t button.on{
-  background:var(--sec);color:#fff;box-shadow:none}
+  background:var(--wahl-an,var(--sec));color:#fff;box-shadow:none}
 
 /* Häkchen vor dem Text (nicht bei reinen Symbolknöpfen wie Raster/Liste) */
 .kb-chip.on::before,.kb-chip[aria-pressed="true"]::before,.kb-chip[aria-checked="true"]::before,
@@ -1712,8 +1712,8 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-kchip,.kb-kchip.all{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--sec-line)}
 .kb-kchip.all .kb-ki{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,22,30,.08),0 3px 10px rgba(20,22,30,.08)}
 .kb-kchip:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.kb-kchip.on,.kb-kchip.on:hover{background:var(--sec);color:#fff;box-shadow:none}
-.kb-kchip.on .kb-ki{background:#fff;color:var(--sec);box-shadow:none}
+.kb-kchip.on,.kb-kchip.on:hover{background:var(--wahl-an,var(--sec));color:#fff;box-shadow:none}
+.kb-kchip.on .kb-ki{background:#fff;color:var(--wahl-an,var(--sec));box-shadow:none}
 .kb-kchip.on::after{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--sec-haken) center/contain no-repeat;mask:var(--sec-haken) center/contain no-repeat}
 .kb-kgz-rail button.on{background:var(--sec);color:#fff}
 .kb-kgz-rail button.on .kb-ki{background:#fff;color:var(--sec);box-shadow:none}
@@ -1728,3 +1728,18 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-ivm .iv-chk input:checked::before{transform:scale(1)}
 .kb-ivm .iv-chk input:focus-visible{outline:2px solid var(--sec);outline-offset:2px}
 .kb-ivm .iv-chk.bad input:not(:checked){box-shadow:inset 0 0 0 2px var(--red2)}
+
+/* ── Fix 17e (Burak 12.12.2026): Marken-Variante der Auswahl-Optik ─────────────────────────────
+   kb-wahl-marke am Container: gewählte Kategorie-Chips (Startseite/Keşfet) rot statt grün.
+   #D32F2F statt --red (#E53935): Weiß auf #E53935 = 4,2:1, auf #D32F2F = 5,0:1 (WCAG AA ≥ 4,5).
+   Formular-Auswahlen bleiben grün (ohne Variante). */
+:root{--marke-an:#D32F2F}
+.kb-wahl-marke{--wahl-an:var(--marke-an)}
+.kb-wahl-marke .kb-kchip:not(.on):hover,.kb-wahl-marke .kb-chip:not(.on):hover{box-shadow:inset 0 0 0 1.5px var(--marke-an)}
+/* İlan ver Startkarte „Yapay zekâ desteğiyle / Kendim seçerim“: Formular-Auswahl (grün) */
+.iv-basla-sec button,.iv-basla-sec button.on{background:#fff;box-shadow:var(--kb-shadow-sm),inset 0 0 0 1px var(--sec-line);position:relative}
+.iv-basla-sec button:not([aria-pressed="true"]):not(:disabled):hover{box-shadow:var(--kb-shadow-sm),inset 0 0 0 1.5px var(--sec)}
+.iv-basla-sec .ti{color:var(--sec)}
+.iv-basla-sec button[aria-pressed="true"]{background:var(--sec);box-shadow:none}
+.iv-basla-sec button[aria-pressed="true"] b,.iv-basla-sec button[aria-pressed="true"] small,.iv-basla-sec button[aria-pressed="true"] .ti{color:#fff}
+.iv-basla-sec button[aria-pressed="true"]::after{content:"";position:absolute;top:16px;inset-inline-end:16px;width:20px;height:20px;background:#fff;-webkit-mask:var(--sec-haken) center/contain no-repeat;mask:var(--sec-haken) center/contain no-repeat}
