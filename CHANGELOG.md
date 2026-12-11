@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.0 — 2026-12-11
+
+Fix 17: Schalter Orijinal/Beyaz arka plan je Foto schon beim Einstellen (für alle sichtbar, ohne Süper gesperrt, Süper-Hak/Süper-Wahl in İlan ver, Vormerkung bis Süper aktiv), einheitliche Auswahl-Optik grün mit Häkchen
+
+- Chronik: Fix 16 (v1.122.0/.1, App 0.21.0) + Korrektur Fix 15 (15 statt 16 Warenkörbe)
+
 ## 1.122.1 — 2026-12-11
 
 Fix 16: OG-Seite /ilan /satici ohne helmet-CSP/COOP der API (Umleitungs-Skript wurde blockiert), Test ergänzt

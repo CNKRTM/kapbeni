@@ -56,8 +56,8 @@ async function snapshotLesen(db, ilanId) {
       WHERE i.id=$1`, [ilanId]);
   const i = rows[0];
   if (!i) return null;
-  // Fix 8b K8: aufbewahrte Originale freigestellter Fotos gehen mit ins Archiv
-  const { rows: fotos } = await db.query(`SELECT u.url FROM ilan_fotograflar f, LATERAL (VALUES (f.url, 0), (f.orijinal_url, 1)) u(url, n)
+  // Fix 8b K8: aufbewahrte Originale freigestellter Fotos gehen mit ins Archiv (Fix 17: auch vorgemerkte Fassungen)
+  const { rows: fotos } = await db.query(`SELECT u.url FROM ilan_fotograflar f, LATERAL (VALUES (f.url, 0), (f.orijinal_url, 1), (f.arka_plan_bekleyen_url, 2)) u(url, n)
     WHERE f.ilan_id=$1 AND u.url IS NOT NULL ORDER BY f.sira, f.id, u.n`, [ilanId]);
   const { rows: oz } = await db.query(
     `SELECT t.alan_adi, t.etiket, v.deger FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id

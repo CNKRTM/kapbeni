@@ -176,9 +176,7 @@ export default function FotoKirp({ datei, onFertig, onAbbruch }: { datei: File; 
         <div role="radiogroup" aria-label={t('Kırpma oranı')} style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {ORANLAR.map((o) => (
             <button key={o.art} type="button" role="radio" aria-checked={oranArt === o.art} disabled={laeuft}
-              onClick={() => oranWaehlen(o.art)}
-              style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, fontSize: 13, fontWeight: 700, color: '#fff',
-                background: oranArt === o.art ? 'var(--red)' : 'rgba(255,255,255,.12)' }}>
+              onClick={() => oranWaehlen(o.art)} className="kb-sec-dk">{/* Fix 17: einheitliche Auswahl-Optik (grün + Häkchen) */}
               {o.art === '4:3' || o.art === '3:4' ? <bdi dir="ltr">{o.etiket}</bdi> : t(o.etiket)}
             </button>
           ))}

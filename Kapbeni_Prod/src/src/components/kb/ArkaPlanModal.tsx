@@ -18,17 +18,21 @@ import {
 export interface ArkaPlanFoto { id: number; url: string; orijinal_url?: string | null }
 
 interface Props {
-  ilanUuid: string
-  foto: ArkaPlanFoto
+  ilanUuid?: string
+  foto?: ArkaPlanFoto
   /** Anzeige-URL des Fotos (in der App absolut) */
-  bildUrl: string
+  bildUrl?: string
+  /** Fix 17: lokales Foto (noch nicht gespeichert, z. B. beim Einstellen) statt URL */
+  datei?: Blob
   onAbbruch: () => void
-  onFertig: (neu: ArkaPlanFoto) => void
+  onFertig?: (neu: ArkaPlanFoto) => void
+  /** Fix 17: lokaler Modus – nichts hochladen, die weiße Fassung zurückgeben (wird beim Speichern übernommen) */
+  onYerel?: (weiss: Blob) => void
 }
 
 type Zustand = 'laedt' | 'bereit' | 'hata'
 
-export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFertig }: Props) {
+export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, datei, onAbbruch, onFertig, onYerel }: Props) {
   const zurueck = useGeriKapat(true, onAbbruch)
   const quelle = useRef<HTMLCanvasElement | null>(null)
   const anzeige = useRef<HTMLCanvasElement>(null)
@@ -46,7 +50,7 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFe
     let aus = false
     ;(async () => {
       try {
-        const c = await canvasLaden(bildUrl)
+        const c = await canvasLaden(datei || bildUrl || '')
         if (aus) return
         quelle.current = c
         const r = await motorHazirla(c)
@@ -60,7 +64,7 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFe
       }
     })()
     return () => { aus = true; motor.current?.kapat(); motor.current = null }
-  }, [bildUrl])
+  }, [bildUrl, datei])
 
   // Anzeige neu zeichnen
   useEffect(() => {
@@ -97,10 +101,13 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFe
     try {
       const z = document.createElement('canvas')
       ergebnisZeichnen(c, vereinigen(masken, c.width, c.height), z)
+      const blob = await canvasZuBlob(z)
+      // Fix 17: lokaler Modus (Einstellen / Süper folgt erst) – Ergebnis an die Maske, Upload beim Speichern
+      if (onYerel) { onYerel(blob); return }
       const fd = new FormData()
-      fd.append('foto', await canvasZuBlob(z), 'arka-plan.jpg')
-      const r = await ve.postForm<{ foto: ArkaPlanFoto }>(`/ilanlar/${ilanUuid}/fotograflar/${foto.id}/arka-plan`, fd)
-      onFertig(r.foto)
+      fd.append('foto', blob, 'arka-plan.jpg')
+      const r = await ve.postForm<{ foto: ArkaPlanFoto }>(`/ilanlar/${ilanUuid}/fotograflar/${foto!.id}/arka-plan`, fd)
+      onFertig?.(r.foto)
     } catch (e: any) {
       setHata(e?.message ? t(e.message) : t('Fotoğraf kaydedilemedi.'))
       setSpeichert(false)
@@ -109,9 +116,7 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFe
 
   const sekme = (a: 'secim' | 'once' | 'sonra', etiket: string) => (
     <button type="button" role="tab" aria-selected={ansicht === a} disabled={zustand !== 'bereit' || (a === 'sonra' && !masken.length)}
-      onClick={() => setAnsicht(a)}
-      style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, fontSize: 13, fontWeight: 700, color: '#fff',
-        background: ansicht === a ? 'var(--red)' : 'rgba(255,255,255,.12)', opacity: (a === 'sonra' && !masken.length) ? 0.5 : 1 }}>
+      onClick={() => setAnsicht(a)} className="kb-sec-dk">
       {etiket}
     </button>
   )
@@ -144,9 +149,9 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, onAbbruch, onFe
         {hinweis && <p style={{ fontSize: 12, opacity: 0.75 }}>{hinweis}</p>}
         <button type="button" className={`kb-btn kb-btn-red kb-ileri${masken.length ? '' : ' eksik'}`} style={{ width: '100%' }}
           onClick={kaydet} disabled={!masken.length || speichert || zustand !== 'bereit'}>
-          {speichert ? t('Kaydediliyor…') : t('Arka planı kaldır ve kaydet')}
+          {speichert ? t('Kaydediliyor…') : onYerel ? t('Beyaz arka planı uygula') : t('Arka planı kaldır ve kaydet')}
         </button>
-        <p style={{ fontSize: 12, opacity: 0.7 }}>{t('Orijinal fotoğraf saklanır; istediğin zaman geri yükleyebilirsin.')}</p>
+        <p style={{ fontSize: 12, opacity: 0.7 }}>{onYerel ? t('Orijinal fotoğraf saklanır; “Orijinal arka plan” ile istediğin zaman geri dönebilirsin.') : t('Orijinal fotoğraf saklanır; istediğin zaman geri yükleyebilirsin.')}</p>
       </div>
     </div>,
     document.body,

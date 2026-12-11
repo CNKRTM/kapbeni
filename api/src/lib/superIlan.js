@@ -236,7 +236,11 @@ async function superUzat(c, ilanId, gun, kaynak, { siparisId = null, kontingentI
   const onceki = i.boost_type === 'super' && i.boost_bitis && new Date(i.boost_bitis) > new Date() ? i.boost_bitis : null;
   await c.query(`INSERT INTO super_hareketleri (ilan_id, user_id, kaynak, siparis_id, kontingent_id, gun, onceki_bitis, yeni_bitis)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [ilanId, userId, kaynak, siparisId, kontingentId, Number(gun), onceki, n.boost_bitis]);
-  return { uuid: String(i.uuid), onceki, yeni: n.boost_bitis };
+  // Fix 17: vor dem Süper gewähltes „Beyaz arka plan“ (vorgemerkt) jetzt übernehmen – gleiche Transaktion;
+  // frei gewordene Dateien erst nach dem COMMIT (verzögert, nur wenn kein Foto sie mehr führt). Meili-Sync macht der Aufrufer.
+  const ap = await require('./arkaPlanBekleyen').uygula(c, ilanId);
+  if (ap.frei.length) require('./arkaPlanBekleyen').sonraSil(ap.frei, String(i.uuid));
+  return { uuid: String(i.uuid), onceki, yeni: n.boost_bitis, arka_plan: ap.adet };
 }
 
 /** Kontingent nach Zahlung anlegen (in Transaktion c). */
@@ -339,6 +343,8 @@ async function cronLauf() {
     await syncListing(String(r.uuid));
     o.biten++;
   }
+  // Fix 17: vorgemerkte freigestellte Fotos ohne Süper nach 30 Tagen verwerfen
+  try { o.ap_bekleyen = await require('./arkaPlanBekleyen').eskileriTemizle(30); } catch { /* nie stören */ }
   // 3) Resttage für Altleser (Kompatibilität)
   await pool.query(`UPDATE ilanlar SET boost_kalan_gun = GREATEST(0, CEIL(EXTRACT(EPOCH FROM (boost_bitis - now())) / 86400))::int
      WHERE ${superSql('ilanlar')}`);

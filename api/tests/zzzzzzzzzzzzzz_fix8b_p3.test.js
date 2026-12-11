@@ -152,23 +152,23 @@ test('Server-Sperre, Freistellen, Original zurückholen, Dateien', async () => {
 
 test('Öffentliche Detailantwort ohne orijinal_url (Quelltext) und Archiv/Kontolöschung mit Original', () => {
   const r = lies(ROOT, 'api', 'src', 'routes', 'ilanlar.js');
-  assert.match(r, /istEigentuemer \? foto : foto\.map\(\(\{ orijinal_url, arka_plan_at, \.\.\.f \}\) => f\)/);
+  assert.match(r, /istEigentuemer \? foto : foto\.map\(\(\{ orijinal_url, arka_plan_at, /);   // Fix 17: + Vormerkung
   assert.match(r, /WHERE url=\$1 OR orijinal_url=\$1/);
-  assert.match(r, /if \(!z\.super_aktif\) return res\.status\(403\)\.json\(ARKA_PLAN_RED\)/);
+  assert.match(r, /if \(!z\.super_aktif && !bekleyen\) return res\.status\(403\)\.json\(ARKA_PLAN_RED\)/);   // Fix 17: bekleyen=1 merkt vor
   assert.match(lies(ROOT, 'api', 'src', 'lib', 'ilanArsiv.js'), /f\.orijinal_url/);
   assert.match(lies(ROOT, 'api', 'src', 'lib', 'hesapSilme.js'), /RETURNING url, orijinal_url/);
 });
 
 test('UI: Sperrhinweis, Modal, Vorteilsliste, selbst gehostetes Modell', () => {
   const sm = lies(SRC, 'components', 'SellModal.tsx');
-  assert.match(sm, /const arkaPlanErlaubt = bearbeiten && !!vorgabe\?\.superAktif/);
+  assert.match(sm, /const arkaPlanErlaubt = superAktiv \|\| superPlan !== ''/);   // Fix 17: auch bei Süper-Wahl beim Einstellen
   assert.match(sm, /data-testid="iv-arka-plan-super"/);
-  assert.match(sm, /Arka planı kaldırma, Süper İlan'a özeldir\./);
-  assert.match(sm, /data-testid="iv-arka-plan-geri"/);
+  assert.match(sm, /Süper İlan'a özel/);   // Fix 17: Schalter mit Schloss statt Hinweiszeile
+  assert.match(sm, /data-testid="iv-ap-orijinal"/);   // Fix 17: „Orijinal arka plan“ ersetzt den Zurück-Knopf
   assert.match(sm, /<ArkaPlanModal /);
   assert.match(lies(SRC, 'App.tsx'), /fotoDetay:/);
   const modal = lies(SRC, 'components', 'kb', 'ArkaPlanModal.tsx');
-  assert.match(modal, /\/fotograflar\/\$\{foto\.id\}\/arka-plan/);
+  assert.match(modal, /\/fotograflar\/\$\{foto!?\.id\}\/arka-plan/);
   for (const k of ["'once'", "'sonra'", "'secim'", 'useGeriKapat']) assert.ok(modal.includes(k), k);
   const lib = lies(SRC, 'lib', 'arkaPlan.ts');
   assert.match(lib, /\/vendor\/mediapipe\//);
@@ -192,7 +192,8 @@ test('Texte in 7 Sprachen, keine verbotenen Wörter', () => {
   const schluessel = [...de.matchAll(/^ {2}("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
   assert.ok(schluessel.length >= 30);
   const tsx = lies(SRC, 'components', 'kb', 'ArkaPlanModal.tsx') + lies(SRC, 'components', 'SellModal.tsx') + lies(SRC, 'components', 'kb', 'SuperVorteile.tsx');
-  for (const k of ['Arka planı kaldır', 'Orijinali geri yükle', 'Arka planı kaldır ve kaydet', "Arka planı kaldırma, Süper İlan'a özeldir."]) {
+  // Fix 17: „Orijinali geri yükle“ und die Hinweiszeile ersetzt der Schalter Orijinal/Beyaz (Schlüssel bleiben für Server-Meldungen)
+  for (const k of ['Arka planı kaldır', 'Arka planı kaldır ve kaydet']) {
     assert.ok(schluessel.includes(k), k); assert.ok(tsx.includes(k), k);
   }
   for (const d of DILLER) {

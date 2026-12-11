@@ -180,7 +180,8 @@ async function dateienEntfernen(urls, uuid) {
     if (!u || typeof u !== 'string') continue;
     if (uuid && !path.basename(u).startsWith(`${uuid}_`)) continue;   // fremde Datei
     // Fix 8b K8: auch das aufbewahrte Original einer freigestellten Fassung gilt als „in Benutzung“
-    const { rows } = await query('SELECT 1 FROM ilan_fotograflar WHERE url=$1 OR orijinal_url=$1 LIMIT 1', [u]);
+    // Fix 17: ebenso eine vorgemerkte freigestellte Fassung (arka_plan_bekleyen_url)
+    const { rows } = await query('SELECT 1 FROM ilan_fotograflar WHERE url=$1 OR orijinal_url=$1 OR arka_plan_bekleyen_url=$1 LIMIT 1', [u]);
     if (rows.length) continue;                                         // noch in Benutzung
     alle.push(u);
     const k = bildLib.kleinUrl(u); if (k && k !== u) alle.push(k);
@@ -391,7 +392,8 @@ router.get('/:uuid', async (req, res) => {
     // ?medya=1: Nachfrage der Detailseite nach dem Video-Status (v1.33.5) — kein neuer Aufruf
     if (!istEigentuemer && !req.query.medya) await query('UPDATE ilanlar SET goruntulenme=goruntulenme+1 WHERE id=$1', [rows[0].id]);
     // Fix 8b K8: das Original vor dem Freistellen sieht nur der Eigentümer (kann Privates im Hintergrund zeigen)
-    const fotoListe = istEigentuemer ? foto : foto.map(({ orijinal_url, arka_plan_at, ...f }) => f);
+    // Fix 17: vorgemerkte Fassung (Weiß vor dem Süper) ebenso nur für den Eigentümer
+    const fotoListe = istEigentuemer ? foto : foto.map(({ orijinal_url, arka_plan_at, arka_plan_bekleyen_url, arka_plan_bekleyen_at, ...f }) => f);
     const antwort = { ...rows[0], fotograflar: fotoListe, ozellikler, durum_etiket: ozellik.DURUM_ETIKET[rows[0].durum] || null };
     // Fehlertext der Medien-Engine sieht nur der Eigentuemer.
     if (!istEigentuemer) delete antwort.video_hata;
@@ -820,7 +822,7 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     if (fertige.size) await medyaAyar.bildProtokoll(req.user.id, ilan, [...fertige.values()].map(f => f.v)).catch(() => {});
     if (videoJob) await medyaIs.nachCommit(videoJob);
     // Fix 8b K8: mit dem Foto geht auch sein aufbewahrtes Original
-    if (entfallen.length) await dateienEntfernen(entfallen.flatMap(f => [f.url, f.orijinal_url].filter(Boolean)), ilan.uuid);
+    if (entfallen.length) await dateienEntfernen(entfallen.flatMap(f => [f.url, f.orijinal_url, f.arka_plan_bekleyen_url].filter(Boolean)), ilan.uuid);
     if (alteVideoUrl && alteVideoUrl !== neueVideoUrl) await dateienEntfernen([alteVideoUrl, altesPoster].filter(Boolean), ilan.uuid);
 
     await meiliSync.syncListing(ilan.uuid);
@@ -849,7 +851,7 @@ async function arkaPlanFoto(req, res) {
     res.status(404).json({ hata: 'Fotoğraf bulunamadı.' }); return null;
   }
   const { rows } = await query(`SELECT i.id, i.uuid, i.user_id, i.baslik, ${superSql('i')} AS super_aktif,
-      f.id AS foto_id, f.url, f.orijinal_url, f.sira, f.ana_foto
+      f.id AS foto_id, f.url, f.orijinal_url, f.arka_plan_bekleyen_url, f.sira, f.ana_foto
     FROM ilanlar i JOIN ilan_fotograflar f ON f.ilan_id=i.id
     WHERE i.uuid=$1 AND i.user_id=$2 AND f.id=$3`, [req.params.uuid, req.user.id, Number(req.params.fotoId)]);
   if (!rows[0]) { res.status(404).json({ hata: 'Fotoğraf bulunamadı.' }); return null; }
@@ -861,8 +863,12 @@ router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, n
 }), async (req, res) => {
   try {
     const z = await arkaPlanFoto(req, res); if (!z) return;
-    // Server-Sperre: nur bei aktivem Süper (EINZIGE Wahrheit superSql), vor jeder Bildverarbeitung
-    if (!z.super_aktif) return res.status(403).json(ARKA_PLAN_RED);
+    // Server-Sperre: nur bei aktivem Süper (EINZIGE Wahrheit superSql), vor jeder Bildverarbeitung.
+    // Fix 17: mit bekleyen=1 (Weiß schon beim Einstellen gewählt, Süper folgt erst, z. B. Kauf nach dem
+    // Veröffentlichen) wird die Fassung nur vorgemerkt (202) und beim Aktivieren des Süper übernommen
+    // (superIlan.superUzat). Öffentlich bleibt bis dahin das Original; ohne bekleyen weiter 403.
+    const bekleyen = !z.super_aktif && ['1', 'true'].includes(String((req.body || {}).bekleyen ?? req.query.bekleyen ?? ''));
+    if (!z.super_aktif && !bekleyen) return res.status(403).json(ARKA_PLAN_RED);
     const f = req.file;
     if (!f || !f.buffer || !FOTO_TYPEN.has(f.mimetype || '') || !['jpeg', 'png', 'webp'].includes(bildFormat.formatErkennen(f.buffer)))
       return res.status(400).json({ hata: 'Fotoğraf biçimi desteklenmiyor. JPEG, PNG veya WebP yükleyin.' });
@@ -870,15 +876,40 @@ router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, n
     // Fix 16 (E2E3): Die SPA (Web und App) stellt immer das gespeicherte _lg frei, und das trägt schon das
     // Wasserzeichen (auf dem Produkt bleibt es erhalten). Ein zweites Zeichen hier ergab ein doppeltes
     // (versetzt, wenn ML Kit in anderer Größe liefert) → _lg ohne neues Zeichen; _sm wie immer ohne.
-    try { v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar(), { zeichen: false }); }
+    // Fix 17: beim Einstellen stellt das Gerät die eigene Originaldatei frei (ohne Zeichen) → yerel=1 bekommt das Zeichen hier
+    const yerelQuelle = ['1', 'true'].includes(String((req.body || {}).yerel ?? ''));
+    try { v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar(), { zeichen: yerelQuelle }); }
     catch { return res.status(400).json({ hata: 'Fotoğraf işlenemedi. Lütfen tekrar deneyin.' }); }
     const basis = `${z.uuid}_${Date.now()}_ap${z.foto_id}`;
     const url = `/uploads/ilanlar/${basis}_lg.webp`;
     const dir = `${process.env.UPLOAD_DIR}/ilanlar`;
     fs.writeFileSync(`${dir}/${basis}_lg.webp`, v.lg);
     fs.writeFileSync(`${dir}/${basis}_sm.webp`, v.sm);
+    if (bekleyen) {
+      // Fix 17: nur vormerken (öffentliche url unverändert); eine ältere Vormerkung wird ersetzt
+      const { rows: [vm] } = await query(`UPDATE ilan_fotograflar SET arka_plan_bekleyen_url=$1, arka_plan_bekleyen_at=now()
+        WHERE id=$2 AND url=$3 RETURNING *`, [url, z.foto_id, z.url]);
+      if (!vm) {
+        for (const n of [`${basis}_lg.webp`, `${basis}_sm.webp`]) { try { fs.unlinkSync(`${dir}/${n}`); } catch { /* weg */ } }
+        return res.status(409).json({ hata: 'Fotoğraf bu sırada değişti. Lütfen sayfayı yenileyin.' });
+      }
+      medyaDepo.spiegle(`ilanlar/${basis}_lg.webp`, `ilanlar/${basis}_sm.webp`);
+      if (z.arka_plan_bekleyen_url) await dateienEntfernen([z.arka_plan_bekleyen_url], z.uuid);
+      // Süper könnte inzwischen aktiv geworden sein (Rennen mit Einlösen/Zahlung) → gleich übernehmen
+      const { rows: [jetzt] } = await query(`SELECT ${superSql('i')} AS s FROM ilanlar i WHERE i.id=$1`, [z.id]);
+      if (jetzt && jetzt.s) {
+        const c = await pool.connect();
+        try { await c.query('BEGIN'); const ap = await require('../lib/arkaPlanBekleyen').uygula(c, z.id); await c.query('COMMIT');
+          require('../lib/arkaPlanBekleyen').sonraSil(ap.frei, z.uuid); } catch { await c.query('ROLLBACK').catch(() => {}); } finally { c.release(); }
+        if (z.ana_foto) await meiliSync.syncListing(z.uuid);
+      }
+      const { rows: [son] } = await query('SELECT * FROM ilan_fotograflar WHERE id=$1', [z.foto_id]);
+      await auditLog('ilan.arka_plan_bekleyen', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: z.id, detay: { foto_id: z.foto_id, uygulandi: !!(jetzt && jetzt.s) } });
+      return res.status(jetzt && jetzt.s ? 200 : 202).json({ foto: son, bekleyen: !(jetzt && jetzt.s), mesaj: jetzt && jetzt.s ? 'Arka plan kaldırıldı.' : 'Beyaz arka plan Süper İlan başlayınca uygulanır.' });
+    }
     const orijinal = z.orijinal_url || z.url;
-    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=$1, orijinal_url=$2, arka_plan_at=now()
+    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=$1, orijinal_url=$2, arka_plan_at=now(),
+        arka_plan_bekleyen_url=NULL, arka_plan_bekleyen_at=NULL
       WHERE id=$3 AND url=$4 RETURNING *`, [url, orijinal, z.foto_id, z.url]);
     if (!neu) {   // parallel geändert → eigene Dateien wieder weg
       for (const n of [`${basis}_lg.webp`, `${basis}_sm.webp`]) { try { fs.unlinkSync(`${dir}/${n}`); } catch { /* weg */ } }
@@ -887,6 +918,7 @@ router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, n
     medyaDepo.spiegle(`ilanlar/${basis}_lg.webp`, `ilanlar/${basis}_sm.webp`);
     // vorige freigestellte Fassung (nicht das Original) aufräumen
     if (z.orijinal_url && z.url !== z.orijinal_url) await dateienEntfernen([z.url], z.uuid);
+    if (z.arka_plan_bekleyen_url) await dateienEntfernen([z.arka_plan_bekleyen_url], z.uuid);   // Fix 17: alte Vormerkung
     await medyaAyar.bildProtokoll(req.user.id, { id: z.id, uuid: z.uuid }, [v]).catch(() => {});
     if (z.ana_foto) await meiliSync.syncListing(z.uuid);
     await auditLog('ilan.arka_plan', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: z.id, detay: { foto_id: z.foto_id } });
@@ -900,11 +932,20 @@ router.post('/:uuid/fotograflar/:fotoId/arka-plan', authMiddleware, (req, res, n
 router.post('/:uuid/fotograflar/:fotoId/orijinal', authMiddleware, async (req, res) => {
   try {
     const z = await arkaPlanFoto(req, res); if (!z) return;
+    // Fix 17: nur vorgemerkt (Süper noch nicht aktiv) → Vormerkung verwerfen, Foto bleibt im Original
+    if (!z.orijinal_url && z.arka_plan_bekleyen_url) {
+      const { rows: [vm] } = await query(`UPDATE ilan_fotograflar SET arka_plan_bekleyen_url=NULL, arka_plan_bekleyen_at=NULL
+        WHERE id=$1 AND arka_plan_bekleyen_url=$2 RETURNING *`, [z.foto_id, z.arka_plan_bekleyen_url]);
+      if (!vm) return res.status(409).json({ hata: 'Fotoğraf bu sırada değişti. Lütfen sayfayı yenileyin.' });
+      await dateienEntfernen([z.arka_plan_bekleyen_url], z.uuid);
+      return res.json({ foto: vm, mesaj: 'Orijinal fotoğraf geri yüklendi.' });
+    }
     if (!z.orijinal_url) return res.status(400).json({ hata: 'Bu fotoğrafın kayıtlı bir orijinali yok.' });
-    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=orijinal_url, orijinal_url=NULL, arka_plan_at=NULL
+    const { rows: [neu] } = await query(`UPDATE ilan_fotograflar SET url=orijinal_url, orijinal_url=NULL, arka_plan_at=NULL,
+        arka_plan_bekleyen_url=NULL, arka_plan_bekleyen_at=NULL
       WHERE id=$1 AND url=$2 RETURNING *`, [z.foto_id, z.url]);
     if (!neu) return res.status(409).json({ hata: 'Fotoğraf bu sırada değişti. Lütfen sayfayı yenileyin.' });
-    await dateienEntfernen([z.url], z.uuid);
+    await dateienEntfernen([z.url, z.arka_plan_bekleyen_url].filter(Boolean), z.uuid);
     if (z.ana_foto) await meiliSync.syncListing(z.uuid);
     await auditLog('ilan.arka_plan_geri', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: z.id, detay: { foto_id: z.foto_id } });
     res.json({ foto: neu, mesaj: 'Orijinal fotoğraf geri yüklendi.' });

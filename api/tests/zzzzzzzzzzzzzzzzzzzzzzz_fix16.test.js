@@ -275,7 +275,7 @@ test('Arka planı kaldır: kein zweites Wasserzeichen (_lg ohne neues Zeichen), 
   assert.ok(await st(mit.lg) > 1, 'normaler Upload trägt das Zeichen');
   assert.ok(await st(ohne.lg) < 0.5, 'arka plan: kein neues Zeichen');
   assert.ok(await st(ohne.sm) < 0.5 && await st(mit.sm) < 0.5, '_sm immer ohne');
-  assert.match(liesApi('routes', 'ilanlar.js'), /bildVarianten\(f\.buffer, await medyaAyar\.bildAyar\(\), \{ zeichen: false \}\)/);
+  assert.match(liesApi('routes', 'ilanlar.js'), /bildVarianten\(f\.buffer, await medyaAyar\.bildAyar\(\), \{ zeichen: yerelQuelle \}\)/);   // Fix 17: neues Zeichen nur bei yerel=1 (eigene Originaldatei vom Gerät)
 });
 
 // ── 6. Hochformat ───────────────────────────────────────────────────────────

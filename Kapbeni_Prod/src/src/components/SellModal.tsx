@@ -37,7 +37,7 @@ import { IST_APP, APP_INDIR_URL, iptalMi } from '../lib/app'
 import { kimlikAppBaslat } from '../lib/kimlikAkis'
 import { kimlikTamamMi } from '../lib/tcDurum'
 import { t, tk, yerel, rtl, aktifDil } from '../lib/dil'
-import { superKasseAc, SUPER_MAIL_APP } from '../lib/super'
+import { superKasseAc, SUPER_MAIL_APP, superBenim, superFiyatlar, superApi, SUPER_DEGISTI } from '../lib/super'
 import SuperMailSor from './SuperMailSor'
 import { mitWaehrung, wertIsole } from '../lib/bidi'
 
@@ -84,8 +84,12 @@ function videoDauer(url: string): Promise<number> {
 
 /** Bild in der Maske: Bestandsbild (nur URL) oder neu gewaehlte Datei — EINE Liste (siehe v1.12). */
 type Bild =
-  | { art: 'bestand'; url: string; id?: number; orijinal?: string | null }
-  | { art: 'neu'; datei: File; vorschau: string }
+  | { art: 'bestand'; url: string; id?: number; orijinal?: string | null; bekleyen?: string | null; beyaz?: BeyazFassung; modus?: ApModus }
+  | { art: 'neu'; datei: File; vorschau: string; beyaz?: BeyazFassung; modus?: ApModus }
+/** Fix 17: auf dem Gerät freigestellte Fassung (weißer Hintergrund), noch nicht gespeichert */
+type BeyazFassung = { datei: File; vorschau: string; yerel: boolean }
+/** Fix 17: Wahl des Kunden je Foto – „Orijinal arka plan“ oder „Beyaz arka plan“ */
+type ApModus = 'orijinal' | 'beyaz'
 
 /** Anfangswerte fuer den Bearbeiten-Modus. Kommt aus GET /api/ilanlar/:uuid. */
 export interface IlanVorgabe {
@@ -99,7 +103,7 @@ export interface IlanVorgabe {
   ilce: string
   fotograflar: string[]    // URLs in Anzeigereihenfolge
   /** Fix 8b (K8): Fotozeilen mit id und ggf. aufbewahrtem Original (für „Arka planı kaldır“) */
-  fotoDetay?: { id: number; url: string; orijinal_url?: string | null }[]
+  fotoDetay?: { id: number; url: string; orijinal_url?: string | null; arka_plan_bekleyen_url?: string | null }[]
   videoUrl: string | null
   /** Fix-Paket 8a (K6): İlan hat gerade ein aktives bezahltes Süper (API-Feld `super` aus GET /ilanlar/:uuid,
    *  = boost_type='super' AND boost_bitis > now()). Nur dann ist das Video-Feld offen. */
@@ -311,7 +315,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [description, setDescription] = useState(vorgabe?.aciklama || '')
   const [bilder, setBilder] = useState<Bild[]>(() => (vorgabe?.fotograflar || []).map((url) => {
     const d = vorgabe?.fotoDetay?.find((f) => f.url === url)
-    return { art: 'bestand' as const, url, id: d?.id, orijinal: d?.orijinal_url || null }
+    return { art: 'bestand' as const, url, id: d?.id, orijinal: d?.orijinal_url || null, bekleyen: d?.arka_plan_bekleyen_url || null }
   }))
   const [video, setVideo] = useState<File | null>(null)
   const [videoVorschau, setVideoVorschau] = useState<string | null>(vorgabe?.videoUrl || null)
@@ -347,13 +351,34 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [fotoKirp, setFotoKirp] = useState<File | null>(null)
   // Fix-Paket 8a (K6): Video nur bei aktivem bezahltem Süper (beim Neuanlegen nie)
   const videoErlaubt = bearbeiten && !!vorgabe?.superAktif
-  // Fix-Paket 8b (K8): „Arka planı kaldır“ wie das Video nur bei aktivem Süper und nur für gespeicherte Fotos
-  // (der Server prüft das Süper ebenfalls, 403 arka_plan_super_gerekli). Original zurückholen geht immer.
-  const arkaPlanErlaubt = bearbeiten && !!vorgabe?.superAktif
+  // Fix-Paket 8b (K8) + Fix 17 (11.12.2026): „Arka planı kaldır“ bleibt Süper İlan vorbehalten (Burak 09.12.,
+  // App und Web), ist aber jetzt schon beim Einstellen sichtbar: je Foto der Schalter „Orijinal arka plan /
+  // Beyaz arka plan“. Gesperrt (Schloss + Hinweis), bis der Kunde Süper wählt – beim Einstellen über
+  // „Süper hakkımı kullan“ (Kontingent) bzw. im Web/bei der Startaktion „Süper İlan seç“ (Kasse nach dem
+  // Veröffentlichen). Das Freistellen läuft vorher auf dem Gerät; beim Speichern gehen die weißen Fassungen
+  // mit bekleyen=1 an den Server: ist das Süper aktiv, gelten sie sofort, sonst werden sie vorgemerkt und beim
+  // Aktivieren des Süper übernommen (Server superIlan.superUzat). Das Original bleibt immer erhalten.
+  const superAktiv = bearbeiten && !!vorgabe?.superAktif
+  const [superHak, setSuperHak] = useState<number | null>(null)
+  const [kampanyaAktif, setKampanyaAktif] = useState(false)
+  const [superPlan, setSuperPlan] = useState<'' | 'hak' | 'satin'>('')
+  const [apHinweis, setApHinweis] = useState<string>('')
+  useEffect(() => {
+    if (!user || superAktiv) return
+    let aus = false
+    superBenim().then((d) => { if (!aus) setSuperHak(d.kontingent?.birim_kalan || 0) }).catch(() => { if (!aus) setSuperHak(0) })
+    superFiyatlar().then((f) => { if (!aus) setKampanyaAktif(!!f?.kampanya?.aktif) }).catch(() => {})
+    return () => { aus = true }
+  }, [user?.id, superAktiv])
+  // Welche Süper-Wege gibt es? App: nur ohne Geldfluss (Kontingent, Startaktion) – Google-Play-Regeln
+  const hakVar = (superHak || 0) > 0
+  const satinYolu = !hakVar && (!IST_APP || kampanyaAktif)
+  const arkaPlanErlaubt = superAktiv || superPlan !== ''
   const [arkaPlan, setArkaPlan] = useState<ArkaPlanFoto | null>(null)
+  const [apYerel, setApYerel] = useState<number | null>(null)   // Index des Fotos, das gerade auf dem Gerät freigestellt wird
   const [arkaPlanGeri, setArkaPlanGeri] = useState<number | null>(null)
   const fotoErsetzen = (id: number, neu: ArkaPlanFoto) =>
-    setBilder((p) => p.map((b) => (b.art === 'bestand' && b.id === id ? { art: 'bestand' as const, url: neu.url, id, orijinal: neu.orijinal_url || null } : b)))
+    setBilder((p) => p.map((b) => (b.art === 'bestand' && b.id === id ? { art: 'bestand' as const, url: neu.url, id, orijinal: neu.orijinal_url || null, bekleyen: (neu as any).arka_plan_bekleyen_url || null } : b)))
   const orijinalGeri = async (id: number) => {
     if (!vorgabe || arkaPlanGeri != null) return
     setArkaPlanGeri(id); setErrors((p) => ({ ...p, foto: '' }))
@@ -362,6 +387,74 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       fotoErsetzen(id, r.foto)
     } catch (e: any) { setErrors((p) => ({ ...p, foto: e?.message ? t(e.message) : t('Fotoğraf geri yüklenemedi.') })) }
     finally { setArkaPlanGeri(null) }
+  }
+  /** Aktuelle Wahl eines Fotos (Bestand: freigestellt bzw. vorgemerkt = Beyaz) */
+  const apModus = (b: Bild): ApModus => {
+    if (b.modus) return b.modus
+    if (b.art === 'bestand' && (b.orijinal || b.bekleyen)) return 'beyaz'
+    return 'orijinal'
+  }
+  const apSetzen = (idx: number, modus: ApModus, beyaz?: BeyazFassung) =>
+    setBilder((p) => p.map((b, i) => (i === idx ? { ...b, modus, ...(beyaz ? { beyaz } : {}) } as Bild : b)))
+  /** Schalter umlegen. Orijinal ↔ Beyaz jederzeit; Beyaz ohne fertige Fassung öffnet das Freistellen. */
+  const apWaehlen = (idx: number, modus: ApModus) => {
+    const b = bilder[idx]
+    if (!b || apModus(b) === modus) return
+    if (modus === 'beyaz' && !arkaPlanErlaubt) return
+    setErrors((p) => ({ ...p, foto: '' }))
+    if (b.art === 'bestand' && b.id != null && superAktiv && !b.beyaz) {
+      // laufendes Süper: wie bisher sofort auf dem Server (Freistellen bzw. Original zurück)
+      if (modus === 'beyaz') setArkaPlan({ id: b.id, url: b.orijinal || b.url, orijinal_url: b.orijinal })
+      else if (b.orijinal || b.bekleyen) void orijinalGeri(b.id)
+      return
+    }
+    if (modus === 'orijinal') {
+      // Vorgemerkte Server-Fassung verwerfen (Bestand ohne Süper), lokale Fassung bleibt für Vorher/Nachher
+      if (b.art === 'bestand' && b.id != null && (b.bekleyen || b.orijinal) && !b.beyaz) { void orijinalGeri(b.id); return }
+      apSetzen(idx, 'orijinal'); return
+    }
+    if (b.beyaz) { apSetzen(idx, 'beyaz'); return }
+    setApYerel(idx)
+  }
+  /** Süper-Wahl zurücknehmen → alle noch nicht gespeicherten weißen Fassungen zurück auf Original */
+  const superPlanSetzen = (p: '' | 'hak' | 'satin') => {
+    setSuperPlan(p)
+    if (!p && !superAktiv) setBilder((alt) => alt.map((b) => (b.modus === 'beyaz' ? { ...b, modus: 'orijinal' as const } : b)))
+  }
+  const beyazSayisi = bilder.filter((b) => apModus(b) === 'beyaz').length
+  /** Nach dem Speichern: gewählte weiße Fassungen hochladen (bekleyen=1), dann ggf. Süper-Hak einlösen. → Hinweis */
+  const arkaPlanNachziehen = async (uuid: string, alleBilder: Bild[]): Promise<string> => {
+    const offen = alleBilder.map((b, i) => ({ b, i })).filter(({ b }) => b.beyaz && apModus(b) === 'beyaz')
+    const hinweise: string[] = []
+    if (offen.length) {
+      try {
+        const d = await ve.get<any>(`/ilanlar/${uuid}?medya=1`)
+        const fotos = [...(d?.fotograflar || [])].sort((x: any, y: any) => (x.sira ?? 0) - (y.sira ?? 0) || x.id - y.id)
+        let fehler = 0
+        for (const { b, i } of offen) {
+          const f = fotos[i]
+          if (!f?.id || !b.beyaz) { fehler++; continue }
+          const fd = new FormData()
+          fd.append('bekleyen', '1')
+          if (b.beyaz.yerel) fd.append('yerel', '1')
+          fd.append('foto', b.beyaz.datei, 'arka-plan.jpg')
+          try { await ve.postForm(`/ilanlar/${uuid}/fotograflar/${f.id}/arka-plan`, fd) } catch { fehler++ }
+        }
+        if (fehler) hinweise.push(t('{n} fotoğrafın beyaz arka planı kaydedilemedi. İlanı düzenleyerek tekrar deneyebilirsin.', { n: fehler }))
+      } catch { hinweise.push(t('Beyaz arka plan kaydedilemedi. İlanı düzenleyerek tekrar deneyebilirsin.')) }
+    }
+    if (superPlan === 'hak' && !superAktiv) {
+      try {
+        await superApi.kontingentKullan(uuid)
+        hinweise.push(t('Süper İlan hakkın kullanıldı; ilanın artık Süper İlan.'))
+      } catch (e: any) {
+        hinweise.push(`${e?.message || t('Süper İlan hakkı kullanılamadı.')} ${offen.length ? t('Beyaz arka plan, ilanın Süper İlan olunca otomatik uygulanır.') : ''}`.trim())
+      }
+    } else if (superPlan === 'satin' && !superAktiv && offen.length) {
+      hinweise.push(t('Beyaz arka plan, ilanın Süper İlan olunca otomatik uygulanır.'))
+    }
+    try { window.dispatchEvent(new CustomEvent(SUPER_DEGISTI)) } catch { /* alt */ }
+    return hinweise.join(' ')
   }
 
   // ── Fix 3 (Punkt 8): Entwurf lokal sichern, beim Schließen nachfragen, beim Öffnen anbieten ──
@@ -593,7 +686,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   }, [suche, kategoriler])
 
   // ── Medien ──
-  const quelle = (b: Bild) => (b.art === 'bestand' ? b.url : b.vorschau)
+  // Fix 17: gewählte weiße Fassung auch in Kachel und Vorschau zeigen (Vorher/Nachher über den Schalter)
+  const quelle = (b: Bild) => (b.beyaz && b.modus === 'beyaz' ? b.beyaz.vorschau
+    : b.art === 'bestand' ? ((b.modus === 'orijinal' && b.orijinal) ? b.orijinal : (!b.modus && b.bekleyen) ? b.bekleyen : b.url) : b.vorschau)
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const roh = Array.from(e.target.files || [])
     if (e.target) e.target.value = ''
@@ -654,6 +749,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     setBilder((p) => {
       const weg = p[idx]
       if (weg && weg.art === 'neu') URL.revokeObjectURL(weg.vorschau)
+      if (weg?.beyaz) URL.revokeObjectURL(weg.beyaz.vorschau)
       return p.filter((_, i) => i !== idx)
     })
     setErrors((p) => { const { foto, ...rest } = p; return rest })
@@ -1223,11 +1319,19 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           neueDateien.push(b.datei)
           return `#yeni:${neueDateien.length - 1}`
         })
+        const bilderStand = bilder
         await Promise.resolve(onSave({
           uuid: vorgabe.uuid, baslik: title.trim(), aciklama: description.trim(), fiyat, kategoriSlug: slug,
           durum: durumNoetig ? condition : '', sehir: city, ilce: district, sirala, ozellikler, pazarlik: pazarlikWert, ...teslim,
           neueDateien, video: videoErlaubt ? video : null, videoEntfernen: !!vorgabe.videoUrl && !videoVorschau,
         }))
+        // Fix 17: weiße Fassungen (und ggf. Süper-Hak) nach dem Speichern übernehmen
+        if (bilderStand.some((b) => b.beyaz && apModus(b) === 'beyaz') || superPlan === 'hak') {
+          const h = await arkaPlanNachziehen(vorgabe.uuid, bilderStand)
+          const plan = superPlan
+          if (plan === 'satin' && !IST_APP) superKasseAc({ mod: 'bireysel', ilanId: vorgabe.uuid })
+          if (h) setApHinweis(h)
+        }
         return
       }
       const dateien = bilder.filter((b): b is Extract<Bild, { art: 'neu' }> => b.art === 'neu').map((b) => b.datei)
@@ -1247,6 +1351,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         condition: DURUM_ETIKET[condition] || '',
       }
       const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, videoErlaubt ? video : null, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
+      // Fix 17: gewählte weiße Fassungen hochladen und ggf. den Süper-Hak einlösen, bevor „Yayında“ erscheint
+      if (sonuc?.ilan?.uuid && (beyazSayisi > 0 || superPlan === 'hak')) setApHinweis(await arkaPlanNachziehen(sonuc.ilan.uuid, bilder))
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
       // Fix 3: veröffentlicht → Entwurf verwerfen
       if (sonuc?.ilan?.uuid && konto) taslakSil(konto)
@@ -1511,28 +1617,81 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     )
   }
 
+  // Fix 17: Erklärung + Süper-Wahl zum Arka-plan-Schalter (Foto-Schritt)
+  const apKutusu = () => (
+    <div className="iv-ap-box" id="iv-ap-box" data-testid="iv-ap-box">
+      <h3><i className="ti ti-wand" aria-hidden="true" />{t('Arka plan: Orijinal veya Beyaz')}</h3>
+      <p>{t('Her fotoğraf için seç: “Orijinal arka plan” fotoğrafı olduğu gibi bırakır, “Beyaz arka plan” ürünün dışındaki her şeyi beyaz yapar. Orijinal her zaman saklanır; istediğin zaman geri dönebilirsin.')}</p>
+      {superAktiv ? (
+        <p data-testid="iv-arka-plan-not" style={{ margin: 0 }}><i className="ti ti-star" aria-hidden="true" /> {t('İlanın Süper İlan; beyaz arka planı hemen kullanabilirsin.')}</p>
+      ) : (
+        <>
+          {!superPlan && (
+            <div className="iv-ap-kilit" data-testid="iv-arka-plan-super" role="note">
+              <i className="ti ti-lock" aria-hidden="true" />
+              <span><b>{t("Süper İlan'a özel")}</b> · {t('Beyaz arka plan, Süper İlan seçtiğinde açılır.')}</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }} role="group" aria-label={t('Süper İlan')}>
+            {hakVar && (
+              <button type="button" role="checkbox" aria-checked={superPlan === 'hak'} className="kb-sec" data-testid="iv-super-hak"
+                onClick={() => superPlanSetzen(superPlan === 'hak' ? '' : 'hak')}>
+                ★ {t('Süper hakkımı kullan ({n} kaldı)', { n: superHak || 0 })}
+              </button>
+            )}
+            {satinYolu && (
+              <button type="button" role="checkbox" aria-checked={superPlan === 'satin'} className="kb-sec" data-testid="iv-super-sec"
+                onClick={() => superPlanSetzen(superPlan === 'satin' ? '' : 'satin')}>
+                ★ {kampanyaAktif ? t('Süper İlan seç (ücretsiz)') : t('Süper İlan seç')}
+              </button>
+            )}
+          </div>
+          {superPlan === 'hak' && <p style={{ margin: '8px 0 0' }}>{t('Yayınladığında 1 Süper İlan hakkın kullanılır ve beyaz arka plan hemen uygulanır.')}</p>}
+          {superPlan === 'satin' && <p style={{ margin: '8px 0 0' }}>{t('Yayınladıktan sonra Süper İlan’ı tamamlarsın; beyaz arka plan Süper İlan başlayınca otomatik uygulanır. Süper olmazsa ilan orijinal fotoğraflarla yayında kalır.')}</p>}
+          {!hakVar && !satinYolu && superHak != null && (
+            <p style={{ margin: '8px 0 0' }} data-testid="iv-super-yok">{t('Süper İlan hakkın olduğunda burada kullanabilirsin.')}</p>
+          )}
+        </>
+      )}
+    </div>
+  )
+
   const sFotos = () => (
     <div className="iv-box">
       <h2>{t('Fotoğraflar')}<span style={{ color: 'var(--red)' }}>*</span>
         <small>{t('En az 1, en fazla {n} fotoğraf. JPG, PNG veya WebP, en fazla 10MB. İlk fotoğraf kapak olur.', { n: FOTO_MAX })}</small></h2>
       <input ref={fileRef} type="file" multiple accept="image/*" hidden onChange={handleFiles} />
       <input ref={kameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void kameraFotoSecildi(e)} />
-      <div className="iv-ph" data-f="foto">
-        {bilder.map((b, i) => (
-          <div key={b.art === 'bestand' ? b.url : b.vorschau}>
-            <img src={quelle(b)} alt={t('Fotoğraf {n}', { n: i + 1 })} />
-            {i === 0 ? <span className="cv">{t('Kapak')}</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>{t('Kapak yap')}</button>}
-            <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label={t('Fotoğrafı kaldır')}><i className="ti ti-x" /></button>
-            {arkaPlanErlaubt && b.art === 'bestand' && b.id != null && (
-              <button type="button" className="ap" data-testid="iv-arka-plan" title={t('Arka planı kaldır')} aria-label={t('Arka planı kaldır')}
-                onClick={() => setArkaPlan({ id: b.id!, url: b.url, orijinal_url: b.orijinal })}><i className="ti ti-wand" aria-hidden="true" /></button>
-            )}
-            {b.art === 'bestand' && b.id != null && b.orijinal && (
-              <button type="button" className="ap geri" data-testid="iv-arka-plan-geri" title={t('Orijinali geri yükle')} aria-label={t('Orijinali geri yükle')}
-                disabled={arkaPlanGeri != null} onClick={() => void orijinalGeri(b.id!)}><i className="ti ti-arrow-back-up" aria-hidden="true" /></button>
-            )}
+      <div className="iv-ph mit-ap" data-f="foto">
+        {bilder.map((b, i) => {
+          const m = apModus(b)
+          const laeuft = b.art === 'bestand' && b.id != null && arkaPlanGeri === b.id
+          return (
+          <div key={b.art === 'bestand' ? b.url : b.vorschau} className="iv-phz" data-testid="iv-foto">
+            <div className="iv-phq">
+              <img src={quelle(b)} alt={t('Fotoğraf {n}', { n: i + 1 })} />
+              {i === 0 ? <span className="cv">{t('Kapak')}</span> : <button type="button" className="mk" onClick={() => kapakYap(i)}>{t('Kapak yap')}</button>}
+              <button type="button" className="rm kb-x kb-x-sm" onClick={() => removeImage(i)} aria-label={t('Fotoğrafı kaldır')}><i className="ti ti-x" /></button>
+              {/* neu auf dem Gerät freistellen (andere Objekte wählen), solange Beyaz gewählt ist */}
+              {arkaPlanErlaubt && m === 'beyaz' && (b.beyaz || (b.art === 'bestand' && superAktiv)) && (
+                <button type="button" className="ap" data-testid="iv-arka-plan" title={t('Yeniden seç')} aria-label={t('Arka planı yeniden seç')}
+                  onClick={() => (b.art === 'bestand' && superAktiv && b.id != null && !b.beyaz) ? setArkaPlan({ id: b.id, url: b.orijinal || b.url, orijinal_url: b.orijinal }) : setApYerel(i)}><i className="ti ti-wand" aria-hidden="true" /></button>
+              )}
+            </div>
+            {/* Fix 17: Schalter je Foto – für alle sichtbar, ohne Süper gesperrt (Schloss) */}
+            <div className="iv-ap" role="radiogroup" aria-label={t('Arka plan')} data-testid="iv-ap-schalter">
+              <button type="button" role="radio" aria-checked={m === 'orijinal'} className="kb-sec" data-testid="iv-ap-orijinal"
+                disabled={laeuft} onClick={() => apWaehlen(i, 'orijinal')}>{t('Orijinal arka plan')}</button>
+              <button type="button" role="radio" aria-checked={m === 'beyaz'} className="kb-sec" data-testid="iv-ap-beyaz"
+                aria-disabled={!arkaPlanErlaubt || undefined} disabled={laeuft}
+                title={arkaPlanErlaubt ? undefined : t("Süper İlan'a özel")}
+                onClick={() => (arkaPlanErlaubt ? apWaehlen(i, 'beyaz') : document.getElementById('iv-ap-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))}>
+                {!arkaPlanErlaubt && <i className="ti ti-lock" aria-hidden="true" />}{t('Beyaz arka plan')}
+              </button>
+            </div>
           </div>
-        ))}
+          )
+        })}
         {bilder.length < FOTO_MAX && (
           <button type="button" className="add" data-testid="iv-foto-ekle" aria-expanded={IST_APP ? fotoKaynak : undefined}
             onClick={() => (IST_APP ? setFotoKaynak((v) => !v) : fileRef.current?.click())} disabled={!!fotoHazirlaniyor}>
@@ -1550,14 +1709,26 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         </div>
       )}
-      {arkaPlanErlaubt
-        ? <p className="iv-note" data-testid="iv-arka-plan-not"><i className="ti ti-wand" aria-hidden="true" /> {t('Arka planı kaldırmak için fotoğraftaki değnek simgesine dokun. Yeni eklediğin fotoğraflarda ilanı kaydettikten sonra kullanabilirsin.')}</p>
-        : <p className="iv-note" data-testid="iv-arka-plan-super"><i className="ti ti-lock" aria-hidden="true" /> {t("Arka planı kaldırma, Süper İlan'a özeldir.")}</p>}
+      {bilder.length > 0 && apKutusu()}
       {arkaPlan && vorgabe && (
         <ArkaPlanModal ilanUuid={vorgabe.uuid} foto={arkaPlan} bildUrl={mutlakUrl(arkaPlan.url)}
           onAbbruch={() => setArkaPlan(null)}
           onFertig={(neu) => { const id = arkaPlan.id; setArkaPlan(null); fotoErsetzen(id, neu) }} />
       )}
+      {apYerel != null && bilder[apYerel] && (() => {
+        const b = bilder[apYerel]
+        return (
+          <ArkaPlanModal datei={b.art === 'neu' ? b.datei : undefined} bildUrl={b.art === 'bestand' ? mutlakUrl(b.orijinal || b.url) : undefined}
+            onAbbruch={() => setApYerel(null)}
+            onYerel={(blob) => {
+              const idx = apYerel; setApYerel(null)
+              const datei = new File([blob], 'arka-plan.jpg', { type: 'image/jpeg' })
+              const alt = bilder[idx]?.beyaz
+              if (alt) URL.revokeObjectURL(alt.vorschau)
+              apSetzen(idx, 'beyaz', { datei, vorschau: URL.createObjectURL(datei), yerel: b.art === 'neu' })
+            }} />
+        )
+      })()}
       {fotoKirp && (
         <FotoKirp datei={fotoKirp}
           onAbbruch={() => setFotoKirp(null)}
@@ -1642,6 +1813,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             <button type="button" role="checkbox" aria-checked={kargoVar} className={`iv-ch${kargoVar ? ' on' : ''}`}
               onClick={() => { setKargoVar(!kargoVar); badWeg('teslim') }}>{t('Kargo ile gönderim')}</button>
           </div>
+          <div className="iv-pnote">{t('İkisini birden seçebilirsin.')}</div>
           {bad.has('teslim') && <div className="iv-err">{t('En az bir teslim şekli seç.')}</div>}
         </div>
       )}
@@ -1703,6 +1875,17 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <p className="iv-note">{kiraArt
           ? t('Kap Beni yalnızca ilan sahibi ile kiracıyı buluşturan bir platformdur. Detayları Mesajlar üzerinden kendi aranızda konuşursunuz.')
           : t('Kap Beni yalnızca alıcı ve satıcıyı buluşturan bir platformdur. Ödeme ve teslimat alıcı ile satıcı arasında belirlenir.')}</p>
+        {/* Fix 17: Zusammenfassung Süper / Arka plan vor dem Veröffentlichen, mit Weg zurück zum Foto-Schritt */}
+        {(superPlan || beyazSayisi > 0) && (
+          <div className="iv-ap-box" data-testid="iv-ap-ozet">
+            <h3><i className="ti ti-star" aria-hidden="true" />{t('Süper İlan ve arka plan')}</h3>
+            <p style={{ margin: 0 }}>
+              {superPlan === 'hak' ? t('Yayınladığında 1 Süper İlan hakkın kullanılır.') : superPlan === 'satin' ? t('Yayınladıktan sonra Süper İlan’ı tamamlarsın.') : superAktiv ? t('İlanın Süper İlan.') : null}
+              {beyazSayisi > 0 ? ' ' + t('Beyaz arka plan: {n} fotoğraf.', { n: beyazSayisi }) : ' ' + t('Tüm fotoğraflar orijinal arka planla.')}
+              {' '}<button type="button" className="kb-lnk" onClick={() => geheZu(2)}>{t('Değiştir')}</button>
+            </p>
+          </div>
+        )}
         {errors.speichern && <div className="iv-alert" role="alert">{errors.speichern}</div>}
         {bearbeiten && onDelete && (
           <button type="button" className="iv-del" onClick={() => setLoeschFrage(true)}><i className="ti ti-trash" aria-hidden="true" />{t('İlanı sil')}</button>
@@ -1731,6 +1914,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       )}
       {!fertig?.aktif && kimlikOk && <p className="iv-note">{t('Kimliğin doğrulandı ✓')} {t('İlanın yayına alınıyor.')}</p>}
       {kimlikHata && <div className="iv-err" role="alert">{kimlikHata}</div>}
+      {apHinweis && <p className="iv-note" role="status" data-testid="iv-ap-hinweis" style={{ maxWidth: 420, margin: '0 auto 14px' }}>{apHinweis}</p>}
       <div style={{ maxWidth: 320, margin: '0 auto 18px', textAlign: 'left' }}>{vorschauKarte()}</div>
       {/* App 0.7.0 (Direkt-APK): statt der Kasse die Frage „Süper İlan'a çevirmek ister misiniz?“ –
           Mail mit Login-Link (einmal, 30 min) in İlanlarım/Kasse. Play-Variante (KAPBENI_PLAY=1) blendet aus. */}
@@ -1740,7 +1924,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       <div className="row">
         {fertig && onIlanGoster && <button type="button" className="kb-btn kb-btn-red" onClick={() => onIlanGoster(fertig.uuid)}>{t('İlanı gör')}</button>}
         {/* Süper İlan direkt nach dem Veröffentlichen anbieten (nur bei aktivem İlan, nicht beim Bearbeiten, nie in der App) */}
-        {fertig?.aktif && !bearbeiten && !IST_APP && <button type="button" className="kb-btn kb-btn-ghost" onClick={() => { const id = fertig.uuid; schliessen(); superKasseAc({ mod: 'bireysel', ilanId: id }) }}>★ {t('Süper yap')}</button>}
+        {/* Fix 17: beim Einstellen „Süper İlan seç“ gewählt → Knopf rot hervorgehoben (App nur bei der 0-TL-Startaktion) */}
+        {fertig?.aktif && !bearbeiten && (!IST_APP || (superPlan === 'satin' && kampanyaAktif)) && superPlan !== 'hak' && (
+          <button type="button" className={`kb-btn ${superPlan === 'satin' ? 'kb-btn-red' : 'kb-btn-ghost'}`} data-testid="iv-fertig-super"
+            onClick={() => { const id = fertig.uuid; schliessen(); superKasseAc({ mod: 'bireysel', ilanId: id, ucretsiz: IST_APP }) }}>★ {t('Süper yap')}</button>
+        )}
         <button type="button" className="kb-btn kb-btn-ghost" onClick={neueRunde}>{t('+ Yeni ilan ver')}</button>
         <button type="button" className="kb-btn kb-btn-ghost" onClick={schliessen}>{t('Kapat')}</button>
       </div>
