@@ -116,7 +116,7 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, datei, onAbbruc
 
   const sekme = (a: 'secim' | 'once' | 'sonra', etiket: string) => (
     <button type="button" role="tab" aria-selected={ansicht === a} disabled={zustand !== 'bereit' || (a === 'sonra' && !masken.length)}
-      onClick={() => setAnsicht(a)} className="kb-sec-dk">
+      onClick={() => setAnsicht(a)} className="kb-wahl-dk">
       {etiket}
     </button>
   )

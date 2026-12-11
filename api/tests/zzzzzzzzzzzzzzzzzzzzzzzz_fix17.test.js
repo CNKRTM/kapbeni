@@ -186,6 +186,19 @@ test('İl/İlçe/Marke: Tippen ersetzt den vorbelegten Wert (kein „İzmirAnkar
   assert.equal(ersetze('İzmir', 'İzmi'), 'İzmi');     // Löschen bleibt Löschen
 });
 
+test('Auswahl-Klasse kollidiert nicht mit der Abschnitts-Klasse kb-sec der Startseite', () => {
+  const css = lies(SRC, 'styles', 'kb.css');
+  // .kb-sec ist das <section>-Raster der Startseite; Auswahl-Regeln dürfen es nie treffen (Fix 17d)
+  const regeln = css.match(/[^{}]*\{[^}]*\}/g) || [];
+  for (const r of regeln) {
+    const sel = r.slice(0, r.indexOf('{'));
+    if (/\.kb-sec(?![-\w])/.test(sel)) assert.ok(!/display:inline-flex|border-radius|background|box-shadow/.test(r.slice(r.indexOf('{'))), 'kb-sec mit Auswahl-Stil: ' + sel.trim());
+  }
+  const sm = lies(SRC, 'components', 'SellModal.tsx');
+  assert.ok(!sm.includes('className="kb-sec"'));
+  assert.match(sm, /className="kb-wahl" data-testid="iv-ap-beyaz"/);
+});
+
 test('Nachtrag 2: Kategorie-Chips, Unterkategorie-Pillen und Zustimmungs-Kästchen in der Auswahl-Optik', () => {
   const css = lies(SRC, 'styles', 'kb.css');
   const teil = css.slice(css.indexOf('Fix 17 Nachtrag 2'));
@@ -210,10 +223,10 @@ test('Einheitliche Auswahl-Optik: grün mit weißer Schrift lesbar (WCAG AA), ze
   const kontrast = 1.05 / (lum(m[1]) + 0.05);
   assert.ok(kontrast >= 4.5, `Kontrast ${kontrast.toFixed(2)}`);
   for (const k of ['.kb-chip.on', '.kb-fchip.on', '.kb-ivm .iv-ch.on', '.kb-ivm .iv-seg button[aria-checked="true"]', '.kb-spr-seg button[aria-pressed="true"]',
-    '.kb-sec[aria-checked="true"]', '.kb-spr-radio[aria-checked="true"]', 'button[role="switch"][aria-checked="true"]', '--sec-haken', '--sec-kasten'])
+    '.kb-wahl[aria-checked="true"]', '.kb-spr-radio[aria-checked="true"]', 'button[role="switch"][aria-checked="true"]', '--sec-haken', '--sec-kasten'])
     assert.ok(css.includes(k), k);
   assert.match(css, /\.kb-ivm \.iv-seg::before\{display:none\}/);
-  assert.ok(lies(SRC, 'components', 'kb', 'FotoKirp.tsx').includes('className="kb-sec-dk"'));
+  assert.ok(lies(SRC, 'components', 'kb', 'FotoKirp.tsx').includes('className="kb-wahl-dk"'));
 });
 
 test('Texte in 7 Sprachen, keine verbotenen Wörter', () => {

@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.123.6 — 2026-12-11
+
+Fix 17d: Auswahl-Klasse kb-sec in kb-wahl umbenannt (kollidierte mit Startseiten-Abschnitten, Layout verzerrt)
+
 ## 1.123.5 — 2026-12-11
 
 Fix 17 Nachtrag 2: Kategorie-Chips, Unterkategorie-Pillen und Zustimmungs-Kästchen in der Auswahl-Optik (grün mit Haken)

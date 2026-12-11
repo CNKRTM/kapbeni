@@ -1634,13 +1634,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }} role="group" aria-label={t('Süper İlan')}>
             {hakVar && (
-              <button type="button" role="checkbox" aria-checked={superPlan === 'hak'} className="kb-sec" data-testid="iv-super-hak"
+              <button type="button" role="checkbox" aria-checked={superPlan === 'hak'} className="kb-wahl" data-testid="iv-super-hak"
                 onClick={() => superPlanSetzen(superPlan === 'hak' ? '' : 'hak')}>
                 ★ {t('Süper hakkımı kullan ({n} kaldı)', { n: superHak || 0 })}
               </button>
             )}
             {satinYolu && (
-              <button type="button" role="checkbox" aria-checked={superPlan === 'satin'} className="kb-sec" data-testid="iv-super-sec"
+              <button type="button" role="checkbox" aria-checked={superPlan === 'satin'} className="kb-wahl" data-testid="iv-super-sec"
                 onClick={() => superPlanSetzen(superPlan === 'satin' ? '' : 'satin')}>
                 ★ {kampanyaAktif ? t('Süper İlan seç (ücretsiz)') : t('Süper İlan seç')}
               </button>
@@ -1680,9 +1680,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             </div>
             {/* Fix 17: Schalter je Foto – für alle sichtbar, ohne Süper gesperrt (Schloss) */}
             <div className="iv-ap" role="radiogroup" aria-label={t('Arka plan')} data-testid="iv-ap-schalter">
-              <button type="button" role="radio" aria-checked={m === 'orijinal'} className="kb-sec" data-testid="iv-ap-orijinal"
+              <button type="button" role="radio" aria-checked={m === 'orijinal'} className="kb-wahl" data-testid="iv-ap-orijinal"
                 disabled={laeuft} onClick={() => apWaehlen(i, 'orijinal')}>{t('Orijinal arka plan')}</button>
-              <button type="button" role="radio" aria-checked={m === 'beyaz'} className="kb-sec" data-testid="iv-ap-beyaz"
+              <button type="button" role="radio" aria-checked={m === 'beyaz'} className="kb-wahl" data-testid="iv-ap-beyaz"
                 aria-disabled={!arkaPlanErlaubt || undefined} disabled={laeuft}
                 title={arkaPlanErlaubt ? undefined : t("Süper İlan'a özel")}
                 onClick={() => (arkaPlanErlaubt ? apWaehlen(i, 'beyaz') : document.getElementById('iv-ap-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))}>
