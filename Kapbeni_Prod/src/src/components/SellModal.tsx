@@ -44,6 +44,9 @@ import { mitWaehrung, wertIsole } from '../lib/bidi'
 // Sammelliste 27, P7 (09.12.2026): Suchwörter für die Kategoriesuche der İlan-ver-Maske, die nicht im
 // Kategorienamen stehen (Schlüssel = Kategorie-Slug). Nutzerwörter sind Türkisch, deshalb nicht übersetzt.
 const KAT_ES_ANLAM: Record<string, string[]> = {
+  // E2E4 F9: „gamepad“ fand keine Kategorie (Synonyme fehlten in DB und Liste)
+  'konsol-aksesuarlari': ['gamepad', 'oyun kolu', 'joystick', 'kontrolcü', 'kontrolcu', 'controller', 'oyun kumandası', 'oyun kumandasi'],
+  'oyun-konsolu': ['playstation', 'ps5', 'ps4', 'xbox', 'nintendo'],
   aydinlatma: ['lamba', 'masa lambası', 'abajur', 'lambader', 'aplik', 'avize', 'spot', 'ampul', 'led şerit'],
   // Fix 11 (N4): Küchen- und Haushaltsgeräte fanden weder „airfryer“ noch „fritöz“
   'elektrikli-ev-aletleri': ['airfryer', 'air fryer', 'fritöz', 'fritoz', 'tost makinesi', 'blender', 'mikser', 'mikrodalga',
@@ -676,22 +679,34 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (q.length < 2) return []
     // Sammelliste 27, P7: Name ODER ein Suchwort aus KAT_ES_ANLAM (z. B. „lamba“ → Aydınlatma)
     // Fix 18: zusätzlich die Suchwörter der Kategorie aus der DB (es) und Ebene 4; Namenstreffer zuerst
-    const wortPasst = (w: string) => { const k = tuerkischFalten(w); return k.length > 1 && (k.startsWith(q) || q.startsWith(k)) }
-    const passt = (label: string, slug: string, es?: string[]) =>
-      tuerkischFalten(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some(wortPasst) || (es || []).some(wortPasst)
-    const out: { h: Category; slug: string; titel: string; pfad: string; name: boolean }[] = []
-    const dazu = (h: Category, slug: string, titel: string, pfad: string) => out.push({ h, slug, titel, pfad, name: tuerkischFalten(titel).includes(q) })
-    for (const h of kategoriler) {
-      if (passt(h.label, h.id)) dazu(h, h.id, h.label, h.label)
-      for (const g of h.gruppen) {
-        if (passt(g.label, g.id, g.es)) dazu(h, g.id, g.label, `${h.label} › ${g.label}`)
-        for (const s of g.sub) {
-          if (passt(s.label, s.id, s.es)) dazu(h, s.id, s.label, `${h.label} › ${g.label} › ${s.label}`)
-          for (const v of s.sub || []) if (passt(v.label, v.id, v.es)) dazu(h, v.id, v.label, `${h.label} › ${g.label} › ${s.label} › ${v.label}`)
+    type Treffer = { h: Category; slug: string; titel: string; pfad: string; name: boolean }
+    const sammle = (q: string): Treffer[] => {
+      const wortPasst = (w: string) => { const k = tuerkischFalten(w); return k.length > 1 && (k.startsWith(q) || q.startsWith(k)) }
+      const passt = (label: string, slug: string, es?: string[]) =>
+        tuerkischFalten(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some(wortPasst) || (es || []).some(wortPasst)
+      const out: Treffer[] = []
+      const dazu = (h: Category, slug: string, titel: string, pfad: string) => out.push({ h, slug, titel, pfad, name: tuerkischFalten(titel).includes(q) })
+      for (const h of kategoriler) {
+        if (passt(h.label, h.id)) dazu(h, h.id, h.label, h.label)
+        for (const g of h.gruppen) {
+          if (passt(g.label, g.id, g.es)) dazu(h, g.id, g.label, `${h.label} › ${g.label}`)
+          for (const s of g.sub) {
+            if (passt(s.label, s.id, s.es)) dazu(h, s.id, s.label, `${h.label} › ${g.label} › ${s.label}`)
+            for (const v of s.sub || []) if (passt(v.label, v.id, v.es)) dazu(h, v.id, v.label, `${h.label} › ${g.label} › ${s.label} › ${v.label}`)
+          }
         }
       }
+      return out.sort((a, b) => Number(b.name) - Number(a.name)).slice(0, 30)
     }
-    return out.sort((a, b) => Number(b.name) - Number(a.name)).slice(0, 30)
+    const ganz = sammle(q)
+    if (ganz.length) return ganz.slice(0, 30)
+    // E2E4 F7: „bluetooth hoparlor“ fand nichts, weil der ganze Text an einem Namen passen musste.
+    // Bei mehreren Wörtern ohne Treffer: je Wort suchen, sortiert nach Zahl der passenden Wörter.
+    const woerter = suche.trim().split(/\s+/).map((w) => tuerkischFalten(w)).filter((w) => w.length > 2)
+    if (woerter.length < 2) return []
+    const zaehl = new Map<string, { x: Treffer; n: number }>()
+    for (const w of woerter) for (const x of sammle(w)) { const z = zaehl.get(x.slug); if (z) z.n++; else zaehl.set(x.slug, { x, n: 1 }) }
+    return [...zaehl.values()].sort((a, b) => b.n - a.n || Number(b.x.name) - Number(a.x.name)).map((z) => z.x).slice(0, 30)
   }, [suche, kategoriler])
 
   // ── Medien ──
@@ -968,7 +983,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       const z = await yzZuordnen(r, basis)
       // E2E4 F2: yasaklı → keine Felder (vorher wurde z. B. Marke „Bird“ geschrieben), Hinweis im Foto-Schritt
       if (z.yasakli) { setYzHinweis('yasakli'); setFotoOneri(null); setFotoOneriKey(quelle(b)); return }
-      setYzHinweis((h) => h === 'yasakli' ? '' : h)
+      // E2E4 F2: auch „Bu fotoğraftan öneri çıkmadı“ der Geräte-Erkennung ist nach einem Cloud-Ergebnis überholt
+      setYzHinweis((h) => h === 'yasakli' || (h === 'bos' && (z.o.baslik || z.o.kategoriSlug)) ? '' : h)
       const o = z.o
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }

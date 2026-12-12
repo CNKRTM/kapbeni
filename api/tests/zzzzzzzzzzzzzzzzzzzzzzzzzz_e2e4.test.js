@@ -22,7 +22,8 @@ test('F2: yasaklı → kein Feld füllen, früh zurück; sonst Hinweis zurückse
   const frueh = s.match(/if \(z\.yasakli\) \{ setYzHinweis\('yasakli'\); setFotoOneri\(null\); setFotoOneriKey\(quelle\(b\)\); return \}/g) || [];
   assert.strictEqual(frueh.length, 2, 'beide Pfade');
   const reset = s.match(/setYzHinweis\(\(h\) => h === 'yasakli' \? '' : h\)/g) || [];
-  assert.strictEqual(reset.length, 2, 'Reset in beiden Pfaden');
+  assert.strictEqual(reset.length, 1, 'Reset im Geräte-Pfad');
+  assert.ok(s.includes("setYzHinweis((h) => h === 'yasakli' || (h === 'bos' && (z.o.baslik || z.o.kategoriSlug)) ? '' : h)"), 'Reset im Cloud-Pfad inkl. „bos“');
   assert.doesNotMatch(s, /if \(z\.yasakli\) setYzHinweis\('yasakli'\)\n/);
 });
 
@@ -52,4 +53,20 @@ test('F5: Details zieht Açıklama aus der Detail-Antwort nach', () => {
   const s = lies('pages', 'Details.tsx');
   assert.match(s, /setAciklamaDetay\(typeof data\.aciklama === 'string' \? data\.aciklama : ''\)/);
   assert.match(s, /\{listing\.description \|\| aciklamaDetay \|\| t\('Satıcı açıklama eklememiş\.'\)\}/);
+});
+
+test('F7: Kategoriesuche mit mehreren Wörtern fällt auf Wort-Treffer zurück', () => {
+  const s = lies('components', 'SellModal.tsx');
+  const i = s.indexOf('const treffer = useMemo(');
+  const block = s.slice(i, s.indexOf('}, [suche, kategoriler])', i));
+  assert.match(block, /const ganz = sammle\(q\)/);
+  assert.ok(block.includes(String.raw`suche.trim().split(/\s+/)`), 'Wörter getrennt');
+  assert.match(block, /sort\(\(a, b\) => b\.n - a\.n/);
+});
+
+test('F9: Kategoriesuche kennt gamepad / oyun kolu (Konsol Aksesuarları)', () => {
+  const s = lies('components', 'SellModal.tsx');
+  const m = s.match(/'konsol-aksesuarlari': \[([^\]]*)\]/);
+  assert.ok(m, 'Eintrag konsol-aksesuarlari');
+  for (const w of ['gamepad', 'oyun kolu', 'joystick']) assert.ok(m[1].includes(`'${w}'`), w);
 });
