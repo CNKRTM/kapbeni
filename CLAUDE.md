@@ -3193,3 +3193,15 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Durchklick Web (Keşfet 3 Ebenen, Filter Geschlecht Damen, Admin: Etkinlik Bileti frei und wieder aus, Test-Admin 3 kurz, danach aus) und Handy (Test-App 642: Keşfet 3 Ebenen, İlan ver Suche „akulu matkap“ → Ebene 3, Entwurf verworfen). Screenshots `uebergabe/27-f18-*.jpg`, Bericht `uebergabe/27-fix18-ergebnis.md`.
 - Offen: kein Handy-TEST-İlan mit YZ (kein Testfoto auf dem Gerät, private Fotos tabu); Ebene-4-Wahl/„+n daha“ in der App erst mit dem nächsten APK-Bau; Anwalt-Frage Google-Taxonomie (genehmigungen.md Zeile 14).
 - End-Zustand: Kampagne aus, yz_bulut_aktif 0, Test-Admins aus, 642 Kimlik unverändert.
+
+## 12.12.2026 – E2E4 gemischter Test (Web + App, Rollenwechsel) – v1.124.2 / v1.124.3, App 0.22.7 / 0.22.8
+
+- Ablauf: Gewerbe 981 (Kontingent 54) verkauft, 641 (Web) und 642 (App) kaufen. Runde A Web 981 → App 642 (İlan 4247), Runde B App 981 → Web 641 (İlan 4329, Gegenangebot 1.700 angenommen; 4331 abgelehnt). Bewertungen beidseitig (212/213, 217/218 yayinda). İlanlar 4247–4249 (Web), 4329–4331 (App), alle online; Süper mit Beyaz: 4247, 4248, 4329.
+- Fixes v1.124.2 (`18cbfbf`): F1 Link „Uygulama“ im İlan-Formular öffnet `/#/uygulama` in neuem Tab; F2 Hinweis „yasaklı“ aus der Foto-Erkennung wird im Vorschlagsfeld gezeigt und nach neuem Foto zurückgesetzt; F3 Açıklama-Vorschlag ohne „Kategori: …“; F5 Details zeigt die Beschreibung auch, wenn sie nur im Detail-Endpunkt steht; F6 Bewertungsfenster (DegerlendirmeSheet) liegt außerhalb von `icerik()` – blieb nach dem Senden leer stehen (Web + App).
+- Fixes v1.124.3 (`6cb399e` + Release): F2b Cloud-Ergebnis ersetzt „Bu fotoğraftan öneri çıkmadı“; F7 Kategoriesuche im Formular nach Wörtern („kamp cadir“, „bluetooth hoparlor“ fanden nichts); F9 Synonyme gamepad/oyun kolu/joystick → Konsol Aksesuarları, playstation/xbox → Oyun Konsolu.
+- F8 (Einstellung, admin_log): `yz_otomatik_alt_aktif`/`yz_otomatik_ana_aktif` = 0, weil die Foto-Erkennung neue Kategorien anlegte; 2586 „Çanta & Aksesuar“ (Gamepad als „Bag“) deaktiviert, 2585 „Bluetooth Hoparlör“ unter Ses Sistemleri bleibt (İlan 4329) – Entscheidung Burak.
+- App 0.22.7 (vc 59) und 0.22.8 (vc 60), Sürüm Yönetimi android/test = 0.22.8, `KapBeni-test.apk` → 0.22.8 (SHA 4f2b8b83…5927). Testhost 0.22.8 auf dem Handy, angemeldet als 642.
+- Push: kb_mesajlar_v1, kb_teklifler_v1 (Ton kb_msg), Öneri kb_oneri_v1 mit Bild (BigPicture 500×356) an 642 nach Zustimmung in der App, Zustimmung danach per API wieder aus.
+- Test `zzzzzzzzzzzzzzzzzzzzzzzzzz_e2e4` (8). Gesamtläufe auf v1.124.3: Läufe 1–3 je 410 Tests: 404 ok / 0 Fehler / 6 übersprungen. Freezes `/opt/_archiv/kapbeni-freeze-20261212-015012` und `-023823`.
+- Bericht `uebergabe/27-e4-ergebnis.md`, Screenshots `uebergabe/27-e4-*.png|jpg`.
+- End-Zustand: Kampagne aus, yz_bulut_aktif 0 / Limit 5, Test-Admin aus, 641/642 Kimlik „yok“, push_benzer_super 642 aus.
