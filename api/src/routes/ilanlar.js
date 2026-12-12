@@ -11,6 +11,9 @@ const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
 // Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
 const { oeffentlichSql, oeffentlichListe, oeffentlichDetay } = require('../lib/oeffentlich');
+// Fix 20: Bereiche Araç/Emlak/Kiralama per Admin-Schalter ausgeblendet → keine neuen İlanlar dort
+const bereich = require('../lib/bereich');
+const BEREICH_RED = { hata: 'Bu kategoride şu anda ilan verilemiyor.', kod: 'bereich_kapali' };
 // P4: oeffentlichListe/oeffentlichDetay = Feld-Whitelist fuer fremde Betrachter (keine ai_*, gizli_*, admin_kontrol_*, alici_id …)
 const { superSql } = require('../lib/superIlan');   // Sitzung 21: Süper = boost_type='super' AND boost_bitis > now()
 // Zustand (4 Stufen) und Kategorie-Merkmale/Marke — Auftragssammlung M
@@ -386,6 +389,8 @@ router.get('/:uuid', async (req, res) => {
     // Paket 26-K: İlanlar von Konten ohne geprüfte Kimlik sind öffentlich unsichtbar (lib/oeffentlich.js), auch per Direktlink
     if (!istEigentuemer && rows[0].satici_tc_durumu !== 'dogrulandi' && require('../services/tcDogrulama').zorunlu())
       return res.status(404).json({ hata: 'İlan bulunamadı' });
+    // Fix 20: İlanlar ausgeblendeter Bereiche sind öffentlich unsichtbar, auch per Direktlink (Eigentümer sieht sie)
+    if (!istEigentuemer && bereich.gizliId(rows[0].kategori_id)) return res.status(404).json({ hata: 'İlan bulunamadı' });
 
     const { rows: foto } = await query('SELECT * FROM ilan_fotograflar WHERE ilan_id=$1 ORDER BY sira', [rows[0].id]);
     const ozellikler = await ozellik.ilanOzellikleri(rows[0].id);
@@ -484,6 +489,8 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     const { baslik, aciklama, fiyat, durum, kategori_id, sehir, ilce, kargo_var, elden_teslim, kargo_ucreti, foto_url } = req.body;
     // Pazarlık payı (Spalte ilanlar.pazarlik, Stufe 3): '1'/'true' = ja
     // Stufe A: Sabit fiyat -> kein Teklif (teklife_acik = pazarlik); Kiralama immer fester Preis.
+    // Fix 20: ausgeblendete Bereiche (Araç, Emlak, Kiralama; Admin-Schalter) nehmen keine neuen İlanlar an
+    if (await bereich.kategoriBereich(kategori_id)) return res.status(403).json(BEREICH_RED);
     const kiralama = await kiralamaMi(kategori_id);
     const pazarlik = !kiralama && jaNein(req.body.pazarlik, false);
     // Teslim şekli (elden/kargo): vorher kam jeder Text als true an ("0" !== false)
@@ -699,6 +706,8 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     // Werte entfernen, die zur neuen Kategorie nicht mehr gehoeren.
     const zielKategorie = (b.kategori_id !== undefined && b.kategori_id !== '' && !isNaN(Number(b.kategori_id)))
       ? Number(b.kategori_id) : ilan.kategori_id;
+    // Fix 20: kein Wechsel IN einen ausgeblendeten Bereich (bestehende İlanlar dort bleiben bearbeitbar)
+    if (zielKategorie !== ilan.kategori_id && await bereich.kategoriBereich(zielKategorie)) return res.status(403).json(BEREICH_RED);
     let ozellikListe = null;
     if (b.ozellikler !== undefined) {
       try { ozellikListe = await ozellik.ozellikleriPruefe(zielKategorie, b.ozellikler); }

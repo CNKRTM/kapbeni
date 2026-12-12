@@ -32,6 +32,44 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
     } catch (e) { fehler(res, e, 'liste'); }
   });
 
+  // ── Fix 20 (12.12.2026, Burak): Bölüm görünürlüğü – Araç, Emlak, Kiralama ein-/ausblenden ─────────────
+  // Schalter in site_ayarlari (bereich_<kod>_goster, '1' = sichtbar, Standard/fehlend = '0' = ausgeblendet).
+  // Ausgeblendet heißt: Website und App zeigen den Bereich nirgends, die API nimmt dort keine neuen İlanlar an,
+  // die YZ wählt und legt dort nichts an. Kategorien, İlanlar und Code bleiben; im Admin bleibt alles bedienbar.
+  // Die API (eigener Prozess) liest die Schalter alle 5 s neu (api/src/lib/bereich.js).
+  const bereichLib = require('../api/src/lib/bereich');
+  const bolumDurum = async () => {
+    const { rows } = await q('SELECT anahtar, deger, guncelleme FROM site_ayarlari WHERE anahtar = ANY($1)', [bereichLib.ANAHTARLAR]);
+    const w = Object.fromEntries(rows.map((r) => [r.anahtar, r]));
+    const out = [];
+    for (const b of bereichLib.BEREICHE) {
+      const { rows: [z] } = await q(`SELECT count(*)::int AS ilan, count(*) FILTER (WHERE i.ilan_durum='aktif')::int AS aktif,
+          (SELECT count(*)::int FROM kategoriler k2 JOIN kategoriler r2 ON r2.id=k2.yol[1] WHERE r2.slug = ANY($1)) AS kategori
+        FROM ilanlar i JOIN kategoriler k ON k.id=i.kategori_id JOIN kategoriler r ON r.id=k.yol[1] WHERE r.slug = ANY($1)`, [b.sluglar]);
+      out.push({ kod: b.kod, anahtar: b.anahtar, ad: b.ad, aciklama: b.aciklama, sluglar: b.sluglar,
+        goster: (w[b.anahtar] && String(w[b.anahtar].deger).trim() === '1') || false,
+        guncelleme: w[b.anahtar] ? w[b.anahtar].guncelleme : null, ilan: z.ilan, ilan_aktif: z.aktif, kategori: z.kategori });
+    }
+    return out;
+  };
+  app.get('/admin/api/kategoriler/bolumler', adminAuth, async (req, res) => {
+    try { res.json(await bolumDurum()); } catch (e) { fehler(res, e, 'bolumler'); }
+  });
+  app.patch('/admin/api/kategoriler/bolumler/:kod', adminAuth, async (req, res) => {
+    try {
+      const b = bereichLib.BEREICHE.find((x) => x.kod === req.params.kod);
+      if (!b) return res.status(404).json({ hata: 'Bölüm bulunamadı' });
+      if (typeof req.body?.goster !== 'boolean') return res.status(400).json({ hata: 'Geçersiz değer' });
+      const onceki = (await q('SELECT deger FROM site_ayarlari WHERE anahtar=$1', [b.anahtar])).rows[0];
+      const deger = req.body.goster ? '1' : '0';
+      await q(`INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,$2) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()`, [b.anahtar, deger]);
+      await auditAdmin('kategori.bolum', req.admin.id, { hedefTip: 'site_ayari', hedefId: null,
+        detay: { anahtar: b.anahtar, bolum: b.ad, onceki: onceki ? onceki.deger : null, sonraki: deger } });
+      try { await bereichLib.yenile(); require('../api/src/lib/yzKategori').invalidate(); } catch { /* nur Cache */ }
+      res.json({ ok: true, bolumler: await bolumDurum() });
+    } catch (e) { fehler(res, e, 'bolum'); }
+  });
+
   // Stufe C3: Etikett „Yeni“ mit Ablaufdatum (bis einschließlich yeni_bitis; leer = unbegrenzt).
   // Die Website wertet den Ablauf in api/src/routes/kategoriler.js aus.
   app.patch('/admin/api/kategoriler/:id(\\d+)/yeni', adminAuth, async (req, res) => {

@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { query } = require('../db/pool');
+const bereich = require('../lib/bereich');   // Fix 20: ausgeblendete Bereiche (Araç, Emlak, Kiralama)
 
 // Verschachtelte Kategorie-Struktur (bis 4 Ebenen, Fix 18) — Mega-Menü
 // Ebene 1 → altKategoriler (Ebene 2) → detaylar (Ebene 3) → cocuklar (Ebene 4, nur wenn vorhanden).
@@ -39,7 +40,8 @@ router.get('/', async (req, res) => {
     rows.forEach(r => { r.altKategoriler = []; r.detaylar = []; r.cocuklar = []; byId.set(r.id, r); });
     const ana = [];
     for (const r of rows) {
-      if (r.level === 1 || r.parent_id == null) { if (r.level === 1) ana.push(r); }
+      // Fix 20: Hauptkategorien ausgeblendeter Bereiche samt Teilbaum weglassen (Schalter im Admin, Standard aus)
+      if (r.level === 1 && !bereich.gizliSlug(r.slug)) ana.push(r);
     }
     // Ebenen zuordnen
     for (const r of rows) {
@@ -84,7 +86,8 @@ router.get('/', async (req, res) => {
         // Fix 18: das alte Doppelfeld alt_kategoriler (Rohdaten, ~1 MB bei ~2100 Kategorien) entfällt;
         // es wurde von keiner Oberfläche mehr gelesen (SPA, App-SPA und Admin nutzen altKategoriler).
       }));
-    res.set('Cache-Control', 'public, max-age=30');
+    // Fix 20: kürzer cachen, damit ein Umschalten im Admin schnell ankommt
+    res.set('Cache-Control', 'public, max-age=10');
     res.json(out);
   } catch (e) { res.status(500).json({ hata: e.message }); }
 });
@@ -102,7 +105,7 @@ router.get('/flat', async (req, res) => {
               (COALESCE(yeni, false) AND (yeni_bitis IS NULL OR yeni_bitis >= CURRENT_DATE)) AS yeni,
               COALESCE(yakinda, false) AS yakinda
        FROM kategoriler WHERE ${cond.join(' AND ')} ORDER BY COALESCE(sort_order,sira), id`, params);
-    res.json(rows);
+    res.json(rows.filter((r) => !bereich.gizliId(r.id)));   // Fix 20
   } catch (e) { res.status(500).json({ hata: e.message }); }
 });
 

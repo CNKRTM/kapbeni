@@ -22,11 +22,13 @@ function kimlikSql(a) {
     AND EXISTS (SELECT 1 FROM users kdu WHERE kdu.id=${a}.user_id AND kdu.tc_dogrulama_durumu='dogrulandi')`
 }
 
-function oeffentlichSql(a = 'i') {
+// Fix 20: İlanlar in ausgeblendeten Bereichen (Araç, Emlak, Kiralama; lib/bereich.js) sind nicht öffentlich.
+// { bereich: false } nur für den Meili-Index: der bleibt vollständig, die Suche filtert zur Abfragezeit.
+function oeffentlichSql(a = 'i', { bereich = true } = {}) {
   return `(${a}.ilan_durum='aktif'
     AND COALESCE(${a}.yayin_durum,'canli') NOT IN ('askida','sona_erdi','kaldirildi')
     AND COALESCE(${a}.parked,false)=false
-    AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER}))${kimlikSql(a)})`
+    AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER}))${kimlikSql(a)}${bereich ? require('./bereich').sql(a) : ''})`
 }
 
 // ════════════════════════════════════════════════════════════════════════════

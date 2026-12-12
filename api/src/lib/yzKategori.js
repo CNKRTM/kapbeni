@@ -33,16 +33,21 @@ const guvenW = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 
 // ── Live-Baum mit Übersetzungen (60 s oder bis invalidate) ──────────────────
 let _kat = null;
+const bereich = require('./bereich');   // Fix 20: ausgeblendete Bereiche (Araç, Emlak, Kiralama)
+const bereichImza = () => bereich.gizliKokler().sort().join(',');
 async function katYukle() {
-  if (_kat && Date.now() - _kat.t < 60_000) return _kat;
+  if (_kat && Date.now() - _kat.t < 60_000 && _kat.imza === bereichImza()) return _kat;
   const { rows } = await query(`SELECT id, ad, slug, COALESCE(parent_id, ust_id) AS ust_id,
       COALESCE(level, CASE WHEN COALESCE(parent_id, ust_id) IS NULL THEN 1 ELSE 2 END) AS level, aktif, ceviriler, es_anlamlar,
       google_id, kontrol
     FROM kategoriler`);
+  // Fix 20: Kategorien ausgeblendeter Bereiche gelten für die YZ als inaktiv: nie Kandidat (Aufruf 1/1b, Baumsuche),
+  // nie Elternstelle einer Neuanlage (sperrPruefung → 'kontrol'), Namensgleichheit → 'pasif_benzer'. In der DB bleibt alles.
+  for (const k of rows) if (bereich.gizliId(k.id)) { k.aktif = false; k.bereich_gizli = true; }
   const byId = new Map(rows.map((k) => [k.id, k]));
   const yol = (id) => { const p = []; let k = byId.get(id); let n = 0; while (k && n++ < 5) { p.unshift(k.ad); k = byId.get(k.ust_id); } return p.join(' › '); };
   const aktivKette = (k) => { let x = k; let n = 0; while (x && n++ < 5) { if (x.aktif === false) return false; x = byId.get(x.ust_id); } return true; };
-  _kat = { t: Date.now(), rows, byId, yol, aktivKette };
+  _kat = { t: Date.now(), imza: bereichImza(), rows, byId, yol, aktivKette };
   return _kat;
 }
 function invalidate() { _kat = null; _prompt = null; yz.invalidate(); }
@@ -477,6 +482,15 @@ async function eksikIsle(r, { userId, kaynak, metin, model }) {
   {
     const v = await vorhandeneSuche(anaAd ? [...begriffe, anaAd] : begriffe, { esik });
     if (v) return { kategori: katAus(K, v.kat), yeni: false, benzer: 'mevcut_' + v.neden };
+  }
+  // Fix 20: ausgeblendeter Bereich (Araç, Emlak, Kiralama) = Sperrliste. Gehört das Produkt dorthin (Name passt zu einer
+  // Kategorie des Bereichs oder Sperrbegriff wie „Gayrimenkul“, „Otomobil“, „Günlük kiralık“), wird nirgends neu angelegt.
+  {
+    const gb = bereich.sperrBegriff(urun, altAd, anaAd, ...urunCev);
+    if (gb) return { sebep: 'bereich_gizli_' + gb };
+    const m = await (async () => { let best = null; for (const b of [urun, altAd, anaAd, ...urunCev].filter((x) => yz.norm(x || '').length >= 3)) {
+      const x = await benzerBul(b, (k) => !!k.bereich_gizli); if (x && (!best || x.skor > best.skor)) best = x; } return best; })();
+    if (m && m.skor >= esik) return { sebep: 'bereich_gizli' };
   }
   // Fix 19: keine Anlage in ausgeschlossenen Bereichen (Google 'haric'/'pruefen', Prüffälle, inaktive Äste)
   {

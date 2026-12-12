@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.126.0 — 2026-12-12
+
+Fix 20: Araç, Emlak und Kiralama per Admin-Schalter ausgeblendet (Web, App, Suche, YZ, API), Front-Auswahl rot
+
+- docs: Chronik Fix 19 + E2E5 (v1.125.0/v1.125.1, App 0.23.0/0.23.1)
+
 ## 1.125.1 — 2026-12-12
 
 E2E5: YZ-Neuanlage bei echten Lücken (Schwelle Lücke = min−0,1), Geräte-Bildbegriffe allein nur Vorschlag, Türk kahvesi ≠ Kahve Makinesi, App wartet 50 s auf Text-Erkennung, keine Vorwahl bei Unsicherheit, lange Vorschläge umbrechen

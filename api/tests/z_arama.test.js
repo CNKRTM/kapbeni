@@ -7,6 +7,10 @@
 //  Nur Testkonto Elif (test_verisi), eigene Testinserate „Zzb…“, alles wird entfernt.
 // ════════════════════════════════════════════════════════════════════════════
 const test = require('node:test');
+// Fix 20: Bereiche Araç/Emlak/Kiralama sind standardmäßig ausgeblendet – für diese Datei einblenden, danach Vorher-Zustand
+let _bereichZurueck = null;
+test.before(async () => { _bereichZurueck = await require('./_hilfe').bereicheAc(); });
+test.after(async () => { if (_bereichZurueck) await _bereichZurueck(); });
 const assert = require('node:assert');
 const { api, tokenFuer, q, pool, kimlikSicher } = require('./_hilfe');
 const { falten, logBegriff } = require('../src/lib/aramaMetin');

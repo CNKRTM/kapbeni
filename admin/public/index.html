@@ -3684,6 +3684,8 @@ async function vKategoriler(){
   if(arg==='ozellikler') return vOzellikler();
   Vloading();
   const d=await katLaden(true).catch(()=>[]);
+  const bolum=await api('/kategoriler/bolumler').catch(()=>[]);   // Fix 20: Bölüm görünürlüğü
+  const bolumGizliSlug=new Set((bolum||[]).filter(b=>!b.goster).flatMap(b=>b.sluglar||[]));
   const yaz=darf('kategoriler','duzenle');
   const sirali=a=>[...a].sort((x,y)=>((x.sort_order??x.sira??0)-(y.sort_order??y.sira??0))||x.id-y.id);
   const kinder=id=>sirali(d.filter(k=>k.ust_id===id));
@@ -3697,7 +3699,7 @@ async function vKategoriler(){
       ${ki.length?`<button class="sb-ikon-btn" style="color:#1a2e4a;width:22px" title="${offen?'Kapat':'Aç'}" onclick="katOffen(${k.id})">${offen?'▾':'▸'}</button>`:'<span style="width:22px"></span>'}
       <span style="flex:1;min-width:180px"><b style="color:#1a2e4a">${escH(k.ad)}</b>
         <span style="font-size:11.5px;color:#94a3b8"> · ${escH(k.slug)}</span>
-        ${k.aktif===false?' <span class="badge gray">GİZLİ</span>':''}${k.yz_olusturdu?' <span class="badge purple" title="YZ tarafından açıldı">YZ</span>':''}
+        ${k.aktif===false?' <span class="badge gray">GİZLİ</span>':''}${!k.ust_id&&bolumGizliSlug.has(k.slug)?' <span class="badge amber" title="Bölüm görünürlüğü kapalı: sitede ve uygulamada görünmez, yeni ilan verilemez">BÖLÜM KAPALI</span>':''}${k.yz_olusturdu?' <span class="badge purple" title="YZ tarafından açıldı">YZ</span>':''}
         ${k.kontrol?` <span class="badge amber" title="${escH(k.kontrol_grund||'Hukuki kontrol')}">KONTROL LİSTESİ</span>`:''}
         ${k.google_id?` <span class="badge gray" title="Google eşlemesi (yalnız iç kullanım): ${escH(k.google_yol||'')} · ${escH(k.google_eslesme||'')}">G ${k.google_id}</span>`:''}
         <span class="badge gray" title="Seviye">S${k.level||tiefe+1}</span>
@@ -3715,7 +3717,7 @@ async function vKategoriler(){
   const araF=trLowerA(KAT_ARA);
   const filtre=KAT_FILTER||araF?d.filter(k=>(!KAT_FILTER||(KAT_FILTER==='kontrol'&&k.kontrol)||(KAT_FILTER==='gizli'&&k.aktif===false)||(KAT_FILTER==='googlesiz'&&!k.google_id)||(KAT_FILTER==='google'&&k.kaynak==='google'))
       &&(!araF||trLowerA(k.ad).includes(araF)||String(k.slug).includes(araF)||String(k.google_id||'')===araF)):null;
-  V(katKopf('kategoriler')+`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  V(katKopf('kategoriler')+katBolumHtml(bolum,yaz)+`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
     <p style="font-size:13.5px;color:#64748b;margin:0;flex:1;min-width:240px">${ana.length} ana kategori · ${d.length} kategori toplam (seviye 1–4: ${seviye.join(' / ')})${gizli?` · ${gizli} gizli`:''}${kontrolN?` · ${kontrolN} kontrol listesinde`:''} · ${eksik} kategoride çeviri eksik</p>
     ${yaz?`<button class="btn btn-primary btn-sm" onclick="katYeniAc(null)">+ Ana kategori</button>
     <button class="btn btn-secondary btn-sm" onclick="katMeili()" title="Tüm yayındaki ilanları arama dizinine yeniden yazar">Arama dizinini yenile</button>`:''}</div>
@@ -3825,6 +3827,29 @@ async function katYeni(id){
   const yeni=document.querySelector('.kat-yeni[data-id="'+id+'"]').checked, bitis=el('kat-yb-'+id).value||null;
   await apiOk('/kategoriler/'+id+'/yeni',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({yeni,yeni_bitis:bitis})});
   showToast(yeni?'“Yeni” etiketi kaydedildi ✓':'“Yeni” etiketi kaldırıldı'); vKategoriler();
+}
+// Fix 20 (12.12.2026, Burak): Bölüm görünürlüğü – Araç, Emlak, Kiralama nur ausblenden (nichts löschen).
+// Schalter site_ayarlari bereich_<kod>_goster; aus = Website/App/Suche/YZ ohne den Bereich, API nimmt dort keine neuen İlanlar an.
+function katBolumHtml(bolum,yaz){
+  if(!bolum||!bolum.length) return '';
+  const satir=b=>`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #f1f5f9">
+      <span style="flex:1;min-width:220px"><b style="color:#1a2e4a">${escH(b.ad)}</b>
+        ${b.goster?'<span class="badge green">GÖRÜNÜR</span>':'<span class="badge gray">GİZLİ</span>'}
+        <span style="display:block;font-size:12px;color:#64748b">${escH(b.aciklama)} · ${b.kategori} kategori · ${b.ilan} ilan (${b.ilan_aktif} aktif durumda)</span></span>
+      ${yaz?`<label style="display:flex;gap:6px;align-items:center;font-weight:600;margin:0;cursor:pointer" title="Açık: sitede ve uygulamada görünür (Yakında etiketleri dahil, eskisi gibi)">
+        <input type="checkbox" class="kat-bolum" data-kod="${escH(b.kod)}" ${b.goster?'checked':''} onchange="katBolum('${escH(b.kod)}',this.checked)"> Sitede ve uygulamada göster</label>`:''}
+    </div>`;
+  return `<div class="card" style="margin-bottom:12px"><div class="card-body"><p class="section-title">Bölüm görünürlüğü</p>
+      <p style="font-size:12.5px;color:#64748b;margin:0 0 6px;line-height:1.6">Kapalı bölüm web sitesinde ve uygulamada hiçbir yerde görünmez (ana sayfa, menü, kategoriler, filtreler, arama, ilan verme, YZ kategori seçimi ve yeni kategori önerisi). Yeni ilan verilemez. Kategoriler, mevcut ilanlar ve ayarlar <b>silinmez</b>; açınca her şey eskisi gibi döner. Değişiklik siteye en geç birkaç saniye içinde yansır ve yönetici kaydına yazılır.</p>
+      ${bolum.map(satir).join('')}</div></div>`;
+}
+async function katBolum(kod,goster){
+  const b=(await api('/kategoriler/bolumler').catch(()=>[])).find(x=>x.kod===kod);
+  const ad=b?b.ad:kod;
+  if(!confirm(goster?`“${ad}” bölümü sitede ve uygulamada tekrar gösterilsin mi?`:`“${ad}” bölümü sitede ve uygulamada gizlensin mi? Yeni ilan verilemez; veriler silinmez.`)){ vKategoriler(); return; }
+  const r=await apiOk('/kategoriler/bolumler/'+encodeURIComponent(kod),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({goster})}).catch(()=>null);
+  if(r) showToast(goster?`“${ad}” görünür ✓`:`“${ad}” gizlendi ✓`);
+  vKategoriler();
 }
 // 03.12.2026: „Yakında“-Etikett (geht auf der Website vor „Yeni“); die Kategorie bleibt nutzbar
 async function katYakinda(id){

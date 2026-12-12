@@ -151,7 +151,7 @@ function YeniTalepForm({ onCreated }: { onCreated: () => void }) {
               <button
                 key={key} type="button" onClick={() => setOncelik(key)}
                 aria-pressed={active}
-                className={`kb-chip justify-center ${active ? 'on' : ''}`}
+                className={`kb-chip kb-wahl-form justify-center ${active ? 'on' : ''}`}   /* Fix 20: Formularangabe → grün */
                 style={{ minHeight: 42 }}
               >
                 <i className={`ti ${cfg.icon}`} style={{ fontSize: 15 }} />

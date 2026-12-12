@@ -169,7 +169,10 @@ function ayarSifirla() { _ayar.t = 0; }
 let _cache = null;
 let _cacheZeit = 0;
 async function yukle() {
-  if (_cache && Date.now() - _cacheZeit < 60_000) return _cache;   // 60 s: Admin-Änderungen (eigener Prozess) kommen schnell an
+  // Fix 20: auch neu laden, wenn sich die ausgeblendeten Bereiche (lib/bereich.js) geändert haben
+  const bereich = require('./bereich');
+  const imza = bereich.gizliKokler().sort().join(',');
+  if (_cache && Date.now() - _cacheZeit < 60_000 && _cache.imza === imza) return _cache;   // 60 s: Admin-Änderungen (eigener Prozess) kommen schnell an
   const [tx, kat, yas] = await Promise.all([
     query(`SELECT id, yol, ad, slug, ebene, ust_id, es_anlamlar, ozellikler, canli_kategori_id, kaynak
              FROM yz_taksonomi WHERE aktif ORDER BY yol`),
@@ -178,6 +181,8 @@ async function yukle() {
              FROM kategoriler`),
     query('SELECT grup, ornekler, dayanak FROM yz_yasakli ORDER BY sira, id'),
   ]);
+  // Fix 20: Kategorien ausgeblendeter Bereiche (Araç, Emlak, Kiralama) gelten hier als inaktiv (keine Zuordnung, keine Elternstelle)
+  for (const k of kat.rows) if (bereich.gizliId(k.id)) { k.aktif = false; k.bereich_gizli = true; }
   const kById = new Map(kat.rows.map((k) => [k.id, k]));
   const kYol = (id) => { const p = []; let k = kById.get(id); let n = 0; while (k && n++ < 5) { p.unshift(k.ad); k = kById.get(k.ust_id); } return p.join(' › '); };
   const nById = new Map(tx.rows.map((n) => [n.id, n]));
@@ -194,7 +199,7 @@ async function yukle() {
   }
   // Live-Zuordnung eines Knotens: eigene ID, sonst nächster Vorfahr mit ID
   const canliVon = (n) => { let x = n; let tiefe = 0; while (x && tiefe++ < 5) { if (x.canli_kategori_id && kById.get(x.canli_kategori_id)?.aktif !== false) return { knoten: x, kat: kById.get(x.canli_kategori_id) }; x = nById.get(x.ust_id); } return null; };
-  _cache = { tx: tx.rows, nById, nBySlug, kById, kYol, phrasen, canliVon, yasakli: yas.rows };
+  _cache = { imza, tx: tx.rows, nById, nBySlug, kById, kYol, phrasen, canliVon, yasakli: yas.rows };
   _cacheZeit = Date.now();
   return _cache;
 }
@@ -203,16 +208,18 @@ function invalidate() { _cache = null; _exportCache = null; }
 // ── Export („lebende Liste“ für KI und alle Geräte) ─────────────────────────
 let _exportCache = null;
 async function exportListe() {
-  if (_exportCache && Date.now() - _exportCache.t < 60_000) return _exportCache;
   const c = await yukle();
+  if (_exportCache && Date.now() - _exportCache.t < 60_000 && _exportCache.imza === c.imza) return _exportCache;
   const dugumler = c.tx.map((n) => {
-    const k = n.canli_kategori_id ? c.kById.get(n.canli_kategori_id) : null;
+    // Fix 20: keine Live-Zuordnung in ausgeblendete Bereiche (Gerät wählt dort nichts vor)
+    const k0 = n.canli_kategori_id ? c.kById.get(n.canli_kategori_id) : null;
+    const k = k0 && !k0.bereich_gizli ? k0 : null;
     return { y: n.yol, s: n.slug, e: n.ebene, k: k ? k.id : null, ks: k ? k.slug : null, o: n.ozellikler || [], a: n.es_anlamlar || [], ...(n.kaynak === 'yz' ? { yz: 1 } : {}) };
   });
   const govde = { surum: 1, olusturma: new Date().toISOString(), adet: dugumler.length, dugumler, yasakli: c.yasakli.map((y) => ({ g: y.grup, o: y.ornekler })) };
   const json = JSON.stringify(govde);
   const etag = '"' + require('crypto').createHash('sha1').update(json).digest('hex').slice(0, 20) + '"';
-  _exportCache = { t: Date.now(), json, etag };
+  _exportCache = { t: Date.now(), imza: c.imza, json, etag };
   return _exportCache;
 }
 
@@ -412,6 +419,8 @@ async function altKategoriOlustur({ ad, ustKategoriId, taksonomiId = null, kayna
   const n = norm(name);
   if (n.length < 3 || STOPP.has(n)) throw new Error('Ad çok genel');
   if (yasakliKontrol(c, name)) throw new Error('Yasaklı ürün grubu');
+  // Fix 20: nie unter oder für einen ausgeblendeten Bereich anlegen (Sperrliste; Admin darf weiter)
+  if (!admin && (ust.bereich_gizli || require('./bereich').sperrBegriff(name))) throw new Error('Ausgeblendeter Bereich');
   // Duplikat: gleicher Name unter demselben Elternteil, oder gleicher Name/Slug irgendwo im Live-Baum
   const geschw = [...c.kById.values()].filter((k) => k.ust_id === ust.id);
   const dup = geschw.find((k) => norm(k.ad) === n || norm(k.slug) === n)

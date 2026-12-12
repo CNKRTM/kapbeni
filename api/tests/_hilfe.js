@@ -210,5 +210,30 @@ async function altPaketlerAc() {
   return async () => { for (const r of vorher) await q('UPDATE paketler SET aktif=$2 WHERE id=$1', [r.id, r.aktif]); };
 }
 
-module.exports = { NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
+/**
+ * Fix 20 (12.12.2026): Die Bereiche Araç, Emlak und Kiralama sind standardmäßig ausgeblendet (site_ayarlari
+ * bereich_<kod>_goster = 0, api/src/lib/bereich.js). Tests, die dort İlanlar anlegen, suchen oder Kategorien
+ * erwarten, schalten sie für ihre Dauer ein. Die API liest die Schalter alle 5 s → 6 s warten.
+ * Rückgabe: Funktion, die den Vorher-Zustand je Schlüssel herstellt (und wieder 6 s wartet).
+ */
+const BEREICH_ANAHTAR = ["bereich_arac_goster", "bereich_emlak_goster", "bereich_kiralama_goster"];
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+async function bereicheAc(anahtarlar = BEREICH_ANAHTAR) {
+  const vorher = (await q("SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)", [anahtarlar])).rows;
+  for (const k of anahtarlar) await q("INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,'1') ON CONFLICT (anahtar) DO UPDATE SET deger='1', guncelleme=now()", [k]);
+  await bekle(6000);
+  // Eigener kurzer Pool: das after-Hook der Testdatei kann den gemeinsamen Pool schon beendet haben
+  return async () => {
+    const p2 = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    try {
+      for (const k of anahtarlar) {
+        const v = vorher.find((r) => r.anahtar === k);
+        await p2.query("INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,$2) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()", [k, v ? v.deger : "0"]);
+      }
+    } finally { await p2.end(); }
+    await bekle(6000);
+  };
+}
+
+module.exports = { bereicheAc, BEREICH_ANAHTAR, bekle, NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
   TEST_HOST, TURNSTILE_TEST_TOKEN, rufeRoh, testAdminAktiv, testAdminOturum, testAdminAufraeumen, altPaketlerAc };

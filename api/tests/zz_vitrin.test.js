@@ -3,6 +3,10 @@
 // heißen „TEST-C3 …“ und werden entfernt, die geänderte Kategorie wird zurückgesetzt.
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const test = require('node:test');
+// Fix 20: Bereiche Araç/Emlak/Kiralama sind standardmäßig ausgeblendet – für diese Datei einblenden, danach Vorher-Zustand
+let _bereichZurueck = null;
+test.before(async () => { _bereichZurueck = await require('./_hilfe').bereicheAc(); });
+test.after(async () => { if (_bereichZurueck) await _bereichZurueck(); });
 const assert = require('node:assert');
 const crypto = require('crypto');
 const fs = require('fs');

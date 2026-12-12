@@ -1769,3 +1769,16 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 /* E2E5: lange Kategoriepfade in den YZ-Vorschlägen umbrechen, sonst schiebt der Chip die ganze Hinweisbox
    über den Bildschirmrand (App, 360 px) und der Text wird rechts abgeschnitten */
 .kb-chip.kb-chip-umbruch { max-width: 100%; white-space: normal; height: auto; min-height: 36px; text-align: start; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; overflow-wrap: anywhere; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Fix 20 (Burak 12.12.2026): Auswahl in der Front rot wie der Kategorie-Knopf der Startseite (kb-wahl-marke, #D32F2F).
+   Regel: Was eine Ansicht oder Liste filtert bzw. umschaltet, wird rot (Startseite „Tümü/Sıfır/Kategorie“, Raster/Liste,
+   Keşfet-Filter, Unterkategorien, Kategorie-Gezgini, Mağaza-/Hesabım-Reiter, Destek-Filter, Paketseite Bireysel/Kurumsal).
+   Was eine Angabe für die eigene Anzeige oder das Profil festlegt, bleibt grün: İlan ver (.kb-ivm), kb-wahl,
+   kb-wahl-dk, role=radio/checkbox (Teslim, Süre, Bildirim sesi), .kb-wahl-form (z. B. Destek-Öncelik), Süper-Kasse.
+   Ungewählt unverändert. kb-sec ist die Abschnitts-Klasse der Startseite und bekommt nie Auswahl-Stil.
+   ════════════════════════════════════════════════════════════════════════════ */
+.kb-chip,.kb-fchip,.kb-view-t button,.kb-spr-seg button,.kb-kchip,.kb-kgz-rail button{--wahl-an:var(--marke-an)}
+.kb-chip[role="radio"],.kb-chip[role="checkbox"],.kb-chip.kb-wahl-form,.kb-ivm .kb-chip,.kb-ivm .kb-kchip,.kb-ivm .kb-fchip{--wahl-an:var(--sec)}
+.kb-kgz-rail button.on{background:var(--marke-an);color:#fff}
+.kb-kgz-rail button.on .kb-ki{color:var(--marke-an)}

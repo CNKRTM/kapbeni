@@ -17,6 +17,7 @@ const router = express.Router()
 const { ilanlarIndex } = require('../lib/meili')
 const { query } = require('../db/pool')
 const { oeffentlichSql } = require('../lib/oeffentlich')
+const bereich = require('../lib/bereich')   // Fix 20
 const { superSql } = require('../lib/superIlan')   // Sitzung 21
 const { falten, SYNONYME, logBegriff, praefixErsatz } = require('../lib/aramaMetin')
 const ozellik = require('../lib/ozellik')
@@ -40,7 +41,7 @@ async function kategorien() {
 const alanCache = new Map()
 /** Filterbare Felder (secim/sayi) der Kategorie samt direkter Unterkategorien (Felder hängen oft an den Gruppen). */
 async function alanlarFuer(slug) {
-  if (!slug) return []
+  if (!slug || bereich.gizliSlug(slug)) return []   // Fix 20: keine Filter für ausgeblendete Bereiche
   const c = alanCache.get(slug)
   if (c && Date.now() - c.zeit < 5 * 60 * 1000) return c.liste
   const k = (await kategorien()).get(slug)
@@ -119,7 +120,9 @@ function meiliGruppen(s) {
   }
   return g
 }
-const filterAus = (g, ohne = []) => ['ilan_durum = "aktif"', ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
+// Fix 20: ausgeblendete Bereiche (lib/bereich.js) über die Wurzel-Kategorie ausschließen; der Index selbst bleibt vollständig
+const basisFilter = () => ['ilan_durum = "aktif"', bereich.meiliFilter()].filter(Boolean).join(' AND ')
+const filterAus = (g, ohne = []) => [basisFilter(), ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
   'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi', 'satici_puan_ort', 'satici_puan_say',
@@ -329,13 +332,13 @@ router.get('/oneri', async (req, res) => {
   const kats = await kategorien().catch(() => new Map())
   let ilanlar = [], anaKat = {}, titel = [], kaynak = 'meili'
   try {
-    const r = await ilanlarIndex.search(qn, { filter: 'ilan_durum = "aktif"', limit: 6, facets: ['ana_kat'],
+    const r = await ilanlarIndex.search(qn, { filter: basisFilter(), limit: 6, facets: ['ana_kat'],
       attributesToRetrieve: [...RUECKGABE, 'baslik_n'] })
     let hits = r.hits || [], fd = r.facetDistribution
     // E-Fix #12: nichts gefunden → angefangenes Wort über den Synonym-Schlüssel versuchen
     const alt = !hits.length && praefixErsatz(qn)
     if (alt) {
-      const r2 = await ilanlarIndex.search(alt, { filter: 'ilan_durum = "aktif"', limit: 6, facets: ['ana_kat'],
+      const r2 = await ilanlarIndex.search(alt, { filter: basisFilter(), limit: 6, facets: ['ana_kat'],
         attributesToRetrieve: [...RUECKGABE, 'baslik_n'] })
       if ((r2.hits || []).length) { hits = r2.hits; fd = r2.facetDistribution }
     }
@@ -367,9 +370,9 @@ router.get('/oneri', async (req, res) => {
   try {
     const { rows } = await query(`SELECT begriff FROM arama_log WHERE begriff LIKE $1 AND treffer_sayisi>0 AND zaman > now()-interval '90 days'
       GROUP BY begriff HAVING count(*)>=2 ORDER BY count(*) DESC LIMIT 4`, [qn.replace(/[%_]/g, '') + '%'])
-    for (const r of rows) if (!begriffe.includes(r.begriff) && r.begriff !== qn) begriffe.push(r.begriff)
+    for (const r of rows) if (!begriffe.includes(r.begriff) && r.begriff !== qn && !bereich.sperrBegriff(r.begriff)) begriffe.push(r.begriff)
   } catch { /* Tabelle fehlt (vor der Migration) — egal */ }
-  const kategoriler = Object.entries(anaKat).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  const kategoriler = Object.entries(anaKat).filter(([slug]) => !bereich.gizliSlug(slug)).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([slug, adet]) => ({ slug, ad: (kats.get(slug) || {}).ad || slug, adet }))
   // Kategorien, deren Name zur Eingabe passt (auch ohne İlanlar, z. B. „kiralik daire“ → Kiralık Daire)
   // Wortanfang zählt („tel“ → Telefon, nicht Otel); Hauptkategorien vor Gruppen vor Unterpunkten
@@ -380,7 +383,7 @@ router.get('/oneri', async (req, res) => {
   // Fix 18: auch über Suchwörter der Kategorie (es_anlamlar, z. B. „matkap“ → Elektrikli Matkap), bis Ebene 4
   const tiefe = (k) => (k.level || (k.ust ? (k.ust.ust_id ? 3 : 2) : 1))
   const byIdK = new Map([...kats.values()].map((x) => [x.id, x]))
-  const katAdlari = [...kats.values()].filter((k) => passt(k.ad) || (k.es_anlamlar || []).some((e) => passt(e)))
+  const katAdlari = [...kats.values()].filter((k) => !bereich.gizliSlug(k.slug)).filter((k) => passt(k.ad) || (k.es_anlamlar || []).some((e) => passt(e)))
     .sort((a, b) => (passt(b.ad) - passt(a.ad)) || (tiefe(a) - tiefe(b))).slice(0, 3).map((k) => {
       const yol = []; let x = k.ust_id ? byIdK.get(k.ust_id) : null; let n = 0
       while (x && n++ < 4) { yol.unshift(x.ad); x = x.ust_id ? byIdK.get(x.ust_id) : null }

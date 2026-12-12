@@ -15,6 +15,7 @@ import Turnstile, { useAuthYapilandirma } from './Turnstile'
 import { IST_APP, KapBeniGiris, iptalMi } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
 import { t } from '../lib/dil'
+import { useKategoriAgac } from '../data/kategoriAgac'
 import { gbHinweis } from '../lib/girisBaglantisi'
 import OtpGiris from './kb/OtpGiris'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
@@ -70,6 +71,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const onClose = useGeriKapat(isOpen, onCloseProp, { escape: true })
   const bodyRef = useRef<HTMLDivElement>(null)
   const { login, loginWithToken, refreshUser } = useAuth()
+  // Fix 20: Araç/Emlak ausgeblendet (Admin-Schalter) → Kurumsal-Text ohne „galeri, emlak ofisi“
+  const { kategoriler } = useKategoriAgac()
+  const aracEmlakSichtbar = kategoriler.some((k) => k.id === 'araba' || k.id === 'emlak')
   const [tab, setTab] = useState<Tab>(initialTab || 'giris')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -454,7 +458,9 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
             {tab === 'kayit' && <><h2 className="kb-au-t">{t('Bireysel hesap')}</h2><p className="kb-au-sub">{t('Evdeki fazlalığı sat, ikinci el al. Ücretsiz.')}</p></>}
             {tab === 'sifre' && <><h2 className="kb-au-t">{kodAdim ? t('Doğrulama kodu') : t('Şifremi unuttum')}</h2><p className="kb-au-sub">{kodAdim ? t('Şifreni yenilemek için SMS ile gelen kodu gir.') : t('E-posta adresini veya cep telefonu numaranı gir. Türkiye cep numarası kayıtlıysa SMS ile kod, değilse e-postayla bağlantı gönderiyoruz.')}</p></>}
             {tab === 'yeni' && <><h2 className="kb-au-t">{t('Yeni şifre belirle')}</h2><p className="kb-au-sub">{kodToken && !sifirlamaToken ? t('10 dakika içinde yeni şifreni kaydet.') : t('Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.')}</p></>}
-            {tab === 'kurumsal' && <><h2 className="kb-au-t">{t('Kurumsal hesap')}</h2><p className="kb-au-sub">{t('Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.')}</p></>}
+            {tab === 'kurumsal' && <><h2 className="kb-au-t">{t('Kurumsal hesap')}</h2><p className="kb-au-sub">{aracEmlakSichtbar
+              ? t('Mağaza, galeri, emlak ofisi, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.')
+              : t('Mağaza, üretici: ticari ilanlar için. Firma bilgileri profilinde gösterilir.')}</p></>}
 
             {error && <div className="kb-au-hata" role="alert">{error}</div>}
             {notice && <div className="kb-au-bilgi" role="status">{notice}</div>}

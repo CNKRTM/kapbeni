@@ -14,8 +14,12 @@ router.get('/', async (req, res) => {
       FROM hero_slider
       WHERE aktif=true AND (baslangic_tarihi IS NULL OR baslangic_tarihi <= NOW()) AND (bitis_tarihi IS NULL OR bitis_tarihi >= NOW())
       ORDER BY sira, id`);
-    res.set('Cache-Control', 'public, max-age=60');
-    res.json(rows.filter((s) => !yasakliBul(s.baslik, s.alt_baslik, s.cta_text, s.cta2_text, s.etiket, ...cevMetin(s.ceviri)).length));
+    // Fix 20: Folien zu ausgeblendeten Bereichen (Kategorie oder /kategori/<slug>-Link in Araç, Emlak, Kiralama) weglassen
+    const bereich = require('../lib/bereich');
+    const linkSlug = (l) => { const m = /\/kategori\/([a-z0-9-]+)/.exec(String(l || '')); return m ? m[1] : null; };
+    const gizli = (s) => [s.kategori_slug, linkSlug(s.cta_link), linkSlug(s.cta2_link)].some((x) => x && bereich.gizliSlug(x));
+    res.set('Cache-Control', 'public, max-age=20');
+    res.json(rows.filter((s) => !gizli(s) && !yasakliBul(s.baslik, s.alt_baslik, s.cta_text, s.cta2_text, s.etiket, ...cevMetin(s.ceviri)).length));
   } catch (e) { console.error('[slider]', e.message); res.status(500).json({ hata: 'Slider yüklenemedi' }); }
 });
 router.get('/trend', async (req, res) => {
