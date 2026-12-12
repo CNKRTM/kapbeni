@@ -66,6 +66,8 @@ router.post('/eslestir', eslestirLimit, async (req, res) => {
     const u = await optionalNutzer(req);
     const g = girdi(req.body || {});
     const r = await yz.eslestir({ ...g, userId: u ? u.id : null, kaynak: 'cihaz' });
+    // Betriebsprotokoll: nur Bildbegriffe des Geräts und Ergebnis (kein Fototext, keine Nutzerdaten)
+    console.info('[yz/eslestir] etiketler=%s -> %s %s', (g.etiketler || []).slice(0, 6).map((e) => e && e.ad + ':' + e.guven).join(','), r.kategori ? r.kategori.id : '-', r.guven || '');
     res.json(r);
   } catch (e) { console.error('[yz/eslestir]', e.message); res.status(500).json({ hata: 'Eşleştirme yapılamadı' }); }
 });

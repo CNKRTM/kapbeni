@@ -128,7 +128,7 @@ const EK_ES_ANLAM = {
   'bilgisayar-aksesuarlari': ['keyboard', 'mekanik klavye', 'mechanical keyboard', 'gaming keyboard', 'oyuncu klavyesi', 'kablosuz klavye',
     'webcam', 'web kamera', 'web kamerasi', 'mousepad', 'mouse pad', 'oyuncu mouse', 'kablosuz mouse', 'usb hub'],
   'elektrikli-supurge': ['supurge', 'vacuum', 'dyson', 'robot supurge'],
-  'kahve-makinesi': ['kahve makinesi', 'espresso', 'coffee machine', 'nespresso', 'turk kahvesi'],
+  'kahve-makinesi': ['kahve makinesi', 'espresso', 'coffee machine', 'nespresso', 'turk kahvesi makinesi'],
   'airfryer-fritoz': ['airfryer', 'air fryer', 'fritoz'],
   'utu-buhar-utusu': ['utu', 'buharli utu', 'steam iron'],
   'mutfak-robotu-blender': ['blender', 'mutfak robotu', 'mikser', 'food processor'],
@@ -338,8 +338,11 @@ async function eslestir(o) {
     const e = [...eltern.values()].sort((a, b) => b.s - a.s)[0];
     if (e && e.s >= 0.9) best = e; else if (best.s < 0.55) return { kategori: null, taksonomi: { yol: best.n.yol, slug: best.n.slug }, guven: best.s };
   }
-  const guven = Math.min(0.97, best.s / 1.3);
+  let guven = Math.min(0.97, best.s / 1.3);
   const grund = [...new Set(best.grund)].slice(0, 3).join(', ');
+  // E2E5: Bildbegriffe des Geräts allein (ohne Titel/Fototext/Marke) wählen nie automatisch – ML Kit nennt ein
+  // Gamepad „Bag 95 %, Handbag 89 %“. Unter 0,75 zeigt die App die Kategorie nur als Vorschlag.
+  if (!best.grund.some((g) => String(g).startsWith('„'))) guven = Math.min(guven, 0.74);
   const cz = c.canliVon(best.n);
   const tax = { yol: best.n.yol, slug: best.n.slug, ozellikler: best.n.ozellikler || [] };
   let kategori = cz ? katAus(c, cz.kat) : null;

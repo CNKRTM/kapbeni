@@ -444,7 +444,11 @@ async function eksikIsle(r, { userId, kaynak, metin, model }) {
   const minG = zahl(a.yz_kategori_min_guven, 0.8);
   const esik = zahl(a.yz_kategori_benzerlik_esik, 0.85);
   const urun = kurz(r.urun_turu, 80);
-  if (!urun || guvenW(r.eksik_guven) < minG || guvenW(r.urun_guven) < minG) return { sebep: 'dusuk_guven' };
+  // E2E5: Das Modell gibt für echte Lücken (Cezve, Nazar boncuğu) eksik_guven 0,70–0,75 an, nie 0,8 – damit wurde nie angelegt.
+  // Das Produkt muss weiter sicher erkannt sein (minG); für die Lücke reichen minG − 0,10, weil danach Baumsuche,
+  // Sperrbereiche und das Modellurteil (Aufruf 2) jede Neuanlage zusätzlich prüfen.
+  const minEksik = Math.max(0.5, Math.round((minG - 0.1) * 100) / 100);
+  if (!urun || guvenW(r.eksik_guven) < minEksik || guvenW(r.urun_guven) < minG) return { sebep: 'dusuk_guven' };
   if (!userId) return { sebep: 'giris' };
   let ust = r.eksik_ust_id ? K.byId.get(Number(r.eksik_ust_id)) : null;
   if (ust && (ust.aktif === false || !K.aktivKette(ust))) ust = null;
@@ -543,6 +547,8 @@ async function sonucIsle(r, { userId, kaynak, metin = '', model = null }) {
   const a = await yz.ayarlar();
   const secim = zahl(a.yz_kategori_secim_esik, 0.75);
   const top = adaylar[0];
+  // Betriebsprotokoll (ohne Nutzerdaten): Wahl und Lücken-Angabe des Modells, für die Nachprüfung der Neuanlage
+  console.info('[yzKategori] urun=%s top=%s/%s eksik=%s|%s|%s g=%s', kurz(r.urun_turu, 40), top ? top.id : '-', top ? top.guven : '-', Number(r.eksik_ust_id) || 0, kurz(r.eksik_ana_ad, 40), kurz(r.eksik_alt_ad, 40), guvenW(r.eksik_guven));
   for (const alan of ['marka', 'model']) if (out[alan]) out.ozellikler.push({ alan, deger: out[alan] });
   if (top && top.guven >= secim && (!adaylar[1] || top.guven - adaylar[1].guven >= 0.1)) {
     out.kategori = top; out.guven = top.guven; out.oneriler = adaylar.slice(1).filter((x) => x.guven >= 0.3);
@@ -557,6 +563,7 @@ async function sonucIsle(r, { userId, kaynak, metin = '', model = null }) {
       return out;
     }
     out.kategori_sebep = y.sebep;
+    console.info('[yzKategori] keine Neuanlage: %s (urun_guven=%s)', y.sebep, guvenW(r.urun_guven));
     if (y.ana_oneri) out.ana_oneri = y.ana_oneri;
   }
   // Unsicher: keine automatische Wahl, 2–3 Vorschläge

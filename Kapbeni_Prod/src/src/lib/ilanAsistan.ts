@@ -223,7 +223,9 @@ export interface YzDurum { bulut: boolean; sebep: string | null; gunluk_limit: n
 
 /** Fix 8b K5: Text-Erkennung ohne Foto (Titel, Beschreibung, Fototext/Bildbegriffe des Geräts) → Produkt → Kategorie.
  *  Kann eine fehlende Kategorie anlegen (Server prüft Dubletten). Null bei Fehler/Zeitüberschreitung. */
-export async function yzMetinTani(g: { baslik?: string; aciklama?: string; marka?: string; model?: string; metin?: string; etiketler?: { ad: string; guven: number }[] }, ms = 20000): Promise<YzEslesme | null> {
+export async function yzMetinTani(g: { baslik?: string; aciklama?: string; marka?: string; model?: string; metin?: string; etiketler?: { ad: string; guven: number }[] }, ms = 50000): Promise<YzEslesme | null> {
+  // E2E5: Mit Neuanlage laufen bis zu drei Modellaufrufe (Erkennung, Teilbaum, Urteil, je max. 15 s). Bei 20 s legte der
+  // Server die Kategorie an, die App hatte aber schon aufgegeben und zeigte „Kategori bulunamadı“.
   const zeit = new Promise<null>((ok) => setTimeout(() => ok(null), ms))
   return Promise.race([ve.post<YzEslesme>('/yz/tanimla', g).catch(() => null), zeit])
 }

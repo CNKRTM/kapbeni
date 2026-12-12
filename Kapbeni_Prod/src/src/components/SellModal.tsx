@@ -894,7 +894,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     // Fix 8b K5: schwache freie Zuordnung (z. B. Krem-Tiegel → Mutfak %69) nie automatisch übernehmen, nur vorschlagen
     if (r.kategori && !r.urun && (r.guven ?? 0) < 0.75) r = { ...r, oneriler: [{ ...r.kategori, guven: r.guven }, ...(r.oneriler || [])], kategori: null }
     setYzTani(r.urun || r.oneriler?.length ? r : null)
-    if (!r.kategori) return { o, liste: kategoriler, yasakli: false }
+    // E2E5: Server unsicher (nur Vorschläge) → keine Hauptkategorie aus der lokalen Bildbegriff-Heuristik vorwählen
+    // (Gamepad: „Bag 95 %“ setzte sonst Giyim & Aksesuar), der Verkäufer wählt aus den Vorschlägen.
+    if (!r.kategori) return { o: r.oneriler?.length ? { ...o, kategoriSlug: undefined, kategoriGrund: undefined } : o, liste: kategoriler, yasakli: false }
     let liste = kategoriler
     if (r.yeni_kategori || !kategoriTreffer(r.kategori.slug)) { liste = await invalidateKategoriAgac(); setYzYeniKat(!!r.yeni_kategori) }
     const grund = r.guven != null ? `${t('YZ eşleştirmesi')} %${Math.round(Math.min(1, r.guven) * 100)}` : t('YZ eşleştirmesi')
@@ -1151,7 +1153,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             <span style={{ display: 'block', marginBottom: 4 }}>{kat ? t('Başka bir kategori mi?') : t('Yapay zekâ emin değil. Uygun kategoriyi seç:')}</span>
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {oneriler.map(({ x, td }) => (
-                <button key={x.slug} type="button" className="kb-chip" onClick={() => waehle(td!.h, td!.slug, td!.label)}>{td!.label}<span style={{ color: 'var(--mute)', fontWeight: 500 }}>{yuzde(x.guven)}</span></button>
+                <button key={x.slug} type="button" className="kb-chip kb-chip-umbruch" onClick={() => waehle(td!.h, td!.slug, td!.label)}>{td!.label}<span style={{ color: 'var(--mute)', fontWeight: 500 }}>{yuzde(x.guven)}</span></button>
               ))}
             </span>
           </span>

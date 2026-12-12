@@ -1765,3 +1765,7 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-dg-adsec .kb-dg-adwahl{display:grid;gap:6px}
 .kb-dg-adsec .kb-wahl{justify-content:flex-start;text-align:start;min-height:44px;padding:8px 12px;font-weight:600;flex-wrap:wrap;line-height:1.35}
 .kb-dg-adsec .kb-wahl.on small,.kb-dg-adsec .kb-wahl[aria-checked="true"] small{color:#fff;opacity:.9}
+
+/* E2E5: lange Kategoriepfade in den YZ-Vorschlägen umbrechen, sonst schiebt der Chip die ganze Hinweisbox
+   über den Bildschirmrand (App, 360 px) und der Text wird rechts abgeschnitten */
+.kb-chip.kb-chip-umbruch { max-width: 100%; white-space: normal; height: auto; min-height: 36px; text-align: start; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; overflow-wrap: anywhere; }
