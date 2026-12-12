@@ -893,7 +893,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     if (!baslik) baslik = [o.marka, o.model, katAd].filter(Boolean).join(' ').slice(0, BASLIK_MAX)
     let aciklama = o.aciklama
     if (!aciklama && baslik)
-      aciklama = `${t('{urun} satılık.', { urun: baslik })} ${t('Kategori')}: ${td ? td.label : r.kategori.ad}.`.slice(0, ACIKLAMA_MAX)
+      // E2E4 F3: kein „Kategori: Elektronik › …“ mehr im Text – die Kategorie steht ohnehin im İlan
+      aciklama = t('{urun} satılık.', { urun: baslik }).slice(0, ACIKLAMA_MAX)
     return { o: { ...o, baslik, aciklama, kategoriSlug: r.kategori.slug, kategoriGrund: grund }, liste, yasakli: false }
   }
   // Fix 8b K5: auch im Web laden (Fotoğraftan doldur über die Cloud-Stufe, Text-Erkennung bei der YZ-Beschreibung)
@@ -930,8 +931,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       analizRef.current = analiz
       const o0 = oneriCikar(analiz)
       const z = await yzZuordnen(await yzTaniHole(analiz, o0), o0)
+      // E2E4 F2: yasaklı → keine Felder füllen, Hinweis direkt im Foto-Schritt; sonst alten yasaklı-Hinweis löschen
+      if (z.yasakli) { setYzHinweis('yasakli'); setFotoOneri(null); setFotoOneriKey(quelle(b)); return }
+      setYzHinweis((h) => h === 'yasakli' ? '' : h)
       const o = z.o
-      if (z.yasakli) setYzHinweis('yasakli')
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       if (o.aciklama && !description.trim()) { fotoOneriUygula('aciklama', o.aciklama); yazilan.push('aciklama') }
@@ -963,8 +966,10 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (typeof r.kalan === 'number') setYzBulut((p) => p ? { ...p, kalan: r.kalan } : p)
       const basis: FotoOneri = { ...(fotoOneri || { kaynak: 'cihaz' }), baslik: r.baslik || fotoOneri?.baslik, marka: r.marka || fotoOneri?.marka, model: r.model || fotoOneri?.model }
       const z = await yzZuordnen(r, basis)
+      // E2E4 F2: yasaklı → keine Felder (vorher wurde z. B. Marke „Bird“ geschrieben), Hinweis im Foto-Schritt
+      if (z.yasakli) { setYzHinweis('yasakli'); setFotoOneri(null); setFotoOneriKey(quelle(b)); return }
+      setYzHinweis((h) => h === 'yasakli' ? '' : h)
       const o = z.o
-      if (z.yasakli) setYzHinweis('yasakli')
       const yazilan: string[] = []
       if (o.baslik && !title.trim()) { fotoOneriUygula('baslik', o.baslik); yazilan.push('baslik') }
       for (const alan of ['marka', 'model'] as const) {
@@ -1216,6 +1221,12 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const katPasst = !!(o?.kategoriSlug && kategoriPasst(o.kategoriSlug))
     return (
       <div className="iv-ki" data-f="fotoOneri" style={{ background: '#F4F1FF', marginTop: 12, whiteSpace: 'normal' }}>
+        {yzHinweis === 'yasakli' && (
+          // E2E4 F2: vorher sah der Verkäufer im Foto-Schritt nichts, der Hinweis tauchte erst später auf
+          <div className="iv-hint" role="alert" style={{ display: 'block', marginBottom: 8 }}>
+            {t("Bu ürün yasaklı ürünler listesindeki bir gruba benziyor; bu yüzden kategori önerilmedi. Yasaklı ürünler Kap Beni'de ilan edilemez.")}
+          </div>
+        )}
         <div style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 0 }}>
           {asistanVar ? (
             <button type="button" className="iv-mini" onClick={fotodanDoldur} disabled={fotoOkunuyor}>
@@ -1498,7 +1509,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         {yzHinweisKutusu()}
         <h2>{t('Ne satıyorsun?')}<small>{t('Ana kategoriyi seç, sonra alt kategoriye dokun ya da aşağıdan ara.')}</small></h2>
         {!IST_APP && !bearbeiten && (
-          <a href="/#/uygulama" className="iv-app-not">
+          // E2E4 F1: im selben Tab blieb die Maske unsichtbar offen und „+ İlan ver“ reagierte nicht mehr
+          <a href="/#/uygulama" target="_blank" rel="noopener noreferrer" className="iv-app-not">
             <i className="ti ti-sparkles" aria-hidden="true" />
             <span>{t('Fotoğraftan yapay zekâ önerisiyle ilan vermek Kap Beni uygulamasında mümkün olacak.')}</span>
           </a>

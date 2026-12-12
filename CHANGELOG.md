@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.124.2 — 2026-12-12
+
+E2E4: İlan ver (Uygulama-Link neuer Tab, yasaklı-Hinweis im Foto-Schritt, Açıklama ohne Kategorie), Değerlendirme-Fenster bleibt nach dem Senden, Detail-Açıklama nachgeladen
+
+- Chronik: Fix 18 (Kategoriebaum Google-Taxonomie)
+- Fix 18: Prüfgründe der Kontrolliste auf Türkisch (Admin-Sprache)
+
 ## 1.124.1 — 2026-12-12
 
 Fix 18: Kategoriebaum ohne Doppelfeld alt_kategoriler (Größe)

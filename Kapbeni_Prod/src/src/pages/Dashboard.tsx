@@ -343,6 +343,7 @@ export default function Dashboard({
     catch (e: any) { setHata(e?.message || t('Silinemedi.')) }
   }
   // Paket B (P6): Gegenangebot / neues Angebot / Gegenangebot beantworten / sperren
+  const dgNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('degerlendirmeler')).forEach((k) => n.delete(k)); return n })
   const teklifNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('tekliflerim')).forEach((k) => n.delete(k)); return n })
   const karsiCevap = async (id: number | string, status: 'karsi_kabul' | 'karsi_red') => {
     try { await teklifApi.durum(id, status); teklifNeu() } catch (e: any) { setHata(e?.message || t('Teklif güncellenemedi.')) }
@@ -618,7 +619,6 @@ export default function Dashboard({
         </div>
       )
       case 'degerlendirmeler': {
-        const dgNeu = () => setLoaded((prev) => { const n = new Set(prev); [...n].filter((k) => k.startsWith('degerlendirmeler')).forEach((k) => n.delete(k)); return n })
         return (
           <>
             <div className="kb-hscroll" style={{ marginBottom: 6 }}>
@@ -672,7 +672,6 @@ export default function Dashboard({
               </div>
             )}
             <p className="kb-hs-not" style={{ marginTop: 10 }}>{t('Yalnızca bir ilan için gerçekten iletişimde olduğun kişiyi değerlendirebilirsin (iki taraflı mesajlaşma, kabul edilen teklif veya satıldı olarak işaretlenip alıcı seçilmesi). Her ilan ve kişi için bir değerlendirme.')} {t('Alışverişten sonra 30 gün içinde değerlendirebilirsin; değerlendirmeler iki taraf da değerlendirince veya 14 gün sonra görünür.')} {t('Değerlendirmeler kullanıcıların kendi görüşüdür.')}</p>
-            <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={dgNeu} />
           </>
         )
       }
@@ -876,6 +875,9 @@ export default function Dashboard({
         <FehlerGrenze schluessel={tab}>
           <Inhalt render={() => <>{icerik()}</>} />
         </FehlerGrenze>
+        {/* E2E4 F6: außerhalb von icerik() – beim Neuladen nach dem Senden zeigte icerik() „Yükleniyor…“,
+            das Fenster wurde neu aufgebaut und stand leer statt mit der Erfolgsmeldung da */}
+        <DegerlendirmeSheet modus={dgModus} onKapat={() => setDgModus(null)} onTamam={dgNeu} />
 
         {/* nur Handy (am Desktop stehen beide in der Seitenleiste – vorher doppelt, weil .kb-chip
             die Tailwind-Klasse min-[900px]:hidden überstimmte) */}

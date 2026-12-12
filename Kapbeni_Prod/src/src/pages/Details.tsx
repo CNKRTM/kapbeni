@@ -81,6 +81,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // „T.C. kimlik doğrulandı“ nur bei echter Prüfung (API: satici_tc_dogrulandi), sonst nichts anzeigen
   const [tcDogrulandi, setTcDogrulandi] = useState(false)
   const [ilanNo, setIlanNo] = useState<string | null>(null)
+  // E2E4 F5: Listen ohne Beschreibung (z. B. Startseite/Glocke) → Açıklama aus der Detail-Antwort nachziehen
+  const [aciklamaDetay, setAciklamaDetay] = useState('')
   // Paket B (P13): Geri bildirim zu diesem İlan (Konu fest: Titel + İlan-Nr., İlan angehängt)
   const [gbVorgabe, setGbVorgabe] = useState<GbVorgabe | null>(null)
   const [kurumsal, setKurumsal] = useState<any>(null)
@@ -228,6 +230,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         setSellerAvatar(data.avatar_url || null)
         setTcDogrulandi(data.satici_tc_dogrulandi === true)
         setIlanNo(data.ilan_no || null)
+        setAciklamaDetay(typeof data.aciklama === 'string' ? data.aciklama : '')
         setKurumsal({ hesap_tipi: data.hesap_tipi, firma_adi: data.firma_adi, kayitli: data.satici_kayitli_satici === true, tcDurumu: data.satici_tc_durumu || null })
         setSaticiBilgi({ no: data.satici_musteri_no || null, kayit: data.satici_kayit_tarihi || null })
         setSaticiPuan({
@@ -511,7 +514,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
           <div className="kb-det-card">
             <h2>{t('Açıklama')}</h2>
-            <p className="kb-det-aciklama" dir="auto">{listing.description || t('Satıcı açıklama eklememiş.')}</p>
+            <p className="kb-det-aciklama" dir="auto">{listing.description || aciklamaDetay || t('Satıcı açıklama eklememiş.')}</p>
           </div>
 
           <div className="kb-det-card">
