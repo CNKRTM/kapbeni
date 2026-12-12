@@ -3,7 +3,8 @@
 //  Burak: „sie sollen wieder eingeblendet werden wenn das geklärt ist … nur ausblenden an front ui und auf der app“.
 //
 //  Je Bereich ein Schalter in site_ayarlari (Standard 0 = ausgeblendet, fehlender Schlüssel = 0):
-//    bereich_arac_goster      → Hauptkategorie „Araba“ (slug araba) samt allen Unterkategorien (auch Kiralık Araçlar)
+//    bereich_arac_goster      → Vasıta: Hauptkategorien „Araba“, „Motosiklet“ und „Diğer Araçlar“ (Fix 20.1) samt allen
+//                               Unterkategorien (auch Kiralık Araçlar)
 //    bereich_emlak_goster     → „Emlak“ (slug emlak), Satılık, Kiralık und Günlük Kiralık (Gesetz 7464)
 //    bereich_kiralama_goster  → „Kiralama“ (slug kiralama), auch Araç Kiralama und Günlük Kiralık
 //  Admin: Kategoriler › „Bölüm görünürlüğü“ (admin/kategori.js, admin_log kategori.bolum).
@@ -24,8 +25,9 @@ const { query } = require('../db/pool');
 
 /** Feste Liste der Bereiche: Wurzel-Slugs (Ebene 1) und Admin-Bezeichnung (Türkisch). */
 const BEREICHE = [
-  { kod: 'arac', anahtar: 'bereich_arac_goster', sluglar: ['araba'], ad: 'Araç / Vasıta (Araba)',
-    aciklama: 'Araba ana kategorisi ve tüm alt kategorileri (Kiralık Araçlar dahil)' },
+  { kod: 'arac', anahtar: 'bereich_arac_goster', sluglar: ['araba', 'motosiklet', 'diger-araclar'],
+    ad: 'Araç / Vasıta (Araba, Motosiklet, Diğer Araçlar)',
+    aciklama: 'Araba, Motosiklet ve Diğer Araçlar ana kategorileri ve tüm alt kategorileri (Kiralık Araçlar dahil)' },
   { kod: 'emlak', anahtar: 'bereich_emlak_goster', sluglar: ['emlak'], ad: 'Emlak',
     aciklama: 'Satılık, kiralık ve günlük kiralık (7464 sayılı Kanun) dahil tüm emlak kategorileri' },
   { kod: 'kiralama', anahtar: 'bereich_kiralama_goster', sluglar: ['kiralama'], ad: 'Kiralama',
@@ -37,7 +39,10 @@ const ANAHTARLAR = BEREICHE.map((b) => b.anahtar);
 // solange der jeweilige Bereich ausgeblendet ist. Nur ganze Wörter/Wortgruppen (kein Präfix: „oto“ ≠ „otomatik“).
 const SPERRWOERTER = {
   arac: ['araba', 'arabalar', 'otomobil', 'otomobiller', 'oto', 'otomotiv', 'arac', 'araclar', 'vasita', 'vasitalar', 'binek arac',
-    'suv', 'pickup', 'kamyonet', 'minivan', 'car', 'cars', 'vehicle', 'vehicles', 'auto', 'autos'],
+    'suv', 'pickup', 'kamyonet', 'minivan', 'car', 'cars', 'vehicle', 'vehicles', 'auto', 'autos',
+    // Fix 20.1: Motosiklet und Diğer Araçlar gehören zu Vasıta
+    'motosiklet', 'motosikletler', 'motorsiklet', 'motorcycle', 'motorrad', 'kamyon', 'kamyonlar', 'otobus', 'karavan',
+    'tekne', 'tekneler', 'motorlu arac', 'motorlu araclar'],
   emlak: ['emlak', 'gayrimenkul', 'konut', 'konutlar', 'daire', 'daireler', 'villa', 'arsa', 'tarla', 'mustakil ev', 'rezidans', 'apart',
     'devre mulk', 'gunluk kiralik', 'real estate', 'immobilie', 'immobilien', 'wohnung', 'apartment'],
   kiralama: ['kiralama', 'kiralik', 'kiraliklar', 'gunluk kiralik', 'rent a car', 'rental', 'rentals', 'vermietung', 'mietwagen'],

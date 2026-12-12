@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.126.1 — 2026-12-12
+
+Fix 20.1: Motosiklet und Diğer Araçlar gehören zu Araç (bereich_arac_goster), Bereichs-Cache im Testprozess
+
 ## 1.126.0 — 2026-12-12
 
 Fix 20: Araç, Emlak und Kiralama per Admin-Schalter ausgeblendet (Web, App, Suche, YZ, API), Front-Auswahl rot

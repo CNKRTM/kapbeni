@@ -222,6 +222,8 @@ async function bereicheAc(anahtarlar = BEREICH_ANAHTAR) {
   const vorher = (await q("SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)", [anahtarlar])).rows;
   for (const k of anahtarlar) await q("INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,'1') ON CONFLICT (anahtar) DO UPDATE SET deger='1', guncelleme=now()", [k]);
   await bekle(6000);
+  // Zwischenspeicher auch im Testprozess neu laden (Tests rufen Routinen wie pgSuche direkt auf)
+  await require('../src/lib/bereich').yenile();
   // Eigener kurzer Pool: das after-Hook der Testdatei kann den gemeinsamen Pool schon beendet haben
   return async () => {
     const p2 = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });

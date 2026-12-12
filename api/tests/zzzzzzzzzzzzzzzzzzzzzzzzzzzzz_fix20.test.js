@@ -25,6 +25,9 @@ const yzk = require('../src/lib/yzKategori');
 const yz = require('../src/lib/yzTaksonomi');
 
 const KOK = { arac: 'araba', emlak: 'emlak', kiralama: 'kiralama' };
+// Fix 20.1: zu Araç gehören auch Motosiklet und Diğer Araçlar
+const ARAC_EK = ['motosiklet', 'diger-araclar'];
+const ALLE_KOK = [...Object.values(KOK), ...ARAC_EK];
 const NUTZER = 641;
 let vorher = {};
 let adminToken = null;
@@ -68,18 +71,21 @@ test('Migration: drei Schalter vorhanden, Standard 0; Kategorien und İlanlar un
 test('Schalter 0: Baum, Flat, Slider und Vorschläge ohne Araç/Emlak/Kiralama', async () => {
   const slugs = await kokSlugs();
   for (const s of Object.values(KOK)) assert.ok(!slugs.includes(s), 'Wurzel sichtbar: ' + s);
-  assert.ok(slugs.includes('telefon') && slugs.includes('motosiklet'), 'andere Bereiche bleiben');
+  for (const s of ARAC_EK) assert.ok(!slugs.includes(s), 'Vasıta-Wurzel sichtbar: ' + s);
+  assert.ok(slugs.includes('telefon') && slugs.includes('elektronik'), 'andere Bereiche bleiben');
   const flat = (await api('GET', '/kategoriler/flat')).body.map((k) => k.slug);
-  for (const s of ['araba', 'emlak', 'kiralama', 'kiralik-araclar', 'araba-araba', 'kiralama-arac-kiralama']) assert.ok(!flat.includes(s), 'flat: ' + s);
+  for (const s of ['araba', 'emlak', 'kiralama', 'kiralik-araclar', 'araba-araba', 'kiralama-arac-kiralama', ...ARAC_EK, 'karavan', 'tekne']) assert.ok(!flat.includes(s), 'flat: ' + s);
   const gunluk = (await q(`SELECT id FROM kategoriler WHERE ad='Günlük Kiralık'`)).rows.map((r) => r.id);
   const flatIds = (await api('GET', '/kategoriler/flat')).body.map((k) => k.id);
   assert.ok(gunluk.every((id) => !flatIds.includes(id)), 'Günlük Kiralık in flat');
   const sl = (await api('GET', '/slider')).body;
   assert.ok(Array.isArray(sl) && sl.length > 0);
-  assert.ok(!sl.some((s) => ['araba', 'emlak', 'kiralama'].includes(s.kategori_slug)), 'Slider-Folie eines ausgeblendeten Bereichs');
+  assert.ok(!sl.some((s) => ALLE_KOK.includes(s.kategori_slug)), 'Slider-Folie eines ausgeblendeten Bereichs');
   const o = (await api('GET', '/arama/oneri?q=kiralik')).body;
   assert.ok(!(o.kategoriAdlari || []).some((k) => bereich.gizliSlug(k.slug)), JSON.stringify(o.kategoriAdlari));
-  assert.ok(!(o.kategoriler || []).some((k) => ['araba', 'emlak', 'kiralama'].includes(k.slug)));
+  assert.ok(!(o.kategoriler || []).some((k) => ALLE_KOK.includes(k.slug)));
+  const o3 = (await api('GET', '/arama/oneri?q=motosiklet')).body;
+  assert.ok(!(o3.kategoriAdlari || []).some((k) => bereich.gizliSlug(k.slug)), 'Motosiklet-Vorschlag');
   const o2 = (await api('GET', '/arama/oneri?q=gunluk kiralik')).body;
   assert.ok(!(o2.kategoriAdlari || []).some((k) => /günlük kiralık/i.test(k.ad)));
 });
@@ -98,7 +104,8 @@ test('Schalter 0: İlan im Bereich (826, nur lesen) weder in Suche, Liste noch p
   // Meili-Index bleibt vollständig (kein Neuaufbau nach dem Einschalten nötig)
   const { oeffentlichSql } = require('../src/lib/oeffentlich');
   assert.ok(!/gbr\.slug/.test(oeffentlichSql('i', { bereich: false })));
-  assert.ok(/gbr\.slug IN \('araba','emlak','kiralama'\)/.test(oeffentlichSql('i').replace(/\s+/g, ' ')));
+  assert.ok(/gbr\.slug IN \('araba','motosiklet','diger-araclar','emlak','kiralama'\)/.test(oeffentlichSql('i').replace(/\s+/g, ' ')));
+  assert.strictEqual((await api('GET', '/arama?kategori=motosiklet')).body.toplam, 0);
 });
 
 test('Schalter 0: POST /ilanlar in Günlük Kiralık / Araba / Kiralama → 403 bereich_kapali (nichts angelegt)', async () => {
@@ -133,11 +140,14 @@ test('Schalter 0: YZ wählt nichts im Bereich und legt nichts an (Sperrliste, au
   assert.strictEqual(emlak.aktif, false, 'für die YZ inaktiv');
   const prompt = await yzk.system1();
   assert.ok(!/\| Emlak( ›|$)/m.test(prompt) && !/\| Kiralama( ›|$)/m.test(prompt) && !/\| Araba( ›|$)/m.test(prompt), 'Bereich im Prompt');
+  assert.ok(!/\| Motosiklet( ›|$)/m.test(prompt) && !/\| Diğer Araçlar( ›|$)/m.test(prompt), 'Vasıta im Prompt');
   assert.ok(/\| Telefon/m.test(prompt));
   // Sperrbegriffe
   assert.strictEqual(bereich.sperrBegriff('Günlük Kiralık Daire'), 'emlak');
   assert.strictEqual(bereich.sperrBegriff('Gayrimenkul'), 'emlak');
   assert.strictEqual(bereich.sperrBegriff('Otomobil'), 'arac');
+  assert.strictEqual(bereich.sperrBegriff('Motosiklet Kaskı'), 'arac');
+  assert.strictEqual(bereich.sperrBegriff('Karavan'), 'arac');
   assert.strictEqual(bereich.sperrBegriff('Otomatik Kapı'), null, 'kein Präfix-Treffer');
   assert.strictEqual(bereich.sperrBegriff('Matkap'), null);
   yzk.attrappeSetzen(async () => ({ ana_ayni_id: 0, alt_ayni_id: 0, ana_uygun: true, alt_uygun: true, yer_uygun: true,
@@ -184,6 +194,8 @@ test('Admin: Bölüm görünürlüğü – jeder Schalter einmal 1 (wie vorher, 
     const k = ana.find((x) => x.slug === KOK[kod]);
     assert.ok(k, 'nach 1 wieder sichtbar: ' + kod);
     if (kod !== 'arac') assert.strictEqual(k.yakinda, true, 'Yakında wie vorher: ' + kod);
+    if (kod === 'arac') for (const s of ARAC_EK) assert.ok(ana.some((x) => x.slug === s), 'nach 1 wieder sichtbar: ' + s);
+    else for (const s of ARAC_EK) assert.ok(!ana.some((x) => x.slug === s), 'nur dieser Bereich: ' + s);
     // nur dieser Bereich ist zurück
     for (const [ak, slug] of Object.entries(KOK)) if (ak !== kod) assert.ok(!ana.some((x) => x.slug === slug));
     if (kod === 'emlak') {
@@ -208,7 +220,7 @@ test('Admin: Bölüm görünürlüğü – jeder Schalter einmal 1 (wie vorher, 
   assert.strictEqual((await adminApi('PATCH', '/kategoriler/bolumler/arac', { token: adminToken, body: { goster: 'evet' } })).status, 400);
   await bekle(6000);
   const slugs = await kokSlugs();
-  for (const s of Object.values(KOK)) assert.ok(!slugs.includes(s), 'am Ende ausgeblendet: ' + s);
+  for (const s of ALLE_KOK) assert.ok(!slugs.includes(s), 'am Ende ausgeblendet: ' + s);
   const w = (await q('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [BEREICH_ANAHTAR])).rows;
   assert.ok(w.every((r) => r.deger === '0'));
 });
