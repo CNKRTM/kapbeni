@@ -116,8 +116,7 @@ async function adayBul(userId, db = { query }) {
              9, ara.created_at
         FROM s0 JOIN ara ON true CROSS JOIN u
        WHERE (ara.kategori_id IS NULL OR s0.kategori_id IN (
-                SELECT kk.id FROM kategoriler kk WHERE kk.id=ara.kategori_id OR kk.ust_id=ara.kategori_id
-                   OR kk.ust_id IN (SELECT k2.id FROM kategoriler k2 WHERE k2.ust_id=ara.kategori_id)))
+                SELECT kk.id FROM kategoriler kk WHERE kk.yol @> ARRAY[ara.kategori_id]))   -- Fix 18: Teilbaum bis Ebene 4
          AND NOT EXISTS (SELECT 1 FROM unnest(string_to_array(ara.begriff, ' ')) w
                           WHERE length(w) >= 2 AND position(w IN s0.baslik_n) = 0)
          AND EXISTS (SELECT 1 FROM unnest(string_to_array(ara.begriff, ' ')) w WHERE length(w) >= 2)

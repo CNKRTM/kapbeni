@@ -38,7 +38,7 @@ test('İlan ver: Kategoriesuche kennt matkap/darbeli/vidalama', () => {
 
 test('İlan ver: Kategoriesuche faltet Türkisch („hoparlor“ findet Hoparlör)', () => {
   const s = lies('components', 'SellModal.tsx');
-  const m = s.match(/const treffer = useMemo\(\(\) => \{[\s\S]*?return out\.slice/);
+  const m = s.match(/const treffer = useMemo\(\(\) => \{[\s\S]*?return out[^\n]*?\.slice/);   // Fix 18: Namenstreffer zuerst (sort)
   assert.ok(m, 'treffer gefunden');
   assert.match(m[0], /const q = tuerkischFalten\(suche\.trim\(\)\)/);
   assert.match(m[0], /tuerkischFalten\(label\)\.includes\(q\)/);

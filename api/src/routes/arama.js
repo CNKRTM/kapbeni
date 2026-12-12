@@ -29,7 +29,8 @@ const metin = (v, max = 100) => String(v == null ? '' : v).trim().slice(0, max)
 let katCache = { zeit: 0, bySlug: new Map() }
 async function kategorien() {
   if (Date.now() - katCache.zeit < 5 * 60 * 1000 && katCache.bySlug.size) return katCache.bySlug
-  const { rows } = await query('SELECT id, ad, slug, ust_id FROM kategoriler WHERE aktif=true')
+  // Fix 18: es_anlamlar (Suchwörter) und level für die Kategorievorschläge
+  const { rows } = await query('SELECT id, ad, slug, ust_id, level, es_anlamlar FROM kategoriler WHERE aktif=true')
   const byId = new Map(rows.map((r) => [r.id, r]))
   const bySlug = new Map()
   for (const r of rows) bySlug.set(r.slug, { ...r, ust: r.ust_id ? byId.get(r.ust_id) || null : null, kinder: rows.filter((x) => x.ust_id === r.id).map((x) => x.id) })
@@ -191,8 +192,7 @@ const SATICI_TIPI_SQL = `(SELECT CASE WHEN u.hesap_tipi='kurumsal' THEN 'kurumsa
 const FOLD = (x) => `translate(lower(translate(COALESCE(${x},''),'İI','ii')),'çğıöşüâîû','cgiosuaiu')`
 const PG_FROM = `FROM ilanlar i
   LEFT JOIN kategoriler k ON k.id=i.kategori_id
-  LEFT JOIN kategoriler k2 ON k2.id=k.ust_id
-  LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id`
+  LEFT JOIN kategoriler k2 ON k2.id=k.ust_id`
 
 function pgWhere(s) {
   const w = [oeffentlichSql('i')]; const p = []
@@ -203,7 +203,8 @@ function pgWhere(s) {
       COALESCE((SELECT string_agg(${FOLD('v.deger')},' ') FROM ilan_ozellik_degerleri v WHERE v.ilan_id=i.id),''))`
     w.push('(' + varianten.map((x) => `${text} LIKE ${add('%' + x + '%')}`).join(' OR ') + ')')
   }
-  if (s.kat) { const x = add(s.kat); w.push(`(${x} IN (k.slug,k2.slug,k3.slug))`) }
+  // Fix 18: Kategorie samt Unterkategorien bis Ebene 4 (kategoriler.yol)
+  if (s.kat) { const x = add(s.kat); w.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=${x})]`) }
   if (s.il) w.push(`${FOLD('i.sehir')} = ${add(falten(s.il))}`)
   if (s.ilce) w.push(`${FOLD('i.ilce')} = ${add(falten(s.ilce))}`)
   if (s.min != null) w.push(`i.fiyat >= ${add(s.min)}`)
@@ -240,10 +241,10 @@ async function pgSuche(s, alanlar) {
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
         WHERE v.ilan_id=i.id) AS ozellik_degerleri
     ${PG_FROM} WHERE ${where} ORDER BY ${order} LIMIT $${n + 1} OFFSET $${n + 2}`, [...params, s.limit, (s.sayfa - 1) * s.limit])
-  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.fiyat, ${SATICI_TIPI_SQL} AS satici_tipi, k.slug s1, k2.slug s2, k3.slug s3 ${PG_FROM} WHERE ${where}`
+  const sub = `SELECT i.id, i.sehir, i.ilce, i.durum, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.fiyat, ${SATICI_TIPI_SQL} AS satici_tipi, (SELECT array_agg(z.slug) FROM kategoriler z WHERE z.id = ANY(k.yol)) ss ${PG_FROM} WHERE ${where}`
   const [cnt, kat, sehir, ilce, durum, fiyat, stip] = await Promise.all([
     query(`SELECT count(*)::int c, count(*) FILTER (WHERE has_video)::int v FROM (${sub}) f`, params),
-    query(`SELECT s, count(*)::int c FROM (${sub}) f CROSS JOIN LATERAL unnest(ARRAY[s1,s2,s3]) s WHERE s IS NOT NULL GROUP BY s`, params),
+    query(`SELECT s, count(*)::int c FROM (${sub}) f CROSS JOIN LATERAL unnest(ss) s WHERE s IS NOT NULL GROUP BY s`, params),
     query(`SELECT sehir s, count(*)::int c FROM (${sub}) f WHERE sehir IS NOT NULL AND sehir<>'' GROUP BY 1`, params),
     s.il ? query(`SELECT ilce s, count(*)::int c FROM (${sub}) f WHERE ilce IS NOT NULL AND ilce<>'' GROUP BY 1`, params) : { rows: [] },
     query(`SELECT durum s, count(*)::int c FROM (${sub}) f WHERE durum IS NOT NULL GROUP BY 1`, params),
@@ -376,11 +377,15 @@ router.get('/oneri', async (req, res) => {
     const t = falten(name).split(' ')
     return woerter.every((w) => [w, ...(SYNONYME[w] || [])].some((x) => t.some((y) => y.startsWith(x))))
   }
-  const tiefe = (k) => (k.ust ? (k.ust.ust_id ? 2 : 1) : 0)
-  const katAdlari = [...kats.values()].filter((k) => passt(k.ad)).sort((a, b) => tiefe(a) - tiefe(b)).slice(0, 3).map((k) => {
-    const oben = k.ust && k.ust.ust_id ? [...kats.values()].find((x) => x.id === k.ust.ust_id) : null
-    return { slug: k.slug, ad: k.ad, yol: [oben && oben.ad, k.ust && k.ust.ad].filter(Boolean).join(' › ') }
-  })
+  // Fix 18: auch über Suchwörter der Kategorie (es_anlamlar, z. B. „matkap“ → Elektrikli Matkap), bis Ebene 4
+  const tiefe = (k) => (k.level || (k.ust ? (k.ust.ust_id ? 3 : 2) : 1))
+  const byIdK = new Map([...kats.values()].map((x) => [x.id, x]))
+  const katAdlari = [...kats.values()].filter((k) => passt(k.ad) || (k.es_anlamlar || []).some((e) => passt(e)))
+    .sort((a, b) => (passt(b.ad) - passt(a.ad)) || (tiefe(a) - tiefe(b))).slice(0, 3).map((k) => {
+      const yol = []; let x = k.ust_id ? byIdK.get(k.ust_id) : null; let n = 0
+      while (x && n++ < 4) { yol.unshift(x.ad); x = x.ust_id ? byIdK.get(x.ust_id) : null }
+      return { slug: k.slug, ad: k.ad, yol: yol.slice(-2).join(' › ') }
+    })
   res.json({ begriffe: begriffe.slice(0, 5), kategoriler, kategoriAdlari: katAdlari, ilanlar, kaynak })
 })
 

@@ -122,7 +122,9 @@ test('Namensregeln: Länge, Zeichen, Marke, Fotowort, Sperrbegriffe', async () =
 });
 
 test('Erkennung: sichere Wahl, Unsicherheit mit 2–3 Vorschlägen, Sperrprodukt, niedrige Konfidenz', async () => {
-  const { rows: subs } = await q(`SELECT id FROM kategoriler WHERE aktif AND COALESCE(parent_id, ust_id)=$1 ORDER BY id LIMIT 3`, [ustKat]);
+  // Fix 18: Blätter unter ustKat – sonst wählt die zweite Stufe (Teilbaum) nach und es gäbe zwei Aufrufe
+  const { rows: subs } = await q(`SELECT id FROM kategoriler k WHERE aktif AND yol @> ARRAY[$1::int] AND id<>$1
+      AND NOT EXISTS (SELECT 1 FROM kategoriler c WHERE COALESCE(c.parent_id, c.ust_id)=k.id) ORDER BY id LIMIT 3`, [ustKat]);
   // sicher
   let calls = attrappe(R1({ adaylar: [{ kategori_id: subs[0].id, guven: 0.93 }, { kategori_id: subs[1].id, guven: 0.4 }] }));
   let r = await yzk.tani({ metin: { baslik: 'ARKO krem' }, userId: NUTZER, kaynak: 'metin' });

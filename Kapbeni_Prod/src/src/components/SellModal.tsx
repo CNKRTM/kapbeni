@@ -280,6 +280,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [hauptId, setHauptId] = useState('')          // Ebene 1 (Slug)
   const [slug, setSlug] = useState('')                // feinste gewaehlte Ebene (Gruppe oder Unterpunkt)
   const [blick, setBlick] = useState('')              // im Schritt Kategorie geoeffnete Hauptkategorie
+  const [blick3, setBlick3] = useState('')            // Fix 18: geöffnete Ebene-3-Kategorie mit Ebene-4-Kindern
   const [suche, setSuche] = useState('')
   const [title, setTitle] = useState(vorgabe?.baslik || '')
   const [price, setPrice] = useState(vorgabe ? nurZiffern(String(Math.round(Number(vorgabe.fiyat) || 0) || '')) : '')
@@ -567,9 +568,11 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const pfad = useMemo(() => {
     if (!haupt) return [] as string[]
     if (slug === haupt.id) return [haupt.label]
-    const gruppe = haupt.gruppen.find((g) => g.id === slug || g.sub.some((s) => s.id === slug))
-    const sub = gruppe?.sub.find((s) => s.id === slug)
-    return [haupt.label, gruppe?.label, sub?.label].filter(Boolean) as string[]
+    // Fix 18: bis Ebene 4
+    const gruppe = haupt.gruppen.find((g) => g.id === slug || g.sub.some((s) => s.id === slug || (s.sub || []).some((x) => x.id === slug)))
+    const sub = gruppe?.sub.find((s) => s.id === slug || (s.sub || []).some((x) => x.id === slug))
+    const blatt = sub?.sub?.find((x) => x.id === slug)
+    return [haupt.label, gruppe?.label, sub?.label, blatt?.label].filter(Boolean) as string[]
   }, [haupt, slug])
 
   // Merkmale der feinsten Ebene laden (die API haengt die Felder der Eltern an).
@@ -672,17 +675,23 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const q = tuerkischFalten(suche.trim())
     if (q.length < 2) return []
     // Sammelliste 27, P7: Name ODER ein Suchwort aus KAT_ES_ANLAM (z. B. „lamba“ → Aydınlatma)
-    const passt = (label: string, slug: string) =>
-      tuerkischFalten(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some((w) => { const k = tuerkischFalten(w); return k.startsWith(q) || q.startsWith(k) })
-    const out: { h: Category; slug: string; titel: string; pfad: string }[] = []
+    // Fix 18: zusätzlich die Suchwörter der Kategorie aus der DB (es) und Ebene 4; Namenstreffer zuerst
+    const wortPasst = (w: string) => { const k = tuerkischFalten(w); return k.length > 1 && (k.startsWith(q) || q.startsWith(k)) }
+    const passt = (label: string, slug: string, es?: string[]) =>
+      tuerkischFalten(label).includes(q) || (KAT_ES_ANLAM[slug] || []).some(wortPasst) || (es || []).some(wortPasst)
+    const out: { h: Category; slug: string; titel: string; pfad: string; name: boolean }[] = []
+    const dazu = (h: Category, slug: string, titel: string, pfad: string) => out.push({ h, slug, titel, pfad, name: tuerkischFalten(titel).includes(q) })
     for (const h of kategoriler) {
-      if (passt(h.label, h.id)) out.push({ h, slug: h.id, titel: h.label, pfad: h.label })
+      if (passt(h.label, h.id)) dazu(h, h.id, h.label, h.label)
       for (const g of h.gruppen) {
-        if (passt(g.label, g.id)) out.push({ h, slug: g.id, titel: g.label, pfad: `${h.label} › ${g.label}` })
-        for (const s of g.sub) if (passt(s.label, s.id)) out.push({ h, slug: s.id, titel: s.label, pfad: `${h.label} › ${g.label} › ${s.label}` })
+        if (passt(g.label, g.id, g.es)) dazu(h, g.id, g.label, `${h.label} › ${g.label}`)
+        for (const s of g.sub) {
+          if (passt(s.label, s.id, s.es)) dazu(h, s.id, s.label, `${h.label} › ${g.label} › ${s.label}`)
+          for (const v of s.sub || []) if (passt(v.label, v.id, v.es)) dazu(h, v.id, v.label, `${h.label} › ${g.label} › ${s.label} › ${v.label}`)
+        }
       }
     }
-    return out.slice(0, 30)
+    return out.sort((a, b) => Number(b.name) - Number(a.name)).slice(0, 30)
   }, [suche, kategoriler])
 
   // ── Medien ──
@@ -856,6 +865,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         if (g.id === k) return { h, slug: g.id, label: `${h.label} › ${g.label}` }
         const u = g.sub.find((x) => x.id === k)
         if (u) return { h, slug: u.id, label: `${h.label} › ${g.label} › ${u.label}` }
+        // Fix 18: Ebene 4
+        for (const s of g.sub) { const v = (s.sub || []).find((x) => x.id === k); if (v) return { h, slug: v.id, label: `${h.label} › ${g.label} › ${s.label} › ${v.label}` } }
       }
     }
     return null
@@ -900,7 +911,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const td = kategoriTreffer(k)
     if (!td) return true   // unbekannter Slug → kein Vorschlag
     if (td.slug === td.h.id) return hauptId === td.h.id
-    return slug === td.slug || !!td.h.gruppen.find((x) => x.id === td.slug)?.sub.some((x) => x.id === slug)
+    return slug === td.slug || !!td.h.gruppen.find((x) => x.id === td.slug)?.sub.some((x) => x.id === slug || (x.sub || []).some((y) => y.id === slug))
+      || !!td.h.gruppen.flatMap((x) => x.sub).find((x) => x.id === td.slug)?.sub?.some((y) => y.id === slug)
   }
   const fotoOneriUygula = (alan: OneriAlan, v: string) => {
     if (alan === 'baslik') { setTitle(v.slice(0, BASLIK_MAX)); badWeg('baslik') }
@@ -1516,15 +1528,31 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         ) : (
           <>
-            <button type="button" className="iv-kback" onClick={() => setBlick('')}>{t('‹ Tüm kategoriler')}</button>
+            <button type="button" className="iv-kback" onClick={() => { setBlick(''); setBlick3('') }}>{t('‹ Tüm kategoriler')}</button>
             <div className="iv-path" style={{ marginBottom: 10 }}><KatIcon icon={offen.icon} /><b>{offen.label}{(offen.yeni || offen.yakinda) && <> <KatEtiket kat={offen} /></>}</b></div>
+            {(() => {
+              // Fix 18: Ebene 3 mit Ebene-4-Kindern – eigene Auswahl (die Ebene-3-Kategorie selbst oder ein Kind)
+              const g3 = offen.gruppen.find((g) => g.sub.some((s) => s.id === blick3))
+              const s3 = g3?.sub.find((s) => s.id === blick3)
+              if (!g3 || !s3 || !s3.sub?.length) return null
+              return (
+                <div className="iv-kgi" style={{ marginBottom: 12 }}>
+                  <button type="button" className="iv-kback" onClick={() => setBlick3('')}>{t('‹ {kat}', { kat: g3.label })}</button>
+                  <button type="button" onClick={() => waehle(offen, s3.id, s3.label)}>{s3.label}<span>{t('Tümü →')}</span></button>
+                  <div className="iv-subs">
+                    {s3.sub.map((v) => <button key={v.id} type="button" onClick={() => waehle(offen, v.id, v.label)}>{v.label}</button>)}
+                  </div>
+                </div>
+              )
+            })()}
             <div className="iv-kgl">
               {offen.gruppen.map((g, n) => (
                 <div key={g.id} className="iv-kgi" style={{ animationDelay: `${n * 30}ms` }}>
                   <button type="button" onClick={() => waehle(offen, g.id, g.label)}>{g.label}<span>{g.sub.length ? t('Tümü →') : t('Seç →')}</span></button>
                   {g.sub.length > 0 && (
                     <div className="iv-subs">
-                      {g.sub.map((s) => <button key={s.id} type="button" onClick={() => waehle(offen, s.id, s.label)}>{s.label}</button>)}
+                      {g.sub.map((s) => <button key={s.id} type="button" aria-expanded={s.sub?.length ? blick3 === s.id : undefined}
+                        onClick={() => (s.sub?.length ? setBlick3(s.id) : waehle(offen, s.id, s.label))}>{s.label}{s.sub?.length ? ' ›' : ''}</button>)}
                     </div>
                   )}
                 </div>

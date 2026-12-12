@@ -57,9 +57,9 @@ const TMP_DIR = `${process.env.UPLOAD_DIR}/tmp`;
 const KIRALAMA_SLUGS = new Set(['kiralama', 'kiralik-araclar']);
 async function kiralamaMi(kategoriId) {
   if (kategoriId == null || kategoriId === '' || isNaN(Number(kategoriId))) return false;
-  const { rows } = await query(`SELECT k.slug, k2.slug AS s2, k3.slug AS s3 FROM kategoriler k
-      LEFT JOIN kategoriler k2 ON k2.id=k.ust_id LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id WHERE k.id=$1`, [Number(kategoriId)]);
-  return !!rows[0] && [rows[0].slug, rows[0].s2, rows[0].s3].some((x) => KIRALAMA_SLUGS.has(x));
+  // Fix 18: ganze Kette über kategoriler.yol (bis 4 Ebenen)
+  const { rows } = await query(`SELECT z.slug FROM kategoriler k JOIN kategoriler z ON z.id = ANY(k.yol) WHERE k.id=$1`, [Number(kategoriId)]);
+  return rows.some((r) => KIRALAMA_SLUGS.has(r.slug));
 }
 // Formularwert (Text aus multipart) -> boolean; fehlt er, gilt der Standard.
 const jaNein = (v, standard) => (v === undefined || v === null || v === '' ? standard
@@ -226,8 +226,9 @@ router.get('/', async (req, res) => {
     const offset = (Math.max(1,+sayfa)-1)*limit;
     const slug = kategori_slug || kategori;
     const where = [oeffentlichSql('i')]; const params=[]; let p=1;
-    if (slug) { where.push(`(k.slug=$${p} OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$${p}) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$${p})))`); params.push(slug); p++; }
-    if (alt_kategori){ where.push(`(k.slug=$${p} OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$${p}))`); params.push(alt_kategori); p++; }
+    // Fix 18: Kategorie samt aller Unterkategorien (bis Ebene 4) über den Pfad kategoriler.yol
+    if (slug) { where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(slug); p++; }
+    if (alt_kategori){ where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(alt_kategori); p++; }
     if (il){ where.push(`i.sehir ILIKE $${p}`); params.push('%'+(await ilAd(il))+'%'); p++; }
     else if (sehir){ where.push(`i.sehir ILIKE $${p}`); params.push('%'+sehir+'%'); p++; }
     if (ilce){ where.push(`i.ilce ILIKE $${p}`); params.push('%'+ilce+'%'); p++; }
@@ -266,7 +267,7 @@ router.get('/', async (req, res) => {
     let zirve=[], plus=[];
     if (slug) {
       const stripFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
-        WHERE ${oeffentlichSql('i')} AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1) OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))`;
+        WHERE ${oeffentlichSql('i')} AND k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$1)]`;
       const stripSel = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.durum,true AS super,(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
       zirve = (await query(`${stripSel} ${stripFrom} AND ${superSql('i')} ORDER BY RANDOM() LIMIT 20`,[slug])).rows;
       plus  = zirve.slice(0, 10);
@@ -287,9 +288,9 @@ router.get('/kategori-sayilar', async (req,res)=>{
     const { rows } = await query(`
       SELECT alt.id, alt.ad, alt.slug, COUNT(i.id)::int as ilan_sayisi
       FROM kategoriler alt
-      LEFT JOIN kategoriler d ON d.ust_id=alt.id
-      LEFT JOIN ilanlar i ON (i.kategori_id=alt.id OR i.kategori_id=d.id) AND ${oeffentlichSql('i')}
-      WHERE alt.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
+      LEFT JOIN kategoriler d ON d.yol @> ARRAY[alt.id]
+      LEFT JOIN ilanlar i ON i.kategori_id=d.id AND ${oeffentlichSql('i')}
+      WHERE alt.ust_id=(SELECT id FROM kategoriler WHERE slug=$1) AND alt.aktif=true
       GROUP BY alt.id, alt.ad, alt.slug ORDER BY alt.sira`,[slug]);
     res.json(rows);
   }catch(e){ res.status(500).json({hata:e.message}); }
@@ -352,14 +353,15 @@ router.get('/:uuid', async (req, res) => {
               -- Stufe A: T.C. nur hinterlegt (Hash vorhanden) — ohne den Hash selbst auszuliefern
               (u.tc_dogrulama_durumu='dogrulandi') as satici_tc_kayitli,
               (SELECT COUNT(*)::int FROM ilanlar x WHERE x.user_id=u.id AND ${oeffentlichSql('x')}) as satici_aktif_ilan,
-              COALESCE(k3.slug, k2.slug, k.slug) as ana_kategori_slug,
-              (SELECT string_agg(z.ad, ' › ' ORDER BY z.tiefe DESC) FROM (VALUES (k3.ad,3),(k2.ad,2),(k.ad,1)) z(ad,tiefe) WHERE z.ad IS NOT NULL) as kategori_yolu,
-              ('kiralik-araclar' IN (k.slug, COALESCE(k2.slug,''), COALESCE(k3.slug,''))) as kiralik_arac
+              (SELECT z.slug FROM kategoriler z WHERE z.id = k.yol[1]) as ana_kategori_slug,
+              -- Fix 18: Pfad bis Ebene 4 über kategoriler.yol
+              (SELECT string_agg(z.ad, ' › ' ORDER BY array_position(k.yol, z.id)) FROM kategoriler z WHERE z.id = ANY(k.yol)) as kategori_yolu,
+              EXISTS (SELECT 1 FROM kategoriler z WHERE z.id = ANY(k.yol) AND z.slug='kiralik-araclar') as kiralik_arac,
+              -- Fix 18: Google-Kategorie (nur intern, structured data) = nächster zugeordneter Knoten im Pfad
+              (SELECT z.google_id FROM kategoriler z WHERE z.id = ANY(k.yol) AND z.google_id IS NOT NULL ORDER BY array_position(k.yol, z.id) DESC LIMIT 1) as google_kategori_id
        FROM ilanlar i
        JOIN users u ON u.id=i.user_id
        LEFT JOIN kategoriler k ON k.id=i.kategori_id
-       LEFT JOIN kategoriler k2 ON k2.id=k.ust_id
-       LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id
        LEFT JOIN kyc_results kc ON kc.user_id=u.id
        WHERE ${/^\d+$/.test(String(req.params.uuid)) ? "i.id=$1::int" : "i.uuid=$1"}`, [req.params.uuid] /* Stufe E: numerische Kennung = id statt 22P02/500 */
     );
@@ -445,11 +447,9 @@ router.get('/:uuid/benzer', async (req, res) => {
 
     let gleich = [];
     if (z.kategori_id) {
-      // Kategorie selbst + alle Unterkategorien (zwei Ebenen, wie in GET /).
+      // Kategorie selbst + alle Unterkategorien (Fix 18: über kategoriler.yol, bis Ebene 4).
       gleich = (await query(
-        `${SEL} AND (i.kategori_id=$2
-             OR i.kategori_id IN (SELECT id FROM kategoriler WHERE ust_id=$2)
-             OR i.kategori_id IN (SELECT id FROM kategoriler WHERE ust_id IN (SELECT id FROM kategoriler WHERE ust_id=$2)))
+        `${SEL} AND i.kategori_id IN (SELECT id FROM kategoriler WHERE yol @> ARRAY[$2::int])
          ${ORD.replace('$%L%', '$3')}`, [z.id, z.kategori_id, limit])).rows;
     }
 
@@ -461,9 +461,7 @@ router.get('/:uuid/benzer', async (req, res) => {
       // und ein Inserat ohne Kategorie sonst still aus dem Auffueller fiele.
       diger = (await query(
         `${SEL} AND ($2::int IS NULL OR COALESCE(i.kategori_id, -1) NOT IN (
-             SELECT $2::int
-             UNION ALL SELECT id FROM kategoriler WHERE ust_id=$2
-             UNION ALL SELECT id FROM kategoriler WHERE ust_id IN (SELECT id FROM kategoriler WHERE ust_id=$2)))
+             SELECT id FROM kategoriler WHERE yol @> ARRAY[$2::int]))
          ${ORD.replace('$%L%', '$3')}`, [z.id, z.kategori_id, fehlt])).rows;
     }
 

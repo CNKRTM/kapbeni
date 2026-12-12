@@ -23,6 +23,11 @@ export interface SubCategory {
   label: string
   group?: string    // Ebene-2-Name; bildet die Spalten im Mega-Menü
   adet: number      // aktive Inserate inkl. Unterkategorien
+  /** Fix 18: Ebene (3 oder 4); Ebene 4 hängt als `sub` am Ebene-3-Eintrag der Gruppe */
+  ebene?: number
+  sub?: SubCategory[]
+  /** Fix 18: Suchwörter der Kategorie (kategoriler.es_anlamlar, TR + ASCII-Varianten) */
+  es?: string[]
 }
 
 /** Ebene 2 mit ihren Ebene-3-Kindern — Grundlage für den Kategori gezgini (UI A Stufe 1). */
@@ -31,7 +36,8 @@ export interface KategoriGrubu {
   dbId: number
   label: string
   adet: number
-  sub: SubCategory[]   // nur Ebene 3
+  sub: SubCategory[]   // Ebene 3 (mit Ebene 4 in sub[].sub)
+  es?: string[]
 }
 
 export interface Category {
@@ -83,9 +89,10 @@ export const KATEGORI_FOTO: Record<string, string> = Object.fromEntries(
 
 // ceviriler: Übersetzungen automatisch angelegter Kategorien (Paket E, kategoriler.ceviriler), sonst fehlt das Feld
 type Ceviriler = Partial<Record<string, string>> | null
-interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number; ceviriler?: Ceviriler }
-interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[]; ceviriler?: Ceviriler }
-interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; ceviriler?: Ceviriler; yeni?: boolean | number | string | null; yakinda?: boolean | number | string | null }
+// Fix 18: Ebene 4 als `cocuklar` am Ebene-3-Knoten, Suchwörter als `es`
+interface ApiDetay { id: number; ad: string; slug: string; adet: number; adet_direkt: number; ceviriler?: Ceviriler; es?: string[]; cocuklar?: ApiDetay[] }
+interface ApiAlt { id: number; ad: string; slug: string; adet: number; adet_direkt: number; detaylar: ApiDetay[]; ceviriler?: Ceviriler; es?: string[] }
+interface ApiAna { id: number; ad: string; slug: string; icon: string; adet: number; adet_direkt: number; altKategoriler: ApiAlt[]; ceviriler?: Ceviriler; es?: string[]; yeni?: boolean | number | string | null; yakinda?: boolean | number | string | null }
 
 /** `yeni` robust lesen: true/1/'1'/'true' = ja, alles andere (auch fehlend) = nein. */
 const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true' || v === 't'
@@ -97,6 +104,12 @@ const istYeni = (v: unknown) => v === true || v === 1 || v === '1' || v === 'tru
 // Name in der aktiven Sprache: erst die DB-Übersetzung (YZ-Kategorien), dann der statische Katalog, sonst Türkisch
 const kAd = (x: { ad: string; ceviriler?: Ceviriler }) => (x.ceviriler && x.ceviriler[aktifDil()]) || tk(x.ad)
 
+// Ebene 3 mit ihren Ebene-4-Kindern (Fix 18)
+const detay = (d: ApiDetay, al: ApiAlt): SubCategory => ({
+  id: d.slug, dbId: d.id, label: kAd(d), group: al.ad, adet: d.adet ?? 0, ebene: 3, ...(d.es ? { es: d.es } : {}),
+  ...(d.cocuklar && d.cocuklar.length ? { sub: d.cocuklar.map(c => ({ id: c.slug, dbId: c.id, label: kAd(c), group: al.ad, adet: c.adet ?? 0, ebene: 4, ...(c.es ? { es: c.es } : {}) })) } : {}),
+})
+
 export function adapt(api: ApiAna[]): Category[] {
   return (api || []).map(a => ({
     id: a.slug,
@@ -105,13 +118,14 @@ export function adapt(api: ApiAna[]): Category[] {
     // Liefert die DB schon eine Tabler-Klasse (neue Kategorien), gilt sie; sonst die Zuordnung oben
     icon: (a.icon && a.icon.startsWith('ti-') ? a.icon : TABLER_ICON[a.slug]) || a.icon || 'ti-package',
     adet: a.adet ?? 0,
+    // flach: Ebene 2, 3 und 4 (Fix 18) – für Slug-Suche, Namen und Hauptkategorie
     sub: (a.altKategoriler || []).flatMap(al => [
-      { id: al.slug, dbId: al.id, label: kAd(al), group: al.ad, adet: al.adet ?? 0 },
-      ...(al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: kAd(d), group: al.ad, adet: d.adet ?? 0 })),
+      { id: al.slug, dbId: al.id, label: kAd(al), group: al.ad, adet: al.adet ?? 0, ebene: 2, ...(al.es ? { es: al.es } : {}) },
+      ...(al.detaylar || []).flatMap(d => { const x = detay(d, al); return [x, ...(x.sub || [])] }),
     ]),
     gruppen: (a.altKategoriler || []).map(al => ({
-      id: al.slug, dbId: al.id, label: kAd(al), adet: al.adet ?? 0,
-      sub: (al.detaylar || []).map(d => ({ id: d.slug, dbId: d.id, label: kAd(d), group: al.ad, adet: d.adet ?? 0 })),
+      id: al.slug, dbId: al.id, label: kAd(al), adet: al.adet ?? 0, ...(al.es ? { es: al.es } : {}),
+      sub: (al.detaylar || []).map(d => detay(d, al)),
     })),
     yeni: istYeni(a.yeni),
     yakinda: istYeni(a.yakinda),

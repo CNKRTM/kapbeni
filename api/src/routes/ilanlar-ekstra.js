@@ -16,8 +16,8 @@ router.get('/boosted', async (req, res) => {
     // Stufe E: optional ?kategori=<slug> – nur Süper-İlanlar dieser Kategorie samt zwei Unterebenen
     // (vorher zeigte die Kategorieseite Süper-İlanlar aus allen Kategorien, z. B. Karavan auf Yapı Market)
     const slug = typeof req.query.kategori === 'string' && /^[a-z0-9-]{1,80}$/.test(req.query.kategori) ? req.query.kategori : null;
-    const katSql = slug ? `AND (k.slug=$1 OR k.ust_id=(SELECT id FROM kategoriler WHERE slug=$1)
-        OR k.ust_id IN (SELECT id FROM kategoriler WHERE ust_id=(SELECT id FROM kategoriler WHERE slug=$1)))` : '';
+    // Fix 18: Teilbaum über kategoriler.yol (bis Ebene 4)
+    const katSql = slug ? `AND k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$1)]` : '';
     const { rows } = await pool.query(`
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.boost_bitis, true AS super, i.ilan_no, i.ilan_numarasi, i.views,
              kb_gorunen_ad(u) AS satici_ad,

@@ -9,6 +9,8 @@
 //  - Nur öffentliche İlanlar (lib/oeffentlich) bekommen Titel/Bild; sonst die allgemeinen Tags der Startseite.
 //  - og:image = Titelbild (_lg), nach „Arka planı kaldır“ die freigestellte Fassung (lib/bild.anaFotoSql).
 //  - Texte Türkisch (Standardsprache); Inhalte der Nutzer werden nicht übersetzt.
+//  - Fix 18: İlan-Seiten tragen product:category und JSON-LD Product mit google_product_category =
+//    Google-ID des nächsten zugeordneten Knotens im Kategoriepfad (nur die Zahl, kein Google-Name).
 // ════════════════════════════════════════════════════════════════════════════
 const router = require('express').Router();
 const fs = require('fs');
@@ -45,16 +47,26 @@ function kok(req) {
 const mutlak = (k, u) => (!u ? null : /^https:\/\//.test(u) ? u : u.startsWith('/') ? k + u : null);
 
 /** Tags als HTML (alles escaped). */
-function etiketler({ baslik, aciklama, resim, url, tur = 'website' }) {
+function etiketler({ baslik, aciklama, resim, url, tur = 'website', urun = null }) {
   const m = [
     ['property', 'og:site_name', SITE_AD], ['property', 'og:type', tur], ['property', 'og:title', baslik],
     ['property', 'og:description', aciklama], ['property', 'og:url', url], ['property', 'og:locale', 'tr_TR'],
     ...(resim ? [['property', 'og:image', resim], ['property', 'og:image:alt', baslik]] : []),
     ['name', 'twitter:card', resim ? 'summary_large_image' : 'summary'], ['name', 'twitter:title', baslik],
     ['name', 'twitter:description', aciklama], ...(resim ? [['name', 'twitter:image', resim]] : []),
+    ...(urun && urun.google ? [['property', 'product:category', String(urun.google)]] : []),
   ];
   return '<!-- og:start -->\n    ' + m.map(([a, k, v]) => `<meta ${a}="${k}" content="${kacis(v)}" />`).join('\n    ')
-    + `\n    <link rel="canonical" href="${kacis(url)}" />\n    <!-- og:end -->`;
+    + `\n    <link rel="canonical" href="${kacis(url)}" />` + (urun ? '\n    ' + jsonLd(urun) : '') + '\n    <!-- og:end -->';
+}
+
+/** Fix 18: JSON-LD Product/Offer. „<“ wird maskiert, damit kein Nutzertext das Skript beenden kann. */
+function jsonLd(u) {
+  const d = { '@context': 'https://schema.org', '@type': 'Product', name: u.ad, ...(u.aciklama ? { description: u.aciklama } : {}),
+    ...(u.resim ? { image: [u.resim] } : {}), url: u.url,
+    ...(u.google ? { category: String(u.google), additionalProperty: [{ '@type': 'PropertyValue', name: 'google_product_category', value: String(u.google) }] } : {}),
+    ...(u.fiyat > 0 ? { offers: { '@type': 'Offer', price: String(u.fiyat), priceCurrency: 'TRY', availability: 'https://schema.org/InStock', url: u.url } } : {}) };
+  return `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, '\\u003c')}</script>`;
 }
 
 /** index.html mit eigenen Tags, Titel, Beschreibung und Hash-Umleitung. */
@@ -87,13 +99,17 @@ router.get('/ilan/:id', async (req, res) => {
   let o = { ...STANDARD, resim: mutlak(k, STANDARD.resim), url: `${k}/ilan/${encodeURIComponent(id)}` };
   try {
     if (UUID_RE.test(id) || /^\d{1,10}$/.test(id)) {
-      const { rows: [i] } = await query(`SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.sehir, ${anaFotoSql('i')} AS foto
+      const { rows: [i] } = await query(`SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.sehir, ${anaFotoSql('i')} AS foto,
+          (SELECT z.google_id FROM kategoriler k JOIN kategoriler z ON z.id = ANY(k.yol)
+            WHERE k.id = i.kategori_id AND z.google_id IS NOT NULL ORDER BY array_position(k.yol, z.id) DESC LIMIT 1) AS google
         FROM ilanlar i WHERE ${UUID_RE.test(id) ? 'i.uuid=$1::uuid' : 'i.id=$1::int'} AND ${oeffentlichSql('i')}`, [id]);
       if (i) {
         const teile = [fiyatTL(i.fiyat), i.sehir].filter(Boolean).join(' · ');
         const metin = kisa(i.aciklama, 160);
         o = { tur: 'product', baslik: `${kisa(i.baslik, 90)} | ${SITE_AD}`, aciklama: kisa([teile, metin].filter(Boolean).join(' – '), 200) || STANDARD.aciklama,
           resim: mutlak(k, i.foto) || o.resim, url: `${k}/ilan/${i.uuid}` };
+        o.urun = { ad: kisa(i.baslik, 150), aciklama: kisa(i.aciklama, 500), resim: mutlak(k, i.foto), url: o.url,
+          fiyat: Number(i.fiyat) || 0, google: i.google || null };
       }
     }
   } catch (e) { console.warn('[og] ilan:', e.message); }
@@ -122,4 +138,4 @@ router.get('/satici/:id', async (req, res) => {
 });
 
 module.exports = router;
-module.exports._test = { etiketler, sayfa, kacis, indexHtml };
+module.exports._test = { etiketler, sayfa, kacis, indexHtml, jsonLd };

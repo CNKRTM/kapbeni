@@ -103,9 +103,11 @@ export default function KategoriGezgini({ startId, onKapat, onSec }: Props) {
                           {g.label}<span>{t('Tümü →')}</span>
                         </button>
                         <div className="subs">
-                          {g.sub.map((s) => (
+                          {/* Fix 18: lange Listen (Google-Taxonomie) gekürzt; der Rest über die Gruppe */}
+                          {g.sub.slice(0, 12).map((s) => (
                             <button type="button" key={s.id} onClick={() => sec(s.id)}>{s.label}</button>
                           ))}
+                          {g.sub.length > 12 && <button type="button" onClick={() => sec(g.id)}>{t('+{n} daha', { n: g.sub.length - 12 })}</button>}
                         </div>
                       </div>
                     ) : (

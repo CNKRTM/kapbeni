@@ -3663,6 +3663,10 @@ async function katYzCevir(pre,yol){
 async function katAkt(fn){ try{ const r=await fn(); return r; }catch(e){ return null; } }
 const katYol=(d,id)=>{ const out=[]; let k=d.find(x=>x.id===id); while(k){ out.unshift(k.ad); k=d.find(x=>x.id===k.ust_id); } return out.join(' › '); };
 
+// Fix 18: Filter über dem Baum (Kontrol listesi, gizli, Google eşlemesiz, Google kaynaklı, Suche) – Treffer flach mit Pfad
+let KAT_FILTER=localStorage.getItem('kp_kat_filter')||'', KAT_ARA='';
+function katFilterSetzen(f){ KAT_FILTER=f; localStorage.setItem('kp_kat_filter',f); vKategoriler(); }
+function katAraSetzen(v){ KAT_ARA=v; clearTimeout(window._katAraT); window._katAraT=setTimeout(()=>{ vKategoriler(); setTimeout(()=>{ const e=el('kat-ara'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },0); },350); }
 async function vKategoriler(){
   const {arg}=aktuelleRoute();
   if(arg==='ozellikler') return vOzellikler();
@@ -3682,21 +3686,37 @@ async function vKategoriler(){
       <span style="flex:1;min-width:180px"><b style="color:#1a2e4a">${escH(k.ad)}</b>
         <span style="font-size:11.5px;color:#94a3b8"> · ${escH(k.slug)}</span>
         ${k.aktif===false?' <span class="badge gray">GİZLİ</span>':''}${k.yz_olusturdu?' <span class="badge purple" title="YZ tarafından açıldı">YZ</span>':''}
+        ${k.kontrol?` <span class="badge amber" title="${escH(k.kontrol_grund||'Hukuki kontrol')}">KONTROL LİSTESİ</span>`:''}
+        ${k.google_id?` <span class="badge gray" title="Google eşlemesi (yalnız iç kullanım): ${escH(k.google_yol||'')} · ${escH(k.google_eslesme||'')}">G ${k.google_id}</span>`:''}
+        <span class="badge gray" title="Seviye">S${k.level||tiefe+1}</span>
         <span class="badge ${cs===6?'green':'amber'}" title="Çeviri: ${cs}/6 dil">Çeviri ${cs}/6</span>
         <span style="font-size:12px;color:#64748b"> · ${ki.length} alt · ${n} ilan${k.ilan&&k.ilan!==n?` (${k.ilan} doğrudan)`:''}</span></span>
       ${yaz?`<span style="display:flex;gap:4px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" onclick="katDuzenle(${k.id})">Düzenle</button>
-        ${(k.level||tiefe+1)<3?`<button class="btn btn-secondary btn-sm" onclick="katYeniAc(${k.id})">+ Alt</button>`:''}
+        ${(k.level||tiefe+1)<4?`<button class="btn btn-secondary btn-sm" onclick="katYeniAc(${k.id})">+ Alt</button>`:''}
         <button class="btn btn-secondary btn-sm" onclick="katTasiAc(${k.id})">Taşı</button>
         ${k.ilan?`<button class="btn btn-secondary btn-sm" onclick="katIlanTasiAc(${k.id})">İlanları taşı (${k.ilan})</button>`:''}
         <button class="btn btn-secondary btn-sm" ${k.aktif===false?'':'style="color:#b91c1c"'} onclick="katAktif(${k.id},${k.aktif===false})">${k.aktif===false?'Göster':'Gizle'}</button></span>`:''}
       <a href="#/kategoriler/ozellikler?k=${k.id}" style="font-size:12px;color:#b61722;font-weight:700;text-decoration:none">Özellikler${k.ozellik?` (${k.ozellik})`:''} →</a>
     </div>${offen?ki.map((c,j)=>zeile(c,tiefe+1,ki.length,j)).join(''):''}`; };
+  const kontrolN=d.filter(k=>k.kontrol).length, ohneG=d.filter(k=>!k.google_id).length, seviye=[1,2,3,4].map(l=>d.filter(k=>(k.level||1)===l).length);
+  const araF=trLowerA(KAT_ARA);
+  const filtre=KAT_FILTER||araF?d.filter(k=>(!KAT_FILTER||(KAT_FILTER==='kontrol'&&k.kontrol)||(KAT_FILTER==='gizli'&&k.aktif===false)||(KAT_FILTER==='googlesiz'&&!k.google_id)||(KAT_FILTER==='google'&&k.kaynak==='google'))
+      &&(!araF||trLowerA(k.ad).includes(araF)||String(k.slug).includes(araF)||String(k.google_id||'')===araF)):null;
   V(katKopf('kategoriler')+`<div class="card" style="margin-bottom:12px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <p style="font-size:13.5px;color:#64748b;margin:0;flex:1;min-width:240px">${ana.length} ana kategori · ${d.length} kategori toplam${gizli?` · ${gizli} gizli`:''} · ${eksik} kategoride çeviri eksik</p>
+    <p style="font-size:13.5px;color:#64748b;margin:0;flex:1;min-width:240px">${ana.length} ana kategori · ${d.length} kategori toplam (seviye 1–4: ${seviye.join(' / ')})${gizli?` · ${gizli} gizli`:''}${kontrolN?` · ${kontrolN} kontrol listesinde`:''} · ${eksik} kategoride çeviri eksik</p>
     ${yaz?`<button class="btn btn-primary btn-sm" onclick="katYeniAc(null)">+ Ana kategori</button>
     <button class="btn btn-secondary btn-sm" onclick="katMeili()" title="Tüm yayındaki ilanları arama dizinine yeniden yazar">Arama dizinini yenile</button>`:''}</div>
-    <div class="card-body" style="padding-top:0;font-size:12px;color:#64748b;line-height:1.6">Ad değişince adres (slug) değişmez; bağlantılar ve vitrin geçerli kalır. Kategoriler silinmez: içinde ilan olmayan kategori <b>gizlenir</b>, ilanı olan kategoride önce ilanlar başka kategoriye taşınır. Ad, taşıma ve ilan taşıma sonrası arama dizini otomatik güncellenir. En fazla 3 seviye.</div></div>
+    <div class="card-body" style="padding-top:0;font-size:12px;color:#64748b;line-height:1.6">Ad değişince adres (slug) değişmez; bağlantılar ve vitrin geçerli kalır. Kategoriler silinmez: içinde ilan olmayan kategori <b>gizlenir</b>, ilanı olan kategoride önce ilanlar başka kategoriye taşınır. Ad, taşıma ve ilan taşıma sonrası arama dizini otomatik güncellenir. En fazla 4 seviye.
+      <br><b>Kontrol listesi</b>: hukuki açıdan netleşmemiş kategoriler gizli gelir; tek tek <b>Göster</b> ile açılabilir (yönetim kaydına yazılır). <b>G</b> = Google ürün sınıflandırması eşlemesi; yalnız iç kullanım (arama, yapılandırılmış veri), sitede görünen adlar Kap Beni'nin kendi adlarıdır.</div>
+    <div class="card-body" style="padding-top:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="kat-filtre" onchange="katFilterSetzen(this.value)" style="padding:5px 8px;font-size:13px">
+        ${[['','Tüm ağaç'],['kontrol',`Kontrol listesi (${kontrolN})`],['gizli',`Gizli (${gizli})`],['googlesiz',`Google eşlemesiz (${ohneG})`],['google','Google kaynaklı']].map(([v,l])=>`<option value="${v}" ${KAT_FILTER===v?'selected':''}>${escH(l)}</option>`).join('')}
+      </select>
+      <input id="kat-ara" placeholder="Kategori ara (ad, adres, Google no)" value="${escH(KAT_ARA)}" oninput="katAraSetzen(this.value)" style="padding:5px 8px;font-size:13px;min-width:240px">
+      ${filtre?`<span style="font-size:12.5px;color:#64748b">${filtre.length} sonuç${filtre.length>300?' (ilk 300)':''}</span>`:''}
+    </div></div>
+  ${filtre?`<div class="card"><div class="card-body" style="padding:8px 16px">${filtre.slice(0,300).map(k=>`<div style="font-size:11.5px;color:#94a3b8;padding-top:6px">${escH(katYol(d,k.ust_id)||'—')}</div>${zeile(k,0,1,0).replace(/onclick="katSirala[^"]*"/g,'disabled')}`).join('')||'<p style="color:#64748b">Sonuç yok</p>'}</div></div>`:`
   <div style="display:grid;gap:12px" id="kat-grid">
     ${ana.map((k,i)=>{ const abgelaufen=k.yeni&&k.yeni_bitis&&k.yeni_bitis<new Date().toISOString().slice(0,10);
       return `<div class="card"><div class="card-body" style="padding:12px 16px">
@@ -3709,15 +3729,20 @@ async function vKategoriler(){
         ${abgelaufen?'<span style="color:#b45309">Süresi doldu, sitede gösterilmiyor</span>':''}`:''}
         <span style="color:#94a3b8">Simge: ${escH(k.icon||'—')}</span></div>
       </div></div>`; }).join('')}
-  </div>`);
+  </div>`}`);
 }
-function katYeniAc(ustId){
+const trLowerA=s=>String(s||'').toLocaleLowerCase('tr-TR').trim();
+async function katYeniAc(ustId){
   const d=KAT_LISTE||[]; const u=d.find(x=>x.id===ustId);
+  // Fix 18: Google-Unterknoten als interne Zuordnung anbieten (Name bleibt eigene Formulierung)
+  const galt=u&&u.google_id?await api('/kategoriler/'+u.id+'/google-alt').catch(()=>[]):[];
   katModal(u?`Alt kategori: ${u.ad}`:'Yeni ana kategori',`${u?`<p style="font-size:12.5px;color:#64748b;margin:0">Üst: ${escH(katYol(d,u.id))}</p>`:''}
+    ${galt.length?`<div><label for="kn-google">Google eşlemesi (isteğe bağlı, yalnız iç kullanım)</label><select id="kn-google"><option value="">— yok —</option>${galt.map(g=>`<option value="${g.id}">${escH(g.yol_tr.split(' > ').pop())} (${g.id})${g.durum==='pruefen'?' · kontrol listesi, gizli açılır':''}</option>`).join('')}</select>
+      <p style="font-size:11.5px;color:#94a3b8;margin:4px 0 0">Google adı sitede gösterilmez; aşağıya kendi adını yaz.</p></div>`:''}
     ${katCevFelder('kn','',null,u?katYol(d,u.id):'')}
     ${u?'':`<div><label for="kn-icon">Simge (Tabler, ör. ti-car)</label><input id="kn-icon" maxlength="60" placeholder="ti-package"></div>`}
     <p style="font-size:12px;color:#64748b;margin:0">Kategori hemen sitede görünür (${u?'üst kategorinin sonunda':'ana kategorilerin sonunda'}). Adres ad üzerinden otomatik oluşturulur.</p>`,
-    'Oluştur',async()=>{ const r=await apiOk('/kategoriler',{method:'POST',body:JSON.stringify({ad:el('kn-ad').value.trim(),ust_id:ustId,ceviriler:katCevLesen('kn'),icon:el('kn-icon')?.value.trim()||''})});
+    'Oluştur',async()=>{ const r=await apiOk('/kategoriler',{method:'POST',body:JSON.stringify({ad:el('kn-ad').value.trim(),ust_id:ustId,ceviriler:katCevLesen('kn'),icon:el('kn-icon')?.value.trim()||'',google_id:el('kn-google')?.value?+el('kn-google').value:null})});
       if(ustId){ KAT_OFFEN.add(ustId); localStorage.setItem('kp_kat_acik',JSON.stringify([...KAT_OFFEN])); }
       showToast('Kategori oluşturuldu ✓ ('+r.slug+')'); vKategoriler(); });
 }
@@ -3732,7 +3757,7 @@ function katDuzenle(id){
 }
 async function katSirala(id,yon){ await apiOk('/kategoriler/'+id+'/sirala',{method:'POST',body:JSON.stringify({yon})}).catch(()=>null); vKategoriler(); }
 // Ziel-Auswahl: alle sichtbaren Kategorien als eingerückte Liste (optional ohne Teilbaum von ausserId)
-function katZielOptionen(d,{ausserId=null,maxLevel=3,leer=''}={}){
+function katZielOptionen(d,{ausserId=null,maxLevel=4,leer=''}={}){
   const verboten=new Set(); if(ausserId){ const lauf=id=>{ verboten.add(id); d.filter(x=>x.ust_id===id).forEach(c=>lauf(c.id)); }; lauf(ausserId); }
   const sirali=a=>[...a].sort((x,y)=>((x.sort_order??x.sira??0)-(y.sort_order??y.sira??0))||x.id-y.id);
   const opt=(k,t)=>verboten.has(k.id)||k.aktif===false?'':((k.level||t+1)<=maxLevel?`<option value="${k.id}">${'  '.repeat(t*2)}${escH(k.ad)}</option>`:'')+sirali(d.filter(x=>x.ust_id===k.id)).map(c=>opt(c,t+1)).join('');
@@ -3740,8 +3765,8 @@ function katZielOptionen(d,{ausserId=null,maxLevel=3,leer=''}={}){
 }
 function katTasiAc(id){
   const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
-  katModal('Kategoriyi taşı',`<p style="font-size:13px;color:#475569;margin:0">“${escH(katYol(d,id))}” alt kategorileriyle birlikte yeni üst kategorinin sonuna taşınır. İlanlar kategorisinde kalır; arama dizini güncellenir. En fazla 3 seviye.</p>
-    <div><label for="kt-ust">Yeni üst kategori</label><select id="kt-ust">${katZielOptionen(d,{ausserId:id,maxLevel:2,leer:'— Ana kategori olarak —'})}</select></div>`,
+  katModal('Kategoriyi taşı',`<p style="font-size:13px;color:#475569;margin:0">“${escH(katYol(d,id))}” alt kategorileriyle birlikte yeni üst kategorinin sonuna taşınır. İlanlar kategorisinde kalır; arama dizini güncellenir. En fazla 4 seviye.</p>
+    <div><label for="kt-ust">Yeni üst kategori</label><select id="kt-ust">${katZielOptionen(d,{ausserId:id,maxLevel:3,leer:'— Ana kategori olarak —'})}</select></div>`,
     'Taşı',async()=>{ const v=el('kt-ust').value; const r=await apiOk('/kategoriler/'+id+'/tasi',{method:'POST',body:JSON.stringify({ust_id:v?+v:null})});
       showToast('Taşındı ✓'+(r.guncellenen_ilan?` · ${r.guncellenen_ilan} ilan güncellendi`:'')); vKategoriler(); });
   el('kt-ust').value=k.ust_id||'';
@@ -3755,7 +3780,7 @@ function katIlanTasiAc(id){
 }
 async function katAktif(id,aktif){
   const d=KAT_LISTE||[]; const k=d.find(x=>x.id===id); if(!k) return;
-  katModal(aktif?'Kategori gösterilsin mi?':'Kategori gizlensin mi?',`<p style="font-size:13px;color:#475569;margin:0">${aktif?`“${escH(katYol(d,id))}” yeniden sitede ve ilan verme adımında görünür.`
+  katModal(aktif?'Kategori gösterilsin mi?':'Kategori gizlensin mi?',`${aktif&&k.kontrol?`<p style="font-size:13px;color:#b45309;margin:0 0 8px"><b>Kontrol listesinde:</b> ${escH(k.kontrol_grund||'hukuki kontrol')}. Açmadan önce hukuki durumun netleştiğinden emin olun. İşlem yönetim kaydına yazılır.</p>`:''}<p style="font-size:13px;color:#475569;margin:0">${aktif?`“${escH(katYol(d,id))}” yeniden sitede ve ilan verme adımında görünür.`
     :`“${escH(katYol(d,id))}” ve alt kategorileri sitede ve ilan verme adımında gizlenir. Kategori silinmez, istediğiniz zaman yeniden gösterilebilir. İçinde ilan varsa önce ilanları taşıyın.`}</p>`,
     aktif?'Göster':'Gizle',async()=>{ await apiOk('/kategoriler/'+id+'/aktif',{method:'PATCH',body:JSON.stringify({aktif})}); showToast(aktif?'Kategori gösteriliyor ✓':'Kategori gizlendi'); vKategoriler(); });
 }

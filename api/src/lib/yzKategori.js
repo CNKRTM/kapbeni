@@ -16,6 +16,10 @@
 //  Jede Neuanlage: yz_kategori_onerileri (Admin-Liste), audit_log und admin_log.
 //  Unsicher (keine klare Wahl, keine zulässige Neuanlage) → 2–3 Vorschläge, der Nutzer wählt.
 //  Websuche: bewusst NICHT (siehe Bericht 27-fix8b-ergebnis.md, Phase 2) – nur Modellwissen.
+//  Fix 18 (12.12.2026): Der Baum hat jetzt ~2100 Kategorien (Google-Taxonomie, bis Ebene 4). Deshalb
+//  zweistufig: Aufruf 1 sieht nur Ebene 1–2 (Produkt + Hauptkategorie/Gruppe), Aufruf 1b (asama 3, nur Text,
+//  ohne Bild) wählt im Teilbaum der besten Gruppe die feinste Kategorie (Ebene 3–4). Fällt 1b aus, gilt
+//  das Ergebnis von Aufruf 1. Prüffälle (kontrol) sind inaktiv und daher nie Kandidat.
 // ════════════════════════════════════════════════════════════════════════════
 const { query, auditLog } = require('../db/pool');
 const yz = require('./yzTaksonomi');
@@ -32,7 +36,7 @@ let _kat = null;
 async function katYukle() {
   if (_kat && Date.now() - _kat.t < 60_000) return _kat;
   const { rows } = await query(`SELECT id, ad, slug, COALESCE(parent_id, ust_id) AS ust_id,
-      COALESCE(level, CASE WHEN COALESCE(parent_id, ust_id) IS NULL THEN 1 ELSE 2 END) AS level, aktif, ceviriler
+      COALESCE(level, CASE WHEN COALESCE(parent_id, ust_id) IS NULL THEN 1 ELSE 2 END) AS level, aktif, ceviriler, es_anlamlar
     FROM kategoriler`);
   const byId = new Map(rows.map((k) => [k.id, k]));
   const yol = (id) => { const p = []; let k = byId.get(id); let n = 0; while (k && n++ < 5) { p.unshift(k.ad); k = byId.get(k.ust_id); } return p.join(' › '); };
@@ -95,6 +99,7 @@ function namenVon(k, txSyn) {
   const out = [k.ad];
   if (k.ceviriler && typeof k.ceviriler === 'object') for (const d of DILLER) if (typeof k.ceviriler[d] === 'string') out.push(k.ceviriler[d]);
   for (const s of txSyn.get(k.id) || []) out.push(s);
+  for (const s of k.es_anlamlar || []) out.push(s);   // Fix 18: Suchwörter der Kategorie
   return out;
 }
 async function txSynonyme() {
@@ -179,7 +184,8 @@ let _prompt = null;
 async function system1() {
   const K = await katYukle(); const c = await yz.yukle();
   if (_prompt && _prompt.t === K.t) return _prompt.text;
-  const satir = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && (k.level || 1) <= 3)
+  // Fix 18: Stufe 1 nur Ebene 1–2; die feinere Wahl macht teilbaumWahl() (asama 3)
+  const satir = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && (k.level || 1) <= 2)
     .map((k) => `${k.id} | ${K.yol(k.id)}`).sort((a, b) => a.split(' | ')[1].localeCompare(b.split(' | ')[1], 'tr')).join('\n');
   const yas = c.yasakli.map((y) => `- ${y.grup}: ${(y.ornekler || []).join(', ')}`).join('\n');
   const text = `Sen kapbeni.com (Türkiye, ikinci el ve sıfır ürün ilan sitesi) için ürün tanıma asistanısın. İki adımda çalış.
@@ -190,7 +196,7 @@ ADIM 1 – Ürünü kesin belirle. Fotoğraftaki/metindeki yazıyı, markayı, a
 - kanit: buna nasıl vardığın, tek kısa cümle (okunan yazı, marka bilgisi, şekil).
 - urun_guven: 0–1, ürün türünden ne kadar eminsin.
 
-ADIM 2 – Kategori. Aşağıdaki canlı kategori listesinden bu ürün türüne uyan en ayrıntılı kategorileri seç.
+ADIM 2 – Kategori. Aşağıdaki canlı kategori listesinden (ana kategori ve grup) bu ürün türüne uyan en ayrıntılı kategorileri seç. Daha ayrıntılı alt kategoriler sonraki adımda seçilecek.
 - adaylar: en çok 3, en iyisi önce, guven 0–1. Ürün türüyle gerçekten örtüşmeyen kategoriyi önerme (krem → mutfak gereçleri YANLIŞ). Emin değilsen düşük guven ver.
 - Listede ürün türüne uyan kategori YOKSA: eksik_ust_id = ürünün girmesi gereken mevcut ana veya ara kategorinin id'si, eksik_alt_ad = eksik alt kategorinin kısa genel Türkçe adı (ör. "Kremler", "Parfümler").
   Hiçbir ana kategori uymuyorsa eksik_ust_id = 0, eksik_ana_ad = yeni ana kategorinin genel adı (ör. "Kozmetik") ve eksik_alt_ad.
@@ -206,6 +212,48 @@ Kategori listesi (id | yol):
 ${satir}`;
   _prompt = { t: K.t, text };
   return text;
+}
+
+// ── Aufruf 1b (Fix 18): feinste Kategorie im Teilbaum der besten Gruppe ─────
+const SCHEMA_TEIL = {
+  type: 'object',
+  properties: {
+    adaylar: SCHEMA1.properties.adaylar,
+    eksik_ust_id: { type: 'integer' }, eksik_alt_ad: { type: 'string' }, eksik_guven: { type: 'number' },
+  },
+  required: ['adaylar', 'eksik_ust_id', 'eksik_alt_ad', 'eksik_guven'],
+  additionalProperties: false,
+};
+const SYSTEM_TEIL = `Sen kapbeni.com (Türkiye, ilan sitesi) için kategori seçicisisin. Ürün önceden belirlendi.
+Aşağıdaki listeden (yalnızca bu alt ağaç) ürüne uyan EN AYRINTILI kategorileri seç.
+- adaylar: en çok 3, en iyisi önce, guven 0–1. Ürünle gerçekten örtüşmeyen kategoriyi önerme. Hiçbir alt kategori uymuyorsa listenin ilk satırını (üst kategori) ver.
+- Listede uygun alt kategori yoksa: eksik_ust_id = ürünün girmesi gereken listedeki kategorinin id'si, eksik_alt_ad = kısa genel Türkçe ad (marka/model değil, 1–3 kelime), eksik_guven 0–1. Varsa eksik_ust_id = 0, eksik_alt_ad boş, eksik_guven 0.`;
+
+async function teilbaumWahl(r, { model, ipucu = '' } = {}) {
+  if (!r || r.yasakli) return r;
+  const K = await katYukle();
+  const top = (Array.isArray(r.adaylar) ? r.adaylar : [])
+    .map((x) => ({ k: K.byId.get(Number(x && x.kategori_id)), g: guvenW(x && x.guven) }))
+    .filter((x) => x.k && x.k.aktif !== false && K.aktivKette(x.k)).sort((a, b) => b.g - a.g)[0];
+  if (!top) return r;
+  const wurzel = top.k;
+  const teil = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && istUnter(K, k, wurzel.id));
+  if (!teil.length) return r;
+  const liste = [wurzel, ...teil].map((k) => `${k.id} | ${K.yol(k.id)}`).join('\n');
+  const text = [`Ürün türü: ${kurz(r.urun_turu, 80)}`, r.baslik ? `Başlık: ${kurz(r.baslik, 70)}` : '', r.kanit ? `Kanıt: ${kurz(r.kanit, 200)}` : '',
+    ipucu ? `\n${ipucu}` : '', `\nKategori listesi (id | yol):\n${liste}`].filter(Boolean).join('\n');
+  let t;
+  try { t = await cagir(3, { model, system: SYSTEM_TEIL, content: [{ type: 'text', text }], schema: SCHEMA_TEIL, timeout: 15_000, maxTokens: 600 }); }
+  catch (e) { console.warn('[yzKategori] teilbaum:', e.kod || '', e.message); return r; }
+  if (!t || typeof t !== 'object') return r;
+  const imAst = (id) => { const k = K.byId.get(Number(id)); return k && (k.id === wurzel.id || istUnter(K, k, wurzel.id)) ? k : null; };
+  const out = { ...r, asama_teil: wurzel.id };
+  const gueltig = (Array.isArray(t.adaylar) ? t.adaylar : []).filter((x) => x && imAst(x.kategori_id));
+  if (gueltig.length) out.adaylar = gueltig;
+  if (t.eksik_alt_ad && Number(t.eksik_ust_id) && imAst(t.eksik_ust_id)) {
+    out.eksik_ust_id = Number(t.eksik_ust_id); out.eksik_alt_ad = t.eksik_alt_ad; out.eksik_ana_ad = ''; out.eksik_guven = t.eksik_guven;
+  }
+  return out;
 }
 
 // ── Aufruf 2: Modellurteil gegen vorhandene Kategorien + Übersetzungen ──────
@@ -409,9 +457,10 @@ async function tani({ bild = null, metin = {}, userId = null, kaynak = 'bulut' }
   if (bild) content.push({ type: 'image', source: { type: 'base64', media_type: bild.mediaType, data: bild.data } });
   content.push({ type: 'text', text: (ipucu ? ipucu + '\n\n' : '') + (bild ? 'Bu fotoğraftaki ürünü iki adımda tanımla.' : 'Bu bilgilerdeki ürünü iki adımda tanımla.') });
   if (!bild && !ipucu) { const e = new Error('girdi yok'); e.kod = 'girdi'; throw e; }
-  const r = await cagir(1, { model, system: await system1(), content, schema: SCHEMA1, timeout: bild ? 25_000 : 15_000, maxTokens: 1024, cacheSystem: true });
-  if (!r || typeof r !== 'object') { const e = new Error('geçersiz yanıt'); e.kod = 'hata'; throw e; }
+  const r1 = await cagir(1, { model, system: await system1(), content, schema: SCHEMA1, timeout: bild ? 25_000 : 15_000, maxTokens: 1024, cacheSystem: true });
+  if (!r1 || typeof r1 !== 'object') { const e = new Error('geçersiz yanıt'); e.kod = 'hata'; throw e; }
+  const r = await teilbaumWahl(r1, { model, ipucu });   // Fix 18: Stufe 2 im Teilbaum
   return sonucIsle(r, { userId, kaynak, metin: [metin.metin, metin.baslik].filter(Boolean).join(' '), model });
 }
 
-module.exports = { tani, sonucIsle, eksikIsle, benzerlik, benzerBul, adKontrol, kategoriEkle, attrappeSetzen, invalidate, katYukle, levenshtein, kok };
+module.exports = { tani, sonucIsle, eksikIsle, teilbaumWahl, system1, benzerlik, benzerBul, adKontrol, kategoriEkle, attrappeSetzen, invalidate, katYukle, levenshtein, kok };

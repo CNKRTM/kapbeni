@@ -37,18 +37,20 @@ interface Props {
 }
 
 // ── Kategoriebaum: Pfad zur gewählten Kategorie (Haupt › Gruppe › Unterpunkt) ──
-interface Knoten { id: string; dbId: number; label: string; adet: number }
-interface Pfad { haupt: Category | null; gruppe: Category['gruppen'][number] | null; blatt: Knoten | null }
+// Fix 18: bis Ebene 4 – blatt = Ebene 3, tief = Ebene 4
+interface Knoten { id: string; dbId: number; label: string; adet: number; sub?: Knoten[] }
+interface Pfad { haupt: Category | null; gruppe: Category['gruppen'][number] | null; blatt: Knoten | null; tief: Knoten | null }
 
 function pfadVon(kats: Category[], slug: string | null): Pfad {
-  const leer: Pfad = { haupt: null, gruppe: null, blatt: null }
+  const leer: Pfad = { haupt: null, gruppe: null, blatt: null, tief: null }
   if (!slug) return leer
   for (const m of kats) {
-    if (m.id === slug) return { haupt: m, gruppe: null, blatt: null }
+    if (m.id === slug) return { haupt: m, gruppe: null, blatt: null, tief: null }
     for (const g of m.gruppen) {
-      if (g.id === slug) return { haupt: m, gruppe: g, blatt: null }
+      if (g.id === slug) return { haupt: m, gruppe: g, blatt: null, tief: null }
       const s = g.sub.find((x) => x.id === slug)
-      if (s) return { haupt: m, gruppe: g, blatt: s }
+      if (s) return { haupt: m, gruppe: g, blatt: s, tief: null }
+      for (const s3 of g.sub) { const v = (s3.sub || []).find((x) => x.id === slug); if (v) return { haupt: m, gruppe: g, blatt: s3, tief: v } }
     }
   }
   return leer
@@ -65,7 +67,7 @@ export default function Discover({
   const { isLoggedIn } = useAuth()
   const { kategoriler } = useKategoriAgac()
   const pfad = useMemo(() => pfadVon(kategoriler, selectedCategory), [kategoriler, selectedCategory])
-  const { haupt, gruppe, blatt } = pfad
+  const { haupt, gruppe, blatt, tief } = pfad
 
   // ── Filter-Zustand ────────────────────────────────────────────
   const [isGridView, setIsGridView] = useState(true)
@@ -203,7 +205,7 @@ export default function Discover({
     if (!isLoggedIn || kayit === 'laeuft') return
     setKayit('laeuft')
     try {
-      const kat = blatt || gruppe || haupt
+      const kat = tief || blatt || gruppe || haupt
       await ve.post('/kayitli-aramalar', {
         arama_terimi: searchTerm || null,
         kategori_id: kat ? kat.dbId : null,
@@ -214,7 +216,7 @@ export default function Discover({
       setKayit('ok')
     } catch { setKayit('hata') }
     setTimeout(() => setKayit(''), 3000)
-  }, [isLoggedIn, kayit, searchTerm, filtre, haupt, gruppe, blatt])
+  }, [isLoggedIn, kayit, searchTerm, filtre, haupt, gruppe, blatt, tief])
 
   // ── Aktive Filter als entfernbare Chips ───────────────────────
   const tanimEtiket = (alan: string) => alanlar.find((x) => x.alan_adi === alan)?.etiket || alan
@@ -250,11 +252,14 @@ export default function Discover({
   if (!haupt) ebene = kategoriler.map((m) => ({ id: m.id, label: m.label, adet: zaehler(m.id, m.adet), yeni: m.yeni, yakinda: m.yakinda, icon: m.icon }))
   else if (!gruppe) { ebene = haupt.gruppen.map((g) => ({ id: g.id, label: g.label, adet: zaehler(g.id, g.adet) })); tuemue = { label: t('Tüm kategoriler'), ziel: null } }
   else if (!blatt) { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: t('Tüm {kat}', { kat: haupt.label }), ziel: haupt.id } }
+  // Fix 18: Ebene 3 mit Kindern → Ebene-4-Chips; Ebene 4 gewählt → Geschwister mit Markierung
+  else if (blatt.sub?.length && !tief) { ebene = blatt.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet) })); tuemue = { label: t('Tüm {kat}', { kat: gruppe.label }), ziel: gruppe.id } }
+  else if (tief) { ebene = (blatt.sub || []).map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === tief.id })); tuemue = { label: t('Tüm {kat}', { kat: blatt.label }), ziel: blatt.id } }
   else { ebene = gruppe.sub.map((s) => ({ id: s.id, label: s.label, adet: zaehler(s.id, s.adet), on: s.id === blatt.id })); tuemue = { label: t('Tüm {kat}', { kat: gruppe.label }), ziel: gruppe.id } }
   // Bei einer Suche nur Kategorien mit Treffern; sonst nach Zahl, bekannte Reihenfolge bei Gleichstand
   if (searchTerm || filtreSayisi) ebene = ebene.filter((c) => c.adet > 0 || c.on)
 
-  const titel = blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? t('“{q}” için sonuçlar', { q: wertIsole(searchTerm, rtl()) }) : t('Tüm ilanlar'))
+  const titel = tief?.label || blatt?.label || gruppe?.label || haupt?.label || (searchTerm ? t('“{q}” için sonuçlar', { q: wertIsole(searchTerm, rtl()) }) : t('Tüm ilanlar'))
   const sehirListe = fc ? Object.entries(fc.sehir).sort((a, b) => b[1] - a[1]).slice(0, 10) : []
   const ilceListe = fc && il ? Object.entries(fc.ilce).sort((a, b) => b[1] - a[1]).slice(0, 14) : []
   const fiyatSpanne = sonuc?.istatistik?.fiyat
@@ -415,7 +420,9 @@ export default function Discover({
           <button type="button" onClick={() => { onSelectCategory(null); onClearSearch?.() }}>{t('Tüm ilanlar')}</button>
           {haupt && <><i className="ti ti-chevron-right" /><button type="button" className={!gruppe ? 'on' : ''} onClick={() => onSelectCategory(haupt.id)}>{haupt.label}</button></>}
           {gruppe && <><i className="ti ti-chevron-right" /><button type="button" className={!blatt ? 'on' : ''} onClick={() => onSelectCategory(gruppe.id)}>{gruppe.label}</button></>}
-          {blatt && <><i className="ti ti-chevron-right" /><span className="on">{blatt.label}</span></>}
+          {blatt && !tief && <><i className="ti ti-chevron-right" /><span className="on">{blatt.label}</span></>}
+          {blatt && tief && <><i className="ti ti-chevron-right" /><button type="button" onClick={() => onSelectCategory(blatt.id)}>{blatt.label}</button>
+            <i className="ti ti-chevron-right" /><span className="on">{tief.label}</span></>}
           {searchTerm && <><i className="ti ti-chevron-right" /><span className="on">{t('Arama')}</span></>}
         </nav>
 
@@ -434,7 +441,7 @@ export default function Discover({
             )}
             {ebene.map((c) => (
               <button key={c.id} type="button" className={`kb-chip${c.on ? ' on' : ''}`} aria-pressed={!!c.on}
-                onClick={() => onSelectCategory(c.on ? (gruppe?.id ?? null) : c.id)}>
+                onClick={() => onSelectCategory(c.on ? ((tief ? blatt?.id : gruppe?.id) ?? null) : c.id)}>
                 {c.icon && c.icon.startsWith('ti-') && <i className={`ti ${c.icon}`} />}
                 {c.label}
                 {c.adet > 0 && <span className="kb-sub-n">{c.adet}</span>}

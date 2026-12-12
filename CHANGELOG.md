@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.124.0 — 2026-12-12
+
+Fix 18: Kategoriebaum nach Google Product Taxonomy (eigene Namen, 7 Sprachen, bis Ebene 4, YZ zweistufig)
+
+- Chronik: Fix 17e (Marken-Variante kb-wahl-marke, Startkarte grün)
+
 ## 1.123.7 — 2026-12-11
 
 Fix 17e: gewählte Kategorie-Chips in Markenrot (Variante kb-wahl-marke), İlan-ver-Startkarte in grüner Auswahl-Optik

@@ -15,7 +15,11 @@ const { oeffentlichSql } = require('./oeffentlich')
 const { falten, SYNONYME } = require('./aramaMetin')
 const { superSql } = require('./superIlan')
 
-// Ein SELECT für Einzel-Sync und Neuaufbau. Kategoriekette bis 3 Ebenen.
+// Ein SELECT für Einzel-Sync und Neuaufbau. Kategoriekette bis 4 Ebenen (Fix 18: über kategoriler.yol).
+// Kategorie (Ebene 2) → Merkmal cinsiyet (Fix 18, Burak: Kadın/Erkek/Çocuk bleibt Ebene UND Filter).
+// Ein ausdrücklich gesetztes Merkmal cinsiyet geht vor.
+// Werte = Optionen des bestehenden Merkmals cinsiyet an Giyim & Aksesuar (Kadın, Erkek, Unisex, Çocuk)
+const CINSIYET_KAT = { 'kadin-giyim': 'Kadın', 'erkek-giyim': 'Erkek', 'kiz-cocuk': 'Çocuk', 'erkek-cocuk': 'Çocuk' }
 const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
          i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
@@ -23,22 +27,22 @@ const DOC_SELECT = `
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          u.hesap_tipi AS u_tip,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
-         k2.ad AS k2_ad, k2.slug AS k2_slug, k3.ad AS k3_ad, k3.slug AS k3_slug,
+         (SELECT json_agg(json_build_object('s', z.slug, 'a', z.ad) ORDER BY array_position(k.yol, z.id) DESC)
+            FROM kategoriler z WHERE z.id = ANY(k.yol)) AS kette,
          (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
          (SELECT json_agg(json_build_object('a', t.alan_adi, 'v', v.deger, 't', t.tip))
             FROM ilan_ozellik_degerleri v JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id
            WHERE v.ilan_id=i.id) AS oz_liste
     FROM ilanlar i
     LEFT JOIN users u ON u.id=i.user_id
-    LEFT JOIN kategoriler k ON k.id=i.kategori_id
-    LEFT JOIN kategoriler k2 ON k2.id=k.ust_id
-    LEFT JOIN kategoriler k3 ON k3.id=k2.ust_id`
+    LEFT JOIN kategoriler k ON k.id=i.kategori_id`
 
 const zahl = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null }
 
 function toDoc(i) {
   // Kategoriekette von unten nach oben; ana_kat = oberste Ebene
-  const kette = [[i.kategori_slug, i.kategori_ad], [i.k2_slug, i.k2_ad], [i.k3_slug, i.k3_ad]].filter((x) => x[0])
+  const kette = Array.isArray(i.kette) ? i.kette.filter((x) => x && x.s).map((x) => [x.s, x.a])
+    : [[i.kategori_slug, i.kategori_ad], [i.k2_slug, i.k2_ad], [i.k3_slug, i.k3_ad]].filter((x) => x[0])
   const oz = {}
   const ozText = []
   for (const e of i.oz_liste || []) {
@@ -46,6 +50,7 @@ function toDoc(i) {
     if (e.t === 'sayi') { const n = zahl(e.v); oz[e.a] = n == null ? String(e.v) : n }
     else { oz[e.a] = String(e.v); if (e.t === 'secim') ozText.push(String(e.v)) }
   }
+  if (oz.cinsiyet == null) { const c = kette.map((x) => CINSIYET_KAT[x[0]]).find(Boolean); if (c) oz.cinsiyet = c }
   const marka = oz.marka != null ? String(oz.marka) : ''
   const satici = [i.u_ad, i.u_soyad].filter(Boolean).join(' ')
   // Rang für „Önerilen“: Süper zuerst (Sitzung 21: einzige Wahrheit boost_type='super' AND boost_bitis > now())

@@ -1,7 +1,10 @@
 const router = require('express').Router();
 const { query } = require('../db/pool');
 
-// Verschachtelte Kategorie-Struktur (3 Ebenen) — Letgo-Style Mega-Menu
+// Verschachtelte Kategorie-Struktur (bis 4 Ebenen, Fix 18) — Mega-Menü
+// Ebene 1 → altKategoriler (Ebene 2) → detaylar (Ebene 3) → cocuklar (Ebene 4, nur wenn vorhanden).
+// Fix 18: es = Suchwörter (kategoriler.es_anlamlar, nur wenn vorhanden). Prüffälle (kontrol) sind inaktiv
+// und erscheinen erst nach Freischaltung im Admin.
 //
 // Jeder Knoten traegt zwei Zaehler aktiver Inserate:
 //   adet         — inklusive aller Unterkategorien (das, was in der UI steht)
@@ -18,7 +21,8 @@ router.get('/', async (req, res) => {
               COALESCE(sort_order, sira) AS sort_order,
               (COALESCE(yeni, false) AND (yeni_bitis IS NULL OR yeni_bitis >= CURRENT_DATE)) AS yeni,  -- Stufe C3: Ablauf
               COALESCE(yakinda, false) AS yakinda,  -- 03.12.2026: Etikett „Yakında“ (geht vor „Yeni“)
-              ceviriler                             -- Paket E: Namen automatisch angelegter Kategorien (de/en/ar/ru/uk/az)
+              ceviriler,                            -- Paket E: Namen automatisch angelegter Kategorien (de/en/ar/ru/uk/az)
+              es_anlamlar                           -- Fix 18: Suchwörter (TR, mit ASCII-Varianten)
        FROM kategoriler WHERE aktif=true
        ORDER BY COALESCE(sort_order, sira), id`
     );
@@ -32,7 +36,7 @@ router.get('/', async (req, res) => {
     const direkt = new Map(cnt.map(c => [c.kategori_id, c.n]));
 
     const byId = new Map();
-    rows.forEach(r => { r.altKategoriler = []; r.detaylar = []; byId.set(r.id, r); });
+    rows.forEach(r => { r.altKategoriler = []; r.detaylar = []; r.cocuklar = []; byId.set(r.id, r); });
     const ana = [];
     for (const r of rows) {
       if (r.level === 1 || r.parent_id == null) { if (r.level === 1) ana.push(r); }
@@ -43,12 +47,13 @@ router.get('/', async (req, res) => {
     }
     for (const r of rows) {
       if (r.level === 3 && byId.has(r.parent_id)) byId.get(r.parent_id).detaylar.push(r);
+      if (r.level === 4 && byId.has(r.parent_id)) byId.get(r.parent_id).cocuklar.push(r);
     }
     // Rekursive Summe: eigene Inserate + alle Kinder. Von unten nach oben, damit
     // ein Inserat unter "Fren & Debriyaj" auch bei "Araba" mitgezaehlt wird.
     const summe = (node) => {
       const eigen = direkt.get(node.id) || 0;
-      const kinder = [...(node.altKategoriler || []), ...(node.detaylar || [])]
+      const kinder = [...(node.altKategoriler || []), ...(node.detaylar || []), ...(node.cocuklar || [])]
         .reduce((s, k) => s + summe(k), 0);
       node.adet_direkt = eigen;
       node.adet = eigen + kinder;
@@ -56,33 +61,35 @@ router.get('/', async (req, res) => {
     };
     ana.forEach(summe);
 
-    // Ausgabeform: ana -> {id,ad,slug,icon,adet, altKategoriler:[{...,adet, detaylar:[{...,adet}]}]}
+    // Ausgabeform: ana -> {id,ad,slug,icon,adet, altKategoriler:[{...,adet, detaylar:[{...,adet, cocuklar?:[…]}]}]}
+    const es = (x) => (x.es_anlamlar && x.es_anlamlar.length ? { es: x.es_anlamlar } : {});
+    const sirala = (a) => a.sort((x,y)=>(x.sort_order||0)-(y.sort_order||0) || String(x.ad).localeCompare(String(y.ad), 'tr'));
     const out = ana
       .sort((a,b) => (a.sort_order||0)-(b.sort_order||0))
       .map(a => ({
-        id: a.id, ad: a.ad, slug: a.slug, icon: a.icon, ...(a.ceviriler ? { ceviriler: a.ceviriler } : {}),
+        id: a.id, ad: a.ad, slug: a.slug, icon: a.icon, ...(a.ceviriler ? { ceviriler: a.ceviriler } : {}), ...es(a),
         // yeni: neue Hauptkategorie (Etikett „Yeni“ in der UI), Spalte kategoriler.yeni
         yeni: a.yeni,
         // yakinda: Etikett „Yakında“ statt „Yeni“ (Spalte kategoriler.yakinda); die Kategorie bleibt nutzbar
         yakinda: a.yakinda,
         adet: a.adet, adet_direkt: a.adet_direkt,
-        altKategoriler: a.altKategoriler
-          .sort((x,y)=>(x.sort_order||0)-(y.sort_order||0))
+        altKategoriler: sirala(a.altKategoriler)
           .map(al => ({
-            id: al.id, ad: al.ad, slug: al.slug, ...(al.ceviriler ? { ceviriler: al.ceviriler } : {}),
+            id: al.id, ad: al.ad, slug: al.slug, ...(al.ceviriler ? { ceviriler: al.ceviriler } : {}), ...es(al),
             adet: al.adet, adet_direkt: al.adet_direkt,
-            detaylar: al.detaylar
-              .sort((x,y)=>(x.sort_order||0)-(y.sort_order||0))
-              .map(d => ({ id: d.id, ad: d.ad, slug: d.slug, ...(d.ceviriler ? { ceviriler: d.ceviriler } : {}), adet: d.adet, adet_direkt: d.adet_direkt })),
+            detaylar: sirala(al.detaylar)
+              .map(d => ({ id: d.id, ad: d.ad, slug: d.slug, ...(d.ceviriler ? { ceviriler: d.ceviriler } : {}), ...es(d), adet: d.adet, adet_direkt: d.adet_direkt,
+                ...(d.cocuklar.length ? { cocuklar: sirala(d.cocuklar).map(c => ({ id: c.id, ad: c.ad, slug: c.slug, ...(c.ceviriler ? { ceviriler: c.ceviriler } : {}), ...es(c), adet: c.adet, adet_direkt: c.adet_direkt })) } : {}) })),
           })),
         // Rückwärtskompatibel
         alt_kategoriler: a.altKategoriler,
       }));
+    res.set('Cache-Control', 'public, max-age=30');
     res.json(out);
   } catch (e) { res.status(500).json({ hata: e.message }); }
 });
 
-// Flache Liste (für Dropdowns/Wizard) — optional ?level=1|2|3, ?parent=<id>
+// Flache Liste (für Dropdowns/Wizard) — optional ?level=1|2|3|4, ?parent=<id>
 router.get('/flat', async (req, res) => {
   try {
     const { level, parent } = req.query;

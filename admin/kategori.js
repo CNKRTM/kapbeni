@@ -21,10 +21,13 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
     try {
       const { rows } = await q(`SELECT k.id, k.ad, k.slug, COALESCE(k.parent_id, k.ust_id) AS ust_id, k.icon, k.ikon, k.aktif, k.sira, k.sort_order, COALESCE(k.yeni,false) AS yeni, to_char(k.yeni_bitis,'YYYY-MM-DD') AS yeni_bitis, COALESCE(k.yakinda,false) AS yakinda,
           k.level, k.ceviriler, k.yz_olusturdu, k.guncelleme,
+          -- Fix 18: Google-Zuordnung (nur intern), Quelle, Prüffall
+          k.google_id, k.google_eslesme, k.kaynak, k.kontrol, k.kontrol_grund, g.yol_tr AS google_yol,
           (SELECT count(*) FROM ilanlar i WHERE i.kategori_id=k.id)::int AS ilan,
           (SELECT count(*) FROM ilanlar i WHERE i.kategori_id=k.id AND ${oeffentlichSql('i')})::int AS ilan_yayinda,
           (SELECT count(*) FROM kategori_ozellik_tanimlari t WHERE t.kategori_id=k.id)::int AS ozellik
-        FROM kategoriler k ORDER BY COALESCE(k.sort_order, k.sira, 0), k.id`);
+        FROM kategoriler k LEFT JOIN google_taksonomi g ON g.id = k.google_id
+        ORDER BY COALESCE(k.sort_order, k.sira, 0), k.id`);
       res.json(rows);
     } catch (e) { fehler(res, e, 'liste'); }
   });
@@ -252,12 +255,21 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
       const ad = adPruefen(req.body?.ad);
       const ceviriler = ceviriPruefen(req.body?.ceviriler);
       const ustId = req.body?.ust_id ? parseInt(req.body.ust_id, 10) : null;
+      // Fix 18: optional Google-Knoten (nur intern). Ausgeschlossene nie, Prüffälle kommen inaktiv.
+      const googleId = req.body?.google_id ? parseInt(req.body.google_id, 10) : null;
+      let gk = null;
+      if (googleId) {
+        gk = (await q('SELECT id, durum FROM google_taksonomi WHERE id=$1', [googleId])).rows[0];
+        if (!gk) throw hata(400, 'Google düğümü bulunamadı');
+        if (gk.durum === 'haric') throw hata(400, 'Bu Google düğümü Kap Beni\'de yasak (hariç listesi)');
+        if ((await q("SELECT 1 FROM kategoriler WHERE google_id=$1 AND kaynak='google'", [googleId])).rows[0]) throw hata(409, 'Bu Google düğümü zaten bir kategoriye bağlı');
+      }
       let level = 1, slugBasis = yzT.slugify(ad);
       if (ustId) {
         const u = await kat(ustId);
         if (!u) throw hata(400, 'Üst kategori bulunamadı');
         level = (u.level || 1) + 1;
-        if (level > 3) throw hata(400, 'En fazla 3 seviye: bu kategorinin altına kategori açılamaz');
+        if (level > 4) throw hata(400, 'En fazla 4 seviye: bu kategorinin altına kategori açılamaz');
         slugBasis = `${u.slug}-${yzT.slugify(ad)}`.slice(0, 90);
       }
       const ikon = level === 1 ? (ikonPruefen(req.body?.icon) || 'ti-package') : null;
@@ -267,12 +279,15 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
       for (let i = 2; (await q('SELECT 1 FROM kategoriler WHERE slug=$1', [slug])).rows[0]; i++) { if (i > 50) throw hata(409, 'Uygun adres (slug) bulunamadı'); slug = `${slugBasis}-${i}`; }
       const neu = await transaktion(async (c) => {
         const { rows: [m] } = await c.query(`SELECT COALESCE(max(COALESCE(sort_order, sira, 0)),0)+1 AS s FROM kategoriler WHERE ${ustId ? 'COALESCE(parent_id, ust_id)=$1' : 'COALESCE(parent_id, ust_id) IS NULL'}`, ustId ? [ustId] : []);
-        const { rows: [k] } = await c.query(`INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, icon, ikon, ceviriler, guncelleme)
-          VALUES($1,$2,$3,$3,$4,true,$5,$5,$6,$6,$7,now()) RETURNING id, slug`, [slug, ad, ustId, level, m.s, ikon, ceviriler ? JSON.stringify(ceviriler) : null]);
+        const kontrol = !!(gk && gk.durum === 'pruefen');
+        const { rows: [k] } = await c.query(`INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, icon, ikon, ceviriler, guncelleme,
+            google_id, google_eslesme, kaynak, kontrol, kontrol_grund)
+          VALUES($1,$2,$3,$3,$4,$8,$5,$5,$6,$6,$7,now(),$9,$10,$11,$12,$13) RETURNING id, slug`, [slug, ad, ustId, level, m.s, ikon, ceviriler ? JSON.stringify(ceviriler) : null,
+            !kontrol, gk ? gk.id : null, gk ? 'exakt' : null, gk ? 'google' : 'kapbeni', kontrol, kontrol ? 'Google: kontrol listesi' : null]);
         return k;
       });
       zuruecksetzenYz();
-      await auditAdmin('kategori.olustur', req.admin.id, { hedefTip: 'kategori', hedefId: neu.id, detay: { ad, slug: neu.slug, ust_id: ustId, level, ceviriler } });
+      await auditAdmin('kategori.olustur', req.admin.id, { hedefTip: 'kategori', hedefId: neu.id, detay: { ad, slug: neu.slug, ust_id: ustId, level, ceviriler, google_id: gk ? gk.id : null } });
       res.json({ ok: true, id: neu.id, slug: neu.slug });
     } catch (e) { antwortFehler(res, e, 'olustur'); }
   });
@@ -329,7 +344,7 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
       const hoehe = Math.max(...baum.map((r) => r.tiefe));
       let level = 1;
       if (ustId) { const u = await kat(ustId); if (!u) throw hata(400, 'Üst kategori bulunamadı'); level = (u.level || 1) + 1; }
-      if (level + hoehe > 3) throw hata(400, `En fazla 3 seviye: bu kategori ${hoehe ? hoehe + ' alt seviyesiyle ' : ''}buraya taşınamaz`);
+      if (level + hoehe > 4) throw hata(400, `En fazla 4 seviye: bu kategori ${hoehe ? hoehe + ' alt seviyesiyle ' : ''}buraya taşınamaz`);
       const { rows: dup } = await q(`SELECT 1 FROM kategoriler WHERE ${ustId ? 'COALESCE(parent_id, ust_id)=$2' : 'COALESCE(parent_id, ust_id) IS NULL'} AND lower(ad)=lower($1) AND id<>$${ustId ? 3 : 2}`, ustId ? [k.ad, ustId, k.id] : [k.ad, k.id]);
       if (dup[0]) throw hata(409, 'Hedefte bu adla bir kategori zaten var');
       await transaktion(async (c) => {
@@ -362,9 +377,26 @@ module.exports = function kategoriRouten(app, { db, adminAuth, auditAdmin }) {
       }
       await q('UPDATE kategoriler SET aktif=$1, guncelleme=now() WHERE id=$2', [aktif, k.id]);
       zuruecksetzenYz();
-      await auditAdmin('kategori.aktif', req.admin.id, { hedefTip: 'kategori', hedefId: k.id, detay: { ad: k.ad, onceki: { aktif: k.aktif }, sonraki: { aktif } } });
+      // Fix 18: Freischalten eines Prüffalls (kontrol) wird eigens vermerkt; kontrol bleibt als Kennzeichen stehen
+      await auditAdmin(k.kontrol ? 'kategori.kontrol_aktif' : 'kategori.aktif', req.admin.id, { hedefTip: 'kategori', hedefId: k.id,
+        detay: { ad: k.ad, onceki: { aktif: k.aktif }, sonraki: { aktif }, ...(k.kontrol ? { kontrol: true, kontrol_grund: k.kontrol_grund } : {}) } });
       res.json({ ok: true });
     } catch (e) { antwortFehler(res, e, 'aktif'); }
+  });
+
+  // Fix 18: Google-Unterknoten einer Kategorie (für „+ Alt“ auf Ebene 3 → Ebene 4). Nur interne Zuordnung;
+  // der sichtbare Name wird im Admin selbst formuliert. Ausgeschlossene (haric) und schon belegte fehlen.
+  app.get('/admin/api/kategoriler/:id(\\d+)/google-alt', adminAuth, async (req, res) => {
+    try {
+      const k = await kat(req.params.id);
+      if (!k) throw hata(404, 'Kategori bulunamadı');
+      if (!k.google_id) return res.json([]);
+      const { rows } = await q(`SELECT g.id, g.yol_tr, g.durum FROM google_taksonomi g
+          WHERE g.ust_id=$1 AND g.durum <> 'haric'
+            AND NOT EXISTS (SELECT 1 FROM kategoriler x WHERE x.google_id=g.id AND x.kaynak='google')
+          ORDER BY g.yol_tr`, [k.google_id]);
+      res.json(rows);
+    } catch (e) { antwortFehler(res, e, 'google-alt'); }
   });
 
   // İlanlar (nur mit genau dieser kategori_id) und gespeicherte Suchen in eine andere Kategorie verschieben
