@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.124.3 — 2026-12-12
+
+E2E4 F2/F7/F9: Kategoriesuche nach Wörtern, gamepad-Synonyme, Bulut ersetzt bos-Hinweis
+
+- E2E4 F2/F7/F9: Bulut-Ergebnis ersetzt bos-Hinweis, Kategoriesuche nach Wörtern, Synonyme gamepad
+
 ## 1.124.2 — 2026-12-12
 
 E2E4: İlan ver (Uygulama-Link neuer Tab, yasaklı-Hinweis im Foto-Schritt, Açıklama ohne Kategorie), Değerlendirme-Fenster bleibt nach dem Senden, Detail-Açıklama nachgeladen
