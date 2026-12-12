@@ -8,6 +8,11 @@
 // ════════════════════════════════════════════════════════════════════════════
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const test = require('node:test');
+// Fix 20: Bereiche Araç/Emlak/Kiralama sind standardmäßig ausgeblendet; die Datei nimmt die ersten freien Kategorien
+// (oft Araba/Motosiklet) – für diese Datei einblenden, danach Vorher-Zustand
+let _bereichZurueck = null;
+test.before(async () => { _bereichZurueck = await require('./_hilfe').bereicheAc(); });
+test.after(async () => { if (_bereichZurueck) await _bereichZurueck(); });
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
