@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.125.0 — 2026-12-12
+
+Fix 19: YZ-Kategorieanlage geschärft (Bestand zuerst, Google, Sperrbereiche), Plus-Knopf rund, Bewertung grün, Kategorie-Knopf einmal, Beden/Numara je Kategorie, İl-Filter mit Pause
+
+- Chronik: E2E4 gemischter Test (v1.124.2/v1.124.3, App 0.22.7/0.22.8)
+
 ## 1.124.3 — 2026-12-12
 
 E2E4 F2/F7/F9: Kategoriesuche nach Wörtern, gamepad-Synonyme, Bulut ersetzt bos-Hinweis

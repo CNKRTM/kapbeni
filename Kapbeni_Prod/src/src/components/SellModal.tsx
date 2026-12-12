@@ -1131,7 +1131,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     )
   }
   // Fix 8b K5: „Tanınan ürün: El kremi → Kozmetik › Kremler (%92)“, 2–3 Vorschläge, jederzeit änderbar
-  const yzTaniKutusu = () => {
+  // Fix 19: `ohneKnopf` = Slug, für den der Foto-Vorschlag darüber schon „Bu kategoriye geç“ zeigt (Knopf nur einmal)
+  const yzTaniKutusu = (ohneKnopf?: string) => {
     const r = yzTani
     if (!r) return null
     const urun = (r.urun_ceviri && r.urun_ceviri[aktifDil()]) || r.urun
@@ -1141,7 +1142,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     return (
       <span style={{ display: 'block', marginTop: 8, fontSize: 13, lineHeight: 1.55 }} data-f="yzTani">
         {urun && <span style={{ display: 'block' }}><b>{t('Tanınan ürün:')}</b> {urun}{kat ? <> → {kat.label}<span style={{ color: 'var(--mute)' }}>{yuzde(r.guven)}</span></> : null}</span>}
-        {kat && slug !== kat.slug && (
+        {kat && slug !== kat.slug && kat.slug !== ohneKnopf && (
           <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6 }} onClick={() => waehle(kat.h, kat.slug, kat.label)}>{t('Bu kategoriye geç')}</button>
         )}
         {r.yeni_kategori && kat && <span style={{ display: 'block', marginTop: 4 }}>{r.yeni_ana ? t('Bu ürün için yeni bir ana kategori oluşturuldu; herkes görebilir.') : t('Bu ürün için yeni bir alt kategori oluşturuldu.')}</span>}
@@ -1283,7 +1284,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
             {o.metin && <div className="iv-hint" style={{ display: 'block' }}>{t('Fotoğraftaki yazı:')} {o.metin}</div>}
           </div>
         )}
-        {o && yzTaniKutusu()}
+        {o && yzTaniKutusu(kat && !katPasst ? kat.slug : undefined)}
         <small style={{ display: 'block', marginTop: 8, color: 'var(--mute)' }}>{asistanVar
           ? t('Fotoğrafın telefonunda okunur ve telefondan çıkmaz; kategori için yalnızca tanınan kelimeler Kap Beni sunucusuna, gerekirse yapay zekâ hizmetine (Anthropic, ABD) gönderilir. İlanın içeriğini sen belirlersin.')
           : t('Fotoğraf yalnızca onayınla, küçültülerek yapay zekâ hizmetine gönderilir ve kaydedilmez. İlanın içeriğini sen belirlersin.')}</small>

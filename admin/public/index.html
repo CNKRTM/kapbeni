@@ -1158,7 +1158,7 @@ async function vYzOneriler(){
   const kapali=L.filter(o=>!otomatik.includes(o)&&!bekleyen.includes(o));
   const ceviri=o=>o.ceviri==='tam'?yzBadge('7 dil','green'):o.ceviri==='eksik'?yzBadge('Yalnız TR (çeviri eksik)','amber'):yzBadge('Çeviri yok','gray');
   const zeile=(o,aktion)=>`<tr>
-    <td style="max-width:300px;overflow-wrap:anywhere"><b>${escH(o.ad)}</b><div style="font-size:11.5px;color:#94a3b8">${escH(o.yol||'')}</div></td>
+    <td style="max-width:300px;overflow-wrap:anywhere"><b>${escH(o.kategori_ad||o.ad)}</b><div style="font-size:11.5px;color:#94a3b8">${escH(o.canli_yol||o.yol||'')}</div>${o.kategori_id?`<div style="font-size:11px;color:#94a3b8">${o.kategori_google_id?`G-ID ${+o.kategori_google_id}${o.kategori_google_eslesme==='ust'?' (üst)':''}`:'G-ID yok'} · ${+o.es_sayisi} arama kelimesi</div>`:''}</td>
     <td style="font-size:12px">${escH(YZ_TUR[o.tur]||o.tur)}${o.adet>1?` <span style="color:#64748b">×${+o.adet}</span>`:''}</td>
     <td>${yzBadge(...(YZ_DURUM[o.durum]||[o.durum,'gray']))}${o.hedef_ad?`<div style="font-size:11.5px;color:#64748b">→ ${escH(o.hedef_ad)}</div>`:''}</td>
     <td>${o.kategori_id?ceviri(o):''}</td>
@@ -1214,9 +1214,10 @@ async function vYzOneriler(){
       <button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoReddet(${+o.id})">Reddet</button>`,'Bekleyen öneri yok')}
     <p class="section-title" style="margin:4px 0 0">YZ tarafından oluşturulan kategoriler (${otomatik.length})</p>
     <div class="card"><div class="card-body" style="font-size:12.5px;color:#475569;line-height:1.6">
-      ℹ️ Bu kategoriler YZ tarafından açıldı ve herkese görünür. <b>Yeniden adlandır</b>: ad ve 7 dildeki çeviriler yenilenir. <b>Birleştir</b>: ilanlar (ve alt kategoriler) seçtiğin kategoriye taşınır, arama dizini güncellenir, YZ kategorisi kaldırılır. <b>Pasif yap</b>: kategori listeden gizlenir, ilanlar kategorisini korur; YZ benzer adı yeniden açmaz. <b>Sil</b>: yalnız alt kategoriler, ilanlar üst kategoriye taşınır.
+      ℹ️ Bu kategoriler YZ tarafından açıldı ve herkese görünür. YZ açmadan önce mevcut ağaçta (ad, çeviriler, arama kelimeleri, Google eşleşmesi) arar; yalnız uygun kategori yoksa ve yer ürüne uyuyorsa açar. Yalnız fotoğraf etiketiyle (metin kanıtı olmadan) kategori açılmaz; yasaklı ve kontrol listesindeki alanlarda hiç açılmaz. <b>Taşı</b>: kategori alt kategorileriyle başka bir üst kategoriye taşınır, ilanlar kategorisinde kalır. <b>Yeniden adlandır</b>: ad ve 7 dildeki çeviriler yenilenir. <b>Birleştir</b>: ilanlar (ve alt kategoriler) seçtiğin kategoriye taşınır, arama dizini güncellenir, YZ kategorisi kaldırılır. <b>Pasif yap</b>: kategori listeden gizlenir, ilanlar kategorisini korur; YZ benzer adı yeniden açmaz. <b>Sil</b>: yalnız alt kategoriler, ilanlar üst kategoriye taşınır.
     </div></div>
     ${tabelle(otomatik,o=>`<button class="btn btn-secondary btn-sm" onclick="yoAdlandir(${+o.id})">Yeniden adlandır</button>
+      <button class="btn btn-secondary btn-sm" onclick="yoTasi(${+o.id})">Taşı</button>
       <button class="btn btn-secondary btn-sm" onclick="yoBirlestir(${+o.id})">Birleştir</button>
       <button class="btn btn-secondary btn-sm" onclick="yoPasif(${+o.id},${o.kategori_aktif===false?'true':'false'})">${o.kategori_aktif===false?'Aktif yap':'Pasif yap'}</button>
       ${o.tur==='alt_otomatik'?`<button class="btn btn-secondary btn-sm" style="color:#b91c1c" onclick="yoSil(${+o.id})">Sil</button>`:''}`,'Henüz YZ kategorisi yok')}
@@ -1266,6 +1267,17 @@ async function yoAdlandir(id){
     <p style="font-size:12.5px;color:#64748b;margin:0">Çeviriler yeni ada göre yeniden oluşturulur.</p>`,'Kaydet',()=>el('yoa-ad').value.trim().length<3?'Ad çok kısa':null);
   if(!ok) return;
   await apiOk(`/yz/oneriler/${id}/yeniden-adlandir`,{method:'POST',body:JSON.stringify({ad:el('yoa-ad').value.trim()})}).then(()=>{ YZ_CANLI=null; showToast('Kaydedildi'); vYzOneriler(); }).catch(()=>{});
+}
+// Fix 19: YZ-Kategorie umhängen (gleicher Endpunkt wie Kategoriler › Taşı, admin_log kategori.tasi)
+async function yoTasi(id){
+  const o=yoGet(id); if(!o||!o.kategori_id) return; await yzCanli();
+  const ok=await yzModal('Taşı: '+(o.kategori_ad||o.ad),`
+    <p style="font-size:12.5px;color:#64748b;margin:0">Şu an: ${escH(o.canli_yol||o.yol||'')}. Kategori alt kategorileriyle birlikte yeni üst kategorinin altına taşınır; ilanlar kategorisinde kalır.</p>
+    <div><label for="yot-k">Yeni üst kategori</label>${yzKatWahl('yot-k',null,'— seçin —')}</div>`,
+    'Taşı',()=>!el('yot-k').value?'Üst kategori seçin':(+el('yot-k').value===+o.kategori_id?'Kendisinin altına taşınamaz':null));
+  if(!ok) return;
+  await apiOk(`/kategoriler/${+o.kategori_id}/tasi`,{method:'POST',body:JSON.stringify({ust_id:+el('yot-k').value})})
+    .then(()=>{ YZ_CANLI=null; showToast('Taşındı'); vYzOneriler(); }).catch(()=>{});
 }
 async function yoPasif(id,aktif){
   const o=yoGet(id); if(!o) return;

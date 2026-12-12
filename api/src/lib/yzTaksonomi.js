@@ -54,6 +54,8 @@ const ETIKET = {
   'camera': 'fotograf-kamera', 'lens': 'objektif-filtre', 'drone': 'drone', 'binoculars': 'durbun-teleskop',
   'watch': { s: 'akilli-saat', e: 'kol-saati' }, 'wristwatch': 'kol-saati', 'clock': 'duvar-saati',
   'video game console': 'oyun-konsolu', 'joystick': 'konsol-aksesuarlari', 'printer': 'yazici-tarayici',
+  // Fix 19: Gamepad/Controller direkt zu Konsol-Zubehör (E2E4: Gamepad wurde als „Bag“ erkannt)
+  'game controller': 'konsol-aksesuarlari', 'gamepad': 'konsol-aksesuarlari', 'video game controller': 'konsol-aksesuarlari',
   'remote control': 'tv-aksesuarlari', 'router': 'ag-modem',
   // E2E-1 F9: Webcam landete ohne Vorschlag, Musik-Keyboard getrennt von der Computertastatur
   'webcam': 'bilgisayar-aksesuarlari', 'web camera': 'bilgisayar-aksesuarlari', 'musical keyboard': 'tuslu-calgilar', 'piano': 'tuslu-calgilar',
@@ -342,10 +344,19 @@ async function eslestir(o) {
   const tax = { yol: best.n.yol, slug: best.n.slug, ozellikler: best.n.ozellikler || [] };
   let kategori = cz ? katAus(c, cz.kat) : null;
   let yeni = false;
-  // Selbsterweiterung: Knoten ohne eigene Live-Kategorie, sichere Erkennung, angemeldeter Nutzer
+  // Selbsterweiterung: Knoten ohne eigene Live-Kategorie, sichere Erkennung, angemeldeter Nutzer.
+  // Fix 19: vorher im bestehenden Baum suchen (Name + Synonyme des Taxonomie-Knotens, Google-Zuordnung);
+  // anlegen nur mit Textbeleg (Titel, Fototext, Marke) – ein Bildbegriff allein („Bag“ für ein Gamepad)
+  // bestimmt das Produkt nicht und legt nie eine Kategorie an.
   if (cz && cz.knoten.id !== best.n.id && best.s >= 1.0 && o.userId) {
     const ziel = erweiterungsZiel(c, best.n, cz);
-    if (ziel) {
+    const vorh = ziel ? await vorhandeneFuerKnoten(c, ziel.knoten, ziel.ustKat).catch(() => null) : null;
+    const textBeleg = best.grund.some((g) => String(g).startsWith('„'));
+    if (vorh) {
+      await query('UPDATE yz_taksonomi SET canli_kategori_id=$1, guncelleme=now() WHERE id=$2 AND canli_kategori_id IS NULL', [vorh.id, ziel.knoten.id]).catch(() => {});
+      invalidate();
+      kategori = katAus(await yukle(), vorh);
+    } else if (ziel && textBeleg) {
       const r = await altKategoriOlustur({ ad: ziel.knoten.ad, ustKategoriId: ziel.ustKat.id, taksonomiId: ziel.knoten.id,
         kaynak: o.kaynak || 'cihaz', userId: o.userId, ipuclari: { grund, etiketler: (o.etiketler || []).slice(0, 5) } }).catch((e) => { console.warn('[yz] alt kategori:', e.message); return null; });
       if (r && r.kategori) { kategori = katAus(await yukle(), r.kategori); yeni = !!r.yeni; }
@@ -376,6 +387,17 @@ function erweiterungsZiel(c, knoten, cz) {
   return { knoten: x, ustKat };
 }
 
+// Fix 19: vorhandene Live-Kategorie für einen Taxonomie-Knoten (Name + Synonyme, dann Google-Zuordnung),
+// zuerst unter der Live-Elternstelle, dann im ganzen Baum. Liefert den Eintrag aus kById oder null.
+async function vorhandeneFuerKnoten(c, knoten, ustKat) {
+  const yk = require('./yzKategori');
+  const a = await ayarlar();
+  const esik = Number(a.yz_kategori_benzerlik_esik) || 0.85;
+  const begriffe = [knoten.ad, ...(knoten.es_anlamlar || []).slice(0, 8)];
+  const v = (ustKat ? await yk.vorhandeneSuche(begriffe, { esik, unter: ustKat.id }) : null) || await yk.vorhandeneSuche(begriffe, { esik });
+  return v ? (c.kById.get(v.kat.id) || null) : null;
+}
+
 // ── Selbsterweiterung: Unterkategorie anlegen ───────────────────────────────
 async function altKategoriOlustur({ ad, ustKategoriId, taksonomiId = null, kaynak = 'cihaz', userId = null, ipuclari = null, admin = false, oneriId = null }) {
   const a = await ayarlar();
@@ -397,6 +419,21 @@ async function altKategoriOlustur({ ad, ustKategoriId, taksonomiId = null, kayna
     return { kategori: dup, yeni: false };
   }
   if (!admin) {
+    // Fix 19: Synonyme/Übersetzungen/Google-Zuordnung im ganzen Baum – vorhandene Kategorie statt Dublette
+    const yk = require('./yzKategori');
+    const esik = Number(a.yz_kategori_benzerlik_esik) || 0.85;
+    const txK = taksonomiId ? c.nById.get(Number(taksonomiId)) : null;
+    const begriffe = [name, ...((txK && txK.es_anlamlar) || []).slice(0, 8)];
+    const vorh = (await yk.vorhandeneSuche(begriffe, { esik, unter: ust.id })) || (await yk.vorhandeneSuche(begriffe, { esik }));
+    if (vorh && c.kById.get(vorh.kat.id)) {
+      if (taksonomiId) await query('UPDATE yz_taksonomi SET canli_kategori_id=$1, guncelleme=now() WHERE id=$2 AND canli_kategori_id IS NULL', [vorh.kat.id, taksonomiId]);
+      invalidate();
+      return { kategori: c.kById.get(vorh.kat.id), yeni: false };
+    }
+    // Fix 19: nie in ausgeschlossenen Bereichen (Google 'haric'/'pruefen', Prüffälle)
+    const kK = (await yk.katYukle()).byId.get(ust.id);
+    const sperre = await yk.sperrPruefung(begriffe.slice(0, 3), kK);
+    if (sperre) throw new Error('Ausgeschlossener Bereich: ' + sperre);
     if (a.yz_otomatik_alt_aktif === '0') { await altOneri({ name, ust, taksonomiId, kaynak, userId, ipuclari }); return { kategori: null, yeni: false, oneri: true }; }
     const lim = Math.max(0, parseInt(a.yz_otomatik_alt_gunluk || '20', 10) || 0);
     const { rows: [z] } = await query("SELECT count(*)::int n FROM yz_kategori_onerileri WHERE tur='alt_otomatik' AND olusturma >= CURRENT_DATE");
@@ -407,10 +444,17 @@ async function altKategoriOlustur({ ad, ustKategoriId, taksonomiId = null, kayna
   if (c.kById.size && [...c.kById.values()].some((k) => k.slug === slug)) slug = slugify(ust.slug + '-' + name);
   for (let i = 2; [...c.kById.values()].some((k) => k.slug === slug) && i < 20; i++) slug = slugify(ust.slug + '-' + name) + '-' + i;
   const level = (ust.level || 1) + 1;
+  // Fix 19: Herkunft 'yz', Suchwörter (Name, ASCII-Variante, Taxonomie-Synonyme), interne Google-Zuordnung.
+  // Die 6 Übersetzungen kommen über cevirBaslat (Claude) und werden dann auch als Suchwörter ergänzt.
+  const yk = require('./yzKategori');
+  const kUst = (await yk.katYukle()).byId.get(ust.id);
+  const txN = taksonomiId ? c.nById.get(Number(taksonomiId)) : null;
+  const gz = await yk.googleFuerNeu([name, ...((txN && txN.es_anlamlar) || []).slice(0, 4)], kUst);
+  const es = yk.esAnlamlarFuer(name, null, ((txN && txN.es_anlamlar) || []).slice(0, 6));
   const { rows: [neu] } = await query(
-    `INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, yz_olusturdu)
-     VALUES($1,$2,$3,$3,$4,true,999,999,true) RETURNING id, ad, slug, COALESCE(parent_id, ust_id) AS ust_id, level, aktif`,
-    [slug, name, ust.id, level]);
+    `INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, yz_olusturdu, kaynak, es_anlamlar, google_id, google_eslesme)
+     VALUES($1,$2,$3,$3,$4,true,999,999,true,'yz',$5,$6,$7) RETURNING id, ad, slug, COALESCE(parent_id, ust_id) AS ust_id, level, aktif`,
+    [slug, name, ust.id, level, es, gz.google_id, gz.google_eslesme]);
   let txId = taksonomiId;
   if (txId) await query('UPDATE yz_taksonomi SET canli_kategori_id=$1, guncelleme=now() WHERE id=$2', [neu.id, txId]);
   else {
@@ -430,7 +474,11 @@ async function altKategoriOlustur({ ad, ustKategoriId, taksonomiId = null, kayna
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'yok') RETURNING id`,
     [admin ? 'alt_oneri' : 'alt_otomatik', name, c.kYol(ust.id) + ' › ' + name, ust.id, neu.id, txId, admin ? 'kabul' : 'otomatik', admin ? 'admin' : kaynak,
       ipuclari ? JSON.stringify(ipuclari) : null, userId]);
-  await auditLog('yz.alt_kategori_olustur', admin ? 'admin' : 'api', { userId, hedefTip: 'kategori', hedefId: neu.id, detay: { ad: name, ust: ust.ad, kaynak, oneri_id: kayit.id } });
+  await auditLog('yz.alt_kategori_olustur', admin ? 'admin' : 'api', { userId, hedefTip: 'kategori', hedefId: neu.id, detay: { ad: name, ust: ust.ad, kaynak, oneri_id: kayit.id, google_id: gz.google_id } });
+  // Fix 19: jede YZ-Anlage auch im admin_log (wie der Cloud-Weg in yzKategori.kategoriEkle)
+  if (!admin) await require('./sistemLog').yaz({ olay: 'yz.kategori_olustur', modul: 'kategoriler', aksiyon: 'olustur', hedefTip: 'kategori', hedefId: neu.id,
+    hedefOzet: c.kYol(ust.id) + ' › ' + name, sonraki: { ad: name, yol: c.kYol(ust.id) + ' › ' + name, tur: 'alt_otomatik', es_anlamlar: es, google_id: gz.google_id,
+      google_eslesme: gz.google_eslesme, user_id: userId, oneri_id: kayit.id, ipuclari }, kaynak: 'yz-' + kaynak }).catch(() => {});
   invalidate();
   // Übersetzung im Hintergrund (Claude, falls aktiv); sonst bleibt TR + Markierung „eksik“
   cevirBaslat(neu.id, name, c.kYol(ust.id), kayit.id);
@@ -466,6 +514,9 @@ function cevirBaslat(kategoriId, ad, yol, oneriId) {
       const c = ai.kategoriCevir ? await ai.kategoriCevir(ad, yol) : null;
       const ok = c && ['de', 'en', 'ar', 'ru', 'uk', 'az'].every((k) => typeof c[k] === 'string' && c[k].trim());
       if (c) await query('UPDATE kategoriler SET ceviriler=$1 WHERE id=$2', [JSON.stringify(c), kategoriId]);
+      // Fix 19: Übersetzungen auch als Suchwörter (Dublettenprüfung und Suche in allen Sprachen)
+      if (c) await query(`UPDATE kategoriler SET es_anlamlar = (SELECT array_agg(DISTINCT x) FROM unnest(es_anlamlar || $1::text[]) x) WHERE id=$2`,
+        [['de', 'en', 'ar', 'ru', 'uk', 'az'].map((d) => typeof c[d] === 'string' ? c[d].trim().toLocaleLowerCase('tr-TR').slice(0, 60) : '').filter(Boolean), kategoriId]);
       if (oneriId) await query('UPDATE yz_kategori_onerileri SET ceviri=$1 WHERE id=$2', [ok ? 'tam' : 'eksik', oneriId]);
     } catch (e) {
       console.warn('[yz] çeviri:', e.message);

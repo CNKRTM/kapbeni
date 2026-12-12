@@ -16,6 +16,7 @@ import { KatEtiket } from '../components/kb/KatIcon'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import { useKategoriAgac, type Category } from '../data/kategoriAgac'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
+import { useIller, tuerkischFalten } from '../data/iller'
 import { useAuth } from '../context/AuthContext'
 import { useGeriKapat } from '../lib/geriTusu'
 import { ilanZuListing } from '../api'
@@ -73,6 +74,23 @@ export default function Discover({
   const [isGridView, setIsGridView] = useState(true)
   const [il, setIl] = useState('')
   const [ilce, setIlce] = useState('')
+  // Fix 19 (E2E4): Das Eingabefeld (ilText) filtert nicht bei jedem Tastendruck. Der Filter `il` wird erst
+  // gesetzt, wenn ein İl aus der Liste gewählt bzw. vollständig getippt ist oder nach kurzer Pause der
+  // Text genau ein İl eindeutig anfängt („eskis“ → Eskişehir). Halbe Wörter erzeugen kein Filter-Chip.
+  const [ilText, setIlText] = useState('')
+  const iller = useIller()
+  useEffect(() => { setIlText(il) }, [il])
+  useEffect(() => {
+    const v = ilText.trim()
+    if (!v) return   // Leeren setzt onIl direkt zurück (hier nicht: sonst Wettlauf mit gespeicherten Filtern)
+    if (iller.some((x) => x.ad === v)) return
+    const zeit = setTimeout(() => {
+      const f = tuerkischFalten(v)
+      const passend = iller.filter((x) => tuerkischFalten(x.ad).startsWith(f))
+      if (passend.length === 1 && passend[0].ad !== il) { setIl(passend[0].ad); setIlce('') }
+    }, 700)
+    return () => clearTimeout(zeit)
+  }, [ilText, iller, il])
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [durum, setDurum] = useState<string[]>([])
@@ -274,7 +292,13 @@ export default function Discover({
           </button>
         </h4>
         <div style={{ display: 'grid', gap: 6 }}>
-          <IlIlceAlanlari ohneLabel il={il} ilce={ilce} onIl={(v) => { setIl(v); if (!v.trim()) setIlce('') }} onIlce={setIlce}
+          <IlIlceAlanlari ohneLabel il={ilText} ilce={ilce}
+            onIl={(v) => {
+              setIlText(v)
+              // Auswahl aus der Liste bzw. exakter Name → sofort filtern; leeres Feld → Filter weg
+              if (iller.some((x) => x.ad === v)) { if (v !== il) { setIl(v); setIlce('') } }
+              else if (!v.trim()) { setIl(''); setIlce('') }
+            }} onIlce={setIlce}
             inputCls="kb-inp" inputStyle={{ paddingRight: 30 }} />
         </div>
         {!il && sehirListe.length > 1 && (

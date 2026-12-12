@@ -150,14 +150,16 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
                   <MiniSterne etiket={t('Güvenilirlik (ciddiyet)')} wert={guven} onWert={setGuven} />
                   <MiniSterne etiket={teslim === 'kargo' ? (modus.karsi_rol === 'satici' ? t('Gönderim hızı ve paketleme') : t('Ödeme ve teslim alma')) : t('Buluşmaya zamanında geldi')} wert={teslimat} onWert={setTeslimat} />
                 </div>
-                <div className="kb-det-radio kb-dg-adsec" role="radiogroup" aria-label={t('Adın nasıl görünsün?')}>
-                  <b style={{ fontSize: 13 }}>{t('Adın nasıl görünsün?')}</b>
-                  {(['adimla', 'kisaltilmis', 'anonim'] as AdMod[]).map((m) => (
-                    <label key={m} className={adMod === m ? 'on' : ''}>
-                      <input type="radio" name="dg-ad" value={m} checked={adMod === m} onChange={() => setAdMod(m)} />
-                      <span>{m === 'adimla' ? t('Adımla') : m === 'kisaltilmis' ? t('Kısaltılmış') : t('Anonim')} <small>· <bdi dir="auto">{adOnizleme[m]}</bdi></small></span>
-                    </label>
-                  ))}
+                {/* Fix 19: grüne Auswahl-Optik (kb-wahl) statt roter Radio-Punkte */}
+                <div className="kb-dg-adsec">
+                  <b style={{ fontSize: 13 }} id="dg-ad-baslik">{t('Adın nasıl görünsün?')}</b>
+                  <div className="kb-dg-adwahl" role="radiogroup" aria-labelledby="dg-ad-baslik">
+                    {(['adimla', 'kisaltilmis', 'anonim'] as AdMod[]).map((m) => (
+                      <button key={m} type="button" role="radio" aria-checked={adMod === m} className={`kb-wahl${adMod === m ? ' on' : ''}`} onClick={() => setAdMod(m)}>
+                        <span>{m === 'adimla' ? t('Adımla') : m === 'kisaltilmis' ? t('Kısaltılmış') : t('Anonim')} <small>· <bdi dir="auto">{adOnizleme[m]}</bdi></small></span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             )}

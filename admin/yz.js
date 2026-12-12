@@ -221,6 +221,8 @@ module.exports = function yzAdmin(app, { db, adminAuth, auditAdmin, hataYanit })
       if (['bekliyor', 'otomatik', 'kabul', 'birlestirildi', 'reddedildi', 'silindi', 'pasif'].includes(req.query.durum)) { p.push(req.query.durum); w.push(`o.durum=$${p.length}`); }
       if (['alt_otomatik', 'alt_oneri', 'ana_oneri', 'ana_otomatik'].includes(req.query.tur)) { p.push(req.query.tur); w.push(`o.tur=$${p.length}`); }
       const { rows } = await q(`SELECT o.*, k.ad AS kategori_ad, k.slug AS kategori_slug, k.aktif AS kategori_aktif, k.ceviriler, k.level AS kategori_level,
+            (SELECT string_agg(x.ad, ' › ' ORDER BY array_position(k.yol, x.id)) FROM kategoriler x WHERE x.id = ANY(k.yol)) AS canli_yol,
+            k.google_id AS kategori_google_id, k.google_eslesme AS kategori_google_eslesme, COALESCE(array_length(k.es_anlamlar, 1), 0) AS es_sayisi,
             (SELECT count(*)::int FROM kategoriler c WHERE COALESCE(c.parent_id, c.ust_id)=o.kategori_id) AS alt_sayisi,
             (SELECT count(*)::int FROM ilanlar i WHERE i.kategori_id=o.kategori_id) AS ilan_sayisi,
             u.musteri_no, h.ad AS hedef_ad

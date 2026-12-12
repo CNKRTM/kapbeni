@@ -45,6 +45,12 @@ const R1 = (x) => ({ urun_turu: 'El kremi', urun_ceviri: { de: 'Handcreme', en: 
   kanit: 'ARKO yazısı, krem kutusu', urun_guven: 0.95, baslik: 'ARKO El kremi', marka: 'ARKO', model: '',
   adaylar: [], eksik_ust_id: 0, eksik_ana_ad: '', eksik_alt_ad: '', eksik_guven: 0, yasakli: false, yasakli_grup: '', ...x });
 
+// Fix 19: Neuanlage-Fälle mit einem erfundenen Produkt – „El kremi“ findet seit Fix 19 die vorhandene
+// Kategorie Kişisel Bakım & Kozmetik › Cilt Bakımı › Nemlendirici & Losyon (Suche im Bestand vor jeder Anlage)
+const R1N_W = ['alfa', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'theta', 'kappa', 'lambda', 'sigma', 'omega', 'tau', 'phi', 'psi'];
+let r1nZ = 0;
+const R1N = (x) => { const w = 'Qxürün' + R1N_W[(r1nZ++) % R1N_W.length]; return R1({ urun_turu: w, urun_ceviri: { de: w, en: w, ar: 'Qx', ru: 'Qx', uk: 'Qx', az: w }, ...x }); };
+
 let ustKat; let ustKat2;
 test.before(async () => {
   const { rows } = await q(`SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1::text[])`, [AYARLAR]);
@@ -160,7 +166,7 @@ test('Erkennung: sichere Wahl, Unsicherheit mit 2–3 Vorschlägen, Sperrprodukt
 
 let altKat; let anaKat;
 test('Neuanlage Unterkategorie: 7 Sprachen, sofort aktiv, Liste, audit_log + admin_log; Dublette wird wiederverwendet', async () => {
-  const calls = attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremleri', eksik_guven: 0.92 }), { alt_ceviri: CEV('Qxfiksek') });
+  const calls = attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremleri', eksik_guven: 0.92 }), { alt_ceviri: CEV('Qxfiksek') });
   const r = await yzk.tani({ metin: { baslik: 'ARKO krem' }, userId: NUTZER, kaynak: 'metin' });
   assert.deepStrictEqual(calls, [1, 2], 'höchstens zwei Aufrufe');
   assert.ok(r.kategori && r.yeni_kategori, JSON.stringify(r));
@@ -176,13 +182,13 @@ test('Neuanlage Unterkategorie: 7 Sprachen, sofort aktiv, Liste, audit_log + adm
   const kl = await api('GET', '/kategoriler/flat');
   assert.ok(JSON.stringify(kl.body).includes('Qxfiksek Kremleri'), 'in /kategoriler/flat');
   // ähnlicher Name → vorhandene Kategorie, kein zweiter Aufruf
-  const c2 = attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremi', eksik_guven: 0.92 }));
+  const c2 = attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremi', eksik_guven: 0.92 }));
   const r2 = await yzk.tani({ metin: { baslik: 'krem' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r2.kategori.id, altKat); assert.ok(!r2.yeni_kategori); assert.deepStrictEqual(c2, [1]);
 });
 
 test('Neuanlage Hauptkategorie + Dublette (Kozmetik/Kosmetik), Modellurteil „gleich“, Ratenbremse, Schalter', async () => {
-  let calls = attrappe(R1({ eksik_ust_id: 0, eksik_ana_ad: 'Qxkozmetik', eksik_alt_ad: 'Qxkremler', eksik_guven: 0.9 }), { ana_ceviri: CEV('Qxkozmetik'), alt_ceviri: CEV('Qxkremler') });
+  let calls = attrappe(R1N({ eksik_ust_id: 0, eksik_ana_ad: 'Qxkozmetik', eksik_alt_ad: 'Qxkremler', eksik_guven: 0.9 }), { ana_ceviri: CEV('Qxkozmetik'), alt_ceviri: CEV('Qxkremler') });
   let r = await yzk.tani({ metin: { baslik: 'krem' }, userId: NUTZER, kaynak: 'metin' });
   assert.ok(r.yeni_kategori && r.yeni_ana, JSON.stringify(r)); assert.deepStrictEqual(calls, [1, 2]);
   const { rows: [alt] } = await q(`SELECT COALESCE(parent_id, ust_id) ust FROM kategoriler WHERE id=$1`, [r.kategori.id]);
@@ -191,35 +197,35 @@ test('Neuanlage Hauptkategorie + Dublette (Kozmetik/Kosmetik), Modellurteil „g
   assert.strictEqual(a.ad, 'Qxkozmetik'); assert.strictEqual(a.level, 1); assert.strictEqual(a.aktif, true);
   assert.ok((await q(`SELECT 1 FROM yz_kategori_onerileri WHERE kategori_id=$1 AND tur='ana_otomatik'`, [anaKat])).rows.length);
   // Schreibvariante → vorhandene Hauptkategorie, neue Unterkategorie darunter
-  attrappe(R1({ eksik_ust_id: 0, eksik_ana_ad: 'Qxkosmetik', eksik_alt_ad: 'Qxparfumler', eksik_guven: 0.9 }), { alt_ceviri: CEV('Qxparfumler') });
+  attrappe(R1N({ eksik_ust_id: 0, eksik_ana_ad: 'Qxkosmetik', eksik_alt_ad: 'Qxparfumler', eksik_guven: 0.9 }), { alt_ceviri: CEV('Qxparfumler') });
   r = await yzk.tani({ metin: { baslik: 'parfüm' }, userId: NUTZER, kaynak: 'metin' });
   assert.ok(r.yeni_kategori && !r.yeni_ana, JSON.stringify(r));
   const { rows: [p] } = await q(`SELECT COALESCE(parent_id, ust_id) ust FROM kategoriler WHERE id=$1`, [r.kategori.id]);
   assert.strictEqual(p.ust, anaKat);
   // Modellurteil: gleiche Bedeutung wie vorhandene Unterkategorie → nichts neu
-  calls = attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxtamamenbaska', eksik_guven: 0.9 }), { alt_ayni_id: altKat });
+  calls = attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxtamamenbaska', eksik_guven: 0.9 }), { alt_ayni_id: altKat });
   r = await yzk.tani({ metin: { baslik: 'krem' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori.id, altKat); assert.ok(!r.yeni_kategori); assert.deepStrictEqual(calls, [1, 2]);
   // Modell hält den Namen für unbrauchbar
-  attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxsaçmalık', eksik_guven: 0.9 }), { alt_uygun: false });
+  attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxsaçmalık', eksik_guven: 0.9 }), { alt_uygun: false });
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'ad_uygun_degil');
   // Ratenbremse je Nutzer/Tag (4 heute angelegt)
   await ayarSetzen({ yz_kategori_kullanici_gunluk: 4 });
-  calls = attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxlimit Kremleri', eksik_guven: 0.95 }));
+  calls = attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxlimit Kremleri', eksik_guven: 0.95 }));
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'kullanici_limit'); assert.deepStrictEqual(calls, [1]);
   await ayarSetzen({ yz_kategori_kullanici_gunluk: 20 });
   // Hauptkategorie-Automatik aus → nur Vorschlag (ana_oneri)
   await ayarSetzen({ yz_otomatik_ana_aktif: 0 });
-  attrappe(R1({ eksik_ust_id: 0, eksik_ana_ad: 'Qxbahcecilik', eksik_alt_ad: '', eksik_guven: 0.95 }));
+  attrappe(R1N({ eksik_ust_id: 0, eksik_ana_ad: 'Qxbahcecilik', eksik_alt_ad: '', eksik_guven: 0.95 }));
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'ana_kapali');
   assert.ok((await q(`SELECT 1 FROM yz_kategori_onerileri WHERE ad='Qxbahcecilik' AND tur='ana_oneri'`)).rows.length);
   await ayarSetzen({ yz_otomatik_ana_aktif: 1 });
   // Mindest-Konfidenz-Schwelle aus den Einstellungen
   await ayarSetzen({ yz_kategori_min_guven: 0.97 });
-  attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxesik Kremleri', eksik_guven: 0.95 }));
+  attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxesik Kremleri', eksik_guven: 0.95 }));
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'dusuk_guven');
   await ayarSetzen({ yz_kategori_min_guven: 0.8 });
@@ -253,7 +259,7 @@ test('Admin: Einstellungen (Grenzen, admin_log), Liste mit ana_otomatik, Pasif �
   assert.strictEqual((await q(`SELECT durum FROM yz_kategori_onerileri WHERE id=$1`, [oAlt.id])).rows[0].durum, 'pasif');
   assert.ok((await q(`SELECT 1 FROM admin_log WHERE olay='yz.kategori_pasif' AND hedef_id=$1::text`, [altKat])).rows.length);
   yzk.invalidate();
-  attrappe(R1({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremler', eksik_guven: 0.95 }));
+  attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxfiksek Kremler', eksik_guven: 0.95 }));
   const rr = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(rr.kategori_sebep, 'pasif_benzer', JSON.stringify(rr));
   r = await adminApi('POST', `/yz/oneriler/${oAlt.id}/pasif`, { token: t, body: { aktif: true } });

@@ -36,7 +36,8 @@ let _kat = null;
 async function katYukle() {
   if (_kat && Date.now() - _kat.t < 60_000) return _kat;
   const { rows } = await query(`SELECT id, ad, slug, COALESCE(parent_id, ust_id) AS ust_id,
-      COALESCE(level, CASE WHEN COALESCE(parent_id, ust_id) IS NULL THEN 1 ELSE 2 END) AS level, aktif, ceviriler, es_anlamlar
+      COALESCE(level, CASE WHEN COALESCE(parent_id, ust_id) IS NULL THEN 1 ELSE 2 END) AS level, aktif, ceviriler, es_anlamlar,
+      google_id, kontrol
     FROM kategoriler`);
   const byId = new Map(rows.map((k) => [k.id, k]));
   const yol = (id) => { const p = []; let k = byId.get(id); let n = 0; while (k && n++ < 5) { p.unshift(k.ad); k = byId.get(k.ust_id); } return p.join(' › '); };
@@ -122,6 +123,106 @@ async function benzerBul(ad, filter) {
   return best;
 }
 const istUnter = (K, k, ustId) => { let x = K.byId.get(k.ust_id); let n = 0; while (x && n++ < 4) { if (x.id === ustId) return true; x = K.byId.get(x.ust_id); } return false; };
+
+// ── Fix 19 (12.12.2026): erst im bestehenden Baum suchen, dann erst anlegen ─────
+// Burak: „Çanta & Aksesuar“ für ein Gamepad darf nicht wieder passieren. Vor jeder Neuanlage (Haupt- und
+// Unterkategorie, Handy- und Cloud-Weg) werden Produkt- und Kategoriename (TR + Übersetzungen) gegen den
+// ganzen Live-Baum (Namen, Übersetzungen, Suchwörter es_anlamlar, Taxonomie-Synonyme) und über die interne
+// Google-Zuordnung (google_taksonomi → kategoriler.google_id) gesucht. Google-Namen bleiben intern.
+let _g = null;
+async function googleYukle() {
+  if (_g && Date.now() - _g.t < 600_000) return _g;
+  const { rows } = await query('SELECT id, ust_id, ebene, ad, durum FROM google_taksonomi');
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const idx = new Map();
+  for (const r of rows) {
+    for (const d of ['tr', 'en', 'de']) {
+      const v = r.ad && r.ad[d];
+      if (typeof v !== 'string') continue;
+      const key = kokPhrase(yz.norm(v));
+      if (key.length < 3) continue;
+      if (!idx.has(key)) idx.set(key, []);
+      if (!idx.get(key).includes(r)) idx.get(key).push(r);
+    }
+  }
+  _g = { t: Date.now(), byId, idx };
+  return _g;
+}
+const googleKette = (G, n) => { const out = []; let x = n; let i = 0; while (x && i++ < 8) { out.push(x); x = G.byId.get(x.ust_id); } return out; };
+/** Google-Knoten mit gleichem Namen/Wortstamm (TR, EN oder DE) zu einem der Begriffe; der tiefste gewinnt. */
+async function googleBul(begriffe) {
+  const G = await googleYukle();
+  for (const b of begriffe) {
+    const key = kokPhrase(yz.norm(b));
+    if (key.length < 3) continue;
+    const l = G.idx.get(key);
+    if (l && l.length) return [...l].sort((a, c) => c.ebene - a.ebene)[0];
+  }
+  return null;
+}
+/** Ausgeschlossener Bereich? Knoten oder Vorfahr 'haric' (Waffen, Tabak, Alkohol, Erotik, Medikamente …) oder 'pruefen'. */
+function googleSperre(G, n) {
+  for (const x of googleKette(G, n)) { if (x.durum === 'haric') return 'haric'; if (x.durum === 'pruefen') return 'pruefen'; }
+  return null;
+}
+/**
+ * Passendste vorhandene Kategorie für die Begriffe. `unter` = nur in diesem Teilbaum (Schwelle esik),
+ * sonst im ganzen Baum (strengere Schwelle). Nur aktive Kategorien ab Ebene 2, keine Prüffälle.
+ * Rückgabe { kat, skor, neden, ueber, weg: 'ad'|'google' } oder null.
+ */
+async function vorhandeneSuche(begriffe, { esik = 0.85, unter = null } = {}) {
+  const K = await katYukle();
+  const liste = [...new Set((begriffe || []).map((b) => kurz(b, 80)).filter((b) => yz.norm(b).length >= 3))];
+  if (!liste.length) return null;
+  const ok = (k) => k.aktif !== false && K.aktivKette(k) && (k.level || 1) > 1 && !k.kontrol
+    && (!unter || k.id === unter || istUnter(K, k, unter));
+  let best = null;
+  for (const b of liste) {
+    const m = await benzerBul(b, ok);
+    if (m && (!best || m.skor > best.skor)) best = m;
+  }
+  const schwelle = unter ? esik : Math.min(0.99, esik + 0.08);
+  if (best && best.skor >= schwelle) return { kat: best.kat, skor: best.skor, neden: best.neden, ueber: best.ueber, weg: 'ad' };
+  const G = await googleYukle();
+  const g = await googleBul(liste);
+  if (g && !googleSperre(G, g)) {
+    const t = K.rows.filter((k) => k.google_id === g.id && ok(k)).sort((a, c) => (c.level || 1) - (a.level || 1));
+    if (t[0]) return { kat: t[0], skor: 0.9, neden: 'google', ueber: String(g.id), weg: 'google' };
+  }
+  return null;
+}
+/**
+ * Darf hier angelegt werden? Nein, wenn die Elternkette einen Prüffall/inaktive Kategorie enthält oder der
+ * Name (bzw. das Produkt) einem ausgeschlossenen/zu prüfenden Google-Bereich entspricht.
+ * Rückgabe null = erlaubt, sonst Grund ('kontrol', 'haric', 'pruefen').
+ */
+async function sperrPruefung(begriffe, ust) {
+  const K = await katYukle();
+  let x = ust; let n = 0;
+  while (x && n++ < 5) { if (x.kontrol || x.aktif === false) return 'kontrol'; x = K.byId.get(x.ust_id); }
+  const G = await googleYukle();
+  const g = await googleBul((begriffe || []).filter(Boolean));
+  if (g) { const s = googleSperre(G, g); if (s) return s; }
+  if (ust && ust.google_id && G.byId.get(ust.google_id)) { const s = googleSperre(G, G.byId.get(ust.google_id)); if (s === 'haric') return s; }
+  return null;
+}
+/** Google-ID für eine neue Kategorie: eigener Treffer (exakt), sonst die der Elternkategorie (ust). */
+async function googleFuerNeu(begriffe, ust) {
+  const G = await googleYukle();
+  const g = await googleBul((begriffe || []).filter(Boolean));
+  if (g && !googleSperre(G, g)) return { google_id: g.id, google_eslesme: 'exakt' };
+  if (ust && ust.google_id) return { google_id: ust.google_id, google_eslesme: 'ust' };
+  return { google_id: null, google_eslesme: 'yok' };
+}
+/** Suchwörter einer neuen Kategorie: Name, ASCII-Variante, Übersetzungen (klein), Produktname – ohne Dubletten. */
+function esAnlamlarFuer(name, ceviri, ekler = []) {
+  const out = [];
+  const add = (s) => { const v = String(s || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR').slice(0, 60); if (v.length >= 2 && !out.includes(v)) out.push(v); };
+  add(name); add(yz.norm(name));
+  for (const e of ekler) { add(e); add(yz.norm(e)); }
+  if (ceviri && typeof ceviri === 'object') for (const d of DILLER) add(ceviri[d]);
+  return out.slice(0, 16);
+}
 
 // ── Namensregeln ────────────────────────────────────────────────────────────
 const GENEL = new Set(['diger', 'digerleri', 'urun', 'urunler', 'cesitli', 'genel', 'test', 'deneme', 'kategori', 'other', 'misc', 'yeni', 'satilik', 'ikinci el', 'sifir', 'esya', 'esyalar']);
@@ -259,13 +360,14 @@ async function teilbaumWahl(r, { model, ipucu = '' } = {}) {
 // ── Aufruf 2: Modellurteil gegen vorhandene Kategorien + Übersetzungen ──────
 const SCHEMA2 = {
   type: 'object',
-  properties: { ana_ayni_id: { type: 'integer' }, alt_ayni_id: { type: 'integer' }, ana_uygun: { type: 'boolean' }, alt_uygun: { type: 'boolean' }, ana_ceviri: CEV, alt_ceviri: CEV },
-  required: ['ana_ayni_id', 'alt_ayni_id', 'ana_uygun', 'alt_uygun', 'ana_ceviri', 'alt_ceviri'],
+  properties: { ana_ayni_id: { type: 'integer' }, alt_ayni_id: { type: 'integer' }, ana_uygun: { type: 'boolean' }, alt_uygun: { type: 'boolean' }, yer_uygun: { type: 'boolean' }, ana_ceviri: CEV, alt_ceviri: CEV },
+  required: ['ana_ayni_id', 'alt_ayni_id', 'ana_uygun', 'alt_uygun', 'yer_uygun', 'ana_ceviri', 'alt_ceviri'],
   additionalProperties: false,
 };
 const SYSTEM2 = `Bir Türk ilan sitesinde (Kap Beni) yapay zekâ eksik bir kategori açmak istiyor. Karar ver ve çevir.
 - ana_ayni_id / alt_ayni_id: Listedeki mevcut kategorilerden biri önerilen adla AYNI anlama geliyorsa (eş anlam, yazım farkı, başka dil, neredeyse aynı kapsam; ör. Kozmetik = Kosmetik = Güzellik) onun id'si, yoksa 0. Yalnızca kapsamı gerçekten aynıysa eşle.
 - ana_uygun / alt_uygun: ad genel ve anlamlı bir ürün grubu adı mı? Marka, model, rastgele kelime, cümle, reklam, hakaret, yasaklı ürün veya tek bir ürünün adı ise false. Önerilmeyen ad için true yaz.
+- yer_uygun: alt kategorinin yeri (üst kategori yolu) ürün için mantıklı mı? Ürün o dalda aranır mı? (ör. oyun kumandası → Giyim & Aksesuar YANLIŞ, Elektronik › Oyun YANLIŞ DEĞİL). Alt kategori önerilmiyorsa true.
 - ana_ceviri / alt_ceviri: adın de, en, ar, ru, uk, az çevirisi; kısa mağaza menüsü adı, marka ekleme. ar Arap alfabesi, ru ve uk Kiril, az Latin alfabesi. Önerilmeyen ad için boş metinler.`;
 
 async function urteil({ urun, anaAd, altAd, anaKat, model }) {
@@ -305,10 +407,13 @@ async function kategoriEkle({ ad, ust, ceviri, userId, kaynak, urun }) {
   const level = ust ? (ust.level || 1) + 1 : 1;
   let sira = 999;
   if (!ust) sira = (await query('SELECT COALESCE(max(COALESCE(sort_order, sira)),0)+1 s FROM kategoriler WHERE COALESCE(parent_id, ust_id) IS NULL')).rows[0].s;
+  // Fix 19: Herkunft 'yz', Suchwörter (inkl. ASCII-Variante und Übersetzungen), interne Google-Zuordnung
+  const gz = await googleFuerNeu([name, cev.en, urun], ust);
+  const es = esAnlamlarFuer(name, cev, urun && yz.norm(urun) !== yz.norm(name) ? [urun] : []);
   const { rows: [neu] } = await query(
-    `INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, yz_olusturdu, ceviriler${ust ? '' : ', icon'})
-     VALUES($1,$2,$3,$3,$4,true,$5,$5,true,$6${ust ? '' : ",'ti-package'"}) RETURNING id`,
-    [slug, name, ust ? ust.id : null, level, sira, Object.keys(cev).length ? JSON.stringify(cev) : null]);
+    `INSERT INTO kategoriler(slug, ad, ust_id, parent_id, level, aktif, sira, sort_order, yz_olusturdu, ceviriler, kaynak, es_anlamlar, google_id, google_eslesme${ust ? '' : ', icon'})
+     VALUES($1,$2,$3,$3,$4,true,$5,$5,true,$6,'yz',$7,$8,$9${ust ? '' : ",'ti-package'"}) RETURNING id`,
+    [slug, name, ust ? ust.id : null, level, sira, Object.keys(cev).length ? JSON.stringify(cev) : null, es, gz.google_id, gz.google_eslesme]);
   const yol = (ust ? K.yol(ust.id) + ' › ' : '') + name;
   // Referenz-Taxonomie: Knoten kaynak='yz', damit die kostenlose Stufe (/eslestir) den Namen künftig findet
   const c = await yz.yukle();
@@ -322,9 +427,9 @@ async function kategoriEkle({ ad, ust, ceviri, userId, kaynak, urun }) {
     `INSERT INTO yz_kategori_onerileri(tur, ad, yol, ust_kategori_id, kategori_id, durum, kaynak, ipuclari, user_id, ceviri)
      VALUES($1,$2,$3,$4,$5,'otomatik',$6,$7,$8,$9) RETURNING id`,
     [tur, name, yol, ust ? ust.id : null, neu.id, kaynak, JSON.stringify({ urun: kurz(urun, 80) }), userId, tam ? 'tam' : (Object.keys(cev).length ? 'eksik' : 'yok')]);
-  await auditLog('yz.kategori_olustur', 'api', { userId, hedefTip: 'kategori', hedefId: neu.id, detay: { ad: name, yol, tur, kaynak, urun: kurz(urun, 80), oneri_id: kayit.id } });
+  await auditLog('yz.kategori_olustur', 'api', { userId, hedefTip: 'kategori', hedefId: neu.id, detay: { ad: name, yol, tur, kaynak, urun: kurz(urun, 80), oneri_id: kayit.id, google_id: gz.google_id } });
   await sistemLog.yaz({ olay: 'yz.kategori_olustur', modul: 'kategoriler', aksiyon: 'olustur', hedefTip: 'kategori', hedefId: neu.id, hedefOzet: yol,
-    sonraki: { ad: name, yol, tur, ceviriler: cev, urun: kurz(urun, 80), user_id: userId, oneri_id: kayit.id }, kaynak: 'yz-' + kaynak });
+    sonraki: { ad: name, yol, tur, ceviriler: cev, es_anlamlar: es, google_id: gz.google_id, google_eslesme: gz.google_eslesme, urun: kurz(urun, 80), user_id: userId, oneri_id: kayit.id }, kaynak: 'yz-' + kaynak });
   invalidate();
   const K2 = await katYukle();
   return { kat: K2.byId.get(neu.id), yeni: true };
@@ -350,6 +455,29 @@ async function eksikIsle(r, { userId, kaynak, metin, model }) {
   for (const ad of [anaAd, altAd].filter(Boolean)) {
     const f = await adKontrol(ad, { marka: r.marka, model: r.model, metin, urun });
     if (f) return { sebep: 'ad_' + f };
+  }
+  // Fix 19: erst den bestehenden Baum durchsuchen (Produkt TR + Übersetzungen, vorgeschlagener Name;
+  // Namen, Übersetzungen, Suchwörter, Google-Zuordnung). Zuerst unter der vorgeschlagenen Stelle, dann überall.
+  const urunCev = r.urun_ceviri && typeof r.urun_ceviri === 'object' ? DILLER.map((d) => r.urun_ceviri[d]).filter((x) => typeof x === 'string') : [];
+  const begriffe = [altAd, urun, ...urunCev];
+  // 1. Das Produkt selbst (was es IST) im ganzen Baum – geht vor der vorgeschlagenen Stelle
+  {
+    const v = await vorhandeneSuche([urun, ...urunCev], { esik });
+    if (v) return { kategori: katAus(K, v.kat), yeni: false, benzer: 'mevcut_' + v.neden };
+  }
+  // 2. Vorgeschlagener Name unter der vorgeschlagenen Stelle, 3. überall
+  if (ust) {
+    const v = await vorhandeneSuche(begriffe, { esik, unter: ust.id });
+    if (v) return { kategori: katAus(K, v.kat), yeni: false, benzer: 'mevcut_' + v.neden };
+  }
+  {
+    const v = await vorhandeneSuche(anaAd ? [...begriffe, anaAd] : begriffe, { esik });
+    if (v) return { kategori: katAus(K, v.kat), yeni: false, benzer: 'mevcut_' + v.neden };
+  }
+  // Fix 19: keine Anlage in ausgeschlossenen Bereichen (Google 'haric'/'pruefen', Prüffälle, inaktive Äste)
+  {
+    const s = await sperrPruefung([altAd, anaAd, urun, r.urun_ceviri && r.urun_ceviri.en].filter(Boolean), ust);
+    if (s) return { sebep: 'haric_' + s };
   }
   // Eigene Dublettenprüfung (vor jedem Aufruf 2)
   let anaKat = ust;
@@ -382,6 +510,8 @@ async function eksikIsle(r, { userId, kaynak, metin, model }) {
     if (k && (k.level || 1) > 1) { if (k.aktif === false || !K.aktivKette(k)) return { sebep: 'pasif_benzer' }; return { kategori: katAus(K, k), yeni: false, benzer: 'model' }; }
   }
   if ((anaAd && u.ana_uygun === false) || (altAd && u.alt_uygun === false)) return { sebep: 'ad_uygun_degil' };
+  // Fix 19: Elternpfad muss fachlich zum Produkt passen (Gamepad nicht unter Giyim & Aksesuar)
+  if (altAd && anaKat && u.yer_uygun === false) return { sebep: 'yer_uygun_degil' };
   let yeniAna = false;
   if (anaAd) { const e = await kategoriEkle({ ad: anaAd, ust: null, ceviri: u.ana_ceviri, userId, kaynak, urun }); anaKat = e.kat; yeniAna = e.yeni; }
   const K2 = await katYukle();
@@ -463,4 +593,5 @@ async function tani({ bild = null, metin = {}, userId = null, kaynak = 'bulut' }
   return sonucIsle(r, { userId, kaynak, metin: [metin.metin, metin.baslik].filter(Boolean).join(' '), model });
 }
 
-module.exports = { tani, sonucIsle, eksikIsle, teilbaumWahl, system1, benzerlik, benzerBul, adKontrol, kategoriEkle, attrappeSetzen, invalidate, katYukle, levenshtein, kok };
+module.exports = { tani, sonucIsle, eksikIsle, teilbaumWahl, system1, benzerlik, benzerBul, adKontrol, kategoriEkle, attrappeSetzen, invalidate, katYukle, levenshtein, kok,
+  vorhandeneSuche, sperrPruefung, googleBul, googleFuerNeu, esAnlamlarFuer };

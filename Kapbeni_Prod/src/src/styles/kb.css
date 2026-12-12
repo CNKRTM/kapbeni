@@ -1743,3 +1743,25 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .iv-basla-sec button[aria-pressed="true"]{background:var(--sec);box-shadow:none}
 .iv-basla-sec button[aria-pressed="true"] b,.iv-basla-sec button[aria-pressed="true"] small,.iv-basla-sec button[aria-pressed="true"] .ti{color:#fff}
 .iv-basla-sec button[aria-pressed="true"]::after{content:"";position:absolute;top:16px;inset-inline-end:16px;width:20px;height:20px;background:#fff;-webkit-mask:var(--sec-haken) center/contain no-repeat;mask:var(--sec-haken) center/contain no-repeat}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Fix 19 (12.12.2026, Burak): roter „+“ der unteren Leiste bleibt in jedem Zustand exakt rund
+   (normal, gedrückt, İlan ver offen, Detailseite „flach“, RTL, jede Breite). Vorher setzte in der
+   scrollbaren Leiste (.kaydir) flex:0 0 54px die Breite fest, während .flach nur die Höhe auf 44px
+   senkte (→ 54×44, oval), und das Padding der Leisten-Knöpfe (4px 2px) griff auch beim „+“.
+   ════════════════════════════════════════════════════════════════════════════ */
+.kb-bnav .plus,.kb-bnav.kaydir .ray>button.plus{
+  --plus:54px;box-sizing:border-box;flex:0 0 var(--plus)!important;width:var(--plus)!important;height:var(--plus)!important;
+  min-width:var(--plus)!important;max-width:var(--plus)!important;min-height:var(--plus)!important;max-height:var(--plus)!important;
+  aspect-ratio:1/1;padding:0!important;border-radius:50%!important;transform:none!important;gap:0!important;line-height:1;
+  display:grid!important;place-items:center;align-self:flex-start;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.kb-bnav .plus.flach,.kb-bnav.kaydir .ray>button.plus.flach{--plus:44px;margin-top:0!important;align-self:flex-start}
+.kb-bnav .plus:active,.kb-bnav .plus:focus,.kb-bnav .plus:focus-visible{transform:none!important;border-radius:50%!important}
+.kb-bnav .plus:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.kb-bnav .plus>i{display:block;width:auto;line-height:1;margin:0}
+
+/* Fix 19: „Adın nasıl görünsün?“ als grüne Auswahlknöpfe (kb-wahl) wie die übrigen Formular-Auswahlen */
+.kb-dg-adsec{display:grid;gap:6px;margin:12px 0}
+.kb-dg-adsec .kb-dg-adwahl{display:grid;gap:6px}
+.kb-dg-adsec .kb-wahl{justify-content:flex-start;text-align:start;min-height:44px;padding:8px 12px;font-weight:600;flex-wrap:wrap;line-height:1.35}
+.kb-dg-adsec .kb-wahl.on small,.kb-dg-adsec .kb-wahl[aria-checked="true"] small{color:#fff;opacity:.9}
