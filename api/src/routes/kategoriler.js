@@ -81,8 +81,8 @@ router.get('/', async (req, res) => {
               .map(d => ({ id: d.id, ad: d.ad, slug: d.slug, ...(d.ceviriler ? { ceviriler: d.ceviriler } : {}), ...es(d), adet: d.adet, adet_direkt: d.adet_direkt,
                 ...(d.cocuklar.length ? { cocuklar: sirala(d.cocuklar).map(c => ({ id: c.id, ad: c.ad, slug: c.slug, ...(c.ceviriler ? { ceviriler: c.ceviriler } : {}), ...es(c), adet: c.adet, adet_direkt: c.adet_direkt })) } : {}) })),
           })),
-        // Rückwärtskompatibel
-        alt_kategoriler: a.altKategoriler,
+        // Fix 18: das alte Doppelfeld alt_kategoriler (Rohdaten, ~1 MB bei ~2100 Kategorien) entfällt;
+        // es wurde von keiner Oberfläche mehr gelesen (SPA, App-SPA und Admin nutzen altKategoriler).
       }));
     res.set('Cache-Control', 'public, max-age=30');
     res.json(out);

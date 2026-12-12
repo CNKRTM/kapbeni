@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.124.1 — 2026-12-12
+
+Fix 18: Kategoriebaum ohne Doppelfeld alt_kategoriler (Größe)
+
 ## 1.124.0 — 2026-12-12
 
 Fix 18: Kategoriebaum nach Google Product Taxonomy (eigene Namen, 7 Sprachen, bis Ebene 4, YZ zweistufig)
