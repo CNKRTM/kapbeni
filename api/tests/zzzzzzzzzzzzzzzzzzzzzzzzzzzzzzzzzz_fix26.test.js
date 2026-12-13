@@ -107,13 +107,10 @@ test('5c: Einschaltverzögerung und Test-Override in bereich.js', async () => {
   assert.match(fs.readFileSync(path.join(ROOT, 'api', 'src', 'index.js'), 'utf8'), /app\.use\(require\('\.\/lib\/bereich'\)\.testGorunum\)/);
 });
 
-test('6: Seed-İlanlar der Testkonten ohne Wikimedia-Hinweis, Skript schützt KORUNAN', async () => {
+test('6: Seed-İlanlar der Testkonten ohne Wikimedia-Hinweis (einmaliges Skript lief am 13.12., Kopie in /opt/_archiv)', async () => {
   const { rows } = await q(`SELECT count(*)::int n FROM ilanlar i JOIN users u ON u.id=i.user_id
     WHERE u.test_verisi AND i.user_id = ANY($1) AND i.aciklama ILIKE '%Wikimedia Commons%'`, [[71, 72, 73, 74, 75, 76, 77, 78, 367]]);
   assert.strictEqual(rows[0].n, 0, 'Seed-İlanlar mit Wikimedia-Hinweis');
-  const s = fs.readFileSync(path.join(ROOT, 'api', 'scripts', 'fix26-gorsel-aciklama.js'), 'utf8');
-  assert.match(s, /i\.user_id <> ALL\(\$2\)/);
-  assert.match(s, /u\.test_verisi/);
-  assert.match(s, /ACIKLAMA_GORSEL/);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'api', 'scripts', 'fix26-gorsel-aciklama.js')), 'Einmalskript nicht im Skriptordner (Fix-25-Regel)');
   assert.ok(!/Wikimedia/i.test(require('../src/lib/ornekGorsel').ACIKLAMA_GORSEL));
 });
