@@ -112,6 +112,7 @@ app.use('/api/vitamin',    require('./routes/vitamin'));
 app.use('/api/homepage',   require('./routes/homepage'));
 app.use('/api/slider',     require('./routes/slider'));
 app.use('/api/site',       require('./routes/site'));    // P8: Firmendaten, Footer, SEO (Admin › Sistem Ayarları)
+app.use('/api/ilan-disa-aktarim', require('./routes/ilanDisaAktarim')); // Fix 22: „İlanlarımı indir“ (ZIP, 3 je 24 h)
 app.use('/api/duyurular',  require('./routes/duyurular')); // P10: Duyurular, Laufband, Nasıl çalışır (Admin › İçerik)
 app.use('/api/odeme',      require('./routes/odeme'));
 app.use('/api/super',      require('./routes/super'));   // Sitzung 21: Süper İlan (Preise, Kauf, Kontingent)

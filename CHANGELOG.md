@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.127.0 — 2026-12-13
+
+Fix 21: Firmendaten Compendus in Künye, Footer, Kontakt und Rechtstexten; Fix 22: kostenloser Export „İlanlarımı indir“ (ZIP mit JSON, CSV und Fotos) für alle Nutzer
+
+- docs: Chronik Fix 20 (v1.126.0/v1.126.1, App 0.24.0)
+- test: fix8b_p1/p2 blenden die Fix-20-Bereiche für ihre Laufzeit ein (nutzen die ersten freien Kategorien)
+
 ## 1.126.1 — 2026-12-12
 
 Fix 20.1: Motosiklet und Diğer Araçlar gehören zu Araç (bereich_arac_goster), Bereichs-Cache im Testprozess

@@ -1,6 +1,6 @@
 import { t, tk, yerel, aktifDil } from '../lib/dil'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
-import { IST_APP } from '../lib/app'
+import { IST_APP, mutlakUrl } from '../lib/app'
 
 const BASE = '/api'
 
@@ -274,6 +274,36 @@ export const abonelikApi = {
 
 // ---- Ödeme (Etappe 1 Zahlung, 07.12.2026): Paketkauf über iyzico Checkout Form ----
 // baslat nutzt ein eigenes fetch, damit die Feldliste bei 400 (alanlar) beim Formular ankommt.
+// ---- Fix 22: „İlanlarımı indir“ (kostenloser Export der eigenen İlanlar als ZIP) ----
+export interface DisaAktarimDurum {
+  id: number; durum: 'hazirlaniyor' | 'hazir' | 'hata' | 'silindi'; url?: string; hata?: string
+  son_gecerlilik?: string; ilan_sayisi?: number; foto_sayisi?: number; boyut?: number
+}
+export const disaAktarimApi = {
+  /** Auftrag anlegen (3 je 24 h). url = kurzlebiger Download-Link mit Zufalls-Token. */
+  baslat: () => ve.post<DisaAktarimDurum>('/ilan-disa-aktarim', { dil: aktifDil() }),
+  durum: (id: number) => ve.get<DisaAktarimDurum>(`/ilan-disa-aktarim/${id}`),
+  /** Datei holen. Web: direkter Link (Browser lädt herunter, auch große Dateien).
+   *  App-WebView kann weder Blob- noch Anhang-Links speichern → Datei laden und Teilen-Dialog
+   *  (wie faturaIndir); ohne Teilen-Funktion den Link im System-Browser öffnen. */
+  indir: async (url: string) => {
+    const ad = `kapbeni-ilanlarim-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`
+    if (IST_APP) {
+      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean }
+      if (typeof File !== 'undefined' && nav.canShare) {
+        const r = await fetch(url)
+        if (!r.ok) throw new Error(t('İndirme başlatılamadı.'))
+        const datei = new File([await r.blob()], ad, { type: 'application/zip' })
+        if (nav.canShare({ files: [datei] })) { await nav.share({ files: [datei], title: ad }).catch(() => {}); return }
+      }
+      window.open(mutlakUrl(url), '_system')
+      return
+    }
+    const a = document.createElement('a'); a.href = url; a.download = ad; a.rel = 'noopener'
+    document.body.appendChild(a); a.click(); a.remove()
+  },
+}
+
 export const odemeApi = {
   config: () => ve.get<any>('/odeme/config'),
   faturaBilgisi: () => ve.get<any>('/odeme/fatura-bilgisi'),

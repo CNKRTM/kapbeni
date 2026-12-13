@@ -204,9 +204,13 @@ export default function Footer() {
                 <address className="not-italic text-sm space-y-1 text-kb-ink2 mt-2">
                   <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
                   <p>{tamAdres()}</p>
+                  {/* Fix 21: Firmendaten (Burak 12./13.12.2026). Oda unbekannt → Zeile fehlt (nichts erfinden). */}
                   {SIRKET.vkn && <p className="pt-1">VKN: <bdi dir="ltr">{SIRKET.vkn}</bdi></p>}
-                  {SIRKET.vergiDairesi && <p>{SIRKET.vergiDairesi}</p>}
+                  {SIRKET.vergiDairesi && <p>{t('Vergi dairesi')}: {SIRKET.vergiDairesi}</p>}
                   {SIRKET.mersis && <p>MERSİS: <bdi dir="ltr">{SIRKET.mersis}</bdi></p>}
+                  {SIRKET.ticaretSicilNo && <p>{t('Ticaret sicil no')}: <bdi dir="ltr">{SIRKET.ticaretSicilNo}</bdi></p>}
+                  {SIRKET.odaAdi && <p>{SIRKET.odaAdi}</p>}
+                  {SIRKET.kep && <p>KEP: <a href={`mailto:${SIRKET.kep}`} className="hover:text-kb-red break-all"><bdi dir="ltr">{SIRKET.kep}</bdi></a></p>}
                   <p className="pt-1"><a href={`mailto:${SIRKET.eposta}`} className="hover:text-kb-red">{SIRKET.eposta}</a></p>
                   <p><a href={SIRKET.telefonHref} className="hover:text-kb-red"><bdi dir="ltr">{SIRKET.telefon}</bdi></a></p>
                 </address>

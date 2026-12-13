@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import KimlikKart from '../components/kb/KimlikKart'
+import IlanDisaAktar from '../components/kb/IlanDisaAktar'
 import BildirimAyarlari from '../components/kb/BildirimAyarlari'
 import { ve, engelApi } from '../api'
 import IlIlceAlanlari from '../components/IlIlceAlanlari'
@@ -810,6 +811,9 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
                 <p className="text-xs text-gray-400">{t('Tüm oturumlarınızı sonlandırır')}</p>
               </div>
             </button>
+
+            {/* Fix 22: Export der eigenen İlanlar, auch vor einer Kontolöschung nützlich */}
+            <div className="p-4 border border-gray-200 rounded-2xl"><IlanDisaAktar kompakt /></div>
 
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-xs font-bold text-red-600 uppercase tracking-wide flex items-center gap-1.5 mb-3">

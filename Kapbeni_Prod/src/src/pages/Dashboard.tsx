@@ -18,6 +18,7 @@ import HizliIlanModal from '../components/HizliIlanModal'
 import IlanResim from '../components/IlanResim'
 import OnayModal from '../components/OnayModal'
 import KimlikKart from '../components/kb/KimlikKart'
+import IlanDisaAktar from '../components/kb/IlanDisaAktar'
 import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import SiparisIptalSheet, { type IptalSiparis } from '../components/SiparisIptalSheet'
@@ -543,6 +544,8 @@ export default function Dashboard({
                 <div className="kb-grid">{liste.map(ilanKarte)}</div>
               </>
             )}
+            {/* Fix 22: „İlanlarımı indir“ (kostenlos, alle Nutzer), sobald es eigene İlanlar gibt */}
+            {(yayinda.length + bekleyen.length + pasif.length) > 0 && <div style={{ marginTop: 16 }}><IlanDisaAktar /></div>}
           </>
         )
       }

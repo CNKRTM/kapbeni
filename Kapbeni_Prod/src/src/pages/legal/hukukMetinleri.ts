@@ -106,6 +106,9 @@ function tokenWert(t: string): string {
 
 /** Fragment → anzeigefertiges HTML (Token gefüllt, Tabellen scrollbar umhüllt). */
 export function metniHazirla(html: string): string {
+  // Fix 21: Unbekannte Kammer (Oda) nicht als „(eklenecek)“ zeigen, sondern die Tabellenzeile weglassen
+  // (Burak 13.12.2026: „Feld leer lassen bzw. weglassen, nichts erfinden“).
+  if (!SIRKET.odaAdi) html = html.replace(/<tr><th>[^<]*<\/th><td>\{\{odaAdi\}\}<\/td><\/tr>\s*/g, '')
   return html
     .replace(/\{\{([a-zA-Z]+)\}\}/g, (_, t: string) => tokenWert(t))
     // breite Tabellen scrollen innerhalb der Karte statt die Seite zu verbreitern

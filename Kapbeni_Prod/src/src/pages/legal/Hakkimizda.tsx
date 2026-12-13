@@ -17,7 +17,10 @@ export default function Hakkimizda() {
       </p>
       <div className="mt-6 kb-hs-not">
         <p><strong>{t('İşletmeci:')}</strong> {SIRKET.unvan}</p>
-        {SIRKET.vkn && <p><strong>VKN:</strong> <bdi dir="ltr">{SIRKET.vkn}</bdi>{SIRKET.vergiDairesi && <> | {SIRKET.vergiDairesi}</>}</p>}
+        {SIRKET.vkn && <p><strong>VKN:</strong> <bdi dir="ltr">{SIRKET.vkn}</bdi>{SIRKET.vergiDairesi && <> | {t('Vergi dairesi')}: {SIRKET.vergiDairesi}</>}</p>}
+        {/* Fix 21: MERSİS und Ticaret sicil no */}
+        {SIRKET.mersis && <p><strong>MERSİS:</strong> <bdi dir="ltr">{SIRKET.mersis}</bdi></p>}
+        {SIRKET.ticaretSicilNo && <p><strong>{t('Ticaret sicil no')}:</strong> <bdi dir="ltr">{SIRKET.ticaretSicilNo}</bdi></p>}
         <p><strong>{t('Adres:')}</strong> {tamAdres()}</p>
         <p><strong>{t('İletişim:')}</strong> <bdi dir="ltr">{SIRKET.eposta}</bdi> | <bdi dir="ltr">{SIRKET.telefon}</bdi></p>
       </div>

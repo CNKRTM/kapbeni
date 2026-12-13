@@ -8,36 +8,38 @@ import { useSyncExternalStore } from 'react'
 // Firmendaten von Hand in eine Seite schreiben (bis v1.8 stand an 9 Stellen
 // noch der fruehere Betreiber "Tamer Aydın Şahıs İşletmesi").
 // Quelle: compendus.com (Impressum/Footer), Stand 2026-11-07.
+// Fix 21 (13.12.2026): Firmendaten von Burak (genehmigungen.md „Firmendaten Compendus“, 12.12.2026),
+// gleich in site_ayarlari (Migration 20270104_01_fix21_firmendaten.sql). Telefon = Support/Kundenanfragen
+// 0(324) 606 05 23 (zugleich Kundendienst-Nummer). Keine Handynummer, keine 0850-Nummer.
 //
-// OFFEN (vom Betreiber zu liefern, vor dem Ausrollen eintragen):
-//   vkn, vergiDairesi, mersis, ticaretSicilNo, kep, odaAdi, etbisKayitNo
-// Solange ein Feld leer ist, blenden Footer und Rechtsseiten die Zeile aus,
-// statt einen Platzhalter zu zeigen.
+// OFFEN (vom Betreiber zu liefern): odaAdi (Kammer unbekannt → bleibt leer, nichts erfinden), naceKodu.
+// Solange ein Feld leer ist, blenden Footer und Künye die Zeile aus, statt einen Platzhalter zu zeigen.
 
 export const SIRKET: {
   marka: string; alanAdi: string; unvan: string; kisaUnvan: string; adres: string; ilce: string; il: string
-  postaKodu: string; telefon: string; telefonHref: string; eposta: string; destekEposta: string; web: string; kep: string
+  postaKodu: string; ulke: string; telefon: string; telefonHref: string; eposta: string; destekEposta: string; web: string; kep: string
   vkn: string; vergiDairesi: string; mersis: string; ticaretSicilNo: string; odaAdi: string; naceKodu: string
   naceAciklama: string; etbisKayitNo: string; etbisDogrulamaUrl: string
 } = {
   marka: 'Kap Beni',
   alanAdi: 'kapbeni.com',
-  unvan: 'Compendus Bilişim Teknolojileri İthalat ve İhracat Ltd. Şti.',
+  unvan: 'COMPENDUS BİLİŞİM TEKNOLOJİLERİ İTHALAT VE İHRACAT LTD. ŞTİ.',
   kisaUnvan: 'Compendus Ltd. Şti.',
-  adres: 'Akdeniz Mah. 39741 Sok., Akdeniz Konutları 7, C Blok K:3 D:5',
+  adres: 'Akdeniz Konutları 7, C-Blok, Kat 3, Daire 5',
   ilce: 'Mezitli',
   il: 'Mersin',
-  postaKodu: '33200',
-  telefon: '+90 324 60 60 523',
+  postaKodu: '33210',
+  ulke: 'Türkiye',
+  telefon: '0(324) 606 05 23',
   telefonHref: 'tel:+903246060523',
   eposta: 'info@compendus.com',
   destekEposta: 'destek@kapbeni.com',
   web: 'https://compendus.com',
   kep: 'compendusbilisimteknolojileri@hs01.kep.tr',
-  vkn: '',
-  vergiDairesi: '',
-  mersis: '',
-  ticaretSicilNo: '',
+  vkn: '2111094303',
+  vergiDairesi: 'İstiklal',
+  mersis: '0211109430300001',
+  ticaretSicilNo: '51048',
   // Bagli olunan meslek kurulusu (Kuenye), z. B. die zustaendige Ticaret Odasi
   odaAdi: '',
   // Faaliyet Kodu: 479114 stammte aus dem Code des früheren Betreibers und war für Compendus nie geprüft.
@@ -54,11 +56,20 @@ export const SIRKET: {
 }
 
 export const tamAdres = () =>
-  `${SIRKET.adres}, ${SIRKET.postaKodu} ${SIRKET.ilce} / ${SIRKET.il}`
+  `${SIRKET.adres}, ${[SIRKET.postaKodu, SIRKET.ilce].filter(Boolean).join(' ')} / ${SIRKET.il}${SIRKET.ulke ? `, ${SIRKET.ulke}` : ''}`
+
+/** Fix 21: tel:-Link immer international (0(324) 606 05 23 → tel:+903246060523). */
+export function telHref(tel: string): string {
+  let d = String(tel || '').replace(/[^\d+]/g, '')
+  if (d.startsWith('+')) return 'tel:' + d
+  if (d.startsWith('00')) return 'tel:+' + d.slice(2)
+  if (d.startsWith('0')) d = d.slice(1)
+  return 'tel:+90' + d
+}
 
 // ── P8: Werte aus dem Admin (Sistem Ayarları) ────────────────────────────────
 // Nur diese Felder darf die API ueberschreiben; telefonHref und etbisDogrulamaUrl werden abgeleitet.
-type SirketAlan = Exclude<keyof typeof SIRKET, 'marka' | 'alanAdi' | 'telefonHref' | 'etbisDogrulamaUrl'>
+type SirketAlan = Exclude<keyof typeof SIRKET, 'marka' | 'alanAdi' | 'ulke' | 'telefonHref' | 'etbisDogrulamaUrl'>
 const API_ALANLAR: SirketAlan[] = ['unvan', 'kisaUnvan', 'adres', 'ilce', 'il', 'postaKodu', 'telefon', 'eposta',
   'destekEposta', 'web', 'kep', 'vkn', 'vergiDairesi', 'mersis', 'ticaretSicilNo', 'odaAdi', 'naceKodu', 'naceAciklama', 'etbisKayitNo']
 // Pflichtfelder: leer aus der API wird ignoriert (Rueckfall bleibt), damit Footer/Künye nie ohne Unvan/Adres stehen
@@ -84,7 +95,7 @@ export function sirketUygula(d: SiteGenel | null | undefined) {
     if (!v.trim() && PFLICHT.has(k)) continue
     SIRKET[k] = v.trim()
   }
-  SIRKET.telefonHref = 'tel:' + SIRKET.telefon.replace(/[^\d+]/g, '')
+  SIRKET.telefonHref = telHref(SIRKET.telefon)
   SIRKET.etbisDogrulamaUrl = SIRKET.etbisKayitNo
     ? `https://etbis.ticaret.gov.tr/tr/SiteSorgulamaSonuc?siteId=${encodeURIComponent(SIRKET.etbisKayitNo)}` : ''
   _surum++
