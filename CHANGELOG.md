@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.128.0 — 2026-12-13
+
+Fix 23: Rechtstexte an den echten Stand (KVKK, Açık rıza, Çerez, Künye NL-Server, keine 5651 m.9), ehrliches Kurumsal-Abzeichen, eigene Örnek-Fotos
+
+- docs: Chronik Fix 21/22 (v1.127.0/v1.127.1, App 0.25.0)
+
 ## 1.127.1 — 2026-12-13
 
 Fix 22.1: Download wird auch hinter nginx/Cloudflare als heruntergeladen gezählt; Ordner im Export nur bei İlanlar mit Fotos

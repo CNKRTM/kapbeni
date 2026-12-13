@@ -210,7 +210,6 @@ const s: Record<string, string> = {
   'Fatura veya garanti': 'Чек или гарантия производителя',
   'Teslimat: elden veya kargo': 'Передача: лично или доставкой',
   'Telefon, IBAN, WhatsApp': 'Телефон, IBAN, WhatsApp',
-  'açıklamaya yazılmaz. Yapay zekâ denetimi bu tür ilanları reddeder; iletişim kapbeni mesajlarıyla olur.': 'в описании не указываются. Проверка ИИ отклоняет такие объявления; связь — через сообщения Kap Beni.',
   'İlan formundaki': 'В форме объявления кнопка',
   'size bir taslak hazırlar.': 'подготовит для вас черновик.',
   'İlanınız, gönderildikten sonra': 'После отправки ваше объявление',

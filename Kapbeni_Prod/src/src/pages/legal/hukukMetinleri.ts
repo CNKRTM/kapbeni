@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  Rechtsseiten (Arbeitspaket D, Entwurf v1.0 vom 08.11.2026).
+//  Rechtsseiten (Arbeitspaket D, 08.11.2026; Stand der Texte siehe surumler.json).
 //
 //  Die 15 Texte liegen als reine HTML-Fragmente unter ./metinler/<slug>.html
 //  (aufbereitet aus kapbeni/legal-entwurf: interne Prüfmarken entfernt,
@@ -19,7 +19,7 @@ export interface HukukMetni {
 
 // Reihenfolge = Reihenfolge im Block „İlgili Metinler“ der Texte
 export const HUKUK_METINLERI: HukukMetni[] = [
-  // Stufe D2 (02.12.2026): Texte v2.0 (Entwurf, Anwalt prüft) — neue Slugs iade-ve-cayma,
+  // Stufe D2 (02.12.2026): Texte v2.0 — neue Slugs iade-ve-cayma,
   // kurumsal-uyelik-sozlesmesi; alte Adressen über HUKUK_ALIAS.
   { slug: 'kvkk', baslik: 'KVKK Aydınlatma Metni' },
   { slug: 'acik-riza', baslik: 'Açık Rıza Metni' },
@@ -63,7 +63,8 @@ export const HUKUK_ALIAS: Record<string, string> = {
   'guvenli-alisveris': 'alisveris-ipuclari',
 }
 
-// Inkrafttreten: erst nach der juristischen Prüfung setzen (Burak)
+// Inkrafttreten: wird mit dem Start von Prod gesetzt (Burak). Leer → die Angabe „Yürürlük“ entfällt ganz
+// (Fix 23: kein „(eklenecek)“ in der Kopfzeile der Texte).
 const YURURLUK_TARIHI = ''
 
 const EKLENECEK = '<span class="hukuk-eksik">(eklenecek)</span>'
@@ -86,12 +87,16 @@ function tokenWert(t: string): string {
     ticaretSicilNo: SIRKET.ticaretSicilNo,
     odaAdi: SIRKET.odaAdi,
     yururluk: YURURLUK_TARIHI,
-    // D2: noch offen (Burak/Anwalt) — bleiben sichtbar als „(eklenecek)“
-    verbis: '', kvkkEposta: '', hakIhlaliEposta: '', odemeKurulusu: '', barindirmaSaglayici: '',
-    epostaSaglayici: '', smsSaglayici: '', konumServisi: '', saklamaTc: '', saklamaMesaj: '',
-    kismiKullanimKurali: '', kurumsalIadeSuresi: '', yetkiliMahkeme: '',
+    // Fix 23 (13.12.2026): nur tatsächlich genutzte Anbieter (Stand Staging, entegrasyon_ayarlari).
+    // Unbekanntes (VERBİS-Nr., Gerichtsstand, Teil-Erstattung) steht nicht mehr in den Texten.
+    odemeKurulusu: 'iyzi Ödeme ve Elektronik Para Hizmetleri A.Ş. (iyzico)',
+    barindirmaSaglayici: 'Platform sunucuları Hollanda’da bulunan bir veri merkezinde çalışır ve yalnızca Şirket tarafından yönetilir',
+    epostaSaglayici: 'Resend (ABD)',
+    smsSaglayici: 'Netgsm İletişim ve Bilgi Teknolojileri A.Ş. (Türkiye)',
+    konumServisi: 'OpenStreetMap Nominatim (OpenStreetMap Foundation, Birleşik Krallık); sorgu Kap Beni sunucusu üzerinden yapılır, IP adresiniz iletilmez ve koordinat saklanmaz',
   }
-  if (t === 'eposta') return mail(SIRKET.eposta)
+  // KVKK-Anträge und Hak ihlali: info@compendus.com (KEP steht in den Texten getrennt über {{kep}})
+  if (t === 'eposta' || t === 'kvkkEposta' || t === 'hakIhlaliEposta') return mail(SIRKET.eposta)
   if (t === 'destekEposta') return mail(SIRKET.destekEposta)
   if (t === 'web') return `<a href="${kacir(SIRKET.web)}" target="_blank" rel="noopener noreferrer">${kacir(SIRKET.web)}</a>`
   if (t === 'etbis') {
@@ -108,6 +113,8 @@ function tokenWert(t: string): string {
 export function metniHazirla(html: string): string {
   // Fix 21: Unbekannte Kammer (Oda) nicht als „(eklenecek)“ zeigen, sondern die Tabellenzeile weglassen
   // (Burak 13.12.2026: „Feld leer lassen bzw. weglassen, nichts erfinden“).
+  // Fix 23: ohne Datum keine Angabe „Yürürlük“ (statt „(eklenecek)“)
+  if (!YURURLUK_TARIHI) html = html.replace(/ · Yürürlük: \{\{yururluk\}\}/g, '').replace(/Yürürlük: \{\{yururluk\}\} · /g, '')
   if (!SIRKET.odaAdi) html = html.replace(/<tr><th>[^<]*<\/th><td>\{\{odaAdi\}\}<\/td><\/tr>\s*/g, '')
   return html
     .replace(/\{\{([a-zA-Z]+)\}\}/g, (_, t: string) => tokenWert(t))

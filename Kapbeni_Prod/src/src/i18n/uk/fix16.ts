@@ -15,8 +15,6 @@ const s: Record<string, string> = {
   "Site açıkken yeni teklif ve mesajlarda kısa bir ses çalar. Sesi “Bildirim sesi” bölümünden “Sessiz” seçerek kapatabilirsin.": "Поки сайт відкритий, під час нових пропозицій і повідомлень лунає короткий сигнал. Його можна вимкнути, вибравши «Без звуку» в розділі «Звук сповіщення».",
   "Telefonda anlık bildirimleri Kap Beni uygulaması gönderir. Bu tarayıcı için bildirimleri aşağıdan açabilirsin.": "На телефоні push-сповіщення надсилає застосунок Kap Beni. Для цього браузера їх можна увімкнути нижче.",
   "Site kapalıyken de bildirim almak ister misin?": "Бажаєте отримувати сповіщення, навіть коли сайт закритий?",
-  "Kimliği ve kayıtları doğrulanmış kurumsal satıcı": "Корпоративний продавець із підтвердженими особою та реєстраційними даними",
-  "Yetkili kişinin kimlik kartı çipi Kap Beni uygulamasıyla okundu ve yüzü eşleşti; zorunlu ticari bilgiler (unvan, vergi no, sicil, adres, iletişim) eksiksiz girildi. Ticari bilgiler biçim olarak kontrol edilir. Kap Beni alım-satımın tarafı değildir.": "Чип посвідчення особи уповноваженої особи зчитано застосунком Kap Beni, обличчя збіглося; обов’язкові відомості про компанію (назва, податковий номер, реєстр, адреса, контакти) заповнено повністю. Відомості про компанію перевіряються лише за форматом. Kap Beni не є стороною угоди.",
   "Geçersiz bildirim aboneliği.": "Недійсна підписка на сповіщення.",
   "Bildirim aboneliği kaydedilemedi.": "Не вдалося зберегти підписку на сповіщення.",
   "Bildirim aboneliği silinemedi.": "Не вдалося видалити підписку на сповіщення.",

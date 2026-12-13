@@ -1,6 +1,6 @@
 <article>
 <h1>KVKK Aydınlatma Metni</h1>
-<p><strong>Sürüm 2.3 · Son güncelleme: 09.12.2026 · Yürürlük: {{yururluk}}</strong></p>
+<p><strong>Sürüm 2.4 · Son güncelleme: 13.12.2026</strong></p>
 <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m.10 ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, Kap Beni ilan platformunu (“Platform”) kullanan ziyaretçi, üye ve ilgili kişileri kişisel verilerinin işlenmesi hakkında bilgilendirmek için hazırlanmıştır. Açık rızaya dayanan isteğe bağlı işlemler ayrıca <a href="/#/acik-riza">Açık Rıza Metni</a>’nde yer alır; bu metin bir rıza beyanı değildir.</p>
 
 <p><strong>İçindekiler</strong></p>
@@ -27,7 +27,6 @@
 <li>Unvan: {{unvan}}</li>
 <li>Adres: {{adres}}</li>
 <li>MERSİS No: {{mersis}}</li>
-<li>VERBİS Kayıt No: {{verbis}}</li>
 <li>KEP: {{kep}}</li>
 <li>E-posta (kişisel veri başvuruları): {{kvkkEposta}}</li>
 <li>Telefon: {{telefon}}</li>
@@ -98,12 +97,15 @@
 <h2 id="aktarim">8. Aktarılan Taraflar</h2>
 <p>Kişisel verileriniz, yukarıdaki amaçlarla sınırlı ve KVKK m.8 ve m.9’a uygun olarak aşağıdaki alıcı gruplarına aktarılabilir:</p>
 <ul>
-<li><strong>Yapay zekâ hizmet sağlayıcısı:</strong> Anthropic PBC (ABD) – yayına alınmış ilanların başlık, açıklama, fiyat ve kategori bilgilerinin olası dolandırıcılık ve kural ihlalleri bakımından otomatik olarak işaretlenmesi ve isteğe bağlı “açıklama önerisi” özelliği için. İlanlar ön incelemeye tabi değildir ve hemen yayına girer; işaretleme yalnızca yetkili personelin sonradan bakması içindir ve tek başına bir karar doğurmaz. Bu aktarımda T.C. kimlik numarası, e-posta adresi ve telefon numarası gönderilmez.</li>
-<li><strong>Barındırma ve altyapı hizmeti sağlayıcıları:</strong> {{barindirmaSaglayici}}.</li>
-<li><strong>Bot koruması:</strong> Cloudflare, Inc. (Turnstile) – giriş ve kayıt formlarında otomatik saldırıların önlenmesi için.</li>
-<li><strong>Kimlik doğrulama:</strong> Google ile giriş kullanıldığında Google LLC / Google Ireland Ltd.</li>
-<li><strong>E-posta ve SMS gönderimi:</strong> {{epostaSaglayici}}, {{smsSaglayici}} – bilgilendirme iletileri için.</li>
+<li><strong>Yapay zekâ hizmet sağlayıcısı:</strong> Anthropic, PBC (ABD). Şu veriler, Şirket adına otomatik kontrol için bu sağlayıcıya gönderilir: (a) ilan oluşturulurken ilanın başlığı, açıklaması ve fiyatı – olası dolandırıcılık, spam ve kural ihlallerinin işaretlenmesi için; (b) ilan oluşturulurken veya düzenlenirken ilanın en fazla üç fotoğrafının küçük boyutlu kopyası – yasaklı (ör. cinsel içerikli) ürünlerin tespiti için; (c) sohbet mesajlarının metni (kalıp kontrolüne zaten takılan mesajlar hariç) – dolandırıcılık riskinin tespiti için; (d) yalnızca siz istediğinizde, ilan maskesindeki “açıklama önerisi” ve “fiyat önerisi” için girdiğiniz ilan bilgileri. Hesap bilgileriniz (ad, T.C. kimlik numarası, e-posta, telefon) bu gönderimlere eklenmez; ancak ilan veya mesaj metnine kendiniz yazdığınız bilgiler metnin parçası olarak iletilir. Sonuçlar yalnızca işaret ve uyarı içindir: ilan yayında kalır, mesaj iletilir ve alıcıya bir risk uyarısı gösterilebilir. Tek istisna fotoğraf kontrolüdür: fotoğraflarda yasaklı ürün tespit edilirse ilan, yetkili bir çalışan karar verene kadar yayından gizlenir.</li>
+<li><strong>Barındırma:</strong> {{barindirmaSaglayici}}.</li>
+<li><strong>Ağ, güvenlik ve dosya depolama:</strong> Cloudflare, Inc. (ABD) – Platforma gelen trafiğin Cloudflare ağı üzerinden iletilmesi ve şifrelenmesi (bu sırada IP adresi ve istek bilgileri Cloudflare’den geçer), giriş ve kayıt formlarında otomatik saldırıların önlenmesi (Turnstile) ve ilan fotoğraflarının yedek kopyalarının depolanması için.</li>
+<li><strong>Harici hesapla giriş:</strong> “Google ile giriş” veya “Apple ile giriş” kullanıldığında Google LLC (ABD) ya da Apple Inc. (ABD); bu sağlayıcılar Kap Beni’ye adınızı ve e-posta adresinizi iletir.</li>
+<li><strong>Anlık bildirimler:</strong> bildirimlere izin verdiğinizde Google LLC (Firebase Cloud Messaging, ABD) – bildirimin cihazınıza ulaştırılması için cihaz bildirim anahtarı ve bildirim metni.</li>
+<li><strong>E-posta gönderimi:</strong> {{epostaSaglayici}} – e-posta adresiniz ve ileti içeriği, hesap ve bilgilendirme e-postaları için.</li>
+<li><strong>SMS gönderimi:</strong> {{smsSaglayici}} – telefon numaranız ve ileti içeriği, doğrulama kodları ve bilgilendirme için.</li>
 <li><strong>Konum çözümleme:</strong> “Konumu kullan” özelliğinde koordinatın il/ilçeye çevrilmesi için {{konumServisi}}.</li>
+<li><strong>e-Arşiv fatura:</strong> KolayBi (Türkiye) – ücretli hizmetler için fatura düzenlenmesi.</li>
 <li><strong>Ödeme kuruluşu:</strong> {{odemeKurulusu}} – yalnızca Kap Beni’nin ücretli hizmetlerinin ödemesi ve iptal hâlinde bedel iadesinin yapılması için. İade için sipariş numarası, iade tutarı ve ödemeye ait işlem bilgileri (ödeme/işlem numarası) ödeme kuruluşuna iletilir; kart bilgileri Kap Beni’de saklanmaz. İptalde ödenen bedelden kesilen işlem masrafı (%30) ve iade tutarı muhasebe kayıtlarında saklanır.</li>
 <li><strong>Mali müşavir ve hukuk danışmanları:</strong> yasal yükümlülükler ve hakların korunması için.</li>
 <li><strong>Yetkili kamu kurum ve kuruluşları, yargı mercileri:</strong> kanunen yetkili oldukları talepler üzerine.</li>
@@ -112,7 +114,8 @@
 <p>Kişisel verileriniz satılmaz ve reklam amacıyla üçüncü kişilere kiralanmaz.</p>
 
 <h2 id="yurt-disi">9. Yurt Dışına Aktarım</h2>
-<p>Yukarıdaki hizmet sağlayıcılardan bazılarının (ör. Cloudflare, Google, Anthropic) sunucuları yurt dışında bulunabilir. Yayına alınan ilan metinleri, otomatik işaretleme amacıyla Anthropic PBC’nin ABD’deki sunucularına aktarılır. Bu sağlayıcılara aktarım, KVKK m.9’da öngörülen şartlara ve aktarım araçlarına (ör. Kişisel Verileri Koruma Kurulu tarafından ilan edilen standart sözleşmeler) uygun olarak ve hizmetin gerektirdiği veriyle sınırlı yapılır. Açık rıza, yalnızca bu araçların uygulanamadığı ve kanunun izin verdiği istisnai durumlarda istenir.</p>
+<p>Platform sunucuları Hollanda’da bulunan bir veri merkezinde çalışır. Bu nedenle Platformda işlenen kişisel veriler Türkiye dışında barındırılır. Bunun yanında yukarıda sayılan şu sağlayıcılar verileri ABD’de veya başka ülkelerde işleyebilir: Cloudflare, Inc., Anthropic, PBC, Google LLC, Apple Inc., {{epostaSaglayici}} ve – yalnızca “Konumu kullan” özelliğinde, koordinat için – OpenStreetMap Foundation (Birleşik Krallık). Hangi verinin hangi amaçla aktarıldığı 8. bölümde yazılıdır.</p>
+<p>Yurt dışına aktarım KVKK m.9’a göre yapılır. Aktarılan ülke hakkında Kişisel Verileri Koruma Kurulu’nun yeterlilik kararı bulunmadığı için aktarım, Kurul tarafından ilan edilen standart sözleşmelere dayanır; bu sözleşmeler imzalandıktan sonra beş iş günü içinde Kurul’a bildirilir. Standart sözleşme veya başka bir uygun güvence bulunmayan bir aktarım yapılmaz. Kanunun izin verdiği arızi hâller dışında yurt dışına aktarım için açık rızanız istenmez.</p>
 
 <h2 id="ilanlar-mesajlar">10. İlanlar, Mesajlar ve Diğer Üyelerle Paylaşılan Bilgiler</h2>
 <ul>
@@ -128,13 +131,13 @@
 <p>Kişisel veriler, işleme amacının gerektirdiği süre ve ilgili mevzuatta öngörülen süreler boyunca saklanır; bu süreler sonunda Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik uyarınca silinir, yok edilir veya anonim hâle getirilir. Başlıca süreler:</p>
 <ul>
 <li>Hesap ve ilan verileri: üyelik süresince; hesap kapatıldıktan sonra olası uyuşmazlıklar için genel zamanaşımı süreleriyle sınırlı olarak.</li>
-<li>Kimlik doğrulama kaydı (HMAC özeti, maske, durum): üyelik süresince ve sonrasında {{saklamaTc}}.</li>
+<li>Kimlik doğrulama kaydı (HMAC özeti, maske, durum, yöntem, zaman): üyelik süresince; hesap kapatma talebinden 30 gün sonra hesap anonimleştirilirken silinir.</li>
 <li>Kurumsal üye bilgileri: üyelik süresince. Hesap kapatıldığında iletişim bilgileri (adres, işletme telefonu ve e-postası, KEP, yetkili adı) silinir; bu bilgilerde yapılan değişikliklerin geçmişi, olası uyuşmazlıklar ve yasal yükümlülükler için hesap kapanışından itibaren en fazla 10 yıl saklanır ve sonra silinir.</li>
 <li>Değerlendirmeler ve değerlendirme şikâyetleri: üyelik süresince; hesap kapatıldığında değerlendirme, kişiyle ilişkilendirilmeden (anonim) kalabilir.</li>
-<li>Trafik ve erişim kayıtları: 5651 sayılı Kanun ve ilgili yönetmelikte öngörülen süre.</li>
+<li>Hesap hareketleri, trafik ve erişim kayıtları (IP adresi, zaman, cihaz ve tarayıcı bilgisi, yapılan işlem): 2 yıl; sonra otomatik olarak silinir.</li>
 <li>Ücretli hizmetlere ait muhasebe ve fatura kayıtları: vergi ve ticaret mevzuatında öngörülen süre.</li>
 <li>Banka bilgileri (Hesabım): siz silene veya hesap kapanana kadar; hesap kapatıldığında silinir.</li>
-<li>Mesajlar: yazışmanın tarafları sildiğinde veya hesap kapandığında, şikâyet ya da yasal süreç devam etmiyorsa {{saklamaMesaj}} içinde.</li>
+<li>Mesajlar: yazışma, karşı tarafın da tarafı olduğu bir kayıttır; hesabınızı kapatmanız karşı tarafın yazışmayı görmesini engellemez. Mesajlar, olası uyuşmazlıklar ve yetkili makam talepleri için genel zamanaşımı süreleriyle sınırlı olarak saklanır.</li>
 </ul>
 
 <h2 id="guvenlik">12. Veri Güvenliği</h2>

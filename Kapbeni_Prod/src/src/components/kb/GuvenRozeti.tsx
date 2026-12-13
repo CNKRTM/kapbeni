@@ -5,8 +5,10 @@
 //   2. Kimliği Doğrulanmış Satıcı – Chip + Lebendprüfung + Gesicht in der App bestanden, T.C. passt (Sammelliste 2)
 //   (3. „T.C. kimlik girildi“ seit Paket A entfallen)
 //  Tooltip „Üyelik tarihi: …“ bei Hover, Tastaturfokus und Tippen (Tap schaltet .auf).
-//  Fix 16 (Burak 11.12.2026): Kurumsal + Kayıtlı + Kimlik 'dogrulandi' → EIN Block „Kimliği ve kayıtları doğrulanmış
+//  Fix 16 (Burak 11.12.2026): Kurumsal + Kayıtlı + Kimlik 'dogrulandi' → EIN Block „Kimliği ve kayıtları (…)
 //  kurumsal satıcı“ (statt der Chips „Kurumsal satıcı“ + „Kayıtlı satıcı“). Einzelverkäufer unverändert.
+//  Fix 23 (13.12.2026): Text ehrlich „Kimliği doğrulanmış kurumsal satıcı“ – geprüft wird nur die Kimlik (Chip + Gesicht),
+//  die VKN nur per Prüfziffer, kein Abgleich mit GİB/Handelsregister. Daher kein Hinweis auf geprüfte Register mehr.
 //  Dazu „Yeni üye“ in den ersten 30 Tagen.
 //  Der Tooltip wird vor dem Zeigen in den sichtbaren Bereich geschoben (375 px: kein Überlauf).
 // ════════════════════════════════════════════════════════════════════════════
@@ -63,9 +65,9 @@ export default function GuvenRozeti({ kayitliSatici, tcDurumu, kayitTarihi, kuru
   const tarih = uyelikTarihi(kayitTarihi)
   const yeni = yeniUyeMi(kayitTarihi)
   if (!stufe && !yeni) return null
-  const text = stufe === 'kurumsal' ? t('Kimliği ve kayıtları doğrulanmış kurumsal satıcı') : stufe === 'kayitli' ? t('Kayıtlı satıcı') : t('Kimliği Doğrulanmış Satıcı')
+  const text = stufe === 'kurumsal' ? t('Kimliği doğrulanmış kurumsal satıcı') : stufe === 'kayitli' ? t('Kayıtlı satıcı') : t('Kimliği Doğrulanmış Satıcı')
   const erklaerung = stufe === 'kurumsal'
-    ? t('Yetkili kişinin kimlik kartı çipi Kap Beni uygulamasıyla okundu ve yüzü eşleşti; zorunlu ticari bilgiler (unvan, vergi no, sicil, adres, iletişim) eksiksiz girildi. Ticari bilgiler biçim olarak kontrol edilir. Kap Beni alım-satımın tarafı değildir.')
+    ? t('Yetkili kişinin kimlik kartı çipi Kap Beni uygulamasıyla okundu ve yüzü eşleşti. Zorunlu ticari bilgiler eksiksiz girildi; vergi numarası yalnızca kontrol hanesiyle denetlenir, resmî kayıtlarla eşleştirilmez. Kap Beni alım-satımın tarafı değildir.')
     : stufe === 'kayitli'
     ? t('Zorunlu ticari bilgilerini (unvan, vergi no, sicil, adres, iletişim, yetkili) eksiksiz girdi. Bilgiler biçim olarak kontrol edilir; resmî kayıtlarla eşleştirme yapılmaz.')
     : t('Kimlik kartının çipi Kap Beni uygulamasıyla okundu ve yüzü çipteki fotoğrafla eşleşti. Kap Beni yalnızca kimliği doğrular; alım-satımın tarafı değildir.')

@@ -15,8 +15,6 @@ const s: Record<string, string> = {
   "Site açıkken yeni teklif ve mesajlarda kısa bir ses çalar. Sesi “Bildirim sesi” bölümünden “Sessiz” seçerek kapatabilirsin.": "While the site is open, a short sound plays for new offers and messages. You can turn it off by choosing “Silent” under “Notification sound”.",
   "Telefonda anlık bildirimleri Kap Beni uygulaması gönderir. Bu tarayıcı için bildirimleri aşağıdan açabilirsin.": "On your phone, the Kap Beni app sends push notifications. You can turn them on for this browser below.",
   "Site kapalıyken de bildirim almak ister misin?": "Would you like to get notifications even when the site is closed?",
-  "Kimliği ve kayıtları doğrulanmış kurumsal satıcı": "Business seller with verified identity and verified registration details",
-  "Yetkili kişinin kimlik kartı çipi Kap Beni uygulamasıyla okundu ve yüzü eşleşti; zorunlu ticari bilgiler (unvan, vergi no, sicil, adres, iletişim) eksiksiz girildi. Ticari bilgiler biçim olarak kontrol edilir. Kap Beni alım-satımın tarafı değildir.": "The ID card chip of the authorised person was read with the Kap Beni app and the face matched; the mandatory business details (company name, tax number, registry, address, contact) are complete. Business details are checked for format only. Kap Beni is not a party to the sale.",
   "Geçersiz bildirim aboneliği.": "Invalid notification subscription.",
   "Bildirim aboneliği kaydedilemedi.": "Notification subscription could not be saved.",
   "Bildirim aboneliği silinemedi.": "Notification subscription could not be deleted.",

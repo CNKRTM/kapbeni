@@ -1,107 +1,125 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/.",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst.",
  "metinler": [
   {
    "slug": "acik-riza",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "ec3f55bc913f92d69e7d580c46cf69f94e7d0df8f9675ac3f2eeeeea38c875ae",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "82ea7b8fb5e7792a6dfe9ff118e51e14e336ec4192ea33777a27472b80ed4744",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "e8a004a7dc0dd65a7fbc9e0fb046b77c1096cd2d53cf03cbe06168ec079e1899",
-    "arsiv": "arsiv/acik-riza_v2.0.html"
+    "surum": "2.1",
+    "sha256": "ec3f55bc913f92d69e7d580c46cf69f94e7d0df8f9675ac3f2eeeeea38c875ae",
+    "arsiv": "arsiv/acik-riza_v2.1.html"
    }
   },
   {
    "slug": "alisveris-ipuclari",
-   "surum": "1.1",
-   "sha256": "d6fe1c55c6508fd32132441d608270f29ad3d21d46f5c2aced4c56b44b9442a0"
+   "surum": "1.2",
+   "sha256": "4120b9bc0183bce27162dd4fd0f70d52fa083622e35b6422b7afbb6dc10b4610",
+   "tarih": "13.12.2026",
+   "onceki": {
+    "surum": "1.1",
+    "sha256": "d6fe1c55c6508fd32132441d608270f29ad3d21d46f5c2aced4c56b44b9442a0",
+    "arsiv": "arsiv/alisveris-ipuclari_v1.1.html"
+   }
   },
   {
    "slug": "cerez-politikasi",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "a8790cd78230a1a88dd1d804426b3153fa87c3acb536bb0740cdea8bba21854f",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "54b41f7012d3119462cbfd1e10c91adfac11268a99d7331d7ec7b4e2955a8d61",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "9d25ac479953c5582071d7bfbcf2d25b5dcca39c3451f010c8ec1f4b65d57b43",
-    "arsiv": "arsiv/cerez-politikasi_v2.0.html"
+    "surum": "2.1",
+    "sha256": "a8790cd78230a1a88dd1d804426b3153fa87c3acb536bb0740cdea8bba21854f",
+    "arsiv": "arsiv/cerez-politikasi_v2.1.html"
    }
   },
   {
    "slug": "gizlilik-politikasi",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "b5bd8188a957b6a29a7c54e5f7814c30decb08174f06afc317746d9687700063",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "13495ed30b474f125bdbb952942b0deb30855a33b80829532c8509e0a39eaf3d",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "9f3ce5c84dad873d4b7533ce3bb77410f0d670d4f2bb1d977d55a2a756604b1e",
-    "arsiv": "arsiv/gizlilik-politikasi_v2.0.html"
+    "surum": "2.1",
+    "sha256": "b5bd8188a957b6a29a7c54e5f7814c30decb08174f06afc317746d9687700063",
+    "arsiv": "arsiv/gizlilik-politikasi_v2.1.html"
    }
   },
   {
    "slug": "hak-ihlali-bildirimi",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "20f855359bc0fca3253bee8957e69634f23a615848743920b9db8cf77c71521a",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "cf1dbeb86ccafae0acf582f87a634478f297320e3c1b3ec830a32fc6f1f2c22a",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "54c7432c36dd1673ebd438ddd37a99c8cf72c5da9dbd396b29af91b8e1d9d691",
-    "arsiv": "arsiv/hak-ihlali-bildirimi_v2.0.html"
+    "surum": "2.1",
+    "sha256": "20f855359bc0fca3253bee8957e69634f23a615848743920b9db8cf77c71521a",
+    "arsiv": "arsiv/hak-ihlali-bildirimi_v2.1.html"
    }
   },
   {
    "slug": "iade-ve-cayma",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "2bc04364a8204c965c95f9323a6d7a0843f20880fafe4de4638d005e5e8a6b7c",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "6bcbdb5dd04afc97e77df6c944a9078c64599ab9db6b2bd3713d857ce6df094c",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "7b642aaa59dbbc3ebee23268997df79191ea13491865c269cc195da57c58dbd6",
-    "arsiv": "arsiv/iade-ve-cayma_v2.0.html"
+    "surum": "2.1",
+    "sha256": "2bc04364a8204c965c95f9323a6d7a0843f20880fafe4de4638d005e5e8a6b7c",
+    "arsiv": "arsiv/iade-ve-cayma_v2.1.html"
    }
   },
   {
    "slug": "ilan-verme-kurallari",
-   "surum": "1.0",
-   "sha256": "bca051c5793b5af35756d0dc44a4c4d72f128203486c663bb5ac3af1ae6b934d"
+   "surum": "1.1",
+   "sha256": "f8ee10becd9684357a2f07df46d83fa146143a83f33a813008d4f89781425bb5",
+   "tarih": "13.12.2026",
+   "onceki": {
+    "surum": "1.0",
+    "sha256": "bca051c5793b5af35756d0dc44a4c4d72f128203486c663bb5ac3af1ae6b934d",
+    "arsiv": "arsiv/ilan-verme-kurallari_v1.0.html"
+   }
   },
   {
    "slug": "kullanim-kosullari",
-   "surum": "2.2",
-   "tarih": "09.12.2026",
-   "sha256": "e965e7af7dddf7f8bfee9af2840a475099b366590976bbb53a8ed34fe18b8129",
+   "surum": "2.3",
+   "tarih": "13.12.2026",
+   "sha256": "01e410c55712a092db0d036cb526efe7b73602f7db050b8d03f27e29cbc49347",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "34a619a83f3382cfd21102e8721242b7f73e41cbbc1e0a56a110dd627b69b9f3",
-    "arsiv": "arsiv/kullanim-kosullari_v2.1.html"
+    "surum": "2.2",
+    "sha256": "e965e7af7dddf7f8bfee9af2840a475099b366590976bbb53a8ed34fe18b8129",
+    "arsiv": "arsiv/kullanim-kosullari_v2.2.html"
    }
   },
   {
    "slug": "kunye",
-   "surum": "1.0",
-   "sha256": "38841add6d7e3c9196dab3de03df8e0d586a9a02e29ce582171e4f03e8fb8ede"
+   "surum": "1.1",
+   "sha256": "8bb6c3ae7bc93bdd380fdbabea6b81957b9292a3dd59fa672c82b7a18dbe14a8",
+   "tarih": "13.12.2026",
+   "onceki": {
+    "surum": "1.0",
+    "sha256": "38841add6d7e3c9196dab3de03df8e0d586a9a02e29ce582171e4f03e8fb8ede",
+    "arsiv": "arsiv/kunye_v1.0.html"
+   }
   },
   {
    "slug": "kurumsal-uyelik-sozlesmesi",
-   "surum": "2.1",
-   "tarih": "09.12.2026",
-   "sha256": "94ab5ad3275acb1f2f1bd5fbe7780918fbd1f3a4e0b2466a8312156dad8442ce",
+   "surum": "2.2",
+   "tarih": "13.12.2026",
+   "sha256": "1a1eb96279e2b78696c08883524eb008752d4fe81adc80cf48fcf5a4272d1433",
    "onceki": {
-    "surum": "2.0",
-    "sha256": "f441ad160a065cc4d2a7a2235fad2253bf4f2f42690a745941fa0ca2afbfb068",
-    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.0.html"
+    "surum": "2.1",
+    "sha256": "94ab5ad3275acb1f2f1bd5fbe7780918fbd1f3a4e0b2466a8312156dad8442ce",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.1.html"
    }
   },
   {
    "slug": "kvkk",
-   "surum": "2.3",
-   "tarih": "09.12.2026",
-   "sha256": "a84a22bd015a0a0b11eac505ce1aa44e19b95492b9315b89c1964dc92864d9c0",
+   "surum": "2.4",
+   "tarih": "13.12.2026",
+   "sha256": "52da1262fce970e1b51adb36c642fa33a42af130180012322fd628c2b6f1cc7d",
    "onceki": {
-    "surum": "2.2",
-    "sha256": "c63dfe35df90a34680da483b734c5f85f0717d1c05046b084cb4f2c1857036ca",
-    "arsiv": "arsiv/kvkk_v2.2.html"
+    "surum": "2.3",
+    "sha256": "a84a22bd015a0a0b11eac505ce1aa44e19b95492b9315b89c1964dc92864d9c0",
+    "arsiv": "arsiv/kvkk_v2.3.html"
    }
   },
   {

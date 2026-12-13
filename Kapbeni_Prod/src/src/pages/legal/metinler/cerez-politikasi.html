@@ -1,6 +1,6 @@
 <article>
 <h1>Çerez Politikası</h1>
-<p><strong>Sürüm 2.1 · Son güncelleme: 09.12.2026 · Yürürlük: {{yururluk}}</strong></p>
+<p><strong>Sürüm 2.2 · Son güncelleme: 13.12.2026</strong></p>
 <p>Bu politika, {{unvan}} (“Şirket”) tarafından işletilen Kap Beni ilan platformunda kullanılan çerezleri ve benzeri teknolojileri (tarayıcı yerel depolaması gibi) açıklar. Kişisel Verileri Koruma Kurumu’nun çerez uygulamalarına ilişkin rehberi esas alınmıştır. Kişisel verilerin işlenmesine dair genel bilgi için <a href="/#/kvkk">KVKK Aydınlatma Metni</a>’ne bakınız.</p>
 
 <p><strong>İçindekiler</strong></p>
@@ -19,28 +19,41 @@
 
 <h2 id="kategoriler">2. Kullandığımız Kategoriler</h2>
 <ul>
-<li><strong>Zorunlu:</strong> Oturum açma, güvenlik, bot koruması ve çerez tercihlerinizin saklanması için gereklidir. Kapatılamaz.</li>
-<li><strong>Analiz:</strong> Sitenin nasıl kullanıldığını ölçmek için. Yalnızca açık rızanızla kullanılır. Şu anda bu kategoride bir araç kullanılmamaktadır.</li>
-<li><strong>Pazarlama:</strong> Size ilgi alanınıza uygun tanıtım göstermek için. Yalnızca açık rızanızla kullanılır. Şu anda bu kategoride bir araç kullanılmamaktadır.</li>
+<li><strong>Zorunlu:</strong> Oturumun açık kalması, güvenlik, bot koruması, dil ve çerez tercihlerinizin hatırlanması gibi, istediğiniz hizmetin çalışması için gerekli kayıtlar. Açık rızaya bağlı değildir ve kapatılamaz.</li>
+<li><strong>İşlevsel:</strong> Sizin başlattığınız bir işlevi kolaylaştıran kayıtlar (ör. son aramalar, ilan taslağı, kapattığınız bir bilgi bandı). Yalnızca cihazınızda tutulur.</li>
+<li><strong>Analiz:</strong> Yalnızca açık rızanızla. Şu anda bu kategoride bir araç kullanılmamaktadır.</li>
+<li><strong>Pazarlama:</strong> Yalnızca açık rızanızla. Şu anda bu kategoride bir araç kullanılmamaktadır.</li>
 </ul>
+<p>Kap Beni kendi alan adı üzerinden çerez yerleştirmez; aşağıdaki kayıtlar tarayıcınızın yerel depolamasında (localStorage, sessionStorage, IndexedDB) tutulur. Çerez Rehberi bakımından bunlar da “benzeri teknolojiler” sayılır ve aynı kurallara tabidir.</p>
 
-<h2 id="liste">3. Kullanılan Çerezler ve Depolama Kayıtları</h2>
-<ul>
-<li><strong>kapbeni_cookie_consent</strong> (yerel depolama, zorunlu): çerez tercihleriniz ve tercih tarihi; 12 ay sonra yeniden sorulur.</li>
-<li><strong>sg_token</strong> (yerel depolama, zorunlu): oturum anahtarı; çıkış yaptığınızda silinir.</li>
-<li><strong>kapbeni_son_aramalar</strong> (yerel depolama, işlevsel): arama kutusundaki “Son aramalar” listesi için son 8 arama kelimeniz. Yalnızca cihazınızda tutulur, sunucuya gönderilmez; listeden tek tek veya tümüyle silebilirsiniz.</li>
-<li><strong>kapbeni_chats, kapbeni_listings</strong>: artık kullanılmamaktadır; eski ziyaretlerden kalan kayıtlar sayfa açıldığında otomatik olarak silinir.</li>
-<li><strong>Cloudflare Turnstile</strong> (zorunlu): giriş ve kayıt formlarında otomatik saldırıları önlemek için Cloudflare tarafından kullanılan teknik veriler.</li>
-</ul>
+<h2 id="liste">3. Kullanılan Kayıtlar</h2>
+<table>
+<thead><tr><th>Ad</th><th>Tür / taraf</th><th>Kategori</th><th>Amaç</th><th>Süre</th></tr></thead>
+<tbody>
+<tr><td>sg_token</td><td>localStorage / birinci taraf</td><td>Zorunlu</td><td>Oturum anahtarı; giriş yapmış kalmanız için.</td><td>Çıkış yapana kadar</td></tr>
+<tr><td>kapbeni_cookie_consent</td><td>localStorage / birinci taraf</td><td>Zorunlu</td><td>Çerez tercihleriniz ve tercih tarihi.</td><td>12 ay, sonra yeniden sorulur</td></tr>
+<tr><td>kb_dil</td><td>localStorage / birinci taraf</td><td>Zorunlu</td><td>Seçtiğiniz arayüz dili.</td><td>Siz değiştirene veya silene kadar</td></tr>
+<tr><td>kb_il</td><td>localStorage / birinci taraf</td><td>İşlevsel</td><td>Seçtiğiniz il (aramada ve ilan verirken ön seçim).</td><td>Siz değiştirene veya silene kadar</td></tr>
+<tr><td>kapbeni_son_aramalar</td><td>localStorage / birinci taraf</td><td>İşlevsel</td><td>Arama kutusundaki “Son aramalar” listesi (son 8 arama). Sunucuya gönderilmez; listeden tek tek veya tümüyle silinebilir.</td><td>Siz silene kadar</td></tr>
+<tr><td>kb_ilan_taslak_…, kb-ilan-taslak</td><td>localStorage ve IndexedDB / birinci taraf</td><td>İşlevsel</td><td>Yarım kalan ilanın metni ve fotoğrafları; maske kapanırsa kaybolmaması için. Yalnızca cihazınızda tutulur.</td><td>İlan yayınlanana veya taslak silinene kadar</td></tr>
+<tr><td>kb_ses, kb_push_izin_soruldu, kb_push_token, kb_webpush</td><td>localStorage / birinci taraf</td><td>Zorunlu</td><td>Bildirim sesi tercihi, bildirim izninin sorulup sorulmadığı ve izin verdiyseniz cihaz bildirim anahtarı.</td><td>Siz değiştirene veya izni kaldırana kadar</td></tr>
+<tr><td>kb_duyuru_kapali, kb_indir_bandi_kapali, kb_guncelleme_sonra, kb_kimlik_davet_…, kb_isletme_ertele_…</td><td>localStorage / birinci taraf</td><td>İşlevsel</td><td>Kapattığınız veya ertelediğiniz bilgi bantları ve hatırlatmalar tekrar gösterilmesin diye.</td><td>Siz silene kadar</td></tr>
+<tr><td>kb_install_id, kb_hata_kuyrugu</td><td>localStorage / birinci taraf (yalnızca mobil uygulama)</td><td>Zorunlu</td><td>Uygulama kurulumunun rastgele kimliği ile hata ve çökme kayıtlarının gönderilene kadar tutulması (hesap, ad, telefon ve içerik gönderilmez).</td><td>Uygulama silinene kadar / gönderilene kadar</td></tr>
+<tr><td>kb_gb_hata</td><td>localStorage / birinci taraf</td><td>Zorunlu</td><td>Harici hesapla girişte oluşan hatanın sayfa yenilendikten sonra gösterilmesi.</td><td>Gösterildikten sonra silinir</td></tr>
+<tr><td>kb_ilanlarim_ilan, kb_ilanlarim_super, kb_kurulum_ac</td><td>sessionStorage / birinci taraf</td><td>İşlevsel</td><td>Bir bağlantıdan gelindiğinde İlanlarım’da doğru ilanın veya ayarın açılması.</td><td>Sekme kapanınca silinir</td></tr>
+<tr><td>Cloudflare Turnstile</td><td>Üçüncü taraf (Cloudflare, Inc., ABD)</td><td>Zorunlu</td><td>Giriş ve kayıt formlarında otomatik saldırıların önlenmesi; Cloudflare tarayıcı ve cihaz hakkında teknik bilgiler toplar.</td><td>Cloudflare politikasına göre</td></tr>
+</tbody>
+</table>
+<p>Eski sürümlerden kalan kapbeni_chats ve kapbeni_listings kayıtları artık kullanılmaz ve sayfa açıldığında silinir.</p>
 
 <h2 id="ucuncu-taraf">4. Üçüncü Taraf Bileşenler</h2>
-<p>Google ile giriş seçeneğini kullandığınızda veya paylaş düğmesiyle bir sosyal ağa yönlendirildiğinizde, ilgili sağlayıcı kendi çerezlerini kendi politikasına göre kullanabilir. Paylaş düğmeleri yalnızca tıkladığınızda harici siteyi açar; sayfa yüklenirken sosyal ağlara veri gönderilmez.</p>
+<p>Platforma gelen trafik Cloudflare ağı üzerinden iletilir; Cloudflare saldırı tespiti için kendi teknik çerezlerini kullanabilir. Google veya Apple ile giriş seçeneğini kullandığınızda ya da paylaş düğmesiyle bir sosyal ağa yönlendirildiğinizde, ilgili sağlayıcı kendi çerezlerini kendi politikasına göre kullanabilir. Paylaş düğmeleri yalnızca tıkladığınızda harici siteyi açar; sayfa yüklenirken sosyal ağlara veri gönderilmez. Yazı tipleri ve simgeler Kap Beni sunucusundan yüklenir.</p>
 
 <h2 id="hukuki-sebep">5. Hukuki Sebep</h2>
-<p>Zorunlu çerezler, KVKK m.5/2-c (sözleşmenin ifası) ve m.5/2-f (meşru menfaat; bilgi güvenliği) kapsamında kullanılır. Analiz ve pazarlama çerezleri yalnızca KVKK m.5/1 uyarınca açık rızanızla kullanılır. Yurt dışında bulunan sağlayıcılara aktarım KVKK m.9’a uygun yapılır.</p>
+<p>Zorunlu ve işlevsel kayıtlar, KVKK m.5/2-c (sözleşmenin kurulması ve ifası) ve m.5/2-f (meşru menfaat; bilgi güvenliği) kapsamında kullanılır; bunlar için açık rıza istenmez. Analiz ve pazarlama amaçlı kayıtlar yalnızca KVKK m.5/1 uyarınca açık rızanızla kullanılır; rıza vermemeniz Platformu kullanmanızı engellemez. Cloudflare’in yurt dışında işlediği veriler için <a href="/#/kvkk">KVKK Aydınlatma Metni</a>’nin 9. bölümü geçerlidir.</p>
 
 <h2 id="tercihler">6. Tercihlerinizi Yönetme</h2>
-<p>İlk ziyaretinizde gösterilen panelde “Tümünü kabul et”, “Reddet” veya “Tercihler” seçeneklerinden birini seçebilirsiniz. Tercihlerinizi sayfanın altındaki “Çerez Tercihleri” bağlantısıyla her zaman değiştirebilirsiniz. Tarayıcı ayarlarından çerezleri ve yerel depolamayı silebilir veya engelleyebilirsiniz; zorunlu kayıtları engellerseniz oturum açma gibi işlevler çalışmayabilir.</p>
+<p>İlk ziyaretinizde gösterilen panelde “Tümünü kabul et”, “Reddet” veya “Tercihler” seçeneklerinden birini seçebilirsiniz. “Reddet” ve “Tümünü kabul et” aynı boyutta ve aynı kolaylıkta sunulur; isteğe bağlı kategoriler önceden işaretlenmez. Tercihlerinizi sayfanın altındaki “Çerez Tercihleri” bağlantısıyla her zaman değiştirebilirsiniz. Tarayıcı ayarlarından çerezleri ve yerel depolamayı silebilir veya engelleyebilirsiniz; zorunlu kayıtları engellerseniz oturum açma gibi işlevler çalışmayabilir.</p>
 
 <h2 id="degisiklik">7. Değişiklikler ve İletişim</h2>
 <p>Yeni bir çerez veya araç kullanılmaya başlanırsa bu politika güncellenir ve gerektiğinde tercihiniz yeniden sorulur. Sorularınız için: {{kvkkEposta}}.</p>

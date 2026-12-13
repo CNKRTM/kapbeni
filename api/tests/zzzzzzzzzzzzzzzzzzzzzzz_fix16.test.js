@@ -9,7 +9,7 @@
 //  6. Hochformat-Fotos: contain statt cover.
 //  7. Vorschaubilder = freigestellte Fassung.
 //  8. Kurumsal-Bremse: geprüfte Kurumsal-Konten mit aktivem Kontingent 30 statt 3 İlanlar/Stunde.
-//  11. Ein Abzeichen „Kimliği ve kayıtları doğrulanmış kurumsal satıcı“.
+//  11. Ein Abzeichen „Kimliği doğrulanmış kurumsal satıcı“ (Text seit Fix 23).
 //  Nur Testkonten (641 bireysel ohne Geräte, 981 kurumsal), nur lesend an Buraks İlanlar (2090), keine echten
 //  Push-Dienste: Web-Push geht an eine Attrappe auf 127.0.0.1 (nur in der Testinstanz erlaubt).
 // ════════════════════════════════════════════════════════════════════════════
@@ -303,10 +303,11 @@ test('Stundenbremse: geprüfte Kurumsal-Konten mit aktivem Kontingent 30, andere
 });
 
 // ── 11. Abzeichen + Texte in 7 Sprachen ─────────────────────────────────────
-test('Abzeichen „Kimliği ve kayıtları doğrulanmış kurumsal satıcı“: ein Block statt zwei Chips', () => {
+test('Abzeichen „Kimliği doğrulanmış kurumsal satıcı“ (Fix 23, vorher „… ve kayıtları …“): ein Block statt zwei Chips', () => {
   const g = lies('components', 'kb', 'GuvenRozeti.tsx');
   assert.match(g, /!!kurumsal && !!kayitliSatici && tcDurumu === 'dogrulandi'/);
-  assert.match(g, /t\('Kimliği ve kayıtları doğrulanmış kurumsal satıcı'\)/);
+  assert.match(g, /t\('Kimliği doğrulanmış kurumsal satıcı'\)/);
+  assert.doesNotMatch(g, /kayıtları doğrulanmış/, 'Fix 23: VKN nur Prüfziffer, kein Registerabgleich');
   const d = lies('pages', 'Details.tsx');
   assert.match(d, /!kurumsalDogrulandi\(kurumsalMi, kurumsal\?\.kayitli/);
   assert.match(d, /Nasıl doğrulanır\?/, '„Nasıl doğrulanır?“ bleibt');
@@ -316,7 +317,7 @@ test('Abzeichen „Kimliği ve kayıtları doğrulanmış kurumsal satıcı“: 
 test('Texte Fix 16 in allen 6 Übersetzungen vollständig, Schlüssel kommen im Quelltext vor', () => {
   const m = /const s: Record<string, string> = \{([\s\S]*?)\n\}/.exec(fs.readFileSync(path.join(SRC, 'i18n', 'de', 'fix16.ts'), 'utf8'));
   const schluessel = [...m[1].matchAll(/^\s*"((?:[^"\\]|\\.)*)":/gm)].map((x) => JSON.parse('"' + x[1] + '"'));
-  assert.ok(schluessel.length >= 20);
+  assert.ok(schluessel.length >= 18);   // Fix 23: zwei Abzeichen-Schlüssel nach fix23.ts verschoben
   const quellen = [lies('components', 'kb', 'BildirimAyarlari.tsx'), lies('components', 'BildirimZili.tsx'), lies('components', 'kb', 'GuvenRozeti.tsx'),
     lies('lib', 'push.ts'), liesApi('routes', 'bildirimler.js'), liesApi('lib', 'webPush.js')].join('\n');
   for (const k of schluessel) assert.ok(quellen.includes(k), 'im Quelltext: ' + k);
