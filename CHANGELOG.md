@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.130.0 — 2026-12-13
+
+Fix 26: App-Footer mit Firmendaten, Export in der App nativ teilen, Keşfet-Filter-Hinweis über der Fußleiste, AR-Versionszeile ohne einzelnes ·, Bereichs-Sicht nur im Testkontext
+
+- fix26: App-Footer Firmendaten, Export nativ teilen, Keşfet-Hinweis über Fußleiste, AR-Versionszeile, Bereichs-Sicht nur im Testkontext, Seed-Beschreibungen
+- docs: Chronik Fix 25 (v1.129.1)
+
 ## 1.129.1 — 2026-12-13
 
 Fix 25: Seed-Skripte nutzen eigene ÖRNEK-Bilder statt fremder Fotos (seed-fotos entfernt)
