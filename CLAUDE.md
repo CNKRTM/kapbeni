@@ -3283,3 +3283,29 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
   - `ornek-ilanlar.js --olustur` legt Dateien nach der normalen Upload-Regel `<uuid>_<n>_lg.webp` an. Danach muss `ornek-gorsel-yenile.js --uygula` laufen, damit der Fix-23-Test grün bleibt.
   - `seed-vitrin-ornek.js` (Slider, kein İlan) liest weiter Unsplash-Entwurfsfotos aus einem lokalen Ordner (Lizenz in `BILDQUELLEN.md`, Fotografen nicht erfasst).
 - End-Zustand: Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0, yz_otomatik_* 1, Test-Admin 3 aus, pm2 alle online, Health 200.
+
+## 13.12.2026 – Fix 26: App-Footer Firmendaten, Export nativ teilen, Keşfet-Hinweis, AR-Versionszeile, Bereichs-Sicht nur im Testkontext (Web v1.130.0 / v1.130.1, App 0.28.0)
+- App-Footer İletişim mit allen Firmendaten. „İlanlarımı indir“ legt die ZIP in der App ab und teilt sie über `KapBeniCihaz.dosyaPaylas`. Der Keşfet-Hinweis misst die Fußleiste, „Daha fazla“ verdeckt die Zahl nicht mehr. Die AR-Versionszeile hat kein „·“ mehr. Die Bereichs-Sicht wirkt nur im Testkontext: Header `X-KB-Test-Bereich`, 3 s Einschaltverzögerung, die öffentliche API :3001 ignoriert den Header.
+- Einmalskript `fix26-gorsel-aciklama.js`: In 29 Seed-İlanlar (Konten 71–78, 367) wurde „Görsel: Wikimedia Commons.“ ersetzt und Meili nachgezogen.
+  - Sicherung: `/opt/_archiv/fix26-aciklama-vorher-202612131423.csv`.
+  - v1.130.1 (`7815096`) entfernt das Skript aus `api/scripts`, weil die Fix-25-Regel den Suchtext als fremde Bildquelle meldete. Kopie: `/opt/_archiv/fix26-gorsel-aciklama.js`.
+- Test `zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz_fix26`.
+- Commits:
+  - `da38770` (Fix) und `a3aaba7` (Release, Tag `v1.130.0`)
+  - `7815096` und `14e65cf` (Release, Tag `v1.130.1`)
+  - Server-Push unterdrückt. Gepusht wurde aus dem Klon per Bundle, nach 3× grün.
+- Gesamtläufe:
+  - Erste 3 Läufe auf v1.130.1: 3× rot, je 3 Fehler (gateway K4 + Folgefehler, fix23 Musterfotos). Ursache waren Altlasten abgebrochener v1.130.0-Läufe: Konto 15 behielt `tc_hmac='test-platzhalter-15'`/`dogrulandi`, das Test-İlan 7263 „TEST-MEDYA“ blieb stehen. Aufgeräumt mit `/root/f26-altlast.js` (Konto 15 auf den Freeze-Stand NULL/`yok`). Kein Codefehler.
+  - Wiederholung 15:09–15:37 (`/root/f26-3x.sh`, Logs `/root/f26-lauf{1,2,3}.log`): **3× grün**, je 467 Tests, 461 ok / 0 Fehler / 6 übersprungen.
+  - Lehre: Bricht ein Gesamtlauf ab, danach Testkonten (TC-Platzhalter) und TEST-İlanlar prüfen.
+- App 0.28.0 (vc 67, `app-v0.28.0`, App-Commit `d9a4fc3`, **App-Repo nicht gepusht**, wartet auf Buraks Ja).
+  - SHA-256 test `f614abcd…7083`, testhost `7e0be011…a131`.
+  - Symlink `KapBeni-test.apk` → 0.28.0.
+  - Sürüm Yönetimi android/test = 0.28.0 (67) mit „Yeni neler var“ in 7 Sprachen (`/root/kp-f26-surum.js`, Test-Admin 3 kurz, danach aus).
+- Fix-24-Webprüfung (`/root/f26-f24web.js`, Testkonten 71/78, Testmodus ohne Karte, räumt auf):
+  - Haken- und İade-Text im Bundle.
+  - paket/baslat und super/siparis ohne Haken → 400 `alan:cayma`, keine Bestellung.
+  - İade talebi 201, doppelt 409, Admin İadeler zeigt `bekliyor`.
+  - Sichtbare Browser-Prüfung offen (Burak in Chrome).
+- Bericht `uebergabe/28-fix26-ergebnis.md`.
+- End-Zustand: Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0, yz_otomatik_* 1, musteri_iptal_acik an (Standard), Test-Admins aus, paketler 2–6 aus, pm2 alle online, Health 200.
