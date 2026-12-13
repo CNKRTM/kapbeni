@@ -23,7 +23,8 @@ test('Rechtstexte: kein Taslak-/Anwalt-Hinweis, kein Mersin-Server, keine verbot
   assert.ok(SLUGS.length >= 15);
   for (const s of SLUGS) {
     const h = metin(s);
-    assert.doesNotMatch(h, /taslak|avukat kontrol|kb-hukuk-not/i, s);
+    // Die echten Speicher-Schlüssel des İlan-Entwurfs (Çerez-Tabelle) sind kein Taslak-Hinweis
+    assert.doesNotMatch(h.replace(/kb[_-]ilan[_-]taslak/g, ''), /taslak|avukat kontrol|kb-hukuk-not/i, s);
     assert.doesNotMatch(h, /\(Mersin\)|Mersin[^<]{0,40}sunucu/i, s);
     assert.doesNotMatch(h, /güvence|güvenli ödeme|Treuhand|Kargo takibi|ilan incelenir/i, s);
     assert.doesNotMatch(h, /\{\{(verbis|saklamaTc|saklamaMesaj|kismiKullanimKurali|kurumsalIadeSuresi|yetkiliMahkeme)\}\}/, s);

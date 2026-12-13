@@ -27,7 +27,7 @@
    "slug": "cerez-politikasi",
    "surum": "2.2",
    "tarih": "13.12.2026",
-   "sha256": "54b41f7012d3119462cbfd1e10c91adfac11268a99d7331d7ec7b4e2955a8d61",
+   "sha256": "446b4e78d79e39b08549657ad7c7ef0a3999c3a569243e74e8eaa62e9ea93b8e",
    "onceki": {
     "surum": "2.1",
     "sha256": "a8790cd78230a1a88dd1d804426b3153fa87c3acb536bb0740cdea8bba21854f",
@@ -115,7 +115,7 @@
    "slug": "kvkk",
    "surum": "2.4",
    "tarih": "13.12.2026",
-   "sha256": "52da1262fce970e1b51adb36c642fa33a42af130180012322fd628c2b6f1cc7d",
+   "sha256": "1721956425c8338a73322d94cdea0bc0a31f9b64308b266505abfb60a17d4886",
    "onceki": {
     "surum": "2.3",
     "sha256": "a84a22bd015a0a0b11eac505ce1aa44e19b95492b9315b89c1964dc92864d9c0",

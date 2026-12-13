@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.128.1 — 2026-12-13
+
+Fix 23: KVKK m.9 ohne güvence, Çerez-Dauer ohne taslak, Test erkennt echte Speicher-Schlüssel
+
 ## 1.128.0 — 2026-12-13
 
 Fix 23: Rechtstexte an den echten Stand (KVKK, Açık rıza, Çerez, Künye NL-Server, keine 5651 m.9), ehrliches Kurumsal-Abzeichen, eigene Örnek-Fotos
