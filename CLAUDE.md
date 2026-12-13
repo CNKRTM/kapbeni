@@ -3219,3 +3219,17 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Gesamtläufe auf v1.125.1: erster Durchgang je 1 Fehler (fix5 Punkt 7: 4582/4585 nach SQL-Reset „satildi→aktif“ nicht im Meili-Index), nach `syncListing` Läufe 1–3 je 426 Tests: 420 ok / 0 Fehler / 6 übersprungen.
 - Bericht `uebergabe/27-e2e5-ergebnis.md`, Screenshots `uebergabe/27-e2e5-*.png|jpg`.
 - End-Zustand: Kampagne aus, yz_bulut_aktif 0 / Limit 5, yz_otomatik_* 1, yz_kategori_kullanici_gunluk 2, Test-Admin aus, 641/642 Kimlik „yok“, push_benzer_super 642 aus.
+
+## 12./13.12.2026 – Fix 20: Araç, Emlak, Kiralama ausgeblendet + Front-Auswahl rot (Web v1.126.0 / v1.126.1, App 0.24.0)
+
+- Burak: „komplet weg Kiralik arac und immobilien … nur ausblenden an front ui und auf der app“, wieder einblenden, wenn geklärt. Nichts gelöscht.
+- Schalter in `site_ayarlari` (Standard 0, Migration `20270103_01_fix20_bereiche.sql`): `bereich_arac_goster` (Wurzeln araba, motosiklet, diger-araclar – Motosiklet/Diğer Araçlar seit v1.126.1), `bereich_emlak_goster` (emlak, inkl. Günlük Kiralık / 7464), `bereich_kiralama_goster` (kiralama). Admin: Kategoriler › „Bölüm görünürlüğü“ (`/admin/api/kategoriler/bolumler`, admin_log `kategori.bolum`), Badge „BÖLÜM KAPALI“.
+- Zentral `api/src/lib/bereich.js` (Cache 5 s nur in API/Admin-Prozessen): `oeffentlichSql()` blendet İlanlar der Bereiche aus (Listen, Zähler, Detail 404 für Fremde), Kategorien-Baum/flat, Slider, Suche (Meili `ana_kat NOT IN`, Index bleibt vollständig), Vorschläge, Filterfelder. POST/PUT `/api/ilanlar` → 403 `bereich_kapali` („Bu kategoride şu anda ilan verilemiyor.“). YZ: Bereiche inaktiv, Sperrliste (ganze Wörter) + Ähnlichkeit gegen Neuanlage. Schalter 1 = alles wie vorher inkl. „Yakında“.
+- İlanlar in den Bereichen (unverändert): Araç 5 (öffentlich war nur 826, Burak, „Aneng SZ303 Ampermetre“ – vermutlich falsch einsortiert, Burak: „So lassen“, nicht umsortiert), Emlak 2, Kiralama 1 (Testkonten); Motosiklet/Diğer Araçlar 0.
+- Front-Auswahl rot (`kb.css`, `--wahl-an:var(--marke-an)`): Chips/Toggles für Ansicht, Filter, Sortierung (Startseite, Keşfet, Kategorie, Mağaza, Favoriten). Formular-Auswahlen bleiben grün (`kb-wahl`, `role=radio/checkbox`, `kb-wahl-form`, İlan ver). `kb-sec` nie Auswahl-Stil. AuthModal-Kurumsal-Text ohne Araç/Emlak, solange ausgeblendet. Neue Texte in 7 Sprachen (`i18n/*/fix20.ts`).
+- Tests: `zzzzzzzzzzzzzzzzzzzzzzzzzzzzz_fix20` (9, je Schalter 1→0 über Admin-API), `_hilfe.bereicheAc()` für Altdateien (m_durum_marka, y_sabit_fiyat, z_arama, zz_vitrin), lädt den Bereichs-Cache auch im Testprozess.
+- Gesamtläufe: auf v1.126.0 je 1 Fehler (z_arama PG-Rückfall: Bereichs-Cache im Testprozess) → Fix 20.1; auf v1.126.1 fix8b_p1/p2 (erste freie Kategorien in Araba/Motosiklet) → Hook (`2ec2ad9`); danach Lauf 1 ein R2-Ausreißer (zzzz_medya_r2, extern), Läufe 2–4 hintereinander je 435 Tests: 429 ok / 0 Fehler / 6 übersprungen.
+- Deploy: v1.126.0 (`b327474`), v1.126.1 (`58c166f`, Motosiklet + Diğer Araçlar zu Araç), Test-Commit `2ec2ad9`. Freeze `/opt/_archiv/kapbeni-freeze-20261212-222156`.
+- App 0.24.0 (vc 63, `app-v0.24.0`), Sürüm Yönetimi android/test = 0.24.0, `KapBeni-test.apk` → 0.24.0. Handy nicht benutzt (Ders-App), Retest auf dem Handy offen.
+- Bericht `uebergabe/27-fix20-ergebnis.md`, Screenshots `uebergabe/27-f20-01…09.png` (inkl. Admin-Karte und Schalter Araç 1 → 0).
+- End-Zustand: alle drei Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0 / Limit 5, yz_otomatik_* 1, Test-Admin aus.
