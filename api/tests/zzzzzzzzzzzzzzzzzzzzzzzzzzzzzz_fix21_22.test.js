@@ -199,6 +199,10 @@ test('Fix 22: Export als ZIP – nur eigene İlanlar, JSON/CSV/Fotos, admin_log 
     assert.strictEqual((await sharp(klein.veri).metadata()).width, 480);
   }
   assert.ok(mein.klasor.startsWith('ilanlar/') && mein.klasor.includes('TEST Fix22 Export'));
+  for (const x of json.ilanlar) if (!x.fotograflar.length) assert.strictEqual(x.klasor, null, 'Ordner ohne Fotos');
+  // Download wird gezählt (Fix 22.1: auch wenn 'finish' hinter einem Proxy ausbleibt)
+  await bekle(300);
+  assert.ok((await q('SELECT indirildi_at FROM ilan_disa_aktarim WHERE id=$1', [r.body.id])).rows[0].indirildi_at, 'indirildi_at');
   // keine Fremddaten: keine Felder zu Nachrichten/Teklif/Bewertung/Käufer, keine interne ID
   const roh = JSON.stringify(json);
   for (const verboten of ['"mesaj', '"teklif', '"degerlendirme', '"alici', '"user_id', '"_id', '"_fotolar', '"uuid']) assert.ok(!roh.includes(verboten), verboten);

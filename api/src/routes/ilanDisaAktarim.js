@@ -45,14 +45,20 @@ router.get('/indir/:token', async (req, res) => {
     res.set('X-Content-Type-Options', 'nosniff');
     const akis = fs.createReadStream(d.tam);
     akis.on('error', () => { if (!res.headersSent) res.status(410).end(); else res.destroy(); });
-    res.on('finish', () => {
+    // Fix 22.1: hinter nginx/Cloudflare feuert 'finish' nicht immer (Verbindung schließt vorher).
+    // „Heruntergeladen“ zählt, sobald die ganze Datei gelesen und an die Antwort übergeben ist.
+    let gemeldet = false
+    const fertig = () => {
+      if (gemeldet) return; gemeldet = true
       DA.indirildi(d.id).catch(() => {});
       if (d.ilkKez) {
         let ip = null; try { ip = require('../lib/olay').istemciIp(req); } catch { /* egal */ }
         require('../lib/sistemLog').yaz({ olay: 'ilan.disa_aktarim_indir', modul: 'ilanlar', aksiyon: 'indir', hedefTip: 'user', hedefId: d.userId,
           sonraki: { is_id: d.id, boyut_kb: Math.round(d.boyut / 1024) }, yontem: 'MUSTERI', kaynak: 'ilan_disa_aktarim', ip, userAgent: req.get('User-Agent') || null });
       }
-    });
+    };
+    akis.on('end', fertig);
+    res.on('finish', fertig);
     akis.pipe(res);
   } catch (e) {
     console.error('[ilan-disa-aktarim indir]', e.message);

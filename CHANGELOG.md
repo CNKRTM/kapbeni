@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.127.1 — 2026-12-13
+
+Fix 22.1: Download wird auch hinter nginx/Cloudflare als heruntergeladen gezählt; Ordner im Export nur bei İlanlar mit Fotos
+
 ## 1.127.0 — 2026-12-13
 
 Fix 21: Firmendaten Compendus in Künye, Footer, Kontakt und Rechtstexten; Fix 22: kostenloser Export „İlanlarımı indir“ (ZIP mit JSON, CSV und Fotos) für alle Nutzer

@@ -173,13 +173,14 @@ async function olustur(isId, userId, dil) {
         fotoKayit.push(kayit);
       }
       const { _id, _fotolar, ...temiz } = ilan;
-      const satir = { ...temiz, klasor, fotograflar: fotoKayit };
+      // Fix 22.1: Ordner gibt es nur, wenn Fotos darin liegen
+      const satir = { ...temiz, klasor: fotoKayit.length ? klasor : null, fotograflar: fotoKayit };
       json.push(satir);
       csv.push([
         satir.ilan_no, satir.baslik, satir.aciklama, satir.fiyat != null ? satir.fiyat.toFixed(2) : '', satir.para_birimi,
         satir.kategori_yolu.join(' > '), satir.ozellikler.map((o) => `${o.ad}: ${o.deger}`).join(' | '), satir.urun_durumu || '',
         satir.il || '', satir.ilce || '', satir.olusturma_tarihi || '', satir.guncelleme_tarihi || '', satir.durum,
-        fotoKayit.length, klasor,
+        fotoKayit.length, satir.klasor || '',
       ].map(csvAlan).join(';'));
     }
     const kopf = ['ilan_no', 'baslik', 'aciklama', 'fiyat', 'para_birimi', 'kategori_yolu', 'ozellikler', 'urun_durumu',
