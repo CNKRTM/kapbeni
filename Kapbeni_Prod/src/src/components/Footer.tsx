@@ -116,10 +116,22 @@ export default function Footer() {
             <address className="not-italic text-sm space-y-1 text-kb-ink2 pb-3">
               <p className="text-kb-ink font-semibold">{SIRKET.unvan}</p>
               <p>{tamAdres()}</p>
+              {/* Fix 26 (Handy-Test 0.27): Firmendaten wie im Web-Footer (Fix 21) – VKN, Vergi dairesi, MERSİS,
+                  Ticaret sicil no, KEP und info@compendus.com. Oda unbekannt → Zeile fehlt (nichts erfinden). */}
+              {SIRKET.vkn && <p className="pt-1">VKN: <bdi dir="ltr">{SIRKET.vkn}</bdi></p>}
+              {SIRKET.vergiDairesi && <p>{t('Vergi dairesi')}: {SIRKET.vergiDairesi}</p>}
+              {SIRKET.mersis && <p>MERSİS: <bdi dir="ltr">{SIRKET.mersis}</bdi></p>}
+              {SIRKET.ticaretSicilNo && <p>{t('Ticaret sicil no')}: <bdi dir="ltr">{SIRKET.ticaretSicilNo}</bdi></p>}
+              {SIRKET.odaAdi && <p>{SIRKET.odaAdi}</p>}
+              {SIRKET.kep && <p>KEP: <a href={`mailto:${SIRKET.kep}`} className="break-all"><bdi dir="ltr">{SIRKET.kep}</bdi></a></p>}
+              {SIRKET.eposta && <p className="pt-1"><a href={`mailto:${SIRKET.eposta}`}><bdi dir="ltr">{SIRKET.eposta}</bdi></a></p>}
             </address>
           </details>
           <div className="bot">
-            <span>© {new Date().getFullYear()} {t('{marka} – bir Compendus ürünüdür', { marka: SIRKET.marka })} · <SurumEtiketi /></span>
+            {/* Fix 26: Copyright und Version in eigenen Zeilen, ohne „·“ dazwischen. In AR stand der Trenner sonst
+                allein am Zeilenende (Umbruch mitten in der Versionszeile). Die Versionszeile bricht nicht um. */}
+            <span className="block">© {new Date().getFullYear()} {t('{marka} – bir Compendus ürünüdür', { marka: SIRKET.marka })}</span>
+            <SurumEtiketi className="block whitespace-nowrap mt-1" />
             <DilSecici yukari />
           </div>
         </div>

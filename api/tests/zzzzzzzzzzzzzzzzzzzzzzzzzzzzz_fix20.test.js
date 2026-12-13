@@ -6,7 +6,10 @@
 //   – 1: alles wie vorher (Emlak/Kiralama mit „Yakında“)
 //   – Daten bleiben: Kategorien und İlanlar unverändert
 //  Dazu: Auswahl-Knöpfe der Front rot (kb-wahl-marke-Farbe), Formular-Auswahlen grün, Texte in 7 Sprachen.
-//  Jeder Schalter wird einmal auf 1 und zurück auf 0 gesetzt; am Ende stehen alle auf 0.
+//  Fix 26: Die globalen Schalter werden für die Sicht-Prüfungen NICHT mehr umgestellt (echte Besucher sahen die
+//  Bereiche sonst während der Suite). Sicht nur im Testkontext (Kopf X-KB-Test-Bereich, bereichSicht). Der Admin-Test
+//  schaltet je Bereich 1 und sofort zurück 0; wegen der Einschaltverzögerung (3 s) wird das nie öffentlich sichtbar.
+//  Am Ende stehen die Schalter wie vorher.
 //  Nur Lesen bei Fremd-İlanlar (826 gehört 547 → nur ansehen). KEINE echten Claude-Aufrufe (Attrappe).
 // ════════════════════════════════════════════════════════════════════════════
 require('dotenv').config({ path: '/etc/kapbeni.env' });
@@ -15,7 +18,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { q, pool, api, tokenFuer, TESTKONTO, adminApi, adminGiris, BEREICH_ANAHTAR, bekle, tcSicher, kimlikSicher } = require('./_hilfe');
+const { q, pool, api, tokenFuer, TESTKONTO, adminApi, adminGiris, BEREICH_ANAHTAR, bereichSicht, tcSicher, kimlikSicher } = require('./_hilfe');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'Kapbeni_Prod', 'src', 'src');
@@ -32,25 +35,22 @@ const NUTZER = 641;
 let vorher = {};
 let adminToken = null;
 
-async function schalter(werte) {
-  for (const [k, v] of Object.entries(werte)) await q(`INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,$2) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()`, [k, String(v)]);
-  await bereich.yenile(); yzk.invalidate(); yz.invalidate && yz.invalidate();
-}
-const alleAus = () => schalter(Object.fromEntries(BEREICH_ANAHTAR.map((k) => [k, '0'])));
+// Fix 26: nur Caches neu laden (keine Schalter schreiben)
+async function neuLaden() { await bereich.yenile(); yzk.invalidate(); yz.invalidate && yz.invalidate(); }
+const schalterStand = async () => Object.fromEntries((await q('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [BEREICH_ANAHTAR])).rows.map((r) => [r.anahtar, r.deger]));
 const kokSlugs = async () => (await api('GET', '/kategoriler')).body.map((k) => k.slug);
 const idVon = async (slug) => (await q('SELECT id FROM kategoriler WHERE slug=$1', [slug])).rows[0].id;
 
 test.before(async () => {
-  const { rows } = await q('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [BEREICH_ANAHTAR]);
-  vorher = Object.fromEntries(rows.map((r) => [r.anahtar, r.deger]));
-  await alleAus();
-  await bekle(6000);   // API-Testinstanz liest die Schalter alle 5 s
+  vorher = await schalterStand();
+  await bereichSicht([]);   // Fix 26: für diese Datei alle Bereiche ausgeblendet – nur im Testkontext
+  await neuLaden();
 });
 
 test.after(async () => {
   try {
     yzk.attrappeSetzen(null);
-    await alleAus();   // Burak: Standard 0 – unabhängig vom Vorher-Zustand bleibt am Ende alles ausgeblendet
+    await bereichSicht(null);
   } finally {
     await pool.end();
     await require('../src/db/pool').pool.end().catch(() => {});   // Pool der direkt geladenen Bibliotheken
@@ -134,7 +134,7 @@ test('Schalter 0: POST /ilanlar in Günlük Kiralık / Araba / Kiralama → 403 
 });
 
 test('Schalter 0: YZ wählt nichts im Bereich und legt nichts an (Sperrliste, auch Günlük kiralık)', async () => {
-  await schalter({});
+  await neuLaden();
   const K = await yzk.katYukle();
   const emlak = K.rows.find((k) => k.slug === 'emlak');
   assert.strictEqual(emlak.aktif, false, 'für die YZ inaktiv');
@@ -178,7 +178,9 @@ test('Schalter 0: YZ wählt nichts im Bereich und legt nichts an (Sperrliste, au
   yzk.attrappeSetzen(null);
 });
 
-test('Admin: Bölüm görünürlüğü – jeder Schalter einmal 1 (wie vorher, inkl. Yakında) und zurück 0, admin_log', async () => {
+test('Admin: Bölüm görünürlüğü – je Schalter 1 und sofort 0 (nie öffentlich sichtbar), Sicht bei 1 wie vorher (Yakında), admin_log', async (t) => {
+  // Fix 26: Burak-Standard ist 0. Steht ein Schalter schon auf 1, schaltet der Test nichts (Einstellung bleibt).
+  if (Object.values(vorher).some((v) => v === '1')) return t.skip('Ein Bereich ist eingeschaltet – Admin-Schalter-Test ausgelassen');
   adminToken = await adminGiris();
   const liste = await adminApi('GET', '/kategoriler/bolumler', { token: adminToken });
   assert.strictEqual(liste.status, 200, JSON.stringify(liste.body));
@@ -187,42 +189,51 @@ test('Admin: Bölüm görünürlüğü – jeder Schalter einmal 1 (wie vorher, 
   const logVorher = (await q(`SELECT coalesce(max(id),0) m FROM admin_log`)).rows[0].m;
   for (const kod of ['arac', 'emlak', 'kiralama']) {
     let r = await adminApi('PATCH', '/kategoriler/bolumler/' + kod, { token: adminToken, body: { goster: true } });
-    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
-    assert.strictEqual(r.body.bolumler.find((b) => b.kod === kod).goster, true);
-    await bekle(6000);
-    const ana = (await api('GET', '/kategoriler')).body;
+    try {
+      assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+      assert.strictEqual(r.body.bolumler.find((b) => b.kod === kod).goster, true);
+      // Einschaltverzögerung: ein frisch gesetzter Schalter wirkt noch nicht (globale Sicht, ohne Test-Override)
+      await bereichSicht(null);
+      assert.strictEqual(bereich.durum()[kod], false, 'frischer Schalter darf noch nicht wirken: ' + kod);
+    } finally {
+      r = await adminApi('PATCH', '/kategoriler/bolumler/' + kod, { token: adminToken, body: { goster: false } });
+      await bereichSicht([]);
+    }
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.bolumler.find((b) => b.kod === kod).goster, false);
+    // Sicht „Schalter 1“ nur im Testkontext prüfen (Kopf X-KB-Test-Bereich: <kod>)
+    const kopf = { headers: { 'X-KB-Test-Bereich': kod } };
+    const ana = (await api('GET', '/kategoriler', kopf)).body;
     const k = ana.find((x) => x.slug === KOK[kod]);
-    assert.ok(k, 'nach 1 wieder sichtbar: ' + kod);
+    assert.ok(k, 'bei 1 sichtbar: ' + kod);
     if (kod !== 'arac') assert.strictEqual(k.yakinda, true, 'Yakında wie vorher: ' + kod);
-    if (kod === 'arac') for (const s of ARAC_EK) assert.ok(ana.some((x) => x.slug === s), 'nach 1 wieder sichtbar: ' + s);
+    if (kod === 'arac') for (const s of ARAC_EK) assert.ok(ana.some((x) => x.slug === s), 'bei 1 sichtbar: ' + s);
     else for (const s of ARAC_EK) assert.ok(!ana.some((x) => x.slug === s), 'nur dieser Bereich: ' + s);
     // nur dieser Bereich ist zurück
     for (const [ak, slug] of Object.entries(KOK)) if (ak !== kod) assert.ok(!ana.some((x) => x.slug === slug));
     if (kod === 'emlak') {
-      const flat = (await api('GET', '/kategoriler/flat')).body.map((x) => x.ad);
+      const flat = (await api('GET', '/kategoriler/flat', kopf)).body.map((x) => x.ad);
       assert.ok(flat.includes('Günlük Kiralık'), 'Günlük Kiralık wieder da');
-      const sl = (await api('GET', '/slider')).body;
+      const sl = (await api('GET', '/slider', kopf)).body;
       assert.ok(sl.some((s) => s.kategori_slug === 'emlak'), 'Emlak-Folie wieder da');
     }
     if (kod === 'arac') {
-      const d = await api('GET', '/ilanlar/5bc4711c-9d6c-40fd-b2ef-de21f9aba2d7');
+      const d = await api('GET', '/ilanlar/5bc4711c-9d6c-40fd-b2ef-de21f9aba2d7', kopf);
       assert.strictEqual(d.status, 200, '826 wieder öffentlich');
-      const s = (await api('GET', '/arama?q=Ampermetre')).body;
+      const s = (await api('GET', '/arama?q=Ampermetre', kopf)).body;
       assert.ok(s.ilanlar.some((x) => x.uuid === '5bc4711c-9d6c-40fd-b2ef-de21f9aba2d7'), '826 wieder in der Suche');
     }
-    r = await adminApi('PATCH', '/kategoriler/bolumler/' + kod, { token: adminToken, body: { goster: false } });
-    assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.body.bolumler.find((b) => b.kod === kod).goster, false);
+    // ohne Kopf (globale Schalter) bleibt der Bereich ausgeblendet
+    const global = (await api('GET', '/kategoriler', { headers: { 'X-KB-Test-Bereich': null } })).body.map((x) => x.slug);
+    assert.ok(!global.includes(KOK[kod]), 'global ausgeblendet: ' + kod);
   }
   const log = (await q(`SELECT olay, sonraki FROM admin_log WHERE id > $1 AND olay='kategori.bolum' ORDER BY id`, [logVorher])).rows;
   assert.strictEqual(log.length, 6, JSON.stringify(log));
   assert.strictEqual((await adminApi('PATCH', '/kategoriler/bolumler/xyz', { token: adminToken, body: { goster: true } })).status, 404);
   assert.strictEqual((await adminApi('PATCH', '/kategoriler/bolumler/arac', { token: adminToken, body: { goster: 'evet' } })).status, 400);
-  await bekle(6000);
   const slugs = await kokSlugs();
   for (const s of ALLE_KOK) assert.ok(!slugs.includes(s), 'am Ende ausgeblendet: ' + s);
-  const w = (await q('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [BEREICH_ANAHTAR])).rows;
-  assert.ok(w.every((r) => r.deger === '0'));
+  assert.deepStrictEqual(await schalterStand(), vorher, 'Schalter wie vorher');
 });
 
 test('Admin-Oberfläche: Karte „Bölüm görünürlüğü“ (Türkisch) und Kennzeichen BÖLÜM KAPALI', () => {

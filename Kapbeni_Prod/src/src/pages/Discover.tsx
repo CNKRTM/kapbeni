@@ -103,6 +103,7 @@ export default function Discover({
   const [sheet, setSheet] = useState(false)
   const sheetZu = useGeriKapat(sheet, () => setSheet(false), { escape: true })
   const sheetRef = useRef<HTMLDivElement>(null)
+  const fussRef = useRef<HTMLDivElement>(null)   // Fix 26: Fußleiste des Filter-Sheets (Höhe für „Daha fazla“)
 
   // Fachfilter gehören zur Kategorie: beim Wechsel zurücksetzen
   useEffect(() => { setOzSecim({}); setOzAralik({}) }, [selectedCategory])
@@ -578,8 +579,9 @@ export default function Discover({
             <button type="button" className="kb-x" aria-label={t('Kapat')} onClick={sheetZu}><i className="ti ti-x" /></button>
             <h3>{t('Filtreler')}</h3>
             {filterInhalt}
-            <KbMehrHinweis ziel={sheetRef} unten={84} />
-            <div className="kb-fsheet-f">
+            {/* Fix 26: Hinweis über der gemessenen Fußleiste (vorher fest 84 px, verdeckte in der App die Zahl) */}
+            <KbMehrHinweis ziel={sheetRef} ueber={fussRef} unten={10} />
+            <div ref={fussRef} className="kb-fsheet-f">
               <button type="button" className="kb-btn kb-btn-ghost" onClick={filtreTemizle}>{t('Temizle')}</button>
               <button type="button" className="kb-btn kb-btn-red" style={{ flex: 1 }} onClick={sheetZu}>{laedt ? t('Yükleniyor…') : t('{n} ilanı göster', { n: fmtN(toplam) })}</button>
             </div>

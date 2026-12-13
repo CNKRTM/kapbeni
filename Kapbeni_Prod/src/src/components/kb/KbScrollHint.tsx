@@ -78,11 +78,26 @@ export default function KbScrollHint({ children, className = '', style, huelle =
 /** Für Fenster, deren äußeres Element selbst scrollt (kb-sheet, Maskenkörper): Hinweis als
  *  0 px hohe Sticky-Zeile – nimmt keinen Platz ein, liegt unten über dem Inhalt, verschwindet am Ende.
  *  `unten` = Abstand vom unteren Rand (z. B. Höhe einer Sticky-Fußleiste). */
-export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest, frei }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[]; minRest?: number;
+export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest, frei, ueber }: { ziel: RefObject<HTMLElement>; unten?: number; abh?: unknown[]; minRest?: number;
   /** Fix-Paket 2 (Punkt 9): CSS-Selektor eines Elements, das nie verdeckt werden darf (z. B. Turnstile) –
    *  ragt es in den sichtbaren Bereich, verschwindet der Hinweis */
-  frei?: string }) {
+  frei?: string
+  /** Fix 26 (Keşfet-Filter): Sticky-Fußleiste, über der der Hinweis liegen muss. Ihre echte Höhe (inkl.
+   *  safe-area unten auf dem Handy) wird gemessen; `unten` ist dann der Abstand über der Leiste. Vorher fest
+   *  84 px → in der App lag „Daha fazla“ auf der Zahl im Knopf „N ilanı göster“. */
+  ueber?: RefObject<HTMLElement> }) {
   const { up, dn } = useScrollHint(ziel, abh, minRest)
+  const [leiste, setLeiste] = useState(0)
+  useEffect(() => {
+    const el = ueber?.current
+    if (!el) return
+    const messen = () => setLeiste(el.offsetHeight)
+    messen()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(messen)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ueber, ...abh])   // eslint-disable-line react-hooks/exhaustive-deps
   const [gesehen, setGesehen] = useState(false)
   const [verdeckt, setVerdeckt] = useState(false)
   useEffect(() => { if (up) setGesehen(true) }, [up])
@@ -104,7 +119,7 @@ export function KbMehrHinweis({ ziel, unten = 10, abh = [], minRest, frei }: { z
   }, [frei, ...abh])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!dn || gesehen || verdeckt) return null
   return (
-    <div className="kb-sh-sticky" style={{ bottom: unten }} aria-hidden="true">
+    <div className="kb-sh-sticky" style={{ bottom: unten + leiste }} aria-hidden="true">
       <button type="button" className="kb-sh-more" tabIndex={-1}
         onClick={() => { const el = ziel.current; if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }) }}>
         <span className="t">{t('Daha fazla')}</span> <i className="ti ti-chevron-down" />

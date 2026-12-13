@@ -33,6 +33,8 @@ export type AyarHedef = 'bildirim' | 'kanal' | 'autostart' | 'pil' | 'uygulama'
 interface KapBeniCihazPlugin {
   bilgi(): Promise<CihazBilgi>
   ayarAc(o: { hedef: AyarHedef; kanal?: string }): Promise<{ acildi: boolean }>
+  /** Fix 26 (ab App 0.28.0): Datei nativ in den App-Speicher laden und den Android-Teilen-Dialog öffnen */
+  dosyaPaylas(o: { url: string; ad: string; mime: string; baslik?: string }): Promise<{ durum: string }>
 }
 const KapBeniCihaz = registerPlugin<KapBeniCihazPlugin>('KapBeniCihaz')
 
@@ -40,6 +42,20 @@ const KapBeniCihaz = registerPlugin<KapBeniCihazPlugin>('KapBeniCihaz')
 export async function cihazBilgi(): Promise<CihazBilgi> {
   if (!pluginVar('KapBeniCihaz')) return {}
   try { return (await KapBeniCihaz.bilgi()) || {} } catch { return {} }
+}
+/** Fix 26: Datei (nur eigene https-Adresse der App) nativ ablegen und teilen.
+ *  true = Teilen-Dialog offen; false = Plugin/Methode fehlt (ältere App) → Aufrufer nimmt den Rückfall.
+ *  Fehler beim Laden der Datei werden als Error weitergereicht. */
+export async function dosyaPaylas(url: string, ad: string, mime: string, baslik?: string): Promise<boolean> {
+  if (!pluginVar('KapBeniCihaz')) return false
+  try {
+    await KapBeniCihaz.dosyaPaylas({ url, ad, mime, baslik })
+    return true
+  } catch (e: any) {
+    // Ältere App ohne die Methode (UNIMPLEMENTED) → Rückfall; sonst echter Fehler
+    if (e?.code === 'UNIMPLEMENTED' || /not implemented/i.test(String(e?.message || ''))) return false
+    throw e
+  }
 }
 /** Öffnet eine Einstellungsseite des Telefons. false = nicht möglich (Plugin fehlt oder Ziel gibt es nicht). */
 export async function ayarAc(hedef: AyarHedef, kanal?: string): Promise<boolean> {

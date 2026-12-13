@@ -67,7 +67,10 @@ async function rufeRoh(url, { method = 'GET', headers = {}, body, testHost = fal
 // scheitern mit 429, obwohl sie einzeln grün sind. Tests mit eigener X-Real-IP behalten ihre.
 const TEST_IP = `198.18.${(process.pid >> 8) & 255}.${(process.pid & 255) || 1}`;
 async function api(methode, pfad, { token, body, form, headers: extra = {}, testHost = false } = {}) {
-  const headers = { ...extra };
+  // Fix 26: Bereichs-Sicht des Testprozesses (bereicheAc/bereichSicht) mitschicken, eigene Angabe geht vor
+  // (Wert null = ausdrücklich ohne Kopf, d. h. globale Schalter)
+  const headers = { ...(Object.keys(extra).some((k) => k.toLowerCase() === 'x-kb-test-bereich') ? {} : bereichKopf()), ...extra };
+  for (const k of Object.keys(headers)) if (headers[k] == null) delete headers[k];
   if (process.env.KAPBENI_TEST_INSTANZ === "1" && !Object.keys(headers).some((k) => k.toLowerCase() === "x-real-ip")) headers["X-Real-IP"] = TEST_IP;
   if (token) headers.Authorization = `Bearer ${token}`;
   let daten;
@@ -213,29 +216,35 @@ async function altPaketlerAc() {
 /**
  * Fix 20 (12.12.2026): Die Bereiche Araç, Emlak und Kiralama sind standardmäßig ausgeblendet (site_ayarlari
  * bereich_<kod>_goster = 0, api/src/lib/bereich.js). Tests, die dort İlanlar anlegen, suchen oder Kategorien
- * erwarten, schalten sie für ihre Dauer ein. Die API liest die Schalter alle 5 s → 6 s warten.
- * Rückgabe: Funktion, die den Vorher-Zustand je Schlüssel herstellt (und wieder 6 s wartet).
+ * erwarten, brauchen sie sichtbar.
+ * Fix 26 (13.12.2026): NICHT mehr über die globalen Schalter (die waren während der Suite für echte Besucher von
+ * Staging sichtbar). Stattdessen nur im Testkontext:
+ *  - jede api()-Anfrage dieses Testprozesses trägt den Kopf „X-KB-Test-Bereich“ (wirkt nur in der Testinstanz,
+ *    KAPBENI_TEST_INSTANZ=1, von 127.0.0.1; die öffentliche API ignoriert ihn),
+ *  - direkt aufgerufene Bibliotheken im Testprozess sehen dieselbe Sicht (bereich._test.lokal).
+ * site_ayarlari wird nicht geschrieben. Rückgabe: Funktion, die die vorherige Sicht wiederherstellt.
  */
 const BEREICH_ANAHTAR = ["bereich_arac_goster", "bereich_emlak_goster", "bereich_kiralama_goster"];
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+let BEREICH_SICHT = null;   // null = kein Kopf (globale Schalter gelten); [] = keiner sichtbar; ['arac', …]
+/** Kopf für die Testinstanz oder {} */
+function bereichKopf() {
+  return BEREICH_SICHT == null ? {} : { 'X-KB-Test-Bereich': BEREICH_SICHT.length ? BEREICH_SICHT.join(',') : 'yok' };
+}
+/** Sicht für diesen Testprozess setzen (kods: ['arac','emlak','kiralama'], [] = keiner, null = global). */
+async function bereichSicht(kods) {
+  BEREICH_SICHT = kods == null ? null : [...kods];
+  const b = require('../src/lib/bereich');
+  b._test.lokal(BEREICH_SICHT);
+  await b.yenile();   // Kategorien der Bereiche im Testprozess laden
+}
 async function bereicheAc(anahtarlar = BEREICH_ANAHTAR) {
-  const vorher = (await q("SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)", [anahtarlar])).rows;
-  for (const k of anahtarlar) await q("INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,'1') ON CONFLICT (anahtar) DO UPDATE SET deger='1', guncelleme=now()", [k]);
-  await bekle(6000);
-  // Zwischenspeicher auch im Testprozess neu laden (Tests rufen Routinen wie pgSuche direkt auf)
-  await require('../src/lib/bereich').yenile();
-  // Eigener kurzer Pool: das after-Hook der Testdatei kann den gemeinsamen Pool schon beendet haben
-  return async () => {
-    const p2 = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-    try {
-      for (const k of anahtarlar) {
-        const v = vorher.find((r) => r.anahtar === k);
-        await p2.query("INSERT INTO site_ayarlari(anahtar, deger) VALUES($1,$2) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger, guncelleme=now()", [k, v ? v.deger : "0"]);
-      }
-    } finally { await p2.end(); }
-    await bekle(6000);
-  };
+  const b = require('../src/lib/bereich');
+  const kods = b.BEREICHE.filter((x) => anahtarlar.includes(x.anahtar)).map((x) => x.kod);
+  const vorher = BEREICH_SICHT;
+  await bereichSicht(kods);
+  return async () => { BEREICH_SICHT = vorher; b._test.lokal(vorher); };
 }
 
-module.exports = { bereicheAc, BEREICH_ANAHTAR, bekle, NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
+module.exports = { bereicheAc, bereichSicht, bereichKopf, BEREICH_ANAHTAR, bekle, NUR_TESTLAUF_SQL, kimlikSicher, tcSicher, testTc, api, tokenFuer, q, pool, TESTKONTO, BASIS, adminApi, adminGiris, testAdminPw, TEST_ADMIN_EMAIL, ADMIN_BASIS,
   TEST_HOST, TURNSTILE_TEST_TOKEN, rufeRoh, testAdminAktiv, testAdminOturum, testAdminAufraeumen, altPaketlerAc };

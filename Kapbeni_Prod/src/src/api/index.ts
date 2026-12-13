@@ -1,6 +1,7 @@
 import { t, tk, yerel, aktifDil } from '../lib/dil'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
 import { IST_APP, mutlakUrl } from '../lib/app'
+import { dosyaPaylas } from '../lib/cihaz'   // Fix 26: Export in der App nativ teilen
 
 const BASE = '/api'
 
@@ -284,11 +285,16 @@ export const disaAktarimApi = {
   baslat: () => ve.post<DisaAktarimDurum>('/ilan-disa-aktarim', { dil: aktifDil() }),
   durum: (id: number) => ve.get<DisaAktarimDurum>(`/ilan-disa-aktarim/${id}`),
   /** Datei holen. Web: direkter Link (Browser lädt herunter, auch große Dateien).
-   *  App-WebView kann weder Blob- noch Anhang-Links speichern → Datei laden und Teilen-Dialog
-   *  (wie faturaIndir); ohne Teilen-Funktion den Link im System-Browser öffnen. */
+   *  App-WebView kann weder Blob- noch Anhang-Links speichern.
+   *  Fix 26 (Handy-Test 0.27: App öffnete Chrome und legte die ZIP in Downloads ab): ab App 0.28.0 lädt die App
+   *  die ZIP nativ in ihren Speicher und öffnet den Android-Teilen-Dialog (KapBeniCihaz.dosyaPaylas).
+   *  Ältere Apps: Web-Share mit Datei, sonst Link im System-Browser (wie bisher). */
   indir: async (url: string) => {
     const ad = `kapbeni-ilanlarim-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`
     if (IST_APP) {
+      try {
+        if (await dosyaPaylas(mutlakUrl(url), ad, 'application/zip', t('İlanlarımı indir'))) return
+      } catch { throw new Error(t('İndirme başlatılamadı.')) }
       const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean }
       if (typeof File !== 'undefined' && nav.canShare) {
         const r = await fetch(url)

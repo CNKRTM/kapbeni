@@ -54,26 +54,47 @@ const falten = (s) => String(s || '').toLocaleLowerCase('tr-TR')
 
 // ── Zwischenspeicher (synchron lesbar, weil oeffentlichSql() synchron ist) ───────────────────────────
 // Vor dem ersten Laden gilt: alles ausgeblendet (Standard 0) – lieber kurz zu wenig zeigen als zu viel.
-let _st = { durum: Object.fromEntries(BEREICHE.map((b) => [b.kod, false])), gizliKok: BEREICHE.flatMap((b) => b.sluglar),
-  ids: new Set(), slugs: new Set(), geladen: false, t: 0 };
-let _laeuft = null;
+// Fix 26: Kategorien werden je Wurzel für ALLE Bereiche geladen (kok: slug → { ids, slugs }), die Sicht
+// (gizliKok/ids/slugs) wird daraus abgeleitet. So kann die Testinstanz je Anfrage eine andere Sicht nutzen,
+// ohne die globalen Schalter umzustellen (siehe testGorunum unten).
+const _aus = () => Object.fromEntries(BEREICHE.map((b) => [b.kod, false]));
+let _basis = { durum: _aus(), kok: {}, geladen: false, t: 0 };
 
-/** Liest Schalter und Kategorien des ausgeblendeten Teils neu (höchstens ein Lauf gleichzeitig). */
+function ableiten(durum) {
+  const gizliKok = BEREICHE.filter((b) => !durum[b.kod]).flatMap((b) => b.sluglar);
+  const ids = new Set(), slugs = new Set();
+  for (const s of gizliKok) {
+    const k = _basis.kok[s];
+    if (k) { for (const i of k.ids) ids.add(i); for (const x of k.slugs) slugs.add(x); }
+  }
+  return { durum, gizliKok, ids, slugs, geladen: _basis.geladen, t: _basis.t };
+}
+let _st = ableiten(_basis.durum);
+let _laeuft = null;
+const _sichten = new Map();     // Fix 26: Schlüssel „arac,emlak“ → abgeleitete Sicht (bis zum nächsten yenile)
+
+// Fix 26 (13.12.2026): Einschaltverzögerung. Ein Schalter auf 1 wirkt erst, wenn er seit mindestens
+// EIN_VERZOEGERUNG_S Sekunden steht (site_ayarlari.guncelleme). Ein kurzes 1→0 (z. B. der Admin-Test des
+// Schalters) wird so nie für Besucher sichtbar. Ausschalten wirkt sofort.
+const EIN_VERZOEGERUNG_S = 3;
+
+/** Liest Schalter und Kategorien aller Bereiche neu (höchstens ein Lauf gleichzeitig). */
 async function yenile() {
   if (_laeuft) return _laeuft;
   _laeuft = (async () => {
     try {
-      const { rows } = await query('SELECT anahtar, deger FROM site_ayarlari WHERE anahtar = ANY($1)', [ANAHTARLAR]);
-      const w = Object.fromEntries(rows.map((r) => [r.anahtar, String(r.deger || '').trim()]));
-      const durum = Object.fromEntries(BEREICHE.map((b) => [b.kod, w[b.anahtar] === '1']));
-      const gizliKok = BEREICHE.filter((b) => !durum[b.kod]).flatMap((b) => b.sluglar);
-      let ids = new Set(), slugs = new Set();
-      if (gizliKok.length) {
-        const { rows: k } = await query(`SELECT k.id, k.slug FROM kategoriler k JOIN kategoriler r ON r.id = k.yol[1]
-          WHERE r.slug = ANY($1)`, [gizliKok]);
-        ids = new Set(k.map((x) => x.id)); slugs = new Set(k.map((x) => x.slug));
-      }
-      _st = { durum, gizliKok, ids, slugs, geladen: true, t: Date.now() };
+      const { rows } = await query(`SELECT anahtar, deger,
+          (guncelleme IS NOT NULL AND guncelleme > now() - make_interval(secs => $2)) AS frisch
+        FROM site_ayarlari WHERE anahtar = ANY($1)`, [ANAHTARLAR, EIN_VERZOEGERUNG_S]);
+      const w = Object.fromEntries(rows.map((r) => [r.anahtar, String(r.deger || '').trim() === '1' && !r.frisch]));
+      const durum = Object.fromEntries(BEREICHE.map((b) => [b.kod, !!w[b.anahtar]]));
+      const { rows: k } = await query(`SELECT k.id, k.slug, r.slug AS kok FROM kategoriler k JOIN kategoriler r ON r.id = k.yol[1]
+        WHERE r.slug = ANY($1)`, [BEREICHE.flatMap((b) => b.sluglar)]);
+      const kok = {};
+      for (const x of k) { const e = kok[x.kok] || (kok[x.kok] = { ids: new Set(), slugs: new Set() }); e.ids.add(x.id); e.slugs.add(x.slug); }
+      _basis = { durum, kok, geladen: true, t: Date.now() };
+      _st = ableiten(durum);
+      _sichten.clear();
     } catch (e) { console.warn('[bereich] yenile:', e.message); }
     finally { _laeuft = null; }
     return _st;
@@ -90,14 +111,53 @@ if (SERVER) {
   const iv = setInterval(yenile, 5000); if (iv.unref) iv.unref();
 }
 
+// ── Fix 26 (13.12.2026): Sicht nur für Testanfragen, globale Schalter bleiben unberührt ──────────────
+// Früher schalteten Tests bereich_*_goster für ihre Dauer auf 1 → in dieser Zeit sahen echte Besucher von
+// Staging Araç, Emlak und Kiralama. Jetzt:
+//  - Testinstanz (KAPBENI_TEST_INSTANZ=1, eigener Port, nur 127.0.0.1): Kopf „X-KB-Test-Bereich: arac,emlak“
+//    (oder „yok“ = keiner sichtbar) gilt für genau diese Anfrage (AsyncLocalStorage). Die öffentliche API
+//    (pm2, ohne KAPBENI_TEST_INSTANZ) und Anfragen über Cloudflare (cf-connecting-ip) ignorieren den Kopf.
+//  - Testprozess selbst (kein Server): _test.lokal(['arac', …]) für direkt aufgerufene Bibliotheken.
+const { AsyncLocalStorage, AsyncResource } = require('async_hooks');
+const _ctx = new AsyncLocalStorage();
+const TEST_KOPF = 'x-kb-test-bereich';
+let _lokal = null;              // nur Nicht-Server-Prozesse: Set sichtbarer Kods oder null
+
+function sichtFuer(set) {
+  const key = [...set].sort().join(',');
+  let v = _sichten.get(key);
+  if (!v) { v = ableiten(Object.fromEntries(BEREICHE.map((b) => [b.kod, set.has(b.kod)]))); _sichten.set(key, v); }
+  return v;
+}
+/** Aktuelle Sicht: Testanfrage/Testprozess-Override, sonst die globalen Schalter. */
+function aktuell() {
+  const o = _ctx.getStore() || _lokal;
+  return o ? sichtFuer(o) : _st;
+}
+const kodsAus = (wert) => new Set(String(wert || '').split(',').map((s) => s.trim()).filter((k) => BEREICHE.some((b) => b.kod === k)));
+const LOOPBACK = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/;
+
+/** Express-Middleware: nur in der Testinstanz, nur von 127.0.0.1, nie über Cloudflare. */
+function testGorunum(req, res, next) {
+  if (process.env.KAPBENI_TEST_INSTANZ !== '1') return next();
+  const v = req.headers[TEST_KOPF];
+  if (v == null || req.headers['cf-connecting-ip'] || !LOOPBACK.test((req.socket && req.socket.remoteAddress) || '')) return next();
+  _ctx.run(kodsAus(v), () => {
+    // Body-Parser wie multer rufen next() aus Stream-Ereignissen des Sockets auf (anderer Async-Kontext).
+    // emit an diesen Kontext binden, damit die Sicht bis zum Ende der Anfrage gilt.
+    try { req.emit = AsyncResource.bind(req.emit, 'kbTestBereich', req); } catch { /* ältere Node-Version */ }
+    next();
+  });
+}
+
 /** Aktueller Stand { arac: bool, emlak: bool, kiralama: bool } (true = sichtbar). */
-const durum = () => ({ ..._st.durum });
+const durum = () => ({ ...aktuell().durum });
 /** Wurzel-Slugs der ausgeblendeten Bereiche. */
-const gizliKokler = () => [..._st.gizliKok];
+const gizliKokler = () => [...aktuell().gizliKok];
 /** Liegt die Kategorie (id) in einem ausgeblendeten Bereich? */
-const gizliId = (id) => id != null && _st.ids.has(Number(id));
+const gizliId = (id) => id != null && aktuell().ids.has(Number(id));
 /** Liegt die Kategorie (slug) in einem ausgeblendeten Bereich? */
-const gizliSlug = (slug) => !!slug && (_st.slugs.has(String(slug)) || _st.gizliKok.includes(String(slug)));
+const gizliSlug = (slug) => { const a = aktuell(); return !!slug && (a.slugs.has(String(slug)) || a.gizliKok.includes(String(slug))); };
 
 /** Frische Prüfung für Schreibwege (İlan anlegen/ändern): Bereich der Kategorie oder null. */
 async function kategoriBereich(kategoriId) {
@@ -106,12 +166,12 @@ async function kategoriBereich(kategoriId) {
   const { rows } = await query(`SELECT r.slug FROM kategoriler k JOIN kategoriler r ON r.id = k.yol[1] WHERE k.id = $1`, [Number(kategoriId)]);
   const kok = rows[0] && rows[0].slug;
   const b = kok && BEREICHE.find((x) => x.sluglar.includes(kok));
-  return b && !_st.durum[b.kod] ? b.kod : null;
+  return b && !aktuell().durum[b.kod] ? b.kod : null;
 }
 
 /** SQL-Zusatz für oeffentlichSql(): İlanlar ausgeblendeter Bereiche sind nicht öffentlich. Slugs sind feste Konstanten. */
 function sql(a = 'i') {
-  const k = _st.gizliKok;
+  const k = aktuell().gizliKok;
   if (!k.length) return '';
   return `
     AND NOT EXISTS (SELECT 1 FROM kategoriler gbk JOIN kategoriler gbr ON gbr.id = gbk.yol[1]
@@ -120,21 +180,25 @@ function sql(a = 'i') {
 
 /** Meili-Filterzusatz (ana_kat = Wurzel-Slug) oder ''. */
 function meiliFilter() {
-  const k = _st.gizliKok;
+  const k = aktuell().gizliKok;
   return k.length ? `ana_kat NOT IN [${k.map((s) => JSON.stringify(s)).join(', ')}]` : '';
 }
 
 /** Sperrbegriff eines ausgeblendeten Bereichs im Text? Rückgabe Bereichskod oder null (YZ-Neuanlage). */
 function sperrBegriff(...texte) {
   const t = ' ' + texte.map(falten).filter(Boolean).join(' ') + ' ';
+  const d = aktuell().durum;
   for (const b of BEREICHE) {
-    if (_st.durum[b.kod]) continue;
+    if (d[b.kod]) continue;
     if ((SPERRWOERTER[b.kod] || []).some((w) => t.includes(' ' + w + ' '))) return b.kod;
   }
   return null;
 }
 
-/** Nur für Tests: Stand direkt setzen bzw. sofort neu laden. */
-const _test = { yenile, stand: () => _st };
+/** Nur für Tests: sofort neu laden, Stand lesen; lokal(kods|null) = Sicht im Testprozess (nie in Server-Prozessen). */
+const _test = {
+  yenile, stand: () => aktuell(), basis: () => _st, EIN_VERZOEGERUNG_S, TEST_KOPF,
+  lokal(kods) { if (SERVER) throw new Error('bereich._test.lokal nur außerhalb der Server-Prozesse'); _lokal = kods == null ? null : new Set(kods); },
+};
 
-module.exports = { BEREICHE, ANAHTARLAR, SPERRWOERTER, yenile, durum, gizliKokler, gizliId, gizliSlug, kategoriBereich, sql, meiliFilter, sperrBegriff, falten, _test };
+module.exports = { BEREICHE, ANAHTARLAR, SPERRWOERTER, yenile, durum, gizliKokler, gizliId, gizliSlug, kategoriBereich, sql, meiliFilter, sperrBegriff, falten, testGorunum, _test };

@@ -25,6 +25,8 @@ app.use(cors((req, cb) => cb(null, APP_ORIGINS.includes(req.headers.origin) ? co
 // Paket 26-G: Gateway-Webhook braucht den Rohkörper für die HMAC-Prüfung → vor express.json()
 app.post('/api/odeme/gateway-webhook', express.raw({ type: () => true, limit: '256kb' }), require('./routes/gatewayWebhook'));
 app.use(express.json({ limit: '10mb' }));
+// Fix 26: Bereichs-Sicht nur für Testanfragen (Kopf X-KB-Test-Bereich, nur Testinstanz + 127.0.0.1), siehe lib/bereich.js
+app.use(require('./lib/bereich').testGorunum);
 app.use(morgan('combined'));
 // Archiv beendeter Inserate (Auftragssammlung G) ist NIE oeffentlich — der Admin
 // liest es ueber /admin/api/arsiv/dosya/… (authentifiziert). Muss vor dem Static stehen.
