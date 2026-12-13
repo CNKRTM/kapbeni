@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.130.1 — 2026-12-13
+
+Fix 26: Einmalskript der Seed-Beschreibungen aus api/scripts entfernt (Fix-25-Regel)
+
+- fix26: Einmalskript Seed-Beschreibungen aus api/scripts entfernt (lief am 13.12., Kopie in /opt/_archiv), Fix-25-Regel bleibt grün
+
 ## 1.130.0 — 2026-12-13
 
 Fix 26: App-Footer mit Firmendaten, Export in der App nativ teilen, Keşfet-Filter-Hinweis über der Fußleiste, AR-Versionszeile ohne einzelnes ·, Bereichs-Sicht nur im Testkontext
