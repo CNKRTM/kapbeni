@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.129.1 — 2026-12-13
+
+Fix 25: Seed-Skripte nutzen eigene ÖRNEK-Bilder statt fremder Fotos (seed-fotos entfernt)
+
+- fix25: Seed-Skripte nutzen eigene ÖRNEK-Bilder statt fremder Fotos
+- docs: Chronik Fix 24 (v1.129.0, App 0.27.0)
+
 ## 1.129.0 — 2026-12-13
 
 Fix 24: Cayma hakkı und İade talebi für Pakete (Pflicht-Haken mit Nachweis, Antrag + Admin-Vermerk, Rechtstexte 2.3/2.4, 7 Sprachen)
