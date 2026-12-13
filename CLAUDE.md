@@ -3264,3 +3264,22 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - App 0.27.0 (vc 66, `app-v0.27.0`, SPA v1.129.0), SHA-256 test `3ff38259…30ea`, testhost `3f0decb5…0f65`; https://kapbeni.com/indir/KapBeni-0.27.0-test.apk, Symlink `KapBeni-test.apk` → 0.27.0, Sürüm Yönetimi android/test = 0.27.0 (66) mit „Yeni neler var“ in 7 Sprachen (`/root/kp-f24-surum.js`, Test-Admin 3 kurz, danach aus). Handy nicht benutzt.
 - Bericht `uebergabe/28-fix24-ergebnis.md`. Offen für Burak: 30-%-Selbststorno (`musteri_iptal_acik`) widerspricht „begonnen = keine Erstattung“; keine Mail/Push beim Antrag; anteilige Erstattung rechnet der Admin von Hand.
 - End-Zustand: Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0, yz_otomatik_* 1, Test-Admin 3 aus.
+
+## 13.12.2026 – Fix 25: Seed-Skripte nur mit eigenen ÖRNEK-Bildern (Web v1.129.1, keine App-Version)
+- GO Burak. Nur Staging. Die Seed-Skripte wurden **nicht** neu ausgeführt, die bestehenden Daten sind unverändert.
+- Neu `api/src/lib/ornekGorsel.js`: Musterbild aus Fix 23 (Fläche, Pille „ÖRNEK“, Titel, „Örnek görsel · gerçek ürün fotoğrafı değildir“), `KORUNAN` = [1, 547, 548], `ACIKLAMA_GORSEL`, Namensregel `dosyaAdi()` → `<uuid>_ornek<n>_lg.webp`.
+- Die folgenden Skripte erzeugen nur noch ÖRNEK-Bilder. Es gibt keinen Fotoordner und keinen Download mehr:
+  - `seed-testkunden.js`: 1 Bild, bei archivierten İlanlar 1–3; `platzhalterBild` entfernt; der Beschreibungstext nennt keine Fremdquelle mehr.
+  - `testilan-fotolar.js`: Datei `<uuid>_ornek8`.
+  - `ornek-ilanlar.js`: Aufruf jetzt `--olustur | --sil` statt `<fotoordner>`, PNG über `POST /api/ilanlar`.
+  - `ornek-gorsel-yenile.js`: nutzt die Bibliothek, erzeugt dasselbe Bild wie vorher.
+- In `seed-testkunden.js` und `testilan-fotolar.js` gilt der Kontenausschluss jetzt per `id <> ALL(KORUNAN)` statt nur `id<>1`.
+- `api/scripts/seed-fotos/` (29 Commons-Fotos ohne Lizenzangabe + `HERKUNFT.md`) ist aus dem Repo entfernt.
+- Test `zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz_fix25` (4 Tests, nur lesend): keine fremden Bildquellen, Bild-URLs oder Bilddateien in `api/scripts`, İlan-Seeds nur über ornekGorsel, KORUNAN, PNG 1200×900.
+- Ausrollen über `deploy.sh patch` mit unterdrücktem Server-Push. main und Tag wurden erst nach 3× grün aus dem lokalen Klon gepusht.
+- Gesamtläufe auf v1.129.1 (`/root/f25-3x.sh`, Logs `/root/f25-lauf{1,2,3}.log`): **3× grün**, je 460 Tests, 454 ok / 0 Fehler / 6 übersprungen. Commits `46601c3` (Fix), `ec62748` (Release, Tag `v1.129.1`).
+- Offen:
+  - 29 bestehende Seed-İlanlar (Konten 71–78, 367) tragen in der Beschreibung noch „Görsel: Wikimedia Commons.“, obwohl ihre Bilder seit Fix 23 eigene ÖRNEK-Bilder sind. Die Daten sind laut Auftrag unverändert.
+  - `ornek-ilanlar.js --olustur` legt Dateien nach der normalen Upload-Regel `<uuid>_<n>_lg.webp` an. Danach muss `ornek-gorsel-yenile.js --uygula` laufen, damit der Fix-23-Test grün bleibt.
+  - `seed-vitrin-ornek.js` (Slider, kein İlan) liest weiter Unsplash-Entwurfsfotos aus einem lokalen Ordner (Lizenz in `BILDQUELLEN.md`, Fotografen nicht erfasst).
+- End-Zustand: Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0, yz_otomatik_* 1, Test-Admin 3 aus, pm2 alle online, Health 200.
