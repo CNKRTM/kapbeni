@@ -11,6 +11,7 @@ const entegrasyon = require('../api/src/lib/entegrasyon');
 const kolaybi = require('../api/src/lib/kolaybi');
 const fatura = require('../api/src/lib/fatura');
 const iade = require('../api/src/lib/iade');
+const cayma = require('../api/src/lib/caymaHakki');   // Fix 24: İade talepleri
 const pdf = require('../api/src/lib/pdfMotoru');
 const belge = require('../api/src/lib/belgeHtml');
 
@@ -146,6 +147,22 @@ module.exports = function muhasebeRouten(app, { db, adminAuth, Y, hataYanit }) {
   });
 
   // ── ↩️ İadeler ──────────────────────────────────────────────────────────
+  // Fix 24: İade talepleri der Kunden (ungenutztes Paket, 14 Tage). Nur Vermerk onaylandi/reddedildi –
+  // die Erstattung selbst bleibt „Paket Siparişleri › İade et“ (keine automatische Auszahlung).
+  app.get('/admin/api/iadeler/talepler', adminAuth, async (req, res) => {
+    try { res.json({ satirlar: await cayma.adminListe(db), duzenle: Y.darf(req, 'finans', 'duzenle'), gun: cayma.IADE_GUN }); }
+    catch (e) { hataYanit(res, e, 'iade-talepleri'); }
+  });
+  app.post('/admin/api/iadeler/talepler/:id', adminAuth, Y.yetki('finans', 'duzenle'), async (req, res) => {
+    try {
+      const t = await cayma.adminKarar(db, req.params.id, { durum: req.body?.durum, not: req.body?.not, adminId: req.admin.id });
+      const s = (await db.query('SELECT siparis_no FROM paket_siparisleri WHERE id=$1', [t.siparis_id])).rows[0] || {};
+      await Y.adminLog(req, { olay: 'iade_talebi.karar', hedefTip: 'siparis', hedefId: s.siparis_no || String(t.siparis_id), sebep: t.admin_notu || t.durum,
+        onceki: { durum: 'bekliyor' }, sonraki: { talep_id: t.id, durum: t.durum, tutar: Number(t.tutar) } });
+      res.json({ ok: true, talep: t, siparis_no: s.siparis_no || null });
+    } catch (e) { if (e instanceof cayma.TalepHata) return res.status(e.status).json({ hata: e.message }); hataYanit(res, e, 'iade-talebi/karar'); }
+  });
+
   app.get('/admin/api/iadeler', adminAuth, async (req, res) => {
     try {
       // v1.102.3: jeder Gateway-Aufruf als eigener Eintrag (ref, Zeit, Admin, Ergebnis, Bestätigung iyzico-Panel)

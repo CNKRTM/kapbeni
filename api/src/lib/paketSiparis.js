@@ -158,7 +158,7 @@ async function tcknKontrol(user, f = {}, toplam) {
 }
 
 /** Bestellung + Einwilligungen in einer Transaktion. */
-async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
+async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod, cayma = null }) {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -181,6 +181,8 @@ async function olustur(user, h, fatura, { ip, userAgent, kaynak, mod }) {
       await c.query(`INSERT INTO siparis_onaylari (siparis_id, user_id, belge, belge_surum, belge_hash, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [s.id, user.id, belge, b.surum, b.hash, ip || null, String(userAgent || '').slice(0, 500) || null]);
     }
+    // Fix 24: Pflicht-Zustimmung „Hizmetin hemen başlamasını onaylıyorum …“ als Nachweis (nur bei Kauf mit Betrag)
+    if (cayma) await require('./caymaHakki').onayKaydet(c, s.id, user.id, { dil: cayma.dil, ip, userAgent });
     // Kopf-Beträge (Sitzung 24): Netto-Summe, Belegrabatt, Matrah, Toplam in Kuruş – auch bei Ein-Zeilen-Bestellungen
     const kdv = require('./kdv');
     await c.query(`UPDATE paket_siparisleri SET netto_toplam=$2, indirim_netto=$3, matrah=$4, toplam_kurus=$5 WHERE id=$1`,

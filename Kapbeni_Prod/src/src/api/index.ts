@@ -324,6 +324,8 @@ export const odemeApi = {
   siparislerim: () => ve.get<any[]>('/odeme/siparislerim'),
   /** Fix-Paket 2 (Punkt 17): bezahlte Bestellung selbst stornieren (Betrag/Abzug kommen aus siparislerim[].iptal) */
   iptal: (no: string, body: { sebep: string; not?: string; onay: true }) => ve.post<any>(`/odeme/siparis/${encodeURIComponent(no)}/iptal`, body),
+  /** Fix 24: İade talebi für ein noch nicht gestartetes Paket (14 Tage, volle Erstattung, Admin bearbeitet) */
+  iadeTalebi: (no: string, body: { not?: string; onay: true }) => ve.post<any>(`/odeme/siparis/${encodeURIComponent(no)}/iade-talebi`, body),
   /** Fix-Paket 2 (Punkt 11): Rechnungs-PDF des eigenen Auftrags (Bearer, nur Eigentümer) als Datei.
    *  Web: Download über Blob-Link. App-WebView kann Blob-Links nicht speichern → Teilen-Dialog, wenn möglich. */
   faturaIndir: async (no: string) => {

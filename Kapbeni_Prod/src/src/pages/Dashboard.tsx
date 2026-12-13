@@ -22,6 +22,7 @@ import IlanDisaAktar from '../components/kb/IlanDisaAktar'
 import KbSlider from '../components/kb/KbSlider'
 import DegerlendirmeSheet, { type DgModus } from '../components/DegerlendirmeSheet'
 import SiparisIptalSheet, { type IptalSiparis } from '../components/SiparisIptalSheet'
+import IadeTalepSheet, { type TalepSiparis } from '../components/IadeTalepSheet'   // Fix 24
 import { PuanRoller } from '../components/kb/Puan'
 import { t, tk, yerel, rtl } from '../lib/dil'
 import { wertIsole } from '../lib/bidi'
@@ -199,6 +200,7 @@ export default function Dashboard({
   const [faturaLaedt, setFaturaLaedt] = useState<string | null>(null)
   // Fix-Paket 2 (Punkt 17): Stornierung durch den Kunden
   const [iptalSip, setIptalSip] = useState<IptalSiparis | null>(null)
+  const [talepSip, setTalepSip] = useState<TalepSiparis | null>(null)   // Fix 24: İade talep et
   const siparisYenile = () => odemeApi.siparislerim().then((d) => setSiparisler(Array.isArray(d) ? d : [])).catch(() => {})
   const [faturaHata, setFaturaHata] = useState<string | null>(null)
   const faturaIndir = async (no: string) => {
@@ -748,7 +750,20 @@ export default function Dashboard({
                     </span>
                     {s.iade && s.durum === 'odendi' && <span className="kb-hs-tag gold" style={{ display: 'block', marginTop: 4 }}>{t('İptal işleniyor')}</span>}
                     {s.iade && s.iade.kaynak === 'musteri' && s.durum === 'iade' && <small style={{ display: 'block', marginTop: 4 }}>{t('İade edilen: {tutar}', { tutar: para(Number(s.iade.tutar)) })}</small>}
-                    {s.iptal?.mumkun && (
+                    {/* Fix 24: ungenutztes Paket binnen 14 Tagen → volle Erstattung auf Antrag (statt Storno mit Abzug) */}
+                    {s.iade_talebi?.mumkun && (
+                      <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }} data-testid="iade-talep-btn"
+                        onClick={() => setTalepSip(s)} aria-label={t('İade talep et') + ' · ' + s.siparis_no}>
+                        <i className="ti ti-receipt-refund" aria-hidden="true" /> {t('İade talep et')}
+                      </button>
+                    )}
+                    {s.iade_talebi?.talep && (
+                      <span className={`kb-hs-tag ${s.iade_talebi.talep.durum === 'onaylandi' ? 'ok' : s.iade_talebi.talep.durum === 'bekliyor' ? 'gold' : ''}`} style={{ display: 'block', marginTop: 4 }} data-testid="iade-talep-durum">
+                        {t(({ bekliyor: 'İade talebi alındı', onaylandi: 'İade talebi onaylandı', reddedildi: 'İade talebi reddedildi' } as Record<string, string>)[s.iade_talebi.talep.durum] || s.iade_talebi.talep.durum)}
+                      </span>
+                    )}
+                    {s.iade_talebi?.talep?.admin_notu && <small className="kb-hs-not" style={{ display: 'block', marginTop: 4, maxWidth: 240, marginInlineStart: 'auto' }}><bdi dir="auto">{s.iade_talebi.talep.admin_notu}</bdi></small>}
+                    {s.iptal?.mumkun && !s.iade_talebi?.mumkun && !(s.iade_talebi?.talep && s.iade_talebi.talep.durum !== 'reddedildi') && (
                       <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" style={{ marginTop: 6, display: 'inline-flex' }}
                         onClick={() => setIptalSip(s)} aria-label={t('Siparişi iptal et') + ' · ' + s.siparis_no}>
                         <i className="ti ti-receipt-refund" aria-hidden="true" /> {t('İptal et')}
@@ -774,6 +789,7 @@ export default function Dashboard({
               {faturaHata && <p role="alert" className="kb-hs-hata" style={{ marginTop: 8 }}>{faturaHata}</p>}
               <SiparisIptalSheet siparis={iptalSip} onKapat={() => setIptalSip(null)}
                 onTamam={() => { siparisYenile(); window.dispatchEvent(new Event(SUPER_DEGISTI)) }} />
+              <IadeTalepSheet siparis={talepSip} onKapat={() => setTalepSip(null)} onTamam={siparisYenile} />
               <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Ödenen siparişlerin faturası e-posta ile gönderilir ve hazır olduğunda buradan indirilebilir.')}</p>
             </div>
           )}

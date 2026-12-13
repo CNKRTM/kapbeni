@@ -99,6 +99,9 @@ async function odemeBaslat(req, res, hesaplaFn) {
     const acik = (await query(`SELECT count(*)::int n FROM paket_siparisleri WHERE user_id=$1 AND created_at > now() - interval '30 minutes'`, [req.user.id])).rows[0].n;
     if (acik >= 5) return res.status(429).json({ hata: 'Çok fazla ödeme denemesi. Lütfen biraz sonra tekrar deneyin.' });
     const h = await hesaplaFn(pool, req.user, b);
+    // Fix 24: Kauf mit Betrag nur mit Haken „Hizmetin hemen başlamasını onaylıyorum …“ (Yönetmelik m.15); 0-TL-Aktion ohne
+    if (!h.kampanya && b.onaylar?.cayma_feragat !== true)
+      return res.status(400).json({ hata: 'Satın alma için hizmetin hemen başlamasını onaylamalısın.', alan: 'cayma' });
     // Fix 12: Startaktion – 0 TL, ohne Gateway (auch wenn keine Zahlungsart eingerichtet ist), ohne Rechnung
     if (h.kampanya) return kampanyaBaslat(req, res, h, b);
     // Fix 13: alles mit Betrag bleibt in der App gesperrt
@@ -111,7 +114,8 @@ async function odemeBaslat(req, res, hesaplaFn) {
     // K4: T.C./YKN ab Betrag nach Kupon ≥ Grenze (Sistem Ayarları), sonst null
     const tk = await PS.tcknKontrol(req.user, b.fatura || {}, h.toplam);
     const ip = istemciIp(req);
-    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: gw ? gw.mod : cfg.mod });
+    const s = await PS.olustur(req.user, h, fatura, { ip, userAgent: req.headers['user-agent'], kaynak: req.girisKapsam ? 'web_baglanti' : 'web', mod: gw ? gw.mod : cfg.mod,
+      cayma: { dil: b.dil } });
     if (tk) await query('UPDATE paket_siparisleri SET fatura_tckn_maske=$2 WHERE id=$1', [s.id, tk.maske]);
     if (Array.isArray(h.kalemler)) s.kalemler = h.kalemler;   // Sammelkasse: basketItems je İlan
     const testHost = HOST.testHostMu(req);
@@ -271,7 +275,9 @@ router.get('/siparislerim', authMiddleware, async (req, res) => {
   const { rows } = await query(`${SIPARIS_SQL} WHERE s.user_id=$1 ORDER BY s.id DESC LIMIT 20`, [req.user.id]);
   // Fix-Paket 2 (Punkt 17): je Bestellung, ob der Kunde stornieren kann (Betrag, Abzug, Frist) und Stand einer İade
   const ek = await require('../lib/musteriIptal').listeyeEkle(rows).catch(() => rows.map((r) => ({ r, iptal: null, iade: null })));
-  res.json(ek.map(({ r, iptal, iade }) => ({ ...PS.kundeGorunum(r), iptal,
+  // Fix 24: İade talebi (ungenutztes Paket, 14 Tage) je Bestellung
+  const talep = await require('../lib/caymaHakki').listeyeEkle(rows).catch(() => new Map());
+  res.json(ek.map(({ r, iptal, iade }) => ({ ...PS.kundeGorunum(r), iptal, iade_talebi: talep.get(r.id) || null,
     // Fix 3 (Punkt 10): kismi = Teil-İade (Rechnung bleibt, iade belgesi separat) → SPA kennzeichnet Fatura-Knopf
     iade: iade ? { durum: iade.durum, odeme_durum: iade.odeme_durum, tutar: Number(iade.tutar), kaynak: iade.kaynak || 'admin', created_at: iade.created_at,
       kismi: Number(iade.tutar) < Number(r.odenen_tutar || r.toplam) - 0.005 } : null })));
@@ -287,6 +293,19 @@ router.post('/siparis/:no/iptal', authMiddleware, async (req, res) => {
   } catch (e) {
     if (e instanceof MI.IptalHata) return res.status(e.status).json({ hata: e.message, kod: e.kod });
     console.error('[odeme] iptal', e.message); res.status(500).json({ hata: 'İptal başlatılamadı' });
+  }
+});
+
+// Fix 24: Antrag „İade talep et“ für ein noch nicht gestartetes Paket binnen 14 Tagen (Body {not?, onay:true}).
+// Nur Antrag + Admin-Vermerk, keine automatische Auszahlung.
+router.post('/siparis/:no/iade-talebi', authMiddleware, async (req, res) => {
+  const CY = require('../lib/caymaHakki');
+  try {
+    res.status(201).json(await CY.talepOlustur({ siparisNo: req.params.no, userId: req.user.id, not: req.body?.not, onay: req.body?.onay === true,
+      ip: istemciIp(req), userAgent: req.headers['user-agent'] || null }));
+  } catch (e) {
+    if (e instanceof CY.TalepHata) return res.status(e.status).json({ hata: e.message, kod: e.kod });
+    console.error('[odeme] iade-talebi', e.message); res.status(500).json({ hata: 'İade talebi gönderilemedi' });
   }
 });
 

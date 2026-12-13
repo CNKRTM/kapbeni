@@ -1,5 +1,5 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst.",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3).",
  "metinler": [
   {
    "slug": "acik-riza",
@@ -58,13 +58,13 @@
   },
   {
    "slug": "iade-ve-cayma",
-   "surum": "2.2",
+   "surum": "2.3",
    "tarih": "13.12.2026",
-   "sha256": "6bcbdb5dd04afc97e77df6c944a9078c64599ab9db6b2bd3713d857ce6df094c",
+   "sha256": "4d45a8417435b050d55c7bf7a53fefb1baf35340db5e84fb4ac44bef06e11060",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "2bc04364a8204c965c95f9323a6d7a0843f20880fafe4de4638d005e5e8a6b7c",
-    "arsiv": "arsiv/iade-ve-cayma_v2.1.html"
+    "surum": "2.2",
+    "sha256": "6bcbdb5dd04afc97e77df6c944a9078c64599ab9db6b2bd3713d857ce6df094c",
+    "arsiv": "arsiv/iade-ve-cayma_v2.2.html"
    }
   },
   {
@@ -80,13 +80,13 @@
   },
   {
    "slug": "kullanim-kosullari",
-   "surum": "2.3",
+   "surum": "2.4",
    "tarih": "13.12.2026",
-   "sha256": "01e410c55712a092db0d036cb526efe7b73602f7db050b8d03f27e29cbc49347",
+   "sha256": "3aad245a5d5b68c6b3052cc0041e8f8adf892f784bba49de6e80aaa71caa8ce4",
    "onceki": {
-    "surum": "2.2",
-    "sha256": "e965e7af7dddf7f8bfee9af2840a475099b366590976bbb53a8ed34fe18b8129",
-    "arsiv": "arsiv/kullanim-kosullari_v2.2.html"
+    "surum": "2.3",
+    "sha256": "01e410c55712a092db0d036cb526efe7b73602f7db050b8d03f27e29cbc49347",
+    "arsiv": "arsiv/kullanim-kosullari_v2.3.html"
    }
   },
   {
@@ -102,13 +102,13 @@
   },
   {
    "slug": "kurumsal-uyelik-sozlesmesi",
-   "surum": "2.2",
+   "surum": "2.3",
    "tarih": "13.12.2026",
-   "sha256": "1a1eb96279e2b78696c08883524eb008752d4fe81adc80cf48fcf5a4272d1433",
+   "sha256": "aa59d30460f742d20965be952da2bd4942dc7ae58febb83215d2bc7450f2d957",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "94ab5ad3275acb1f2f1bd5fbe7780918fbd1f3a4e0b2466a8312156dad8442ce",
-    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.1.html"
+    "surum": "2.2",
+    "sha256": "1a1eb96279e2b78696c08883524eb008752d4fe81adc80cf48fcf5a4272d1433",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.2.html"
    }
   },
   {
@@ -124,24 +124,24 @@
   },
   {
    "slug": "mesafeli-satis",
-   "surum": "2.2",
-   "tarih": "09.12.2026",
-   "sha256": "b8402ec6fe2a43b24bbb46724b90c4bb9a554ea01793c682eae88be4f4bfb069",
+   "surum": "2.3",
+   "tarih": "13.12.2026",
+   "sha256": "bcae444c4d3d3355e74c9e3ec1519663f8b163304f52ce516492ab7d9bdd5969",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "4bb5456143d18c29d2defc639eedb631c885d5804868e6596680f6e2c2296453",
-    "arsiv": "arsiv/mesafeli-satis_v2.1.html"
+    "surum": "2.2",
+    "sha256": "b8402ec6fe2a43b24bbb46724b90c4bb9a554ea01793c682eae88be4f4bfb069",
+    "arsiv": "arsiv/mesafeli-satis_v2.2.html"
    }
   },
   {
    "slug": "on-bilgilendirme",
-   "surum": "2.2",
-   "tarih": "09.12.2026",
-   "sha256": "aa888d180cc72d017e004845235d45134d02bd7eff4179f0744f91cdbef995cc",
+   "surum": "2.3",
+   "tarih": "13.12.2026",
+   "sha256": "bbbc06c636459bbb7c9408a52b4f59ec75ca4a454cf0f56957e50cb336cf2f36",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "64f56be7da070f51cb62d77b02fce62fadc6e2357993b142a01ce637ad982866",
-    "arsiv": "arsiv/on-bilgilendirme_v2.1.html"
+    "surum": "2.2",
+    "sha256": "aa888d180cc72d017e004845235d45134d02bd7eff4179f0744f91cdbef995cc",
+    "arsiv": "arsiv/on-bilgilendirme_v2.2.html"
    }
   },
   {

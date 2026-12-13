@@ -21,7 +21,7 @@ const lies = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const BIREYSEL = 641, GEWERBE = 850;
 const DILLER = ['de', 'en', 'ar', 'ru', 'uk', 'az'];
 const MARKE = 'FIX12-TEST';
-const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
+const ONAY = { mesafeli_satis: true, on_bilgilendirme: true, cayma_feragat: true };   // Fix 24: Pflicht-Haken Cayma
 const A = { acik: 'kampanya_ucretsiz_acik', baslangic: 'kampanya_ucretsiz_baslangic', bitis: 'kampanya_ucretsiz_bitis', max_aktif: 'kampanya_super_max_aktif' };
 
 const KDV = require('../src/lib/kdv');

@@ -211,16 +211,16 @@ export const superApi = {
   onizleme: (kod: string, ilanId?: string | number, kupon?: string | null) =>
     ve.get<any>(`/super/onizleme?kod=${encodeURIComponent(kod)}${ilanId != null ? `&ilan_id=${encodeURIComponent(String(ilanId))}` : ''}${kupon ? `&kupon_kodu=${encodeURIComponent(kupon)}` : ''}`),
   /** Bireysel: Süper für eine eigene İlan kaufen → { odeme_url } wie der Paketkauf */
-  siparis: (b: { ilan_id: string | number; kod: string; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/siparis', b),
+  siparis: (b: { ilan_id: string | number; kod: string; fatura: any; onaylar: any; dil?: string; kupon_kodu?: string }) => postMitDaten('/super/siparis', b),
   /** Kurumsal: Kontingent-Paket kaufen */
-  kurumsalSiparis: (b: { kod: string; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/kurumsal-siparis', b),
+  kurumsalSiparis: (b: { kod: string; fatura: any; onaylar: any; dil?: string; kupon_kodu?: string }) => postMitDaten('/super/kurumsal-siparis', b),
   /** 1 Einheit (Vasıta/Emlak ggf. 2) einlösen → 7 Tage Süper */
   kontingentKullan: (ilan_id: string | number) => postMitDaten('/super/kontingent-kullan', { ilan_id }),
   /** Sitzung 24 – Sammelkasse: Zeilen + Kopf (ara_toplam netto, kdv_tutari, toplam brutto) */
   sepetOnizleme: (kalemler: SepetKalem[], kupon?: string | null) =>
     postMitDaten('/super/sepet-onizleme', kupon ? { kalemler, kupon_kodu: kupon } : { kalemler }) as Promise<SepetOzet>,
   /** Sammelkasse: eine Bestellung, eine iyzico-Zahlung → { odeme_url } */
-  sepetSiparis: (b: { kalemler: SepetKalem[]; fatura: any; onaylar: any; kupon_kodu?: string }) => postMitDaten('/super/sepet-siparis', b),
+  sepetSiparis: (b: { kalemler: SepetKalem[]; fatura: any; onaylar: any; dil?: string; kupon_kodu?: string }) => postMitDaten('/super/sepet-siparis', b),
   /** App (Direkt-APK): Mail mit Login-Link an die Konto-E-Mail → { ok, eposta } */
   baglantiIste: (ilan_id: string | number) => ve.post<any>('/super/baglanti-iste', { ilan_id }),
 }

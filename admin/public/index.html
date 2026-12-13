@@ -4264,6 +4264,8 @@ async function vIadeler(){
   Vloading();
   const d=await api('/iadeler').catch(()=>null);
   if(!d||d.hata){ V('<div class="card"><div class="card-body">Yüklenemedi.</div></div>'); return; }
+  const tp=await api('/iadeler/talepler').catch(()=>null);   // Fix 24: İade talepleri der Kunden
+  const talepKutu=iadeTalepKutu(tp);
   const say=k=>(d.satirlar||[]).filter(x=>x.durum===k).length;
   // v1.102.2/v1.102.3: gescheiterte Erstattungen (Gateway 502 iade_hata / 200 hata tekrar) als roter Hinweis oben.
   // „Tekrar dene“ öffnet bei Gateway-Zahlungen den Dialog mit Pflicht-Häkchen (neue Referenz KB-IADE-<id>-<n>).
@@ -4281,7 +4283,7 @@ async function vIadeler(){
           ${(i.denemeler||[]).length?`<div style="font-size:11.5px;color:#64748b;margin-top:2px">${i.denemeler.length} deneme · son: ${escH(i.denemeler[i.denemeler.length-1].iade_ref)} · ${iadeSonucMetin(i.denemeler[i.denemeler.length-1])}</div>`:''}</div>
         ${d.duzenle?tekrarKnopf(i,'btn-danger','↻ Tekrar dene'):''}</div>`).join('')}</div>
     </div></div>`:'';
-  V(`${hataKutu}<div class="kpi-grid">
+  V(`${talepKutu}${hataKutu}<div class="kpi-grid">
       ${statCard('İade',(d.satirlar||[]).length,'toplam','#1a2e4a','↩️')}
       ${statCard('Tamamlandı',say('tamamlandi'),'','#15803d')}
       ${statCard('Elle işlem',say('manuel'),'e-Fatura iptali vb.',say('manuel')?'#7c3aed':'#1a2e4a')}
@@ -4306,6 +4308,49 @@ async function vIadeler(){
           ${d.duzenle&&['hata','isleniyor','bekliyor'].includes(i.durum)?tekrarKnopf(i,i.odeme_durum==='hata'?'btn-danger':'btn-primary','Tekrar dene'):''}</td></tr>`).join('')
         :`<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:32px">Henüz iade yok</td></tr>`}</tbody>
     </table></div></div>`);
+}
+// ── Fix 24: İade talepleri (Kunde, ungenutztes Paket binnen 14 Tagen). Nur Vermerk – keine Auszahlung ─────
+const TALEP_DURUM={bekliyor:['Bekliyor','amber'],onaylandi:['Onaylandı','green'],reddedildi:['Reddedildi','red']};
+function iadeTalepKutu(tp){
+  if(!tp||tp.hata||!(tp.satirlar||[]).length) return '';
+  const acik=tp.satirlar.filter(t=>t.durum==='bekliyor').length;
+  return `<div class="card" style="margin-bottom:12px"><div class="card-body" style="padding:14px 16px 6px">
+      <p class="section-title" style="margin:0 0 4px">İade talepleri${acik?` <span class="badge amber">${acik} bekliyor</span>`:''}</p>
+      <div style="font-size:12.5px;color:#475569;line-height:1.55">Müşterinin hesabından gönderdiği talepler: başlamamış/kullanılmamış paket, ödemeden itibaren ${Number(tp.gun)||14} gün içinde, tam iade.
+        <b>Onay yalnızca kayıttır, para otomatik iade edilmez.</b> Onaydan sonra iadeyi <a href="#/siparisler?durum=odendi">Paket Siparişleri</a> › sipariş › <b>İade et</b> ile tam tutar üzerinden yapın.</div></div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Sipariş</th><th>Müşteri</th><th style="text-align:right">Tutar</th><th>Ödeme</th><th>Talep</th><th style="text-align:center">Durum</th><th>Not</th><th></th></tr></thead>
+      <tbody>${tp.satirlar.map(t=>{const [dt,dc]=TALEP_DURUM[t.durum]||[t.durum,'gray'];
+        return `<tr>
+        <td><a href="#/siparisler/${encodeURIComponent(t.siparis_no)}"><b>${escH(t.siparis_no)}</b></a>${t.test_verisi?' <span class="badge gray">TEST</span>':''}<div style="font-size:11.5px;color:#64748b">${escH(t.urun_adi||'')}</div></td>
+        <td>${noRozet(t.musteri_no,null,t.tur)}<div style="font-size:12px;color:#64748b">${escH(t.musteri||'')}</div></td>
+        <td style="text-align:right;font-weight:700">${tlFmt(t.tutar)}</td>
+        <td style="font-size:12px;color:#64748b">${fmtDateTime(t.odendi_at)}</td>
+        <td style="font-size:12px;color:#64748b">${fmtDateTime(t.created_at)}${t.musteri_notu?`<div style="color:#334155">“${escH(t.musteri_notu)}”</div>`:''}</td>
+        <td style="text-align:center"><span class="badge ${dc}">${escH(dt)}</span>${t.durum==='bekliyor'&&t.simdi_basladi?'<div style="font-size:11px;color:#b91c1c">Hizmet bu arada başladı</div>':''}${t.iade_durum?`<div style="font-size:11px;color:#64748b">iade: ${escH(t.iade_durum)}</div>`:''}</td>
+        <td style="font-size:12px;color:#475569;max-width:240px">${t.admin_notu?escH(t.admin_notu):''}${t.karar_at?`<div style="color:#94a3b8">${fmtDateTime(t.karar_at)}${t.admin_ad?' · '+escH(t.admin_ad):''}</div>`:''}</td>
+        <td style="white-space:nowrap">${tp.duzenle&&t.durum==='bekliyor'?`<button class="btn btn-primary btn-sm" onclick="iadeTalepKarar(${Number(t.id)},'onaylandi','${escH(t.siparis_no)}')">Onayla</button> <button class="btn btn-secondary btn-sm" onclick="iadeTalepKarar(${Number(t.id)},'reddedildi','${escH(t.siparis_no)}')">Reddet</button>`:''}</td></tr>`;}).join('')}</tbody>
+    </table></div></div>`;
+}
+function iadeTalepKarar(id,durum,no){
+  const red=durum==='reddedildi';
+  const d=document.createElement('div'); d.className='modal-backdrop'; d.onclick=e=>{ if(e.target===d) d.remove(); };
+  d.innerHTML=`<div class="modal" style="max-width:520px" role="dialog" aria-modal="true"><p class="section-title" style="margin-bottom:8px">İade talebi ${red?'reddet':'onayla'} — ${escH(no)}</p>
+    <div style="font-size:13px;color:#334155;line-height:1.6;margin-bottom:10px">${red?'Gerekçe müşteriye “Siparişlerim” bölümünde gösterilir.':'Onay yalnızca kayıttır; <b>para otomatik iade edilmez</b>. İadeyi ardından Paket Siparişleri › İade et ile tam tutar üzerinden yapın.'}</div>
+    <label style="display:block;font-size:12.5px;color:#64748b">${red?'Gerekçe (zorunlu)':'Not (isteğe bağlı)'}<textarea id="it-not" rows="2" maxlength="500" style="margin-top:4px"></textarea></label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn btn-secondary" id="it-vz">Vazgeç</button><button class="btn ${red?'btn-danger':'btn-primary'}" id="it-ok">${red?'Reddet':'Onayla'}</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#it-vz').onclick=()=>d.remove();
+  d.querySelector('#it-ok').onclick=async()=>{
+    const not=d.querySelector('#it-not').value.trim();
+    if(red&&!not){ showToast('Gerekçe yazın','err'); return; }
+    const b=d.querySelector('#it-ok'); b.disabled=true; b.textContent='Kaydediliyor…';
+    const r=await apiOk('/iadeler/talepler/'+Number(id),{method:'POST',body:JSON.stringify({durum,not})}).catch(()=>null);
+    d.remove();
+    if(r&&r.ok){ showToast(red?'Talep reddedildi':'Talep onaylandı — iadeyi Paket Siparişleri › İade et ile yapın','ok'); if(!red&&r.siparis_no){ location.hash='#/siparisler/'+encodeURIComponent(r.siparis_no); return; } }
+    routeAnwenden();
+  };
+  setTimeout(()=>d.querySelector('#it-not')?.focus(),30);
 }
 // ── v1.102.3: Versuchsverlauf + Dialog „Tekrar dene“ für gescheiterte Gateway-İade ─────────────
 let IADE_CACHE={};

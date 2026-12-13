@@ -24,7 +24,7 @@ const AKTIV = process.env.KAPBENI_GATEWAY_BASE_URL?.startsWith('http://127.0.0.1
 const opts = { skip: AKTIV ? false : 'nur mit Test-Instanz + Gateway-Attrappe' };
 
 const U1 = 78, U2 = 15;
-const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
+const ONAY = { mesafeli_satis: true, on_bilgilendirme: true, cayma_feragat: true };   // Fix 24: Pflicht-Haken Cayma
 const FATURA = { ad_soyad: 'Test Alıcı', adres: 'Test Mah. Deneme Sok. No:1', il: 'Eskişehir', ilce: 'Odunpazarı' };
 const YOL = '/api/odeme-gateway/kapbeni/v1';
 const WH_YOL = '/api/odeme/gateway-webhook';

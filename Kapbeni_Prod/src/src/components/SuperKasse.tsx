@@ -27,7 +27,8 @@ import { useAuth } from '../context/AuthContext'
 import { odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
-import { t } from '../lib/dil'
+import { t, aktifDil } from '../lib/dil'
+import CaymaOnay from './CaymaOnay'   // Fix 24
 import IlIlceAlanlari from './IlIlceAlanlari'
 import KuponAlani from './KuponAlani'
 import { kuponHataMetni } from '../lib/kupon'
@@ -71,6 +72,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const iller = useIller()
   const [onayMs, setOnayMs] = useState(false)
   const [onayOb, setOnayOb] = useState(false)
+  const [onayCy, setOnayCy] = useState(false)   // Fix 24: Pflicht-Haken Cayma (nur bei Kauf mit Betrag)
   const [hata, setHata] = useState<string | null>(null)
   const [hataAlan, setHataAlan] = useState<string[]>([])
   // K4: TCKN-Grenze aus /odeme/config, Eingabe nur im State (wird nicht gespeichert)
@@ -194,6 +196,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
   const odemeyeGec = async () => {
     setHata(null); setHataAlan([])
     if (!onayMs || !onayOb) { setHata(t('Devam etmek için iki metni de onaylamalısın.')); return }
+    if (!kampanyaAktif && !onayCy) { setHata(t('Satın alma için hizmetin hemen başlamasını onaylamalısın.')); return }
     if (!kod && !sepetMod) return
     // İl muss aus der Liste der 81 Provinzen stammen (Schreibweise der DB); Startaktion: keine Rechnung → keine Prüfung
     let fb = fatura
@@ -205,13 +208,13 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
     if (tcknNoetig(hesapTipi === 'kurumsal', betrag, tcknGrenze)) fb = { ...fb, tckn }
     setLaeuft(true)
     try {
-      const onaylar = { mesafeli_satis: true, on_bilgilendirme: true }
+      const onaylar = { mesafeli_satis: true, on_bilgilendirme: true, cayma_feragat: !kampanyaAktif && onayCy }
       const kp = kuponKod && !kampanyaAktif ? { kupon_kodu: kuponKod } : {}
       const r: any = sepetMod
-        ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar, ...kp })
+        ? await superApi.sepetSiparis({ kalemler: detay.sepet || [], fatura: fb, onaylar, dil: aktifDil(), ...kp })
         : kurumsalMod
-        ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar, ...kp })
-        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar, ...kp })
+        ? await superApi.kurumsalSiparis({ kod: kod as string, fatura: fb, onaylar, dil: aktifDil(), ...kp })
+        : await superApi.siparis({ ilan_id: kennung(ilan as SuperIlan), kod: kod as string, fatura: fb, onaylar, dil: aktifDil(), ...kp })
       if (r?.kampanya && r?.siparis_no) {
         // Startaktion: sofort verbucht, kein Gateway
         setKampanyaSonuc({ siparis_no: r.siparis_no })
@@ -429,12 +432,13 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
           <input type="checkbox" checked={onayOb} onChange={(e) => setOnayOb(e.target.checked)} />
           <span><a href="#/on-bilgilendirme" target="_blank" rel="noopener">{t('Ön Bilgilendirme Formu')}</a>{t('’nu okudum.')}<span className="req">*</span></span>
         </label>
+        {!kampanyaAktif && <CaymaOnay checked={onayCy} onChange={setOnayCy} />}
 
         <div className="mt-5 pt-4 border-t border-[var(--line)]">
           {/* App: kein Kauf und kein Hinweis auf einen anderen Zahlungsweg (Google Play, 07.12.2026).
               Fix 13: Startaktion 0 TL ist ohne Geldfluss → Knopf „Ücretsiz etkinleştir“ auch in der App. */}
           {IST_APP && !kampanyaAktif ? <p className="kb-f-hint text-center" style={{ fontSize: 12.5 }} data-testid="app-gesperrt">{t('Bu işlem uygulamada kullanılamıyor.')}</p> : (<>
-            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || (odemeAktif === false && !kampanyaAktif) || (sepetMod && !sepet)}
+            <button type="button" onClick={odemeyeGec} disabled={laeuft || !onayMs || !onayOb || (!kampanyaAktif && !onayCy) || (odemeAktif === false && !kampanyaAktif) || (sepetMod && !sepet)}
               className="kb-btn kb-btn-red w-full disabled:opacity-60 disabled:cursor-not-allowed">
               {kampanyaAktif ? (laeuft ? t('Etkinleştiriliyor…') : t('Ücretsiz etkinleştir')) : laeuft ? t('Yönlendiriliyor…') : `${para(betrag)} · ${t('Ödemeye geç')}`}
             </button>

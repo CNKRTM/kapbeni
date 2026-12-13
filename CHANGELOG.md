@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.129.0 — 2026-12-13
+
+Fix 24: Cayma hakkı und İade talebi für Pakete (Pflicht-Haken mit Nachweis, Antrag + Admin-Vermerk, Rechtstexte 2.3/2.4, 7 Sprachen)
+
+- docs: Chronik Fix 23 (v1.128.0/v1.128.1, App 0.26.0)
+
 ## 1.128.1 — 2026-12-13
 
 Fix 23: KVKK m.9 ohne güvence, Çerez-Dauer ohne taslak, Test erkennt echte Speicher-Schlüssel

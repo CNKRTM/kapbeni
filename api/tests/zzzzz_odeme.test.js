@@ -26,7 +26,7 @@ const angelegt = new Set();
 const gatewayAktif = async () => !!(await require('../src/lib/gateway').ayar().catch(() => null));
 
 const FATURA_K = { unvan: 'Kaya Elektronik Tic. Ltd. Şti.', adres: 'Test Mah. Deneme Sok. No:1', il: 'Antalya', ilce: 'Muratpaşa' };
-const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
+const ONAY = { mesafeli_satis: true, on_bilgilendirme: true, cayma_feragat: true };   // Fix 24: Pflicht-Haken Cayma
 
 async function aufraeumen() {
   const ids = (await q('SELECT id FROM paket_siparisleri WHERE user_id = ANY($1) AND created_at >= $2 AND ' + NUR_TESTLAUF_SQL, [[KURUMSAL, BIREYSEL], START])).rows.map((r) => r.id);
@@ -113,7 +113,7 @@ test('baslat mit Testmodus: iyzico erreicht, Ergebnis ehrlich (ohne gültige Sch
   const s = (await q('SELECT * FROM paket_siparisleri WHERE siparis_no=$1', [r.body.siparis_no])).rows[0];
   assert.ok(s); assert.strictEqual(s.tur, 'kurumsal'); assert.strictEqual(s.fatura_unvan, FATURA_K.unvan);
   const onay = (await q('SELECT belge, belge_hash FROM siparis_onaylari WHERE siparis_id=$1 ORDER BY belge', [s.id])).rows;
-  assert.deepStrictEqual(onay.map((o) => o.belge), ['mesafeli_satis', 'on_bilgilendirme']);
+  assert.deepStrictEqual(onay.map((o) => o.belge), ['cayma_feragat', 'mesafeli_satis', 'on_bilgilendirme']);   // Fix 24
   assert.ok(onay.every((o) => /^[0-9a-f]{64}$/.test(o.belge_hash)));
   if (r.status === 201) {
     assert.match(r.body.odeme_url, /^https:\/\/sandbox-/);   // Sandbox-Seite, nicht bezahlen

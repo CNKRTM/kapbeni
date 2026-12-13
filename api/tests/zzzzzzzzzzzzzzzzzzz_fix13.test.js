@@ -21,7 +21,7 @@ const lies = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const BIREYSEL = 641;
 const DILLER = ['de', 'en', 'ar', 'ru', 'uk', 'az'];
 const MARKE = 'FIX13-TEST';
-const ONAY = { mesafeli_satis: true, on_bilgilendirme: true };
+const ONAY = { mesafeli_satis: true, on_bilgilendirme: true, cayma_feragat: true };   // Fix 24: Pflicht-Haken Cayma
 const APP = { 'X-Kapbeni-Istemci': 'android/0.20.0' };
 const A = { acik: 'kampanya_ucretsiz_acik', baslangic: 'kampanya_ucretsiz_baslangic', bitis: 'kampanya_ucretsiz_bitis', max_aktif: 'kampanya_super_max_aktif' };
 
