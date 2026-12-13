@@ -4,7 +4,7 @@
 //
 //  Anlass: Rechtscheck (uebergabe/27-recherche-import-kvkk-wettbewerb.md, Ampel 15). Einige Fotos der
 //  Test-İlanlar sehen nach Hersteller- oder Webbildern aus (z. B. Makita), die Seed-Fotos stammen aus
-//  Wikimedia Commons ohne vermerkte Urheber/Lizenz (seed-fotos/HERKUNFT.md). Für keines ist die
+//  einer Commons-Sammlung ohne vermerkte Urheber/Lizenz (seit Fix 25 aus dem Repo entfernt). Für keines ist die
 //  Herkunft belegt. Deshalb bekommt JEDES Foto einer Muster-İlan ein selbst erzeugtes Bild:
 //  ruhige Fläche, Titel der İlan, Hinweis „Örnek görsel“. Die İlanlar bleiben als „Örnek“ gekennzeichnet.
 //
@@ -22,51 +22,17 @@ require('dotenv').config({ path: '/etc/kapbeni.env' });
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const sharp = require('sharp');
 const { pool } = require('../src/db/pool');
 const bild = require('../src/lib/bild');
 const medyaDepo = require('../src/lib/medyaDepo');
 const meiliSync = require('../src/lib/meiliSync');
+const ornekGorsel = require('../src/lib/ornekGorsel');
 
 const UYGULA = process.argv.includes('--uygula');
 const YUKLEME = '/var/www/kapbeni/uploads';
 const KORUNAN = [1, 547, 548];
 
-// Ruhige Flächen aus der Kap-Beni-Welt (hell, kein Markenrot als Fläche)
-const FARBEN = [['#F4F1EC', '#1F2937'], ['#EEF2F6', '#1F2937'], ['#F3EFF5', '#1F2937'], ['#EEF5F0', '#1F2937'], ['#F7F2E8', '#1F2937']];
-
-const xml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-/** Titel in höchstens zwei Zeilen à ~26 Zeichen umbrechen. */
-function zeilen(text) {
-  const w = String(text || '').trim().split(/\s+/).filter(Boolean);
-  const out = [''];
-  for (const x of w) {
-    const z = out[out.length - 1];
-    if ((z + ' ' + x).trim().length <= 26) out[out.length - 1] = (z + ' ' + x).trim();
-    else if (out.length < 2) out.push(x.slice(0, 26));
-    else { out[1] = (out[1].slice(0, 23) + '…'); break; }
-  }
-  return out.filter(Boolean);
-}
-
-/** Eigenes Musterbild 1200×900 (SVG → PNG). */
-async function musterbild(ilan, nr) {
-  const [bg, ink] = FARBEN[(ilan.id + nr) % FARBEN.length];
-  const z = zeilen(ilan.baslik);
-  const y0 = z.length > 1 ? 400 : 440;
-  const titel = z.map((t, i) => `<text x="600" y="${y0 + i * 78}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="62" font-weight="700" fill="${ink}">${xml(t)}</text>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
-  <rect width="1200" height="900" fill="${bg}"/>
-  <rect x="90" y="120" width="1020" height="660" rx="44" fill="#ffffff" stroke="#E5E7EB" stroke-width="4"/>
-  <rect x="470" y="200" width="260" height="70" rx="35" fill="#1F2937"/>
-  <text x="600" y="247" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="34" font-weight="700" fill="#ffffff">ÖRNEK</text>
-  ${titel}
-  <text x="600" y="640" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="34" fill="#6B7280">Örnek görsel · gerçek ürün fotoğrafı değildir</text>
-  <text x="600" y="700" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="30" fill="#9CA3AF">Fotoğraf ${nr + 1}</text>
-</svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-}
+// Bild selbst kommt aus lib/ornekGorsel.js (seit Fix 25 gemeinsam mit allen Seed-Skripten)
 
 const yerel = (url) => (url && url.startsWith('/uploads/') ? path.join(YUKLEME, url.slice('/uploads/'.length)) : null);
 
@@ -105,7 +71,7 @@ const yerel = (url) => (url && url.startsWith('/uploads/') ? path.join(YUKLEME, 
     const neu = [];
     for (let k = 0; k < il.fotos.length; k++) {
       const f = il.fotos[k];
-      const v = await bild.bildVarianten(await musterbild(il, k));
+      const v = await bild.bildVarianten(await ornekGorsel.musterbild(il.baslik, k, il.id));
       const lgUrl = `/uploads/ilanlar/${il.uuid}_ornek${f.id}_lg.webp`;
       fs.writeFileSync(yerel(lgUrl), v.lg);
       fs.writeFileSync(yerel(bild.kleinUrl(lgUrl)), v.sm);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ════════════════════════════════════════════════════════════════════════════
-//  Test-İlanlar der Testkunden bekommen echte Produktfotos (08-F, 02.12.2026)
+//  Test-İlanlar der Testkunden bekommen Produkt-Titel und Bild (08-F, 02.12.2026; Bild seit Fix 25 eigenes ÖRNEK-Bild)
 //
 //    node api/scripts/testilan-fotolar.js            Trockenlauf (zeigt nur an)
 //    node api/scripts/testilan-fotolar.js --uygula   ausführen (idempotent)
@@ -8,12 +8,13 @@
 //  - Betrifft nur die 29 Seed-İlanlar mit generierten Platzhaltern („TEST VERİSİ · Görsel“) der Testkunden
 //    aus seed-testkunden.js (users.test_verisi=true, nie users.id=1). Gefunden über E-Mail + alter oder neuer Titel.
 //  - Jedes İlan wird zu dem Produkt auf dem Foto (Titel, Kategorie, Preis als Musterwert, Zustand, Marke),
-//    bekommt ilanlar.test_verisi=true (Etikett „Örnek“) und genau ein Foto aus api/scripts/seed-fotos/
-//    (Herkunft: seed-fotos/HERKUNFT.md). Bildkette wie beim normalen Upload: lib/bild.js bildVarianten()
-//    mit den Medya-Einstellungen (Skalieren, Wasserzeichen, _lg/_sm-WebP), Protokoll in medya_isleri.
+//    bekommt ilanlar.test_verisi=true (Etikett „Örnek“) und genau ein eigenes „ÖRNEK“-Bild aus
+//    lib/ornekGorsel.js (Fix 25: keine fremden Fotos, kein Download). Bildkette wie beim normalen Upload:
+//    lib/bild.js bildVarianten() mit den Medya-Einstellungen (Skalieren, Wasserzeichen, _lg/_sm-WebP),
+//    Protokoll in medya_isleri. Die Konten 1, 547 und 548 (ornekGorsel.KORUNAN) werden nie angefasst.
 //  - Alte Platzhalterdateien werden nach dem COMMIT entfernt; Meili-Sync je İlan.
 //  - Seed-Nachrichten, Ereignis-Titel und das TV-Gebot werden an die neuen Produkte angeglichen.
-//  - Ein frischer Seed (seed-testkunden.js) legt dieselben İlanlar gleich mit diesen Fotos an.
+//  - Ein frischer Seed (seed-testkunden.js) legt dieselben İlanlar gleich mit ÖRNEK-Bildern an.
 // ════════════════════════════════════════════════════════════════════════════
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 const fs = require('fs');
@@ -24,15 +25,16 @@ const medyaAyar = require('../src/lib/medyaAyar');
 const { tanimlarGetir } = require('../src/lib/ozellik');
 
 const UYGULA = process.argv.includes('--uygula');
-const FOTOS = path.join(__dirname, 'seed-fotos');
+const ornekGorsel = require('../src/lib/ornekGorsel');
+const KORUNAN = ornekGorsel.KORUNAN;
 const UP = path.join(process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads', 'ilanlar');
 const D = '@test.kapbeni.com';
 // Index 8 liegt außerhalb der normalen Plätze 0–7 → neuer Dateiname, kein Browser-Cache des Platzhalters
 const NR = 8;
 
-const aciklamaYap = (t) => `${t}. Örnek ilan: test verisidir, satışta değildir; fiyat örnektir. Görsel: Wikimedia Commons.`;
+const aciklamaYap = (t) => `${t}. Örnek ilan: test verisidir, satışta değildir; fiyat örnektir. ${ornekGorsel.ACIKLAMA_GORSEL}`;
 
-// [E-Mail, alter Titel, neuer Titel, Kategorie-Slug, Preis, Zustand, Foto, Marke]
+// [E-Mail, alter Titel, neuer Titel, Kategorie-Slug, Preis, Zustand, Motiv (nur Kennung, kein Foto mehr), Marke]
 const LISTE = [
   ['ayse.yilmaz', 'IKEA Poäng koltuk', 'Yuva salıncak, bahçe için', 'bahce-mobilyasi', 1200, 'az_kullanilmis', 'schaukel', 'Diğer'],
   ['ayse.yilmaz', 'Chicco bebek arabası', 'Bahçe hamağı, ip örgü', 'bahce-mobilyasi', 2500, 'kullanilmis', 'haengematte', 'Diğer'],
@@ -81,18 +83,17 @@ async function kategorie(slug) {
 }
 
 async function eins([mail, alt, titel, slug, fiyat, durum, foto, marka]) {
-  const u = (await query('SELECT id FROM users WHERE lower(email)=$1 AND test_verisi=true AND id<>1', [mail + D])).rows[0];
+  const u = (await query('SELECT id FROM users WHERE lower(email)=$1 AND test_verisi=true AND id <> ALL($2::int[])', [mail + D, KORUNAN])).rows[0];
   if (!u) return console.log(`- ${mail}: Testkonto fehlt, übersprungen`);
   const il = (await query('SELECT id, uuid, baslik, ilan_durum FROM ilanlar WHERE user_id=$1 AND baslik = ANY($2::text[]) ORDER BY id LIMIT 1', [u.id, [alt, titel]])).rows[0];
   if (!il) return console.log(`- ${mail}: „${alt}“ nicht gefunden, übersprungen`);
   const katId = await kategorie(slug);
-  const datei = path.join(FOTOS, foto + '.jpg');
-  if (!fs.existsSync(datei)) throw new Error('Foto fehlt: ' + datei);
-  console.log(`${UYGULA ? '+' : '?'} ${il.id} [${il.ilan_durum}] „${il.baslik}“ → „${titel}“ (${slug}, ${fiyat} TL, ${foto}.jpg)`);
+  console.log(`${UYGULA ? '+' : '?'} ${il.id} [${il.ilan_durum}] „${il.baslik}“ → „${titel}“ (${slug}, ${fiyat} TL, ÖRNEK-Bild ${foto})`);
   if (!UYGULA) return;
 
-  const v = await bild.bildVarianten(fs.readFileSync(datei), await medyaAyar.bildAyar());
-  const basis = `${il.uuid}_${NR}`;
+  const v = await bild.bildVarianten(await ornekGorsel.musterbild(titel, 0, il.id), await medyaAyar.bildAyar());
+  // Örnek-Namensregel <uuid>_ornek<n>_lg.webp
+  const basis = `${il.uuid}_ornek${NR}`;
   const mTanim = (await tanimlarGetir(katId)).find((t) => t.alan_adi === 'marka');
   const c = await pool.connect();
   try {
@@ -118,7 +119,7 @@ async function eins([mail, alt, titel, slug, fiyat, durum, foto, marka]) {
 }
 
 async function nachziehen() {
-  const test = (await query('SELECT id FROM users WHERE test_verisi=true AND id<>1')).rows.map((r) => r.id);
+  const test = (await query('SELECT id FROM users WHERE test_verisi=true AND id <> ALL($1::int[])', [KORUNAN])).rows.map((r) => r.id);
   for (const [alt, neu] of MESAJ) {
     const r = UYGULA ? await query(`UPDATE mesajlar SET metin=$2 WHERE metin=$1 AND gonderen_id = ANY($3::int[])`, [alt, neu, test])
       : await query('SELECT 1 FROM mesajlar WHERE metin=$1 AND gonderen_id = ANY($2::int[])', [alt, test]);
@@ -126,7 +127,7 @@ async function nachziehen() {
   }
   // Gebot auf den Fernseher passt zum neuen Musterpreis (6.500 statt 21.500)
   const tv = UYGULA ? await query(`UPDATE teklifler t SET teklif_fiyat=6000 FROM ilanlar i, users u WHERE t.ilan_id=i.id AND i.user_id=u.id
-      AND u.test_verisi AND u.id<>1 AND i.baslik='32" LCD televizyon' AND t.teklif_fiyat=20000`) : { rowCount: '-' };
+      AND u.test_verisi AND u.id <> ALL($1::int[]) AND i.baslik='32" LCD televizyon' AND t.teklif_fiyat=20000`, [KORUNAN]) : { rowCount: '-' };
   console.log(`~ Teklif TV 20.000 → 6.000: ${tv.rowCount}`);
 }
 

@@ -12,10 +12,12 @@
 //  - Echte Daten und users.id=1 werden nie angefasst (Schranke in jeder Abfrage).
 //  - Passwoerter zufaellig, nur in /root/kp-testkunden.txt (0600), nie auf stdout.
 //    Fuer den E2E-Agenten genau EIN Konto: /root/kp-e2e-testkunde.txt (0600).
-//  - Bilder (08-F, 02.12.2026): nicht archivierte Inserate bekommen je ein Produktfoto aus
-//    api/scripts/seed-fotos/ (Herkunft und offene Lizenzangaben: seed-fotos/HERKUNFT.md), durch die
-//    normale Bildkette lib/bild.js (Skalieren, Wasserzeichen nur _lg, WebP) mit den Medya-Einstellungen.
-//    Nur archivierte Inserate ohne Foto bekommen weiter eine erzeugte Flaeche mit Text (sharp/SVG).
+//  - Bilder (Fix 25, 13.12.2026): jedes Inserat bekommt eigene „ÖRNEK“-Bilder aus lib/ornekGorsel.js
+//    (dieselben wie ornek-gorsel-yenile.js aus Fix 23), durch die normale Bildkette lib/bild.js
+//    (Skalieren, Wasserzeichen nur _lg, WebP) mit den Medya-Einstellungen. Keine fremden Fotos, kein
+//    Download. Inserate mit Motiv-Eintrag bekommen 1 Bild, archivierte ohne Motiv 1–3 Bilder.
+//    Dateien <uuid>_ornek<n>_lg/_sm.webp (Örnek-Namensregel).
+//  - Die Konten 1, 547 und 548 (ornekGorsel.KORUNAN) werden nie angefasst.
 //  - Alle Seed-Inserate tragen ilanlar.test_verisi=true (Etikett „Örnek“).
 //  - Kundennummern vergibt der DB-Trigger trg_musteri_no.
 // ════════════════════════════════════════════════════════════════════════════
@@ -24,11 +26,11 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const sharp = require('sharp');
 const { query, pool } = require('../src/db/pool');
 const bild = require('../src/lib/bild');
 const medyaAyar = require('../src/lib/medyaAyar');
-const FOTOS = path.join(__dirname, 'seed-fotos');
+const ornekGorsel = require('../src/lib/ornekGorsel');
+const KORUNAN = ornekGorsel.KORUNAN;
 const olay = require('../src/lib/olay');
 const arsiv = require('../src/lib/ilanArsiv');
 const { tcknGecerli, vknGecerli } = require('../src/lib/dogrula');
@@ -66,12 +68,10 @@ const UA = {
 const ISP = { '85.105': 'Türk Telekom', '88.247': 'Türk Telekom', '78.180': 'Türk Telekom', '176.33': 'Turkcell', '31.223': 'Superonline', '46.196': 'Vodafone', '95.10': 'Türk Telekom', '212.252': 'Turkcell Superonline' };
 const ispVon = (ip) => ISP[ip.split('.').slice(0, 2).join('.')] || '—';
 
-// Kategorien per Slug, Farbe der Platzhalterbilder je Hauptkategorie
-const FARBE = { 1: '#475569', 2: '#1d4ed8', 3: '#0f766e', 4: '#a16207', 5: '#7c2d12', 8: '#be185d', 9: '#6d28d9', 11: '#15803d', 13: '#9a3412' };
 
 // ── Die acht Testkunden ──────────────────────────────────────────────────
 // letzte = Tage seit dem letzten Inserat (28-Tage-Regel), ilanlar: [Titel, Slug, Preis, Zustand, Tage, Status, Foto, Marke]
-// Foto = Datei in seed-fotos/ ohne .jpg (fehlt nur bei archivierten Inseraten → erzeugte Fläche)
+// Foto = Motiv-Kennung (nur noch Merker „1 Bild“; das Bild selbst ist immer ein eigenes ÖRNEK-Bild)
 // Status: aktif | moderasyonda | silindi (archiviert) | admin (vom Admin entfernt) | reddedildi
 const KUNDEN = [
   { key: 'ayse', email: 'ayse.yilmaz' + DOMAIN, ad: 'Ayşe', soyad: 'Yılmaz', cinsiyet: 'k', sehir: 'İstanbul', ilce: 'Kadıköy', tel: '+905550010001',
@@ -113,19 +113,6 @@ const KUNDEN = [
       ['Ahşap meyve kasası, 10 adet', 'bahce-dekorasyonu', 350, 'kullanilmis', 27, 'aktif', 'kisten', 'Diğer']] },
 ];
 const EMAILS = KUNDEN.map((k) => k.email);
-
-async function platzhalterBild(titel, farbe, nr) {
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const zeilen = []; let z = '';
-  for (const w of titel.split(' ')) { if ((z + ' ' + w).trim().length > 18) { zeilen.push(z.trim()); z = w; } else z += ' ' + w; }
-  if (z.trim()) zeilen.push(z.trim());
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">
-    <rect width="1200" height="900" fill="${farbe}"/><rect x="60" y="60" width="1080" height="780" rx="40" fill="#ffffff" fill-opacity="0.12"/>
-    ${zeilen.slice(0, 3).map((t, i) => `<text x="600" y="${400 + i * 90 - (zeilen.length - 1) * 45}" font-family="DejaVu Sans, sans-serif" font-size="72" font-weight="700" fill="#ffffff" text-anchor="middle">${esc(t)}</text>`).join('')}
-    <text x="600" y="780" font-family="DejaVu Sans, sans-serif" font-size="34" fill="#ffffff" fill-opacity="0.8" text-anchor="middle">TEST VERİSİ · Görsel ${nr}</text></svg>`;
-  // Beide Groessen wie beim echten Upload (v1.27, _lg + _sm)
-  return bild.bildVarianten(await sharp(Buffer.from(svg)).png().toBuffer());
-}
 
 async function kategorieId(slug) {
   const { rows } = await query('SELECT id, COALESCE(parent_id, ust_id) AS ust FROM kategoriler WHERE slug=$1', [slug]);
@@ -214,26 +201,25 @@ async function inserate(angelegt) {
     const no = (await query('SELECT musteri_no FROM users WHERE id=$1', [a.id])).rows[0].musteri_no;
     ilanNach[k.key] = [];
     for (const [n, [titel, slug, fiyat, zustand, tage, status, foto, wunschMarke]] of k.ilanlar.entries()) {
-      const { id: katId, haupt } = await kategorieId(slug);
+      const { id: katId } = await kategorieId(slug);
       const z = vor(tage, 9 + zufall(11), zufall(60));
       const ilanDurum = status === 'moderasyonda' ? 'moderasyonda' : 'aktif';
       const skor = status === 'moderasyonda' || status === 'reddedildi' || status === 'admin' ? 18 + zufall(20) : 80 + zufall(18);
       const { rows } = await query(
         `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,sehir,ilce,ai_score,ai_karar,ai_not,created_at,updated_at,goruntulenme,test_verisi)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13,$14,true) RETURNING id, uuid`,
-        [a.id, katId, titel, foto ? `${titel}. Örnek ilan: test verisidir, satışta değildir; fiyat örnektir. Görsel: Wikimedia Commons.`
+        [a.id, katId, titel, foto ? `${titel}. Örnek ilan: test verisidir, satışta değildir; fiyat örnektir. ${ornekGorsel.ACIKLAMA_GORSEL}`
           : `${titel}. Test verisidir, gerçek bir ilan değildir. Temiz kullanıldı, elden teslim veya kargo mümkün.`, fiyat, zustand,
          ilanDurum, k.sehir, k.ilce, skor, skor >= 40 ? 'onaylandi' : 'reddedildi', skor >= 40 ? null : 'Fiyat piyasanın çok altında, şüpheli ifadeler (test)', z, zufall(400)]);
       const ilan = rows[0];
       const marka = await markeSetzen(ilan.id, katId, wunschMarke);
-      // Mit Foto: genau ein echtes Produktfoto durch dieselbe Kette wie beim Upload; sonst 1–3 erzeugte Flächen
+      // Eigene ÖRNEK-Bilder durch dieselbe Kette wie beim Upload: mit Motiv 1 Bild, sonst 1–3
       const anzahl = foto ? 1 : 1 + zufall(3);
       for (let i = 0; i < anzahl; i++) {
-        const fname = `${ilan.uuid}_${i}_lg.webp`;
-        const v = foto ? await bild.bildVarianten(fs.readFileSync(path.join(FOTOS, foto + '.jpg')), await medyaAyar.bildAyar())
-          : await platzhalterBild(titel, FARBE[haupt] || '#334155', i + 1);
+        const fname = ornekGorsel.dosyaAdi(ilan.uuid, i);
+        const v = await bild.bildVarianten(await ornekGorsel.musterbild(titel, i, ilan.id), await medyaAyar.bildAyar());
         fs.writeFileSync(path.join(UP, 'ilanlar', fname), v.lg);
-        fs.writeFileSync(path.join(UP, 'ilanlar', `${ilan.uuid}_${i}_sm.webp`), v.sm);
+        fs.writeFileSync(path.join(UP, 'ilanlar', fname.replace(/_lg\.webp$/, '_sm.webp')), v.sm);
         await query('INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,$2,$3,$4)', [ilan.id, `/uploads/ilanlar/${fname}`, i, i === 0]);
       }
       await ereignis(a.id, 'ilan_olustur', z, k, n, { hedefTip: 'ilan', hedefId: ilan.uuid, detay: { baslik: titel, fiyat, marka, ilan_durum: ilanDurum, ai_skor: skor } });
@@ -350,7 +336,7 @@ function passwortDateien(pw) {
 }
 
 async function sil() {
-  const { rows } = await query('SELECT id, musteri_no, email FROM users WHERE lower(email) = ANY($1::text[]) AND test_verisi=true AND id<>1', [EMAILS]);
+  const { rows } = await query('SELECT id, musteri_no, email FROM users WHERE lower(email) = ANY($1::text[]) AND test_verisi=true AND id <> ALL($2::int[])', [EMAILS, KORUNAN]);
   if (!rows.length) { console.log('Keine Testkunden gefunden.'); return; }
   const ids = rows.map((r) => r.id);
   const ilanlar = (await query('SELECT id, uuid FROM ilanlar WHERE user_id = ANY($1::int[])', [ids])).rows;
@@ -376,7 +362,7 @@ async function sil() {
     await c.query('DELETE FROM risk_bayraklari WHERE kullanici_id = ANY($1::int[])', [ids]);
     await c.query('DELETE FROM kullanici_uyarilar WHERE kullanici_id = ANY($1::int[])', [ids]);
     await c.query("DELETE FROM audit_log WHERE user_id = ANY($1::int[]) OR (hedef_tip='user' AND hedef_id = ANY($1::int[]))", [ids]);
-    await c.query('DELETE FROM users WHERE id = ANY($1::int[]) AND test_verisi=true AND id<>1', [ids]);
+    await c.query('DELETE FROM users WHERE id = ANY($1::int[]) AND test_verisi=true AND id <> ALL($2::int[])', [ids, KORUNAN]);
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
   try { fs.unlinkSync(PW_DATEI); } catch {}
