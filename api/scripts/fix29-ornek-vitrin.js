@@ -74,14 +74,14 @@ const BASIS = `FROM ilanlar i
     for (const r of ziel) {
       const sup = superIds.has(r.id);
       await c.query(`UPDATE ilanlar SET ornek_vitrin=true, ornek_vitrin_ende_at=NULL,
-          -- pasif gesetzte Muster bleiben pasif (z. B. Konto im Löschantrag); nur Örnek-Süper wird sichtbar
-          ilan_durum=CASE WHEN $2 THEN 'aktif' ELSE ilan_durum END, parked=CASE WHEN $2 THEN false ELSE parked END, son_gecerlilik=NULL, ilan_bitis_tarihi=NULL,
+          -- Plan Punkt 8: auch pasif gesetzte Muster werden sichtbar – außer bei Konten im Löschantrag/gelöscht
+          ilan_durum=CASE WHEN $4 THEN ilan_durum ELSE 'aktif' END, parked=CASE WHEN $4 THEN parked ELSE false END, son_gecerlilik=NULL, ilan_bitis_tarihi=NULL,
           yayin_durum=CASE WHEN COALESCE(yayin_durum,'canli')='sona_erdi' THEN 'canli' ELSE yayin_durum END,
           vitrin_ausgleich_at=COALESCE(vitrin_ausgleich_at, now()), vitrin_super_ausgleich_at=COALESCE(vitrin_super_ausgleich_at, now()),
           ornek_super=$2, super_uyari_at=CASE WHEN $2 THEN NULL ELSE super_uyari_at END,
           boost_type=CASE WHEN $2 THEN 'super' ELSE boost_type END,
           boost_bitis=CASE WHEN $2 THEN $3::timestamptz ELSE boost_bitis END
-        WHERE id=$1 AND COALESCE(test_verisi,false)`, [r.id, sup, ORNEK_SUPER_BITIS]);
+        WHERE id=$1 AND COALESCE(test_verisi,false)`, [r.id, sup, ORNEK_SUPER_BITIS, !sup && ['silme_bekliyor', 'silindi'].includes(r.udurum)]);
     }
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
