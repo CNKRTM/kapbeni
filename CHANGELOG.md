@@ -2,6 +2,16 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.134.0 — 2026-12-20
+
+Fix 31: Dreiertest-Befunde (Anfragelimit, Suite-Daten, Satıldı-Text, Fehler-Toast, Örnek, CDN-Purge, İlan-ver-Zustimmung, AR-Slider, Chat)
+
+- fix31: Dreiertest-Befunde – Anfragelimit je Nutzer/IP + 429-Hinweis, Suite-Daten nie öffentlich (suite_verisi), Satıldı-Text, Fehler-Toast, Örnek nur über ornek_vitrin, kein Favori auf Örnek, CDN-Purge beim Löschen (mit Token), Zustimmung İlan ver als Overlay, AR-Slider, Chat optimistisch
+- fix30: w_e2e Satıldı-Test wartet kurz auf das Ereignis (olay.kaydet ohne await, sporadisch 0 statt 1)
+- fix30: Test-/Örnek-İlanlar ohne echtes Foto nicht in Listen (Punkt 9)
+- fix30: echte, frei lizenzierte Fotos für die 83 Örnek-İlanlar
+- fix29: Skript macht auch pasif gesetzte Muster sichtbar (Plan Punkt 8), außer Konten im Löschantrag
+
 ## 1.133.1 — 2026-12-20
 
 Fix 29: Satıldı-Text ohne deutsche Anführungszeichen
