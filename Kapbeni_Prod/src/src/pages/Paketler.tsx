@@ -238,8 +238,15 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
         <h2>{t('Süper İlan nasıl görünür?')}</h2>
         <div className="kb-spr-nasil">
           <article className="kb-card" aria-hidden="true">
-            <div className="ph"><div className="kb-spr-ornek-ph"><i className="ti ti-photo" /></div><span className="kb-badge sup">★ {t('Süper')}</span><span className="kb-badge orn">{t('Örnek')}</span></div>
-            <div className="bd"><div className="pr">{t('Fiyat')}</div><div className="tt">{t('İlan başlığı')}</div><div className="lo"><i className="ti ti-map-pin" /><span>{t('Konum')}</span></div></div>
+            {/* Fix 27 (Variante A, Burak 20.12.2026): echtes Foto (Unsplash, BILDQUELLEN.md) statt grauer Fläche,
+                Preis/Titel/Ort als Beispiel – alles sichtbar als „Örnek“ gekennzeichnet, keine Zahlen als Fakten */}
+            <div className="ph"><img src="/super/ornek-super-kart.webp" alt="" loading="lazy" width={480} height={480} className="kb-spr-ornek-ph" /><span className="kb-badge sup">★ {t('Süper')}</span><span className="kb-badge orn">{t('Örnek')}</span></div>
+            <div className="bd">
+              <div className="pr">{para(1250)} <small className="kb-spr-ornek-fy">{t('Örnek fiyat')}</small></div>
+              <div className="tt">{t('Kablosuz kulaklık, az kullanılmış')}</div>
+              <div className="lo"><i className="ti ti-map-pin" /><span>Kadıköy, İstanbul</span></div>
+              <p className="kb-spr-ornek-not">{t('Örnek görünüm. Gerçek bir ilan değildir.')}</p>
+            </div>
           </article>
           <div className="kb-spr-yer">
             <div><span className="ic"><i className="ti ti-home" /></span><span><b>{t('Ana sayfa')}</b><small>{t('Süper İlanlar alanında diğer Süper ilanlarla dönüşümlü gösterilir.')}</small></span></div>

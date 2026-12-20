@@ -13,11 +13,14 @@ import CerezBanner from './components/CerezBanner'
 import { appBaslat } from './lib/app'
 // Paket D1 (P20): App-Nutzung und Absturzmeldungen (nur in der App)
 import { izlemeBaslat } from './lib/uygulamaIzleme'
+// Fix 27 (Punkt 3): Tipp auf eine Push sofort beim Start abholen (Kaltstart), unabhängig von Login und Token
+import { pushTipDinle } from './lib/push'
 // Mehrsprachigkeit: Sprache wählen und Sprachdateien laden, bevor gerendert wird (lib/dil.ts)
 import { dilYukle, DIL_DEGISTI } from './lib/dil'
 
 appBaslat()
 izlemeBaslat()
+pushTipDinle().catch(() => {})
 
 // Scrollposition stellt App.tsx je History-Station selbst wieder her.
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'

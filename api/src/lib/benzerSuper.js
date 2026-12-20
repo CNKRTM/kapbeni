@@ -67,10 +67,8 @@ function sessizMi(saat, bas, bit) {
 
 /** Absolute Bildadresse für FCM (nur eigene Uploads oder https). Gerät lädt das Bild selbst → öffentliche Domain. */
 function bildUrl(url) {
-  if (!url) return null;
-  if (/^https:\/\/[^\s"'<>]+$/.test(url)) return url;
-  if (/^\/uploads\/[^\s"'<>]+$/.test(url)) return SITE() + url;
-  return null;
+  // Fix 27: gleiche Regel zentral in lib/bild.mutlakUrl
+  return require('./bild').mutlakUrl(url);
 }
 
 // Beginn des heutigen Tages in Istanbul (für die Tageshöchstzahl)

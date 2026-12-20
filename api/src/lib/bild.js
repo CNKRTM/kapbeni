@@ -219,8 +219,24 @@ const kaynakIlanSql = (tip, id) => `(CASE ${tip}
     WHEN 'satis' THEN (SELECT s.ilan_id FROM satis_kayitlari s WHERE s.id=${id})
   END)`;
 
+/** Fix 27 (4a): große Variante für Push-Großansicht. …_sm.webp → …_lg.webp; sonst die Adresse selbst
+ *  (gespeicherte Fotos sind schon _lg bzw. Altbestand ohne Endung). Nur eigene Dateien unter /uploads/ilanlar/. */
+function buyukUrl(url) {
+  if (!url || typeof url !== 'string' || !/^\/uploads\/ilanlar\/[^/]+\.webp$/.test(url)) return null;
+  return url.replace(/_sm\.webp$/, '_lg.webp');
+}
+
+/** Fix 27 (4a): absolute Bildadresse für Push (Gerät lädt das Bild selbst über die öffentliche Domain).
+ *  https bleibt, /uploads/… → APP_PUBLIC_URL + Pfad, alles andere → null. */
+function mutlakUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  if (/^https:\/\/[^\s"'<>]+$/.test(url)) return url;
+  if (/^\/uploads\/[^\s"'<>]+$/.test(url)) return (process.env.APP_PUBLIC_URL || 'https://kapbeni.com').replace(/\/+$/, '') + url;
+  return null;
+}
+
 module.exports = {
   anaFotoSql, kaynakIlanSql,
-  inseratsBildVerarbeiten, bildVarianten, kleinAusGross, kleinUrl, VARIANTEN_STANDARD, WZ_SM,
+  inseratsBildVerarbeiten, bildVarianten, kleinAusGross, kleinUrl, buyukUrl, mutlakUrl, VARIANTEN_STANDARD, WZ_SM,
   MAX_KANTE, WEBP_QUALITAET, WZ_DECKKRAFT, WZ_ANTEIL, WZ_WINKEL, LOGO,
 };

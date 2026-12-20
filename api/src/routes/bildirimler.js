@@ -18,6 +18,10 @@ const sayilar = canli.sayilar;
 // (eigene oder angefragte Anzeige) → Bild, solange das İlan existiert, ohne ilan_kapali-Sperre.
 // Bild = ilan_fotograflar.url (nach „Arka planı kaldır“ die freigestellte Fassung, lib/bild.anaFotoSql).
 const RESIMLI_TIPLER = ['benzer_super', 'oneri'];
+// Fix 27 (Punkt 1): Süper-Ablauf führt zum İlan (/#/ilan/<uuid>?super=uzat). Ist das İlan nicht mehr
+// öffentlich (gelöscht, pasif, satıldı), zeigt die Glocke wie bei RESIMLI_TIPLER den Hinweis statt einer toten
+// Seite; das Bild bleibt (eigene Anzeige) wie bei ILAN_KAYNAKLI.
+const SUPER_TIPLER = ['super_yarin', 'super_bitti'];
 const ILAN_KAYNAKLI = ['ilan', 'teklif', 'konusma', 'degerlendirme', 'satis'];
 const { anaFotoSql, kaynakIlanSql } = require('../lib/bild');
 /** Vorschau-URL zum gespeicherten Foto: _sm-Variante, sonst das Foto selbst (nur eigene/HTTPS-Adressen). */
@@ -35,6 +39,7 @@ router.get('/', authMiddleware, async (req, res) => {
     const { rows } = await query(
       `SELECT b.id, b.tip, b.baslik, b.icerik, b.link, b.okundu, b.olusturma_tarihi,
               (b.tip = ANY($3::text[]) AND b.kaynak_tip='ilan' AND b.kaynak_id IS NOT NULL) AS _resimli,
+              (b.tip = ANY($5::text[]) AND b.kaynak_tip='ilan' AND b.kaynak_id IS NOT NULL) AS _super,
               il.acik AS _acik, il.foto AS _foto
          FROM bildirimler b
          LEFT JOIN LATERAL (
@@ -43,8 +48,9 @@ router.get('/', authMiddleware, async (req, res) => {
             WHERE b.kaynak_tip = ANY($4::text[]) AND b.kaynak_id IS NOT NULL
               AND i.id = ${kaynakIlanSql('b.kaynak_tip', 'b.kaynak_id')}
          ) il ON true
-        WHERE b.user_id=$1 ORDER BY b.olusturma_tarihi DESC, b.id DESC LIMIT $2`, [req.user.id, limit, RESIMLI_TIPLER, ILAN_KAYNAKLI]);
-    const liste = rows.map(({ _resimli, _acik, _foto, ...b }) => {
+        WHERE b.user_id=$1 ORDER BY b.olusturma_tarihi DESC, b.id DESC LIMIT $2`, [req.user.id, limit, RESIMLI_TIPLER, ILAN_KAYNAKLI, SUPER_TIPLER]);
+    const liste = rows.map(({ _resimli, _super, _acik, _foto, ...b }) => {
+      if (_super) return { ...b, ...(_foto ? { resim: vorschauUrl(_foto) } : {}), ilan_kapali: _acik !== true };
       if (!_resimli) return _foto ? { ...b, resim: vorschauUrl(_foto) } : b;
       const acik = _acik === true;   // gelöschtes İlan → keine Zeile → nicht öffentlich
       return { ...b, resim: acik ? vorschauUrl(_foto) : null, ilan_kapali: !acik };

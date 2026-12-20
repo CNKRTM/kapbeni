@@ -21,6 +21,7 @@ ist die Unsplash-CDN-Adresse der Id; der Fotograf steht auf der zugehörigen Uns
 | hero/kat/kiralama.webp | Kiralama | 1560448204-e02f11c3d0e2 | https://images.unsplash.com/photo-1560448204-e02f11c3d0e2 | nicht erfasst |
 | hero/kat/telefon.webp | Telefon | 1556656793-08538906a9f8 | https://images.unsplash.com/photo-1556656793-08538906a9f8 | nicht erfasst |
 | hero/kat/elektronik.webp | Elektronik | 1585771724684-38269d6639fd | https://images.unsplash.com/photo-1585771724684-38269d6639fd | nicht erfasst |
+| super/ornek-super-kart.webp | Süper-Musterkarte (Paketler, Fix 27) – abgeleitet aus hero/kat/elektronik.webp: quadratischer Ausschnitt 600×600 → 480×480, WebP q78 ohne Metadaten | 1585771724684-38269d6639fd | https://images.unsplash.com/photo-1585771724684-38269d6639fd | nicht erfasst |
 | hero/kat/ev-yasam.webp | Ev & Yaşam | 1556228453-efd6c1ff04f6 | https://images.unsplash.com/photo-1556228453-efd6c1ff04f6 | nicht erfasst |
 | hero/kat/giyim-aksesuar.webp | Giyim & Aksesuar | 1445205170230-053b83016050 | https://images.unsplash.com/photo-1445205170230-053b83016050 | nicht erfasst |
 | hero/kat/anne-bebek-oyuncak.webp | Anne & Bebek & Oyuncak | 1515488042361-ee00e0ddd4e4 | https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4 | nicht erfasst |

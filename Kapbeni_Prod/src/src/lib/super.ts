@@ -303,3 +303,37 @@ export function superKasseAc(d: SuperAcDetay = {}): void {
 }
 /** Nach Kauf/Einlösung: Listen (İlanlarım, Detail) laden den Süper-Status neu */
 export const SUPER_DEGISTI = 'kapbeni:super-degisti'
+
+// ── Fix 27 (Punkt 1): Bildirim/Push „Süper İlan süren bitti / yarın bitiyor“ → direkt verlängern ──
+// Link vom Server: /#/ilan/<uuid>?super=uzat. Die Adresse bleibt #/ilan/<uuid> (navZuHash lässt die Query weg);
+// der Wunsch „Kasse öffnen“ wird hier gemerkt (Modulvariable + sessionStorage, übersteht Login/Neuaufbau)
+// und von SuperSahipKutu bzw. Details einmalig verbraucht.
+const UZAT_KEY = 'kb_super_uzat'
+let uzatUuid: string | null = null
+/** uuid aus einem Link/Hash mit ?super=uzat (z. B. '/#/ilan/<uuid>?super=uzat'), sonst null */
+export function superUzatLink(link: string | null | undefined): string | null {
+  const h = String(link || '').replace(/^\/+/, '').replace(/^#/, '')
+  const [pfad, q] = h.split('?')
+  if (!q) return null
+  let p: URLSearchParams
+  try { p = new URLSearchParams(q) } catch { return null }
+  if (p.get('super') !== 'uzat') return null
+  const m = /^\/?ilan\/([^/?#]+)$/.exec(pfad)
+  if (!m) return null
+  try { return decodeURIComponent(m[1]) } catch { return m[1] }
+}
+/** Ereignis nach superUzatMerke: ist die Detailseite dieses İlan schon offen, öffnet SuperSahipKutu die Kasse erneut */
+export const SUPER_UZAT = 'kapbeni:super-uzat'
+export function superUzatMerke(uuid: string): void {
+  uzatUuid = uuid
+  try { sessionStorage.setItem(UZAT_KEY, uuid) } catch { /* privat */ }
+  try { window.dispatchEvent(new CustomEvent(SUPER_UZAT, { detail: uuid })) } catch { /* alt */ }
+}
+/** Steht für dieses İlan ein Verlängern-Wunsch an? peek=true → nicht verbrauchen */
+export function superUzatAl(uuid: string, peek = false): boolean {
+  let v = uzatUuid
+  if (!v) { try { v = sessionStorage.getItem(UZAT_KEY) } catch { /* privat */ } }
+  if (!v || v !== uuid) return false
+  if (!peek) { uzatUuid = null; try { sessionStorage.removeItem(UZAT_KEY) } catch { /* privat */ } }
+  return true
+}

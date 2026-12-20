@@ -19,6 +19,7 @@ import { IST_APP } from './app'
 import { pluginVar, platform, appSurum, installId, cihazBilgi } from './cihaz'
 import { aktifDil, DIL_DEGISTI, t } from './dil'
 import { webPushBaslat, webPushCikis } from './webPush'
+import { pushPing } from './uygulamaIzleme'
 
 type Abo = { remove: () => Promise<void> }
 type IzinDurumu = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale'
@@ -149,10 +150,7 @@ async function kaydet() {
       if (sonHata !== 'firebase-yapilandirilmamis') hataMelde(sonHata)
       tekrarPlanla()
     })
-    await PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
-      const l = a?.notification?.data?.link
-      if (l && onLinkRef) onLinkRef(l)
-    })
+    // Fix 27 (Punkt 3): Tipp auf eine Push hört pushTipDinle() schon beim App-Start (main.tsx), nicht erst hier
     await PushNotifications.addListener('pushNotificationReceived', (n) => {
       // App offen: Hinweis + Ton in der App. Ab App 0.18.0 (Fix 10) zeigt Android die Push zusätzlich in der
       // Leiste (nativ, GuvenliPushPlugin/VordergrundBildirim; nicht, wenn genau dieser Chat offen ist).
@@ -190,4 +188,47 @@ export function pushCikis(): void {
   try { t = t || localStorage.getItem(TOKEN_KEY) } catch { /* privat */ }
   if (!t) return
   ve.del('/bildirimler/push-cihaz', { token: t }).catch(() => {})
+}
+
+// ── Fix 27 (Punkt 3): Tipp auf eine Push öffnet das Ziel – auch bei Kaltstart, Hintergrund und Vordergrund ──
+// Bisher hing der Listener erst nach Login + Erlaubnis + Registrierung (kaydet). Beim Kaltstart kam der Tipp
+// dadurch mitten im Startablauf an (oder nie, z. B. ohne Token/abgemeldet) → sichtbar blieb die Startseite.
+// Jetzt: Listener sofort beim Start (das Plugin hält das Ereignis bis dahin zurück), Link merken
+// (Modulvariable + sessionStorage) und App.tsx wendet ihn an, sobald die Sitzung geprüft ist – braucht er ein
+// Konto und niemand ist angemeldet, erst nach dem Login.
+export const PUSH_TIP = 'kapbeni:push-tip'
+const LINK_KEY = 'kb_push_link'
+const LINK_GUELTIG_MS = 15 * 60_000
+let bekleyenLink: { l: string; ts: number } | null = null
+let tipDinleniyor = false
+
+export async function pushTipDinle(): Promise<void> {
+  if (!IST_APP || tipDinleniyor || !pluginVar('PushNotifications')) return
+  tipDinleniyor = true
+  try {
+    await PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
+      const d = a?.notification?.data || {}
+      pushPing()   // Admin › Push tanılama / Uygulama: Tipp kam in der SPA an (source 'push')
+      const l = typeof d.link === 'string' ? d.link : ''
+      if (!l || l === '/') return
+      bekleyenLink = { l, ts: Date.now() }
+      try { sessionStorage.setItem(LINK_KEY, JSON.stringify(bekleyenLink)) } catch { /* privat */ }
+      try { window.dispatchEvent(new CustomEvent(PUSH_TIP, { detail: l })) } catch { /* alt */ }
+    })
+  } catch { tipDinleniyor = false }
+}
+
+/** Gemerkter Push-Link (älter als 15 min verfällt). al=true → verbrauchen. */
+export function bekleyenPushLink(al = false): string | null {
+  let b = bekleyenLink
+  if (!b) { try { const r = sessionStorage.getItem(LINK_KEY); b = r ? JSON.parse(r) : null } catch { b = null } }
+  const gueltig = !!b && typeof b.l === 'string' && Date.now() - Number(b.ts) < LINK_GUELTIG_MS
+  if (al || !gueltig) { bekleyenLink = null; try { sessionStorage.removeItem(LINK_KEY) } catch { /* privat */ } }
+  return gueltig && b ? b.l : null
+}
+
+/** Braucht das Ziel ein Konto? (Mesajlar, Hesabım/Panel, Süper verlängern) */
+export function linkHesapIster(link: string): boolean {
+  const h = String(link || '').replace(/^\/+/, '').replace(/^#\/?/, '')
+  return /^(mesajlar|panel)(\/|\?|$)/.test(h) || /[?&]super=uzat(&|$)/.test(h)
 }

@@ -173,6 +173,17 @@ async function gonderDetay(userId, o = {}) {
   return sonuc;
 }
 
+/** Fix 27 (4a): Produktbild für FCM aus dem İlan-Bezug (o.ilanId bzw. o.kaynak, z. B. Mesaj, Teklif, Süper).
+ *  Große Variante _lg (Großansicht), absolute https-Adresse. Ohne Bezug/Foto → null (Push ohne Bild). */
+async function fcmResim(o) {
+  try {
+    if (!Number(o.ilanId) && !(o.kaynak && o.kaynak.tip && Number(o.kaynak.id))) return null;
+    const { buyukUrl, mutlakUrl } = require('./bild');
+    const foto = await require('./webPush').ilanFoto(o);
+    return mutlakUrl(buyukUrl(foto) || foto);
+  } catch { return null; }
+}
+
 /** FCM-Teil von gonderDetay (App-Geräte). */
 async function fcmDetay(userId, o = {}) {
   const sonuc = { durum: 'yapilandirilmamis', gonderildi: 0, hata: 0, cihaz: 0, hatalar: [] };
@@ -198,6 +209,7 @@ async function fcmDetay(userId, o = {}) {
       return sonuc;
     }
     const { token, projectId } = await erisimTokeni(a);
+    const resim = o.resim || await fcmResim(o);
     await Promise.all(rows.map(async (c) => {
       // Dedupe: Platz für dieses Ereignis/Gerät reservieren
       let logId = null;
@@ -210,7 +222,7 @@ async function fcmDetay(userId, o = {}) {
       }
       const { baslik, icerik } = metinSec(o, c.dil);
       const ck = kanalFuerGeraet(tur, ses, c.surum_kodu);
-      const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal: ck, olay: o.olay, ses, resim: o.resim });
+      const mesaj = mesajOlustur({ token: c.token, baslik, icerik, link: o.link, tur, kanal: ck, olay: o.olay, ses, resim });
       const t0 = Date.now();
       const r = await cihazaGonder(projectId, token, mesaj);
       const z = { userId, cihazId: c.id, platform: c.platform, olay: o.olay, tur, kanal: ck, dil: c.dil, deneme: r.deneme, sure: Date.now() - t0 };
@@ -244,4 +256,4 @@ async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, gonderDetay, mesajOlustur, metinSec, kanalBul, kanalFuerGeraet, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };
+module.exports = { gonder, gonderDetay, fcmResim, mesajOlustur, metinSec, kanalBul, kanalFuerGeraet, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

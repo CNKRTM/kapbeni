@@ -102,6 +102,11 @@ async function aboyaGonder(abo, nutzlast, { aciliyet = 'high' } = {}) {
 
 /** Vorschaubild (relativ, _sm) zur Quelle einer Benachrichtigung. Nur öffentliche/eigene Dateien. */
 async function ilanResmi(o) {
+  return vorschau(await ilanFoto(o));
+}
+/** Fix 27 (4a): gespeichertes Titelfoto (ilan_fotograflar.url, i. d. R. _lg) zur Quelle einer Benachrichtigung
+ *  (o.ilanId oder o.kaynak {tip,id}). Gelöschtes İlan / kein Foto → null. Wirft nie. */
+async function ilanFoto(o) {
   try {
     let ilanId = Number(o.ilanId) || null;
     const k = o.kaynak || {};
@@ -112,7 +117,7 @@ async function ilanResmi(o) {
     }
     if (!ilanId) return null;
     const { rows } = await query(`SELECT ${anaFotoSql('i')} AS foto FROM ilanlar i WHERE i.id=$1`, [ilanId]);
-    return vorschau(rows[0]?.foto);
+    return rows[0]?.foto || null;
   } catch { return null; }
 }
 /** _sm-Variante eigener Bilder, sonst https-Adresse, sonst nichts. */
@@ -213,4 +218,4 @@ async function sil(userId, endpoint) {
   return { ok: true };
 }
 
-module.exports = { gonder, kaydet, sil, aktifMi, anahtar, endpointGecerli, sifrele, vapidKopf, aboyaGonder, ilanResmi, vorschau, ERLAUBTE_HOSTS };
+module.exports = { gonder, kaydet, sil, aktifMi, anahtar, endpointGecerli, sifrele, vapidKopf, aboyaGonder, ilanResmi, ilanFoto, vorschau, ERLAUBTE_HOSTS };

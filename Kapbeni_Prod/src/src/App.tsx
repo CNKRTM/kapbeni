@@ -105,14 +105,14 @@ import OdemeSonucModal from './modals/OdemeSonucModal'
 // Süper İlan (Sitzung 21): Preisseite #/paketler und Kasse (Einstieg über Ereignis SUPER_AC)
 import Paketler, { type PaketTip } from './pages/Paketler'
 import SuperKasse from './components/SuperKasse'
-import { SUPER_AC, type SuperAcDetay } from './lib/super'
+import { SUPER_AC, type SuperAcDetay, superUzatLink, superUzatMerke } from './lib/super'
 
 import Hakkimizda from './pages/legal/Hakkimizda'
 import NasilCalisir from './pages/legal/NasilCalisir'
 import KimlikDogrulama from './pages/legal/KimlikDogrulama'
 import Uygulama from './pages/legal/Uygulama'
 import AcikKaynakLisanslari from './pages/legal/AcikKaynakLisanslari'
-import { pushBaslat } from './lib/push'
+import { pushBaslat, PUSH_TIP, bekleyenPushLink, linkHesapIster } from './lib/push'
 // Arbeitspaket D: alle 15 Rechtstexte ueber eine Komponente (ersetzt die
 // frueheren Einzelseiten Kullanım/Gizlilik/Mesafeli/Çerez/İade/Güvenli Alışveriş)
 import HukukSayfasi from './pages/legal/HukukSayfasi'
@@ -282,6 +282,32 @@ export default function App() {
     if (isLoggedIn && user?.id) pushBaslat((l) => bildirimGitRef.current(l))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn, user?.id])
+  // Fix 27 (Punkt 3): Tipp auf eine Push (lib/push.ts pushTipDinle, schon beim Start angehängt). Angewendet wird
+  // erst, wenn die Sitzung geprüft ist; braucht das Ziel ein Konto (Mesajlar, Panel, Süper verlängern) und niemand
+  // ist angemeldet → Anmeldefenster, der Link bleibt gemerkt und greift nach dem Login.
+  const [pushTipSayac, setPushTipSayac] = useState(0)
+  useEffect(() => {
+    const f = () => setPushTipSayac((n) => n + 1)
+    window.addEventListener(PUSH_TIP, f)
+    return () => window.removeEventListener(PUSH_TIP, f)
+  }, [])
+  useEffect(() => {
+    if (oturumYukleniyor) return
+    const l = bekleyenPushLink()
+    if (!l) return
+    if (!isLoggedIn && linkHesapIster(l)) { setShowAuthModal(true); return }
+    bekleyenPushLink(true)
+    // einen Takt später: Erst-Eintrag (replaceState) und Startablauf stehen dann
+    const z = window.setTimeout(() => bildirimGitRef.current(l), 0)
+    return () => window.clearTimeout(z)
+  }, [oturumYukleniyor, isLoggedIn, pushTipSayac])
+  // Fix 27: Direkteinstieg #/ilan/<uuid>?super=uzat ohne Anmeldung → einmal das Anmeldefenster
+  const uzatGirisPruefen = useRef(typeof window !== 'undefined' && !!superUzatLink(window.location.hash))
+  useEffect(() => {
+    if (!uzatGirisPruefen.current || oturumYukleniyor) return
+    uzatGirisPruefen.current = false
+    if (!isLoggedIn) setShowAuthModal(true)
+  }, [oturumYukleniyor, isLoggedIn])
   // v1.60: Kurumsal-Konto mit fehlenden Angaben → nach dem Login einmal je Browser-Sitzung „İşletme bilgilerini
   // tamamla“ anbieten; aus Hesabım jederzeit über das Ereignis „kapbeni:isletme-ac“.
   const [showIsletme, setShowIsletme] = useState(false)
@@ -561,6 +587,9 @@ export default function App() {
   // Beim ersten Rendern die URL auswerten (Deep-Link / Reload)
   useEffect(() => {
     const ziel = hashZuNav(window.location.hash)
+    // Fix 27: Direkteinstieg mit #/ilan/<uuid>?super=uzat (Web-Push, Link) → Verlängern merken
+    const uzat = superUzatLink(window.location.hash)
+    if (uzat) superUzatMerke(uzat)
     if (ziel) {
       letzterSchluessel.current = navSchluessel(ziel)
       // Tab/Kategorie/… stehen dank initialNav schon richtig; nachzuladen ist
@@ -650,6 +679,8 @@ export default function App() {
         // Ist es eine App-Route, die Ansicht herstellen und den Eintrag mit nav-State versehen
         // (dann funktionieren auch Zurück/Vor über diesen Eintrag). Rechtsseiten bleiben beim hashchange-Handler.
         const ziel = hashZuNav(window.location.hash)
+        const uzat = superUzatLink(window.location.hash)   // Fix 27
+        if (uzat) superUzatMerke(uzat)
         if (ziel && navSchluessel(ziel) !== letzterSchluessel.current) {
           navIdxRef.current += 1
           window.history.replaceState({ nav: ziel, idx: navIdxRef.current }, '', navZuHash(ziel))
@@ -690,6 +721,8 @@ export default function App() {
     const onHash = () => {
       const st = window.history.state
       if (st && st.nav) return
+      const uzat = superUzatLink(window.location.hash)   // Fix 27
+      if (uzat) superUzatMerke(uzat)
       const ziel = hashZuNav(window.location.hash)
       if (!ziel || navSchluessel(ziel) === letzterSchluessel.current) return
       navIdxRef.current += 1
@@ -993,6 +1026,9 @@ export default function App() {
   const unreadCount = bildirimOzet.mesaj
   // Klick auf eine Benachrichtigung: Link ('/#/mesajlar/14') in einen Ansichtszustand uebersetzen
   const bildirimGit = (link: string) => {
+    // Fix 27 (Punkt 1): „Süper İlan süren bitti / yarın bitiyor“ → Detailseite + Kasse für dieses İlan
+    const uzat = superUzatLink(link)
+    if (uzat) superUzatMerke(uzat)
     const ziel = hashZuNav(link.replace(/^\/+/, ''))
     if (!ziel) { window.location.hash = link.replace(/^\/?#?/, ''); return }
     navAnwenden(ziel)

@@ -69,6 +69,9 @@ async function ping(source: 'launch' | 'resume' | 'push' | 'app_link') {
   } catch { /* offline */ }
 }
 
+/** Fix 27 (Punkt 3): Tipp auf eine Push kam in der SPA an (Zähler source 'push', Admin › Uygulama). */
+export function pushPing(): void { if (IST_APP) ping('push') }
+
 let gestartet = false
 /** main.tsx ruft das einmal auf (nur App). */
 export function izlemeBaslat(): void {

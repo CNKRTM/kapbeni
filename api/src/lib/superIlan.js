@@ -308,6 +308,9 @@ async function benim(userId) {
 }
 
 // ── Cron: Erinnerung 1 Tag vorher, Ablauf, Resttage ─────────────────────────
+// Fix 27 (Punkt 1): Meldung/Push führt direkt zum İlan und öffnet dort das Verlängern (SPA: ?super=uzat).
+// Ältere Apps ignorieren die Query und landen auf der Detailseite mit dem Süper-Kasten.
+const superUzatLink = (uuid) => `/#/ilan/${encodeURIComponent(String(uuid))}?super=uzat`;
 async function cronLauf() {
   const bildirim = require('./bildirim');
   const { syncListing } = require('./meiliSync');
@@ -320,7 +323,7 @@ async function cronLauf() {
   for (const r of yarin) {
     const ilan = bildirim.kisalt(r.baslik, 60);
     await bildirim.gonder({ userId: r.user_id, tip: 'super_yarin', baslik: 'Süper İlan süren yarın bitiyor',
-      icerik: `"${ilan}" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.`, link: '/#/paketler?tip=bireysel',
+      icerik: `"${ilan}" ilanının Süper İlan süresi yarın sona eriyor. İstersen uzatabilirsin.`, link: superUzatLink(r.uuid),
       kaynakTip: 'ilan', kaynakId: r.id,
       push: { tur: 'hesap', metin: { anahtar: 'super_yarin', p: { ilan } }, olay: `super_yarin:${r.id}:${new Date(r.boost_bitis).getTime()}` } });
     o.uyari++;
@@ -337,7 +340,7 @@ async function cronLauf() {
     if (durchIade) { await syncListing(String(r.uuid)); o.biten++; continue; }
     const ilan = bildirim.kisalt(r.baslik, 60);
     await bildirim.gonder({ userId: r.user_id, tip: 'super_bitti', baslik: 'Süper İlan süren bitti',
-      icerik: `"${ilan}" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.`, link: '/#/paketler?tip=bireysel',
+      icerik: `"${ilan}" ilanının Süper İlan süresi sona erdi. İlanın normal şekilde yayında kalmaya devam ediyor.`, link: superUzatLink(r.uuid),
       kaynakTip: 'ilan', kaynakId: r.id,
       push: { tur: 'hesap', metin: { anahtar: 'super_bitti', p: { ilan } }, olay: `super_bitti:${r.id}:${new Date(r.boost_bitis).getTime()}` } });
     await syncListing(String(r.uuid));
@@ -351,5 +354,5 @@ async function cronLauf() {
   return o;
 }
 
-module.exports = { superSql, SuperHata, fiyatListesi, anaKategori, ilanKontrol, hesaplaSuper, hesaplaKurumsal, hesaplaSepet, SEPET_MAX,
+module.exports = { superUzatLink, superSql, SuperHata, fiyatListesi, anaKategori, ilanKontrol, hesaplaSuper, hesaplaKurumsal, hesaplaSepet, SEPET_MAX,
   superUzat, kontingentAc, kontingentOzet, kontingentKullan, benim, cronLauf };

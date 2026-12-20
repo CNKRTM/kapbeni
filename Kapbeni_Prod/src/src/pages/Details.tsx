@@ -27,6 +27,7 @@ import { BILDIRIM_YENILE } from '../lib/bildirimOzet'
 import { eksikAlanaGit } from '../lib/ileri'
 // Sitzung 21: „Süper yap“ für den Besitzer
 import SuperSahipKutu from '../components/SuperSahipKutu'
+import { superUzatAl } from '../lib/super'
 // Paket P3: Nicht-gefunden-Fall (İlan gelöscht/abgelaufen, während die Seite offen ist oder aus einer Liste)
 import BulunamadiSayfa from '../components/kb/BulunamadiSayfa'
 import { kimlikGerekliHatasi } from '../components/kb/KimlikGerekliModal'
@@ -271,6 +272,15 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       .catch((e: unknown) => { if (active && !(e instanceof TypeError) && (e as Error)?.message !== 'Unauthorized') setYok(true) })
     return () => { active = false }
   }, [user, listing?.id])
+
+  // Fix 27 (Punkt 1): Bildirim/Push „Süper İlan süren …“ auf ein İlan, das nicht (mehr) yayında ist →
+  // SuperSahipKutu erscheint nicht; dem Besitzer kurz sagen, warum. Bei aktivem İlan übernimmt SuperSahipKutu.
+  useEffect(() => {
+    if (!ek || !user || !listing?.id) return
+    if (isOwner && ek.ilanDurum === 'aktif') return
+    if (!superUzatAl(listing.id)) return
+    if (isOwner) window.dispatchEvent(new CustomEvent('kapbeni:toast', { detail: t('Bu ilan yayında değil. Süper İlan yalnızca yayındaki ilanlar için kullanılabilir.') }))
+  }, [ek, isOwner, user, listing?.id])
 
   // „Medya işleniyor…“ aktualisiert sich selbst: solange die Engine am Video rechnet,
   // alle 5 s nachfragen (hoechstens 3 min). Vorher musste der Nutzer neu laden
