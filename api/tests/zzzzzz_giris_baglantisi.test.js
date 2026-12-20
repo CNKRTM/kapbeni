@@ -41,8 +41,14 @@ test('gültiger Link → Link-Sitzung, nur erlaubte Routen', async () => {
   // Fix 13: Kontingent einlösen erlaubt (kein Geldfluss) – ohne gültiges İlan fachlicher Fehler, aber kein 403
   const kk = await api('POST', '/super/kontingent-kullan', { token: t, body: {} });
   assert.notStrictEqual(kk.body.giris_gerekli, true, JSON.stringify(kk.body));   // ggf. Kimlik-Pflicht (403 kimlik), aber keine Link-Sperre
-  const { rows: log } = await q(`SELECT olay FROM giris_baglanti_log WHERE baglanti_id=$1`, [ids.at(-1)]);
-  const olaylar = log.map((l) => l.olay);
+  // Fix 27: „engellendi“ schreibt die Middleware ohne await (Antwort geht vorher raus) – unter Last kurz warten
+  let olaylar = [];
+  for (let i = 0; i < 30; i++) {
+    const { rows: log } = await q(`SELECT olay FROM giris_baglanti_log WHERE baglanti_id=$1`, [ids.at(-1)]);
+    olaylar = log.map((l) => l.olay);
+    if (olaylar.includes('engellendi')) break;
+    await new Promise((res) => setTimeout(res, 100));
+  }
   assert.ok(olaylar.includes('istendi') && olaylar.includes('kullanildi') && olaylar.includes('engellendi'), olaylar.join(','));
 });
 
