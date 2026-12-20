@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.133.1 — 2026-12-20
+
+Fix 29: Satıldı-Text ohne deutsche Anführungszeichen
+
+- fix29: Texte ohne „…“ in TR-Schlüsseln/AZ/Vorlagen; Alttests an Örnek-Vitrin und sichtbares Satıldı angepasst
+
 ## 1.133.0 — 2026-12-20
 
 Fix 29: Örnek-Vitrin, Satıldı sichtbar, Satıldı-Rückfrage, Örnek-Süper
