@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.133.0 — 2026-12-20
+
+Fix 29: Örnek-Vitrin, Satıldı sichtbar, Satıldı-Rückfrage, Örnek-Süper
+
+- fix29: Örnek-Vitrin mit Ablösung, Satıldı sichtbar + gesperrt, Rückfrage „Ürününü sattın mı?“, Örnek-Süper
+- fix28: Tests geben Testİlanlar ein Platzhalterfoto (Listenfilter)
+
 ## 1.132.2 — 2026-12-20
 
 Fix 28: Testdaten ohne Foto nicht in Listen
