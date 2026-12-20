@@ -2,6 +2,15 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.132.0 — 2026-12-20
+
+Fix 28: pulsierende gelbe Haarlinie um Süper-Karten und Musterkarte
+
+- fix28: pulsierende gelbe Haarlinie um alle Süper-Karten und die Musterkarte
+- docs: Chronik Fix 27 (v1.131.0, App 0.29.0)
+- test: giris_baglantisi wartet auf das asynchrone engellendi-Log (flackerte unter Last)
+- fix27: Test nimmt ein öffentliches Test-İlan (oeffentlichSql)
+
 ## 1.131.0 — 2026-12-20
 
 Fix 27: Süper-Bildirim → İlan mit Verlängern, Push-Tipp beim Start, Push mit Produktbild, Süper-Musterkarte
