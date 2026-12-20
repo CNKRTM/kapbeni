@@ -154,7 +154,9 @@ done
 # offen ist. Sofortiges Pruefen meldete sonst 000, obwohl alles in Ordnung war.
 pruefe() {
   local ziel="$1" code=000 i
-  for i in $(seq 1 15); do
+  # Fix 27 (20.12.2026): 45 statt 15 Versuche – die API lädt beim Start die CSCA-Masterliste (über 600
+  # Zertifikate) und war direkt nach dem Bauen (CPU-Last) zweimal erst nach mehr als 15 s wieder da.
+  for i in $(seq 1 45); do
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$ziel" 2>/dev/null || true)"
     [ -z "$code" ] && code=000
     [ "$code" = "200" ] && break
