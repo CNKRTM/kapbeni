@@ -128,7 +128,7 @@ test('G7: alle Push-Auslöser im Code laufen über metinSec (push.gonderDetay)',
 test('G2: Meili-Dokument satici_tipi und filterbar', async () => {
   const ms = require('../src/lib/meiliSync');
   const s = lies(ROOT, 'api', 'src', 'lib', 'meiliSync.js');
-  assert.ok(/'satici_tipi'\]/.test(s), 'filterableAttributes');
+  assert.ok(/'satici_tipi'(, 'suite')?\]/.test(s), 'filterableAttributes');   // Fix 31: dahinter 'suite' (Suite-Daten)
   assert.ok(s.includes("satici_tipi: i.u_tip === 'kurumsal' ? 'kurumsal' : 'bireysel'"));
   assert.ok(typeof ms.syncListing === 'function');
 });
