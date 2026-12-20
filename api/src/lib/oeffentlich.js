@@ -114,8 +114,14 @@ function oeffentlichDetay(row) {
 // Fix 28 (Burak 20.12.2026): Testdaten ohne Foto (z. B. kurzlebige İlanlar der automatischen Tests) erscheinen
 // nicht in Listen, Suche und Süper-Leisten – sonst sieht man während eines Testlaufs graue „Medya işleniyor…“-Karten.
 // Nur für Listen; Detailseite, Favoriten und Zähler bleiben unberührt. Echte İlanlar (test_verisi=false) nie betroffen.
+// Fix 30 (Punkt 9, Burak 20.12.2026 „die Anzeigen ohne Bilder wegmachen“): Test- und Örnek-İlanlar brauchen
+// mindestens ein ECHTES Foto. Reine ÖRNEK-Platzhalter aus lib/ornekGorsel (Dateiname <uuid>_ornek<n>_lg.webp, weiße
+// Karte „Örnek görsel“) zählen nicht. Die Fix-30-Fotos heißen <uuid>_ornekfoto<n>_lg.webp und zählen als echtes Foto.
+// Echte İlanlar (test_verisi=false, ornek_vitrin=false) sind nie betroffen.
+const PLATZHALTER_RE = '_ornek[0-9]+_lg[.]webp$'
 function listeSql(a = 'i') {
-  return ` AND NOT (COALESCE(${a}.test_verisi,false) AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id))`
+  return ` AND NOT ((COALESCE(${a}.test_verisi,false) OR COALESCE(${a}.ornek_vitrin,false))
+    AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id AND tvf.url !~ '${PLATZHALTER_RE}'))`
 }
 
 // Fix 29 (Punkt 9): Listen zeigen verkaufte İlanlar mit Schild „Satıldı“ hinter den verfügbaren, solange der
@@ -129,4 +135,4 @@ function satildiSiraSql(a = 'i') {
   return `(${a}.ilan_durum='satildi') ASC`
 }
 
-module.exports = { listeSichtbarSql, satildiSiraSql, ornekMaske, listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }
+module.exports = { PLATZHALTER_RE, listeSichtbarSql, satildiSiraSql, ornekMaske, listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }
