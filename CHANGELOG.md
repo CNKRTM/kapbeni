@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.132.1 — 2026-12-20
+
+Fix 28: Haarlinie an jeder Süper-Karte
+
+- fix28: Haarlinie an jeder Karte einer Süper-Anzeige (listing.super), nicht nur in der Süper-Leiste
+
 ## 1.132.0 — 2026-12-20
 
 Fix 28: pulsierende gelbe Haarlinie um Süper-Karten und Musterkarte
