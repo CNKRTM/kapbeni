@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.132.2 — 2026-12-20
+
+Fix 28: Testdaten ohne Foto nicht in Listen
+
+- fix28: Testdaten ohne Foto nicht in Listen, Suche und Süper-Leisten
+
 ## 1.132.1 — 2026-12-20
 
 Fix 28: Haarlinie an jeder Süper-Karte
