@@ -237,7 +237,7 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
       <section className="kb-spr-block">
         <h2>{t('Süper İlan nasıl görünür?')}</h2>
         <div className="kb-spr-nasil">
-          <article className="kb-card super" aria-hidden="true">
+          <article className="kb-card super kb-super-rahmen" aria-hidden="true">
             {/* Fix 27 (Variante A, Burak 20.12.2026): echtes Foto (Unsplash, BILDQUELLEN.md) statt grauer Fläche,
                 Preis/Titel/Ort als Beispiel – alles sichtbar als „Örnek“ gekennzeichnet, keine Zahlen als Fakten */}
             <div className="ph"><img src="/super/ornek-super-kart.webp" alt="" loading="lazy" width={480} height={480} className="kb-spr-ornek-ph" /><span className="kb-badge sup">★ {t('Süper')}</span><span className="kb-badge orn">{t('Örnek')}</span></div>

@@ -55,7 +55,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
 
   return (
     <article
-      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''}${listing.yayinda === false ? ' kb-card-kapali' : ''} ${className}`}
+      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''}${istSuper || listing.super ? ' kb-super-rahmen' : ''}${listing.yayinda === false ? ' kb-card-kapali' : ''} ${className}`}
       onClick={onSelect}
       onKeyDown={(e) => { if (e.key === 'Enter') onSelect() }}
       tabIndex={0}

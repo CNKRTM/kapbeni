@@ -166,8 +166,8 @@ img.kb-spr-ornek-ph{display:block;object-fit:cover}
 .kb-spr-vorteile small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .kb-spr-vorteile .kb-yakinda{vertical-align:1px;margin-inline-start:4px}
 
-/* Fix 28 (Burak 20.12.2026): jede Süper-Karte (Liste, Suche, Startseite und Musterkarte auf #/paketler)
+/* Fix 28 (Burak 20.12.2026): jede Karte einer Süper-Anzeige (überall, wo das ★-Süper-Etikett steht, und die Musterkarte auf #/paketler)
    bekommt eine pulsierende gelbe Haarlinie. Als ::after über dem Foto, damit overflow:hidden sie nicht abschneidet. */
-.kb-card.super::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px solid var(--gold);pointer-events:none;z-index:4;animation:kb-super-haar 1.8s ease-in-out infinite}
+.kb-card.kb-super-rahmen::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px solid var(--gold);pointer-events:none;z-index:4;animation:kb-super-haar 1.8s ease-in-out infinite}
 @keyframes kb-super-haar{0%,100%{border-color:rgba(242,169,0,1);box-shadow:inset 0 0 0 0 rgba(242,169,0,0),0 0 0 0 rgba(242,169,0,0)}50%{border-color:rgba(242,169,0,.35);box-shadow:inset 0 0 6px 0 rgba(242,169,0,.35)}}
-@media (prefers-reduced-motion:reduce){.kb-card.super::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.kb-card.kb-super-rahmen::after{animation:none}}
