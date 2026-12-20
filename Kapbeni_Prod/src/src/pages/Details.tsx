@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Listing, ve, fiyatBirimiEk, fiyatTuru, durumSinifi } from '../api'
+import { Listing, ve, fiyatBirimiEk, fiyatTuru, durumSinifi, cokIstekMi } from '../api'
 import { formatFiyat } from '../components/ProductCard'
 import { invalidateKategoriAgac } from '../data/kategoriAgac'
 import { useAuth } from '../context/AuthContext'
@@ -79,6 +79,9 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const [showPhone, setShowPhone] = useState(false)
   // Paket P3: die Detail-API kennt das İlan nicht (mehr) → „İlan bulunamadı“
   const [yok, setYok] = useState(false)
+  // Fix 31 (Punkt 1): Anfragelimit (429) → „Çok fazla istek“ mit Tekrar dene statt „İlan bulunamadı“
+  const [cokIstek, setCokIstek] = useState(false)
+  const [yenidenDene, setYenidenDene] = useState(0)
   const { user } = useAuth()
   const [isOwner, setIsOwner] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -224,6 +227,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     setMedien({ fotos: [], video: null })
     setAktiv(0)
     setYok(false)
+    setCokIstek(false)
     if (!listing?.id) return
     // Ueber den Client `ve`, NICHT ueber rohes fetch: die API kennt keinen
     // Cookie-Pfad, `credentials:'include'` schickt also keinen Token mit. Ohne
@@ -258,7 +262,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           kiralikArac: data.kiralik_arac === true,
           telefon: data.satici_telefon || null,
           durumKod: String(data.durum || ''),
-          ornek: data.test_verisi === true || data.ornek_vitrin === true,
+          ornek: data.ornek_vitrin === true,   // Fix 31 (Punkt 5): Örnek nur über ornek_vitrin
           ornekVitrin: data.ornek_vitrin === true,
         })
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
@@ -275,9 +279,13 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
       })
       // Paket P3: Antwort der API mit Fehler (404 u. a.) → nicht gefunden; Netzfehler (TypeError) und
       // abgelaufene Sitzung ändern nichts an der Ansicht.
-      .catch((e: unknown) => { if (active && !(e instanceof TypeError) && (e as Error)?.message !== 'Unauthorized') setYok(true) })
+      .catch((e: unknown) => {
+        if (!active) return
+        if (cokIstekMi(e)) { setCokIstek(true); return }
+        if (!(e instanceof TypeError) && (e as Error)?.message !== 'Unauthorized') setYok(true)
+      })
     return () => { active = false }
-  }, [user, listing?.id])
+  }, [user, listing?.id, yenidenDene])
 
   // Fix 27 (Punkt 1): Bildirim/Push „Süper İlan süren …“ auf ein İlan, das nicht (mehr) yayında ist →
   // SuperSahipKutu erscheint nicht; dem Besitzer kurz sagen, warum. Bei aktivem İlan übernimmt SuperSahipKutu.
@@ -285,7 +293,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     if (!ek || !user || !listing?.id) return
     if (isOwner && ek.ilanDurum === 'aktif') return
     if (!superUzatAl(listing.id)) return
-    if (isOwner) window.dispatchEvent(new CustomEvent('kapbeni:toast', { detail: t('Bu ilan yayında değil. Süper İlan yalnızca yayındaki ilanlar için kullanılabilir.') }))
+    if (isOwner) window.dispatchEvent(new CustomEvent('kapbeni:toast', { detail: { metin: t('Bu ilan yayında değil. Süper İlan yalnızca yayındaki ilanlar için kullanılabilir.'), art: 'hata' } }))   // Fix 31: kein grüner Haken
   }, [ek, isOwner, user, listing?.id])
 
   // „Medya işleniyor…“ aktualisiert sich selbst: solange die Engine am Video rechnet,
@@ -452,6 +460,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   const digerIlan = ek ? Math.max(0, ek.aktifIlan - (ek.ilanDurum === 'aktif' ? 1 : 0)) : 0
   const saticiAdi = (kurumsalMi && kurumsal?.firma_adi) || listing.sellerName
 
+  if (cokIstek) return <BulunamadiSayfa tur="cok_istek" onAnasayfa={onAnasayfa || onBack} onKesfet={onKesfet || onBack} onTekrar={() => setYenidenDene((n) => n + 1)} />
   if (yok) return <BulunamadiSayfa tur="ilan" onAnasayfa={onAnasayfa || onBack} onKesfet={onKesfet || onBack} />
 
   return (
@@ -463,10 +472,13 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
         </button>
         <div className="kb-det-act">
           <PaylasMenu ilanId={listing.id} baslik={listing.title} fiyat={listing.price} />
+          {/* Fix 31 (Punkt 6): Örnek-İlan ohne Favori (nicht im Verkauf); „İlanı şikayet et“ bleibt immer möglich */}
+          {!ornekV && (
           <button type="button" className={`kb-iconbtn${listing.isFavorite ? ' on' : ''}`} aria-pressed={!!listing.isFavorite}
-            aria-label={listing.isFavorite ? t('Favorilerden çıkar') : t('Favorilere ekle')} onClick={(e) => onToggleFavorite(listing.id, e)}>
+            aria-label={listing.isFavorite ? t('Favorilerden çıkar') : t('Favorilere ekle')} onClick={(e) => onToggleFavorite(listing.id, e)} data-testid="det-favori">
             <i className={`ti ${listing.isFavorite ? 'ti-heart-filled' : 'ti-heart'}`} />
           </button>
+          )}
           {isOwner && onEdit && (
             <button type="button" className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => onEdit(listing.id)}>
               <i className="ti ti-pencil" /> {t('Düzenle')}

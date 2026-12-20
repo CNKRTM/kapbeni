@@ -1,7 +1,11 @@
 const { Pool } = require('pg');
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// Fix 31 (Punkt 2): Die Testinstanz meldet sich als 'kapbeni-suite' an. Der DB-Trigger kb_suite_isaretle markiert
+// alles, was über solche Verbindungen angelegt wird (ilanlar, kategoriler), mit suite_verisi (+ test_verisi bei
+// ilanlar); öffentlich erscheint es dann nie (lib/oeffentlich.js suiteSql). PGAPPNAME (Suite-Skript) geht vor.
+const pool = new Pool({ connectionString: process.env.DATABASE_URL,
+  ...(process.env.KAPBENI_TEST_INSTANZ === '1' && !process.env.PGAPPNAME ? { application_name: 'kapbeni-suite' } : {}) });
 
 pool.on('error', (err) => console.error('DB Pool Error:', err));
 

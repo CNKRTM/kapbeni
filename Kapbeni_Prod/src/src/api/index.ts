@@ -4,6 +4,10 @@ import { IST_APP, mutlakUrl } from '../lib/app'
 import { dosyaPaylas } from '../lib/cihaz'   // Fix 26: Export in der App nativ teilen
 
 const BASE = '/api'
+/** Fix 31: Text bei 429 (TR = Schlüssel, Übersetzungen in i18n/<dil>/fix31.ts) */
+export const COK_FAZLA_ISTEK = 'Çok fazla istek, birazdan tekrar dene.'
+/** Fix 31: Fehler durch das Anfragelimit? */
+export const cokIstekMi = (e: unknown) => (e as { status?: number } | null)?.status === 429
 
 type RequestOptions = {
   method?: string
@@ -39,6 +43,20 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       if (e401.hata) throw new Error(e401.hata)
     }
     throw new Error('Unauthorized')
+  }
+  // Fix 31 (Punkt 1): Anfragelimit (429) des allgemeinen Limits → eigene Meldung „Çok fazla istek, birazdan
+  // tekrar dene.“ und Hinweis mit Tekrar-dene-Knopf (components/kb/CokIstekUyari), nie „İlan bulunamadı“
+  // oder „Hata oluştu“. Eigene Texte der engen Grenzen (Giriş, OTP, Şifre …) bleiben erhalten.
+  if (res.status === 429) {
+    const e429 = (await res.json().catch(() => ({}))) as { hata?: string; kod?: string }
+    const allgemein = !e429.hata || e429.kod === 'COK_FAZLA_ISTEK'
+    const fehler: Error & { kod?: string; status?: number; daten?: unknown } =
+      new Error(allgemein ? t(COK_FAZLA_ISTEK) : t(e429.hata as string))
+    fehler.kod = 'COK_FAZLA_ISTEK'
+    fehler.status = 429
+    fehler.daten = e429
+    if (allgemein) window.dispatchEvent(new CustomEvent('kb-cok-istek'))
+    throw fehler
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
@@ -518,7 +536,9 @@ export const ilanZuListing = (d: any): Listing => {
   ozellik: d.ozellik_degerleri && typeof d.ozellik_degerleri === 'object' ? d.ozellik_degerleri : undefined,
   hasVideo: !!d.has_video,
   pazarlik: typeof d.pazarlik === 'boolean' ? d.pazarlik : undefined,
-  ornek: d.test_verisi === true || d.ornek_vitrin === true,
+  // Fix 31 (Punkt 5): Schild „Örnek“ nur für Örnek-Vitrin (ornek_vitrin) – dieselbe Regel wie die Sperre von
+  // Mesaj/Teklif/Takip (Server lib/ornekVitrin.js). Testkonto-İlanlar (test_verisi) sind normale İlanlar ohne Schild.
+  ornek: d.ornek_vitrin === true,
   ornekVitrin: d.ornek_vitrin === true || undefined,
   saticiPuan: Number(d.satici_puan_say) > 0 ? Number(d.satici_puan_ort) : undefined,
   saticiPuanSay: Number(d.satici_puan_say) || 0,

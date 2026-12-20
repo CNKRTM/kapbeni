@@ -1797,3 +1797,34 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-chip[role="radio"],.kb-chip[role="checkbox"],.kb-chip.kb-wahl-form,.kb-ivm .kb-chip,.kb-ivm .kb-kchip,.kb-ivm .kb-fchip{--wahl-an:var(--sec)}
 .kb-kgz-rail button.on{background:var(--marke-an);color:#fff}
 .kb-kgz-rail button.on .kb-ki{color:var(--marke-an)}
+
+/* ══ Fix 31 (Burak 20.12.2026) ═══════════════════════════════════════════════
+   Punkt 1: Hinweis bei Anfragelimit (429), components/kb/CokIstekUyari
+   Punkt 4: Fehler-Toast mit Fehlerstil (App.tsx), Rand rot statt grünem Haken
+   Punkt 8: Rechtstext-Overlay über dem İlan-ver-Assistenten, Linkzeile unter dem Haken
+   Punkt 9: AR (RTL) Desktop – Slider-Pfeile links, Punkte rechts (gespiegelt), nicht über dem Hero-Knopf
+   Punkt 10: Chat – eigene Nachricht „Gönderiliyor…“ bzw. „Gönderilemedi“
+   ══════════════════════════════════════════════════════════════════════════ */
+.kb-cok-istek{position:fixed;z-index:90;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 20px));display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:16px;padding:10px 10px 10px 14px;box-shadow:0 10px 30px rgba(20,22,30,.25);font-size:13.5px;font-weight:600}
+.kb-cok-istek>i{color:var(--gold);font-size:20px;flex:none}
+.kb-cok-istek>span{flex:1;min-width:0}
+.kb-cok-istek .kb-btn{flex:none}
+.kb-cok-istek .kapat{flex:none;width:32px;height:32px;border-radius:50%;color:#fff;opacity:.8;display:grid;place-items:center}
+.kb-toast-hata{box-shadow:inset 0 0 0 1.5px var(--red),0 20px 25px -5px rgba(0,0,0,.1)}
+.kb-hukuk-ov{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column;font-family:var(--kb-font);color:var(--ink)}
+.kb-hukuk-ov-kopf{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.kb-hukuk-ov-kopf b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-hukuk-ov-icerik{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+.kb-ivm .iv-kural-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0 32px;font-size:12.5px;color:var(--mute)}
+.kb-ivm .iv-kural-links .kb-lnk{font-weight:700;color:var(--red);min-height:32px}
+[dir="rtl"] .kb-ivm .iv-kural-links{margin:6px 32px 0 0}
+[dir="rtl"] .kb-arrows{right:auto;left:16px}
+@media(min-width:700px){
+  [dir="rtl"] .kb-dots{left:auto;right:48px}
+  [dir="rtl"] .kb-dots-zahl{left:auto;right:420px}
+}
+.kb-msg-m.bekliyor{opacity:.75}
+.kb-msg-m.hata{box-shadow:inset 0 0 0 1.5px var(--red2)}
+.kb-msg-durum{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 8px;font-size:10.5px;opacity:.85;margin-top:3px}
+.kb-msg-durum.hata{opacity:1;font-weight:700}
+.kb-msg-durum button{text-decoration:underline;font-weight:700;color:inherit;font-size:11px}

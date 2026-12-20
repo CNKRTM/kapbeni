@@ -119,9 +119,19 @@ function oeffentlichDetay(row) {
 // Karte „Örnek görsel“) zählen nicht. Die Fix-30-Fotos heißen <uuid>_ornekfoto<n>_lg.webp und zählen als echtes Foto.
 // Echte İlanlar (test_verisi=false, ornek_vitrin=false) sind nie betroffen.
 const PLATZHALTER_RE = '_ornek[0-9]+_lg[.]webp$'
-function listeSql(a = 'i') {
+// Fix 31 (Punkt 2, Burak 20.12.2026): Was die Test-Suite anlegt (ilanlar.suite_verisi, gesetzt vom DB-Trigger
+// kb_suite_isaretle, sobald die Verbindung application_name 'kapbeni-suite…' trägt – Testinstanz und Testprozesse),
+// erscheint öffentlich nie in Listen, Suche, Süper-Leisten, Startseite und Kategorie-Zählern. Nur die Testinstanz
+// (KAPBENI_TEST_INSTANZ=1) sieht diese İlanlar, damit die Tests weiter ihre eigenen Daten prüfen können.
+const testInstanz = () => process.env.KAPBENI_TEST_INSTANZ === '1'
+function suiteSql(a = 'i') {
+  return testInstanz() ? '' : ` AND COALESCE(${a}.suite_verisi,false)=false`
+}
+// { suite: false } nur für den Meili-Index: der führt Suite-İlanlar mit dem Feld suite, die Suche der
+// öffentlichen API filtert sie zur Abfragezeit (routes/arama.js basisFilter).
+function listeSql(a = 'i', { suite = true } = {}) {
   return ` AND NOT ((COALESCE(${a}.test_verisi,false) OR COALESCE(${a}.ornek_vitrin,false))
-    AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id AND tvf.url !~ '${PLATZHALTER_RE}'))`
+    AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id AND tvf.url !~ '${PLATZHALTER_RE}'))${suite ? suiteSql(a) : ''}`
 }
 
 // Fix 29 (Punkt 9): Listen zeigen verkaufte İlanlar mit Schild „Satıldı“ hinter den verfügbaren, solange der
@@ -135,4 +145,4 @@ function satildiSiraSql(a = 'i') {
   return `(${a}.ilan_durum='satildi') ASC`
 }
 
-module.exports = { PLATZHALTER_RE, listeSichtbarSql, satildiSiraSql, ornekMaske, listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }
+module.exports = { PLATZHALTER_RE, suiteSql, testInstanz,listeSichtbarSql, satildiSiraSql, ornekMaske, listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }

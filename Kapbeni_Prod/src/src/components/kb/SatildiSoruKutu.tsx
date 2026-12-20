@@ -61,6 +61,8 @@ export default function SatildiSoruKutu({ ilanUuid, onDegisti }: { ilanUuid: str
       {satici && s.alici_bildirdi && (
         <span className="alt" data-testid="satildi-soru-alici">{t('Alıcı ürünü aldığını bildirdi. İlan 48 saat içinde Satıldı olarak işaretlenecek.')}</span>
       )}
+      {/* Fix 31 (Punkt 3): Folge von „Evet, sattım“ wie im Dashboard-Dialog */}
+      {satici && !s.alici_bildirdi && <span className="alt" data-testid="satildi-soru-not">{t('İlan "Satıldı" etiketiyle görünür kalır; artık kimse bu ilan için mesaj veya teklif gönderemez.')}</span>}
       {!satici && !aliciBekliyor && <span className="alt">{t('Ürünü satıcıdan aldıysan tek dokunuşla bildirebilirsin.')}</span>}
       {aliciBekliyor && <span className="alt">{t('Teşekkürler! Satıcıya bildirdik.')}</span>}
       {!aliciBekliyor && (

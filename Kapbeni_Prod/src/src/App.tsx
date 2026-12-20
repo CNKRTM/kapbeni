@@ -5,8 +5,9 @@ import { t } from './lib/dil'
 import { favoriIdsSetze } from './lib/favoriDurum'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronUp, CheckCircle } from 'lucide-react'
-import { ve, ilanZuListing, ilanlarApi as ilanlarApiEdit, DURUM_ETIKET } from './api'
+import { ChevronUp, CheckCircle, AlertCircle } from 'lucide-react'
+import { ve, ilanZuListing, ilanlarApi as ilanlarApiEdit, DURUM_ETIKET, cokIstekMi } from './api'
+import CokIstekUyari from './components/kb/CokIstekUyari'   // Fix 31 (Punkt 1): Hinweis bei 429
 
 import Navbar from './components/Navbar'
 import BottomNav from './components/BottomNav'
@@ -171,6 +172,7 @@ export default function App() {
   // Paket P3: Adresse der unbekannten Route (tab 'bulunamadi') und İlan-ID, die die API nicht kennt
   const [bulunamadiYol, setBulunamadiYol] = useState<string | null>(initialNav?.yol ?? null)
   const [ilanYokId, setIlanYokId] = useState<string | null>(null)
+  const [ilanCokIstekId, setIlanCokIstekId] = useState<string | null>(null)   // Fix 31: 429 beim Laden
   const destekOpen = ekRoute === 'destek'
   const setDestekOpen = (an: boolean) => { if (an) setEkRoute('destek'); else zurueck(() => setEkRoute(null)) }
   const [destekTab, setDestekTab] = useState<'taleplerim' | 'yeni' | 'oneriler'>('taleplerim')
@@ -260,7 +262,7 @@ export default function App() {
       const s = await kimlikAppBaslat()
       if (s?.durum === 'dogrulandi') showToast(t('Kimlik kontrolü tamamlandı'))
     } catch (e) {
-      if (!iptalMiK(e)) showToast((e as any)?.message || t('Kimlik kontrolü başlatılamadı'))
+      if (!iptalMiK(e)) hataToast((e as any)?.message || t('Kimlik kontrolü başlatılamadı'))
     } finally { setKimlikLaeuft(false) }
   }
   const kimlikKnopf = () => {
@@ -358,7 +360,9 @@ export default function App() {
   // Kategori gezgini (Entwurf A): offen + Hauptkategorie, an der er öffnet
   const [gezgin, setGezgin] = useState<{ id: string | null } | null>(null)
   const [showFilters, setShowFilters] = useState(false)
+  // Fix 31 (Punkt 4): Toast mit Art – Fehler bekommen den Fehlerstil (rotes Symbol, role=alert), nie den grünen Haken
   const [toast, setToast] = useState<string | null>(null)
+  const [toastArt, setToastArt] = useState<'ok' | 'hata'>('ok')
   const [showBackToTop, setShowBackToTop] = useState(false)
   // E-Fix #3/#4: Chatbot- und Nach-oben-Knopf weichen Slider-Pfeilen und Inhalt aus
   useFabAusweichen()
@@ -522,7 +526,7 @@ export default function App() {
     typeof window !== 'undefined' && typeof window.history.state?.idx === 'number' ? window.history.state.idx as number : 0,
   )
   const ladeZielRef = useRef<string | null>(null)
-  const showToastRef = useRef<(m: string) => void>(() => {})
+  const showToastRef = useRef<(m: string, art?: 'ok' | 'hata') => void>(() => {})
   const listingsRef = useRef(listings)
   listingsRef.current = listings
 
@@ -567,7 +571,9 @@ export default function App() {
             ladeZielRef.current = null
             // Netzfehler (fetch wirft TypeError): wie bisher zur Startseite mit Hinweis.
             // Antwort der API (404 u. a.): „İlan bulunamadı“ statt still zur Startseite.
-            if (e instanceof TypeError) { setActiveTab('home'); setSelectedListing(null); showToastRef.current(t('İlan yüklenemedi.')); return }
+            if (e instanceof TypeError) { setActiveTab('home'); setSelectedListing(null); showToastRef.current(t('İlan yüklenemedi.'), 'hata'); return }
+            // Fix 31 (Punkt 1): Anfragelimit → „Çok fazla istek“ mit Tekrar dene, nicht „İlan bulunamadı“
+            if (cokIstekMi(e)) { setIlanCokIstekId(ziel); return }
             setIlanYokId(ziel)
           })
       }
@@ -759,17 +765,27 @@ export default function App() {
     appKucult()
   }), [])
 
-  const showToast = (msg: string) => {
+  const toastZeit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const showToast = (msg: string, art: 'ok' | 'hata' = 'ok') => {
     setToast(msg)
-    setTimeout(() => setToast(null), 3000)
+    setToastArt(art)
+    if (toastZeit.current) clearTimeout(toastZeit.current)
+    toastZeit.current = setTimeout(() => setToast(null), art === 'hata' ? 4500 : 3000)
   }
+  /** Fix 31 (Punkt 4): Fehlermeldung (Fehlerstil) */
+  const hataToast = (msg: string) => showToast(msg, 'hata')
   // Paket P3: für navAnwenden (useCallback ohne Abhängigkeiten)
   showToastRef.current = showToast
   // E2E-1 F23: Komponenten können eine kurze Meldung anfordern (z. B. „Teklifin iletildi“ nach dem Schließen des Sheets)
   const toastRef = useRef(showToast)
   toastRef.current = showToast
   useEffect(() => {
-    const f = (e: Event) => { const m = (e as CustomEvent<string>).detail; if (m) toastRef.current(m) }
+    // Fix 31: detail ist Text (Erfolg/Hinweis) oder { metin, art } – art 'hata' für Fehler
+    const f = (e: Event) => {
+      const d = (e as CustomEvent<string | { metin: string; art?: 'ok' | 'hata' }>).detail
+      if (typeof d === 'string') { if (d) toastRef.current(d) }
+      else if (d && d.metin) toastRef.current(d.metin, d.art || 'ok')
+    }
     window.addEventListener('kapbeni:toast', f)
     return () => window.removeEventListener('kapbeni:toast', f)
   }, [])
@@ -777,6 +793,7 @@ export default function App() {
   useEffect(() => {
     if (!GOOGLE_DONUS.yeni) return
     setToast(t('Hesabın Google ile oluşturuldu.'))
+    setToastArt('ok')
     const zt = setTimeout(() => setToast(null), 7000)
     return () => clearTimeout(zt)
   }, [])
@@ -837,13 +854,13 @@ export default function App() {
   const zeigeNeuesIlan = async (uuid: string) => {
     setShowSellModal(false)
     try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
-    catch { showToast(t('İlan yüklenemedi.')) }
+    catch (e) { hataToast(cokIstekMi(e) ? (e as Error).message : t('İlan yüklenemedi.')) }
   }
 
   /** İlan per uuid öffnen (Chat-Kopf in Mesajlar, Stufe 4) – Detail aus der API. */
   const zeigeIlan = async (uuid: string) => {
     try { const d = await ilanlarApiEdit.getOne(uuid); if (d && d.uuid) selectProduct(ilanZuListing(d)) }
-    catch { showToast(t('İlan yüklenemedi.')) }
+    catch (e) { hataToast(cokIstekMi(e) ? (e as Error).message : t('İlan yüklenemedi.')) }
   }
 
   /**
@@ -856,7 +873,7 @@ export default function App() {
     if (!isLoggedIn) { setShowAuthModal(true); return }
     try {
       const d = await ilanlarApiEdit.getOne(ilanId)
-      if (!d || !d.uuid) { showToast(t('İlan yüklenemedi.')); return }
+      if (!d || !d.uuid) { hataToast(t('İlan yüklenemedi.')); return }
       setBearbeiteVorgabe({
         uuid: d.uuid,
         baslik: d.baslik || '',
@@ -880,7 +897,7 @@ export default function App() {
         kargoVar: d.kargo_var !== false,
       })
     } catch (err: any) {
-      showToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan yüklenemedi.')))
+      hataToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan yüklenemedi.')))
     }
   }
 
@@ -969,7 +986,7 @@ export default function App() {
       setListenSignal((n) => n + 1)
       invalidateKategoriAgac()
     } catch (err: any) {
-      showToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan silinemedi.')))
+      hataToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan silinemedi.')))
     }
   }
 
@@ -988,7 +1005,7 @@ export default function App() {
     } catch (e) {
       setze(!newFav)
       // Kimlik-Sperre: der Hinweis (KimlikGerekliModal) erklärt es, kein zusätzlicher Fehler-Toast
-      if (!kimlikGerekliHatasi(e)) showToast(t('İşlem yapılamadı. Lütfen tekrar deneyin.'))
+      if (!kimlikGerekliHatasi(e)) hataToast(cokIstekMi(e) ? (e as Error).message : t('İşlem yapılamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -1007,7 +1024,7 @@ export default function App() {
     } catch (e: any) {
       if (kimlikGerekliHatasi(e)) return
       // G3: Blockade/Stundenbremse liefern einen eigenen Text (403/429)
-      showToast(e?.message && /engellen|iletişim kurulam|saatte en fazla/.test(e.message) ? e.message : t('Sohbet açılamadı. Lütfen tekrar deneyin.'))
+      hataToast(e?.message && (cokIstekMi(e) || /engellen|iletişim kurulam|saatte en fazla/.test(e.message)) ? e.message : t('Sohbet açılamadı. Lütfen tekrar deneyin.'))
     }
   }
 
@@ -1272,7 +1289,9 @@ export default function App() {
               exit={{ opacity: 0 }}
             >
               <FehlerGrenze schluessel={`ilan|${selectedListing.id}`}>
-              {ilanYokId === selectedListing.id ? (
+              {ilanCokIstekId === selectedListing.id ? (
+                <BulunamadiSayfa tur="cok_istek" onAnasayfa={anasayfaAc} onKesfet={kesfetAc} onTekrar={() => window.location.reload()} />
+              ) : ilanYokId === selectedListing.id ? (
                 <BulunamadiSayfa tur="ilan" onAnasayfa={anasayfaAc} onKesfet={kesfetAc} />
               ) : (
               <Details
@@ -1479,15 +1498,19 @@ export default function App() {
         </button>
       )}
 
+      <CokIstekUyari />
       <AnimatePresence>
         {toast && (
           <motion.div
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-22 md:bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 z-50 text-xs font-semibold"
+            className={`fixed bottom-22 md:bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 z-50 text-xs font-semibold${toastArt === 'hata' ? ' kb-toast-hata' : ''}`}
+            role={toastArt === 'hata' ? 'alert' : 'status'} data-testid={toastArt === 'hata' ? 'toast-hata' : 'toast-ok'}
           >
-            <CheckCircle className="h-4.5 w-4.5 text-green-500 flex-shrink-0" />
+            {toastArt === 'hata'
+              ? <AlertCircle className="h-4.5 w-4.5 text-red-400 flex-shrink-0" aria-hidden="true" />
+              : <CheckCircle className="h-4.5 w-4.5 text-green-500 flex-shrink-0" aria-hidden="true" />}
             <span>{toast}</span>
           </motion.div>
         )}

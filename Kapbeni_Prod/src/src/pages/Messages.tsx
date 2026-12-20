@@ -356,8 +356,14 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
       const neu = Array.isArray(data) ? data : []
       // Beim Laden markiert die API eingehende Nachrichten als gelesen → Zaehler nachziehen
       setMessages((alt) => {
-        if (neu.length !== alt.length || alt.length === 0) bildirimYenile()
-        return neu
+        // Fix 31 (Punkt 10): eigene, noch laufende oder gescheiterte Nachrichten (nur lokal) bleiben unten stehen
+        const lokal = alt.filter((m) => m._yerel && !m._gonderildi
+          // schon beim Server angekommen (Abruf kam vor der Antwort) → nicht doppelt zeigen
+          && !(m._bekliyor && neu.some((n: any) => String(n.gonderen_id) === String(m.gonderen_id) && n.metin === m.metin
+            && new Date(n.created_at).getTime() >= new Date(m.created_at).getTime() - 60000)))
+        const server = alt.filter((m) => !m._yerel)
+        if (neu.length !== server.length || server.length === 0) bildirimYenile()
+        return lokal.length ? [...neu, ...lokal] : neu
       })
       // neue Nachricht (auch Systemhinweis der Gegenseite) → Kopf-/Deal-Zustand nachladen
       if (msgLenRef.current && neu.length !== msgLenRef.current) loadChats()
@@ -403,22 +409,42 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
     if (el) el.scrollTop = el.scrollHeight
   }, [messages.length])
 
+  // Fix 31 (Punkt 10, Burak 20.12.2026): Die gesendete Nachricht erscheint sofort (optimistisch, Zustand
+  // „Gönderiliyor…“). Antwortet der Server, ersetzt die echte Nachricht den Platzhalter; scheitert es, bleibt sie
+  // mit Fehlerzustand stehen („Gönderilemedi“ + Tekrar dene / Sil). Küfür-Sperre: Text zurück ins Feld zum Ändern.
+  const gonderYerel = async (text: string, yerelId: string) => {
+    const chatId = activeChat.id
+    const setze = (f: (m: any) => any) => setMessages((alt) => alt.map((m) => (m.id === yerelId ? f(m) : m)))
+    setze((m) => ({ ...m, _hata: false }))
+    setSendeFehler(null); setSendet(true)
+    try {
+      const r = await mesajlarApi.sendMessage(String(chatId), text)
+      const echt = r && (r as any).mesaj
+      // echte Nachricht übernehmen (gleiche Stelle, kein Springen); bis zum nächsten Laden als gesendet markiert
+      setze((m) => (echt && echt.id != null ? { ...echt, _yerel: true, _gonderildi: true } : { ...m, _bekliyor: false, _gonderildi: true }))
+      await loadMessages(chatId)
+      loadChats()
+    } catch (err: any) {
+      if (err?.kod === 'kufur') {
+        // Moderasyon: Küfür-Sperre → nur der freundliche Hinweis, Text bleibt zum Ändern im Feld
+        setMessages((alt) => alt.filter((m) => m.id !== yerelId))
+        setInput(text)
+        setSendeFehler(err.message)
+      } else {
+        setze((m) => ({ ...m, _bekliyor: false, _hata: true }))
+        setSendeFehler(err?.message ? t('Mesaj gönderilemedi: {hata}', { hata: err.message }) : t('Mesaj gönderilemedi. Lütfen tekrar deneyin.'))
+      }
+    } finally { setSendet(false) }
+  }
   const sendMessage = async () => {
     if (!input.trim() || !activeChat || sendet) return
     const text = input.trim()
-    setInput(''); setSendeFehler(null); setSendet(true)
-    try {
-      await mesajlarApi.sendMessage(String(activeChat.id), text)
-      await loadMessages(activeChat.id)
-      loadChats()
-    } catch (err: any) {
-      // Text zurueck ins Feld UND sichtbar melden
-      setInput(text)
-      // Moderasyon: Küfür-Sperre → nur der freundliche Hinweis (bereits übersetzt, i18n/*/moderasyon.ts), Text bleibt zum Ändern
-      if (err?.kod === 'kufur') setSendeFehler(err.message)
-      else setSendeFehler(err?.message ? t('Mesaj gönderilemedi: {hata}', { hata: err.message }) : t('Mesaj gönderilemedi. Lütfen tekrar deneyin.'))
-    } finally { setSendet(false) }
+    const yerelId = `yerel-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setInput('')
+    setMessages((alt) => [...alt, { id: yerelId, _yerel: true, _bekliyor: true, gonderen_id: user?.id, metin: text, tip: 'metin', created_at: new Date().toISOString() }])
+    await gonderYerel(text, yerelId)
   }
+  const yerelSil = (id: string) => { setMessages((alt) => alt.filter((m) => m.id !== id)); setSendeFehler(null) }
 
   const engelUmschalten = async () => {
     if (!activeChat?.karsi_uuid) return
@@ -644,7 +670,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                 const isMine = String(msg.gonderen_id) === String(user?.id)
                 if (msg.tip === 'sistem') return <div key={msg.id} className="kb-msg-sys" role="note"><span>{t(msg.metin)}</span><time>{saat(msg.created_at)}</time></div>
                 return (
-                  <div key={msg.id} dir="auto" className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' || msg.tip === 'banka' ? ' kg' : ''}`}>
+                  <div key={msg.id} dir="auto" className={`kb-msg-m ${isMine ? 'ben' : 'o'}${msg.tip === 'kargo' || msg.tip === 'banka' ? ' kg' : ''}${msg._bekliyor ? ' bekliyor' : ''}${msg._hata ? ' hata' : ''}`}>
                     {msg.tip === 'kargo' ? <KargoKarte msg={msg} firmalar={kargoFirmalar} benim={isMine} />
                       : msg.tip === 'banka' ? <BankaKarte msg={msg} benim={isMine} /> : msg.metin}
                     {/* KI-Pruefung hat die Nachricht als Betrugsmuster markiert — Warnung nur beim Empfaenger */}
@@ -653,7 +679,16 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
                         <span>{t('Dikkat:')} {UYARI[msg.tehlike_turu] ? t(UYARI[msg.tehlike_turu]) : t('Bu mesaj dolandırıcılık belirtisi taşıyor olabilir. Kapora veya IBAN ile ön ödeme yapmayın.')}</span></span>
                     )}
                     {isMine && msg.tehlikeli && <span className="kb-msg-not">{t('Bu mesaj karşı tarafa güvenlik uyarısıyla gösterilir.')}</span>}
-                    <time>{saat(msg.created_at)}</time>
+                    {/* Fix 31 (Punkt 10): Zustand der eigenen, gerade gesendeten Nachricht */}
+                    {msg._hata ? (
+                      <span className="kb-msg-durum hata" role="alert" data-testid="mesaj-hata">
+                        <i className="ti ti-alert-circle" aria-hidden="true" /> {t('Gönderilemedi')}
+                        <button type="button" onClick={() => gonderYerel(msg.metin, msg.id)} disabled={sendet}>{t('Tekrar dene')}</button>
+                        <button type="button" onClick={() => yerelSil(msg.id)}>{t('Sil')}</button>
+                      </span>
+                    ) : msg._bekliyor ? (
+                      <span className="kb-msg-durum" data-testid="mesaj-gonderiliyor"><i className="ti ti-clock" aria-hidden="true" /> {t('Gönderiliyor…')}</span>
+                    ) : <time>{saat(msg.created_at)}</time>}
                   </div>
                 )
               })}

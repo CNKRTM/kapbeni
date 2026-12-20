@@ -19,6 +19,7 @@ import FotoKirp from './kb/FotoKirp'
 import ArkaPlanModal, { type ArkaPlanFoto } from './kb/ArkaPlanModal'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OnayModal from './OnayModal'
+import HukukOverlay from './kb/HukukOverlay'   // Fix 31 (Punkt 8)
 import { taslakOku, taslakYaz, taslakSil, taslakDolu, fotolarYaz, fotolarOku, type IlanTaslak } from '../lib/ilanTaslak'
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
@@ -329,6 +330,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [bad, setBad] = useState<Set<string>>(new Set())
   const [speichert, setSpeichert] = useState(false)
   const [kural, setKural] = useState(bearbeiten)
+  // Fix 31 (Punkt 8): geöffneter Rechtstext (Overlay) aus Schritt 5
+  const [hukukSlug, setHukukSlug] = useState<string | null>(null)
   const [fertig, setFertig] = useState<{ uuid: string; aktif: boolean; silme?: string | null } | null>(null)
   const [kimlikLaeuft, setKimlikLaeuft] = useState(false)
   const [kimlikHata, setKimlikHata] = useState<string | null>(null)
@@ -1922,15 +1925,25 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           </div>
         )}
         {!bearbeiten && (
-          <label className={`iv-chk${bad.has('kural') ? ' bad' : ''}`} data-f="kural">
+          <>
+          {/* Fix 31 (Punkt 8): kurzer Text ohne Links im Label – Antippen von Text oder Kästchen setzt den Haken.
+              Die Texte öffnen darunter als Overlay über dem Assistenten (components/kb/HukukOverlay). */}
+          <label className={`iv-chk${bad.has('kural') ? ' bad' : ''}`} data-f="kural" data-testid="iv-kural">
             <input type="checkbox" checked={kural} onChange={(e) => { setKural(e.target.checked); badWeg('kural') }} />
             <span>
-              <a href="/#/ilan-verme-kurallari" target="_blank" rel="noopener noreferrer">{t('İlan verme kurallarını')}</a>,{' '}
-              <a href="/#/yasakli-urunler" target="_blank" rel="noopener noreferrer">{t('yasaklı ürünler listesini')}</a> {t('ve')}{' '}
-              <a href="/#/kullanim-kosullari" target="_blank" rel="noopener noreferrer">{t('kullanım koşullarını')}</a> {t('okudum, kabul ediyorum.')}
+              {t('İlan verme kurallarını ve kullanım koşullarını okudum, kabul ediyorum.')}
               <span className="iv-req">*</span>
             </span>
           </label>
+          <div className="iv-kural-links" data-testid="iv-kural-links">
+            <button type="button" className="kb-lnk" onClick={() => setHukukSlug('ilan-verme-kurallari')}>{t('İlan verme kuralları')}</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="kb-lnk" onClick={() => setHukukSlug('yasakli-urunler')}>{t('Yasaklı ürünler')}</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="kb-lnk" onClick={() => setHukukSlug('kullanim-kosullari')}>{t('Kullanım koşulları')}</button>
+          </div>
+          {hukukSlug && <HukukOverlay slug={hukukSlug} onClose={() => setHukukSlug(null)} />}
+          </>
         )}
         <p className="iv-note">{kiraArt
           ? t('Kap Beni yalnızca ilan sahibi ile kiracıyı buluşturan bir platformdur. Detayları Mesajlar üzerinden kendi aranızda konuşursunuz.')

@@ -75,8 +75,19 @@ app.use(['/api/auth/giris', '/api/auth/kayit', '/api/auth/kurumsal-kayit'],
 // Sitzung 24: Login-Link einlösen – 10 Versuche je 15 min und IP (Fehlversuche stehen zusätzlich in giris_baglanti_log)
 app.use('/api/auth/giris-baglantisi', rateLimit({ windowMs: 15*60*1000, max: 10, keyGenerator: ipSchluessel, standardHeaders: true, legacyHeaders: false,
   message: { hata: 'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.' } }));
-app.use('/api/auth/ben', rateLimit({ windowMs: 1*60*1000, max: 60, keyGenerator: ipSchluessel }));
-app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: ipSchluessel }));
+// Fix 31 (Punkt 1): Angemeldete zählen nach Nutzer-Id statt nach IP (Geräte hinter einem Anschluss, WLAN,
+// Mobilfunk-CGNAT, teilten sich sonst ein Limit). Lesende Anfragen (GET/HEAD) großzügig, schreibende streng wie
+// bisher. Login, Kayıt, OTP, Şifre & Co. behalten oben ihre engen Grenzen. 429 trägt kod COK_FAZLA_ISTEK,
+// die SPA zeigt dafür „Çok fazla istek, birazdan tekrar dene.“ mit Tekrar-dene-Knopf (api/index.ts).
+const { sinirSchluessel } = require('./lib/istekSiniri');
+const COK_FAZLA = { hata: 'Çok fazla istek, birazdan tekrar dene.', kod: 'COK_FAZLA_ISTEK' };
+const okuma = (req) => req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
+app.use('/api/auth/ben', rateLimit({ windowMs: 1*60*1000, max: 60, keyGenerator: (req) => sinirSchluessel(req, ipSchluessel),
+  standardHeaders: true, legacyHeaders: false, message: COK_FAZLA }));
+app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 600, keyGenerator: (req) => 'o|' + sinirSchluessel(req, ipSchluessel),
+  skip: (req) => !okuma(req), standardHeaders: true, legacyHeaders: false, message: COK_FAZLA }));
+app.use('/api', rateLimit({ windowMs: 1*60*1000, max: 120, keyGenerator: (req) => 'y|' + sinirSchluessel(req, ipSchluessel),
+  skip: okuma, standardHeaders: true, legacyHeaders: false, message: COK_FAZLA }));
 
 // Routes — hepsi /api/* altında
 // Paket D1 (P20/P23): App-Endpunkte, öffentlich, eng begrenzt (Absturzmeldungen 60/h, Ping 30/min je IP)

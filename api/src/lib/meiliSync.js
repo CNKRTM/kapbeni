@@ -26,7 +26,8 @@ const DOC_SELECT = `
          i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
          i.ilan_durum, i.ornek_vitrin,
          -- Fix 29: verkaufte İlanlar bleiben im Index (Schild „Satıldı“); ob sie erscheinen, entscheidet die Suche
-         (${oeffentlichSql('i', { bereich: false, satildi: true })}${require('./oeffentlich').listeSql('i')}) AS sichtbar,
+         (${oeffentlichSql('i', { bereich: false, satildi: true })}${require('./oeffentlich').listeSql('i', { suite: false })}) AS sichtbar,
+         COALESCE(i.suite_verisi,false) AS suite_verisi,   -- Fix 31: Suite-İlanlar nur für die Testinstanz
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          u.hesap_tipi AS u_tip,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -85,6 +86,8 @@ function toDoc(i) {
     has_video: !!i.has_video && (!require('./videoSuper').yalnizSuper() || !!i.super_aktif),
     // D3: Muster-İlan (Etikett „Örnek“)
     test_verisi: !!i.test_verisi,
+    // Fix 31: von der Test-Suite angelegt – die öffentliche Suche blendet es aus (routes/arama.js basisFilter)
+    suite: !!i.suite_verisi,
     satici_ad: satici,
     // G1: Verkäuferschnitt für die Sterne auf der Karte (nur wenn ≥ 1 Bewertung)
     satici_puan_ort: i.u_sp_say > 0 && !i.ornek_vitrin ? Number(i.u_sp_ort) : null,
@@ -134,7 +137,7 @@ async function deleteListing(uuid) {
 const EINSTELLUNGEN = {
   searchableAttributes: ['baslik_n', 'oz_n', 'kategori_n', 'aciklama_n'],
   filterableAttributes: ['kat', 'ana_kat', 'kategori_slug', 'kategori_id', 'sehir', 'sehir_n', 'ilce', 'ilce_n',
-    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis', 'satici_tipi'],
+    'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis', 'satici_tipi', 'suite'],
   sortableAttributes: ['created_at', 'fiyat', 'one_cikan', 'super', 'super_bitis', 'satildi'],
   // Gewählte Sortierung (Fiyat ↑/↓, En yeni) gilt streng; ohne Sortierung („Önerilen“) zählen Relevanz,
   // danach Hervorhebung und Aktualität (auch bei leerer Suche). Treffer enthalten immer alle Wörter

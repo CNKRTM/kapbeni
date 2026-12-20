@@ -82,7 +82,7 @@ router.get('/:id/ilanlar', async (req, res) => {
               COALESCE((SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1),
                        (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1)) AS ana_foto
        FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-       WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').listeSichtbarSql('i')}
+       WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').listeSichtbarSql('i')}${require('../lib/oeffentlich').suiteSql('i')}
        ORDER BY ${require('../lib/oeffentlich').satildiSiraSql('i')}, i.created_at DESC LIMIT 60`, [u.rows[0].id])   // Fix 29: Satıldı hinten
     res.json({ ilanlar: r.rows })
   } catch (err) {

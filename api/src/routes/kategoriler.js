@@ -1,6 +1,9 @@
 const router = require('express').Router();
 const { query } = require('../db/pool');
 const bereich = require('../lib/bereich');   // Fix 20: ausgeblendete Bereiche (Araç, Emlak, Kiralama)
+// Fix 31 (Punkt 2): Kategorien, die die Test-Suite anlegt (kategoriler.suite_verisi, DB-Trigger kb_suite_isaretle),
+// sind öffentlich nie zu sehen (Baum, flache Liste, Übersetzungen). Nur die Testinstanz sieht sie.
+const suiteKatSql = () => (require('../lib/oeffentlich').testInstanz() ? '' : ' AND COALESCE(suite_verisi,false)=false');
 
 // Verschachtelte Kategorie-Struktur (bis 4 Ebenen, Fix 18) — Mega-Menü
 // Ebene 1 → altKategoriler (Ebene 2) → detaylar (Ebene 3) → cocuklar (Ebene 4, nur wenn vorhanden).
@@ -24,14 +27,14 @@ router.get('/', async (req, res) => {
               COALESCE(yakinda, false) AS yakinda,  -- 03.12.2026: Etikett „Yakında“ (geht vor „Yeni“)
               ceviriler,                            -- Paket E: Namen automatisch angelegter Kategorien (de/en/ar/ru/uk/az)
               es_anlamlar                           -- Fix 18: Suchwörter (TR, mit ASCII-Varianten)
-       FROM kategoriler WHERE aktif=true
+       FROM kategoriler WHERE aktif=true${suiteKatSql()}
        ORDER BY COALESCE(sort_order, sira), id`
     );
     // Direkte Zaehlung je kategori_id — ein Query, unabhaengig von der Baumtiefe.
     const { rows: cnt } = await query(
       `SELECT kategori_id, COUNT(*)::int AS n
        FROM ilanlar
-       WHERE ${require('../lib/oeffentlich').oeffentlichSql('ilanlar')} AND kategori_id IS NOT NULL
+       WHERE ${require('../lib/oeffentlich').oeffentlichSql('ilanlar')}${require('../lib/oeffentlich').suiteSql('ilanlar')} AND kategori_id IS NOT NULL
        GROUP BY kategori_id`
     );
     const direkt = new Map(cnt.map(c => [c.kategori_id, c.n]));
@@ -96,7 +99,7 @@ router.get('/', async (req, res) => {
 router.get('/flat', async (req, res) => {
   try {
     const { level, parent } = req.query;
-    const cond = ['aktif=true']; const params = []; let p = 1;
+    const cond = ['aktif=true' + suiteKatSql()]; const params = []; let p = 1;
     if (level)  { cond.push(`COALESCE(level, CASE WHEN ust_id IS NULL THEN 1 ELSE 2 END)=$${p++}`); params.push(+level); }
     if (parent) { cond.push(`COALESCE(parent_id, ust_id)=$${p++}`); params.push(+parent); }
     const { rows } = await query(
@@ -116,7 +119,7 @@ router.get('/katalog-ceviri', async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT etiket AS tr, ceviriler FROM kategori_ozellik_tanimlari WHERE ceviriler IS NOT NULL
-       UNION ALL SELECT ad, ceviriler FROM kategoriler WHERE ceviriler IS NOT NULL AND aktif=true`);
+       UNION ALL SELECT ad, ceviriler FROM kategoriler WHERE ceviriler IS NOT NULL AND aktif=true${suiteKatSql()}`);
     const out = {};
     for (const r of rows) if (r.tr && r.ceviriler && typeof r.ceviriler === 'object' && !out[r.tr]) out[r.tr] = r.ceviriler;
     res.set('Cache-Control', 'public, max-age=60');

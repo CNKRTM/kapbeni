@@ -16,7 +16,8 @@ const abschnittAusHash = (): string | null => {
   try { return new URLSearchParams(q).get('b') } catch { return null }
 }
 
-export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: () => void }) {
+// Fix 31 (Punkt 8): gomulu = im Overlay (components/kb/HukukOverlay) – kein Scrollen der Seite, kein Titel, keine Adresse
+export default function HukukSayfasi({ slug, onBack, gomulu = false, onRoute }: { slug: string; onBack?: () => void; gomulu?: boolean; onRoute?: (slug: string) => void }) {
   const [html, setHtml] = useState<string | null>(null)
   const [hata, setHata] = useState(false)
   const kutu = useRef<HTMLDivElement>(null)
@@ -29,6 +30,7 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
     metniYukle(slug)
       .then((h) => { if (aktiv) setHtml(h) })
       .catch(() => { if (aktiv) setHata(true) })
+    if (gomulu) return () => { aktiv = false }
     if (!abschnittAusHash()) window.scrollTo(0, 0)
     const alterTitel = document.title
     if (metin) document.title = `${metin.baslik} | Kap Beni`
@@ -38,7 +40,7 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
 
   // Direktlink #/<slug>?b=<id>: nach dem Laden zum Abschnitt springen
   useEffect(() => {
-    if (!html) return
+    if (!html || gomulu) return
     const b = abschnittAusHash()
     if (!b) return
     const el = kutu.current?.querySelector<HTMLElement>(`[id="${CSS.escape(b)}"]`)
@@ -49,6 +51,11 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
     const a = (e.target as HTMLElement).closest('a')
     if (!a) return
     const href = a.getAttribute('href') || ''
+    // Fix 31: im Overlay führen Links auf andere Texte (#/kvkk …) nicht aus dem Assistenten heraus
+    if (gomulu) {
+      const r = /^\/?#\/([a-z0-9-]+)/.exec(href)
+      if (r) { e.preventDefault(); onRoute?.(r[1]); return }
+    }
     // nur Abschnittsanker (#id), keine Routen (#/…, /#/…) und keine Mail-/Weblinks
     if (!href.startsWith('#') || href.startsWith('#/')) return
     e.preventDefault()
@@ -56,6 +63,7 @@ export default function HukukSayfasi({ slug, onBack }: { slug: string; onBack?: 
     const el = kutu.current?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)
     if (!el) return
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (gomulu) return
     const basis = window.location.hash.split('?')[0] || `#/${slug}`
     window.history.replaceState(window.history.state, '', `${basis}?b=${encodeURIComponent(id)}`)
   }

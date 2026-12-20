@@ -10,7 +10,7 @@
 import { useState, useEffect, useRef } from 'react'
 import FehlerGrenze, { Inhalt } from '../components/FehlerGrenze'
 import { useAuth } from '../context/AuthContext'
-import { ilanlarApi, ve, odemeApi, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing } from '../api'
+import { ilanlarApi, ve, odemeApi, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing, cokIstekMi, COK_FAZLA_ISTEK } from '../api'
 import { IST_APP } from '../lib/app'
 import ProductCard, { formatFiyat } from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
@@ -101,8 +101,9 @@ const DURUM_ROZET: Record<string, [string, string]> = {
   askida: ['Beklemede', ''],
   gizli: ['Yayından kaldırıldı', 'red'],   // Stufe C2: vom Admin ausgeblendet, Grund kommt als Bildirim
 }
+// Fix 31 (Punkt 3): Satıldı-Text – die Anzeige bleibt mit Abzeichen „Satıldı“ sichtbar, niemand kann mehr schreiben
 const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil', { titel: string; text: string; ok: string; icon: string }> = {
-  satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
+  satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan "Satıldı" etiketiyle görünür kalır; artık kimse bu ilan için mesaj veya teklif gönderemez. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
   pasif: { titel: 'Yayından kaldır', text: 'İlan aramalarda ve vitrinde görünmez, “Yayında değil” sekmesine taşınır. İstediğin zaman yeniden yayınlayabilirsin.', ok: 'Yayından kaldır', icon: 'eye-off' },
   yeniden: { titel: 'Yeniden yayınla', text: 'İlan 30 gün süreyle yeniden yayına alınır.', ok: 'Yeniden yayınla', icon: 'refresh' },
   sil: { titel: 'İlanı sil', text: 'İlan kalıcı olarak silinir ve Arşiv sekmesinde kaydı kalır. Bu işlem geri alınamaz.', ok: 'Evet, sil', icon: 'trash' },
@@ -273,7 +274,8 @@ export default function Dashboard({
     if (!stillNachladen) setLoading(true)
     setHata(null)
     const done = () => { setLoading(false); if (!istTeklif) setLoaded((prev) => new Set(prev).add(key)) }
-    const fehler = () => setHata(t('Bu bölüm yüklenemedi. Lütfen tekrar deneyin.'))
+    // Fix 31 (Punkt 1): Anfragelimit (429) mit eigener Meldung
+    const fehler = (e?: unknown) => setHata(cokIstekMi(e) ? t(COK_FAZLA_ISTEK) : t('Bu bölüm yüklenemedi. Lütfen tekrar deneyin.'))
     let p: Promise<unknown>
     if (tab === 'genel') {
       p = Promise.all([
@@ -297,7 +299,7 @@ export default function Dashboard({
       teklifGeladenRef.current = rol
       // Späte Antwort der vorher gewählten Rolle verwerfen (sonst stand „Gelen“ leer bzw. mit fremder Liste da)
       p = ve.get<any[]>(`/teklifler?rol=${rol}`).then((d) => { if (teklifRolRef.current === rol) setTeklifler(Array.isArray(d) ? d : []) })
-        .catch(() => { if (teklifRolRef.current === rol) { setTeklifler([]); fehler() } })
+        .catch((e) => { if (teklifRolRef.current === rol) { setTeklifler([]); fehler(e) } })
     } else if (tab === 'degerlendirmeler') {
       p = Promise.all([
         ve.get<any>('/degerlendirme/bekleyen').then((d) => setDgBekleyen(Array.isArray(d?.bekleyen) ? d.bekleyen : [])).catch(() => setDgBekleyen([])),

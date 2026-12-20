@@ -115,6 +115,8 @@ async function sil(urls, { yerel = true } = {}) {
       await merk(key, 'silinecek').catch(() => {});
     }
   }
+  // Fix 31 (Punkt 7): gelöschte Dateien auch am Cloudflare-Rand verwerfen (nur mit Purge-Token, sonst nichts)
+  require('./cdnTemizle').temizle(liste).catch(() => {});
   return n;
 }
 

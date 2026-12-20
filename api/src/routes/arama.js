@@ -123,7 +123,9 @@ function meiliGruppen(s) {
 // Fix 20: ausgeblendete Bereiche (lib/bereich.js) über die Wurzel-Kategorie ausschließen; der Index selbst bleibt vollständig
 // Fix 29: verkaufte İlanlar nur, solange lib/ornekVitrin.satildiSichtbar() (Admin-Schalter + Grenze echter İlanlar)
 const basisFilter = () => [require('../lib/ornekVitrin').satildiSichtbar() ? 'ilan_durum IN ["aktif", "satildi"]' : 'ilan_durum = "aktif"',
-  bereich.meiliFilter()].filter(Boolean).join(' AND ')
+  bereich.meiliFilter(),
+  // Fix 31 (Punkt 2): İlanlar der Test-Suite nur in der Testinstanz (Dokumente ohne Feld suite gelten als echt)
+  require('../lib/oeffentlich').testInstanz() ? '' : 'suite != true'].filter(Boolean).join(' AND ')
 const filterAus = (g, ohne = []) => [basisFilter(), ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
