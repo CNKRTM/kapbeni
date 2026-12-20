@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.131.0 — 2026-12-20
+
+Fix 27: Süper-Bildirim → İlan mit Verlängern, Push-Tipp beim Start, Push mit Produktbild, Süper-Musterkarte
+
+- deploy: Health-Prüfung wartet 45 s (API-Start mit CSCA-Masterliste unter Build-Last)
+- fix27: Süper-Bildirim führt zum İlan (?super=uzat, Migration alter Meldungen), Kasse öffnet direkt; Push-Tipp beim App-Start, Link nach Login; FCM-Push mit Produktbild (_lg) für Mesaj/Teklif/Süper; Süper-Musterkarte mit Foto (Örnek)
+- docs: Chronik Fix 26 (v1.130.0/v1.130.1, App 0.28.0)
+
 ## 1.130.1 — 2026-12-13
 
 Fix 26: Einmalskript der Seed-Beschreibungen aus api/scripts entfernt (Fix-25-Regel)
