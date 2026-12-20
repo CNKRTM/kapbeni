@@ -109,11 +109,19 @@ test('Abzeichen Kurumsal ehrlich in 7 Sprachen, Hızlı İlan ohne „reddeder�
   }
 });
 
-test('Musterfotos: alle Fotos der Muster-İlanlar sind eigene „Örnek“-Bilder', async () => {
+test('Musterfotos: eigene „Örnek“-Bilder oder belegte Fix-30-Fotos', async () => {
   const { rows } = await q(`SELECT f.url FROM ilan_fotograflar f JOIN ilanlar i ON i.id=f.ilan_id JOIN users u ON u.id=i.user_id
     WHERE i.test_verisi AND u.test_verisi AND u.id NOT IN (1,547,548)`);
   assert.ok(rows.length > 0);
-  for (const r of rows) assert.match(r.url, /_ornek\d+_lg\.webp$/, r.url);
+  // Fix 30 (20.12.2026, Burak): Die Örnek-İlanlar zeigen jetzt echte, frei lizenzierte Fotos statt ÖRNEK-Platzhaltern.
+  // Die Regel „keine Fotos ohne belegte Herkunft“ (Fix 23) bleibt: ein Foto ist nur erlaubt, wenn es ein eigenes
+  // ÖRNEK-Bild ist ODER als <uuid>_ornekfoto<n>_lg.webp mit Quelle, Urheber und Lizenz in BILDQUELLEN.md steht.
+  const quellen = fs.readFileSync(path.join(ROOT, 'Kapbeni_Prod', 'src', 'BILDQUELLEN.md'), 'utf8');
+  for (const r of rows) {
+    if (/_ornek\d+_lg\.webp$/.test(r.url)) continue;
+    assert.match(r.url, /_ornekfoto\d+_lg\.webp$/, r.url);
+    assert.ok(quellen.includes('`' + path.basename(r.url) + '`'), `nicht in BILDQUELLEN.md belegt: ${r.url}`);
+  }
   const skript = fs.readFileSync(path.join(ROOT, 'api', 'scripts', 'ornek-gorsel-yenile.js'), 'utf8');
   assert.match(skript, /const KORUNAN = \[1, 547, 548\]/);
 });
