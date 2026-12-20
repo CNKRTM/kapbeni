@@ -96,4 +96,11 @@ function oeffentlichDetay(row) {
   return videoFiltre(o, row || {})
 }
 
-module.exports = { oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }
+// Fix 28 (Burak 20.12.2026): Testdaten ohne Foto (z. B. kurzlebige İlanlar der automatischen Tests) erscheinen
+// nicht in Listen, Suche und Süper-Leisten – sonst sieht man während eines Testlaufs graue „Medya işleniyor…“-Karten.
+// Nur für Listen; Detailseite, Favoriten und Zähler bleiben unberührt. Echte İlanlar (test_verisi=false) nie betroffen.
+function listeSql(a = 'i') {
+  return ` AND NOT (COALESCE(${a}.test_verisi,false) AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id))`
+}
+
+module.exports = { listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }

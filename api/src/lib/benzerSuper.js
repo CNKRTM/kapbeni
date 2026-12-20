@@ -93,7 +93,7 @@ async function adayBul(userId, db = { query }) {
       SELECT s.id, s.kategori_id, s.fiyat, lower(COALESCE(s.sehir,'')) AS sehir, ${FOLD('s.baslik')} AS baslik_n
         FROM ilanlar s CROSS JOIN u
        WHERE s.boost_type='super' AND s.boost_bitis IS NOT NULL AND s.boost_bitis > now()
-         AND ${oeffentlichSql('s')}
+         AND ${oeffentlichSql('s')}${require('./oeffentlich').listeSql('s')}
          AND s.user_id <> $1
          AND (u.test OR COALESCE(s.test_verisi,false)=false)
          AND NOT EXISTS (SELECT 1 FROM favoriler f2 WHERE f2.user_id=$1 AND f2.ilan_id=s.id)

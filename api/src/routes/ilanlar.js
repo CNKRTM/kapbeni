@@ -10,7 +10,7 @@ const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
 // Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
-const { oeffentlichSql, oeffentlichListe, oeffentlichDetay } = require('../lib/oeffentlich');
+const { oeffentlichSql, oeffentlichListe, oeffentlichDetay, listeSql } = require('../lib/oeffentlich');
 // Fix 20: Bereiche Araç/Emlak/Kiralama per Admin-Schalter ausgeblendet → keine neuen İlanlar dort
 const bereich = require('../lib/bereich');
 const BEREICH_RED = { hata: 'Bu kategoride şu anda ilan verilemiyor.', kod: 'bereich_kapali' };
@@ -228,7 +228,7 @@ router.get('/', async (req, res) => {
     const limit = Math.max(1, Math.min(+(req.query.limit||24) || 24, 48));
     const offset = (Math.max(1,+sayfa)-1)*limit;
     const slug = kategori_slug || kategori;
-    const where = [oeffentlichSql('i')]; const params=[]; let p=1;
+    const where = [oeffentlichSql('i') + listeSql('i')]; const params=[]; let p=1;
     // Fix 18: Kategorie samt aller Unterkategorien (bis Ebene 4) über den Pfad kategoriler.yol
     if (slug) { where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(slug); p++; }
     if (alt_kategori){ where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(alt_kategori); p++; }
@@ -270,7 +270,7 @@ router.get('/', async (req, res) => {
     let zirve=[], plus=[];
     if (slug) {
       const stripFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
-        WHERE ${oeffentlichSql('i')} AND k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$1)]`;
+        WHERE ${oeffentlichSql('i')}${listeSql('i')} AND k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$1)]`;
       const stripSel = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.durum,true AS super,(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
       zirve = (await query(`${stripSel} ${stripFrom} AND ${superSql('i')} ORDER BY RANDOM() LIMIT 20`,[slug])).rows;
       plus  = zirve.slice(0, 10);
@@ -446,7 +446,7 @@ router.get('/:uuid/benzer', async (req, res) => {
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto,
         ${require('../lib/degerlendirme').kartPuanSql('i')}
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-      WHERE ${oeffentlichSql('i')} AND i.id <> $1`;
+      WHERE ${oeffentlichSql('i')}${listeSql('i')} AND i.id <> $1`;
     const ORD = `ORDER BY (${superSql('i')}) DESC,
         i.created_at DESC LIMIT $%L%`;
 

@@ -29,7 +29,7 @@ router.get('/boosted', async (req, res) => {
       FROM ilanlar i JOIN users u ON u.id = i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id
       -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
       -- Sitzung 21: nur echte, laufende Süper-İlanlar (vorher jeder boost_type, auch ohne Ablaufdatum)
-      WHERE ${oeffentlichSql('i')} AND ${superSql('i')} ${katSql}
+      WHERE ${oeffentlichSql('i')}${require('../lib/oeffentlich').listeSql('i')} AND ${superSql('i')} ${katSql}
       ORDER BY RANDOM() LIMIT 20
     `, slug ? [slug] : []);
     res.json(rows);

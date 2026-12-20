@@ -24,7 +24,7 @@ const CINSIYET_KAT = { 'kadin-giyim': 'Kadın', 'erkek-giyim': 'Erkek', 'kiz-coc
 const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
          i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
-         ${oeffentlichSql('i', { bereich: false })} AS sichtbar,
+         (${oeffentlichSql('i', { bereich: false })}${require('./oeffentlich').listeSql('i')}) AS sichtbar,
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          u.hesap_tipi AS u_tip,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -150,7 +150,7 @@ async function einstellungenSetzen() {
 async function reindexAll() {
   try {
     await einstellungenSetzen()
-    const r = await pool.query(`${DOC_SELECT} WHERE ${oeffentlichSql('i', { bereich: false })}`)
+    const r = await pool.query(`${DOC_SELECT} WHERE ${oeffentlichSql('i', { bereich: false })}${require('./oeffentlich').listeSql('i')}`)
     const docs = r.rows.map(toDoc)
     if (docs.length) {
       for (let k = 0; k < docs.length; k += 500) await ilanlarIndex.addDocuments(docs.slice(k, k + 500))

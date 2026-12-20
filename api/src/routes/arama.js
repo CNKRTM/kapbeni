@@ -198,7 +198,7 @@ const PG_FROM = `FROM ilanlar i
   LEFT JOIN kategoriler k2 ON k2.id=k.ust_id`
 
 function pgWhere(s) {
-  const w = [oeffentlichSql('i')]; const p = []
+  const w = [oeffentlichSql('i') + require('../lib/oeffentlich').listeSql('i')]; const p = []
   const add = (v) => { p.push(v); return '$' + p.length }
   for (const wort of falten(s.q).split(' ').filter(Boolean).slice(0, 8)) {
     const varianten = [wort, ...(SYNONYME[wort] || [])]

@@ -3,7 +3,7 @@ const { query } = require('../db/pool');
 const FOTO = `(SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto`;
 // Sitzung 21: Hervorhebung nur noch über Süper (boost_type + boost_bitis), Feld `super` je İlan
 const { superSql } = require('../lib/superIlan');
-const BASE = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.ilce,i.durum,${superSql('i')} AS super,${FOTO} FROM ilanlar i WHERE ${require('../lib/oeffentlich').oeffentlichSql('i')}`;
+const BASE = `SELECT i.uuid,i.baslik,i.fiyat,i.sehir,i.ilce,i.durum,${superSql('i')} AS super,${FOTO} FROM ilanlar i WHERE ${require('../lib/oeffentlich').oeffentlichSql('i')}${require('../lib/oeffentlich').listeSql('i')}`;
 router.get('/', async (req,res)=>{
   try{
     // P2: „Cüzdanım Güvende“ u. ä. nie ausliefern (Kap Beni bietet keine Güvence), auch falls wieder aktiviert
