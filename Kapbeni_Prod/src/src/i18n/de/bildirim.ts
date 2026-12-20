@@ -86,5 +86,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" · {fiyat} · {sehir}": "„{ilan}“ · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "„{ilan}“ · {fiyat}",
   "\"{ilan}\" · {sehir}": "„{ilan}“ · {sehir}",
+  // Fix 29: Satıldı-Rückfrage
+  "Ürününü sattın mı?": "Hast du deinen Artikel verkauft?",
+  "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.": "Ist „{ilan}“ noch zu haben? Wenn du verkauft hast, kannst du die Anzeige mit einem Tipp als verkauft markieren.",
+  "Ürünü aldın mı?": "Hast du den Artikel bekommen?",
+  "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.": "Wenn du „{ilan}“ vom Verkäufer bekommen hast, kannst du es mit einem Tipp melden.",
+  "Hatırlatma: Ürününü sattın mı?": "Erinnerung: Hast du deinen Artikel verkauft?",
+  "Hatırlatma: Ürünü aldın mı?": "Erinnerung: Hast du den Artikel bekommen?",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "„{ilan}“ wird in 48 Stunden als verkauft markiert. Ist der Artikel noch zu haben, wähle „Noch zu haben“.",
+  "İlanın Satıldı olarak işaretlendi": "Deine Anzeige wurde als verkauft markiert",
+  "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "„{ilan}“: Der Käufer hat den Erhalt gemeldet, und innerhalb von 48 Stunden kam kein Widerspruch.",
 }
 export default s

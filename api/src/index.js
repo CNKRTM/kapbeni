@@ -27,6 +27,8 @@ app.post('/api/odeme/gateway-webhook', express.raw({ type: () => true, limit: '2
 app.use(express.json({ limit: '10mb' }));
 // Fix 26: Bereichs-Sicht nur für Testanfragen (Kopf X-KB-Test-Bereich, nur Testinstanz + 127.0.0.1), siehe lib/bereich.js
 app.use(require('./lib/bereich').testGorunum);
+// Fix 29: Satıldı-Sichtbarkeit nur für Testanfragen (Kopf X-KB-Test-Satildi, nur Testinstanz + 127.0.0.1), siehe lib/ornekVitrin.js
+app.use(require('./lib/ornekVitrin').testGorunum);
 app.use(morgan('combined'));
 // Archiv beendeter Inserate (Auftragssammlung G) ist NIE oeffentlich — der Admin
 // liest es ueber /admin/api/arsiv/dosya/… (authentifiziert). Muss vor dem Static stehen.
@@ -143,6 +145,7 @@ app.use('/api/destek',        require('./routes/destek'));
 app.use('/api',               require('./routes/ekstra'));
 app.use('/api/gsm',         require('./routes/gsm'));
 app.use('/api/arama',       require('./routes/arama'));
+app.use('/api/satildi-soru', require('./routes/satildiSoru'));   // Fix 29: „Ürününü sattın mı?“
 app.use('/api/dashboard',   require('./routes/dashboard'));
 app.use('/api/satici',      require('./routes/satici'));
 app.use('/api/admin',       require('./routes/admin'));

@@ -106,6 +106,7 @@ import OdemeSonucModal from './modals/OdemeSonucModal'
 import Paketler, { type PaketTip } from './pages/Paketler'
 import SuperKasse from './components/SuperKasse'
 import { SUPER_AC, type SuperAcDetay, superUzatLink, superUzatMerke } from './lib/super'
+import { satildiSorPruefe } from './lib/satildiSoru'   // Fix 29: Link ?satildi=sor
 
 import Hakkimizda from './pages/legal/Hakkimizda'
 import NasilCalisir from './pages/legal/NasilCalisir'
@@ -590,6 +591,7 @@ export default function App() {
     // Fix 27: Direkteinstieg mit #/ilan/<uuid>?super=uzat (Web-Push, Link) → Verlängern merken
     const uzat = superUzatLink(window.location.hash)
     if (uzat) superUzatMerke(uzat)
+    satildiSorPruefe(window.location.hash)   // Fix 29
     if (ziel) {
       letzterSchluessel.current = navSchluessel(ziel)
       // Tab/Kategorie/… stehen dank initialNav schon richtig; nachzuladen ist
@@ -681,6 +683,7 @@ export default function App() {
         const ziel = hashZuNav(window.location.hash)
         const uzat = superUzatLink(window.location.hash)   // Fix 27
         if (uzat) superUzatMerke(uzat)
+        satildiSorPruefe(window.location.hash)   // Fix 29
         if (ziel && navSchluessel(ziel) !== letzterSchluessel.current) {
           navIdxRef.current += 1
           window.history.replaceState({ nav: ziel, idx: navIdxRef.current }, '', navZuHash(ziel))
@@ -723,6 +726,7 @@ export default function App() {
       if (st && st.nav) return
       const uzat = superUzatLink(window.location.hash)   // Fix 27
       if (uzat) superUzatMerke(uzat)
+      satildiSorPruefe(window.location.hash)   // Fix 29
       const ziel = hashZuNav(window.location.hash)
       if (!ziel || navSchluessel(ziel) === letzterSchluessel.current) return
       navIdxRef.current += 1
@@ -1029,6 +1033,7 @@ export default function App() {
     // Fix 27 (Punkt 1): „Süper İlan süren bitti / yarın bitiyor“ → Detailseite + Kasse für dieses İlan
     const uzat = superUzatLink(link)
     if (uzat) superUzatMerke(uzat)
+    satildiSorPruefe(link)   // Fix 29: „Ürününü sattın mı?“ → Detailseite springt zur Frage
     const ziel = hashZuNav(link.replace(/^\/+/, ''))
     if (!ziel) { window.location.hash = link.replace(/^\/?#?/, ''); return }
     navAnwenden(ziel)
@@ -1276,6 +1281,7 @@ export default function App() {
                 listing={!!selectedListing.isFavorite === favIds.has(selectedListing.id) ? selectedListing : { ...selectedListing, isFavorite: favIds.has(selectedListing.id) }}
                 onAnasayfa={anasayfaAc}
                 onKesfet={kesfetAc}
+                onOpenSell={() => openSell()}
                 onBack={() => zurueck(() => { setActiveTab('home'); setSelectedListing(null) })}
                 onToggleFavorite={toggleFavorite}
                 onStartChat={startChat}

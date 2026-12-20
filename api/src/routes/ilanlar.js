@@ -10,7 +10,7 @@ const ai = require('../services/ai.service');
 const jwt = require('jsonwebtoken');
 const meiliSync = require('../lib/meiliSync');
 // Stufe B: eine Definition von „öffentlich sichtbar“ fuer Liste, Suche und Index
-const { oeffentlichSql, oeffentlichListe, oeffentlichDetay, listeSql } = require('../lib/oeffentlich');
+const { oeffentlichSql, oeffentlichListe, oeffentlichDetay, listeSql, listeSichtbarSql, satildiSiraSql } = require('../lib/oeffentlich');
 // Fix 20: Bereiche Araç/Emlak/Kiralama per Admin-Schalter ausgeblendet → keine neuen İlanlar dort
 const bereich = require('../lib/bereich');
 const BEREICH_RED = { hata: 'Bu kategoride şu anda ilan verilemiyor.', kod: 'bereich_kapali' };
@@ -228,7 +228,8 @@ router.get('/', async (req, res) => {
     const limit = Math.max(1, Math.min(+(req.query.limit||24) || 24, 48));
     const offset = (Math.max(1,+sayfa)-1)*limit;
     const slug = kategori_slug || kategori;
-    const where = [oeffentlichSql('i') + listeSql('i')]; const params=[]; let p=1;
+    // Fix 29: verkaufte İlanlar mit Schild „Satıldı“ (solange sichtbar geschaltet), immer hinter den verfügbaren
+    const where = [listeSichtbarSql('i') + listeSql('i')]; const params=[]; let p=1;
     // Fix 18: Kategorie samt aller Unterkategorien (bis Ebene 4) über den Pfad kategoriler.yol
     if (slug) { where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(slug); p++; }
     if (alt_kategori){ where.push(`k.yol @> ARRAY[(SELECT id FROM kategoriler WHERE slug=$${p})]`); params.push(alt_kategori); p++; }
@@ -257,6 +258,7 @@ router.get('/', async (req, res) => {
       'en-yeni':'i.created_at DESC', 'en-dusuk':'i.fiyat ASC', 'en-yuksek':'i.fiyat DESC',
       'en-cok-goruntulenen':'i.goruntulenme DESC',
     }[siralama] || `(${superSql('i')}) DESC, i.created_at DESC`;
+    const orderTam = `${satildiSiraSql('i')}, ${order}`;
     const baseFrom = `FROM ilanlar i JOIN users u ON u.id=i.user_id LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${where.join(' AND ')}`;
     const sel = `SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad, k.slug as kategori_slug, kb_gorunen_ad(u) as ad, NULL::text as soyad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
@@ -264,7 +266,7 @@ router.get('/', async (req, res) => {
       -- Kategorie-Merkmale je İlan (alan_adi -> Wert) fuer die Fachfilter der Ergebnisseite (UI A Stufe 2)
       (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
          JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) as ozellik_degerleri ${baseFrom}`;
-    const { rows } = await query(`${sel} ORDER BY ${order} LIMIT $${p} OFFSET $${p+1}`, [...params, limit, offset]);
+    const { rows } = await query(`${sel} ORDER BY ${orderTam} LIMIT $${p} OFFSET $${p+1}`, [...params, limit, offset]);
     const { rows: cnt } = await query(`SELECT COUNT(*)::int as t ${baseFrom}`, params);
     // Süper-Streifen der Kategorieseite (Namen zirve/plus nur noch aus Kompatibilität, beide = echte Süper-İlanlar)
     let zirve=[], plus=[];
@@ -387,7 +389,8 @@ router.get('/:uuid', async (req, res) => {
     if (VERBORGEN.includes(rows[0].ilan_durum) && !istEigentuemer)
       return res.status(404).json({ hata: 'İlan bulunamadı' });
     // Paket 26-K: İlanlar von Konten ohne geprüfte Kimlik sind öffentlich unsichtbar (lib/oeffentlich.js), auch per Direktlink
-    if (!istEigentuemer && rows[0].satici_tc_durumu !== 'dogrulandi' && require('../services/tcDogrulama').zorunlu())
+    // Fix 29: Örnek-Vitrin ist ausgenommen (Schild „Örnek“, kein Kimlik-Häkchen, gesperrt für Mesaj/Teklif/Kauf)
+    if (!istEigentuemer && !rows[0].ornek_vitrin && rows[0].satici_tc_durumu !== 'dogrulandi' && require('../services/tcDogrulama').zorunlu())
       return res.status(404).json({ hata: 'İlan bulunamadı' });
     // Fix 20: İlanlar ausgeblendeter Bereiche sind öffentlich unsichtbar, auch per Direktlink (Eigentümer sieht sie)
     if (!istEigentuemer && bereich.gizliId(rows[0].kategori_id)) return res.status(404).json({ hata: 'İlan bulunamadı' });
@@ -439,15 +442,15 @@ router.get('/:uuid/benzer', async (req, res) => {
     // Reihenfolge wie in der Kategorieliste: bezahlte Platzierung zuerst, dann neu.
     // E-Fix #5: test_verisi (Örnek-Abzeichen), created_at, pazarlik, Merkmale (Preiseinheit) wie in der Liste
     const SEL = `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, ${superSql('i')} AS super,
-        i.test_verisi, i.created_at, i.pazarlik, ${videoSuper.videoSql('i')} AS has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
+        i.test_verisi, i.ornek_vitrin, i.ilan_durum, i.created_at, i.pazarlik, ${videoSuper.videoSql('i')} AS has_video, (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
           JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri,
         k.ad AS kategori_ad, k.slug AS kategori_slug,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
         (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1) AS ilk_foto,
         ${require('../lib/degerlendirme').kartPuanSql('i')}
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-      WHERE ${oeffentlichSql('i')}${listeSql('i')} AND i.id <> $1`;
-    const ORD = `ORDER BY (${superSql('i')}) DESC,
+      WHERE ${listeSichtbarSql('i')}${listeSql('i')} AND i.id <> $1`;
+    const ORD = `ORDER BY ${satildiSiraSql('i')}, (${superSql('i')}) DESC,
         i.created_at DESC LIMIT $%L%`;
 
     let gleich = [];
@@ -470,7 +473,7 @@ router.get('/:uuid/benzer', async (req, res) => {
          ${ORD.replace('$%L%', '$3')}`, [z.id, z.kategori_id, fehlt])).rows;
     }
 
-    const norm = r => ({ ...r, ana_foto: r.ana_foto || r.ilk_foto || null, ilk_foto: undefined });
+    const norm = r => require('../lib/oeffentlich').ornekMaske({ ...r, ana_foto: r.ana_foto || r.ilk_foto || null, ilk_foto: undefined });   // Fix 29: Örnek ohne Puan
     res.json({
       kategori: z.kategori_id ? { id: z.kategori_id, ad: z.kategori_ad, slug: z.kategori_slug } : null,
       ilanlar: gleich.map(norm),
@@ -1043,7 +1046,9 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
     const { rows } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$3
       WHERE id=$1 AND user_id=$2 AND ilan_durum='aktif' RETURNING id, uuid, baslik, fiyat`, [il[0].id, req.user.id, alici ? alici.id : null]);
     if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yayında değil' });
-    await meiliSync.deleteListing(String(rows[0].uuid));
+    // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index; offene Satıldı-Fragen zum İlan schließen
+    await meiliSync.syncListing(String(rows[0].uuid));
+    await require('../lib/satildiSoru').ilanKapat(rows[0].id).catch(() => {});
     await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id, detay: alici ? { alici_id: alici.id } : undefined });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satildi', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik, fiyat: rows[0].fiyat, alici: !!alici } });
     if (alici) {
@@ -1133,6 +1138,8 @@ router.post('/:uuid/uzat', authMiddleware, async (req, res) => {
        yayin_durum=CASE WHEN COALESCE(yayin_durum,'canli') IN ('askida','kaldirildi') THEN yayin_durum ELSE 'canli' END,
        hatirlama_gonderildi=false WHERE uuid=$2`, [yeni, req.params.uuid]);
     await meiliSync.syncListing(String(req.params.uuid));
+    // Fix 29 (Punkt 11): bei Verlängerung einmal fragen „Ürününü sattın mı?“ (je Tag und İlan höchstens einmal)
+    require('../lib/satildiSoru').sureSor(ilan.id, 'uzat').catch(() => {});
     res.json({ ok: true, son_gecerlilik: yeni, uzatma_sayisi: (ilan.uzatma_sayisi||0)+1 });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

@@ -12,6 +12,9 @@ router.post('/', authMiddleware, async (req,res)=>{
   let iid=ilan_id;
   if(ilan_uuid){ const {rows}=await query('SELECT id FROM ilanlar WHERE uuid=$1',[ilan_uuid]); iid=rows[0]?.id; }
   if(!iid) return res.status(404).json({hata:'İlan yok'});
+  // Fix 29: Örnek- und verkaufte İlanlar kann man nicht kaufen
+  const {rows:[il]}=await query('SELECT ornek_vitrin, ilan_durum FROM ilanlar WHERE id=$1',[iid]);
+  if(require('../lib/ornekVitrin').sperreYanit(res, il)) return;
   await query('INSERT INTO sepet(user_id,ilan_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[req.user.id,iid]);
   const {rows:c}=await query('SELECT count(*)::int t FROM sepet WHERE user_id=$1',[req.user.id]);
   res.json({ok:true, adet:c[0].t});

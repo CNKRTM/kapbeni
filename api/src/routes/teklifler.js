@@ -48,9 +48,11 @@ router.post('/', authMiddleware, async (req, res) => {
     const { ilan_uuid, teklif_fiyat, mesaj } = req.body || {};
     // Ungueltige Kennung -> 404 statt 500 mit rohem Postgres-Text
     if (!UUID_RE.test(String(ilan_uuid || ''))) return res.status(404).json({ hata: 'İlan bulunamadı' });
-    const { rows: il } = await query('SELECT id,user_id,baslik,ilan_durum,pazarlik,teklife_acik FROM ilanlar WHERE uuid=$1', [ilan_uuid]);
+    const { rows: il } = await query('SELECT id,user_id,baslik,ilan_durum,pazarlik,teklife_acik,ornek_vitrin FROM ilanlar WHERE uuid=$1', [ilan_uuid]);
     if (!il[0]) return res.status(404).json({ hata: 'İlan bulunamadı' });
     if (il[0].user_id === req.user.id) return res.status(400).json({ hata: 'Kendi ilanınıza teklif veremezsiniz' });
+    // Fix 29: Örnek-İlan (403 ornek_ilan) und verkauftes İlan (403 ilan_satildi) nehmen keine Teklifs an
+    if (require('../lib/ornekVitrin').sperreYanit(res, il[0])) return;
     // G3: Blockade + Stundenbremse für neue Konten
     const dl = require('../lib/dolandiricilik');
     if (await dl.engelliMi({ query }, req.user.id, il[0].user_id)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });

@@ -26,8 +26,8 @@ async function nutzerBul(kennung) {
 }
 async function ilanBul(kennung) {
   const k = String(kennung || '');
-  if (UUID_RE.test(k)) return (await query('SELECT id, uuid, user_id, baslik FROM ilanlar WHERE uuid=$1', [k])).rows[0] || null;
-  if (/^\d+$/.test(k)) return (await query('SELECT id, uuid, user_id, baslik FROM ilanlar WHERE id=$1', [Number(k)])).rows[0] || null;
+  if (UUID_RE.test(k)) return (await query('SELECT id, uuid, user_id, baslik, ornek_vitrin FROM ilanlar WHERE uuid=$1', [k])).rows[0] || null;
+  if (/^\d+$/.test(k)) return (await query('SELECT id, uuid, user_id, baslik, ornek_vitrin FROM ilanlar WHERE id=$1', [Number(k)])).rows[0] || null;
   return null;
 }
 
@@ -116,6 +116,8 @@ router.post('/', authMiddleware, async (req, res) => {
     const adGosterim = ['adimla', 'kisaltilmis', 'anonim'].includes(b.ad_gosterim) ? b.ad_gosterim : 'kisaltilmis';
     const ilan = await ilanBul(b.ilan_uuid || b.ilan_id);
     if (!ilan) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    // Fix 29: Örnek-İlanlar kann man nicht bewerten (403 ornek_ilan)
+    if (require('../lib/ornekVitrin').sperreYanit(res, ilan, { satildiPruefen: false })) return;
     const hedef = await nutzerBul(b.degerlendirilen_id);
     if (!hedef || hedef.silindi_at) return res.status(404).json({ hata: 'Kullanıcı bulunamadı' });
     if (hedef.id === req.user.id) return res.status(400).json({ hata: 'Kendinizi değerlendiremezsiniz.' });

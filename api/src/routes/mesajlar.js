@@ -19,12 +19,17 @@ router.post('/konusma', authMiddleware, async (req, res) => {
     const { rows: ilan } = await query('SELECT * FROM ilanlar WHERE uuid=$1', [ilan_uuid]);
     if (!ilan[0]) return res.status(404).json({ hata: 'İlan bulunamadı' });
     if (ilan[0].user_id === req.user.id) return res.status(400).json({ hata: 'Kendi ilanınıza mesaj atamazsınız' });
+    // Fix 29: Örnek-İlan → nie anschreiben (403 ornek_ilan)
+    const ov = require('../lib/ornekVitrin');
+    if (ov.sperreYanit(res, ilan[0], { satildiPruefen: false })) return;
     // G3: Blockade in einer der beiden Richtungen
     if (await dl.engelliMi({ query }, req.user.id, ilan[0].user_id)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });
     let { rows } = await query(
       'SELECT * FROM konusmalar WHERE ilan_id=$1 AND alici_id=$2', [ilan[0].id, req.user.id]
     );
     if (!rows[0]) {
+      // Fix 29: verkauftes İlan → keine neue Konversation (bestehende bleiben unberührt, 403 ilan_satildi)
+      if (ov.sperreYanit(res, ilan[0])) return;
       // G3: neue Konten höchstens 10 neue Konversationen je Stunde
       const lim = await dl.limit({ query }, req.user.id, 'konusma');
       if (lim) return res.status(429).json({ hata: lim.hata, limit: lim.limit });
@@ -103,6 +108,11 @@ router.post('/konusma/:id/mesaj', authMiddleware, async (req, res) => {
     if (!k[0] || (k[0].alici_id !== req.user.id && k[0].satici_id !== req.user.id))
       return res.status(403).json({ hata: 'Yetkisiz' });
     const karsi = k[0].alici_id === req.user.id ? k[0].satici_id : k[0].alici_id;
+    // Fix 29: Konversation zu einem Örnek-İlan → gesperrt (bestehende zu verkauften İlanlar laufen weiter)
+    if (k[0].ilan_id) {
+      const { rows: [ki] } = await query('SELECT ornek_vitrin FROM ilanlar WHERE id=$1', [k[0].ilan_id]);
+      if (require('../lib/ornekVitrin').sperreYanit(res, ki, { satildiPruefen: false })) return;
+    }
     // G3: Blockade + Stundenbremse für neue Konten
     if (await dl.engelliMi({ query }, req.user.id, karsi)) return res.status(403).json({ hata: dl.ENGEL_HATA, engelli: true });
     const lim = await dl.limit({ query }, req.user.id, 'mesaj');
@@ -287,7 +297,9 @@ router.post('/konusma/:id/aldim/onay', authMiddleware, async (req, res) => {
     if (k.ilan_durum === 'aktif') {
       const { rows: up } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$2
         WHERE id=$1 AND ilan_durum='aktif' RETURNING uuid`, [k.ilan_id, k.alici_id]);
-      if (up[0]) { try { await require('../lib/meiliSync').deleteListing(String(up[0].uuid)); } catch (e) { console.warn('[aldim] meili:', e.message); } }
+      // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index (syncListing entscheidet)
+      if (up[0]) { try { await require('../lib/meiliSync').syncListing(String(up[0].uuid)); } catch (e) { console.warn('[aldim] meili:', e.message); } }
+      if (up[0]) require('../lib/satildiSoru').ilanKapat(k.ilan_id).catch(() => {});
       await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: k.ilan_id, detay: { alici_id: k.alici_id, kaynak: 'aldim' } });
     }
     const m = await sistemMesaji(k, req.user.id, 'Satıcı satışı onayladı. Artık birbirinizi değerlendirebilirsiniz.', { olay: 'aldim_onay', teslim_sekli: teslim });

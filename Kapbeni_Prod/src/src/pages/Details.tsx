@@ -31,6 +31,8 @@ import { superUzatAl } from '../lib/super'
 // Paket P3: Nicht-gefunden-Fall (İlan gelöscht/abgelaufen, während die Seite offen ist oder aus einer Liste)
 import BulunamadiSayfa from '../components/kb/BulunamadiSayfa'
 import { kimlikGerekliHatasi } from '../components/kb/KimlikGerekliModal'
+// Fix 29: Rückfrage „Ürününü sattın mı? / Ürünü aldın mı?“
+import SatildiSoruKutu from '../components/kb/SatildiSoruKutu'
 
 interface Props {
   listing: Listing
@@ -49,6 +51,8 @@ interface Props {
   /** Paket P3: Knöpfe der „İlan bulunamadı“-Ansicht */
   onAnasayfa?: () => void
   onKesfet?: () => void
+  /** Fix 29: Knopf „İlan ver“ im Örnek-Hinweis */
+  onOpenSell?: () => void
 }
 
 // Gleiche Status-Farben und Etiketten wie im Panel (pages/Dashboard.tsx),
@@ -71,7 +75,7 @@ const REPORT_TYPES = [
   { v: 'diger', l: 'Diğer' },
 ]
 
-export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted, onAnasayfa, onKesfet }: Props) {
+export default function Details({ listing, onBack, onToggleFavorite, onStartChat, onViewSeller, onSelectListing, onSelectCategory, onEdit, onDeleted, onAnasayfa, onKesfet, onOpenSell }: Props) {
   const [showPhone, setShowPhone] = useState(false)
   // Paket P3: die Detail-API kennt das İlan nicht (mehr) → „İlan bulunamadı“
   const [yok, setYok] = useState(false)
@@ -96,6 +100,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
     pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; eldenTeslim: boolean; kargoVar: boolean
     tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean; telefon: string | null; durumKod: string
     ornek: boolean
+    ornekVitrin: boolean
   }>(null)
   const [saticiBilgi, setSaticiBilgi] = useState<{ no: string | null; kayit: string | null }>({ no: null, kayit: null })
   // G1: Bewertungen des Verkäufers je Rolle
@@ -253,7 +258,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           kiralikArac: data.kiralik_arac === true,
           telefon: data.satici_telefon || null,
           durumKod: String(data.durum || ''),
-          ornek: data.test_verisi === true,
+          ornek: data.test_verisi === true || data.ornek_vitrin === true,
+          ornekVitrin: data.ornek_vitrin === true,
         })
         setSellerUuid(data.satici_uuid || (data.user_id != null ? String(data.user_id) : null))
         setIlanNumId(data.id != null ? Number(data.id) : null)
@@ -436,6 +442,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Teklif nur bei „Pazarlık payı var“ und aktivem İlan (Punkt 8; die API prüft dasselbe)
   const teklifMoeglich = !!ek && ek.pazarlik && ek.teklifeAcik && ek.ilanDurum === 'aktif' && !kiraArt
   const satildi = ek?.ilanDurum === 'satildi'
+  // Fix 29: Örnek-Vitrin – kein Mesaj/Teklif/Kauf/Takip, kein Kimlik-Häkchen, kein Puan; Hinweis „Sen de ilan ver!“
+  const ornekV = !!ek?.ornekVitrin || !!listing.ornekVitrin
   const turEtiket = ek && listing.price ? t(fiyatTuru(ek.pazarlik && !kiraArt)) : ''
   // Teslim şekli nur bei Waren (nicht Emlak/Kiralama)
   const teslimText = ek && ek.anaSlug && !kiraArt && ek.anaSlug !== 'emlak'
@@ -561,7 +569,17 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             {listing.category && <span className="kb-eyebrow">{listing.category}</span>}
             <h1 dir="auto">{listing.title}</h1>
             <div className="kb-det-fiyat">{formatFiyat(listing.price)}{birim && <small className="kb-birim">{birim}</small>}</div>
-            {(ek?.ornek || listing.ornek) && (
+            {ornekV ? (
+              <div className="kb-ornek-kutu" role="note" data-testid="ornek-kutu">
+                <p><i className="ti ti-flask" /> {t('Bu bir örnek ilandır. Sen de ilan ver!')}</p>
+                <span className="kb-det-ornek" style={{ margin: 0 }}>{t('Örnek ilanlar sitenin görünümünü gösterir; satışta değildir. Mesaj, teklif ve satın alma kapalıdır.')}</span>
+                {onOpenSell && (
+                  <button type="button" className="kb-btn kb-btn-red" onClick={() => onOpenSell()} data-testid="ornek-ilan-ver">
+                    <i className="ti ti-plus" /> {t('İlan ver')}
+                  </button>
+                )}
+              </div>
+            ) : (ek?.ornek || listing.ornek) && (
               <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> {t('Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.')}</p>
             )}
             {(turEtiket || satildi) && (
@@ -577,7 +595,18 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             {/* Sitzung 21: Besitzer einer yayındaki İlan – Kasten „İlanını öne çıkar“ */}
             {isOwner && ek?.ilanDurum === 'aktif' && <SuperSahipKutu ilanId={listing.id} ilanNumId={ilanNumId} />}
 
-            {!isOwner && (
+            {/* Fix 29 (Punkt 12): Frage „Ürününü sattın mı? / Ürünü aldın mı?“ – solange offen */}
+            {user && !ornekV && ek?.ilanDurum === 'aktif' && (
+              <SatildiSoruKutu ilanUuid={String(listing.id)} onDegisti={(d) => {
+                if (d === 'satildi' || d === 'zaten_satildi') setEk((e) => (e ? { ...e, ilanDurum: 'satildi' } : e))
+              }} />
+            )}
+            {/* Fix 29 (Punkt 9): verkauft – keine neue Nachricht, kein Teklif, kein Kauf */}
+            {!isOwner && satildi && !ornekV && (
+              <p className="kb-satildi-kutu" role="note" data-testid="satildi-kutu"><i className="ti ti-circle-check" />
+                <span>{t('Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez. Önceki mesajlaşmalarına Mesajlar bölümünden ulaşabilirsin.')}</span></p>
+            )}
+            {!isOwner && !ornekV && !satildi && (
               <div className={`kb-det-knopf${teklifMoeglich ? '' : ' tek'}`}>
                 <button type="button" className="kb-btn kb-btn-red" onClick={() => onStartChat(listing)}>
                   <i className="ti ti-message-circle" /> {t('Mesaj gönder')}
@@ -591,7 +620,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               </div>
             )}
             {/* Fix 8a (E8): Hinweis nach dem Stand des letzten eigenen Teklif statt immer „iletildi“ */}
-            {!isOwner && (() => {
+            {!isOwner && !ornekV && (() => {
               const son = teklifGecmisi[0]
               const st = son ? String(son.status || '') : (teklifOk ? 'bekliyor' : '')
               if (!st) return null
@@ -602,10 +631,10 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               if (st === 'suresi_doldu' || st === 'suresi-doldu') return <p className="kb-det-hint" role="status"><i className="ti ti-clock" aria-hidden="true" /> {teklifMoeglich ? t('Teklifinin süresi doldu. İstersen yeni bir teklif verebilirsin.') : t('Teklifinin süresi doldu.')}</p>
               return null
             })()}
-            {!isOwner && ek && !satildi && (kiraArt
+            {!isOwner && ek && !satildi && !ornekV && (kiraArt
               ? <p className="kb-det-hint">{t('Fiyat, tarih ve teslim detaylarını ilan sahibiyle Mesajlar üzerinden konuşun.')}</p>
               : !ek.pazarlik && listing.price > 0 && <p className="kb-det-hint">{t('Sabit fiyatlı ilan: teklif verilemez. Sorularını ilan sahibine Mesajlar üzerinden iletebilirsin.')}</p>)}
-            {user && !isOwner && ilanNumId && (
+            {user && !isOwner && ilanNumId && !ornekV && (!satildi || takip) && (
               <button type="button" className={`kb-det-takip${takip ? ' on' : ''}`} onClick={handleTakip} aria-pressed={takip}>
                 <i className={`ti ${takip ? 'ti-bell-ringing' : 'ti-bell'}`} />
                 {takip ? t('Takip ediliyor') : t('İlanı takip et')}{takipSayisi > 0 ? ` · ${takipSayisi}` : ''}
@@ -625,7 +654,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                       onClick={() => onViewSeller(sellerUuid)} data-testid="satici-adi-link"><bdi>{saticiAdi}</bdi></button></b>
                   : <b><bdi>{saticiAdi}</bdi></b>}
                 {kurumsalMi && kurumsal?.firma_adi && listing.sellerName && listing.sellerName !== kurumsal.firma_adi && <small><bdi>{listing.sellerName}</bdi></small>}
-                <div className="tags">
+                {/* Fix 29: Örnek-Vitrin – kein Kimlik-Häkchen, kein Rozet */}
+                {!ornekV && <div className="tags">
                   {/* Fix 16: geprüfter Geschäftskunde → nur der grüne Block (GuvenRozeti), kein schwarzer Chip davor */}
                   {!kurumsalDogrulandi(kurumsalMi, kurumsal?.kayitli, tcDogrulandi ? 'dogrulandi' : null) &&
                     <span className={`kb-det-tag${kurumsalMi ? ' kur' : ''}`}>{kurumsalMi ? t('Kurumsal satıcı') : t('Bireysel satıcı')}</span>}
@@ -633,11 +663,12 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                   <GuvenRozeti kurumsal={kurumsalMi} kayitliSatici={kurumsalMi && kurumsal?.kayitli} kayitTarihi={saticiBilgi.kayit}
                     tcDurumu={tcDogrulandi ? 'dogrulandi' : ek?.tcKayitli ? 'bekliyor' : null} />
                   {tcDogrulandi && <a className="kb-det-how" href="#/kimlik-dogrulama">{t('Nasıl doğrulanır?')}</a>}
-                </div>
+                </div>}
+                {ornekV && <div className="tags"><span className="kb-det-tag">{t('Örnek satıcı')}</span></div>}
               </div>
             </div>
             {/* Paket B (P4): aufklappbar mit Verteilung, Teilnoten und Kommentaren */}
-            {saticiPuan && sellerUuid && (saticiPuan.satici?.say || 0) > 0
+            {ornekV ? null : saticiPuan && sellerUuid && (saticiPuan.satici?.say || 0) > 0
               ? <div style={{ marginTop: 10 }}><PuanAcilir kullaniciId={sellerUuid} rol="satici" ort={saticiPuan.satici.ort} say={saticiPuan.satici.say} /></div>
               : saticiPuan && <div className="kb-dg-ozet" style={{ marginTop: 10 }}><PuanRoller puan={saticiPuan} /></div>}
             <div className="kb-det-uye">
@@ -656,7 +687,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
                 </button>
               )}
               {/* Sammelliste 2, Punkt 10: Nummer nur, wenn der Verkäufer „Telefonla aranmak istiyorum“ gewählt hat; Anruf mit einem Tipp */}
-              {!isOwner && ek?.telefon && (showPhone ? (
+              {!isOwner && !ornekV && ek?.telefon && (showPhone ? (
                 <a className="kb-btn kb-btn-ghost kb-btn-sm" href={`tel:${ek.telefon}`} data-testid="satici-ara">
                   <i className="ti ti-phone-call" /> {telefonGoster(ek.telefon)}
                 </a>

@@ -12,6 +12,7 @@ import { Listing, ve, DURUM_SECENEKLERI } from '../api'
 import { aramaYap, oneriGetir, SIRALAMALAR, type AramaFiltre, type AramaSonuc, type AramaAlan, type Siralama } from '../api/arama'
 import ProductCard from '../components/ProductCard'
 import KbSlider from '../components/kb/KbSlider'
+import SuperNot from '../components/kb/SuperNot'   // Fix 29
 import { KatEtiket } from '../components/kb/KatIcon'
 import { KbMehrHinweis } from '../components/kb/KbScrollHint'
 import { useKategoriAgac, type Category } from '../data/kategoriAgac'
@@ -516,6 +517,7 @@ export default function Discover({
         {superIlanlar.length > 0 && filtreSayisi === 0 && !searchTerm && (
           <div className="kb-disc-sup">
             <div className="kb-disc-st"><span className="kb-eyebrow">{t('Süper ilanlar')}</span></div>
+            <SuperNot ilanlar={superIlanlar} style={{ margin: '0 0 8px' }} />
             <KbSlider min={[150, 220]} label={t('Süper ilanlar')}>
               {superIlanlar.map((l) => (
                 <ProductCard key={l.id} listing={mitFav(l)} isGridView super onSelect={() => onSelectProduct(l)} onToggleFavorite={onToggleFavorite} />

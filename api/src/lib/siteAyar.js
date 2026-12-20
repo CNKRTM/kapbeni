@@ -82,7 +82,14 @@ const IPTAL_ALANLAR = [
   ['musteri_iptal_saat', 'Müşteri iptali süresi (satın almadan sonra saat, 0 = süresiz)', 0, 0, 8760],
 ];
 
-const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k)];
+// Fix 29 (Burak 20.12.2026): Örnek-Vitrin und Satıldı-Sichtbarkeit (lib/ornekVitrin.js liest dieselben Schlüssel, 15 s Cache)
+const VITRIN_ALANLAR = [
+  ['ornek_vitrin_degisim', 'Örnek ilan değişimi açık: her yeni gerçek ilan bir örnek ilanı yayından kaldırır (1 = açık, 0 = kapalı)', 1, 0, 1],
+  ['satildi_ilanlari_goster', 'Satıldı ilanları listelerde göster (1 = açık, 0 = kapalı)', 1, 0, 1],
+  ['satildi_gizle_esik', 'Satıldı ilanları gizleme eşiği (bu sayıda gerçek yayındaki ilandan itibaren listelerde görünmez)', 1000, 1, 1000000],
+];
+
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k), ...VITRIN_ALANLAR.map(([k]) => k)];
 
 function jsonOku(s) {
   try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
@@ -119,7 +126,7 @@ function dogrula(body) {
     }
     yeni[k] = JSON.stringify(o);
   }
-  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR, ...IPTAL_ALANLAR]) {
+  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR, ...IPTAL_ALANLAR, ...VITRIN_ALANLAR]) {
     if (!(k in b)) continue;
     const s = String(b[k] ?? '').trim();
     const n = Number(s);
@@ -173,4 +180,4 @@ async function iptalAyar(query) {
   return { acik: w('musteri_iptal_acik') === 1, kesintiYuzde: w('musteri_iptal_kesinti_yuzde'), saat: w('musteri_iptal_saat') };
 }
 
-module.exports = { IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };
+module.exports = { VITRIN_ALANLAR, IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

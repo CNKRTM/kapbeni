@@ -28,6 +28,7 @@ import DuyuruBandi from '../components/kb/DuyuruBandi'
 import { useIcerik, metin } from '../lib/icerik'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
+import SuperNot from '../components/kb/SuperNot'   // Fix 29: Erklärhinweis (Örnek-Teil nur mit Örnek-Karten)
 import { t, yerel } from '../lib/dil'
 import { useIller, tuerkischGleich } from '../data/iller'
 
@@ -259,6 +260,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         </div>
         {/* Gestaltung 21 §3: Hinweis über der Reihe; Platz für einen evtl. „Reklam“-Vermerk (klärt der Anwalt) */}
         <p className="kb-f-hint" style={{ margin: '-10px 0 10px' }}>{t('Öne çıkan ilanlar · dönüşümlü gösterilir')}</p>
+        <SuperNot ilanlar={supers} />
         <KbSlider min={[150, 230]} label={t('Süper ilanlar')}>
           {supers.map((l) => (
             <ProductCard

@@ -25,7 +25,8 @@ const TERCIH = {
 // Kanal: Angebote 'teklifler', alles andere 'mesajlar' (Android-Kanäle, Ton folgt in Paket D).
 // 'mesaj' und 'kimlik' schicken ihre Push weiter selbst (eigener Text) → hier nicht automatisch.
 const PUSH_OTOMATIK = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme',
-  'degerlendirme_hatirlatma', 'satis']);
+  'degerlendirme_hatirlatma', 'satis',
+  'satildi_soru', 'satildi_alici']);   // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ (lib/satildiSoru.js)
 // Paket D1: Art der Push (Schalter unter Hesabım › Bildirimler + Android-Kanal, lib/push.js TURLER)
 const pushTur = (tip) => {
   const t = String(tip);
@@ -88,7 +89,8 @@ function pushAt(userId, tip, baslik, icerik, link, push, bildirimId, kaynakTip =
 // Fix 16 (E2E3): Live-Hinweis + Ton auf der offenen Website auch bei Teklif (bisher nur Chat-Nachrichten).
 // Socket-Ereignis 'olay' (lib/canli.js) mit demselben Schlüssel wie die Push (bildirim:<id>:<tip>), damit die
 // SPA ein Ereignis aus Socket und Push (App im Vordergrund) nur einmal zeigt. Chat ('mesaj') sendet seins selbst.
-const CANLI_TIPLER = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme', 'satis', 'benzer_super']);
+const CANLI_TIPLER = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme', 'satis', 'benzer_super',
+  'satildi_soru', 'satildi_alici']);
 async function canliOlay(userId, tip, baslik, icerik, link, bildirimId, kaynakTip, kaynakId) {
   try {
     if (!CANLI_TIPLER.has(tip)) return;

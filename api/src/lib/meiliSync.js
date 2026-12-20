@@ -24,7 +24,9 @@ const CINSIYET_KAT = { 'kadin-giyim': 'Kadın', 'erkek-giyim': 'Erkek', 'kiz-coc
 const DOC_SELECT = `
   SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.kategori_id, i.sehir, i.ilce, i.durum, i.created_at,
          i.pazarlik, i.has_video, i.boost_bitis, ${superSql('i')} AS super_aktif, i.test_verisi,
-         (${oeffentlichSql('i', { bereich: false })}${require('./oeffentlich').listeSql('i')}) AS sichtbar,
+         i.ilan_durum, i.ornek_vitrin,
+         -- Fix 29: verkaufte İlanlar bleiben im Index (Schild „Satıldı“); ob sie erscheinen, entscheidet die Suche
+         (${oeffentlichSql('i', { bereich: false, satildi: true })}${require('./oeffentlich').listeSql('i')}) AS sichtbar,
          kb_gorunen_ad(u) AS u_ad, NULL::text AS u_soyad, u.satici_puan_ort AS u_sp_ort, u.satici_puan_say AS u_sp_say,
          u.hesap_tipi AS u_tip,
          k.ad AS kategori_ad, k.slug AS kategori_slug,
@@ -72,7 +74,9 @@ function toDoc(i) {
     sehir_n: falten(i.sehir),
     ilce_n: falten(i.ilce),
     ana_foto: i.ana_foto || '',
-    ilan_durum: 'aktif',
+    ilan_durum: i.ilan_durum === 'satildi' ? 'satildi' : 'aktif',
+    satildi: i.ilan_durum === 'satildi' ? 1 : 0,   // Fix 29: Sortierung verfügbare vor verkauften
+    ornek_vitrin: !!i.ornek_vitrin,               // Fix 29: Schild „Örnek“, Puan ausgeblendet
     marka,
     durum: i.durum || '',
     oz,
@@ -83,8 +87,8 @@ function toDoc(i) {
     test_verisi: !!i.test_verisi,
     satici_ad: satici,
     // G1: Verkäuferschnitt für die Sterne auf der Karte (nur wenn ≥ 1 Bewertung)
-    satici_puan_ort: i.u_sp_say > 0 ? Number(i.u_sp_ort) : null,
-    satici_puan_say: Number(i.u_sp_say) || 0,
+    satici_puan_ort: i.u_sp_say > 0 && !i.ornek_vitrin ? Number(i.u_sp_ort) : null,
+    satici_puan_say: i.ornek_vitrin ? 0 : (Number(i.u_sp_say) || 0),
     // Fix 9 (G2): Satıcı tipi für Kartenabzeichen „Kurumsal satıcı“ und Filter (bireysel | kurumsal)
     satici_tipi: i.u_tip === 'kurumsal' ? 'kurumsal' : 'bireysel',
     one_cikan: oneCikan,
@@ -131,7 +135,7 @@ const EINSTELLUNGEN = {
   searchableAttributes: ['baslik_n', 'oz_n', 'kategori_n', 'aciklama_n'],
   filterableAttributes: ['kat', 'ana_kat', 'kategori_slug', 'kategori_id', 'sehir', 'sehir_n', 'ilce', 'ilce_n',
     'fiyat', 'durum', 'marka', 'has_video', 'pazarlik', 'ilan_durum', 'oz', 'created_at', 'super', 'super_bitis', 'satici_tipi'],
-  sortableAttributes: ['created_at', 'fiyat', 'one_cikan', 'super', 'super_bitis'],
+  sortableAttributes: ['created_at', 'fiyat', 'one_cikan', 'super', 'super_bitis', 'satildi'],
   // Gewählte Sortierung (Fiyat ↑/↓, En yeni) gilt streng; ohne Sortierung („Önerilen“) zählen Relevanz,
   // danach Hervorhebung und Aktualität (auch bei leerer Suche). Treffer enthalten immer alle Wörter
   // (matchingStrategy 'all' in routes/arama.js), deshalb darf 'sort' vorn stehen.
@@ -150,7 +154,7 @@ async function einstellungenSetzen() {
 async function reindexAll() {
   try {
     await einstellungenSetzen()
-    const r = await pool.query(`${DOC_SELECT} WHERE ${oeffentlichSql('i', { bereich: false })}${require('./oeffentlich').listeSql('i')}`)
+    const r = await pool.query(`${DOC_SELECT} WHERE ${oeffentlichSql('i', { bereich: false, satildi: true })}${require('./oeffentlich').listeSql('i')}`)
     const docs = r.rows.map(toDoc)
     if (docs.length) {
       for (let k = 0; k < docs.length; k += 500) await ilanlarIndex.addDocuments(docs.slice(k, k + 500))

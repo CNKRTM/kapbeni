@@ -1580,6 +1580,21 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-card.kb-card-kapali .ph img,.kb-card.kb-card-kapali .ph picture{filter:grayscale(1);opacity:.55}
 .kb-card.kb-card-kapali .pr,.kb-card.kb-card-kapali .ft{opacity:.6}
 .kb-kapali-etiket{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:1;background:var(--ink);color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:999px;white-space:nowrap}
+/* Fix 29: Satıldı-Karte – Bild nur leicht zurückgenommen, Schild rot */
+.kb-card.kb-card-satildi .ph img,.kb-card.kb-card-satildi .ph picture{filter:grayscale(.6);opacity:.7}
+.kb-kapali-etiket.satildi{background:var(--red);letter-spacing:.04em;text-transform:uppercase}
+/* Fix 29: Örnek-Hinweis auf der Detailseite und Süper-Erklärung */
+.kb-ornek-kutu{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:var(--bg);border:1px dashed var(--line);box-shadow:var(--kb-shadow-sm)}
+.kb-ornek-kutu p{margin:0;font-weight:700;color:var(--ink);display:flex;gap:8px;align-items:center}
+.kb-satildi-kutu{display:flex;gap:8px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#fdecea;color:var(--ink);font-size:13.5px;line-height:1.45}
+.kb-satildi-kutu i{color:var(--red);font-size:18px}
+.kb-soru-kutu{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:#fff;border:2px solid var(--red);box-shadow:var(--kb-shadow-md)}
+.kb-soru-kutu .bas{font-weight:800;font-size:15px;color:var(--ink)}
+.kb-soru-kutu .alt{font-size:13px;color:var(--ink2);line-height:1.45}
+.kb-soru-kutu .kn{display:flex;gap:8px;flex-wrap:wrap}.kb-soru-kutu .kn .kb-btn{flex:1 1 140px;justify-content:center}
+.kb-super-not{display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:var(--ink2);line-height:1.45}
+.kb-super-not i{color:#f5b700;font-size:16px;margin-top:1px}
+.kb-super-not a{color:var(--red);font-weight:700;white-space:nowrap}
 /* Punkt 14: „+“ auf der Detailseite flach in der Leiste (ragte 22 px über „Mesaj gönder“) */
 .kb-bnav .plus.flach{margin-top:0;width:44px;height:44px;min-height:44px;border-width:0;box-shadow:0 3px 10px rgba(229,57,53,.35);align-self:center}
 .kb-bnav .plus.flach>i{font-size:22px}

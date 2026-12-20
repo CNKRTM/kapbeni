@@ -318,6 +318,7 @@ async function cronLauf() {
   // 1) Läuft in ≤ 24 h ab und wurde nicht erst innerhalb des letzten Tages gekauft/verlängert (sonst sofortige Meldung bei 1-Tages-Süper)
   const { rows: yarin } = await pool.query(`UPDATE ilanlar i SET super_uyari_at = now()
      WHERE i.boost_type='super' AND i.boost_bitis > now() AND i.boost_bitis <= now() + interval '24 hours' AND i.super_uyari_at IS NULL
+       AND NOT COALESCE(i.ornek_vitrin,false)   -- Fix 29: Örnek-Süper meldet nie einen Ablauf
        AND NOT EXISTS (SELECT 1 FROM super_hareketleri h WHERE h.ilan_id=i.id AND h.created_at > i.boost_bitis - interval '25 hours')
      RETURNING i.id, i.uuid, i.baslik, i.user_id, i.boost_bitis`);
   for (const r of yarin) {
@@ -331,6 +332,7 @@ async function cronLauf() {
   // 2) Abgelaufen → zurücksetzen (boost_bitis bleibt als Verlauf stehen)
   const { rows: biten } = await pool.query(`UPDATE ilanlar SET boost_type=NULL, boost_kalan_gun=0, super_uyari_at=NULL
      WHERE boost_type='super' AND boost_bitis IS NOT NULL AND boost_bitis <= now()
+       AND NOT COALESCE(ornek_vitrin,false)   -- Fix 29: Örnek-Süper endet nur durch Ablösung (lib/ornekVitrin.js), ohne Bildirim
      RETURNING id, uuid, baslik, user_id, boost_bitis`);
   for (const r of biten) {
     // Fix 3 (Punkt 12): Ablauf durch İade/Storno verursacht (letzte Bewegung = iade, Ende = Zeitpunkt der İade) →

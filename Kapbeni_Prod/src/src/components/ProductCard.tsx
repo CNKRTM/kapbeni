@@ -46,6 +46,9 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
   const isFav = istFavori(favIds, listing.id, listing.isFavorite)
   const sifir = listing.durumKod === 'sifir' || listing.condition === 'Sıfır'
   const ort = [listing.location, listing.date].filter(Boolean).join(' · ')
+  // Fix 29 (Punkt 9): verkaufte İlanlar bleiben mit Schild „Satıldı“ in Listen (hinter den verfügbaren)
+  const satildi = listing.ilanDurum === 'satildi'
+  const kapali = listing.yayinda === false || satildi
 
   const fav = (e: React.MouseEvent) => {
     setPop(false)
@@ -55,7 +58,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
 
   return (
     <article
-      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''}${istSuper || listing.super ? ' kb-super-rahmen' : ''}${listing.yayinda === false ? ' kb-card-kapali' : ''} ${className}`}
+      className={`kb-card${isGridView ? '' : ' liste'}${istSuper ? ' super' : ''}${istSuper || listing.super ? ' kb-super-rahmen' : ''}${kapali ? ' kb-card-kapali' : ''}${satildi ? ' kb-card-satildi' : ''} ${className}`}
       onClick={onSelect}
       onKeyDown={(e) => { if (e.key === 'Enter') onSelect() }}
       tabIndex={0}
@@ -70,7 +73,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         {/* D3: Muster-İlan sichtbar kennzeichnen */}
         {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
         {/* Fix-Paket 2 (Punkt 7): Favorit, der nicht mehr veröffentlicht ist – nicht als aktiv zeigen */}
-        {listing.yayinda === false && <span className="kb-kapali-etiket">{listing.ilanDurum === 'satildi' ? t('Satıldı') : t('Yayında değil')}</span>}
+        {kapali && <span className={`kb-kapali-etiket${satildi ? ' satildi' : ''}`}>{satildi ? t('Satıldı') : t('Yayında değil')}</span>}
         {!favGizle && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}

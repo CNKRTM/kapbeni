@@ -86,5 +86,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" · {fiyat} · {sehir}": "“{ilan}” · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "“{ilan}” · {fiyat}",
   "\"{ilan}\" · {sehir}": "“{ilan}” · {sehir}",
+  // Fix 29: Satıldı-Rückfrage
+  "Ürününü sattın mı?": "Did you sell your item?",
+  "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.": "Is \"{ilan}\" still for sale? If you sold it, you can mark the listing as sold with one tap.",
+  "Ürünü aldın mı?": "Did you get the item?",
+  "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.": "If you got \"{ilan}\" from the seller, you can let us know with one tap.",
+  "Hatırlatma: Ürününü sattın mı?": "Reminder: Did you sell your item?",
+  "Hatırlatma: Ürünü aldın mı?": "Reminder: Did you get the item?",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "\"{ilan}\" will be marked as sold within 48 hours. If it is still for sale, choose \"Still for sale\".",
+  "İlanın Satıldı olarak işaretlendi": "Your listing was marked as sold",
+  "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": The buyer reported receiving the item and there was no objection within 48 hours.",
 }
 export default s

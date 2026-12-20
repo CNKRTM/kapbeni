@@ -86,5 +86,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" · {fiyat} · {sehir}": "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}": "\"{ilan}\" · {sehir}",
+  // Fix 29: Satıldı-Rückfrage
+  "Ürününü sattın mı?": "هل بعت منتجك؟",
+  "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.": "هل لا يزال \"{ilan}\" معروضًا للبيع؟ إذا بعته يمكنك وضع علامة «تم البيع» على الإعلان بلمسة واحدة.",
+  "Ürünü aldın mı?": "هل استلمت المنتج؟",
+  "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.": "إذا استلمت \"{ilan}\" من البائع يمكنك الإبلاغ بلمسة واحدة.",
+  "Hatırlatma: Ürününü sattın mı?": "تذكير: هل بعت منتجك؟",
+  "Hatırlatma: Ürünü aldın mı?": "تذكير: هل استلمت المنتج؟",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "سيتم وضع علامة «تم البيع» على \"{ilan}\" خلال 48 ساعة. إذا كان لا يزال معروضًا للبيع فاختر «لا يزال معروضًا للبيع».",
+  "İlanın Satıldı olarak işaretlendi": "تم وضع علامة «تم البيع» على إعلانك",
+  "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": أبلغ المشتري باستلام المنتج ولم يصل أي اعتراض خلال 48 ساعة.",
 }
 export default s

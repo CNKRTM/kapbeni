@@ -91,6 +91,16 @@ export const VORLAGEN: string[] = [
   "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}",
+  // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ (api/src/lib/satildiSoru.js METIN)
+  "Ürününü sattın mı?",
+  "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.",
+  "Ürünü aldın mı?",
+  "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.",
+  "Hatırlatma: Ürününü sattın mı?",
+  "Hatırlatma: Ürünü aldın mı?",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.",
+  "İlanın Satıldı olarak işaretlendi",
+  "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.",
 ]
 
 /** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */

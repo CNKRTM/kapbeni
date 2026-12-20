@@ -16,16 +16,20 @@ const GESPERRTE_NUTZER = `'banlı','banli','askida','parked'`
 // Paket 26-K (Burak 08.12.2026): İlanlar von Konten ohne geprüfte Kimlik sind unsichtbar, bis die Kimlik
 // geprüft ist. Reine Abfragebedingung – an den İlanlar selbst wird nichts geändert (Bestand bleibt, wie er ist).
 // Notschalter TC_DOGRULAMA_MODU=kapali hebt die Bedingung auf.
+// Fix 29: Örnek-Vitrin-İlanlar (ornek_vitrin) sind ausgenommen – sie tragen immer das Schild „Örnek“,
+// zeigen kein Kimlik-Häkchen und sind für Mesaj/Teklif/Kauf gesperrt (lib/ornekVitrin.js).
 function kimlikSql(a) {
   if (!require('../services/tcDogrulama').zorunlu()) return ''
   return `
-    AND EXISTS (SELECT 1 FROM users kdu WHERE kdu.id=${a}.user_id AND kdu.tc_dogrulama_durumu='dogrulandi')`
+    AND (COALESCE(${a}.ornek_vitrin,false)
+         OR EXISTS (SELECT 1 FROM users kdu WHERE kdu.id=${a}.user_id AND kdu.tc_dogrulama_durumu='dogrulandi'))`
 }
 
 // Fix 20: İlanlar in ausgeblendeten Bereichen (Araç, Emlak, Kiralama; lib/bereich.js) sind nicht öffentlich.
 // { bereich: false } nur für den Meili-Index: der bleibt vollständig, die Suche filtert zur Abfragezeit.
-function oeffentlichSql(a = 'i', { bereich = true } = {}) {
-  return `(${a}.ilan_durum='aktif'
+// Fix 29: { satildi: true } lässt zusätzlich verkaufte İlanlar zu (nur Listen, siehe listeSichtbarSql).
+function oeffentlichSql(a = 'i', { bereich = true, satildi = false } = {}) {
+  return `(${satildi ? `${a}.ilan_durum IN ('aktif','satildi')` : `${a}.ilan_durum='aktif'`}
     AND COALESCE(${a}.yayin_durum,'canli') NOT IN ('askida','sona_erdi','kaldirildi')
     AND COALESCE(${a}.parked,false)=false
     AND NOT EXISTS (SELECT 1 FROM users gsp WHERE gsp.id=${a}.user_id AND gsp.durum IN (${GESPERRTE_NUTZER}))${kimlikSql(a)}${bereich ? require('./bereich').sql(a) : ''})`
@@ -50,6 +54,7 @@ const ILAN_FELDER = [
   'teslimat_elden', 'teslimat_kargo', 'goruntulenme', 'favori_sayisi', 'created_at', 'updated_at',
   'has_video', 'video_url', 'video_poster_url', 'video_durum', 'pazarlik', 'teklife_acik',
   'ilan_no', 'ilan_numarasi', 'boost_type', 'boost_bitis', 'test_verisi',
+  'ornek_vitrin',   // Fix 29: Schild „Örnek“, Mesaj/Teklif/Kauf gesperrt
 ]
 /** Zusatzfelder der Listen-Abfrage (Joins/Unterabfragen). */
 const LISTE_EK = [
@@ -85,15 +90,25 @@ function videoFiltre(o, row) {
   return o
 }
 
+// Fix 29: Örnek-Vitrin zeigt keinen Puan und kein Kimlik-Häkchen des (Muster-)Verkäufers.
+function ornekMaske(o) {
+  if (!o || !o.ornek_vitrin) return o
+  for (const k of ['satici_puan_ort', 'alici_puan_ort', 'satici_telefon']) if (k in o) o[k] = null
+  for (const k of ['satici_puan_say', 'alici_puan_say']) if (k in o) o[k] = 0
+  for (const k of ['satici_tc_dogrulandi', 'satici_tc_kayitli', 'satici_kayitli_satici']) if (k in o) o[k] = false
+  if ('satici_tc_durumu' in o) o.satici_tc_durumu = 'yok'
+  return o
+}
+
 function oeffentlichListe(row) {
-  return videoFiltre(auswahl(row, [...ILAN_FELDER, ...LISTE_EK]), row || {})
+  return ornekMaske(videoFiltre(auswahl(row, [...ILAN_FELDER, ...LISTE_EK]), row || {}))
 }
 
 /** Eine İlan-Zeile für die öffentliche Detailansicht (fremder Betrachter). */
 function oeffentlichDetay(row) {
   const o = auswahl(row, [...ILAN_FELDER, ...DETAY_EK])
   if (Array.isArray(o.fotograflar)) o.fotograflar = o.fotograflar.map((f) => auswahl(f, FOTO_FELDER))
-  return videoFiltre(o, row || {})
+  return ornekMaske(videoFiltre(o, row || {}))
 }
 
 // Fix 28 (Burak 20.12.2026): Testdaten ohne Foto (z. B. kurzlebige İlanlar der automatischen Tests) erscheinen
@@ -103,4 +118,15 @@ function listeSql(a = 'i') {
   return ` AND NOT (COALESCE(${a}.test_verisi,false) AND NOT EXISTS (SELECT 1 FROM ilan_fotograflar tvf WHERE tvf.ilan_id=${a}.id))`
 }
 
-module.exports = { listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }
+// Fix 29 (Punkt 9): Listen zeigen verkaufte İlanlar mit Schild „Satıldı“ hinter den verfügbaren, solange der
+// Admin-Schalter an ist und die Grenze echter verfügbarer İlanlar (satildi_gizle_esik) nicht erreicht ist.
+// Zähler, Süper-Leisten und der Austausch zählen weiter nur aktive İlanlar (oeffentlichSql).
+function listeSichtbarSql(a = 'i', opts = {}) {
+  return oeffentlichSql(a, { ...opts, satildi: require('./ornekVitrin').satildiSichtbar() })
+}
+/** ORDER-BY-Präfix: verfügbare vor verkauften. */
+function satildiSiraSql(a = 'i') {
+  return `(${a}.ilan_durum='satildi') ASC`
+}
+
+module.exports = { listeSichtbarSql, satildiSiraSql, ornekMaske, listeSql, oeffentlichSql, oeffentlichListe, oeffentlichDetay, ILAN_FELDER }

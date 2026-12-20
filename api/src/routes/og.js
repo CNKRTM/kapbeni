@@ -102,7 +102,7 @@ router.get('/ilan/:id', async (req, res) => {
       const { rows: [i] } = await query(`SELECT i.uuid, i.baslik, i.aciklama, i.fiyat, i.sehir, ${anaFotoSql('i')} AS foto,
           (SELECT z.google_id FROM kategoriler k JOIN kategoriler z ON z.id = ANY(k.yol)
             WHERE k.id = i.kategori_id AND z.google_id IS NOT NULL ORDER BY array_position(k.yol, z.id) DESC LIMIT 1) AS google
-        FROM ilanlar i WHERE ${UUID_RE.test(id) ? 'i.uuid=$1::uuid' : 'i.id=$1::int'} AND ${oeffentlichSql('i')}`, [id]);
+        FROM ilanlar i WHERE ${UUID_RE.test(id) ? 'i.uuid=$1::uuid' : 'i.id=$1::int'} AND ${oeffentlichSql('i', { satildi: true })}`, [id]);   // Fix 29: verkaufte bleiben teilbar
       if (i) {
         const teile = [fiyatTL(i.fiyat), i.sehir].filter(Boolean).join(' · ');
         const metin = kisa(i.aciklama, 160);

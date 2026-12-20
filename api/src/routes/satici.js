@@ -75,14 +75,15 @@ router.get('/:id/ilanlar', async (req, res) => {
     if (!u.rows[0]) return res.json({ ilanlar: [] })
     const r = await pool.query(
       // E-Fix #5: test_verisi (Örnek-Abzeichen), pazarlik, Merkmale (Preiseinheit), Foto-Rückfall wie in der Liste
-      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, i.test_verisi, i.pazarlik, ${require('../lib/videoSuper').videoSql('i')} AS has_video,   -- K6: Video nur bei Süper
+      `SELECT i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.durum, i.created_at, i.test_verisi, i.ornek_vitrin, i.ilan_durum, i.pazarlik, ${require('../lib/videoSuper').videoSql('i')} AS has_video,   -- K6: Video nur bei Süper
               ${require('../lib/superIlan').superSql('i')} AS super,
               (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
           JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri, k.ad AS kategori_ad, k.slug AS kategori_slug,
               COALESCE((SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1),
                        (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id ORDER BY sira LIMIT 1)) AS ana_foto
        FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id
-       WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').oeffentlichSql('i')} ORDER BY i.created_at DESC LIMIT 60`, [u.rows[0].id])
+       WHERE i.user_id = $1 AND ${require('../lib/oeffentlich').listeSichtbarSql('i')}
+       ORDER BY ${require('../lib/oeffentlich').satildiSiraSql('i')}, i.created_at DESC LIMIT 60`, [u.rows[0].id])   // Fix 29: Satıldı hinten
     res.json({ ilanlar: r.rows })
   } catch (err) {
     console.error('[satici/ilanlar]', err.message)

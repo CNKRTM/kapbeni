@@ -86,5 +86,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" · {fiyat} · {sehir}": "«{ilan}» · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}": "«{ilan}» · {fiyat}",
   "\"{ilan}\" · {sehir}": "«{ilan}» · {sehir}",
+  // Fix 29: Satıldı-Rückfrage
+  "Ürününü sattın mı?": "Ви продали свій товар?",
+  "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.": "«{ilan}» ще продається? Якщо ви продали товар, позначте оголошення як продане одним дотиком.",
+  "Ürünü aldın mı?": "Ви отримали товар?",
+  "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.": "Якщо ви отримали «{ilan}» від продавця, повідомте про це одним дотиком.",
+  "Hatırlatma: Ürününü sattın mı?": "Нагадування: ви продали свій товар?",
+  "Hatırlatma: Ürünü aldın mı?": "Нагадування: ви отримали товар?",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "«{ilan}» буде позначено як продане через 48 годин. Якщо товар ще продається, виберіть «Ще продається».",
+  "İlanın Satıldı olarak işaretlendi": "Ваше оголошення позначено як продане",
+  "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "«{ilan}»: покупець повідомив про отримання товару, заперечень протягом 48 годин не надійшло.",
 }
 export default s

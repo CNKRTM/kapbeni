@@ -121,12 +121,14 @@ function meiliGruppen(s) {
   return g
 }
 // Fix 20: ausgeblendete Bereiche (lib/bereich.js) über die Wurzel-Kategorie ausschließen; der Index selbst bleibt vollständig
-const basisFilter = () => ['ilan_durum = "aktif"', bereich.meiliFilter()].filter(Boolean).join(' AND ')
+// Fix 29: verkaufte İlanlar nur, solange lib/ornekVitrin.satildiSichtbar() (Admin-Schalter + Grenze echter İlanlar)
+const basisFilter = () => [require('../lib/ornekVitrin').satildiSichtbar() ? 'ilan_durum IN ["aktif", "satildi"]' : 'ilan_durum = "aktif"',
+  bereich.meiliFilter()].filter(Boolean).join(' AND ')
 const filterAus = (g, ohne = []) => [basisFilter(), ...Object.entries(g).filter(([k]) => !ohne.includes(k)).flatMap(([, v]) => v)].join(' AND ')
 
 const RUECKGABE = ['uuid', 'baslik', 'aciklama', 'fiyat', 'kategori_ad', 'kategori_slug', 'sehir', 'ilce', 'ana_foto',
   'durum', 'created_at', 'oz', 'has_video', 'pazarlik', 'satici_ad', 'one_cikan', 'test_verisi', 'satici_puan_ort', 'satici_puan_say',
-  'super', 'super_bitis', 'satici_tipi']
+  'super', 'super_bitis', 'satici_tipi', 'ilan_durum', 'ornek_vitrin']
 const hitZuIlan = (h) => ({
   uuid: h.uuid, baslik: h.baslik, fiyat: h.fiyat, kategori_ad: h.kategori_ad, kategori_slug: h.kategori_slug,
   sehir: h.sehir, ilce: h.ilce, ana_foto: h.ana_foto, durum: h.durum, created_at: h.created_at,
@@ -136,12 +138,15 @@ const hitZuIlan = (h) => ({
   super: !!h.super && Number(h.super_bitis) > Date.now(),
   satici_puan_ort: h.satici_puan_ort ?? null, satici_puan_say: h.satici_puan_say || 0,
   satici_tipi: h.satici_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel',
+  ilan_durum: h.ilan_durum === 'satildi' ? 'satildi' : 'aktif', ornek_vitrin: !!h.ornek_vitrin,   // Fix 29
 })
 
 async function meiliSuche(s, alanlar, strategie = 'all') {
   const g = meiliGruppen(s)
   const qn = falten(s.q)
-  const sort = s.siralama === 'en-yeni' ? ['created_at:desc'] : s.siralama === 'ucuz' ? ['fiyat:asc'] : s.siralama === 'pahali' ? ['fiyat:desc'] : undefined
+  const sort0 = s.siralama === 'en-yeni' ? ['created_at:desc'] : s.siralama === 'ucuz' ? ['fiyat:asc'] : s.siralama === 'pahali' ? ['fiyat:desc'] : []
+  // Fix 29: verfügbare immer vor verkauften (nur nötig, solange verkaufte überhaupt erscheinen)
+  const sort = require('../lib/ornekVitrin').satildiSichtbar() ? ['satildi:asc', ...sort0] : (sort0.length ? sort0 : undefined)
   const ozSecim = alanlar.filter((a) => a.tip === 'secim').map((a) => 'oz.' + a.alan_adi)
   const ozSayi = alanlar.filter((a) => a.tip === 'sayi').map((a) => 'oz.' + a.alan_adi)
   // Facette → Gruppe, deren eigener Filter beim Zählen weggelassen wird
@@ -198,7 +203,7 @@ const PG_FROM = `FROM ilanlar i
   LEFT JOIN kategoriler k2 ON k2.id=k.ust_id`
 
 function pgWhere(s) {
-  const w = [oeffentlichSql('i') + require('../lib/oeffentlich').listeSql('i')]; const p = []
+  const w = [require('../lib/oeffentlich').listeSichtbarSql('i') + require('../lib/oeffentlich').listeSql('i')]; const p = []   // Fix 29
   const add = (v) => { p.push(v); return '$' + p.length }
   for (const wort of falten(s.q).split(' ').filter(Boolean).slice(0, 8)) {
     const varianten = [wort, ...(SYNONYME[wort] || [])]
@@ -231,12 +236,14 @@ function pgWhere(s) {
 
 async function pgSuche(s, alanlar) {
   const { where, params } = pgWhere(s)
-  const order = s.siralama === 'en-yeni' ? 'i.created_at DESC' : s.siralama === 'ucuz' ? 'i.fiyat ASC, i.created_at DESC'
+  const order0 = s.siralama === 'en-yeni' ? 'i.created_at DESC' : s.siralama === 'ucuz' ? 'i.fiyat ASC, i.created_at DESC'
     : s.siralama === 'pahali' ? 'i.fiyat DESC, i.created_at DESC'
     : `(${superSql('i')}) DESC, i.created_at DESC`
+  const order = `${require('../lib/oeffentlich').satildiSiraSql('i')}, ${order0}`   // Fix 29
   const n = params.length
   const { rows } = await query(`SELECT i.uuid, i.baslik, left(i.aciklama, 200) AS aciklama, i.fiyat, k.ad AS kategori_ad, k.slug AS kategori_slug,
       i.sehir, i.ilce, i.durum, i.created_at, ${require('../lib/videoSuper').videoSql('i')} AS has_video, i.pazarlik, i.test_verisi, ${superSql('i')} AS super,
+      i.ilan_durum, i.ornek_vitrin,
       (CASE WHEN ${superSql('i')} THEN 3 ELSE 0 END) AS one_cikan,
       (SELECT kb_gorunen_ad(u) FROM users u WHERE u.id=i.user_id) AS ad,
       ${require('../lib/degerlendirme').kartPuanSql('i')},
@@ -269,7 +276,7 @@ async function pgSuche(s, alanlar) {
   }
   const toplam = cnt.rows[0].c
   return {
-    ilanlar: rows,
+    ilanlar: rows.map(require('../lib/oeffentlich').ornekMaske),
     toplam, sayfa: s.sayfa, toplamSayfa: Math.ceil(toplam / s.limit),
     facetler: { kat: katO, ana_kat: anaO, sehir: obj(sehir), ilce: obj(ilce), durum: obj(durum), videolu: cnt.rows[0].v, satici_tipi: obj(stip), oz },
     istatistik: { fiyat: fiyat.rows[0].mn != null ? { min: fiyat.rows[0].mn, max: fiyat.rows[0].mx } : null, oz: {} },

@@ -22,7 +22,7 @@ router.get('/boosted', async (req, res) => {
       SELECT i.id, i.uuid, i.baslik, i.fiyat, i.sehir, i.ilce, i.boost_type, i.boost_bitis, true AS super, i.ilan_no, i.ilan_numarasi, i.views,
              kb_gorunen_ad(u) AS satici_ad,
              (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) AS ana_foto,
-             i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, ${require('../lib/degerlendirme').kartPuanSql('i')}, k.ad AS kategori_ad, k.slug AS kategori_slug,
+             i.created_at, i.durum, i.pazarlik, i.has_video, i.test_verisi, i.ornek_vitrin, ${require('../lib/degerlendirme').kartPuanSql('i')}, k.ad AS kategori_ad, k.slug AS kategori_slug,
              -- Stufe E: Merkmale mitliefern (z. B. fiyat_birimi → „/gün“ auch auf Süper-Karten)
              (SELECT json_object_agg(t.alan_adi, v.deger) FROM ilan_ozellik_degerleri v
                 JOIN kategori_ozellik_tanimlari t ON t.id=v.tanim_id WHERE v.ilan_id=i.id) AS ozellik_degerleri
@@ -30,9 +30,9 @@ router.get('/boosted', async (req, res) => {
       -- Stufe B: vorher ohne Statuspruefung (auch pasif/moderasyonda erschienen)
       -- Sitzung 21: nur echte, laufende Süper-İlanlar (vorher jeder boost_type, auch ohne Ablaufdatum)
       WHERE ${oeffentlichSql('i')}${require('../lib/oeffentlich').listeSql('i')} AND ${superSql('i')} ${katSql}
-      ORDER BY RANDOM() LIMIT 20
+      ORDER BY COALESCE(i.ornek_vitrin,false) ASC, RANDOM() LIMIT 20   -- Fix 29: echte Süper vor Örnek-Süper
     `, slug ? [slug] : []);
-    res.json(rows);
+    res.json(rows.map(require('../lib/oeffentlich').ornekMaske));
   } catch (err) {
     console.error('[ilanlar/boosted]', err.message);
     res.status(500).json({ error: 'Sunucu hatası' });
@@ -72,6 +72,9 @@ router.post('/:id/takip', authMiddleware, async (req, res) => {
       await pool.query(`DELETE FROM ilan_takipciler WHERE ilan_id=$1 AND user_id=$2`, [ilan_id, user_id]);
       res.json({ takip: false });
     } else {
+      // Fix 29: Örnek- und verkaufte İlanlar kann man nicht neu verfolgen (Beenden bleibt immer möglich)
+      const { rows: [il] } = await pool.query('SELECT ornek_vitrin, ilan_durum FROM ilanlar WHERE id=$1', [ilan_id]);
+      if (require('../lib/ornekVitrin').sperreYanit(res, il)) return;
       await pool.query(
         `INSERT INTO ilan_takipciler (ilan_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
         [ilan_id, user_id]);

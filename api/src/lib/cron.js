@@ -62,6 +62,7 @@ plan('ilan_park', '0 9 * * *', async () => {
     `);
     for (const r of topark) {
       await pool.query(`UPDATE ilanlar SET parked = TRUE, parked_at = NOW() WHERE id = $1`, [r.id]);
+      await require('./satildiSoru').sureSor(r.id, 'park');   // Fix 29: bei Ablauf „Ürününü sattın mı?“
       sendEmail(r.email, 'İlanınız parklandı — Kapbeni',
         `Merhaba ${r.ad_soyad},\n\n"${r.baslik}" başlıklı ilanınızın yayın süresi doldu ve parklandı.\n\nhttps://kapbeni.com/ilanim\n\nKapbeni Ekibi`);
       console.log(`[CRON] İlan parked: #${r.id} (${r.baslik}) -> ${r.email}`);
@@ -239,8 +240,9 @@ plan('ilan_sure', '0 8 * * *', async () => {
   try {
     const { syncListing } = require('./meiliSync');
     const { rows } = await pool.query(`UPDATE ilanlar SET yayin_durum='sona_erdi'
-       WHERE COALESCE(yayin_durum,'canli')='canli' AND son_gecerlilik IS NOT NULL AND son_gecerlilik < NOW() RETURNING uuid`);
+       WHERE COALESCE(yayin_durum,'canli')='canli' AND son_gecerlilik IS NOT NULL AND son_gecerlilik < NOW() RETURNING id, uuid`);
     for (const r of rows) await syncListing(String(r.uuid));
+    for (const r of rows) await require('./satildiSoru').sureSor(r.id, 'sure');   // Fix 29: bei Ablauf „Ürününü sattın mı?“
     console.log(`[CRON] İlan süresi: ${rows.length} ilan sona erdi`);
   } catch (err) { console.error('[CRON] İlan süresi hatası:', err.message); }
 });
@@ -324,6 +326,18 @@ plan('arama_gecmisi', '5 4 * * *', async () => {
 plan('video_super', '40 4 * * *', async () => {
   try { const o = await require('./videoSuper').gunlukLauf(); if (o.silinen || o.isaretlenen || o.temizlenen) console.log('[CRON] Video/Süper:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Video/Süper hatası:', err.message); }
+});
+
+// Fix 29 (Burak 20.12.2026): Örnek-Vitrin – neue echte İlanlar lösen Muster-İlanlar ab (lib/ornekVitrin.js,
+// Admin-Schalter ornek_vitrin_degisim). Alle 2 Minuten; Testdaten zählen nie.
+plan('ornek_vitrin', '*/2 * * * *', async () => {
+  try { const o = await require('./ornekVitrin').degisimLauf(); if (o.gezaehlt || o.super_gezaehlt) console.log('[CRON] Örnek vitrin:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Örnek vitrin hatası:', err.message); }
+});
+// Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ – neue Anlässe, Erinnerungen, 48-Std.-Regel (lib/satildiSoru.js)
+plan('satildi_soru', '25 * * * *', async () => {
+  try { const o = await require('./satildiSoru').lauf(); if (Object.values(o).some(Boolean)) console.log('[CRON] Satıldı sorusu:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Satıldı sorusu hatası:', err.message); }
 });
 
 // Beim Start nachholen (90 s Verzögerung, damit DB/Meili bereit sind)

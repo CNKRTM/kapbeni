@@ -871,6 +871,7 @@ app.get('/admin/api/site-ayarlari/sistem', adminAuth, async (req, res) => {
       limitler: SA.LIMIT_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
       fatura: SA.FATURA_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
       iptal: SA.IPTAL_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),
+      vitrin: SA.VITRIN_ALANLAR.map(([anahtar, ad, standart, min, max]) => ({ anahtar, ad, standart, min, max })),   // Fix 29
       duzenleyebilir: Y.darf(req, 'ayarlar', 'duzenle'),
     });
   } catch (e) { hataYanit(res, e); }
