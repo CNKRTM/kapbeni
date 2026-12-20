@@ -134,7 +134,13 @@ test('v1.34.0 Satıldı: per uuid, nur Eigentümer, nur aktiv, raus aus dem Inde
     assert.strictEqual((await q('SELECT ilan_durum FROM ilanlar WHERE id=$1', [il.id])).rows[0].ilan_durum, 'satildi');
     // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index (die Suche filtert nach satildiSichtbar)
     assert.strictEqual(await indexWarten(il.uuid, true), true, 'bleibt im Index');
-    assert.strictEqual((await q("SELECT count(*)::int n FROM musteri_olaylari WHERE user_id=$1 AND olay='ilan_satildi' AND hedef_id=$2", [sahip, String(il.uuid)])).rows[0].n, 1);
+    // Fix 30: olay.kaydet läuft ohne await (fire-and-forget) – kurz auf das Ereignis warten, sonst gelegentlich 0 statt 1
+    let olayN = 0;
+    for (let i = 0; i < 20 && olayN === 0; i++) {
+      olayN = (await q("SELECT count(*)::int n FROM musteri_olaylari WHERE user_id=$1 AND olay='ilan_satildi' AND hedef_id=$2", [sahip, String(il.uuid)])).rows[0].n;
+      if (olayN === 0) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.strictEqual(olayN, 1);
     // zweites Mal: nicht mehr aktiv → 404; Unsinn-Kennung → 404
     assert.strictEqual((await api('PUT', `/ilanlar/${il.uuid}/satildi`, { token: t, body: {} })).status, 404);
     assert.strictEqual((await api('PUT', '/ilanlar/abc/satildi', { token: t, body: {} })).status, 404);
