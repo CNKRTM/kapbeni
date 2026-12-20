@@ -100,10 +100,13 @@ test('Auswahl: gleiche Kategorie, Stadt vor Preis, Preisband, alle Ausschlüsse,
       ORDER BY id LIMIT 1`);
     const { rows: [k2] } = await c.query(`SELECT id FROM kategoriler WHERE id NOT IN (SELECT kategori_id FROM ilanlar WHERE kategori_id IS NOT NULL)
       AND id <> $1 ORDER BY id LIMIT 1`, [k.id]);
-    const ilan = async (o) => (await c.query(`INSERT INTO ilanlar(user_id, kategori_id, baslik, fiyat, sehir, ilan_durum, yayin_durum, test_verisi, boost_type, boost_bitis)
+    const ilanRoh = async (o) => (await c.query(`INSERT INTO ilanlar(user_id, kategori_id, baslik, fiyat, sehir, ilan_durum, yayin_durum, test_verisi, boost_type, boost_bitis)
       VALUES($1,$2,$3,$4,$5,$6,$7,true,$8,$9) RETURNING id`,
       [o.user || SATICI, o.kat || k.id, 'fix6 ' + o.ad, o.fiyat, o.sehir || 'Ankara', o.durum || 'aktif', o.yayin || 'canli',
         o.super === false ? null : 'super', o.super === false ? null : (o.bitis || new Date(Date.now() + 86400000))])).rows[0].id;
+    // Fix 28: Listen zeigen Testdaten nur mit Foto – jedes Testİlan bekommt ein Platzhalterfoto
+    const ilan = async (o) => { const id = await ilanRoh(o);
+      await c.query("INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,'https://example.invalid/test.jpg',0,true)", [id]); return id };
     const F = await ilan({ ad: 'F favorit', fiyat: 1000, super: false });
     const A = await ilan({ ad: 'A izmir nah', fiyat: 1100, sehir: 'İzmir' });
     const B = await ilan({ ad: 'B ankara', fiyat: 3000 });

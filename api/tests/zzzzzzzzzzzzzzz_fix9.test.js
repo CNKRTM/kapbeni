@@ -70,6 +70,8 @@ async function testIlan(baslik, extra = {}) {
     VALUES($1,3,$2,'Örnek veri: Fix 9 Test, wird sofort entfernt.',$3,'az_kullanilmis','aktif','İstanbul','Kadıköy',true,true,true) RETURNING id, uuid`,
   [GEWERBE, `${MARKE} ${baslik}`, extra.fiyat || 1500]);
   ilanIds.push(i.id);
+  // Fix 28: Listen/Suche zeigen Testdaten nur mit Foto – Platzhalterfoto
+  await q("INSERT INTO ilan_fotograflar(ilan_id,url,sira,ana_foto) VALUES($1,'https://example.invalid/test.jpg',0,true)", [i.id]);
   return i;
 }
 
