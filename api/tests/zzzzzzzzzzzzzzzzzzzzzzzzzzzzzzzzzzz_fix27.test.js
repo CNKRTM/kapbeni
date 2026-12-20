@@ -13,6 +13,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { q, pool, api, tokenFuer, TESTKONTO } = require('./_hilfe');
+const { oeffentlichSql } = require('../src/lib/oeffentlich');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SPA = path.join(ROOT, 'Kapbeni_Prod', 'src');
@@ -25,7 +26,7 @@ const angelegt = [];
 async function testIlanMitFoto() {
   const { rows } = await q(`SELECT i.id, i.uuid::text AS uuid, f.url FROM ilanlar i
       JOIN users u ON u.id=i.user_id JOIN ilan_fotograflar f ON f.ilan_id=i.id
-     WHERE i.test_verisi AND u.test_verisi AND u.id <> ALL(ARRAY[1,547,548]) AND i.ilan_durum='aktif'
+     WHERE i.test_verisi AND u.test_verisi AND u.id <> ALL(ARRAY[1,547,548]) AND ${oeffentlichSql('i')}
        AND f.url LIKE '/uploads/ilanlar/%.webp'
      ORDER BY f.ana_foto DESC, f.sira LIMIT 1`);
   assert.ok(rows[0], 'Test-İlan mit Foto vorhanden');
