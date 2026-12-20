@@ -193,13 +193,14 @@ test('Punkt 7: jede öffentlich sichtbare Anzeige steht im Suchindex (Meili)', a
 });
 
 test('Punkt 7: 824/825 sind absichtlich nicht öffentlich (Kimlik des Verkäufers nicht geprüft, Paket 26-K)', async (t) => {
-  const r = await q(`SELECT i.id, i.ilan_durum, i.yayin_durum, u.tc_dogrulama_durumu,
+  const r = await q(`SELECT i.id, i.ilan_durum, i.yayin_durum, u.tc_dogrulama_durumu, COALESCE(i.ornek_vitrin,false) AS ornek,
                             ${require('../src/lib/oeffentlich').oeffentlichSql('i')} AS sichtbar
                        FROM ilanlar i JOIN users u ON u.id=i.user_id WHERE i.id IN (824, 825) ORDER BY i.id`);
   if (r.rows.length !== 2) return t.skip('İlanlar 824/825 nicht vorhanden');
   const zorunlu = require('../src/services/tcDogrulama').zorunlu();
   for (const row of r.rows) {
-    if (zorunlu && row.tc_dogrulama_durumu !== 'dogrulandi') {
+    // Fix 29: Örnek-Vitrin-İlanlar sind von der Kimlik-Regel ausgenommen (Schild „Örnek“, Mesaj/Teklif gesperrt)
+    if (zorunlu && row.tc_dogrulama_durumu !== 'dogrulandi' && !row.ornek) {
       assert.strictEqual(row.sichtbar, false, `${row.id}: unsichtbar wegen Kimlik-Regel`);
     } else if (row.ilan_durum === 'aktif' && !['askida', 'sona_erdi', 'kaldirildi'].includes(row.yayin_durum)) {
       assert.strictEqual(row.sichtbar, true, `${row.id}: veröffentlicht → muss sichtbar sein`);

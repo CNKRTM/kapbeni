@@ -20,7 +20,7 @@ const s: Record<string, string> = {
   'Süper İlanlar öne çıkarılan ilanlardır.': 'Super listings are featured listings.',
   'Buradaki ilanlar örnektir – sen de ilanını Süper yap.': 'The listings here are samples – make your listing Super too.',
   'Süper İlan nedir? →': 'What is a Super listing? →',
-  'İlan „Satıldı“ etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'The listing stays visible with a “Sold” label; new messages and offers are not possible. You can republish it later. Was the item sold?',
+  'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'The listing stays visible with a “Sold” label; new messages and offers are not possible. You can republish it later. Was the item sold?',
   'Bu bir örnek ilandır. Mesaj, teklif ve satın alma yapılamaz. Sen de ilan verebilirsin!': 'This is a sample listing. Messages, offers and purchases are not possible. Post your own listing too!',
   'Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez.': 'This item has been sold. No new messages or offers can be sent to the seller for this listing.',
   'Satıldı': 'Sold',

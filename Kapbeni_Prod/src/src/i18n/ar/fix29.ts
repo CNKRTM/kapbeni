@@ -20,7 +20,7 @@ const s: Record<string, string> = {
   'Süper İlanlar öne çıkarılan ilanlardır.': 'الإعلانات المميزة هي إعلانات بارزة.',
   'Buradaki ilanlar örnektir – sen de ilanını Süper yap.': 'الإعلانات هنا تجريبية – اجعل إعلانك مميزًا أنت أيضًا.',
   'Süper İlan nedir? →': 'ما هو الإعلان المميز؟ ←',
-  'İlan „Satıldı“ etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'يبقى الإعلان ظاهرًا مع علامة «تم البيع»، ولا يمكن استقبال رسائل أو عروض جديدة. يمكنك إعادة نشره لاحقًا. هل تم بيع المنتج؟',
+  'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'يبقى الإعلان ظاهرًا مع علامة «تم البيع»، ولا يمكن استقبال رسائل أو عروض جديدة. يمكنك إعادة نشره لاحقًا. هل تم بيع المنتج؟',
   'Bu bir örnek ilandır. Mesaj, teklif ve satın alma yapılamaz. Sen de ilan verebilirsin!': 'هذا إعلان تجريبي. لا يمكن إرسال رسائل أو عروض أو الشراء. انشر إعلانك أنت أيضًا!',
   'Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez.': 'تم بيع هذا المنتج. لا يمكن إرسال رسائل أو عروض جديدة إلى البائع بخصوص هذا الإعلان.',
   'Satıldı': 'تم البيع',

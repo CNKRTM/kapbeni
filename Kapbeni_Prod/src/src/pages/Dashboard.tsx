@@ -102,7 +102,7 @@ const DURUM_ROZET: Record<string, [string, string]> = {
   gizli: ['Yayından kaldırıldı', 'red'],   // Stufe C2: vom Admin ausgeblendet, Grund kommt als Bildirim
 }
 const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil', { titel: string; text: string; ok: string; icon: string }> = {
-  satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan „Satıldı“ etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
+  satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
   pasif: { titel: 'Yayından kaldır', text: 'İlan aramalarda ve vitrinde görünmez, “Yayında değil” sekmesine taşınır. İstediğin zaman yeniden yayınlayabilirsin.', ok: 'Yayından kaldır', icon: 'eye-off' },
   yeniden: { titel: 'Yeniden yayınla', text: 'İlan 30 gün süreyle yeniden yayına alınır.', ok: 'Yeniden yayınla', icon: 'refresh' },
   sil: { titel: 'İlanı sil', text: 'İlan kalıcı olarak silinir ve Arşiv sekmesinde kaydı kalır. Bu işlem geri alınamaz.', ok: 'Evet, sil', icon: 'trash' },

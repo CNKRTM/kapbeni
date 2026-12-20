@@ -13,7 +13,8 @@ const KAEUFER = 71;   // Ayşe Yılmaz (Seed-Testkunde)
 /** Aktives Inserat eines anderen Testkontos (nie users.id=1). */
 async function fremdesTestinserat(nicht) {
   const { rows } = await q(`SELECT i.id, i.uuid, i.user_id FROM ilanlar i JOIN users u ON u.id=i.user_id
-    WHERE u.test_verisi AND u.id<>$1 AND u.id<>1 AND i.ilan_durum='aktif' ORDER BY i.id LIMIT 1`, [nicht]);
+    WHERE u.test_verisi AND u.id<>$1 AND u.id<>1 AND i.ilan_durum='aktif'
+      AND NOT COALESCE(i.ornek_vitrin,false) ORDER BY i.id LIMIT 1`, [nicht]);   // Fix 29: Örnek-İlanlar sind für Mesaj gesperrt
   if (!rows[0]) throw new Error('kein aktives Testinserat');
   return rows[0];
 }
@@ -131,7 +132,8 @@ test('v1.34.0 Satıldı: per uuid, nur Eigentümer, nur aktiv, raus aus dem Inde
     const t = await tokenFuer(sahip);
     assert.strictEqual((await api('PUT', `/ilanlar/${il.uuid}/satildi`, { token: t, body: {} })).status, 200);
     assert.strictEqual((await q('SELECT ilan_durum FROM ilanlar WHERE id=$1', [il.id])).rows[0].ilan_durum, 'satildi');
-    assert.strictEqual(await indexWarten(il.uuid, false), false, 'nicht mehr im Index');
+    // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index (die Suche filtert nach satildiSichtbar)
+    assert.strictEqual(await indexWarten(il.uuid, true), true, 'bleibt im Index');
     assert.strictEqual((await q("SELECT count(*)::int n FROM musteri_olaylari WHERE user_id=$1 AND olay='ilan_satildi' AND hedef_id=$2", [sahip, String(il.uuid)])).rows[0].n, 1);
     // zweites Mal: nicht mehr aktiv → 404; Unsinn-Kennung → 404
     assert.strictEqual((await api('PUT', `/ilanlar/${il.uuid}/satildi`, { token: t, body: {} })).status, 404);

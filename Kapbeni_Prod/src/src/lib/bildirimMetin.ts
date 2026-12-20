@@ -91,7 +91,7 @@ export const VORLAGEN: string[] = [
   "\"{ilan}\" · {fiyat} · {sehir}",
   "\"{ilan}\" · {fiyat}",
   "\"{ilan}\" · {sehir}",
-  // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ (api/src/lib/satildiSoru.js METIN)
+  // Fix 29: "Ürününü sattın mı? / Ürünü aldın mı?" (api/src/lib/satildiSoru.js METIN)
   "Ürününü sattın mı?",
   "\"{ilan}\" hâlâ satışta mı? Sattıysan ilanını tek dokunuşla Satıldı olarak işaretleyebilirsin.",
   "Ürünü aldın mı?",

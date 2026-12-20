@@ -20,7 +20,7 @@ const s: Record<string, string> = {
   'Süper İlanlar öne çıkarılan ilanlardır.': 'Супер-оголошення — це виділені оголошення.',
   'Buradaki ilanlar örnektir – sen de ilanını Süper yap.': 'Тут показано приклади – зробіть і своє оголошення Супер.',
   'Süper İlan nedir? →': 'Що таке Супер-оголошення? →',
-  'İlan „Satıldı“ etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'Оголошення залишається видимим із позначкою «Продано»; нові повідомлення та пропозиції неможливі. Пізніше його можна опублікувати знову. Товар продано?',
+  'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'Оголошення залишається видимим із позначкою «Продано»; нові повідомлення та пропозиції неможливі. Пізніше його можна опублікувати знову. Товар продано?',
   'Bu bir örnek ilandır. Mesaj, teklif ve satın alma yapılamaz. Sen de ilan verebilirsin!': 'Це приклад оголошення. Повідомлення, пропозиції та купівля неможливі. Розмістіть і своє оголошення!',
   'Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez.': 'Цей товар продано. За цим оголошенням не можна надіслати продавцю нові повідомлення чи пропозиції.',
   'Satıldı': 'Продано',
