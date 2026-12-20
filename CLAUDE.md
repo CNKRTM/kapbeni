@@ -3309,3 +3309,43 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
   - Sichtbare Browser-Prüfung offen (Burak in Chrome).
 - Bericht `uebergabe/28-fix26-ergebnis.md`.
 - End-Zustand: Bereichs-Schalter 0, Kampagne aus, yz_bulut_aktif 0, yz_otomatik_* 1, musteri_iptal_acik an (Standard), Test-Admins aus, paketler 2–6 aus, pm2 alle online, Health 200.
+## 20.12.2026 – Fix 27: Süper-Bildirim führt zum İlan, Push-Tipp beim App-Start, Push mit Produktbild, neues Bildirim-Symbol, Süper-Musterkarte (Web v1.131.0, App 0.29.0)
+- Süper-Bildirim (`super_yarin`, `super_bitti`, `lib/superIlan.js` `superUzatLink`) verlinkt `/#/ilan/<uuid>?super=uzat` statt `/#/paketler?tip=bireysel`.
+  - Migration `api/migrations/20270106_01_fix27_super_bildirim_link.sql` hat 42 alte Meldungen umgebogen (2 ohne passendes İlan blieben).
+  - Freeze `/opt/_archiv/kapbeni-freeze-20261220-001504`.
+- SPA:
+  - `lib/super.ts` merkt das Verlängern (`superUzatMerke`/`superUzatAl`, sessionStorage `kb_super_uzat`, Ereignis `kapbeni:super-uzat`).
+  - `SuperSahipKutu` scrollt zur Kutu, hebt sie hervor und öffnet die Kasse. In der App nur auf dem Gratisweg (`appUcretsiz`: Süper-Hakkı oder Startaktion, Google-Play-Regel), im Web immer.
+  - Ist das İlan nicht aktiv, zeigt `Details.tsx` einen Hinweis.
+  - Glocke: Süper-Meldungen bekommen Bild und `ilan_kapali`.
+- Push-Tipp:
+  - `lib/push.ts` `pushTipDinle()` hängt den Listener sofort in `main.tsx` ein (vorher erst nach `kaydet()`, deshalb verloren beim Kaltstart). Der Link wird 15 min gemerkt (`kb_push_link`).
+  - `App.tsx` wendet ihn erst nach der Sitzungsprüfung an. Für konto-gebundene Ziele (mesajlar, panel, super=uzat) öffnet sich ohne Anmeldung das Login und danach das Ziel.
+  - `uygulamaIzleme.pushPing()`.
+- Push mit Bild: `push.fcmResim()` wählt aus `ilanId`/`kaynak` das große Foto `_lg` als absolute https-Adresse (`bild.buyukUrl`, `bild.mutlakUrl`), für Mesaj, Teklif und Süper. `webPush.ilanFoto()`.
+- Neues kleines Symbol `ic_stat_kapbeni` (Etikett mit Wagen, weiße Silhouette, mdpi…xxxhdpi) aus `mobil/werkzeuge/bildirim_ikon.py`.
+- Süper-Musterkarte in Paketler:
+  - Foto `public/super/ornek-super-kart.webp` (Ausschnitt aus `hero/kat/elektronik.webp`, BILDQUELLEN).
+  - Abzeichen „Örnek“, „Örnek fiyat“, Hinweis „Örnek görünüm. Gerçek bir ilan değildir.“
+  - Neue Texte in 7 Sprachen (`i18n/*/fix27_super.ts`).
+- `deploy.sh`: Health-Prüfung wartet 45 s statt 15 s. Grund: Der API-Start lädt die CSCA-Masterliste und war direkt nach dem Bauen zweimal langsamer; die Rücksetzung griff korrekt.
+- Test `zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz_fix27` (7). `zzzzzz_giris_baglantisi` wartet jetzt auf das asynchrone `engellendi`-Log (flackerte in Lauf 4).
+- Commits:
+  - `5836804` (Fix), `4113278` (deploy.sh), `98f4f1a` (Release, Tag `v1.131.0`), `968dbee` (Test), `d281371` (Test giris_baglantisi).
+  - Server-Push unterdrückt. Gepusht wurde aus dem Klon per Bundle.
+- Gesamtläufe (`/root/f27-3x.sh`, `/root/f27-lauf{4,5}.sh`, Logs `/root/f27-lauf{1..5}.log`):
+  - Lauf 1 rot (2 Video-Tests in `u_medya`): Der parallele App-Bau hatte zur selben Zeit OOM ausgelöst. Die VM hat nur ca. 2,5 GB RAM, deshalb App-Bau und Suite nie gleichzeitig.
+  - Lauf 2 und 3 grün (474 Tests, 468 ok, 6 übersprungen).
+  - Lauf 4 hatte 1 flackernden Fehler (siehe oben).
+  - Lauf 5 grün (474 Tests, 468 ok, 0 Fehler, 6 übersprungen). Damit 3× grün: Läufe 2, 3 und 5.
+- App 0.29.0 (vc 68, `app-v0.29.0`, App-Commit `0157a6a`, **App-Repo nicht gepusht**).
+  - SHA-256 test `40334777…e680`, testhost `c84fc9c7…adee`.
+  - Symlink `KapBeni-test.apk` → 0.29.0.
+  - Sürüm Yönetimi android/test 0.29.0 (68), 7 Sprachen (`/root/kp-f27-surum.js`).
+  - Gradle unter Windows brauchte `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx2g -Dkotlin.daemon.jvm.options=-Xmx1g"` (mit 4g malloc-Fehler).
+- Handytest auf Buraks Gerät (Konto 547, angemeldet, nichts am Konto geändert):
+  - Einzelne FCM-Pushes über `/root/kp-f27-pushtest.js` (kein Web-Push, keine Bildirim-Zeile). Die push_log-Testzeilen wurden danach gelöscht.
+  - Kaltstart, Hintergrund und Vordergrund funktionieren für Mesaj, Teklif und Süper. Bei Süper öffnete sich die Kasse mit „Süper hakkı kullan (7 kaldı)“; nichts wurde verbraucht.
+  - Bild klein und groß, neues Symbol.
+  - Fotos `uebergabe/29-fix27-handy/`.
+- Bericht `uebergabe/29-fix27-ergebnis.md`.
