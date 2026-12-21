@@ -74,7 +74,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
         {/* Fix-Paket 2 (Punkt 7): Favorit, der nicht mehr veröffentlicht ist – nicht als aktiv zeigen */}
         {kapali && <span className={`kb-kapali-etiket${satildi ? ' satildi' : ''}`}>{satildi ? t('Satıldı') : t('Yayında değil')}</span>}
-        {!favGizle && <button
+        {/* Fix 32: Örnek-Karten ohne Favori-Herz; nur ein schon gemerktes Örnek behält das Herz zum Entfernen */}
+        {!favGizle && !(listing.ornek && !isFav) && <button
           type="button"
           className={`kb-fav${isFav ? ' on' : ''}${pop ? ' pop' : ''}`}
           aria-label={isFav ? t('Favorilerden çıkar') : t('Favorilere ekle')}

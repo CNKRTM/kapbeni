@@ -104,7 +104,7 @@ test('Private Ordner gehen nie nach R2', () => {
     assert.strictEqual(medya.anahtar(p), null, p);
 });
 
-test('İlan ver: Handyfoto 4000×3000 → WebP 1200/480, beide Größen in R2, Cache 1 Jahr / Rand 1 Tag', async () => {
+test('İlan ver: Handyfoto 4000×3000 → WebP 1200/480, beide Größen in R2, Cache 1 Jahr / Rand 1 Stunde', async () => {
   const ilan = await ilanVer(2);
   const lokal = dateienVon(ilan.uuid);
   assert.strictEqual(lokal.length, 4, lokal.join());
@@ -119,7 +119,7 @@ test('İlan ver: Handyfoto 4000×3000 → WebP 1200/480, beide Größen in R2, C
   assert.ok(fs.statSync(path.join(UP, 'ilanlar', lokal[0])).size < 200 * 1024, 'aus ~MB wird < 200 KB');
   const r = await fetch(`${KOK}/uploads/ilanlar/${lokal[0]}`);
   assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.headers.get('cache-control'), 'public, max-age=31536000, s-maxage=86400, immutable');
+  assert.strictEqual(r.headers.get('cache-control'), 'public, max-age=31536000, s-maxage=3600, immutable');
   assert.strictEqual(imzaHatasi, 0, 'jede Anfrage korrekt signiert');
   assert.strictEqual((await q("SELECT count(*)::int c FROM medya_r2 WHERE key LIKE $1 AND durum='yuklendi'", [`ilanlar/${ilan.uuid}_%`])).rows[0].c, 4);
 });

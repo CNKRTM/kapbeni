@@ -21,9 +21,9 @@ const UPLOAD = () => process.env.UPLOAD_DIR || '/var/www/kapbeni/uploads';
 const OEFFENTLICH = ['ilanlar', 'avatars', 'slider', 'site'];
 const TIPLER = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
   '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm' };
-// Browser 1 Jahr (Dateinamen sind eindeutig), Cloudflare-Rand 1 Tag: eine gelöschte Datei
-// verschwindet so spätestens nach 24 h auch aus dem Cache (KVKK), ohne Purge-Token.
-const CACHE = 'public, max-age=31536000, s-maxage=86400, immutable';
+// Browser 1 Jahr (Dateinamen sind eindeutig), Cloudflare-Rand 1 Stunde (Fix 32, Burak 21.12.2026):
+// eine gelöschte Datei verschwindet so spätestens nach 1 h auch aus dem Cache (KVKK), ohne Purge-Token.
+const CACHE = 'public, max-age=31536000, s-maxage=3600, immutable';
 
 const sha = (d) => crypto.createHash('sha256').update(d).digest('hex');
 
