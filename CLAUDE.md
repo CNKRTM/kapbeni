@@ -3349,3 +3349,42 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
   - Bild klein und groß, neues Symbol.
   - Fotos `uebergabe/29-fix27-handy/`.
 - Bericht `uebergabe/29-fix27-ergebnis.md`.
+
+## 20./21.12.2026 – Fix 31: Dreiertest-Befunde – Anfragelimit je Nutzer, Suite-Daten nie öffentlich, Satıldı-Text, Fehler-Toast, Örnek ohne Favori, CDN-Purge, Zustimmung als Overlay, AR-Slider, Chat optimistisch (Web v1.134.0, App 0.30.0)
+- Plan `uebergabe/29-fix31-plan.md`, Bericht `uebergabe/29-fix31-ergebnis.md`, Bilder `uebergabe/29-fix31-bilder/`.
+- **Anfragelimit:**
+  - `lib/istekSiniri.js` bildet den Schlüssel: Nutzer-ID aus dem JWT, sonst IP. In der Testinstanz `u:<id>|<ip>`.
+  - Grenzen pro Minute: `/api` GET 600, Schreiben 120, `/auth/ben` 60.
+  - 429 liefert `kod: COK_FAZLA_ISTEK`.
+  - Frontend: Banner `CokIstekUyari`, Detailseite `BulunamadiSayfa tur=cok_istek` mit „Tekrar dene“.
+- **Suite-Daten:**
+  - Migration `20270108_01_fix31_suite_verisi.sql`: Spalte `suite_verisi` an `ilanlar` und `kategoriler`, gesetzt per Trigger bei `application_name LIKE 'kapbeni-suite%'`.
+  - Die Suite setzt `PGAPPNAME=kapbeni-suite` (`/root/kp15-suite.sh`, Backup `.vor-fix31`); die Testinstanz setzt es im Pool.
+  - Öffentlich ausgefiltert: `listeSql`, kategoriler (`/`, `/flat`, katalog-ceviri, Zählung), Mağaza-Liste und Meili (`suite != true`).
+  - `test_verisi` wird bewusst nicht erzwungen, weil Suite-Tests Ilans ohne Foto anlegen.
+- **Weitere Punkte:**
+  - Satıldı-Text in Dashboard und SatildiSoruKutu.
+  - Toast-Art `hata` mit rotem Symbol.
+  - Örnek nur noch aus `ornek_vitrin`; Örnek-Detail ohne Favori.
+  - Schritt 5 mit kurzer Zustimmung und `HukukOverlay` (HukukSayfasi `gomulu`).
+  - RTL: Slider-Pfeile links.
+  - Chat optimistisch mit Gönderiliyor / Gönderilemedi.
+  - Neue Texte in 7 Sprachen (`i18n/*/fix31.ts`).
+- **CDN-Purge:** `lib/cdnTemizle.js`, aufgerufen aus `medyaDepo.sil()`.
+  - Wirkt nur mit `KAPBENI_CF_ZONE_ID` + `KAPBENI_CF_PURGE_TOKEN` in `/etc/kapbeni.env`. Ein solches Token gibt es nicht, deshalb ist der Purge inaktiv.
+  - Gelöschte Bilder bleiben bis zu 24 h am Edge (`s-maxage=86400`). Offen: Entscheidung Burak.
+- **Tests:**
+  - Neuer Test `zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz_fix31` (12).
+  - `zzzzzzzzzzzzzzz_fix9`: Die Regex erlaubt das Meili-Feld `suite`.
+- **Commits:** `6592240` (Fix), `31b63cc` (Release, Tag `v1.134.0`), `a3802fb` (Test). Nicht gepusht.
+- **Gesamtläufe** (`/root/f31-3x.sh`, 499 Tests):
+  - Durchgang 1 (`/root/f31-d1-lauf*.log`):
+    - Lauf 1 hatte 1 Fehler (fix9-Quelltest, danach angepasst).
+    - Lauf 2 und 3 grün (493 ok, 6 übersprungen).
+  - Durchgang 2 (`/root/f31-lauf*.log`):
+    - Lauf 1 und 3 grün.
+    - Lauf 2 hatte 1 Fehler in `fix8b_p2` „Ratenbremse“. Der Lauf ging über Mitternacht UTC, und die Zählung `olusturma >= CURRENT_DATE` fing neu an. Das ist kein Fix-31-Fehler.
+- **App 0.30.0** (vc 69, `app-v0.30.0`, App-Commit `5689b24`, **App-Repo nicht gepusht**):
+  - SHA-256 test `20392fe5…7b51`, testhost `36710c38…de38`.
+  - Symlinks: `KapBeni-test.apk` → 0.30.0, neu `KapBeni-testhost.apk` → 0.30.0-testhost.
+  - Sürüm Yönetimi android/test 0.30.0 (69), 7 Sprachen (`/root/kp-f31-surum.js`). Nicht per adb installiert.
