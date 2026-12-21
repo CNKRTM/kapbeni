@@ -11,7 +11,11 @@ test('Testkunden: Markierung, Nummern, Daten, Dateien', async (t) => {
     FROM users WHERE email IN ('ayse.yilmaz@test.kapbeni.com','mehmet.demir@test.kapbeni.com','satis.kayaelektronik@test.kapbeni.com','zeynep.arslan@test.kapbeni.com',
       'emre.celik@test.kapbeni.com','info.denizoto@test.kapbeni.com','burak.sahin@test.kapbeni.com','elif.koc@test.kapbeni.com')`);
   if (!u.length) return t.skip('Demo-Daten nicht angelegt');
-  assert.strictEqual(u.length, 8);
+  // Fix 32b: Emre stand seit 20.11. in silme_bekliyor; am 21.12. hat der Cron ihn nach 30 Tagen anonymisiert.
+  // Dann zählt er als korrekt gelöscht (durum silindi, Kundennummer bleibt), nicht als fehlender Seed.
+  const emreWeg = !u.some((x) => x.email === 'emre.celik@test.kapbeni.com')
+    && (await q("SELECT durum FROM users WHERE musteri_no='KP-2026-0000354' AND test_verisi")).rows[0]?.durum === 'silindi';
+  assert.strictEqual(u.length, emreWeg ? 7 : 8);
   for (const x of u) {
     assert.ok(x.test_verisi, x.email + ' test_verisi'); assert.notStrictEqual(x.id, 1);
     assert.match(x.musteri_no, /^KP-\d{4}-\d{7}$/); assert.match(x.phone, /^\+905\d{9}$/);
@@ -21,7 +25,7 @@ test('Testkunden: Markierung, Nummern, Daten, Dateien', async (t) => {
   // Eingriff auf aktif (ban_sebebi blieb) – Fix 3, 09.12.2026: nur Werte aus dieser Menge, aktif und silme_bekliyor Pflicht.
   const durumlar = [...new Set(u.map((x) => x.durum))].sort();
   for (const d of durumlar) assert.ok(['aktif', 'askida', 'silme_bekliyor'].includes(d), 'unerwarteter Status ' + d);
-  assert.ok(durumlar.includes('aktif') && durumlar.includes('silme_bekliyor'), JSON.stringify(durumlar));
+  assert.ok(durumlar.includes('aktif') && (durumlar.includes('silme_bekliyor') || emreWeg), JSON.stringify(durumlar));
   if (!durumlar.includes('askida')) t.diagnostic('Hinweis: kein Testkunde mehr askida (Burak Şahin 77 wurde reaktiviert)');
   assert.ok(u.some((x) => x.cinsiyet === 'k') && u.some((x) => x.cinsiyet === 'e') && u.filter((x) => x.hesap_tipi === 'kurumsal').length === 2);
   const ids = u.map((x) => x.id);

@@ -30,7 +30,7 @@ test('Kundenliste und Akte', async (t) => {
     let r = await get('/musteriler?tip=kurumsal&test=1');
     assert.strictEqual(r.status, 200); assert.ok(r.body.satirlar.every((x) => x.hesap_tipi === 'kurumsal'));
     r = await get('/musteriler?durum=silme_bekliyor&test=1');
-    assert.ok(r.body.satirlar.some((x) => x.musteri_no === emre.musteri_no));
+    if (emre) assert.ok(r.body.satirlar.some((x) => x.musteri_no === emre.musteri_no));
     r = await get('/musteriler?durum=aktif&test=1');
     assert.ok(r.body.satirlar.every((x) => x.aktif_28 === true && x.durum === 'aktif'));
     r = await get('/musteriler?durum=askida');
@@ -44,10 +44,12 @@ test('Kundenliste und Akte', async (t) => {
     assert.strictEqual((await get("/musteriler?sirala=x;DROP TABLE users")).status, 200, 'Sortierung nur aus Liste');
 
     // Akte
-    r = await get('/musteriler/' + emre.musteri_no);
-    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.hesap_durum, 'silme_bekliyor');
-    assert.ok(r.body.silme_kalan_gun >= 0 && r.body.silme_kalan_gun <= 30);
-    assert.ok(!('password_hash' in r.body.musteri) && !('tc_no_hash' in r.body.musteri), 'keine Geheimnisse');
+    if (emre) {
+      r = await get('/musteriler/' + emre.musteri_no);
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.body.hesap_durum, 'silme_bekliyor');
+      assert.ok(r.body.silme_kalan_gun >= 0 && r.body.silme_kalan_gun <= 30);
+      assert.ok(!('password_hash' in r.body.musteri) && !('tc_no_hash' in r.body.musteri), 'keine Geheimnisse');
+    }
     r = await get('/musteriler/' + kaya.musteri_no);
     // „aktif“ = letztes İlan ≤ 28 Tage; die Seed-Daten altern (Kaya: letztes İlan 07.11.) → gegen die Liste prüfen statt fest true
     const kayaListe = (await get('/musteriler?q=' + encodeURIComponent(kaya.musteri_no))).body.satirlar.find((x) => x.musteri_no === kaya.musteri_no);
@@ -88,7 +90,19 @@ test('Kundenliste und Akte', async (t) => {
     assert.strictEqual((await q('SELECT durum, ban_sebebi FROM users WHERE id=$1', [elif.id])).rows[0].ban_sebebi, 'Test (r_musteri)');
     assert.strictEqual((await adminApi('POST', `/musteriler/${elif.musteri_no}/aktifle`, { token: tok, body: {} })).status, 200);
     assert.strictEqual((await q('SELECT durum FROM users WHERE id=$1', [elif.id])).rows[0].durum, 'aktif');
-    assert.strictEqual((await adminApi('POST', `/musteriler/${emre.musteri_no}/askiya-al`, { token: tok, body: { sebep: 'x' } })).status, 409, 'Silme sürecinde');
+    if (emre) assert.strictEqual((await adminApi('POST', `/musteriler/${emre.musteri_no}/askiya-al`, { token: tok, body: { sebep: 'x' } })).status, 409, 'Silme sürecinde');
+    else {
+      // Fix 32b: Emre ist nach 30 Tagen regulär gelöscht → Silme-Ablauf kurz am Testkonto Elif prüfen (finally setzt zurück)
+      await q("UPDATE users SET durum='silme_bekliyor', silinme_istegi=NOW() WHERE id=$1 AND test_verisi", [elif.id]);
+      r = await get('/musteriler?durum=silme_bekliyor&test=1');
+      assert.ok(r.body.satirlar.some((x) => x.musteri_no === elif.musteri_no), 'Filter silme_bekliyor');
+      r = await get('/musteriler/' + elif.musteri_no);
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.body.hesap_durum, 'silme_bekliyor');
+      assert.ok(r.body.silme_kalan_gun >= 0 && r.body.silme_kalan_gun <= 30);
+      assert.ok(!('password_hash' in r.body.musteri) && !('tc_no_hash' in r.body.musteri), 'keine Geheimnisse');
+      assert.strictEqual((await adminApi('POST', `/musteriler/${elif.musteri_no}/askiya-al`, { token: tok, body: { sebep: 'x' } })).status, 409, 'Silme sürecinde');
+      await q("UPDATE users SET durum='aktif', silinme_istegi=NULL WHERE id=$1 AND test_verisi", [elif.id]);
+    }
 
     // Export
     r = await adminApi('GET', `/musteriler/${elif.musteri_no}/disa-aktar?bicim=json`, { token: tok });
@@ -97,7 +111,7 @@ test('Kundenliste und Akte', async (t) => {
     assert.strictEqual(r.status, 200); assert.match(String(r.body), /zaman;olay;hedef_tip/);
     assert.strictEqual((await adminApi('GET', '/musteriler')).status, 401, 'ohne Anmeldung');
   } finally {
-    await q("UPDATE users SET cinsiyet=$1, durum='aktif', ban_sebebi=NULL WHERE id=$2 AND test_verisi", [elif.cinsiyet, elif.id]);
+    await q("UPDATE users SET cinsiyet=$1, durum='aktif', ban_sebebi=NULL, silinme_istegi=NULL WHERE id=$2 AND test_verisi", [elif.cinsiyet, elif.id]);
     await q('DELETE FROM admin_kullanici_notlar WHERE id>$1 AND kullanici_id=$2', [notVor, elif.id]);
     await q("DELETE FROM musteri_olaylari WHERE id>$1 AND user_id=$2 AND olay IN ('hesap_askiya','hesap_aktif')", [olayVor, elif.id]);
     // E-Fix #9: Hinweise aus dem Sperr-/Entsperr-Test nicht im Kundenkonto stehen lassen
