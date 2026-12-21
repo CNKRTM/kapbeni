@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.134.1 — 2026-12-21
+
+Fix 32: Örnek-Karten ohne Favori, Medien-Randcache 1 h
+
+- fix32: Örnek-Karten ohne Favori-Herz (nur schon gemerkte zum Entfernen), Cloudflare-Rand-Cache für Medien 1 h statt 24 h
+- docs: Chronik Fix 31
+- fix31: fix9-Test erlaubt das neue filterbare Meili-Feld suite
+
 ## 1.134.0 — 2026-12-20
 
 Fix 31: Dreiertest-Befunde (Anfragelimit, Suite-Daten, Satıldı-Text, Fehler-Toast, Örnek, CDN-Purge, İlan-ver-Zustimmung, AR-Slider, Chat)
