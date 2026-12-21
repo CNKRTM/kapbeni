@@ -3395,3 +3395,13 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Fix 32b: Demo-Testkunde Emre (KP-2026-0000354, id 367) wurde am 21.12. 00:30 nach 30 Tagen regulär vom Lösch-Cron anonymisiert. `q_testkunden` und `r_musteri` akzeptieren das jetzt und prüfen den Silme-Ablauf kurz am Testkonto Elif (78, wird zurückgesetzt).
 - Neuer Test `…_fix32.test.js`. Suite 3× 501 Tests, 495 pass, 0 fail, 6 skip.
 - App 0.30.0 per adb auf `innrdmf6e6f6fmfy` installiert und kurz geprüft (Süper-Linie, Süper-Hinweis, Örnek-Detail ohne Mesaj, Teklif, Favori). Bilder in `kapbeni/uebergabe/29-fix31-handy/`.
+
+### App 0.31.0 und Test App ↔ Web (21./22.12.2026, Sitzung 29)
+- App 0.31.0 (vc 70, `app-v0.31.0`, App-Commit `bd3e03d`, gepusht) mit SPA Web v1.134.1: Örnek-Karten auch in der App ohne Herz. APK `mobil/KapBeni-0.31.0-test.apk`, SHA-256 `3361e517…7e78`, per adb auf Handy 1. Sürüm Yönetimi nicht geändert.
+- Test Verkäufer 642 (App) ↔ Käufer 641 (Web, test.kapbeni.com), İlan 11421 „KBTEST32“: İlan ver, Schritt-5-Overlay (N4), Chat sofort (N6), Teklif + Push, Kabul, Satıldı-Text (M3) mit Käufer – alles OK. Danach İlan gelöscht, Test-Kimlik 641/642 zurück, abgemeldet. Bericht `kapbeni/uebergabe/29-app031-test.md`.
+
+### Fix 33 (22.12.2026, Sitzung 29, Burak „Ja, reparieren“)
+- `zzzzzzzzzzzzzz_fix8b_p2` „Ratenbremse“: Die Grenze `yz_kategori_kullanici_gunluk` ist jetzt die heutige Anzahl des Testnutzers statt fest 4. So schlägt der Test nicht mehr fehl, wenn ein Lauf über Mitternacht UTC geht. Nur Test geändert, kein Build/Deploy.
+- Mitternacht simuliert (`/root/f33-mitternacht.js`, Nutzer 642 ohne heutige Einträge, Grenze 0): `kullanici_limit`, nichts angelegt, Einstellung zurück.
+- Gesamtläufe `/root/f33-3x.sh` (501 Tests): fix8b_p2 in allen Läufen grün. Läufe 1–3 hatten 3/2/1 Fehler in anderen Dateien (`fetch failed`, Video, 429). Ursache: Der Kernel hat um 21:26 und 21:29 UTC wegen Speichermangel Node-Prozesse beendet (`dmesg`). Die betroffenen Dateien (p_arsiv, u_medya, zzzz_app_giris, fix29, fix31, fix8b_p2) einzeln wiederholt: 46/46 grün.
+- Hinweis: Die VM hat nur ~4 GB RAM. Gesamtläufe fallen weiter gelegentlich wegen OOM; mehr RAM für VM 102 nur nach Buraks Wort (Proxmox).
