@@ -215,8 +215,11 @@ test('Neuanlage Hauptkategorie + Dublette (Kozmetik/Kosmetik), Modellurteil „g
   attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxsaçmalık', eksik_guven: 0.9 }), { alt_uygun: false });
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'ad_uygun_degil');
-  // Ratenbremse je Nutzer/Tag (4 heute angelegt)
-  await ayarSetzen({ yz_kategori_kullanici_gunluk: 4 });
+  // Ratenbremse je Nutzer/Tag. Fix 33: Grenze = heutige Anzahl (statt fest 4), sonst fällt der Test,
+  // wenn der Lauf über Mitternacht UTC geht und die Tageszählung (olusturma >= CURRENT_DATE) neu beginnt
+  const { rows: [heute] } = await q(`SELECT count(*)::int n FROM yz_kategori_onerileri
+      WHERE tur IN ('ana_otomatik','alt_otomatik') AND user_id=$1 AND olusturma >= CURRENT_DATE`, [NUTZER]);
+  await ayarSetzen({ yz_kategori_kullanici_gunluk: heute.n });
   calls = attrappe(R1N({ eksik_ust_id: ustKat, eksik_alt_ad: 'Qxlimit Kremleri', eksik_guven: 0.95 }));
   r = await yzk.tani({ metin: { baslik: 'x' }, userId: NUTZER, kaynak: 'metin' });
   assert.strictEqual(r.kategori_sebep, 'kullanici_limit'); assert.deepStrictEqual(calls, [1]);
