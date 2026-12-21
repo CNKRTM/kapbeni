@@ -3388,3 +3388,10 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
   - SHA-256 test `20392fe5…7b51`, testhost `36710c38…de38`.
   - Symlinks: `KapBeni-test.apk` → 0.30.0, neu `KapBeni-testhost.apk` → 0.30.0-testhost.
   - Sürüm Yönetimi android/test 0.30.0 (69), 7 Sprachen (`/root/kp-f31-surum.js`). Nicht per adb installiert.
+
+### Fix 32 (21.12.2026, Sitzung 29, Burak „Ja, so lösen“)
+- Örnek-Karten ohne Favori-Herz (`ProductCard.tsx`: nur ein schon gemerktes Örnek behält das Herz zum Entfernen). Web v1.134.1. Die App 0.30.0 hat das noch nicht (SPA eingebaut), kommt mit dem nächsten App-Bau.
+- Medien-Cache am Cloudflare-Rand 1 h statt 24 h (`medyaDepo.CACHE` s-maxage=3600). Gelöschte Fotos sind so spätestens nach 1 h auch aus dem Rand-Cache weg. Ein Purge-Token gibt es weiter nicht.
+- Fix 32b: Demo-Testkunde Emre (KP-2026-0000354, id 367) wurde am 21.12. 00:30 nach 30 Tagen regulär vom Lösch-Cron anonymisiert. `q_testkunden` und `r_musteri` akzeptieren das jetzt und prüfen den Silme-Ablauf kurz am Testkonto Elif (78, wird zurückgesetzt).
+- Neuer Test `…_fix32.test.js`. Suite 3× 501 Tests, 495 pass, 0 fail, 6 skip.
+- App 0.30.0 per adb auf `innrdmf6e6f6fmfy` installiert und kurz geprüft (Süper-Linie, Süper-Hinweis, Örnek-Detail ohne Mesaj, Teklif, Favori). Bilder in `kapbeni/uebergabe/29-fix31-handy/`.
