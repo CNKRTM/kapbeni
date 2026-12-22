@@ -2,6 +2,16 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.4 — 2026-12-22
+
+Hero-Titel am Handy nicht mehr abgeschnitten (alle Sprachen)
+
+- Fix 36b: Hero-Titel am Handy nicht mehr abgeschnitten (alle Sprachen)
+- Eigentumsnachweis für Compendus Security (.well-known)
+- docs: App-Repo 0.32.1 gepusht
+- docs: App 0.32.1 als Test-Download
+- docs: Chronik Fix 36 mit App 0.32.1
+
 ## 1.136.3 — 2026-12-22
 
 Schneekristalle bis zum Seitenende; App: Anlass-Streifen über der Kategorie-Leiste
