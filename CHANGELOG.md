@@ -4,7 +4,7 @@ Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
 ## 1.136.1 — 2026-12-22
 
-Schneeflocken auf der Startseite im Dezember und zu Neujahr
+Nur neue Nummer (die Schneeflocken fehlten in diesem Bau, sie kommen mit 1.136.2)
 
 ## 1.136.0 — 2026-12-22
 
