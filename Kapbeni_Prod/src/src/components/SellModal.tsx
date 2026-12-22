@@ -1709,11 +1709,15 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     )
   }
 
-  // Fix 17: Erklärung + Süper-Wahl zum Arka-plan-Schalter (Foto-Schritt)
+  // Fix 17 + Fix 36c (Burak 22.12.2026): Erklärung + Süper-Wahl zum Arka-plan-Schalter als
+  // Dualblock – links die Hintergrund-Erklärung, rechts die Süper-Wahl (nicht mehr allein unten).
   const apKutusu = () => (
-    <div className="iv-ap-box" id="iv-ap-box" data-testid="iv-ap-box">
-      <h3><i className="ti ti-wand" aria-hidden="true" />{t('Arka plan: Orijinal veya Beyaz')}</h3>
-      <p>{t('Her fotoğraf için seç: “Orijinal arka plan” fotoğrafı olduğu gibi bırakır, “Beyaz arka plan” ürünün dışındaki her şeyi beyaz yapar. Orijinal her zaman saklanır; istediğin zaman geri dönebilirsin.')}</p>
+    <div className="iv-ap-box iv-ap-dual" id="iv-ap-box" data-testid="iv-ap-box">
+      <div className="iv-ap-sol">
+        <h3><i className="ti ti-wand" aria-hidden="true" />{t('Arka plan: Orijinal veya Beyaz')}</h3>
+        <p>{t('Her fotoğraf için seç: “Orijinal arka plan” fotoğrafı olduğu gibi bırakır, “Beyaz arka plan” ürünün dışındaki her şeyi beyaz yapar. Orijinal her zaman saklanır; istediğin zaman geri dönebilirsin.')}</p>
+      </div>
+      <div className="iv-ap-sag">
       {superAktiv ? (
         <p data-testid="iv-arka-plan-not" style={{ margin: 0 }}><i className="ti ti-star" aria-hidden="true" /> {t('İlanın Süper İlan; beyaz arka planı hemen kullanabilirsin.')}</p>
       ) : (
@@ -1724,7 +1728,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               <span><b>{t("Süper İlan'a özel")}</b> · {t('Beyaz arka plan, Süper İlan seçtiğinde açılır.')}</span>
             </div>
           )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }} role="group" aria-label={t('Süper İlan')}>
+          <div className="iv-ap-secim" role="group" aria-label={t('Süper İlan')}>
             {hakVar && (
               <button type="button" role="checkbox" aria-checked={superPlan === 'hak'} className="kb-wahl" data-testid="iv-super-hak"
                 onClick={() => superPlanSetzen(superPlan === 'hak' ? '' : 'hak')}>
@@ -1745,6 +1749,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
           )}
         </>
       )}
+      </div>
     </div>
   )
 

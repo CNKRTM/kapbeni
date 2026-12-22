@@ -1726,6 +1726,16 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-ivm .iv-ap-box{margin-top:14px;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}
 .kb-ivm .iv-ap-box h3{font-size:14px;font-weight:800;margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .kb-ivm .iv-ap-box p{font-size:13px;color:var(--ink2);margin:0 0 10px;line-height:1.45}
+/* Fix 36c (Burak 22.12.2026): Süper-Wahl als Dualblock rechts neben die Hintergrund-Erklärung,
+   nicht mehr allein unten. min-width:0 + Umbruch halten jeden Text im Block, auch lange Sprachen. */
+.kb-ivm .iv-ap-box.iv-ap-dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.kb-ivm .iv-ap-dual>div{min-width:0}
+.kb-ivm .iv-ap-dual .iv-ap-sol p{margin-bottom:0}
+.kb-ivm .iv-ap-dual h3,.kb-ivm .iv-ap-dual p,.kb-ivm .iv-ap-dual .iv-ap-kilit span{overflow-wrap:anywhere}
+.kb-ivm .iv-ap-secim{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.kb-ivm .iv-ap-sag .iv-ap-kilit{margin-top:0}
+.kb-ivm .iv-ap-sag .iv-ap-secim .kb-wahl{width:100%;justify-content:flex-start;white-space:normal;min-height:auto;padding-top:8px;padding-bottom:8px}
+@media(max-width:340px){.kb-ivm .iv-ap-box.iv-ap-dual{grid-template-columns:1fr}}
 .kb-ivm .iv-ph > div .iv-ap-durum{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink)}
 [dir=rtl] .kb-ivm .iv-ph > div .iv-ap-durum{left:auto;right:6px}
 /* Fotokachel mit Schalter darunter: Quadrat (iv-phq) + Schalter (iv-ap) */
