@@ -3405,3 +3405,13 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Mitternacht simuliert (`/root/f33-mitternacht.js`, Nutzer 642 ohne heutige Einträge, Grenze 0): `kullanici_limit`, nichts angelegt, Einstellung zurück.
 - Gesamtläufe `/root/f33-3x.sh` (501 Tests): fix8b_p2 in allen Läufen grün. Läufe 1–3 hatten 3/2/1 Fehler in anderen Dateien (`fetch failed`, Video, 429). Ursache: Der Kernel hat um 21:26 und 21:29 UTC wegen Speichermangel Node-Prozesse beendet (`dmesg`). Die betroffenen Dateien (p_arsiv, u_medya, zzzz_app_giris, fix29, fix31, fix8b_p2) einzeln wiederholt: 46/46 grün.
 - Hinweis: Die VM hat nur ~4 GB RAM. Gesamtläufe fallen weiter gelegentlich wegen OOM; mehr RAM für VM 102 nur nach Buraks Wort (Proxmox).
+
+### Fix 34 (22.12.2026, Sitzung 29, Burak „bitte offenes abarbeiten“)
+- Übersetzungsprüfung AR/RU/UK/AZ (DE/EN nur maschinell): Bericht `kapbeni/uebergabe/29-uebersetzung-pruefung.md`. Kein Text verspricht Käuferschutz, Treuhand, sichere Zahlung oder Sendungsverfolgung.
+- 68 klare Fehler korrigiert (Skript `/root/f34-apply.js`, Liste `/root/f34-fixes.json`, je Eintrag genau ein Treffer): AZ duzt jetzt wie TR (22 Stellen, v. a. otp, Push, Öneri), AZ „Satıldı“ einheitlich „Satılıb“, RU/UK Guthaben „единица/одиниця“ statt „права“, 4 Zahlwortfehler, AR „Kampanyalar“ nicht mehr „العروض“ (= Teklif), UK Anrede einheitlich.
+- Programmfehler: Schlüssel `Sonra` war doppelt belegt (uygulama.ts „Später“ gewann über fix8b_p3.ts „Nachher“). `ArkaPlanModal` nutzt jetzt `Öncesi`/`Sonrası` mit eigenen Einträgen in fix8b_p3.ts (6 Sprachen).
+- Offen (Burak): RU/UK siezen durchgehend (dort üblich); „Süper İlan“ übersetzen oder Marke lassen; AZ „İl“ → „Vilayət“, AZ „Öneri“ → „Tövsiyə“, AZ-Begriff für „hak“ (Muttersprachler).
+- Web v1.134.2 (`cd79aa3` Fix, `ca09a0c` Release), Server-Push unterdrückt. Suite `/root/f34-3x.sh` 3× 501 Tests, 495 pass, 0 fail, 6 skip. Dann per Bundle nach GitHub.
+- Außerdem: Entwurf Saklama ve İmha Politikası `kapbeni/docs/saklama-imha-politikasi-taslak.md` (nicht veröffentlicht, Anwalt/Burak). Befunde: Nachrichten/Teklifler ohne automatische Löschung, `audit_log` ohne Höchstfrist (enthält IP), keine Löschung für Fatura-Daten nach 10 Jahren.
+- TEST-App `mobil/KapBeni-0.31.0-testhost.apk` (SHA-256 `5392ca65…6f27`, nur lokal) auf Handy 1 installiert, damit der Push-Test Buraks Anmeldung in der normalen App nicht berührt.
+- RAM VM 102: Proxmox-Agent (21) meldet memory 8192, aber balloon 2048; der Host drückt den Gast auf 2,4–4,7 GiB. Lösung `qm set 102 --balloon 8192`, wartet auf Buraks GO in Sitzung 21.
