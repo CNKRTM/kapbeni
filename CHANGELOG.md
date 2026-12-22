@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.2 — 2026-12-22
+
+Schneeflocken auf der Startseite im Dezember und zu Neujahr
+
+- docs: Changelog 1.136.1 richtiggestellt
+- Fix 36: Schneeflocken an Kış und Yeni Yıl, Vortags-Hinweis auf schmalen Handys
+
 ## 1.136.1 — 2026-12-22
 
 Nur neue Nummer (die Schneeflocken fehlten in diesem Bau, sie kommen mit 1.136.2)
