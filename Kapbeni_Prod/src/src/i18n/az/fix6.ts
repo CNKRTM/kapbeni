@@ -3,10 +3,10 @@
 const s: Record<string, string> = {
   "Öneriler": "Tövsiyələr",
   "Favorilerime benzer Süper İlanlar": "Seçilmişlərimə bənzər Super Elanlar",
-  "Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın. Günde en fazla 2 bildirim, gece gönderilmez. İstediğin zaman kapatabilirsin.": "Aktiv etsəniz, seçilmişlərinizə əlavə etdiyiniz elanlara bənzər Süper İlanları (eyni kateqoriyadan, mümkün olduqca yaxınlığınızda və oxşar qiymətə) məhsul şəkli ilə bildiriş kimi alacaqsınız. Gündə ən çox 2 bildiriş, gecə göndərilmir. İstədiyiniz vaxt söndürə bilərsiniz.",
+  "Açarsan, favorilerine eklediğin ilanlara benzeyen Süper İlanları (aynı kategoriden, mümkünse yakınından ve benzer fiyatta) ürün görseliyle bildirim olarak alırsın. Günde en fazla 2 bildirim, gece gönderilmez. İstediğin zaman kapatabilirsin.": "Aktiv etsən, seçilmişlərinə əlavə etdiyin elanlara bənzər Süper İlanları (eyni kateqoriyadan, mümkün olduqca yaxınlığından və oxşar qiymətə) məhsul şəkli ilə bildiriş kimi alacaqsan. Gündə ən çox 2 bildiriş, gecə göndərilmir. İstədiyin vaxt söndürə bilərsən.",
   "Açıldı: {tarih}": "Aktiv edildi: {tarih}",
   "Kapatıldı: {tarih}": "Söndürüldü: {tarih}",
   "Tarayıcıda bu öneriler zil simgesinde görünür.": "Brauzerdə bu tövsiyələr zəng simvolunda görünür.",
-  "Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.": "Super Elanınız oxşar elanları seçilmişlərə əlavə edən və bu bildirişlərə icazə verən istifadəçilərə bildirişlə tövsiyə oluna bilər.",
+  "Süper İlanın, benzer ilanları favorilerine ekleyen ve bu bildirimlere izin veren kullanıcılara bildirimle önerilebilir.": "Super Elanın oxşar elanları seçilmişlərə əlavə edən və bu bildirişlərə icazə verən istifadəçilərə bildirişlə tövsiyə oluna bilər.",
 }
 export default s

@@ -2,7 +2,7 @@
 // Dateien: components/kb/KimlikKart.tsx, components/SellModal.tsx, pages/Dashboard.tsx, components/ProfileDrawer.tsx, pages/Settings.tsx, modals/EditProfileModal.tsx, lib/tcDurum.ts
 const s: Record<string, string> = {
   "Kimlik": "Особа",
-  "Yetkili kişinin kimliği": "Особа уповноваженої особи",
+  "Yetkili kişinin kimliği": "Ідентифікація уповноваженої особи",
   "Kimlik doğrulama": "Перевірка особи",
   "Kimliğin doğrulandı ✓": "Вашу особу підтверджено ✓",
   "Kimlik doğrulama bekliyor": "Очікується перевірка особи",
@@ -56,7 +56,7 @@ const s: Record<string, string> = {
   "Kimliğin Türkiye tarafından verildiği doğrulanamadı.": "Не вдалося підтвердити, що посвідчення видане Туреччиною.",
   "Kart kopya değil.": "Картка не є копією.",
   "Kartın kopya olmadığı doğrulanamadı.": "Не вдалося підтвердити, що картка не є копією.",
-  "Şu an kontrol edilemedi. Lütfen daha sonra tekrar deneyin.": "Зараз перевірити не вдалося. Будь ласка, спробуй пізніше.",
+  "Şu an kontrol edilemedi. Lütfen daha sonra tekrar deneyin.": "Зараз перевірити не вдалося. Будь ласка, спробуйте пізніше.",
   "Yüz kontrolü yapılmadı": "Перевірку обличчя не виконано",
   "Canlılık kontrolü cihazda yapıldı": "Перевірку живості виконано на пристрої",
   "Canlılık kontrolü cihazda başarısız": "Перевірку живості на пристрої не пройдено",

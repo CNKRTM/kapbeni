@@ -25,7 +25,7 @@ const s: Record<string, string> = {
   "İade edilen: {tutar}": "المبلغ المسترد: {tutar}",
   "Kesinti, ödeme kuruluşu ve işlem masrafları içindir ve iade edilmez.": "يغطي الخصم تكاليف مزود الدفع والمعالجة ولا يُسترد.",
   "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "ينتهي الإعلان المميز فورًا؛ يبقى إعلانك منشورًا كإعلان عادي.",
-  "Paket hakların hesabından kaldırılır.": "تُزال مزايا الباقة من حسابك.",
+  "Paket hakların hesabından kaldırılır.": "تُزال أرصدة الباقة من حسابك.",
   "Not (isteğe bağlı)": "ملاحظة (اختياري)",
   "{tutar} iade edileceğini ve kesintinin iade edilmeyeceğini onaylıyorum.": "أؤكد أنه سيتم استرداد {tutar} وأن الخصم لن يُسترد.",
   "{tutar} ödeme kuruluşuna iade edildi. Kartına yansıma süresi bankana bağlıdır.": "تم استرداد {tutar} عبر مزود الدفع. يعتمد ظهوره على بطاقتك على البنك.",

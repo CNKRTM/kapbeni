@@ -96,7 +96,7 @@ const s: Record<string, string> = {
   'Tekliflerim': 'عروض الأسعار الخاصة بي',
   'Değerlendirmelerim': 'تقييماتي',
   'Kayıtlı aramalar': 'عمليات البحث المحفوظة',
-  'Kampanyalar & Paketler': 'العروض والباقات',
+  'Kampanyalar & Paketler': 'الحملات والباقات',
   'Kimlik bilgisi': 'بيانات الهوية',
   'Ayarlar': 'الإعدادات',
   'Yardım ve destek': 'المساعدة والدعم',

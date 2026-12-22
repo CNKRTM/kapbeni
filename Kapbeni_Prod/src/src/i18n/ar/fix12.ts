@@ -20,14 +20,14 @@ const s: Record<string, string> = {
   "Kampanya süresince ücret alınmaz, ödeme sayfası açılmaz ve fatura düzenlenmez.": "خلال الحملة لا يتم تحصيل أي رسوم ولا تُفتح صفحة دفع ولا تُصدر فاتورة.",
   "Ücretsiz etkinleştir": "تفعيل مجاني",
   "Etkinleştiriliyor…": "جارٍ التفعيل…",
-  "Süper hakların hesabına tanımlandı.": "تمت إضافة حقوق Süper إلى حسابك.",
+  "Süper hakların hesabına tanımlandı.": "تمت إضافة أرصدة Süper إلى حسابك.",
   "İlanların Süper oldu.": "أصبحت إعلاناتك Süper.",
   "Kampanya kapsamında ücretsiz etkinleştirildi. Sipariş no: {no}": "تم التفعيل مجانًا ضمن الحملة. رقم الطلب: {no}",
   "Kampanya kapsamında ücretsiz, fatura düzenlenmez.": "مجاني ضمن الحملة، ولا تُصدر فاتورة.",
   "Ücretsiz etkinleştirildi": "تم التفعيل مجانًا",
   "Paketleri gör": "عرض الباقات",
   "Kampanya süresince aktif bir Süper İlan uzatılamaz. Süresi bitince yeniden ücretsiz Süper yapabilirsin.": "خلال الحملة لا يمكن تمديد Süper İlan نشط. عند انتهائه يمكنك جعله Süper مجانًا مرة أخرى.",
-  "Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.": "خلال الحملة يمكن استخدام باقة شركات مجانية واحدة فقط في الوقت نفسه. يمكنك الحصول على باقة جديدة بعد استخدام حقوقك الحالية.",
+  "Kampanya süresince aynı anda yalnız bir ücretsiz kurumsal paket kullanılabilir. Mevcut haklarını kullandıktan sonra yenisini alabilirsin.": "خلال الحملة يمكن استخدام باقة شركات مجانية واحدة فقط في الوقت نفسه. يمكنك الحصول على باقة جديدة بعد استخدام أرصدتك الحالية.",
   "Kampanya uygulanamadı. Lütfen tekrar deneyin.": "تعذّر تطبيق الحملة. يرجى المحاولة مرة أخرى.",
 }
 export default s

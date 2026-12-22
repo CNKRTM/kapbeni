@@ -405,7 +405,7 @@ const s: Record<string, string> = {
   'Tüm Türkiye': 'Bütün Türkiyə',
   'Konumumu kullan': 'Məkanımı istifadə et',
   'Konum alınıyor…': 'Məkan müəyyən edilir…',
-  'Konum alınamadı. İli listeden seçebilirsin.': 'Məkanı müəyyən etmək olmadı. Vilayəti siyahıdan seçin.',
+  'Konum alınamadı. İli listeden seçebilirsin.': 'Məkanı müəyyən etmək olmadı. Vilayəti siyahıdan seçə bilərsən.',
   'Bu ilde henüz ilan yok.': 'Bu vilayətdə hələ elan yoxdur.',
   'Tüm Türkiye’deki ilanları göster': 'Bütün Türkiyədəki elanları göstər',
 }

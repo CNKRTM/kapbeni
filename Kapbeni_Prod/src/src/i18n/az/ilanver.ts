@@ -266,11 +266,11 @@ const s: Record<string, string> = {
   "Daha iyi tanı": "Daha yaxşı tanı",
   "Fotoğrafın buluta gönderilsin mi?": "Şəklin buluda göndərilsin?",
   "Daha iyi tanıma için kapak fotoğrafın küçültülerek Kap Beni sunucusuna, oradan yapay zekâ hizmeti Anthropic'e (ABD) gönderilir. Bu, kişisel verilerin yurt dışına aktarılması anlamına gelir (KVKK m. 9). Fotoğraf kaydedilmez ve yapay zekâ eğitiminde kullanılmaz; yalnızca öneri oluşturmak için işlenir. Fotoğrafta yüz, kimlik veya adres olmamasına dikkat et.": "Daha yaxşı tanıma üçün üz şəklin kiçildilərək Kap Beni serverinə, oradan süni intellekt xidməti Anthropic-ə (ABŞ) göndərilir. Bu, şəxsi məlumatların xaricə ötürülməsi deməkdir (KVKK m. 9). Şəkil saxlanılmır və süni intellektin öyrədilməsində istifadə olunmur; yalnız təklif yaratmaq üçün emal edilir. Şəkildə üz, şəxsiyyət vəsiqəsi və ya ünvan olmamasına diqqət et.",
-  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Gündəlik hüquq: {n}. Bu razılığı istənilən vaxt geri ala bilərsən; bunun üçün bizə yaz.",
+  "Günlük hak: {n}. Bu onayı istediğin zaman geri alabilirsin; geri almak için bize yaz.": "Gündəlik limit: {n}. Bu razılığı istənilən vaxt geri ala bilərsən; bunun üçün bizə yaz.",
   "KVKK Aydınlatma Metni": "KVKK Məlumatlandırma Mətni",
   "Kabul ediyorum, gönder": "Razıyam, göndər",
   "Yapay zekâ inceliyor…": "Süni intellekt yoxlayır…",
-  "bugün {n} hak": "bu gün {n} hüquq",
+  "bugün {n} hak": "bu gün qalan: {n}",
   // YZ-Test 07.12.2026 (Y2–Y5)
   "Seçilen fotoğraf boş geldi{n}. Lütfen fotoğrafı tekrar seç.": "Seçilən şəkil boş gəldi{n}. Zəhmət olmasa şəkli yenidən seç.",
   "Bu dosya desteklenen bir fotoğraf değil{n}. JPEG, PNG, WebP, AVIF veya HEIC seçebilirsin.": "Bu fayl dəstəklənən şəkil deyil{n}. JPEG, PNG, WebP, AVIF və ya HEIC seçə bilərsən.",

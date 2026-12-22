@@ -9,7 +9,7 @@ const s: Record<string, string> = {
   "İade talebin alındı": "Запит на повернення отримано",
   "Talebin işleme alınır. Durumu Siparişlerim bölümünde görebilirsin; onaylanırsa {tutar} ödemede kullandığın karta iade edilir.": "Запит обробляється. Статус видно в розділі «Мої замовлення»; у разі схвалення {tutar} повернуться на картку, якою ви оплатили.",
   "Bu paket henüz başlamadığı için ödediğin tutarın tamamı iade edilir. Kesinti yapılmaz.": "Оскільки пакет ще не розпочався, сплачену суму повертають повністю. Нічого не утримується.",
-  "İade yapıldığında paket hakların kullanım dışı kalır.": "Після повернення права пакета деактивуються.",
+  "İade yapıldığında paket hakların kullanım dışı kalır.": "Після повернення одиниці пакета деактивуються.",
   "Bu sipariş için iade talep ediyorum.": "Я запитую повернення за цим замовленням.",
   "İade talebi gönderilemedi": "Не вдалося надіслати запит на повернення",
   "Talebi gönder": "Надіслати запит",

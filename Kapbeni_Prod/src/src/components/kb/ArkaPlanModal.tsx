@@ -137,8 +137,8 @@ export default function ArkaPlanModal({ ilanUuid, foto, bildUrl, datei, onAbbruc
       <div className="kb-kirp-fuss">
         <div role="tablist" aria-label={t('Görünüm')} style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {sekme('secim', t('Seç'))}
-          {sekme('once', t('Önce'))}
-          {sekme('sonra', t('Sonra'))}
+          {sekme('once', t('Öncesi'))}
+          {sekme('sonra', t('Sonrası'))}
         </div>
         <p aria-live="polite">
           {hata && zustand === 'bereit' ? hata

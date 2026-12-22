@@ -9,7 +9,7 @@ const s: Record<string, string> = {
   "İade talebin alındı": "تم استلام طلب الاسترداد",
   "Talebin işleme alınır. Durumu Siparişlerim bölümünde görebilirsin; onaylanırsa {tutar} ödemede kullandığın karta iade edilir.": "تتم معالجة طلبك. يمكنك متابعة حالته في قسم طلباتي؛ وإذا تمت الموافقة عليه فسيُعاد مبلغ {tutar} إلى البطاقة التي دفعت بها.",
   "Bu paket henüz başlamadığı için ödediğin tutarın tamamı iade edilir. Kesinti yapılmaz.": "بما أن هذه الباقة لم تبدأ بعد، يُعاد المبلغ الذي دفعته كاملًا. لا يُخصم أي شيء.",
-  "İade yapıldığında paket hakların kullanım dışı kalır.": "عند إتمام الاسترداد تُلغى حقوق الباقة.",
+  "İade yapıldığında paket hakların kullanım dışı kalır.": "عند إتمام الاسترداد تُلغى أرصدة الباقة.",
   "Bu sipariş için iade talep ediyorum.": "أطلب استرداد مبلغ هذا الطلب.",
   "İade talebi gönderilemedi": "تعذّر إرسال طلب الاسترداد",
   "Talebi gönder": "إرسال الطلب",

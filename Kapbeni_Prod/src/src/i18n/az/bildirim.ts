@@ -93,7 +93,7 @@ const s: Record<string, string> = {
   "\"{ilan}\" ürününü satıcıdan aldıysan tek dokunuşla bildirebilirsin.": "\"{ilan}\" məhsulunu satıcıdan almısansa, bir toxunuşla bildirə bilərsən.",
   "Hatırlatma: Ürününü sattın mı?": "Xatırlatma: Məhsulunu satdın?",
   "Hatırlatma: Ürünü aldın mı?": "Xatırlatma: Məhsulu aldın?",
-  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "\"{ilan}\" 48 saat ərzində Satılıb kimi işarələnəcək. Məhsul hələ satışdadırsa, \"Hələ satışdadır\" seç.",
+  "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "\"{ilan}\" 48 saat ərzində Satıldı kimi işarələnəcək. Məhsul hələ satışdadırsa, \"Hələ satışdadır\" seç.",
   "İlanın Satıldı olarak işaretlendi": "Elanın Satılıb kimi işarələndi",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": Alıcı məhsulu aldığını bildirdi və 48 saat ərzində etiraz gəlmədi.",
 }

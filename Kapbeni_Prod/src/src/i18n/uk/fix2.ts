@@ -25,7 +25,7 @@ const s: Record<string, string> = {
   "İade edilen: {tutar}": "Повернено: {tutar}",
   "Kesinti, ödeme kuruluşu ve işlem masrafları içindir ve iade edilmez.": "Утримання покриває витрати платіжної системи та обробки й не повертається.",
   "Süper İlan hemen sona erer; ilanın normal ilan olarak yayında kalır.": "Супер-розміщення завершується одразу; ваше оголошення залишається опублікованим як звичайне.",
-  "Paket hakların hesabından kaldırılır.": "Права за пакетом буде видалено з вашого акаунта.",
+  "Paket hakların hesabından kaldırılır.": "Одиниці пакета буде видалено з вашого акаунта.",
   "Not (isteğe bağlı)": "Примітка (необов’язково)",
   "{tutar} iade edileceğini ve kesintinin iade edilmeyeceğini onaylıyorum.": "Я підтверджую, що буде повернено {tutar}, а утримання не повертається.",
   "{tutar} ödeme kuruluşuna iade edildi. Kartına yansıma süresi bankana bağlıdır.": "{tutar} повернено через платіжну систему. Строк зарахування на картку залежить від вашого банку.",
