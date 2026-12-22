@@ -133,6 +133,7 @@ import UygulamaIciBildirim from './components/kb/UygulamaIciBildirim'
 import PushIzinEkrani from './components/kb/PushIzinEkrani'
 import GuncellemeUyari from './components/kb/GuncellemeUyari'
 import UygulamaIndirBandi from './components/kb/UygulamaIndirBandi'
+import AnlassStreifen from './components/kb/AnlassStreifen'
 
 // Einzelnes Inserat aus der API in die Listing-Form bringen — wird gebraucht,
 // wenn eine Detail-URL direkt aufgerufen oder mitten in der Navigation neu
@@ -1167,10 +1168,15 @@ export default function App() {
     )
   }
 
+  // Fix 36: Anlass-Streifen (Feiertage, Jahreszeiten), nur Startseite
+  const anlassStreifen = activeTab === 'home' && !showPackages
+    ? <AnlassStreifen onKesfet={kesfetAc} onKategori={kategoriSec} onIlanVer={() => openSell()} /> : null
+
   return (
     <div className={`min-h-screen bg-kb-bg flex flex-col${IST_APP_K ? ' pb-[100px] min-[900px]:pb-0' : ''}`}>
       <StagingBanner />
       <UygulamaIndirBandi />
+      {!IST_APP_K && anlassStreifen}
       <Navbar
         activeTab={activeTab}
         setActiveTab={tabSec}
@@ -1197,6 +1203,9 @@ export default function App() {
       {!showPackages && (activeTab === 'home' || activeTab === 'discover') ? (
         <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} onKategori={kategoriSec} />
       ) : null}
+
+      {/* Fix 36: in der App unter dem Kopf, sonst läge der Streifen unter der Statusleiste */}
+      {IST_APP_K && anlassStreifen}
 
       {/* Startseite läuft volle Breite mit eigenem .kb-wrap; die übrigen Ansichten wie bisher */}
       <main className={activeTab === 'home' && !showPackages ? 'w-full flex-grow' : 'max-w-7xl mx-auto px-4 w-full flex-grow'}>

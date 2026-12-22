@@ -154,3 +154,64 @@ eingesetzt mit `api/scripts/ornek-foto-unsplash.js`. Die Arbeitsdateien und das 
 | 4585 | 8402c637-0dcc-4aee-939d-b5671481326a | `8402c637-0dcc-4aee-939d-b5671481326a_ornekfoto1_lg.webp` | Unsplash | 1634547813427-8f051eb6a872 | https://unsplash.com/photos/eine-reihe-von-topfen-und-pfannen-die-an-einem-gestell-hangen-eGLdbjSVzyY | engin akyurt | Unsplash License | 2026-12-20 |
 | 4586 | 54ea1076-05b6-4f96-aa4d-7974a9b5f917 | `54ea1076-05b6-4f96-aa4d-7974a9b5f917_ornekfoto1_lg.webp` | Unsplash | 1577741314755-048d8525d31e | https://unsplash.com/photos/rot-sony-ps-dualshock-4-YsPnamiHdmI | Nadine E | Unsplash License | 2026-12-20 |
 | 4587 | 2e0dc2d9-314d-4baa-ada5-4d0ac0d9cb57 | `2e0dc2d9-314d-4baa-ada5-4d0ac0d9cb57_ornekfoto1_lg.webp` | Unsplash | 1590635023142-73c3d34f2805 | https://unsplash.com/photos/person-mit-schwarz-roter-akku-handbohrmaschine-jCctpZe3sZo | Marissa Daeger | Unsplash License | 2026-12-20 |
+
+## Anlass-Streifen (`public/anlass/`, Fix 36, 22.12.2026)
+
+Zugeschnitten und neu kodiert (WebP). Atatürk-Fotos: laut Wikimedia Commons gemeinfrei, nur freigestellt, Gesicht unverändert.
+
+| Datei | Quelle | Lizenz |
+|---|---|---|
+| anlass/yeniyil-l.webp | https://unsplash.com/photos/lSTXJu-0Spo | Unsplash License |
+| anlass/yeniyil-r.webp | https://unsplash.com/photos/-Qf9JKLysUg | Unsplash License |
+| anlass/kis-l.webp | https://unsplash.com/photos/4vIoi0v0Re8 | Unsplash License |
+| anlass/kis-r.webp | https://unsplash.com/photos/0D6QcwdXktg | Unsplash License |
+| anlass/sevgililer-l.webp | https://unsplash.com/photos/jy4IP90XihI | Unsplash License |
+| anlass/sevgililer-r.webp | https://unsplash.com/photos/pVOOebNvs_M | Unsplash License |
+| anlass/kadinlar-l.webp | https://unsplash.com/photos/N3pB9ksN-Zs | Unsplash License |
+| anlass/kadinlar-r.webp | https://unsplash.com/photos/Bj5yDBpp7Xg | Unsplash License |
+| anlass/ramazan-l.webp | https://unsplash.com/photos/Ueis6yE3zUI | Unsplash License |
+| anlass/ramazan-r.webp | https://unsplash.com/photos/hlMjYlPGvrU | Unsplash License |
+| anlass/ramazanbayrami-l.webp | https://unsplash.com/photos/Bga1SyqCY9I | Unsplash License |
+| anlass/ramazanbayrami-r.webp | https://unsplash.com/photos/re61p5b3OdU | Unsplash License |
+| anlass/kandil-l.webp | https://unsplash.com/photos/Bh_NL4I4GI0 | Unsplash License |
+| anlass/kandil-r.webp | https://unsplash.com/photos/GR0jP4UfjIk | Unsplash License |
+| anlass/ilkbahar-l.webp | https://unsplash.com/photos/-uGmFjqkHFU | Unsplash License |
+| anlass/ilkbahar-r.webp | https://unsplash.com/photos/dx2xcwgn5ps | Unsplash License |
+| anlass/nisan23-l.webp | https://unsplash.com/photos/e249Gu9ySME | Unsplash License |
+| anlass/nisan23-r.webp | https://unsplash.com/photos/LWX01NJnOiE | Unsplash License |
+| anlass/anneler-l.webp | https://unsplash.com/photos/jPD9YpQ_31I | Unsplash License |
+| anlass/anneler-r.webp | https://unsplash.com/photos/w8yoG0qqa5E | Unsplash License |
+| anlass/kurban-l.webp | https://unsplash.com/photos/JkFqvYtz5uQ | Unsplash License |
+| anlass/kurban-r.webp | https://unsplash.com/photos/Oze4DK_xLnA | Unsplash License |
+| anlass/babalar-l.webp | https://unsplash.com/photos/zeQbxubgkPo | Unsplash License |
+| anlass/babalar-r.webp | https://unsplash.com/photos/A6PHrZ-odDE | Unsplash License |
+| anlass/yaz-l.webp | https://unsplash.com/photos/AXXrJZ--k50 | Unsplash License |
+| anlass/yaz-r.webp | https://unsplash.com/photos/R5Bq8coqA94 | Unsplash License |
+| anlass/okul-l.webp | https://unsplash.com/photos/uzotOU9Kn4k | Unsplash License |
+| anlass/okul-r.webp | https://unsplash.com/photos/ArH3dtoDQc0 | Unsplash License |
+| anlass/sonbahar-l.webp | https://unsplash.com/photos/kAc0En1s1h8 | Unsplash License |
+| anlass/sonbahar-r.webp | https://unsplash.com/photos/QpcUljpQu5Y | Unsplash License |
+| anlass/ogretmenler-l.webp | https://unsplash.com/photos/nKF2QcKsYx4 | Unsplash License |
+| anlass/mayis1-l.webp | https://unsplash.com/photos/Lma3JuOhAF4 | Unsplash License |
+| anlass/mayis1-r.webp | https://unsplash.com/photos/kCAnM7z1I4I | Unsplash License |
+| anlass/canakkale18-l.webp | https://unsplash.com/photos/Rbb9huZMdBw | Unsplash License |
+| anlass/canakkale18-r.webp | https://unsplash.com/photos/ddTYm7NHLx0 | Unsplash License |
+| anlass/temmuz15-l.webp | https://unsplash.com/photos/cmWcpcscSGA | Unsplash License |
+| anlass/temmuz15-r.webp | https://unsplash.com/photos/g-9fihrXMZ4 | Unsplash License |
+| anlass/efsanecuma-l.webp | https://unsplash.com/photos/spP6LqxN0-g | Unsplash License |
+| anlass/efsanecuma-r.webp | https://unsplash.com/photos/M522Z7Q3AbU | Unsplash License |
+| anlass/mayis19-l.webp | https://unsplash.com/photos/hx8L9Z52kRI | Unsplash License |
+| anlass/mayis19-r.webp | https://unsplash.com/photos/DnL1IDTnDHQ | Unsplash License |
+| anlass/agustos30-l.webp | https://unsplash.com/photos/jbEK3RJScNg | Unsplash License |
+| anlass/agustos30-r.webp | https://unsplash.com/photos/foq3D4eQdgM | Unsplash License |
+| anlass/ekim29-l.webp | https://unsplash.com/photos/DnL1IDTnDHQ | Unsplash License |
+| anlass/ekim29-r.webp | https://unsplash.com/photos/FZm6KOpbXGg | Unsplash License |
+| anlass/kasim10-l.webp | https://unsplash.com/photos/aoh_x2BCuq0 | Unsplash License |
+| anlass/kasim10-r.webp | https://unsplash.com/photos/Lma3JuOhAF4 | Unsplash License |
+| anlass/ogretmenler-r.webp | https://commons.wikimedia.org/wiki/File:Schrifthervormingen,_SFA003017841.jpg | Public domain |
+| anlass/ataturk-canakkale18.webp | https://commons.wikimedia.org/wiki/File:Kurmay_Albay_Mustafa_Kemal,_Gelibolu,_Çanakkale’de.png | Public domain |
+| anlass/ataturk-nisan23.webp | https://commons.wikimedia.org/wiki/File:Ghazi_Moustapha_Kemal_Pasha_LCCN2014716853_(cropped).jpg | Public domain |
+| anlass/ataturk-mayis19.webp | https://commons.wikimedia.org/wiki/File:9._Ordu_Müfettişi_Mustafa_Kemal_Paşa.png | Public domain |
+| anlass/ataturk-agustos30.webp | https://commons.wikimedia.org/wiki/File:Atatürk_in_Kocatepe_before_the_start_of_the_Great_Offensive,_August_30,_1922.jpg | Public domain |
+| anlass/ataturk-ekim29.webp | https://commons.wikimedia.org/wiki/File:Ataturk_in_1923.jpg | Public domain |
+| anlass/ataturk-kasim10.webp | https://commons.wikimedia.org/wiki/File:Ataturk_mirror.png | Public domain |
