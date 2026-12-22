@@ -32,26 +32,42 @@ function useAnlass(): Aktiv | null {
   return probe === undefined ? anlassAm(heute) : probe
 }
 
-// Feste Pseudozufallsfolge: die Flocken springen beim Neuzeichnen nicht
-function flocken(n: number, hoehe: number, deckung: number): CSSProperties[] {
-  let z = 7
+// Schneekristalle: sechs gleiche Arme (je 60° gedreht), drei Formen. Feste Pseudozufallsfolge, damit nichts springt.
+const ARM = [
+  'M0 0V-46M0-18l-9-8M0-18l9-8M0-31l-9-8M0-31l9-8',
+  'M0 0V-46M0-14l-7-6M0-14l7-6M0-26l-13-11M0-26l13-11M0-39l-5-5M0-39l5-5',
+  'M0 0V-44M0-22l-12-7M0-22l12-7M-5-39L0-46L5-39M-6-10L0-14L6-10',
+]
+const KRISTALLE: CSSProperties[] = (() => {
+  const n = 36
+  let z = 11
   const q = () => (z = (z * 16807) % 2147483647) / 2147483647
-  return Array.from({ length: n }, () => {
-    const g = 3 + q() * 5
+  q()
+  return Array.from({ length: n }, (_, i) => {
+    const g = Math.round(10 + q() * 14), dauer = 19 - g * 0.4 + q() * 4
     return {
-      left: `${(q() * 100).toFixed(1)}%`, top: `${(q() * 90 - 25).toFixed(1)}%`, width: g, height: g, animationDelay: `-${(q() * 8).toFixed(2)}s`,
-      '--o': (deckung * (0.55 + q() * 0.45)).toFixed(2), '--dx': `${(q() * 60 - 30).toFixed(0)}px`, '--dy': `${(hoehe * (0.35 + g / 14)).toFixed(0)}px`,
+      left: `${(((i + q()) / n) * 100).toFixed(1)}%`, width: g, height: g, '--t': `${dauer.toFixed(1)}s`, '--dx': `${(q() * 80 - 40).toFixed(0)}px`,
+      '--r': `${Math.round((q() < 0.5 ? -1 : 1) * (120 + q() * 240))}deg`, '--o': (0.5 + q() * 0.45).toFixed(2), animationDelay: `-${(q() * dauer).toFixed(1)}s`,
     } as CSSProperties
   })
-}
-const FLOCKEN = { vorn: flocken(44, 300, 0.95), hinten: flocken(46, 520, 0.6) }
+})()
 
-/** Schneeflocken an Kış und Yeni Yıl (1. Dezember bis 1. Januar): weiß über dem Slider („vorn“), hellblau hinter dem
- *  Inhalt („hinten“). Nicht klickbar; bei „Bewegung reduzieren“ aus (kb.css). */
-export function KarYagisi({ ebene }: { ebene: 'vorn' | 'hinten' }) {
+/** Schneekristalle an Kış und Yeni Yıl (1. Dezember bis 1. Januar) über die ganze Startseite bis zum Seitenende.
+ *  Nicht klickbar; bei „Bewegung reduzieren“ aus (kb.css .kb-kar). */
+export function KarYagisi() {
   const e = useAnlass()
   if (!e?.k.kar) return null
-  return <div className={`kb-kar ${ebene}`} aria-hidden="true">{FLOCKEN[ebene].map((s, i) => <i key={i} style={s} />)}</div>
+  return (
+    <div className="kb-kar" aria-hidden="true">
+      {KRISTALLE.map((s, i) => (
+        <i key={i} style={s}>
+          <svg viewBox="-50 -50 100 100" fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round">
+            {[0, 60, 120, 180, 240, 300].map((w) => <path key={w} d={ARM[i % 3]} transform={`rotate(${w})`} />)}
+          </svg>
+        </i>
+      ))}
+    </div>
+  )
 }
 
 export default function AnlassStreifen({ onKesfet, onKategori, onIlanVer }: { onKesfet: () => void; onKategori: (slug: string) => void; onIlanVer: () => void }) {

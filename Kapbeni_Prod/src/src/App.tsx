@@ -133,7 +133,7 @@ import UygulamaIciBildirim from './components/kb/UygulamaIciBildirim'
 import PushIzinEkrani from './components/kb/PushIzinEkrani'
 import GuncellemeUyari from './components/kb/GuncellemeUyari'
 import UygulamaIndirBandi from './components/kb/UygulamaIndirBandi'
-import AnlassStreifen from './components/kb/AnlassStreifen'
+import AnlassStreifen, { KarYagisi } from './components/kb/AnlassStreifen'
 
 // Einzelnes Inserat aus der API in die Listing-Form bringen — wird gebraucht,
 // wenn eine Detail-URL direkt aufgerufen oder mitten in der Navigation neu
@@ -1177,6 +1177,7 @@ export default function App() {
       <StagingBanner />
       <UygulamaIndirBandi />
       {!IST_APP_K && anlassStreifen}
+      {anlassStreifen && <KarYagisi />}
       <Navbar
         activeTab={activeTab}
         setActiveTab={tabSec}
