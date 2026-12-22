@@ -91,7 +91,7 @@ export const ANLAESSE: Anlass[] = [
   { id: 'canakkale18', stufe: 5, t2: '18 Mart Çanakkale Zaferi', u2: 'Şehitlerimizi saygı ve minnetle anıyoruz', ata: true, ernst: true, bg: 'linear-gradient(90deg,#1B2433,#35445C 50%,#1B2433)', ak: '#EADFCB', von: VON.canakkale18 },
   { id: 'mayis1', stufe: 4, vor: 1, t: '1 Mayıs yaklaşıyor', u: 'Emek ve Dayanışma Günü', t2: '1 Mayıs kutlu olsun', u2: 'Emek ve Dayanışma Günü', bg: 'linear-gradient(90deg,#5A0E0C,#A8231C 50%,#5A0E0C)', ak: '#FFE08A', von: VON.mayis1 },
   { id: 'temmuz15', stufe: 5, t2: '15 Temmuz Demokrasi ve Millî Birlik Günü', u2: 'Şehitlerimizi saygıyla anıyoruz', ernst: true, bg: 'linear-gradient(90deg,#16203A,#2A3A60 50%,#16203A)', ak: '#fff', von: VON.temmuz15 },
-  { id: 'kandil', stufe: 3.4, t2: '{ad}', u2: 'Dualarınız kabul olsun', bg: 'linear-gradient(90deg,#221546,#46307F 50%,#221546)', ak: '#FFD98A', von: VON.kandil },
+  { id: 'kandil', stufe: 3.4, t2: 'Kandiliniz mübarek olsun', u2: 'Dualarınız kabul olsun', bg: 'linear-gradient(90deg,#221546,#46307F 50%,#221546)', ak: '#FFD98A', von: VON.kandil },
   { id: 'efsanecuma', stufe: 3, t2: 'Efsane Cuma', u2: 'Beğen, kap, senin olsun!', cta: 'İlanları keşfet', ziel: '*', bg: 'linear-gradient(90deg,#0D0D0F,#2A2A2F 50%,#0D0D0F)', ak: '#FFB020', von: VON.efsanecuma },
 ]
 
