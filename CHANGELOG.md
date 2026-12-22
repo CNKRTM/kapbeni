@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.3 — 2026-12-22
+
+Schneekristalle bis zum Seitenende; App: Anlass-Streifen über der Kategorie-Leiste
+
+- Fix 36: Schneekristalle über die ganze Startseite bis zum Seitenende
+- Fix 36: Streifen in der App über der Kategorie-Leiste, Chronik
+
 ## 1.136.2 — 2026-12-22
 
 Schneeflocken auf der Startseite im Dezember und zu Neujahr
