@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.7 — 2026-12-22
+
+Footer: Compendus-Siegel-Slots vorbereitet (config-gesteuert, selbst-injizierend)
+
+- feat(footer): Compendus-Siegel-Slots vorbereitet (Spur B, selbst-injizierend)
+- docs: Chronik v1.136.4–v1.136.6 (Hero-Fix, Süper-Dualblock, Verboten-Sperre)
+
 ## 1.136.6 — 2026-12-22
 
 Verbotene Produkte hart sperren (Text + Titelfoto) beim Anlegen und Bearbeiten
