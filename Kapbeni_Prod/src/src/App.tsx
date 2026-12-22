@@ -1199,13 +1199,13 @@ export default function App() {
         onKategori={kategoriSec}
       />
 
+      {/* Fix 36: in der App zwischen Kopf und Kategorie-Leiste (Burak), ganz oben läge der Streifen unter der Statusleiste */}
+      {IST_APP_K && anlassStreifen}
+
       {/* Kategorie-Leiste (Entwurf A) auf Startseite und Keşfet */}
       {!showPackages && (activeTab === 'home' || activeTab === 'discover') ? (
         <KategoriLeiste aktiverSlug={activeTab === 'discover' ? selectedCategory : null} onGezgin={(id) => setGezgin({ id })} onKategori={kategoriSec} />
       ) : null}
-
-      {/* Fix 36: in der App unter dem Kopf, sonst läge der Streifen unter der Statusleiste */}
-      {IST_APP_K && anlassStreifen}
 
       {/* Startseite läuft volle Breite mit eigenem .kb-wrap; die übrigen Ansichten wie bisher */}
       <main className={activeTab === 'home' && !showPackages ? 'w-full flex-grow' : 'max-w-7xl mx-auto px-4 w-full flex-grow'}>
