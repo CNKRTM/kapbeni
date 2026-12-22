@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.6 — 2026-12-22
+
+Verbotene Produkte hart sperren (Text + Titelfoto) beim Anlegen und Bearbeiten
+
+- feat(ilan-ver): verbotene Produkte hart sperren (Text + Titelfoto) beim Anlegen/Ändern
+
 ## 1.136.5 — 2026-12-22
 
 İlan ver: Süper-Wahl als Dualblock neben Hintergrund-Erklärung, Texte im Block (alle Sprachen)
