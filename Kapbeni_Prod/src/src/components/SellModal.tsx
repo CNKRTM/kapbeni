@@ -1427,6 +1427,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     } finally { setSpeichert(false) }
   }
 
+  // Hinweis ins Bild holen: der Knopf „Yayınla“ klebt unten, der Kasten kann außerhalb liegen
+  useEffect(() => { if (tekrar) document.querySelector('.iv-tekrar')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [tekrar])
   const tekrarZiel = Math.min((tekrar?.ilan.stok_adet || 0) + stok, stokMax)
   const tekrarArtir = async () => {
     if (!tekrar) return
