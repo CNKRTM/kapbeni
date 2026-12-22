@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { q, pool, tokenFuer, kimlikSicher, BASIS } = require('./_hilfe');
+const { q, pool, tokenFuer, kimlikSicher, adminApi, adminGiris, BASIS } = require('./_hilfe');
 const KOPF = { 'X-Kapbeni-Sinir-Test': '1' };
 let ids = [], tok = {}, zurueck = null, kat;
 const foto = async (n) => { // sichtbar verschiedene Muster, damit dHash unterscheidet
@@ -127,4 +127,18 @@ test('Google-Play-Prüfung: Nonce einmalig, Urteil, Pflicht sperrt gefälschten 
   assert.strictEqual(await giris({ 'X-Kapbeni-Kanit-Test': '1', 'X-Kapbeni-App-Kanit': r.kanit }), 401);
   assert.strictEqual(await giris({}), 401, 'Schalter aus: wie bisher');
   assert.deepStrictEqual(await (await fetch(BASIS + '/app-kanit/nonce')).json(), { aktif: false });
+});
+
+test("Admin: Pause steht in Riskli Hesaplar, „İncelendi“ hebt sie auf; Grenzen in Sistem Ayarları", async () => {
+  const k = ids[1]; await leeren(k);
+  await q(`INSERT INTO ilan_verme_kaydi(user_id) SELECT $1 FROM generate_series(1,25)`, [k]);
+  assert.strictEqual((await neu(k, {}, 70)).body.kod, "ILAN_DURAKLATILDI");
+  const t = await adminGiris();
+  const l = await adminApi("GET", "/riskli-hesaplar?test=1", { token: t });
+  const z = (l.body || l).find((x) => x.id === k);
+  assert.ok(z && z.hizli_ilan === 1 && z.ilan_durak_bitis, JSON.stringify(z));
+  assert.strictEqual((await adminApi("PATCH", `/riskli-hesaplar/${k}/cozuldu`, { token: t, body: { sebep: "Test: incelendi" } })).status, 200);
+  assert.strictEqual((await neu(k, {}, 70)).status, 201);
+  const s = (await adminApi("GET", "/site-ayarlari/sistem", { token: t })).body;
+  assert.ok(s.ilanSinir.some((x) => x.anahtar === "stok_max_bireysel" && x.standart === 10));
 });
