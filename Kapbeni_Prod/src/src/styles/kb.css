@@ -1205,6 +1205,12 @@ html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(
 .kb-ft-pay p{margin:0;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .kb-ft-pay .banks{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center;justify-content:center;max-width:820px}
 .kb-ft-pay .banks img{height:26px;width:auto;object-fit:contain}
+/* Compendus-Siegel (Spur B, 23.12.2026): Security links, Trusted rechts; seal.js füllt die Anker.
+   min-width:0, damit die eingefügten Siegel den Block nicht sprengen; <480 px untereinander, zentriert. */
+.kb-ft-siegel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:20px}
+.kb-ft-siegel-x{min-width:0;max-width:100%}
+.kb-ft-siegel-sag{margin-left:auto}
+@media(max-width:480px){.kb-ft-siegel{justify-content:center}.kb-ft-siegel-sag{margin-left:0}}
 
 /* App: Blöcke kräftiger schattiert und mit grauer Haarlinie, damit sie auch bei Sonnenlicht erkennbar sind
    (Burak 06.12.2026). Alle Blöcke nutzen --sh/--sh2 bzw. --line, daher genügt das Umsetzen der Variablen. */

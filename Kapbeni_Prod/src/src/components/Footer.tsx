@@ -76,6 +76,9 @@ export default function Footer() {
   // Sammelliste 2, Punkt 16: Zahlungsleiste erst, wenn iyzico (aus Cankartim umgeleitet) live ist
   const [odemeLogolar, setOdemeLogolar] = useState(false)
   const [sosyal, setSosyal] = useState<Record<string, string>>({})
+  // Compendus-Siegel (Spur B, 23.12.2026): publicId fürs selbst-injizierende seal.js (security.compendus.com).
+  // Leer => kein Siegel. Nur auf der Website (nicht in der App), Admin ist eine eigene App und bleibt frei.
+  const [siegelId, setSiegelId] = useState('')
   // P8: Firmendaten/Footer-Text aus dem Admin; rendert neu, sobald sie da sind (Rueckfall data/sirket.ts)
   const surum = useSirketSurum()
   useEffect(() => { sirketYukle() }, [])
@@ -86,9 +89,23 @@ export default function Footer() {
   }, [surum])
   useEffect(() => {
     if (IST_APP) return
-    ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string> }>('/auth/yapilandirma')
-      .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}) }).catch(() => {})
+    ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string>; siegel?: { publicId?: string } }>('/auth/yapilandirma')
+      .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}); setSiegelId(d?.siegel?.publicId || '') }).catch(() => {})
   }, [])
+  // Selbst-injizierendes seal.js (Trusted-Shops-Stil): füllt die Anker-Divs unten und baut die feste
+  // Bewertungs-Lasche rechts-mittig selbst. Einmal global, gegen Doppel-Einbau gesichert; greift erst,
+  // wenn ein publicId gesetzt ist (Sitzung 60). Attributnamen data-cmp-tab / data-cmp-seal laut Vorgabe.
+  useEffect(() => {
+    if (!siegelId) return
+    const id = 'cmp-seal-js'
+    if (document.getElementById(id)) return
+    const s = document.createElement('script')
+    s.id = id
+    s.src = `https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/seal.js`
+    s.async = true
+    s.setAttribute('data-cmp-tab', 'right')
+    document.body.appendChild(s)
+  }, [siegelId])
 
   const linkListe = (liste: { label: string; href: string }[]) => (
     <ul>
@@ -263,6 +280,14 @@ export default function Footer() {
               <div className="banks">
                 {BANKALAR.map(([d, ad]) => <img key={d} src={`/odeme/${d}.webp`} alt={ad} title={ad} loading="lazy" />)}
               </div>
+            </div>
+          )}
+          {/* Compendus-Siegel (Spur B, 23.12.2026): Security links, Trusted rechts. seal.js füllt die Anker
+              per data-cmp-seal; nur sichtbar, sobald ein publicId gesetzt ist (Sitzung 60). */}
+          {siegelId && (
+            <div className="kb-ft-siegel" data-testid="footer-siegel">
+              <div data-cmp-seal="security" className="kb-ft-siegel-x" />
+              <div data-cmp-seal="trusted" className="kb-ft-siegel-x kb-ft-siegel-sag" />
             </div>
           )}
           <div className="bot">
