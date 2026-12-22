@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.5 — 2026-12-22
+
+İlan ver: Süper-Wahl als Dualblock neben Hintergrund-Erklärung, Texte im Block (alle Sprachen)
+
+- fix(ilan-ver): Süper-Wahl als Dualblock neben die Hintergrund-Erklärung (Fix 36c)
+
 ## 1.136.4 — 2026-12-22
 
 Hero-Titel am Handy nicht mehr abgeschnitten (alle Sprachen)
