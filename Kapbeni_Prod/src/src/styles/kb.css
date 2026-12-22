@@ -1020,6 +1020,19 @@ html:has([aria-modal="true"]){overflow:hidden}
 .kb-dots{bottom:16px}
 @media(min-width:700px){.kb-cap{top:auto;bottom:44px;transform:none}.kb-cap h1{font-size:clamp(26px,3.2vw,42px)}}
 @media(max-width:699px){.kb-price-pop{display:none}.kb-cap .kb-eyebrow{display:none}}
+/* Fix 36b (22.12.2026, Burak): Hero-Titel wurde am Handy oben abgeschnitten, sobald er auf
+   3 Zeilen umbricht (DE am schlimmsten +22px, auch EN/RU/UK). Die Unterschrift ist unten
+   verankert und wuchs in den overflow:hidden-Rand. Lösung sprachunabhängig: Slider etwas
+   höher, Unterschrift tiefer, Titel minimal kompakter — nach dem obigen Block, damit es greift. */
+@media(max-width:699px){
+  .kb-slider{height:clamp(252px,68vw,300px)}
+  .kb-cap{bottom:20px}
+  .kb-cap h1{font-size:clamp(21px,5.4vw,38px);line-height:1.04;margin:2px 0 0}
+  .kb-cap p{margin:4px 0 10px}
+  .kb-cap .row{gap:8px}
+  .kb-cap .row .kb-btn{min-height:42px}
+  .kb-dots{bottom:8px}
+}
 .kb-slider.pausiert .kb-dots button.on i{animation-play-state:paused}
 /* #3/#4 Schwebende Knöpfe (Chatbot, Nach oben): weichen aus, statt Inhalt zu verdecken (Steuerung lib/fabAusweichen.ts) */
 .kb-fab{transition:opacity .2s,transform .2s!important}
