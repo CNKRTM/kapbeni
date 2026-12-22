@@ -2,6 +2,16 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.134.2 — 2026-12-22
+
+Fix 34: Übersetzungskorrekturen AR/RU/UK/AZ, Öncesi/Sonrası
+
+- fix(i18n): Fix 34 – 68 Übersetzungskorrekturen AR/RU/UK/AZ, Öncesi/Sonrası statt Önce/Sonra im Hintergrund-Vergleich
+- docs: Chronik App 0.31.0-Test und Fix 33
+- fix33: Test fix8b_p2 Ratenbremse unabhängig von Mitternacht UTC (Grenze = heutige Anzahl)
+- docs: Chronik Fix 32
+- fix32b: Tests q_testkunden/r_musteri – Demo-Kunde Emre nach 30 Tagen regulär anonymisiert; Silme-Ablauf jetzt kurz am Testkonto Elif geprüft
+
 ## 1.134.1 — 2026-12-21
 
 Fix 32: Örnek-Karten ohne Favori, Medien-Randcache 1 h
