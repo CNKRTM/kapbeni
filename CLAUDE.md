@@ -3481,3 +3481,28 @@ Sitzung „29-🔴 Kapbeni.com> Agent“. Nur Staging.
     Hauptschutz), Vision auf harmlosem Bild → null in ~1,9 s.
   - **Reihenfolge im POST:** Kimlik-Pflicht (403) und Bereich-Sperre laufen VOR der Verbotsprüfung; die
     Verbotsprüfung läuft VOR der Zustand-/Merkmalsprüfung. Burak prüft den Foto-Positivfall mit der Handykamera.
+
+### 2026-12-23 — Compendus-Siegel-Slots im Footer vorbereitet (Spur B, v1.136.7)
+
+Abstimmung mit „60-🔴 security.compendus.com Agent“ (Siegel-/Leistungen-Umbau; 59 hat an 60 übergeben).
+kapbeni.com ist Spur B und geht direkt in den Prod-Bau mit. Einbett-Modell **(a) selbst-injizierend**
+(Trusted-Shops-Stil): ein `seal.js` von security.compendus.com baut Siegel + feste Bewertungs-Lasche
+selbst, zwei optionale Anker-Divs für die festen Footer-Plätze.
+
+- **Nur Slots, config-gesteuert — nichts lädt/zeigt, solange kein publicId gesetzt ist.**
+- `routes/auth.js` `/yapilandirma`: neues Feld `siegel.publicId` aus `site_ayarlari` Schlüssel
+  **`siegel_public_id`** (Vorbild `odeme_logolari`). Leer = kein Siegel.
+- `components/Footer.tsx`: State `siegelId` aus der Config; ein globaler Loader fügt
+  `<script src="https://security.compendus.com/trusted-security/<publicId>/seal.js" data-cmp-tab="right" async>`
+  **einmal** ein (gegen Doppel-Einbau gesichert), und zwei Anker-Divs `data-cmp-seal="security"` (links) /
+  `="trusted"` (rechts) in einer neuen Siegelzeile über der Fußzeile. **Nur auf der Website** (nicht in der
+  App, `IST_APP`), Admin ist eine **eigene App** (`/kapbeniadmin`) und bleibt automatisch frei. Keine CSP auf
+  der statischen SPA → externes seal.js wird nicht blockiert.
+- `styles/kb.css`: `.kb-ft-siegel` (Security links, Trusted rechts; `min-width:0`, <480 px untereinander).
+- **Aktivierung ohne Redeploy:** sobald Sitzung 60 den publicId liefert → `site_ayarlari`-Schlüssel
+  `siegel_public_id` setzen. Belegt: leer → `{"publicId":""}`, Testwert → kommt in `/auth/yapilandirma` an
+  (danach wieder entfernt).
+- **Offen (wartet auf Sitzung 60):** (1) Verify-Token `cs_<hex>` für `https://kapbeni.com/.well-known/compendus-verify.txt`;
+  (2) finaler Snippet + publicId (Attributnamen data-cmp-tab/data-cmp-seal evtl. im Feinschliff final); vor dem
+  Portal-Scan zusätzlich ein frischer VM-102-Snapshot. Scan läuft readOnly (nur lesende Module), DB sattigitti_db
+  als Test-DB bestätigt, Drittdienste passiv (iyzico Sandbox), Lasttest separat Mi 23.12. 21:00 TR.
