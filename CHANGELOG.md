@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.135.1 — 2026-12-22
+
+Doppelt-Hinweis passt aufs Handy
+
+- Fix 35: Doppelt-Hinweis passt aufs Handy und rollt ins Bild
+
 ## 1.135.0 — 2026-12-22
 
 Stückzahl je Anzeige, Doppelt-Sperre, Einstell-Grenzen, schnellere Anmeldung
