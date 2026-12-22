@@ -526,6 +526,16 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     const pruefung = {};
     const medienFehler = await medienPruefen(fotoDateien, videoDatei, pruefung);
     if (medienFehler) return res.status(400).json({ hata: medienFehler });
+    // Verbotene Produkte (Burak 22.12.2026): harte Sperre aus Text + Titelfoto. Nichts wird
+    // angelegt; die Felder bleiben beim Kunden. Verbotene Ware (Tabak, Waffen …) darf nicht online.
+    const yasakRed = await require('../lib/yasakliUrun').kontrol(query,
+      { baslik, aciklama, cover: fotoDateien[0]?.buffer });
+    if (yasakRed) {
+      await auditLog('ilan.yasakli_red', 'api', { userId: req.user.id, detay: { grup: yasakRed.grup, kaynak: yasakRed.kaynak, baslik } }).catch(() => {});
+      olay.kaydet(req, { userId: req.user.id, olay: 'ilan_yasakli_red', detay: { grup: yasakRed.grup, kaynak: yasakRed.kaynak, baslik } });
+      const r = require('../lib/yasakliUrun').redGovde(yasakRed.grup);
+      return res.status(r.status).json(r.govde);
+    }
     // Zustand und Merkmale VOR dem Anlegen pruefen (Auftragssammlung M).
     if (durum !== undefined && durum !== '' && !ozellik.DURUM_KODLARI.includes(String(durum)))
       return res.status(400).json({ hata: 'Geçersiz ürün durumu.' });
@@ -728,6 +738,18 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
       const modRed = await require('../lib/moderasyon').ilanKontrol(query, { userId: req.user.id, kaynak: 'ilan_duzenle',
         baslik: feld(b.baslik) ?? ilan.baslik, aciklama: feld(b.aciklama) ?? ilan.aciklama, ilanUuid: ilan.uuid, ilanId: ilan.id });
       if (modRed) return res.status(modRed.status).json(modRed.govde);
+    }
+    // Verbotene Produkte (Burak 22.12.2026): auch beim Bearbeiten Text + ggf. neues Titelfoto prüfen.
+    {
+      const yeniKapak = ziel[0] && ziel[0].neu !== undefined ? neueFotos[ziel[0].neu]?.buffer : null;
+      const yasakRed = await require('../lib/yasakliUrun').kontrol(query,
+        { baslik: feld(b.baslik) ?? ilan.baslik, aciklama: feld(b.aciklama) ?? ilan.aciklama, cover: yeniKapak });
+      if (yasakRed) {
+        await auditLog('ilan.yasakli_red', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: ilan.id, detay: { grup: yasakRed.grup, kaynak: yasakRed.kaynak, duzenle: true } }).catch(() => {});
+        olay.kaydet(req, { userId: req.user.id, olay: 'ilan_yasakli_red', hedefTip: 'ilan', hedefId: ilan.uuid, detay: { grup: yasakRed.grup, kaynak: yasakRed.kaynak, duzenle: true } });
+        const r = require('../lib/yasakliUrun').redGovde(yasakRed.grup);
+        return res.status(r.status).json(r.govde);
+      }
     }
     if (b.durum !== undefined && b.durum !== '' && !ozellik.DURUM_KODLARI.includes(String(b.durum)))
       return res.status(400).json({ hata: 'Geçersiz ürün durumu.' });

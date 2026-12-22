@@ -1422,6 +1422,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       nachOben()
     } catch (err: any) {
       if (err?.kod === 'TEKRAR_ILAN' && err?.daten?.ilan) { setTekrar({ kesin: !!err.daten.kesin, ilan: err.daten.ilan }); return }   // Fix 35
+      // Verbotenes Produkt (Burak 22.12.2026): Server sperrt die Veröffentlichung. Felder bleiben
+      // bearbeitbar; der Hinweis erscheint übersetzt, nicht als roher türkischer Servertext.
+      if (err?.kod === 'yasakli_urun') {
+        setErrors((p) => ({ ...p, speichern: t("Bu ürün Kap Beni'de yasaklı ürünler arasında olduğu için ilan yayınlanamaz. Ayrıntılar: Yasaklı Ürünler.") }))
+        setYzHinweis('yasakli')
+        return
+      }
       const m = err?.message || t('İlan kaydedilemedi.')
       setErrors((p) => ({ ...p, speichern: m === 'Unauthorized' ? t('Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.') : m }))
     } finally { setSpeichert(false) }
