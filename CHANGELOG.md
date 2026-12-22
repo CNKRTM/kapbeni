@@ -2,6 +2,10 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.1 — 2026-12-22
+
+Schneeflocken auf der Startseite im Dezember und zu Neujahr
+
 ## 1.136.0 — 2026-12-22
 
 Anlass-Streifen auf der Startseite: Feiertage, Atatürk-Tage und Jahreszeiten nach Kalender
