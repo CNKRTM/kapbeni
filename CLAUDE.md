@@ -3441,3 +3441,8 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - **App 0.32.1** (vc 72, `app-v0.32.1`, SPA v1.136.3; SHA-256 test `61cfea4d…860a`): Fix 33–36 samt Play-Integrity-Plugin (Server-Schalter weiter 0). Handy 1, normal und TEST installiert. Geprüft: Streifen über der Kategorie-Leiste, Kristalle bis zur Fußzeile; Tippen, Zurück und ✕ nach Neustart mit 0.32.0. Stückzahl in der App nicht geprüft. App-Repo gepusht (22.12.2026, `2a84154`). Auf Buraks Wort („Bereitstellen“, 22.12.2026) als Test-Download: `KapBeni-test.apk` → 0.32.1, Sürüm Yönetimi android/test 0.32.1 (72), 7 Sprachen (`/root/kp-f36-surum.js`), keine Mindestversion.
 - Suite einmal mit v1.136.2: 513 Tests, 507 pass, 0 fail, 6 skip; danach nur Oberfläche geändert (`*_fix36` erneut grün).
 - Gleicher Auftrag weitergegeben: test.cankartim.com und Cankartim-App an 44, security/remote.compendus.com (nur TR) an 56, Nachfolgerin 57 (security).
+
+### Compendus-Security-Siegel auf Staging (22.12.2026, Burak „Ja, beides“ zu Siegel + Lasttest abends)
+- Partner: Sitzung „58-🔴 security.compendus.com Agent“. Eigentumsnachweis `Kapbeni_Prod/src/public/.well-known/compendus-verify.txt` (öffentlich, kein Geheimnis): **nicht löschen**, wird vor jedem Prüflauf gelesen.
+- Siegel-Zeile kommt erst nach dem Prüflauf (Footer, lädt nur security.compendus.com, keine Cookies). Danach Çerez-/KVKK-Text prüfen. In der App nicht einbauen, solange Burak es nicht will.
+- Lasttest: Mi 23.12.2026, 21:00–21:15 TR (Ausweich Do 24.12. 21:00), nur GET auf öffentliche Seiten, bis 20 Anfragen/s, Abbruch bei 5xx oder p95 > 3 s, Quell-IP 178.224.228.41. In der Zeit kein Deploy und keine Suite; Limits bleiben an. Start erst nach „frei“ von uns.
