@@ -3446,3 +3446,38 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Partner: Sitzung „58-🔴 security.compendus.com Agent“. Eigentumsnachweis `Kapbeni_Prod/src/public/.well-known/compendus-verify.txt` (öffentlich, kein Geheimnis): **nicht löschen**, wird vor jedem Prüflauf gelesen.
 - Siegel-Zeile kommt erst nach dem Prüflauf (Footer, lädt nur security.compendus.com, keine Cookies). Danach Çerez-/KVKK-Text prüfen. In der App nicht einbauen, solange Burak es nicht will.
 - Lasttest: Mi 23.12.2026, 21:00–21:15 TR (Ausweich Do 24.12. 21:00), nur GET auf öffentliche Seiten, bis 20 Anfragen/s, Abbruch bei 5xx oder p95 > 3 s, Quell-IP 178.224.228.41. In der Zeit kein Deploy und keine Suite; Limits bleiben an. Start erst nach „frei“ von uns.
+
+### 2026-12-22 — Verbotene Produkte hart sperren + UI-Feinschliff (v1.136.4–v1.136.6)
+
+Sitzung „29-🔴 Kapbeni.com> Agent“. Nur Staging.
+
+- **v1.136.4 — Hero-Titel am Handy nicht mehr abgeschnitten.** Lange 3-zeilige Slider-Titel (DE/EN/RU/UK)
+  liefen über den oberen Rand des `.kb-slider` (bottom-verankerte `.kb-cap` + `overflow:hidden`). Fix in
+  `styles/kb.css` (Mobilblock nach Zeile 1022): höherer Slider `clamp(252px,68vw,300px)`, `.kb-cap{bottom:20px}`,
+  kleinere `h1`. Nachgemessen (puppeteer, tr/de/en/ru/uk/az bei 360/392 px): 0 Abschnitte (vorher DE 360 bis +22px).
+- **v1.136.5 — Süper-Wahl als Dualblock.** Im Foto-Schritt der İlan-ver-Maske stand „Süper hakkımı kullan /
+  Süper İlan seç“ allein unten im Erklärkasten. Jetzt zweispaltig (`.iv-ap-box.iv-ap-dual`): links die
+  Hintergrund-Erklärung, rechts die Süper-Wahl. `min-width:0` + `overflow-wrap:anywhere` + volle Knopfbreite
+  halten jeden Text im Block (DE/RU bei 360/393 px geprüft, 0 Überlauf); unter 340 px einspaltig.
+- **v1.136.6 — Verbotene Produkte hart sperren (Burak).** Problem: Kamera/KI erkannte verbotene Ware schon im
+  Kategorie-Schritt, aber der Kunde konnte die Felder trotzdem ausfüllen und das İlan online stellen (Screenshot
+  „Deine Anzeige ist online!“ für Zigaretten). Neu **`api/src/lib/yasakliUrun.js`**: `kontrol()` prüft beim
+  Anlegen (POST) **und** Bearbeiten (PUT)
+  1. **Text** (Titel/Beschreibung) gegen die Verbotsgruppen (`yz_yasakli`) über `yzTaksonomi.yasakliKontrol` —
+     billig, immer; fängt mehrwortige Begriffe („av tüfeği“) und exakte Einwort-Titel.
+  2. **Titelfoto** per Claude-Vision gegen dieselben Gruppen (Muster wie `moderasyon.gorselKontrol`); das Foto
+     wird vorher per sharp auf ~512 px WebP gerechnet. Fail-open: ohne Schlüssel, bei abgeschalteter KI
+     (Admin-Schalter `moderasyon_yasakli_gorsel='0'`), unlesbarem Bild oder API-Fehler → keine Sperre, der Text
+     greift trotzdem.
+  Treffer → **422 kod `yasakli_urun`** (+ `yasakli_grup`, `bilgi_link`); es wird NICHTS angelegt, die Felder
+  bleiben beim Kunden (genau wie gewünscht). Protokoll über `auditLog` + `olay` (`ilan.yasakli_red`) — der
+  Admin sieht es in der Zeitleiste. **Kein** neuer `moderasyon_ihlaller`-Eintrag, weil dessen `tip`-CHECK nur
+  `kufur|cinsel|izinli` erlaubt (Repeat-Offender-Risikoflagge wäre ein späterer Zusatz mit Migration).
+  Frontend `SellModal.tsx`: 422 `yasakli_urun` zeigt den Hinweis **übersetzt** (nicht roher türkischer
+  Servertext) und hält die Maske offen. Text in **7 Sprachen** (`i18n/*/moderasyon.ts`).
+  - Belegt auf Staging (Testkonto 981, kimlik dogrulandi): „Av tüfeği ve fişek“ → 422 „Silah ve mühimmat“,
+    nichts angelegt; sauberer Laptop → 201 (Vision-Check lief, nicht blockiert), danach wieder gelöscht.
+    Lib direkt: Text „av tüfeği“→Silah, „sigara/rakı“→null (Einwort nur bei exaktem Titel, Foto ist der
+    Hauptschutz), Vision auf harmlosem Bild → null in ~1,9 s.
+  - **Reihenfolge im POST:** Kimlik-Pflicht (403) und Bereich-Sperre laufen VOR der Verbotsprüfung; die
+    Verbotsprüfung läuft VOR der Zustand-/Merkmalsprüfung. Burak prüft den Foto-Positivfall mit der Handykamera.
