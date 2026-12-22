@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.135.0 — 2026-12-22
+
+Stückzahl je Anzeige, Doppelt-Sperre, Einstell-Grenzen, schnellere Anmeldung
+
+- Fix 35: Stückzahl, Doppelt-Sperre, Einstell-Grenzen mit Pause, native Passwortprüfung, Play-Integrity-Prüfung (aus)
+- docs: Push-Tipp-Test abgemeldet und Kaltstart (Handy)
+- docs: Chronik Fix 34
+
 ## 1.134.2 — 2026-12-22
 
 Fix 34: Übersetzungskorrekturen AR/RU/UK/AZ, Öncesi/Sonrası
