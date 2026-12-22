@@ -32,7 +32,7 @@ export interface Anlass {
   /** Vortag */ t?: string; u?: string
   /** Tag selbst bzw. Saison */ t2: string; u2: string
   /** Knopf; ziel: '*' alle İlanlar, '+' İlan ver, sonst Kategorie-Slug */ cta?: string; ziel?: string
-  ata?: boolean; hell?: boolean; ernst?: boolean; bg: string; ak: string; fg?: string
+  /** Schneeflocken */ kar?: boolean; ata?: boolean; hell?: boolean; ernst?: boolean; bg: string; ak: string; fg?: string
   von: (y: number) => Zeit[]
 }
 /** [erster Tag, letzter Tag, Name der Kandil-Nacht] als Tageszahl seit 1970 */
@@ -69,8 +69,8 @@ export const KANDIL_AD: Record<string, string> = {
 }
 
 export const ANLAESSE: Anlass[] = [
-  { id: 'yeniyil', stufe: 3, nach: 1, t2: 'Mutlu yıllar!', u2: 'Yeni yıla yeni keşiflerle başla', cta: 'Hediyeleri keşfet', ziel: '*', bg: 'linear-gradient(90deg,#4A0A10,#9E1722 50%,#4A0A10)', ak: '#FFE08A', von: VON.yeniyil },
-  { id: 'kis', stufe: 1, saison: true, t2: 'Kışa sıcacık gir', u2: 'Mont, bot, kayak: hepsi ikinci elde', cta: 'Kışlıkları gör', ziel: 'giyim-aksesuar', bg: 'linear-gradient(90deg,#1C5C96,#3F97CF 50%,#1C5C96)', ak: '#fff', von: VON.kis },
+  { id: 'yeniyil', kar: true, stufe: 3, nach: 1, t2: 'Mutlu yıllar!', u2: 'Yeni yıla yeni keşiflerle başla', cta: 'Hediyeleri keşfet', ziel: '*', bg: 'linear-gradient(90deg,#4A0A10,#9E1722 50%,#4A0A10)', ak: '#FFE08A', von: VON.yeniyil },
+  { id: 'kis', kar: true, stufe: 1, saison: true, t2: 'Kışa sıcacık gir', u2: 'Mont, bot, kayak: hepsi ikinci elde', cta: 'Kışlıkları gör', ziel: 'giyim-aksesuar', bg: 'linear-gradient(90deg,#1C5C96,#3F97CF 50%,#1C5C96)', ak: '#fff', von: VON.kis },
   { id: 'sevgililer', stufe: 3, t2: 'Sevgililer Günün kutlu olsun', u2: 'Aşk her gün güzel', cta: 'Hediye bul', ziel: '*', bg: 'linear-gradient(90deg,#5E0A18,#A3182F 50%,#5E0A18)', ak: '#FFE3EC', von: VON.sevgililer },
   { id: 'kadinlar', stufe: 3, t2: '8 Mart Dünya Kadınlar Günü', u2: 'Tüm kadınların günü kutlu olsun', cta: 'İlanlara bak', ziel: '*', bg: 'linear-gradient(90deg,#5B2A86,#8E4EC6 50%,#5B2A86)', ak: '#FFE27A', von: VON.kadinlar },
   { id: 'ramazan', stufe: 1.5, saison: true, t2: 'Hayırlı Ramazanlar', u2: 'Sofranı ve evini Ramazan’a hazırla', cta: 'Mutfak & sofra', ziel: 'mutfak-gerecler', bg: 'linear-gradient(90deg,#0B1F4B,#23407F 50%,#0B1F4B)', ak: '#FFD98A', von: VON.ramazan },

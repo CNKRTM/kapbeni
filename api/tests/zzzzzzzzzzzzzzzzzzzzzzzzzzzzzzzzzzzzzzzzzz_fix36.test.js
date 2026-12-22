@@ -42,6 +42,13 @@ test('Atatürk-Tage: historisches Foto, kein Kaufknopf; Gedenktage ohne Knopf', 
   for (const id of ['ogretmenler', 'temmuz15', 'mayis1', 'kandil']) assert.ok(!A.ANLAESSE.find((x) => x.id === id).cta, id);
 });
 
+test('Schneeflocken nur an Kış und Yeni Yıl, nicht klickbar und aus bei „Bewegung reduzieren“', opt, () => {
+  assert.deepEqual(A.ANLAESSE.filter((k) => k.kar).map((k) => k.id).sort(), ['kis', 'yeniyil']);
+  const css = fs.readFileSync(path.join(FRONT, 'src', 'styles', 'kb.css'), 'utf8');
+  assert.match(css, /\.kb-kar\{[^}]*pointer-events:none/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.kb-kar\{display:none/);
+});
+
 test('24 Anlässe: alle Fotos da, alle Texte in 6 Sprachen übersetzt', opt, () => {
   assert.equal(A.ANLAESSE.length, 24);
   const foto = (n) => assert.ok(fs.existsSync(path.join(FRONT, 'public', 'anlass', n + '.webp')), n);

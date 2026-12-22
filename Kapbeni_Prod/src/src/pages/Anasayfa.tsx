@@ -24,6 +24,7 @@ import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
 import KimlikBand from '../components/kb/KimlikBand'
+import { KarYagisi } from '../components/kb/AnlassStreifen'
 import DuyuruBandi from '../components/kb/DuyuruBandi'
 import { useIcerik, metin } from '../lib/icerik'
 import { IST_APP } from '../lib/app'
@@ -213,9 +214,11 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
   const laufband: [string, string][] = lbDb ? lbDb.map((x) => [x.ikon, metin(x.metin)]) : LAUFBAND.map(([ic, tx]) => [ic, t(tx)])
 
   return (
-    <div className="kb-anim pb-6">
+    <div className="kb-anim kb-kar-seite pb-6">
+      <KarYagisi ebene="hinten" />
       <DuyuruBandi />
       <section className="kb-hero kb-wrap">
+        <div className="kb-kar-hero">
         <KbHero
           listings={listings}
           onKategori={onKategori}
@@ -223,6 +226,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           onIlan={onSelectProduct}
           onIlanlar={onKesfet}
         />
+          <KarYagisi ebene="vorn" />
+        </div>
         <div className="kb-marq" aria-hidden="true">
           <div className="tr">
             {[...laufband, ...laufband].map(([ic, tx], k) => <span key={k}><i className={`ti ${ic}`} />{tx}</span>)}

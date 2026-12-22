@@ -19,20 +19,45 @@ function vorschau(): Aktiv | null | undefined {
   return k ? { k, beginn: 0, vortag: false, ad: k.id === 'kandil' ? 'mirac' : undefined } : undefined
 }
 
-export default function AnlassStreifen({ onKesfet, onKategori, onIlanVer }: { onKesfet: () => void; onKategori: (slug: string) => void; onIlanVer: () => void }) {
+/** Anlass, der gerade gilt (offene Seiten wechseln um Mitternacht türkischer Zeit von selbst) */
+function useAnlass(): Aktiv | null {
   const [heute, setHeute] = useState(() => heuteTR())
-  const [zu, setZu] = useState(() => { try { return localStorage.getItem(SPEICHER) } catch { return null } })
-
-  // Offene Seiten wechseln um Mitternacht (Türkei) von selbst
   useEffect(() => {
     const pruefe = () => setHeute(heuteTR())
     const uhr = window.setInterval(pruefe, 60_000)
     document.addEventListener('visibilitychange', pruefe)
     return () => { window.clearInterval(uhr); document.removeEventListener('visibilitychange', pruefe) }
   }, [])
-
   const probe = vorschau()
-  const e = probe === undefined ? anlassAm(heute) : probe
+  return probe === undefined ? anlassAm(heute) : probe
+}
+
+// Feste Pseudozufallsfolge: die Flocken springen beim Neuzeichnen nicht
+function flocken(n: number, hoehe: number, deckung: number): CSSProperties[] {
+  let z = 7
+  const q = () => (z = (z * 16807) % 2147483647) / 2147483647
+  return Array.from({ length: n }, () => {
+    const g = 3 + q() * 5
+    return {
+      left: `${(q() * 100).toFixed(1)}%`, top: `${(q() * 90 - 25).toFixed(1)}%`, width: g, height: g, animationDelay: `-${(q() * 8).toFixed(2)}s`,
+      '--o': (deckung * (0.55 + q() * 0.45)).toFixed(2), '--dx': `${(q() * 60 - 30).toFixed(0)}px`, '--dy': `${(hoehe * (0.35 + g / 14)).toFixed(0)}px`,
+    } as CSSProperties
+  })
+}
+const FLOCKEN = { vorn: flocken(44, 300, 0.95), hinten: flocken(46, 520, 0.6) }
+
+/** Schneeflocken an Kış und Yeni Yıl (1. Dezember bis 1. Januar): weiß über dem Slider („vorn“), hellblau hinter dem
+ *  Inhalt („hinten“). Nicht klickbar; bei „Bewegung reduzieren“ aus (kb.css). */
+export function KarYagisi({ ebene }: { ebene: 'vorn' | 'hinten' }) {
+  const e = useAnlass()
+  if (!e?.k.kar) return null
+  return <div className={`kb-kar ${ebene}`} aria-hidden="true">{FLOCKEN[ebene].map((s, i) => <i key={i} style={s} />)}</div>
+}
+
+export default function AnlassStreifen({ onKesfet, onKategori, onIlanVer }: { onKesfet: () => void; onKategori: (slug: string) => void; onIlanVer: () => void }) {
+  const e = useAnlass()
+  const [zu, setZu] = useState(() => { try { return localStorage.getItem(SPEICHER) } catch { return null } })
+
   if (!e) return null
   const { k, vortag } = e
   const kennung = `${k.id}:${e.beginn}`
