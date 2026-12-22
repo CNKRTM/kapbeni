@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.0 — 2026-12-22
+
+Anlass-Streifen auf der Startseite: Feiertage, Atatürk-Tage und Jahreszeiten nach Kalender
+
+- Fix 36: Kandil-Rückfalltext
+- Fix 36: Anlass-Streifen auf der Startseite (24 Anlässe, 7 Sprachen, echte Fotos)
+- Fix 35: Test Admin-Pause, Chronik
+
 ## 1.135.1 — 2026-12-22
 
 Doppelt-Hinweis passt aufs Handy
