@@ -9,6 +9,7 @@
 //  bleibt (z. B. „Düzenle“ im Panel).
 // ════════════════════════════════════════════════════════════════════════════
 import { useState } from 'react'
+import { stokText } from '../lib/stok'
 import { fiyatBirimiEk, fiyatTuru, type Listing, durumSinifi } from '../api'
 import IlanResim from './IlanResim'
 import { SIZES } from '../lib/medya'
@@ -49,6 +50,7 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
   // Fix 29 (Punkt 9): verkaufte İlanlar bleiben mit Schild „Satıldı“ in Listen (hinter den verfügbaren)
   const satildi = listing.ilanDurum === 'satildi'
   const kapali = listing.yayinda === false || satildi
+  const adet = stokText(listing.stok, listing.satilan)
 
   const fav = (e: React.MouseEvent) => {
     setPop(false)
@@ -95,6 +97,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
         {listing.kurumsal && <div className="kur"><i className="ti ti-building-store" aria-hidden="true" /><span>{t('Kurumsal satıcı')}</span></div>}
         {/* Fiyat türü (Stufe A): „Sabit fiyat“ bzw. „Pazarlık payı var“ — nur wenn die Quelle das Feld liefert */}
         {listing.price > 0 && fiyatTuru(listing.pazarlik) && <div className={`ft${listing.pazarlik ? ' vhb' : ''}`}>{t(fiyatTuru(listing.pazarlik))}</div>}
+        {/* Fix 35: mehrere Stück bzw. schon verkaufte Stück */}
+        {!kapali && adet && <div className="lo kb-adet-kart"><i className="ti ti-stack-2" aria-hidden="true" /><span>{adet}</span></div>}
         {ort && <div className="lo"><i className="ti ti-map-pin" /><span>{ort}</span></div>}
       </div>
     </article>

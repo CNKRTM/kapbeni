@@ -812,6 +812,8 @@ export default function App() {
       // Teslim şekli (Stufe A) nur bei Waren; Emlak/Kiralama schicken nichts (API-Standard)
       if (ekstra?.eldenTeslim !== undefined) form.append('elden_teslim', ekstra.eldenTeslim ? '1' : '0')
       if (ekstra?.kargoVar !== undefined) form.append('kargo_var', ekstra.kargoVar ? '1' : '0')
+      if (ekstra?.stok !== undefined) form.append('stok_adet', String(ekstra.stok))
+      if (ekstra?.farkliUrun) form.append('farkli_urun', '1')   // Fix 35
       if (ekstra?.ozellikler) form.append('ozellikler', JSON.stringify(ekstra.ozellikler))
       form.append('sehir', sehir || '')
       form.append('ilce', ilce || '')
@@ -895,6 +897,7 @@ export default function App() {
         pazarlik: !!d.pazarlik,
         eldenTeslim: d.elden_teslim !== false,
         kargoVar: d.kargo_var !== false,
+        stok: Math.max(1, Number(d.stok_adet) || 1),
       })
     } catch (err: any) {
       hataToast(err?.message === 'Unauthorized' ? t('Lütfen giriş yapın.') : (err?.message || t('İlan yüklenemedi.')))
@@ -911,6 +914,7 @@ export default function App() {
       form.append('pazarlik', a.pazarlik ? '1' : '0')
       if (a.eldenTeslim !== undefined) form.append('elden_teslim', a.eldenTeslim ? '1' : '0')
       if (a.kargoVar !== undefined) form.append('kargo_var', a.kargoVar ? '1' : '0')
+      if (a.stok !== undefined) form.append('stok_adet', String(a.stok))
       form.append('ozellikler', JSON.stringify(a.ozellikler || {}))
       form.append('sehir', a.sehir)
       form.append('ilce', a.ilce)

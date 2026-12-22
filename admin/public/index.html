@@ -2873,11 +2873,11 @@ async function vRiskliHesaplar(){
       <tbody>${(l||[]).length?(l||[]).map(u=>`<tr>
         <td style="font-size:13px">${noRozet(u.musteri_no,u.cinsiyet,u.hesap_tipi)} ${escH(kAd(u))} ${u.test_verisi?'<span class="kp-test">TEST</span>':''}${u.durum==='askida'?' <span class="badge red">Askıda</span>':''}<br><span style="color:#64748b;font-size:12px">${escH(u.email||'')}</span></td>
         <td style="text-align:center;font-weight:800;color:${u.puan>=6?'#b91c1c':u.puan>=3?'#b45309':'#1a2e4a'}">${u.puan}</td>
-        <td style="font-size:12px;display:flex;gap:4px;flex-wrap:wrap">${u.yeni?'<span class="badge amber">Yeni üye</span>':''}${z(u.tehlikeli_mesaj,'Şüpheli mesaj','red')}${z(u.dol_sikayet,'Dolandırıcılık şikayeti','red')}${z(u.sikayet-u.dol_sikayet,'Diğer şikayet')}${z(u.engelleyen,'Engelleyen','amber')}${z(u.foto_tekrar,'Aynı fotoğraf','red')}${z(u.limit_asimi,'Saatlik sınır','amber')}${z(u.kufur_oto,'Küfür (otomatik)','red')}${z(u.yasakli_oto,'Yasaklı ürün (otomatik)','red')}</td>
+        <td style="font-size:12px;display:flex;gap:4px;flex-wrap:wrap">${u.yeni?'<span class="badge amber">Yeni üye</span>':''}${z(u.tehlikeli_mesaj,'Şüpheli mesaj','red')}${z(u.dol_sikayet,'Dolandırıcılık şikayeti','red')}${z(u.sikayet-u.dol_sikayet,'Diğer şikayet')}${z(u.engelleyen,'Engelleyen','amber')}${z(u.foto_tekrar,'Aynı fotoğraf','red')}${z(u.limit_asimi,'Saatlik sınır','amber')}${z(u.hizli_ilan,'Çok hızlı ilan','red')}${u.ilan_durak_bitis&&new Date(u.ilan_durak_bitis)>new Date()?`<span class="badge red">İlan verme durduruldu: ${new Date(u.ilan_durak_bitis).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</span>`:''}${z(u.kufur_oto,'Küfür (otomatik)','red')}${z(u.yasakli_oto,'Yasaklı ürün (otomatik)','red')}</td>
         <td style="white-space:nowrap;font-size:12.5px;color:#64748b">${new Date(u.created_at).toLocaleDateString('tr-TR')}</td>
         <td style="text-align:center;white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="rhDetay(${u.id})">Ayrıntı</button>
           ${u.musteri_no?`<a class="btn btn-secondary btn-sm" href="#/musteri/${encodeURIComponent(u.musteri_no)}/ozet">Dosya</a>`:''}
-          ${duz&&(u.foto_tekrar||u.limit_asimi||u.kufur_oto||u.yasakli_oto)?`<button class="btn btn-success btn-sm" onclick="rhCozuldu(${u.id})">İncelendi</button>`:''}</td>
+          ${duz&&(u.foto_tekrar||u.limit_asimi||u.hizli_ilan||u.kufur_oto||u.yasakli_oto)?`<button class="btn btn-success btn-sm" onclick="rhCozuldu(${u.id})">İncelendi</button>`:''}</td>
       </tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:32px">Riskli hesap yok</td></tr>'}</tbody>
     </table></div></div>`);
 }
@@ -4925,6 +4925,14 @@ async function vAyarlar(){
         <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
       </div>
     </div></div>
+    ${(d.ilanSinir||[]).length?`<div class="card" style="margin-bottom:16px"><div class="card-body">
+      <p style="font-weight:700;color:#1a2e4a;font-size:15px">İlan adedi, ilan sınırları ve otomatik duraklatma</p>
+      <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">Tüm hesaplar için geçerlidir. Hız kontrolü aşılırsa hesabın ilan vermesi durur ve hesap “Riskli Hesaplar”da görünür; oradaki “İncelendi” duraklatmayı kaldırır.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+      ${d.ilanSinir.map(l=>`<div><label>${escH(l.ad)}</label><input type="number" id="sis-${l.anahtar}" min="${l.min}" max="${l.max}" value="${escH(g[l.anahtar]??l.standart)}" ${ro}/>
+        <p style="font-size:11.5px;color:#94a3b8;margin-top:3px">Standart ${l.standart} · ${l.min}–${l.max}</p></div>`).join('')}
+      </div>
+    </div></div>`:''}
     ${(d.fatura||[]).length?`<div class="card" style="margin-bottom:16px"><div class="card-body">
       <p style="font-weight:700;color:#1a2e4a;font-size:15px">Fatura</p>
       <p style="font-size:13px;color:#94a3b8;margin:2px 0 14px">Bireysel alıcıda bu tutar ve üzerinde (kupon sonrası, KDV dahil) e-Arşiv faturası için T.C. kimlik no / YKN istenir.</p>
@@ -4961,6 +4969,7 @@ async function sisKaydet(btn){
   for(const a of d.sirket_alanlar) b[a.anahtar]=el('sis-'+a.anahtar).value.trim();
   for(const c of d.cok_dilli){ const o={}; for(const l of d.diller){ const v=el('sis-'+c.anahtar+'-'+l).value.trim(); if(v) o[l]=v; } b[c.anahtar]=o; }
   for(const l of d.limitler) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
+  for(const l of (d.ilanSinir||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();   // Fix 35
   for(const l of (d.fatura||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
   for(const l of (d.iptal||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();
   for(const l of (d.vitrin||[])) b[l.anahtar]=el('sis-'+l.anahtar).value.trim();   // Fix 29

@@ -24,6 +24,8 @@ import { taslakOku, taslakYaz, taslakSil, taslakDolu, fotolarYaz, fotolarOku, ty
 import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
 import Combobox from './Combobox'
+import AdetSec from './kb/AdetSec'
+import { useStokMax } from '../lib/stok'   // Fix 35
 import IlIlceAlanlari from './IlIlceAlanlari'
 import { illerYukle, ilcelerYukle, tuerkischGleich, tuerkischFalten } from '../data/iller'
 import { useGeriKapat } from '../lib/geriTusu'
@@ -119,6 +121,8 @@ export interface IlanVorgabe {
   /** Teslim şekli (Stufe A) — nur bei Waren (nicht Emlak/Kiralama) */
   eldenTeslim?: boolean
   kargoVar?: boolean
+  /** Fix 35: Stückzahl, nur bei Waren */
+  stok?: number
 }
 
 /** Was die Maske zusaetzlich zum Listing an App.tsx gibt (Neu anlegen). */
@@ -128,6 +132,10 @@ export interface IlanEkstra {
   pazarlik: boolean
   eldenTeslim?: boolean
   kargoVar?: boolean
+  /** Fix 35: Stückzahl, nur bei Waren */
+  stok?: number
+  /** „Farklı ürün“ trotz ähnlicher eigener Anzeige bestätigt */
+  farkliUrun?: boolean
 }
 
 /** Ein Merkmal-Feld aus GET /api/ilanlar/ozellikler/:kategori_id */
@@ -157,6 +165,8 @@ export interface IlanAenderung {
   pazarlik: boolean
   eldenTeslim?: boolean
   kargoVar?: boolean
+  /** Fix 35: Stückzahl, nur bei Waren */
+  stok?: number
   neueDateien: File[]
   video: File | null
   videoEntfernen: boolean
@@ -289,6 +299,9 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const [title, setTitle] = useState(vorgabe?.baslik || '')
   const [price, setPrice] = useState(vorgabe ? nurZiffern(String(Math.round(Number(vorgabe.fiyat) || 0) || '')) : '')
   const [pazarlik, setPazarlik] = useState(!!vorgabe?.pazarlik)
+  // Fix 35: Stückzahl; tekrar = Server meldet eine gleiche eigene Anzeige (409 TEKRAR_ILAN)
+  const [stok, setStok] = useState(vorgabe?.stok || 1)
+  const [tekrar, setTekrar] = useState<{ kesin: boolean; ilan: { uuid: string; baslik: string; stok_adet: number }; tamam?: number } | null>(null)
   const [eldenTeslim, setEldenTeslim] = useState(vorgabe?.eldenTeslim !== false)
   const [kargoVar, setKargoVar] = useState(vorgabe?.kargoVar !== false)
   const [city, setCity] = useState(vorgabe?.sehir || '')
@@ -466,6 +479,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
 
   // ── Fix 3 (Punkt 8): Entwurf lokal sichern, beim Schließen nachfragen, beim Öffnen anbieten ──
   const konto = user?.id != null ? String(user.id) : ''
+  const stokMax = useStokMax(konto)
   const [taslakTeklif, setTaslakTeklif] = useState<IlanTaslak | null>(null)
   const teklifGeprueft = useRef(false)
   useEffect(() => {
@@ -478,7 +492,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
   const zuRef = useRef(false)
   const neueDateien = useMemo(() => bilder.flatMap((b) => (b.art === 'neu' ? [b.datei] : [])), [bilder])
   const taslakDaten = {
-    schritt: Math.max(0, schritt), hauptId, slug, title, price, pazarlik, eldenTeslim, kargoVar,
+    schritt: Math.max(0, schritt), hauptId, slug, title, price, pazarlik, eldenTeslim, kargoVar, stok,
     city, district, condition, ozellikDeger, description, fotoSayisi: neueDateien.length,
   }
   const taslakJson = JSON.stringify(taslakDaten)
@@ -514,7 +528,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const d = taslakTeklif
     if (!d) return
     setHauptId(d.hauptId); setSlug(d.slug); setBlick(d.hauptId)
-    setTitle(d.title); setPrice(d.price); setPazarlik(d.pazarlik); setEldenTeslim(d.eldenTeslim); setKargoVar(d.kargoVar)
+    setTitle(d.title); setPrice(d.price); setPazarlik(d.pazarlik); setEldenTeslim(d.eldenTeslim); setKargoVar(d.kargoVar); setStok(d.stok || 1)
     setCity(d.city); setDistrict(d.district); setCondition(d.condition); setOzellikDeger(d.ozellikDeger || {})
     setDescription(d.description)
     const fotos = d.fotoSayisi > 0 && konto ? await fotolarOku(konto) : []
@@ -1345,7 +1359,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     return Object.fromEntries(sichtbar.map((td) => [String(td.id), String(ozellikDeger[String(td.id)] || '').trim()]).filter(([, v]) => v))
   }
 
-  const absenden = async () => {
+  const absenden = async (farkliUrun = false) => {
+    setTekrar(null)
     // Bis hierher alle Schritte pruefen (bei Bearbeiten springt man frei)
     for (let n = 0; n <= 4; n++) {
       const b = pruefe(n)
@@ -1356,7 +1371,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
     const ozellikler = ozellikPaket()
     const fiyat = Number(price)
     const pazarlikWert = pazarlikAktiv   // Kiralama hat keine Wahl Sabit/Pazarlık (Server erzwingt das ebenfalls)
-    const teslim = teslimSichtbar ? { eldenTeslim, kargoVar } : {}
+    const teslim = teslimSichtbar ? { eldenTeslim, kargoVar, stok } : {}
     try {
       if (bearbeiten && vorgabe && onSave) {
         const neueDateien: File[] = []
@@ -1396,7 +1411,7 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         isFavorite: false,
         condition: DURUM_ETIKET[condition] || '',
       }
-      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, videoErlaubt ? video : null, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim })
+      const sonuc = await onAddListing(listing, dateien.length ? dateien : undefined, videoErlaubt ? video : null, { durum: durumNoetig ? condition : '', ozellikler, pazarlik: pazarlikWert, ...teslim, farkliUrun })
       // Fix 17: gewählte weiße Fassungen hochladen und ggf. den Süper-Hak einlösen, bevor „Yayında“ erscheint
       if (sonuc?.ilan?.uuid && (beyazSayisi > 0 || superPlan === 'hak')) setApHinweis(await arkaPlanNachziehen(sonuc.ilan.uuid, bilder))
       if (sonuc?.ilan?.uuid) setFertig({ uuid: sonuc.ilan.uuid, aktif: sonuc.ilan.ilan_durum === 'aktif', silme: sonuc.silme_tarihi || null })
@@ -1406,9 +1421,21 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
       if (sonuc?.ilan?.uuid && kategorieDbId) yzOgren(kategorieDbId, wertVon('marka'), wertVon('model'))
       nachOben()
     } catch (err: any) {
+      if (err?.kod === 'TEKRAR_ILAN' && err?.daten?.ilan) { setTekrar({ kesin: !!err.daten.kesin, ilan: err.daten.ilan }); return }   // Fix 35
       const m = err?.message || t('İlan kaydedilemedi.')
       setErrors((p) => ({ ...p, speichern: m === 'Unauthorized' ? t('Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.') : m }))
     } finally { setSpeichert(false) }
+  }
+
+  const tekrarZiel = Math.min((tekrar?.ilan.stok_adet || 0) + stok, stokMax)
+  const tekrarArtir = async () => {
+    if (!tekrar) return
+    setSpeichert(true)
+    try {
+      const r = await ve.patch<{ stok_adet: number }>(`/ilanlar/${tekrar.ilan.uuid}/stok`, { adet: tekrarZiel })
+      setTekrar({ ...tekrar, tamam: r.stok_adet })
+    } catch (err: any) { setErrors((p) => ({ ...p, speichern: err?.message || t('İşlem yapılamadı. Lütfen tekrar deneyin.') })) }
+    finally { setSpeichert(false) }
   }
 
   const handleDelete = async () => {
@@ -1855,6 +1882,13 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         </div>
         {preisFelder.filter((td) => td.alan_adi !== 'fiyat_birimi').map(feld)}
       </div>
+      {teslimSichtbar && (
+        <div className="iv-f" style={{ marginTop: 18 }} data-testid="iv-adet">
+          {lab(t('Adet'), false)}
+          <AdetSec deger={stok} max={Math.max(stokMax, vorgabe?.stok || 1)} onDegis={setStok} />
+          <div className="iv-pnote">{t('Aynı üründen birden fazla varsa ayrı ilan açma, adedini buraya yaz. Satıldıkça İlanlarım sayfasından değiştirebilirsin.')} {t('En fazla {n} adet girebilirsin.', { n: stokMax })}</div>
+        </div>
+      )}
       {!kiraArt && (
         <div className="iv-f" style={{ marginTop: 18 }}>
           {lab(t('Fiyat türü'), true)}
@@ -1957,6 +1991,22 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
               {beyazSayisi > 0 ? ' ' + t('Beyaz arka plan: {n} fotoğraf.', { n: beyazSayisi }) : ' ' + t('Tüm fotoğraflar orijinal arka planla.')}
               {' '}<button type="button" className="kb-lnk" onClick={() => geheZu(2)}>{t('Değiştir')}</button>
             </p>
+          </div>
+        )}
+        {/* Fix 35: gleicher Artikel schon eingestellt → Stückzahl erhöhen statt zweiter Anzeige */}
+        {tekrar && (
+          <div className="iv-tekrar" role="alert" data-testid="tekrar-kutu">
+            {tekrar.tamam ? (<>
+              <b><i className="ti ti-circle-check" aria-hidden="true" /> {t('İlanının adedi {n} oldu.', { n: tekrar.tamam })}</b>
+              <div className="kn"><button type="button" className="kb-btn kb-btn-red" onClick={taslakSilCik}>{t('Tamam')}</button></div>
+            </>) : (<>
+              <b>{t('Bu ürün için zaten bir ilanın var')}</b>
+              <p>{t('Yeni ilan açmak yerine “{baslik}” ilanının adedini artırabilirsin.', { baslik: tekrar.ilan.baslik })}</p>
+              <div className="kn">
+                {tekrar.ilan.stok_adet < stokMax && <button type="button" className="kb-btn kb-btn-red" disabled={speichert} onClick={tekrarArtir} data-testid="tekrar-artir">{t('Adedi {n} yap', { n: tekrarZiel })}</button>}
+                {!tekrar.kesin && <button type="button" className="kb-btn kb-btn-ghost" disabled={speichert} onClick={() => absenden(true)} data-testid="tekrar-farkli">{t('Farklı ürün, yine de yayınla')}</button>}
+              </div>
+            </>)}
           </div>
         )}
         {errors.speichern && <div className="iv-alert" role="alert">{errors.speichern}</div>}

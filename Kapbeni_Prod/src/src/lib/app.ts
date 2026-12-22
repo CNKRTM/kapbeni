@@ -10,6 +10,7 @@
 //  Statusleiste und Splash steuert die native Seite (App-Agent).
 // ════════════════════════════════════════════════════════════════════════════
 import { registerPlugin } from '@capacitor/core'
+import { appKanit } from './appKanit'
 
 declare global {
   interface Window {
@@ -96,13 +97,17 @@ export function appBaslat(): void {
 /** fetch('/api/…') und <img src="/uploads/…"> auf https://kapbeni.com umlenken (nur App-Bau). */
 function adressenUmlenken() {
   const asil = window.fetch.bind(window)
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     let url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (typeof input === 'string') { url = mutlakUrl(input); input = url }
     if (IST_APP && url.startsWith(API_BASE + '/')) {
       const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined))
       h.set('X-Kapbeni-Istemci', ISTEMCI)
       if (TEST_ANAHTAR) h.set('X-Kapbeni-Test-Anahtar', TEST_ANAHTAR)
+      // Fix 35: Beweis über Google Play (nur wenn der Server ihn verlangt)
+      const kopf: Record<string, string> = { 'X-Kapbeni-Istemci': ISTEMCI, ...(TEST_ANAHTAR ? { 'X-Kapbeni-Test-Anahtar': TEST_ANAHTAR } : {}) }
+      const kanit = await appKanit(asil, API_BASE, url, init?.method || (input instanceof Request ? input.method : 'GET'), kopf)
+      if (kanit) h.set('X-Kapbeni-App-Kanit', kanit)
       init = { ...init, headers: h }
     }
     return asil(input, init)

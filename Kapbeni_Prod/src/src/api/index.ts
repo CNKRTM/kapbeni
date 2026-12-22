@@ -51,7 +51,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const e429 = (await res.json().catch(() => ({}))) as { hata?: string; kod?: string }
     const allgemein = !e429.hata || e429.kod === 'COK_FAZLA_ISTEK'
     const fehler: Error & { kod?: string; status?: number; daten?: unknown } =
-      new Error(allgemein ? t(COK_FAZLA_ISTEK) : t(e429.hata as string))
+      new Error(allgemein ? t(COK_FAZLA_ISTEK) : hataMetni(e429))
     fehler.kod = 'COK_FAZLA_ISTEK'
     fehler.status = 429
     fehler.daten = e429
@@ -67,7 +67,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const e = err as { hata?: string; message?: string; error?: string }
     // Moderasyon (07.12.2026): Servertext über t() übersetzen (TR = Schlüssel, Rückfall TR) und den
     // Fehlercode (z. B. 'kufur', 'yasakli_urun') mitgeben, damit Masken gezielt reagieren können.
-    const fehler: Error & { kod?: string } = new Error(e.hata ? t(e.hata) : (e.message || e.error || t('Hata oluştu')))
+    const fehler: Error & { kod?: string } = new Error(e.hata ? hataMetni(e) : (e.message || e.error || t('Hata oluştu')))
     fehler.kod = (err as { kod?: string }).kod
     // Paket 26-K: Kimlik-Sperre des Servers → Hinweis mit Knopf „Kimliğini doğrula“ (components/kb/KimlikGerekliModal)
     if (res.status === 403 && fehler.kod === 'KIMLIK_GEREKLI') {
@@ -80,6 +80,19 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
   if (res.status === 204) return undefined as T
   return res.json()
+}
+
+/** Fix 35: Servertexte mit Zahl (Grenzen aus Sistem Ayarları) – Vorlage statt Fertigtext übersetzen */
+const SAYILI_HATA: Record<string, string> = {
+  ILAN_SAAT_SINIRI: 'Saatte en fazla {n} ilan verebilirsin. Lütfen biraz sonra tekrar dene.',
+  ILAN_GUN_SINIRI: 'Günde en fazla {n} ilan verebilirsin. Lütfen yarın tekrar dene.',
+  ILAN_AKTIF_SINIRI: 'Aynı anda en fazla {n} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.',
+  STOK_COK: 'En fazla {n} adet girebilirsin.',
+}
+function hataMetni(e: { hata?: string; kod?: string; sinir?: number; max?: number }): string {
+  const v = e.kod ? SAYILI_HATA[e.kod] : undefined
+  const n = e.sinir ?? e.max
+  return v && n != null ? t(v, { n }) : t(e.hata as string)
 }
 
 export const ve = {
@@ -443,6 +456,9 @@ export interface Listing {
   /** Fix-Paket 2: false = nicht (mehr) öffentlich (nur Favoritenliste liefert das Feld); ilanDurum für das Etikett */
   yayinda?: boolean
   ilanDurum?: string
+  /** Fix 35: verfügbare bzw. als verkauft gemeldete Stückzahl (nur wenn die Quelle sie liefert) */
+  stok?: number
+  satilan?: number
   /** Fix 9 (G2): İlan eines Gewerbekontos (API-Feld satici_tipi='kurumsal') → Abzeichen „Kurumsal satıcı“ auf der Karte */
   kurumsal?: boolean
 }
@@ -547,6 +563,8 @@ export const ilanZuListing = (d: any): Listing => {
   boostBitis: d.boost_bitis || null,
   yayinda: typeof d.yayinda === 'boolean' ? d.yayinda : undefined,
   ilanDurum: d.ilan_durum || undefined,
+  stok: d.stok_adet != null ? Number(d.stok_adet) : undefined,
+  satilan: d.satilan_adet != null ? Number(d.satilan_adet) : undefined,
   kurumsal: d.satici_tipi === 'kurumsal' || d.hesap_tipi === 'kurumsal' || undefined,
   }
 }

@@ -21,7 +21,7 @@ const { query } = require('../db/pool');
 const entegrasyon = require('./entegrasyon');
 const pushMetin = require('./pushMetin');
 
-let _token = null; // { wert, bis, email }
+const _token = new Map(); // email|scope → { wert, bis }
 
 /** Art → Schalterspalte in users und Android-Kanal mit Kap-Beni-Ton. */
 const TURLER = {
@@ -64,12 +64,13 @@ function hesapOku(a) {
   return { email: sa.client_email, key: sa.private_key, projectId: a.degerler.projectId || sa.project_id };
 }
 
-async function erisimTokeni(a) {
+async function erisimTokeni(a, scope = 'https://www.googleapis.com/auth/firebase.messaging') {
   const sa = hesapOku(a);
-  if (_token && _token.email === sa.email && Date.now() < _token.bis) return { token: _token.wert, projectId: sa.projectId };
+  const schluessel = `${sa.email}|${scope}`, alt = _token.get(schluessel);
+  if (alt && Date.now() < alt.bis) return { token: alt.wert, projectId: sa.projectId };
   const simdi = Math.floor(Date.now() / 1000);
   const kopf = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const govde = b64u(JSON.stringify({ iss: sa.email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+  const govde = b64u(JSON.stringify({ iss: sa.email, scope,
     aud: 'https://oauth2.googleapis.com/token', iat: simdi, exp: simdi + 3600 }));
   const imza = b64u(crypto.sign('RSA-SHA256', Buffer.from(`${kopf}.${govde}`), sa.key));
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', signal: AbortSignal.timeout(ZEITLIMIT_MS),
@@ -77,7 +78,7 @@ async function erisimTokeni(a) {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${kopf}.${govde}.${imza}` }) });
   const d = await r.json().catch(() => ({}));
   if (!d.access_token) throw new Error('FCM token alınamadı: ' + (d.error_description || d.error || r.status));
-  _token = { wert: d.access_token, bis: Date.now() + (Number(d.expires_in || 3600) - 120) * 1000, email: sa.email };
+  _token.set(schluessel, { wert: d.access_token, bis: Date.now() + (Number(d.expires_in || 3600) - 120) * 1000 });
   return { token: d.access_token, projectId: sa.projectId };
 }
 
@@ -256,4 +257,4 @@ async function gonder(userId, o = {}) { const s = await gonderDetay(userId, o); 
 /** Verbindungstest für das Admin-Panel (nur Token holen, nichts senden). */
 async function test(a) { const { projectId } = await erisimTokeni(a); return `Erişim tokeni alındı (proje ${projectId})`; }
 
-module.exports = { gonder, gonderDetay, fcmResim, mesajOlustur, metinSec, kanalBul, kanalFuerGeraet, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };
+module.exports = { erisimTokeni, gonder, gonderDetay, fcmResim, mesajOlustur, metinSec, kanalBul, kanalFuerGeraet, aktifMi, durum, test, TURLER, KANAL_TELEFON, KANAL_SESSIZ, IOS_SES, SESLER };

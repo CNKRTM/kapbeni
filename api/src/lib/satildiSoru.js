@@ -74,8 +74,8 @@ async function bildirimGonder(z, il, hatirlatma) {
 
 /** İlan als verkauft markieren (Verkäufer-Antwort oder 48-Std.-Regel). Liefert true, wenn umgestellt. */
 async function satildiIsaretle({ ilanId, aliciId = null, kaynak = 'satildi', grund }) {
-  const { rows: [r] } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$2
-      WHERE id=$1 AND ilan_durum='aktif' RETURNING id, uuid, user_id, baslik`, [ilanId, aliciId]);
+  // Fix 35: bei mehreren Stück zählt eine Antwort als EIN verkauftes Stück
+  const r = await require('./satis').satisDus(query, { ilanId, aliciId, adet: 1 });
   if (!r) return false;
   await auditLog('ilan.satildi', 'api', { userId: r.user_id, hedefTip: 'ilan', hedefId: r.id, detay: { kaynak: 'satildi_soru', grund, alici_id: aliciId || undefined } }).catch(() => {});
   if (aliciId) {
@@ -87,7 +87,7 @@ async function satildiIsaretle({ ilanId, aliciId = null, kaynak = 'satildi', gru
   }
   await require('./meiliSync').syncListing(String(r.uuid));
   await ilanKapat(r.id);
-  return true;
+  return r;
 }
 
 /** Alle offenen Fragen eines İlan schließen (z. B. nach Satıldı über Hesabım). */
@@ -110,8 +110,8 @@ async function cevapla(id, userId, cevap) {
     if (cevap === 'evet') {
       await query(`UPDATE satildi_sorulari SET cevap='evet', cevap_at=now() WHERE id=$1`, [z.id]);
       // Käufer nur beim Anlass „angenommenes Teklif“ – sonst wählt der Verkäufer ihn bei Bedarf in Hesabım
-      await satildiIsaretle({ ilanId: z.ilan_id, aliciId: z.anlass === 'teklif' ? z.karsi_id : null, kaynak: 'satildi', grund: 'satici_evet' });
-      return { ok: true, durum: 'satildi' };
+      const s = await satildiIsaretle({ ilanId: z.ilan_id, aliciId: z.anlass === 'teklif' ? z.karsi_id : null, kaynak: 'satildi', grund: 'satici_evet' });
+      return { ok: true, durum: s && !s.kapandi ? 'stok_dustu' : 'satildi', stok_adet: s ? s.stok_adet : 0 };
     }
     // „Hâlâ satışta“ (auch „hayir“): dieser Anlass ist beendet, ebenso offene Käufer-Meldungen zum İlan
     await query(`UPDATE satildi_sorulari SET cevap='satista', cevap_at=now(), kapandi_at=now() WHERE id=$1`, [z.id]);

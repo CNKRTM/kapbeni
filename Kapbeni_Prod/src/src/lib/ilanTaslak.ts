@@ -17,6 +17,7 @@ export interface IlanTaslak {
   pazarlik: boolean
   eldenTeslim: boolean
   kargoVar: boolean
+  stok?: number   // Fix 35 (ältere Entwürfe ohne Feld = 1)
   city: string
   district: string
   condition: string

@@ -12,6 +12,8 @@ import FehlerGrenze, { Inhalt } from '../components/FehlerGrenze'
 import { useAuth } from '../context/AuthContext'
 import { ilanlarApi, ve, odemeApi, ilanZuListing, zamanOnce, DURUM_ETIKET, type Listing, cokIstekMi, COK_FAZLA_ISTEK } from '../api'
 import { IST_APP } from '../lib/app'
+import AdetSec, { StokSatir } from '../components/kb/AdetSec'
+import { useStokMax } from '../lib/stok'   // Fix 35
 import ProductCard, { formatFiyat } from '../components/ProductCard'
 import { UyelikChip } from '../components/UyeRozeti'
 import HizliIlanModal from '../components/HizliIlanModal'
@@ -158,7 +160,7 @@ export default function Dashboard({
   }, [initialTab])
   const gehe = (x: Tab) => { setTab(x); onTabChange?.(x === 'genel' ? '' : x); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
-  const [ilanlar, setIlanlar] = useState<(Listing & { ilanDurum: string })[]>([])
+  const [ilanlar, setIlanlar] = useState<(Listing & { ilanDurum: string; adetli?: boolean })[]>([])
   const [arsiv, setArsiv] = useState<any[]>([])
   // Süper-Status (GET /api/super/benim): Schlüssel = ilan_id und uuid → boost_bitis
   const [superBitis, setSuperBitis] = useState<Record<string, string | null>>({})
@@ -212,6 +214,8 @@ export default function Dashboard({
   // G1: Satıldı – Käufer aus Mesaj/Teklif-Partnern wählen (optional)
   const [aliciAdaylar, setAliciAdaylar] = useState<{ id: string; ad: string; kaynak: string }[]>([])
   const [aliciSecim, setAliciSecim] = useState('')
+  const [satisAdet, setSatisAdet] = useState(1)   // Fix 35: „Kaç adet satıldı?“
+  const stokMax = useStokMax(user?.id)
   const [stats, setStats] = useState<{ aktif_ilan: number; favori: number; degerlendirme_ortalama: number; degerlendirme_sayisi: number } | null>(null)
   const [mesajOkunmamis, setMesajOkunmamis] = useState<number | null>(null)
   const [aramalar, setAramalar] = useState<any[]>([])
@@ -228,7 +232,7 @@ export default function Dashboard({
   const [aktionLaeuft, setAktionLaeuft] = useState(false)
   const [aktionHata, setAktionHata] = useState<string | null>(null)
   const oeffneAktion = (art: IlanAktion, id: string) => {
-    setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim(''); setSatisTeslim('elden')
+    setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim(''); setSatisTeslim('elden'); setSatisAdet(1)
     if (art === 'satildi') ve.get<any>(`/ilanlar/${id}/alici-adaylari`).then((d) => setAliciAdaylar(Array.isArray(d?.adaylar) ? d.adaylar : [])).catch(() => {})
   }
 
@@ -260,7 +264,7 @@ export default function Dashboard({
 
   const ilanlarLaden = () => ilanlarApi.getMine().then((d: any) => {
     const arr: any[] = Array.isArray(d?.ilanlar) ? d.ilanlar : Array.isArray(d) ? d : []
-    setIlanlar(arr.map((l) => ({ ...ilanZuListing(l), sellerName: u?.ad || '', ilanDurum: l.ilan_durum || 'aktif' })))
+    setIlanlar(arr.map((l) => ({ ...ilanZuListing(l), sellerName: u?.ad || '', ilanDurum: l.ilan_durum || 'aktif', adetli: !['emlak', 'kiralama'].includes(l.ana_slug) })))
   })
 
   useEffect(() => {
@@ -396,13 +400,20 @@ export default function Dashboard({
   )
 
   // Stufe E: Karte und Aktionen als ein Block (vorher lagen Düzenle/Satıldı lose unter der Karte)
-  const ilanKarte = (l: Listing & { ilanDurum: string }) => (
+  const aktionIlan = aktion ? ilanlar.find((x) => x.id === aktion.id) : undefined
+  const aktionStok = aktion?.art === 'satildi' ? Math.max(1, aktionIlan?.stok ?? 1) : 1
+  const ilanKarte = (l: Listing & { ilanDurum: string; adetli?: boolean }) => (
     // Sammelliste 27, P11: eigene laufende Süper-İlanlar (boost_type super, boost_bitis > jetzt) mit gelbem,
     // pulsierendem Rahmen um die ganze Karte – nur hier in İlanlarım (öffentliche Karten behalten das ★-Abzeichen)
     <div key={l.id} className={`kb-hs-ilan${l.ilanDurum === 'aktif' && superKalan(l) > 0 ? ' kb-hs-super' : ''}`}>
       <ProductCard listing={l} isGridView={true} onSelect={() => onSelectProduct(l)} onToggleFavorite={() => {}} favGizle />
       {DURUM_ROZET[l.ilanDurum] && (
         <div className="ust"><span className={`kb-hs-tag ${DURUM_ROZET[l.ilanDurum][1] || 'wh'}`}>{t(DURUM_ROZET[l.ilanDurum][0])}</span></div>
+      )}
+      {/* Fix 35: Stückzahl direkt unter dem Artikel sehen und ändern */}
+      {l.adetli && ['aktif', 'pasif', 'kimlik_bekliyor'].includes(l.ilanDurum) && (
+        <StokSatir uuid={l.id} stok={l.stok ?? 1} satilan={l.satilan ?? 0} max={stokMax}
+          onKaydedildi={(n) => setIlanlar((prev) => prev.map((x) => (x.id === l.id ? { ...x, stok: n } : x)))} />
       )}
       <div className="alt">
         {onEditListing && !['satildi', 'gizli'].includes(l.ilanDurum) && (
@@ -957,14 +968,20 @@ export default function Dashboard({
       <OnayModal
         offen={aktion != null}
         titel={aktion ? t(AKTION_TEXT[aktion.art].titel) : ''}
-        text={aktionHata || (aktion ? t(AKTION_TEXT[aktion.art].text) : '')}
+        text={aktionHata || (aktion ? (aktionStok > 1 ? t('Kaç adet satıldı?') : t(AKTION_TEXT[aktion.art].text)) : '')}
         bestaetigen={aktion ? t(AKTION_TEXT[aktion.art].ok) : ''}
         icon={aktion ? AKTION_TEXT[aktion.art].icon : 'circle-check'}
         gefaehrlich={aktion?.art === 'sil'}
         laeuft={aktionLaeuft}
         onAbbrechen={() => { setAktion(null); setAktionHata(null) }}
-        children={aktion?.art === 'satildi' && aliciAdaylar.length > 0 ? (
-          <label className="kb-dg-alici">
+        children={aktion?.art === 'satildi' && (aliciAdaylar.length > 0 || aktionStok > 1) ? (<>
+          {aktionStok > 1 && (
+            <div className="kb-satis-adet" data-testid="satis-adet">
+              <AdetSec deger={satisAdet} max={aktionStok} onDegis={setSatisAdet} etiket={t('Kaç adet satıldı?')} />
+              <small>{satisAdet < aktionStok ? t('Kalan {n} adet yayında kalır.', { n: aktionStok - satisAdet }) : t('Hepsi satıldı: ilan “Satıldı” olarak işaretlenir.')}</small>
+            </div>
+          )}
+          {aliciAdaylar.length > 0 && <label className="kb-dg-alici">
             <span>{t('Kime sattın? (isteğe bağlı)')}</span>
             <select className="kb-inp" value={aliciSecim} onChange={(e) => setAliciSecim(e.target.value)}>
               <option value="">{t('Belirtmek istemiyorum')}</option>
@@ -977,8 +994,8 @@ export default function Dashboard({
                 <button type="button" role="radio" aria-checked={satisTeslim === 'kargo'} className={`kb-chip kb-chip-sm${satisTeslim === 'kargo' ? ' on' : ''}`} onClick={() => setSatisTeslim('kargo')}><i className="ti ti-truck-delivery" /> {t('Kargo ile')}</button>
               </span>
             )}
-          </label>
-        ) : undefined}
+          </label>}
+        </>) : undefined}
         onBestaetigen={async () => {
           if (!aktion) return
           const { art, id } = aktion
@@ -990,10 +1007,11 @@ export default function Dashboard({
               // Archiv neu laden (gelöschte İlanlar erscheinen dort)
               ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => {})
             } else {
-              await ve.put(`/ilanlar/${id}/${art}`, art === 'satildi' && aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {})
+              const r = await ve.put<any>(`/ilanlar/${id}/${art}`, art === 'satildi' ? { adet: aktionStok > 1 ? satisAdet : undefined, ...(aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {}) } : {})
               if (art === 'satildi') teklifNeu()
-              const neu = art === 'yeniden' ? 'aktif' : art
-              setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu } : x)))
+              const neu = art === 'yeniden' || (art === 'satildi' && r?.kapandi === false) ? 'aktif' : art
+              setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu,
+                stok: art === 'yeniden' ? Math.max(1, x.stok ?? 1) : r?.stok_adet ?? x.stok, satilan: r?.satilan_adet ?? x.satilan } : x)))
             }
             setAktion(null)
           } catch (err: any) {

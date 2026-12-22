@@ -22,6 +22,7 @@ const videoLib = require('../lib/video');
 const videoSuper = require('../lib/videoSuper');   // Fix-Paket 8a (K6): Video nur für Süper İlan
 const bildLib = require('../lib/bild');
 const olay = require('../lib/olay');
+const ilanSinir = require('../lib/ilanSinir');   // Fix 35: Stückzahl, Doppelt-Sperre, Grenzen
 // Einstellungen (Groessen/Qualitaet) und Job-Protokoll der Medien-Engine
 const medyaAyar = require('../lib/medyaAyar');
 const medyaIs = require('../lib/medyaIs');
@@ -301,6 +302,14 @@ router.get('/kategori-sayilar', async (req,res)=>{
   }catch(e){ res.status(500).json({hata:e.message}); }
 });
 
+// Fix 35: höchste Stückzahl je İlan für dieses Konto (privat/gewerblich, Sistem Ayarları)
+router.get('/stok-sinir', authMiddleware, async (req, res) => {
+  try {
+    const a = await require('../lib/siteAyar').ilanSinirAyar(query);
+    res.json({ max: ilanSinir.kurumsalMi(req.user) ? a.stokKurumsal : a.stokBireysel });
+  } catch (e) { console.error('[stok-sinir]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
+});
+
 // Kendi ilanlarım
 router.get('/benim', authMiddleware, async (req, res) => {
   try {
@@ -309,6 +318,7 @@ router.get('/benim', authMiddleware, async (req, res) => {
     if (filtre==='suresi-dolmus') cond += " AND (i.ilan_durum='pasif' OR i.bitis_tarihi < NOW())";
     else if (filtre==='aktif') cond += " AND i.ilan_durum='aktif' AND (i.bitis_tarihi IS NULL OR i.bitis_tarihi >= NOW())";
     const { rows } = await query(`SELECT i.*, ${superSql('i')} AS super, k.ad as kategori_ad,
+      (SELECT z.slug FROM kategoriler z WHERE z.id=k.yol[1]) AS ana_slug,   -- Fix 35: Stückzahl nur bei Waren
       (SELECT url FROM ilan_fotograflar WHERE ilan_id=i.id AND ana_foto=true LIMIT 1) as ana_foto
       FROM ilanlar i LEFT JOIN kategoriler k ON k.id=i.kategori_id WHERE ${cond} ORDER BY i.created_at DESC`, p);
     // K6: Eigentümer sieht, ob sein Video wegen fehlendem Süper ausgeblendet ist (super_aktif, video_gizli, video_silinme_tarihi)
@@ -488,6 +498,8 @@ router.get('/:uuid/benzer', async (req, res) => {
 // Paket A (P15): keine T.C.-Sperre mehr beim Speichern (die Nummer kommt nur noch aus dem Chip).
 // Ohne geprüfte Kimlik wird das İlan als 'kimlik_bekliyor' gespeichert und erst nach der Prüfung veröffentlicht.
 router.post('/', authMiddleware, ilanUpload, async (req, res) => {
+  if (require('./auth').appIstemci(req) && !(await require('../lib/appKanit').izin(query, req, res))) return;   // Fix 35
+  let kayitId = null, angelegt = false;   // Fix 35: Zählung des Vorgangs, wird bei Fehlschlag zurückgenommen
   try {
     const { baslik, aciklama, fiyat, durum, kategori_id, sehir, ilce, kargo_var, elden_teslim, kargo_ucreti, foto_url } = req.body;
     // Pazarlık payı (Spalte ilanlar.pazarlik, Stufe 3): '1'/'true' = ja
@@ -528,11 +540,24 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     // vorgibt ein Bild zu sein, scheitert hier — und es entsteht kein Inserat.
     // Frueher lief die Bildschleife NACH dem INSERT; ein sharp-Abbruch liess
     // ein Inserat ohne Fotos zurueck (Geister-Inserat).
+    // Fix 35: Stückzahl, dann gleicher Artikel im eigenen Konto (409 → „Stückzahl erhöhen“), dann Grenzen/Tempo.
+    // Alles VOR der teuren Fotoverarbeitung, damit ein Bot keine Rechenzeit bindet.
+    const stok = await ilanSinir.stokOku(query, req.user, req.body.stok_adet);
+    if (stok.hata) return res.status(400).json(stok.govde);
+    const izler = [];
+    for (const f of fotoDateien) izler.push(await dlLib.fotoIzi(f.buffer));   // G3: SHA-256 + dHash des Originals
+    const tekrar = await ilanSinir.tekrarBul(query, req, { baslik, kategoriId: kategori_id, izler });
+    const farkli = jaNein(req.body.farkli_urun, false);
+    if (tekrar && (tekrar.kesin || !farkli)) return res.status(409).json({ kod: 'TEKRAR_ILAN', kesin: tekrar.kesin, ilan: tekrar.ilan,
+      hata: 'Bu ürün için zaten bir ilanın var. Yeni ilan açmak yerine adedini artırabilirsin.' });
+    const vorgang = await ilanSinir.rezerve(pool, req, { tekrarOnay: !!tekrar });
+    if (vorgang.red) return res.status(vorgang.red.status).json(vorgang.red.govde);
+    kayitId = vorgang.id;
     const bilder = [];
     try {
-      for (const f of fotoDateien) {
+      for (const [n, f] of fotoDateien.entries()) {
         const v = await bildLib.bildVarianten(f.buffer, await medyaAyar.bildAyar());
-        v.iz = await dlLib.fotoIzi(f.buffer);   // G3: SHA-256 + dHash des Originals
+        v.iz = izler[n];
         bilder.push(v);
       }
     } catch (e) {
@@ -553,14 +578,14 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
       await db.query('BEGIN');
       ({ rows } = await db.query(
       `INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,durum,ilan_durum,
-        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik,teklife_acik,test_verisi)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+        sehir,ilce,kargo_var,elden_teslim,kargo_ucreti,ai_score,ai_karar,ai_not,pazarlik,teklife_acik,test_verisi,stok_adet)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
       // durum '' = Kategorie ohne Zustand (Emlak/Kiralama/Fabrika, Stufe 3) -> NULL; fehlt das Feld, bleibt der alte Standard
       [req.user.id, kategori_id, baslik, aciklama, fiyat, durum === '' ? null : (durum||'kullanilmis'), ilan_durum,
        sehir, ilce, kargoVar, eldenTeslim, kargo_ucreti||0,
        ai_sonuc.skor, ai_sonuc.hata ? 'hata' : (ai_sonuc.onaylandi ? 'onaylandi' : 'reddedildi'), ai_sonuc.sebep, pazarlik, pazarlik,
        // E2E 1: İlanlar von Testkonten tragen automatisch „Örnek“ (vorher nur über Seeds gesetzt)
-       !!req.user.test_verisi]
+       !!req.user.test_verisi, stok.adet]
       ));
       const ilanNeu = rows[0];
       if (ozellikListe.length) await ozellik.ozellikleriYaz(db, ilanNeu.id, ozellikListe);
@@ -581,7 +606,7 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
       await db.query('ROLLBACK').catch(() => {});
       throw e;
     } finally { db.release(); }
-    const ilan = rows[0];
+    const ilan = rows[0]; angelegt = true;
     const uploadDir = `${process.env.UPLOAD_DIR}/ilanlar`;
     for (const [name, daten] of dateien) fs.writeFileSync(`${uploadDir}/${name}`, daten);
     medyaDepo.spiegle(dateien.map(([name]) => `ilanlar/${name}`));   // v1.64: R2 im Hintergrund
@@ -607,6 +632,7 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     res.status(201).json({ ilan, kimlik_bekliyor: ilan_durum === 'kimlik_bekliyor', silme_tarihi: bekleme?.silme_tarihi || null,
       mesaj: ilan_durum === 'aktif' ? 'İlanınız yayında!' : 'İlanınız kaydedildi. Kimliğiniz doğrulanınca otomatik olarak yayına girer.' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
+  finally { if (kayitId && !angelegt) await ilanSinir.serbest(query, kayitId); }
 });
 
 // İlanı güncelle (sahip) — Titel, Beschreibung, Preis, Kategorie, Zustand,
@@ -726,6 +752,11 @@ router.put('/:uuid', authMiddleware, ilanUpload, async (req, res) => {
     }
     if (b.kategori_id !== undefined && b.kategori_id !== '' && !isNaN(Number(b.kategori_id))) dazu('kategori_id', Number(b.kategori_id));
     dazu('durum', feld(b.durum));
+    if (feld(b.stok_adet) !== null && ilan.ilan_durum !== 'satildi') {   // Fix 35
+      const st = await ilanSinir.stokOku(query, req.user, b.stok_adet);
+      if (st.hata) return res.status(400).json(st.govde);
+      dazu('stok_adet', st.adet);
+    }
     // Pazarlık payı nur aendern, wenn mitgeschickt (Stufe 3)
     // Stufe A: teklife_acik folgt immer pazarlik; Kiralama (auch nach Kategoriewechsel) = fester Preis.
     {
@@ -1043,13 +1074,19 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
       alici = ad.find((a) => a.uuid === aliciKey) || null;
       if (!alici) return res.status(400).json({ hata: 'Alıcı yalnızca bu ilan için sizinle mesajlaşan veya teklif veren kişilerden seçilebilir.', alan: 'alici_id' });
     }
-    const { rows } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$3
-      WHERE id=$1 AND user_id=$2 AND ilan_durum='aktif' RETURNING id, uuid, baslik, fiyat`, [il[0].id, req.user.id, alici ? alici.id : null]);
-    if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yayında değil' });
+    // Fix 35: adet = verkaufte Menge; fehlt sie (alte App), gilt alles als verkauft
+    let adet = null;
+    if (req.body && req.body.adet !== undefined && req.body.adet !== null && req.body.adet !== '') {
+      if (!/^\d{1,5}$/.test(String(req.body.adet)) || Number(req.body.adet) < 1) return res.status(400).json({ hata: 'Adet en az 1 olmalı.', alan: 'adet' });
+      adet = Number(req.body.adet);
+    }
+    const satis = await require('../lib/satis').satisDus(query, { ilanId: il[0].id, aliciId: alici ? alici.id : null, adet });
+    if (!satis) return res.status(409).json({ hata: 'Bu kadar adet kalmadı. Sayfayı yenileyip tekrar dene.', kod: 'STOK_YETERSIZ' });
+    const rows = [satis];
     // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index; offene Satıldı-Fragen zum İlan schließen
     await meiliSync.syncListing(String(rows[0].uuid));
     await require('../lib/satildiSoru').ilanKapat(rows[0].id).catch(() => {});
-    await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id, detay: alici ? { alici_id: alici.id } : undefined });
+    await auditLog('ilan.satildi', 'api', { userId: req.user.id, hedefTip:'ilan', hedefId: rows[0].id, detay: { ...(alici ? { alici_id: alici.id } : {}), adet: adet ?? undefined, kalan: satis.stok_adet } });
     olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satildi', hedefTip: 'ilan', hedefId: rows[0].uuid, detay: { baslik: rows[0].baslik, fiyat: rows[0].fiyat, alici: !!alici } });
     if (alici) {
       // Paket B (P4): Satış kaydı mit Übergabeart → Bewertungsfenster 30 Tage + Erinnerungen (Elden 2 Std., Kargo 3 Tage)
@@ -1061,8 +1098,21 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
         icerik: `"${require('../lib/bildirim').kisalt(rows[0].baslik, 60)}" satıldı olarak işaretlendi ve alıcı olarak seçildin.`,
         link: '/#/panel/degerlendirmeler' });
     }
-    res.json({ ok:true, alici_secildi: !!alici });
+    res.json({ ok:true, alici_secildi: !!alici, kapandi: satis.kapandi, stok_adet: satis.stok_adet, satilan_adet: satis.satilan_adet });
   } catch (e) { console.error('[satildi]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
+});
+// Fix 35: verfügbare Stückzahl in Hesabım ändern (Plus/Minus). Null Stück geht nur über „Satıldı“.
+router.patch('/:uuid/stok', authMiddleware, async (req, res) => {
+  try {
+    if (!uuidRe.test(req.params.uuid)) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const st = await ilanSinir.stokOku(query, req.user, req.body?.adet ?? 'x');
+    if (st.hata) return res.status(400).json(st.govde);
+    const { rows: [r] } = await query(`UPDATE ilanlar SET stok_adet=$3, updated_at=now() WHERE uuid=$1 AND user_id=$2
+      AND ilan_durum IN ('aktif','pasif','kimlik_bekliyor') RETURNING uuid, baslik, stok_adet, satilan_adet`, [req.params.uuid, req.user.id, st.adet]);
+    if (!r) return res.status(404).json({ hata: 'İlan bulunamadı veya adedi değiştirilemez' });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_stok', hedefTip: 'ilan', hedefId: r.uuid, detay: { baslik: r.baslik, adet: r.stok_adet } });
+    res.json({ ok: true, stok_adet: r.stok_adet, satilan_adet: r.satilan_adet });
+  } catch (e) { console.error('[stok]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
 });
 // Yeniden yayınla (+30 gün)
 router.put('/:id/yeniden', authMiddleware, async (req, res) => {
@@ -1074,8 +1124,10 @@ router.put('/:id/yeniden', authMiddleware, async (req, res) => {
   try {
     // Paket A (P15): ohne geprüfte Kimlik geht auch ein zurückgeholtes İlan nicht live, sondern wartet.
     const kimlikBekleme = require('../lib/kimlikBekleme');
+    const sinirRed = await ilanSinir.aktifSinir(query, req);   // Fix 35: Obergrenze gilt auch hier
+    if (sinirRed) return res.status(sinirRed.status).json(sinirRed.govde);
     const ziel = kimlikBekleme.dogrulandiMi(req.user) ? 'aktif' : 'kimlik_bekliyor';
-    const { rows } = await query(`UPDATE ilanlar SET ilan_durum=$3, bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id, ziel]);
+    const { rows } = await query(`UPDATE ilanlar SET ilan_durum=$3, stok_adet=GREATEST(stok_adet,1), bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id, ziel]);
     // Stufe C2: nur pasif/satildi dürfen zurück — vorher konnte der Eigentümer ein vom Admin
     // ausgeblendetes (gizli), abgelehntes oder wartendes İlan selbst wieder freischalten.
     if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' });

@@ -54,6 +54,7 @@ const ILAN_FELDER = [
   'teslimat_elden', 'teslimat_kargo', 'goruntulenme', 'favori_sayisi', 'created_at', 'updated_at',
   'has_video', 'video_url', 'video_poster_url', 'video_durum', 'pazarlik', 'teklife_acik',
   'ilan_no', 'ilan_numarasi', 'boost_type', 'boost_bitis', 'test_verisi',
+  'stok_adet', 'satilan_adet',   // Fix 35: „7 adet mevcut · 3 satıldı“
   'ornek_vitrin',   // Fix 29: Schild „Örnek“, Mesaj/Teklif/Kauf gesperrt
 ]
 /** Zusatzfelder der Listen-Abfrage (Joins/Unterabfragen). */

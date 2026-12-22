@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const { girisKaydet } = require('../services/geoService');
-const bcrypt = require('bcryptjs');
+// Fix 35: natives bcrypt (rechnet in libuv-Threads auf allen Kernen). bcryptjs belegte den einzigen Node-Thread:
+// 2 Anmeldungen/s, und alle anderen Anfragen warteten mit. Alte $2a$-Hashes bleiben gültig.
+const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { query, auditLog } = require('../db/pool');
 require('dotenv').config({ path: '/etc/kapbeni.env' });
@@ -27,13 +29,13 @@ const olay = require('../lib/olay');
 // X-Kapbeni-Istemci: android/<version>. Turnstile läuft in der WebView (Origin https://localhost)
 // nicht – dafür gelten für diese Anfragen strengere Limits (appSinirlari in index.js).
 // RISIKO: Der Header ist fälschbar; wer ihn setzt, umgeht Turnstile und landet in den engeren
-// Limits. Später durch Play Integrity ersetzen.
+// Limits. Abhilfe: lib/appKanit.js (Play Integrity), Pflicht per Admin-Schalter app_kanit_mod.
 const APP_ISTEMCI_RE = /^android\/[0-9A-Za-z._-]{1,20}$/;
 const appIstemci = (req) => APP_ISTEMCI_RE.test(String(req.headers['x-kapbeni-istemci'] || '').trim());
 
 // Turnstile (Admin → Entegrasyonlar): live = siteverify, test/disabled = keine Pruefung.
 async function turnstileKontrol(req, res) {
-  if (appIstemci(req)) return true;
+  if (appIstemci(req)) return require('../lib/appKanit').izin(query, req, res);   // Fix 35: Beweis über Google Play
   const r = await entegrasyon.turnstileDogrula(req.body?.turnstile, req.headers['x-real-ip'] || req.ip, { testHost: testHostMu(req) });
   if (r.ok) return true;
   res.status(400).json({ hata: r.hata || 'Güvenlik doğrulaması başarısız', alan: 'turnstile' });

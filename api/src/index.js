@@ -156,6 +156,7 @@ app.use('/api/destek',        require('./routes/destek'));
 app.use('/api',               require('./routes/ekstra'));
 app.use('/api/gsm',         require('./routes/gsm'));
 app.use('/api/arama',       require('./routes/arama'));
+app.use('/api/app-kanit', require('./routes/appKanit'));   // Fix 35: Google Play Integrity
 app.use('/api/satildi-soru', require('./routes/satildiSoru'));   // Fix 29: „Ürününü sattın mı?“
 app.use('/api/dashboard',   require('./routes/dashboard'));
 app.use('/api/satici',      require('./routes/satici'));

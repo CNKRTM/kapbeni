@@ -1828,3 +1828,21 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-msg-durum{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 8px;font-size:10.5px;opacity:.85;margin-top:3px}
 .kb-msg-durum.hata{opacity:1;font-weight:700}
 .kb-msg-durum button{text-decoration:underline;font-weight:700;color:inherit;font-size:11px}
+
+/* ── Fix 35 (22.12.2026): Stückzahl (Minus/Plus), Zeile in İlanlarım, Hinweis „zaten bir ilanın var“ ── */
+.kb-adet{display:inline-flex;align-items:center;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;overflow:hidden}
+.kb-adet button{width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:17px;display:grid;place-items:center;cursor:pointer}
+.kb-adet button:disabled{color:var(--mute);opacity:.5;cursor:default}
+.kb-adet input{width:58px;height:44px;border:0;background:transparent;text-align:center;font-weight:800;font-size:16px;color:var(--ink);padding:0;min-width:0}
+.kb-adet button:focus-visible,.kb-adet input:focus-visible{outline:2px solid var(--ink);outline-offset:-3px;border-radius:12px}
+.kb-adet.kucuk button{width:40px;height:40px}
+.kb-adet.kucuk input{width:46px;height:40px}
+.kb-stok-satir{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line)}
+.kb-stok-satir .ad{font-weight:700;font-size:13px;display:flex;flex-direction:column;min-width:0}
+.kb-stok-satir .ad small,.kb-satis-adet small{font-weight:500;font-size:12.5px;color:var(--ink2)}
+.kb-stok-satir .hata{flex:1 1 100%;font-size:12.5px;color:var(--red)}
+.kb-satis-adet{display:flex;flex-direction:column;align-items:center;gap:8px;margin:10px 0}
+.kb-det-adet{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-weight:700;font-size:14px}
+.kb-ivm .iv-tekrar{margin-top:14px;padding:14px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--red);background:#fff}
+.kb-ivm .iv-tekrar p{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}
+.kb-ivm .iv-tekrar .kn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

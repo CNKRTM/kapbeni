@@ -21,7 +21,7 @@ const KURALLAR = [
   ['PUT', /^\/ilanlar\/[^/]+\/?$/],
   ['PUT', /^\/ilanlar\/[^/]+\/(satildi|yeniden)\/?$/],
   ['POST', /^\/ilanlar\/[^/]+\/uzat\/?$/],
-  ['PATCH', /^\/ilanlar\/[^/]+\/fiyat\/?$/],
+  ['PATCH', /^\/ilanlar\/[^/]+\/(fiyat|stok)\/?$/],
   ['POST', /^\/ilanlar\/ai\//],
   ['POST', /^\/ilanlar\/[^/]+\/takip\/?$/],
   // Uploads: KI-Erkennung (Foto), HEIC-Umwandlung, Profilbild, Belge

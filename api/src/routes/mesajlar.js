@@ -295,8 +295,9 @@ router.post('/konusma/:id/aldim/onay', authMiddleware, async (req, res) => {
     await dg.satisKaydet({ ilanId: k.ilan_id, saticiId: k.satici_id, aliciId: k.alici_id, teslim, kaynak: 'aldim', durum: 'onaylandi', konusmaId: k.id });
     // Falls der Verkäufer „Satıldı“ vergessen hat: İlan mit diesem Käufer als verkauft markieren
     if (k.ilan_durum === 'aktif') {
-      const { rows: up } = await query(`UPDATE ilanlar SET ilan_durum='satildi', satildi_at=NOW(), alici_id=$2
-        WHERE id=$1 AND ilan_durum='aktif' RETURNING uuid`, [k.ilan_id, k.alici_id]);
+      // Fix 35: ein Käufer = ein Stück; erst das letzte Stück schließt das İlan
+      const satis = await require('../lib/satis').satisDus(query, { ilanId: k.ilan_id, aliciId: k.alici_id, adet: 1 });
+      const up = satis ? [satis] : [];
       // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index (syncListing entscheidet)
       if (up[0]) { try { await require('../lib/meiliSync').syncListing(String(up[0].uuid)); } catch (e) { console.warn('[aldim] meili:', e.message); } }
       if (up[0]) require('../lib/satildiSoru').ilanKapat(k.ilan_id).catch(() => {});

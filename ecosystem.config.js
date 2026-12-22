@@ -8,7 +8,8 @@ module.exports = {
       env_file: '/etc/kapbeni.env',
       error_file: '/var/log/kapbeni/api-error.log',
       out_file: '/var/log/kapbeni/api-out.log',
-      max_memory_restart: '512M',
+      // Fix 35: Lasttest 100 gleichzeitige İlanlar mit Fotos = 620 MB; VM hat 8 GB (vorher 512M → Neustart mitten im Upload)
+      max_memory_restart: '1536M',
     },
     {
       name: 'kapbeni-admin',

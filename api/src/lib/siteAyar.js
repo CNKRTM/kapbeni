@@ -89,7 +89,26 @@ const VITRIN_ALANLAR = [
   ['satildi_gizle_esik', 'Satıldı ilanları gizleme eşiği (bu sayıda gerçek yayındaki ilandan itibaren listelerde görünmez)', 1000, 1, 1000000],
 ];
 
-const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k), ...VITRIN_ALANLAR.map(([k]) => k)];
+// Fix 35 (Burak 22.12.2026): dauerhafte Einstell-Grenzen, Stückzahl, automatische Pause (lib/ilanSinir.js)
+const ILAN_SINIR_ALANLAR = [
+  ['stok_max_bireysel', 'İlan başına en fazla adet (bireysel)', 10, 1, 99999],
+  ['stok_max_kurumsal', 'İlan başına en fazla adet (kurumsal)', 9999, 1, 99999],
+  ['sinir_ilan_saat_bireysel', 'İlan / saat (bireysel, tüm hesaplar)', 10, 1, 1000],
+  ['sinir_ilan_saat_kurumsal', 'İlan / saat (kurumsal, tüm hesaplar)', 60, 1, 5000],
+  ['sinir_ilan_gun_bireysel', 'İlan / gün (bireysel)', 25, 1, 5000],
+  ['sinir_ilan_gun_kurumsal', 'İlan / gün (kurumsal)', 300, 1, 50000],
+  ['sinir_aktif_bireysel', 'Aynı anda yayında en fazla ilan (bireysel)', 50, 1, 100000],
+  ['sinir_aktif_kurumsal', 'Aynı anda yayında en fazla ilan (kurumsal)', 1000, 1, 100000],
+  ['sinir_tekrar_gun', 'Benzer ilanı “farklı ürün” diye onaylama / gün', 5, 1, 1000],
+  ['hiz_dakika', 'Hız kontrolü: süre (dakika)', 5, 1, 60],
+  ['hiz_ilan_bireysel', 'Hız kontrolü: bu sürede ilan sayısı (bireysel) → otomatik duraklatma', 6, 2, 1000],
+  ['hiz_ilan_kurumsal', 'Hız kontrolü: bu sürede ilan sayısı (kurumsal) → otomatik duraklatma', 25, 2, 1000],
+  ['hiz_durak_saat', 'Otomatik duraklatma süresi (saat)', 24, 1, 720],
+  // Google Play Integrity (lib/appKanit.js): 2 erst, wenn die App im Play Store liegt
+  ['app_kanit_mod', 'Google Play uygulama doğrulaması: 0 kapalı, 1 izle, 2 zorunlu (yalnızca Play Store yayınından sonra)', 0, 0, 2],
+];
+
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k), ...VITRIN_ALANLAR.map(([k]) => k), ...ILAN_SINIR_ALANLAR.map(([k]) => k)];
 
 function jsonOku(s) {
   try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
@@ -126,7 +145,7 @@ function dogrula(body) {
     }
     yeni[k] = JSON.stringify(o);
   }
-  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR, ...IPTAL_ALANLAR, ...VITRIN_ALANLAR]) {
+  for (const [k, ad, , min, mx] of [...LIMIT_ALANLAR, ...FATURA_ALANLAR, ...IPTAL_ALANLAR, ...VITRIN_ALANLAR, ...ILAN_SINIR_ALANLAR]) {
     if (!(k in b)) continue;
     const s = String(b[k] ?? '').trim();
     const n = Number(s);
@@ -180,4 +199,14 @@ async function iptalAyar(query) {
   return { acik: w('musteri_iptal_acik') === 1, kesintiYuzde: w('musteri_iptal_kesinti_yuzde'), saat: w('musteri_iptal_saat') };
 }
 
-module.exports = { VITRIN_ALANLAR, IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };
+/** Fix 35: Einstell-Grenzen und Stückzahl mit Standardwerten. */
+async function ilanSinirAyar(query) {
+  let o = {};
+  try { o = await oku(query); } catch { /* Standard */ }
+  const w = (k) => { const L = ILAN_SINIR_ALANLAR.find((x) => x[0] === k); const n = parseInt(o[k], 10); return Number.isFinite(n) && n >= L[3] && n <= L[4] ? n : L[2]; };
+  return { stokBireysel: w('stok_max_bireysel'), stokKurumsal: w('stok_max_kurumsal'), saatBireysel: w('sinir_ilan_saat_bireysel'), saatKurumsal: w('sinir_ilan_saat_kurumsal'),
+    gunBireysel: w('sinir_ilan_gun_bireysel'), gunKurumsal: w('sinir_ilan_gun_kurumsal'), aktifBireysel: w('sinir_aktif_bireysel'), aktifKurumsal: w('sinir_aktif_kurumsal'),
+    tekrarGun: w('sinir_tekrar_gun'), hizDakika: w('hiz_dakika'), hizBireysel: w('hiz_ilan_bireysel'), hizKurumsal: w('hiz_ilan_kurumsal'), durakSaat: w('hiz_durak_saat'), appKanitMod: w('app_kanit_mod') };
+}
+
+module.exports = { ILAN_SINIR_ALANLAR, ilanSinirAyar, VITRIN_ALANLAR, IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

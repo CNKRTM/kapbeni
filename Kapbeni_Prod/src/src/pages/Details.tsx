@@ -32,6 +32,7 @@ import { superUzatAl } from '../lib/super'
 import BulunamadiSayfa from '../components/kb/BulunamadiSayfa'
 import { kimlikGerekliHatasi } from '../components/kb/KimlikGerekliModal'
 // Fix 29: Rückfrage „Ürününü sattın mı? / Ürünü aldın mı?“
+import { stokText } from '../lib/stok'
 import SatildiSoruKutu from '../components/kb/SatildiSoruKutu'
 
 interface Props {
@@ -100,7 +101,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Stufe A (07): Fiyat türü, Teklif-Freigabe, Teslim şekli, Kategorie-Pfad, Satıcı-T.C. hinterlegt.
   // null = Detail-Antwort noch nicht da (dann weder Teklif-Knopf noch Etikett, kein Flackern).
   const [ek, setEk] = useState<null | {
-    pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; eldenTeslim: boolean; kargoVar: boolean
+    pazarlik: boolean; teklifeAcik: boolean; ilanDurum: string; stok: number; satilan: number; eldenTeslim: boolean; kargoVar: boolean
     tcKayitli: boolean; aktifIlan: number; anaSlug: string; kategoriYolu: string; kiralikArac: boolean; telefon: string | null; durumKod: string
     ornek: boolean
     ornekVitrin: boolean
@@ -253,6 +254,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
           pazarlik: data.pazarlik === true,
           teklifeAcik: data.teklife_acik !== false,
           ilanDurum: String(data.ilan_durum || ''),
+          stok: Number(data.stok_adet ?? 1), satilan: Number(data.satilan_adet ?? 0),   // Fix 35
           eldenTeslim: data.elden_teslim !== false,
           kargoVar: data.kargo_var !== false,
           tcKayitli: data.satici_tc_kayitli === true,
@@ -450,6 +452,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
   // Teklif nur bei „Pazarlık payı var“ und aktivem İlan (Punkt 8; die API prüft dasselbe)
   const teklifMoeglich = !!ek && ek.pazarlik && ek.teklifeAcik && ek.ilanDurum === 'aktif' && !kiraArt
   const satildi = ek?.ilanDurum === 'satildi'
+  const adetText = ek && !satildi ? stokText(ek.stok, ek.satilan) : ''   // Fix 35
   // Fix 29: Örnek-Vitrin – kein Mesaj/Teklif/Kauf/Takip, kein Kimlik-Häkchen, kein Puan; Hinweis „Sen de ilan ver!“
   const ornekV = !!ek?.ornekVitrin || !!listing.ornekVitrin
   const turEtiket = ek && listing.price ? t(fiyatTuru(ek.pazarlik && !kiraArt)) : ''
@@ -552,6 +555,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             <div className="kb-kv">
               {(durumEtiket || listing.condition) && <div>{t('Durum')}<b>{t(durumEtiket || listing.condition)}</b></div>}
               {ozellikler.map((o) => <div key={o.tanim_id}>{tk(o.etiket)}<b>{sayiGoster(o)}</b></div>)}
+              {adetText && <div>{t('Mevcut adet')}<b>{adetText}</b></div>}
               {turEtiket && <div>{t('Fiyat türü')}<b>{turEtiket}</b></div>}
               {teslimText && <div>{t('Teslim şekli')}<b>{teslimText}</b></div>}
               {(ek?.kategoriYolu || listing.category) && <div>{t('Kategori')}<b>{ek?.kategoriYolu || listing.category}</b></div>}
@@ -594,6 +598,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
             ) : (ek?.ornek || listing.ornek) && (
               <p className="kb-det-ornek" role="note"><i className="ti ti-flask" /> {t('Örnek ilan: sitenin görünümünü göstermek için eklenmiş test verisidir, satışta değildir.')}</p>
             )}
+            {adetText && <p className="kb-det-adet" data-testid="det-adet"><i className="ti ti-stack-2" aria-hidden="true" /> {adetText}</p>}
             {(turEtiket || satildi) && (
               <div className="kb-det-ft">
                 {satildi && <span className="kb-det-tag kur">{t('Satıldı')}</span>}
@@ -609,7 +614,8 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
 
             {/* Fix 29 (Punkt 12): Frage „Ürününü sattın mı? / Ürünü aldın mı?“ – solange offen */}
             {user && !ornekV && ek?.ilanDurum === 'aktif' && (
-              <SatildiSoruKutu ilanUuid={String(listing.id)} onDegisti={(d) => {
+              <SatildiSoruKutu ilanUuid={String(listing.id)} cokAdet={(ek?.stok ?? 1) > 1} onDegisti={(d, stok) => {
+                if (d === 'stok_dustu') setEk((e) => (e ? { ...e, stok: stok ?? e.stok - 1, satilan: e.satilan + 1 } : e))
                 if (d === 'satildi' || d === 'zaten_satildi') setEk((e) => (e ? { ...e, ilanDurum: 'satildi' } : e))
               }} />
             )}
