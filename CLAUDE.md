@@ -3415,3 +3415,11 @@ Bericht `uebergabe/27-fix16-ergebnis.md`. GO Burak „bauen fehler ausmerzen“ 
 - Außerdem: Entwurf Saklama ve İmha Politikası `kapbeni/docs/saklama-imha-politikasi-taslak.md` (nicht veröffentlicht, Anwalt/Burak). Befunde: Nachrichten/Teklifler ohne automatische Löschung, `audit_log` ohne Höchstfrist (enthält IP), keine Löschung für Fatura-Daten nach 10 Jahren.
 - TEST-App `mobil/KapBeni-0.31.0-testhost.apk` (SHA-256 `5392ca65…6f27`, nur lokal) auf Handy 1 installiert, damit der Push-Test Buraks Anmeldung in der normalen App nicht berührt.
 - RAM VM 102: Proxmox-Agent (21) meldet memory 8192, aber balloon 2048; der Host drückt den Gast auf 2,4–4,7 GiB. Lösung `qm set 102 --balloon 8192`, wartet auf Buraks GO in Sitzung 21.
+
+### Push-Tipp-Test abgemeldet (22.12.2026, Handy 1, Testhost-App 0.31.0, Konto 642)
+- Warm, abgemeldet, Link /mesajlar: Anmeldebildschirm, nach Anmeldung öffnet Mesajlar. OK.
+- Warm, abgemeldet, Link /ilan/4587: Anzeige öffnet ohne Anmeldung. OK.
+- Kaltstart (Push im Hintergrund, Prozess per am kill beendet), angemeldet: Mesajlar öffnet direkt. OK.
+- Kaltstart, abgemeldet: Anmeldebildschirm, nach Anmeldung Mesajlar. OK.
+- Beobachtung: Nach Anmeldung legt sich der Kimlik-Hinweis (Daha sonra) über das Ziel, Ziel bleibt darunter offen.
+- Hinweis: force-stop löscht die Benachrichtigungen der App, darum Kaltstart mit am kill. Skript /root/kp-f35-pushtest.js. Danach abgemeldet, kein Token 642 übrig.
