@@ -182,7 +182,7 @@ test('Wechsel zum Firmenkonto: Warnung Pflicht, Geschenk einmal je Steuernummer,
   let r = await ruf('f', 'PATCH', '/ayarlar', { hesap_tipi: 'kurumsal' });
   assert.deepStrictEqual([r.status, r.body.kod], [409, 'FIRMA_GECIS']);
   assert.strictEqual((await ruf('f', 'POST', '/firma/gecis', { ...FIRMA(vkn), onay: false })).body.alan, 'onay');
-  assert.strictEqual((await ruf('f', 'POST', '/firma/gecis', { ...FIRMA('1234567890') })).body.alan, 'vkn');
+  assert.strictEqual((await ruf('f', 'POST', '/firma/gecis', { ...FIRMA(vkn.slice(0, 9) + ((Number(vkn[9]) + 1) % 10)) })).body.alan, 'vkn');
   assert.strictEqual((await ruf('f', 'POST', '/firma/gecis', { ...FIRMA(vkn), ticari_adres: '' })).body.alan, 'ticari_adres');
   assert.strictEqual((await q('SELECT hesap_tipi FROM users WHERE id=$1', [K.f])).rows[0].hesap_tipi, 'bireysel');
   const x = await ilan('f');

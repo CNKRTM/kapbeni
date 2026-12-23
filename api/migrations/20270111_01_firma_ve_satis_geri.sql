@@ -42,10 +42,8 @@ CREATE TABLE IF NOT EXISTS kurumsal_hediye (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE kurumsal_hediye OWNER TO sattigitti;
-DO $$ DECLARE c text; BEGIN
-  SELECT conname INTO c FROM pg_constraint WHERE conrelid='super_kontingent'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%kaynak%';
-  IF c IS NOT NULL THEN EXECUTE format('ALTER TABLE super_kontingent DROP CONSTRAINT %I', c); END IF;
-END $$;
+-- genau dieser Name: super_kontingent_admin_check nennt „kaynak“ auch und muss bleiben
+ALTER TABLE super_kontingent DROP CONSTRAINT IF EXISTS super_kontingent_kaynak_check;
 ALTER TABLE super_kontingent ADD CONSTRAINT super_kontingent_kaynak_check CHECK (kaynak IN ('siparis','admin','hediye'));
 
 -- 5) Jahresgrenze: der Zähler bleibt jetzt 12 Monate (vorher 30 Tage), lib/ilanSinir.js räumt selbst auf
