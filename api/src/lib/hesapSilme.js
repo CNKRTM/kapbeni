@@ -108,15 +108,16 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
       `UPDATE ilanlar SET ilan_durum='pasif', silme_oncesi_durum=NULL, yayin_durum='kaldirildi' WHERE user_id=$1 RETURNING uuid`, [userId]);
     await c.query('DELETE FROM adresler WHERE kullanici_id=$1', [userId]);
     await c.query('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [userId]);   // Fix 35: Einstell-Zähler
-    await c.query('DELETE FROM portal_davetleri WHERE user_id=$1', [userId]);   // Portalbewertung: Zustimmung und Versandstand
+    const portal = await require('./portalDavet').hesapSilindi(c, userId);   // Portalbewertung: löschen bzw. Widerruf vormerken
     await c.query('DELETE FROM arama_gecmisi WHERE user_id=$1', [userId]);   // Fix 8b: Suchverlauf (K9.3)
     await c.query('DELETE FROM banka_bilgileri WHERE user_id=$1', [userId]); // Paket B (P5): Bankdaten weg
     // Kimlik-Kontrolle (App): Codes und Ergebnisliste gehören zum Konto
     await c.query('DELETE FROM kimlik_app_kodlari WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM kimlik_app_sonuclari WHERE user_id=$1', [userId]);
-    return { ilanlar: ilan.map(r => r.uuid), avatar: rows[0].avatar_url };
+    return { ilanlar: ilan.map(r => r.uuid), avatar: rows[0].avatar_url, portal };
   });
   if (!sonuc) return false;
+  if (sonuc.portal) require('./portalDavet').isle().catch((e) => console.error('[portal-davet]', e.message));
   // v1.64: Profilbild-Datei lag vorher nach der Anonymisierung weiter herum → lokal + R2 löschen
   try { await require('./medyaDepo').sil(sonuc.avatar); } catch (e) { console.error('[hesapSilme] Avatar:', e.message); }
   try { const { deleteListing } = require('./meiliSync'); for (const uuid of sonuc.ilanlar) await deleteListing(uuid); } catch {}

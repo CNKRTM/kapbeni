@@ -3617,3 +3617,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - `lib/compendus-geo.mjs` neu (SHA-256 mit LF `86149ad1…bb9a`): je Gerät und Tag einmal, ohne bekannte Bots. IP und Browserangabe nur als
   Prüfwert mit täglich neuem Zufallsschlüssel im Arbeitsspeicher, gemeldet wird nur die Zahl je Land. Modus bleibt „watch“, ohne
   `COMPENDUS_GEO_URL` zählt nichts. Ein API-Prozess. KVKK-Satz im Entwurf `legal-entwurf/kvkk-ek-portal-degerlendirme.md`.
+
+### 2026-12-23 — Portalbewertung: Kontolöschung wird an Compendus Security gemeldet (v1.136.20)
+- Beim Anonymisieren (`hesapSilme`) verschwinden nie gesendete Einträge sofort. War etwas gesendet, bleibt nur die Verkaufsnummer als
+  `geri_al` stehen, bis `/reviews/withdraw` mit 200 antwortet; bei Ausfall täglich erneut, nie aufgegeben. Migration `20270110_02`.

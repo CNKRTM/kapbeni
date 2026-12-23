@@ -5,6 +5,8 @@
 //    der Sternzahl. Nur bei ausdrücklichem Ja gehen Nummer, E-Mail, Vorname und Sprache raus. Artikel senden wir nicht.
 //  - Je Person höchstens eine Frage in 180 Tagen, auch nach einem Nein.
 //  - Schlüssel COMPENDUS_REVIEWS_KEY nur in /etc/kapbeni.env. Fehlt er: keine Frage, kein Versand.
+//  - Kontolöschung: War etwas unterwegs, bleibt nur die Verkaufsnummer als 'geri_al' stehen, bis Compendus Security die Löschung
+//    bestätigt hat. Dieser Widerruf wird nie aufgegeben (täglich erneut), danach verschwindet auch die Zeile.
 //  - Schnittstelle: security-compendus/docs/portalbewertung-schnittstelle.md
 // ════════════════════════════════════════════════════════════════════════════
 const crypto = require('crypto');
@@ -59,29 +61,48 @@ async function cevapla({ userId, ilanId, karsiId, kabul, dil }) {
   return !!rows[0];
 }
 
-/** Offene Einladungen senden (sofort nach dem Ja und alle 10 Minuten). */
+/** In der Transaktion der Anonymisierung: nie gesendete Einträge löschen, gesendete für den Widerruf vormerken. */
+async function hesapSilindi(c, userId) {
+  await c.query('DELETE FROM portal_davetleri WHERE user_id=$1 AND NOT (kabul AND deneme>0)', [userId]);
+  const r = await c.query(`UPDATE portal_davetleri SET durum='geri_al', deneme=0, sonraki_at=NOW(), son_sonuc=NULL WHERE user_id=$1`, [userId]);
+  return r.rowCount;
+}
+
+async function geriAl(p) {
+  let r;
+  try { r = await gonder('/api/public/reviews/withdraw', { order_number: `KB-${p.satis_id}-${p.taraf}` }); }
+  catch (e) { r = { status: 0, netz: e.name }; }
+  if (r.status === 200) { await query("DELETE FROM portal_davetleri WHERE id=$1 AND durum='geri_al'", [p.id]); return true; }
+  const dk = BEKLEME_DK[Math.min(p.deneme - 1, 3)];
+  await query('UPDATE portal_davetleri SET sonraki_at=NOW()+make_interval(mins=>$3), son_sonuc=$2 WHERE id=$1', [p.id, `geri_al ${r.status}${r.netz ? ' ' + r.netz : ''}`, dk]);
+  console.error('[portal-davet] Widerruf noch offen:', p.id, r.status);
+  return false;
+}
+
+/** Offene Einladungen und Widerrufe senden (sofort und alle 10 Minuten). */
 async function isle(id = null) {
-  const o = { gonderilen: 0, atlanan: 0, hata: 0, tekrar: 0 };
+  const o = { gonderilen: 0, atlanan: 0, hata: 0, tekrar: 0, geri_alinan: 0 };
   if (!aktif()) return o;
   // Zeilen für 5 Minuten reservieren, damit Sofortversand und Cron nicht dieselbe Einladung senden
   const { rows } = await query(`UPDATE portal_davetleri p SET sonraki_at=NOW()+INTERVAL '5 minutes', deneme=p.deneme+1
-     WHERE p.id IN (SELECT id FROM portal_davetleri WHERE durum='bekliyor' AND kabul AND sonraki_at<=NOW() AND ($1::bigint IS NULL OR id=$1)
+     WHERE p.id IN (SELECT id FROM portal_davetleri WHERE durum IN ('bekliyor','geri_al') AND kabul AND sonraki_at<=NOW() AND ($1::bigint IS NULL OR id=$1)
                      ORDER BY sonraki_at LIMIT 50 FOR UPDATE SKIP LOCKED)
      RETURNING p.*`, [id]);
   for (const p of rows) {
+    if (p.durum === 'geri_al') { if (await geriAl(p)) o.geri_alinan++; else o.tekrar++; continue; }
     const u = (await query('SELECT email, ad, silindi_at FROM users WHERE id=$1', [p.user_id])).rows[0];
-    if (!u || u.silindi_at || !u.email) { await query("UPDATE portal_davetleri SET durum='atlandi', son_sonuc='hesap yok' WHERE id=$1", [p.id]); o.atlanan++; continue; }
+    if (!u || u.silindi_at || !u.email) { await query("UPDATE portal_davetleri SET durum='atlandi', son_sonuc='hesap yok' WHERE id=$1 AND durum='bekliyor'", [p.id]); o.atlanan++; continue; }
     let r = null;
     try {
       r = await gonder('/api/public/reviews/events', { order_number: `KB-${p.satis_id}-${p.taraf}`, email: u.email,
         first_name: String(u.ad || '').trim().split(/\s+/)[0] || undefined, lang: p.dil, consent: true });
     } catch (e) { r = { status: 0, veri: {}, netz: e.name }; }
     const sonuc = `${r.status}${r.veri.skipped ? ' ' + String(r.veri.skipped).slice(0, 30) : ''}${r.netz ? ' ' + r.netz : ''}`;
-    if (r.status === 201 || r.status === 409) { await query("UPDATE portal_davetleri SET durum='gonderildi', gonderildi_at=NOW(), son_sonuc=$2 WHERE id=$1", [p.id, sonuc]); o.gonderilen++; }
-    else if (r.status === 200 || r.status === 202) { await query("UPDATE portal_davetleri SET durum='atlandi', son_sonuc=$2 WHERE id=$1", [p.id, sonuc]); o.atlanan++; }
+    if (r.status === 201 || r.status === 409) { await query("UPDATE portal_davetleri SET durum='gonderildi', gonderildi_at=NOW(), son_sonuc=$2 WHERE id=$1 AND durum='bekliyor'", [p.id, sonuc]); o.gonderilen++; }
+    else if (r.status === 200 || r.status === 202) { await query("UPDATE portal_davetleri SET durum='atlandi', son_sonuc=$2 WHERE id=$1 AND durum='bekliyor'", [p.id, sonuc]); o.atlanan++; }
     else if ((r.status === 0 || r.status === 429 || r.status >= 500) && p.deneme <= BEKLEME_DK.length) {
-      await query(`UPDATE portal_davetleri SET sonraki_at=NOW()+make_interval(mins=>$3), son_sonuc=$2 WHERE id=$1`, [p.id, sonuc, BEKLEME_DK[p.deneme - 1]]); o.tekrar++;
-    } else { await query("UPDATE portal_davetleri SET durum='hata', son_sonuc=$2 WHERE id=$1", [p.id, sonuc]); o.hata++; console.error('[portal-davet] endgültig abgelehnt:', p.id, sonuc); }
+      await query(`UPDATE portal_davetleri SET sonraki_at=NOW()+make_interval(mins=>$3), son_sonuc=$2 WHERE id=$1 AND durum='bekliyor'`, [p.id, sonuc, BEKLEME_DK[p.deneme - 1]]); o.tekrar++;
+    } else { await query("UPDATE portal_davetleri SET durum='hata', son_sonuc=$2 WHERE id=$1 AND durum='bekliyor'", [p.id, sonuc]); o.hata++; console.error('[portal-davet] endgültig abgelehnt:', p.id, sonuc); }
   }
   return o;
 }
@@ -97,4 +118,4 @@ async function saticiPuaniBildir() {
   return veri;
 }
 
-module.exports = { aktif, uygunSatis, cevapla, isle, saticiPuaniBildir };
+module.exports = { aktif, uygunSatis, cevapla, isle, saticiPuaniBildir, hesapSilindi };

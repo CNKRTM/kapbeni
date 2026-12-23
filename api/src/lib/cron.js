@@ -278,7 +278,7 @@ plan('kimlik_bekleme', '0 10 * * *', async () => {
 // verschicken (Elden 2 Std., Kargo 3 Tage nach Kargo-Nummer bzw. Abschluss, zweite nach 7 Tagen; lib/degerlendirme.js).
 // Portalbewertung (lib/portalDavet.js): offene Einladungen alle 10 Minuten, Verkäufernote täglich 04:40. Ohne Schlüssel passiert nichts.
 plan('portal_davet', '*/10 * * * *', async () => {
-  try { const o = await require('./portalDavet').isle(); if (o.gonderilen || o.atlanan || o.hata || o.tekrar) console.log('[CRON] Portal davet:', JSON.stringify(o)); }
+  try { const o = await require('./portalDavet').isle(); if (o.gonderilen || o.atlanan || o.hata || o.tekrar || o.geri_alinan) console.log('[CRON] Portal davet:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Portal davet hatası:', err.message); }
 });
 plan('portal_satici_puani', '40 4 * * *', async () => {

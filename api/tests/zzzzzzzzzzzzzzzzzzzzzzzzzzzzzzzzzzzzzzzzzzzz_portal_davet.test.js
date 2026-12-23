@@ -55,6 +55,7 @@ test.after(async () => {
   await q('DELETE FROM bildirimler WHERE user_id=ANY($1)', [ids]);
   await q('DELETE FROM musteri_olaylari WHERE user_id=ANY($1)', [ids]).catch(() => {});
   await q('DELETE FROM degerlendirmeler WHERE degerlendiren=ANY($1)', [ids]);
+  await q("DELETE FROM audit_log WHERE hedef_tip='user' AND hedef_id::text=ANY($1)", [ids.map(String)]).catch(() => {});
   await q('DELETE FROM satis_kayitlari WHERE satici_id=ANY($1)', [ids]);
   await q('DELETE FROM ilanlar WHERE id=ANY($1)', [ilanlar]);
   await q('DELETE FROM users WHERE id=ANY($1) AND test_verisi', [ids]);
@@ -123,6 +124,27 @@ test('Tägliche Verkäufernote ohne Testdaten; ohne Schlüssel ist alles aus', a
     assert.strictEqual((await ruf(ids[1], '/portal-davet', { ilan_uuid: s.uuid, karsi_id: uu[ids[0]], kabul: true })).status, 409);
     assert.strictEqual(eingang.length, 0);
   } finally { process.env.COMPENDUS_REVIEWS_KEY = SCHLUESSEL; }
+});
+
+test('Kontolöschung: nie Gesendetes verschwindet sofort, Gesendetes wird widerrufen und bei Ausfall nachgeholt', async () => {
+  await leeren(); eingang = []; antwort = () => [201, {}];
+  const [sa, al] = ids, s = await satis();
+  await ruf(al, '/portal-davet', { ilan_uuid: s.uuid, karsi_id: uu[sa], kabul: true });
+  await ruf(sa, '/portal-davet', { ilan_uuid: s.uuid, karsi_id: uu[al], kabul: false });
+  assert.ok(await warte(async () => (await stand(s.satis, 'A')).durum === 'gonderildi'));
+  const hs = require('../src/lib/hesapSilme'); antwort = () => [500, {}]; eingang = [];
+  await q("UPDATE users SET durum='silme_bekliyor', silinme_istegi=now()-interval '31 days' WHERE id=ANY($1) AND test_verisi", [ids]);
+  assert.strictEqual((await hs.fristAbgelaufenLauf({ nurIds: ids })).anonimlestirildi, 2);
+  assert.ok(await warte(async () => (await stand(s.satis, 'A')).son_sonuc === 'geri_al 500'));
+  assert.strictEqual(await stand(s.satis, 'S'), undefined);
+  const id = (await stand(s.satis, 'A')).id;
+  for (let i = 0; i < 7; i++) { await q('UPDATE portal_davetleri SET sonraki_at=now() WHERE id=$1', [id]); await pd.isle(id); }
+  assert.strictEqual((await stand(s.satis, 'A')).durum, 'geri_al', 'Widerruf wird nie aufgegeben');
+  antwort = () => [200, { erased: 1 }]; await q('UPDATE portal_davetleri SET sonraki_at=now() WHERE id=$1', [id]);
+  assert.strictEqual((await pd.isle(id)).geri_alinan, 1);
+  assert.strictEqual(await stand(s.satis, 'A'), undefined);
+  assert.ok(eingang.every((x) => x.gueltig && x.url === '/api/public/reviews/withdraw'));
+  assert.deepStrictEqual(eingang[0].veri, { order_number: `KB-${s.satis}-A` });
 });
 
 test('Texte stehen in allen sechs Übersetzungen', () => {
