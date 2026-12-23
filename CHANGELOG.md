@@ -2,6 +2,15 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.137.0 — 2026-12-23
+
+Firmenkonto-Wechsel, Privatgrenzen, Satıldı zurücknehmbar
+
+- Browser-Test Firmenkonto, Chronik
+- Händler-Erkennung: SQL-Typ des Status eindeutig
+- Migration: Constraint über den genauen Namen ersetzen
+- Firmenkonto-Wechsel, Privatgrenzen mit Händler-Erkennung, Satıldı zurücknehmbar
+
 ## 1.136.21 — 2026-12-23
 
 Rechtstexte an Compendus Security und Kimlik-Pflicht angepasst
