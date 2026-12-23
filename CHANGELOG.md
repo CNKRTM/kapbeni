@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.18 — 2026-12-23
+
+Texte: Sıfır ve ikinci el, 7 Sprachen
+
+- Texte: Sıfır ve ikinci el statt nur ikinci el, 7 Sprachen
+
 ## 1.136.17 — 2026-12-23
 
 Portalbewertung nur mit Zustimmung, ohne Schlüssel aus
