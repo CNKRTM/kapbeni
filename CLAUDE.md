@@ -3529,6 +3529,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   (built-in): Start/Kategorien/Slider/Menü/Login-Fenster/Bireysel-Kayıt rendern vollständig, keine CSP-Verstöße
   außer dem CF-Beacon (jetzt erlaubt). Turnstile im Test-Modus (lädt nicht), aber für Live schon freigegeben;
   seal.js-Quelle vorbereitet.
+- **Ergebnis Re-Scan #10 (23.12.):** Note **A, 92/100** (grün ≥0 ✓, greenScore.ok=true), alle 4 Header-Befunde weg. Rest nur 2 niedrig/2 info (Geoblocking, KI-Crawler/robots, Soft-404, ai.txt) — optional, blockieren das Siegel nicht.
 - **Offen (Buraks Seite):** testssl-Docker-Image auf der Scanner-VM fehlt (TLS-Pflichtmodul); Betreiber-Bewilligung
   im Portal für kapbeni.com (nötig für aktive cms/php-Module + Siegel-`release`). Danach Re-Scan → bei ≥90 →
   release → publicId → in `site_ayarlari.siegel_public_id` eintragen (kein Redeploy).
