@@ -3596,3 +3596,14 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   Gerätetest bestanden (Siegel scharf, Tippen öffnet Chrome, Zurück führt in die App; offline nur in Chrome geprüft). Noch nicht als Test-Download bereitgestellt (`KapBeni-test.apk` zeigt weiter auf 0.32.1).
 - nginx-Sicherung vor der Länderfreigabe: `/root/nginx-bak-20261223-geo`. Panel-Adresse trägt Burak per
   `/usr/local/sbin/kapbeni-geo-adresse.sh` ein (verdeckte Eingabe).
+
+### 2026-12-23 — Kap Beni bei Compendus Security bewerten, nur mit Zustimmung (v1.136.17, Burak: „Ja, mit Zustimmung“)
+- Nach dem Absenden einer Bewertung fragt `DegerlendirmeSheet` bei **bestätigtem** Verkauf „Kap Beni’yi de değerlendirmek ister misin?“,
+  unabhängig von der Sternzahl. Erst nach „Evet“ gehen `KB-<satis>-A|S`, E-Mail, Vorname und Sprache an security.compendus.com.
+  Eine Frage je Person in 180 Tagen, auch nach einem Nein. Testkonten werden nie gefragt.
+- `lib/portalDavet.js`, Tabelle `portal_davetleri` (Migration `20270110_01`), `POST /api/degerlendirme/portal-davet`. Cron `portal_davet`
+  (alle 10 Min., Wiederholung nur bei Netzfehler/429/5xx, 6 Versuche) und `portal_satici_puani` (04:40, Schnitt und Anzahl der
+  sichtbaren Verkäuferbewertungen ohne Testdaten). Kontolöschung entfernt die Einträge.
+- **Ausgeschaltet**, bis Burak `COMPENDUS_REVIEWS_KEY` einträgt: `/usr/local/sbin/kapbeni-bewertung-schluessel.sh` (Quelle `ops/`).
+  Vorher KVKK-Ergänzung veröffentlichen (`legal-entwurf/kvkk-ek-portal-degerlendirme.md`, Anwalt). Bei Textänderung `METIN_SURUM` hochsetzen.
+- Die App zeigt die Frage erst mit dem nächsten App-Bau nach 0.32.2.

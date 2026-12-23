@@ -13,6 +13,7 @@ const dg = require('../lib/degerlendirme');
 const bildirim = require('../lib/bildirim');
 const olay = require('../lib/olay');
 const moderasyon = require('../lib/moderasyon');
+const portalDavet = require('../lib/portalDavet');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIKAYET_NEDEN = ['hakaret', 'yanlis_bilgi', 'alakasiz', 'kisisel_veri', 'sahte', 'diger'];
@@ -157,8 +158,23 @@ router.post('/', authMiddleware, async (req, res) => {
         ? `"${bildirim.kisalt(ilan.baslik, 60)}" için iki taraf da değerlendirdi; değerlendirmeler artık görünür.`
         : `"${bildirim.kisalt(ilan.baslik, 60)}" için değerlendirildin. Sen de değerlendirdiğinde veya 14 gün sonra görünür.`,
       link: '/#/panel/degerlendirmeler' });
-    res.status(201).json({ ok: true, id: row.id, gorunur: sichtbar });
+    // Portalbewertung: nur bei bestätigtem Verkauf und unabhängig von der Sternzahl fragen (lib/portalDavet.js)
+    const davet = await portalDavet.uygunSatis(req.user.id, ilan.id, hedef.id).catch((e) => { console.error('[portal-davet]', e.message); return null; });
+    res.status(201).json({ ok: true, id: row.id, gorunur: sichtbar, portal_davet: !!davet });
   } catch (e) { console.error('[degerlendirme/post]', e.message); res.status(500).json({ hata: 'Değerlendirme kaydedilemedi.' }); }
+});
+
+// Portalbewertung: Antwort auf „Kap Beni’yi değerlendirmek ister misin?“ { ilan_uuid, karsi_id, kabul: true|false, dil }
+router.post('/portal-davet', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (typeof b.kabul !== 'boolean') return res.status(400).json({ hata: 'Geçersiz istek' });
+    const ilan = await ilanBul(b.ilan_uuid), karsi = await nutzerBul(b.karsi_id);
+    if (!ilan || !karsi) return res.status(404).json({ hata: 'Bulunamadı' });
+    const ok = await portalDavet.cevapla({ userId: req.user.id, ilanId: ilan.id, karsiId: karsi.id, kabul: b.kabul, dil: String(b.dil || 'tr') });
+    if (!ok) return res.status(409).json({ hata: 'Bu davet artık geçerli değil.' });
+    res.json({ ok: true });
+  } catch (e) { console.error('[degerlendirme/portal-davet]', e.message); res.status(500).json({ hata: 'Kaydedilemedi. Lütfen tekrar deneyin.' }); }
 });
 
 // Antwort des Bewerteten (einmal)

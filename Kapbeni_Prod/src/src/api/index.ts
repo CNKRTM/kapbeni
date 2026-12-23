@@ -286,6 +286,7 @@ export const degerlendirmeApi = {
   bekleyen: () => ve.get<any>('/degerlendirme/bekleyen'),
   yaz: (d: { ilan_uuid: string; degerlendirilen_id: string; puan: number; yorum?: string; urun_puan?: number; iletisim_puan?: number;
     guvenilirlik_puan?: number; teslimat_puan?: number; teslim_sekli?: 'elden' | 'kargo'; ad_gosterim?: 'adimla' | 'kisaltilmis' | 'anonim' }) => ve.post<any>('/degerlendirme', d),
+  portalDavet: (d: { ilan_uuid: string; karsi_id: string; kabul: boolean; dil: string }) => ve.post<any>('/degerlendirme/portal-davet', d),
   cevap: (id: number, cevap: string) => ve.post<any>(`/degerlendirme/${id}/cevap`, { cevap }),
   sikayet: (id: number, neden: string, aciklama?: string) => ve.post<any>(`/degerlendirme/${id}/sikayet`, { neden, aciklama }),
 }

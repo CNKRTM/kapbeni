@@ -8,7 +8,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { degerlendirmeApi } from '../api'
 import { useGeriKapat } from '../lib/geriTusu'
-import { t } from '../lib/dil'
+import { t, aktifDil } from '../lib/dil'
 import { useAuth } from '../context/AuthContext'
 import { eksikAlanaGit } from '../lib/ileri'
 
@@ -57,6 +57,9 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   const [ok, setOk] = useState(false)
   const [gorunur, setGorunur] = useState(false)
   const [schon, setSchon] = useState(false)
+  // Portalbewertung (Burak 23.12.2026): Frage nur, wenn der Server es erlaubt; Daten gehen erst nach „Evet“ raus
+  const [davet, setDavet] = useState<'yok' | 'sor' | 'evet'>('yok')
+  const [davetLaeuft, setDavetLaeuft] = useState(false)
   const sendet = useRef(false)
   const { user } = useAuth()
   const u = user as any
@@ -69,17 +72,17 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
   const [adMod, setAdMod] = useState<AdMod>('kisaltilmis')
   useEffect(() => {
     if (offen) {
-      setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false); setGorunur(false); setSchon(false); sendet.current = false
+      setPuan(0); setMetin(''); setNeden(''); setHata(null); setOk(false); setGorunur(false); setSchon(false); setDavet('yok'); setDavetLaeuft(false); sendet.current = false
       setUrun(0); setIletisim(0); setGuven(0); setTeslimat(0); setAdMod('kisaltilmis')
       setTeslim(modus && modus.art === 'yaz' && modus.teslim_sekli === 'kargo' ? 'kargo' : 'elden')
     }
   }, [offen])
   // Erfolg: kurz zeigen, dann selbst schließen (der Knopf „Kapat“ bleibt für sofortiges Schließen)
   useEffect(() => {
-    if (!ok) return
-    const z = window.setTimeout(() => kapat(), 2500)
+    if (!ok || davet === 'sor') return
+    const z = window.setTimeout(() => kapat(), davet === 'evet' ? 4000 : 2500)
     return () => window.clearTimeout(z)
-  }, [ok])
+  }, [ok, davet])
   if (!modus) return null
   const firma = u?.hesap_tipi === 'kurumsal' && u?.firma_adi
   const adOnizleme: Record<AdMod, string> = {
@@ -98,6 +101,7 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
           urun_puan: modus.karsi_rol === 'satici' && urun ? urun : undefined, iletisim_puan: iletisim || undefined,
           guvenilirlik_puan: guven || undefined, teslimat_puan: teslimat || undefined, teslim_sekli: teslim, ad_gosterim: adMod })
         setGorunur(!!r?.gorunur)
+        if (r?.portal_davet) setDavet('sor')
       }
       else if (modus.art === 'cevap') await degerlendirmeApi.cevap(modus.id, metin.trim())
       else await degerlendirmeApi.sikayet(modus.id, neden, metin.trim() || undefined)
@@ -107,6 +111,17 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
       sendet.current = false
       setHata(e?.message || t('Kaydedilemedi. Lütfen tekrar deneyin.'))
     } finally { setLaeuft(false) }
+  }
+  const davetCevap = async (kabul: boolean) => {
+    if (modus.art !== 'yaz' || davetLaeuft) return
+    setHata(null); setDavetLaeuft(true)
+    try {
+      await degerlendirmeApi.portalDavet({ ilan_uuid: modus.ilan_uuid, karsi_id: modus.karsi_id, kabul, dil: aktifDil() })
+      if (kabul) setDavet('evet'); else kapat()
+    } catch (e: any) {
+      if (!kabul || e?.status === 409) kapat()
+      else setHata(e?.message || t('Kaydedilemedi. Lütfen tekrar deneyin.'))
+    } finally { setDavetLaeuft(false) }
   }
   const bereit = modus.art === 'yaz' ? puan > 0 : modus.art === 'cevap' ? !!metin.trim() : !!neden
   const titel = modus.art === 'yaz' ? (modus.karsi_rol === 'satici' ? t('Satıcıyı değerlendir') : t('Alıcıyı değerlendir'))
@@ -124,7 +139,22 @@ export default function DegerlendirmeSheet({ modus, onKapat, onTamam }: { modus:
               : modus.art === 'yaz' ? (gorunur ? t('Değerlendirmen yayında') : t('Değerlendirmen kaydedildi')) : modus.art === 'cevap' ? t('Yanıtın yayında') : t('Şikayetin alındı')}</h3>
             <p>{schon ? t('Tekrar göndermene gerek yok.') : modus.art === 'sikayet' ? t('Ekibimiz değerlendirmeye bakacak.')
               : modus.art === 'yaz' && !gorunur ? t('Karşı taraf da değerlendirdiğinde veya en geç 14 gün sonra görünür. Sonradan değiştirilemez.') : t('Teşekkürler.')}</p>
-            <button type="button" className="kb-btn kb-btn-red" onClick={kapat}>{t('Kapat')}</button>
+            {davet === 'sor' ? (
+              <div className="kb-pd" data-testid="portal-davet">
+                <b>{t('Kap Beni’yi de değerlendirmek ister misin?')}</b>
+                <p>{t('Kabul edersen e-posta adresin, adın ve satış numaran Compendus Security’ye iletilir. Birkaç gün sonra sana e-posta ile bir değerlendirme bağlantısı gönderilir. İstemezsen hiçbir bilgi paylaşılmaz.')} <a href="/#/kvkk" target="_blank" rel="noopener">{t('KVKK Aydınlatma Metni')}</a></p>
+                {hata && <p role="alert" className="kb-hs-hata">{hata}</p>}
+                <div className="kb-det-mbtn">
+                  <button type="button" className="kb-btn kb-btn-ghost" disabled={davetLaeuft} onClick={() => davetCevap(false)}>{t('Hayır, teşekkürler')}</button>
+                  <button type="button" className="kb-btn kb-btn-red" disabled={davetLaeuft} onClick={() => davetCevap(true)}>{t('Evet, kabul ediyorum')}</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {davet === 'evet' && <p role="status">{t('Teşekkürler. Değerlendirme bağlantısı birkaç gün içinde e-posta adresine gelecek.')}</p>}
+                <button type="button" className="kb-btn kb-btn-red" onClick={kapat}>{t('Kapat')}</button>
+              </>
+            )}
           </div>
         ) : (
           <>

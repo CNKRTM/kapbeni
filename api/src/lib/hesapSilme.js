@@ -108,6 +108,7 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
       `UPDATE ilanlar SET ilan_durum='pasif', silme_oncesi_durum=NULL, yayin_durum='kaldirildi' WHERE user_id=$1 RETURNING uuid`, [userId]);
     await c.query('DELETE FROM adresler WHERE kullanici_id=$1', [userId]);
     await c.query('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [userId]);   // Fix 35: Einstell-Zähler
+    await c.query('DELETE FROM portal_davetleri WHERE user_id=$1', [userId]);   // Portalbewertung: Zustimmung und Versandstand
     await c.query('DELETE FROM arama_gecmisi WHERE user_id=$1', [userId]);   // Fix 8b: Suchverlauf (K9.3)
     await c.query('DELETE FROM banka_bilgileri WHERE user_id=$1', [userId]); // Paket B (P5): Bankdaten weg
     // Kimlik-Kontrolle (App): Codes und Ergebnisliste gehören zum Konto
