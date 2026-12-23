@@ -47,7 +47,7 @@ plan('ilan_park', '0 9 * * *', async () => {
     `);
     for (const r of warn13) {
       sendEmail(r.email, 'İlanınız yarın parklanacak — Kapbeni',
-        `Merhaba ${r.ad_soyad},\n\n"${r.baslik}" başlıklı ilanınız yarın sona erecek ve otomatik olarak parklanacaktır.\n\nhttps://kapbeni.com/ilanim\n\nKapbeni Ekibi`);
+        `Merhaba ${r.ad_soyad},\n\n"${r.baslik}" başlıklı ilanınız yarın sona erecek ve otomatik olarak parklanacaktır.\n\nhttps://kapbeni.com/#/panel/ilanlarim\n\nKapbeni Ekibi`);
       console.log(`[CRON] Uyarı maili gönderildi: ${r.email} (${r.baslik})`);
     }
 
@@ -64,7 +64,7 @@ plan('ilan_park', '0 9 * * *', async () => {
       await pool.query(`UPDATE ilanlar SET parked = TRUE, parked_at = NOW() WHERE id = $1`, [r.id]);
       await require('./satildiSoru').sureSor(r.id, 'park');   // Fix 29: bei Ablauf „Ürününü sattın mı?“
       sendEmail(r.email, 'İlanınız parklandı — Kapbeni',
-        `Merhaba ${r.ad_soyad},\n\n"${r.baslik}" başlıklı ilanınızın yayın süresi doldu ve parklandı.\n\nhttps://kapbeni.com/ilanim\n\nKapbeni Ekibi`);
+        `Merhaba ${r.ad_soyad},\n\n"${r.baslik}" başlıklı ilanınızın yayın süresi doldu ve parklandı.\n\nhttps://kapbeni.com/#/panel/ilanlarim\n\nKapbeni Ekibi`);
       console.log(`[CRON] İlan parked: #${r.id} (${r.baslik}) -> ${r.email}`);
       // Parked → aus dem Meili-Suchindex entfernen (echtes Interface: meiliSync.deleteListing(uuid))
       try {

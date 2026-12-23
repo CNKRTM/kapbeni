@@ -1,0 +1,6 @@
+# ai.txt - kapbeni.com
+# Inhalte dieser Website duerfen nicht zum Training von KI-Modellen verwendet werden.
+# Bu sitedeki icerikler yapay zeka modellerinin egitiminde kullanilamaz.
+# Content on this website may not be used to train AI models.
+User-Agent: *
+Disallow: /

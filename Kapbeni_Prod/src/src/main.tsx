@@ -1,3 +1,5 @@
+// Ganz zuerst: /kvkk → #/kvkk, unbekannte Pfade → 404-Ansicht (vor allen Modulen, die den Hash lesen)
+import './lib/pfadAdresse'
 // Zuerst: registriert den popstate-Waechter fuer Fenster (Auftragssammlung K)
 import { startNachOverlayBereinigung } from './lib/geriTusu'
 import { StrictMode, useEffect, useState } from 'react'
