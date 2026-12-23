@@ -52,9 +52,9 @@ async function degerlendir(user) {
     const wartet = vorher && Date.now() - new Date(alt.uyari_at).getTime() < a.ticariBekleme * 86400000;
     const durum = vorher && !wartet && treffer.length >= a.ticariEngel ? 'engelli' : 'uyari';
     const { rows: [n] } = await query(`INSERT INTO ticari_inceleme(user_id, durum, isaretler, uyari_at) VALUES($1,'uyari',$2,now())
-        ON CONFLICT (user_id) DO UPDATE SET durum=$3, isaretler=$2, updated_at=now(),
+        ON CONFLICT (user_id) DO UPDATE SET durum=$3::text, isaretler=$2, updated_at=now(),
           uyari_at=CASE WHEN ticari_inceleme.durum='uyari' THEN ticari_inceleme.uyari_at ELSE now() END,
-          engel_at=CASE WHEN $3='engelli' THEN now() ELSE NULL END, serbest_bitis=NULL
+          engel_at=CASE WHEN $3::text='engelli' THEN now() ELSE NULL END, serbest_bitis=NULL
         WHERE ticari_inceleme.durum<>'engelli' RETURNING durum`, [user.id, JSON.stringify(isaretler), durum]);
     if (!n) return { durum: 'engelli' };
     const yeni = !vorher || n.durum === 'engelli';

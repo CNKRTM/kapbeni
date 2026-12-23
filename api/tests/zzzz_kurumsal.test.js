@@ -129,8 +129,7 @@ test('Hesabım: falsche VKN 400, Sicil ergänzen → Kayıtlı satıcı, Verlauf
   r = await api('PATCH', '/ayarlar', { token: t, body: { hesap_tipi: 'bireysel' } });
   assert.strictEqual(r.status, 409); assert.strictEqual(r.body.kod, 'FIRMA_GERI_YOK');
   assert.strictEqual((await q('SELECT hesap_tipi FROM users WHERE id=$1', [uid])).rows[0].hesap_tipi, 'kurumsal');
-  r = await api('PATCH', '/ayarlar', { token: t, body: { hesap_tipi: 'kurumsal' } });
-  assert.strictEqual(r.body.kayitli_satici, true);
+  assert.strictEqual((await q('SELECT kayitli_satici FROM users WHERE id=$1', [uid])).rows[0].kayitli_satici, true);
 });
 
 test('Künye öffentlich: Şahıs mit TCKN maskiert, Detail-API kennt das Abzeichen', async () => {

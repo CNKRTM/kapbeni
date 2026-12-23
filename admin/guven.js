@@ -191,8 +191,8 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
       const a = await require('../api/src/lib/siteAyar').ilanSinirAyar(q);
       const { rows: [alt] } = await q('SELECT durum FROM ticari_inceleme WHERE user_id=$1', [id]);
       if (!alt) return res.status(404).json({ hata: 'Bulunamadı' });
-      const { rows: [n] } = await q(`UPDATE ticari_inceleme SET durum=$2, serbest_bitis=CASE WHEN $2='serbest' THEN now()+make_interval(days => $3) END,
-          engel_at=CASE WHEN $2='engelli' THEN now() END, admin_id=$4, admin_not=$5, karar_at=now(), updated_at=now() WHERE user_id=$1 RETURNING durum, serbest_bitis`,
+      const { rows: [n] } = await q(`UPDATE ticari_inceleme SET durum=$2::text, serbest_bitis=CASE WHEN $2::text='serbest' THEN now()+make_interval(days => $3) END,
+          engel_at=CASE WHEN $2::text='engelli' THEN now() END, admin_id=$4, admin_not=$5, karar_at=now(), updated_at=now() WHERE user_id=$1 RETURNING durum, serbest_bitis`,
         [id, karar, a.ticariSerbest, req.admin.id, sebep]);
       await q(`UPDATE risk_bayraklari SET cozuldu=true, admin_id=$2 WHERE kullanici_id=$1 AND tip='ticari' AND NOT cozuldu`, [id, req.admin.id]);
       await Y.adminLog(req, { olay: 'ticari.karar', modul: 'mesajlar', aksiyon: 'duzenle', hedefTip: 'user', hedefId: id, onceki: alt, sonraki: { durum: n.durum }, sebep });
