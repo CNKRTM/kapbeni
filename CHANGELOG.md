@@ -2,6 +2,15 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.8 — 2026-12-23
+
+Compendus-Siegel sitzt im Footer (ein Fenster mit beiden Siegeln)
+
+- fix: Compendus-Siegel im Footer statt am Seitenende einsetzen
+- docs: Re-Scan #10 Ergebnis (Note A 92/100, gruen) nach Security-Headern
+- docs: Chronik 23.12. Security-Header (HSTS/CSP/XFO/nosniff) fuer Compendus-Siegel
+- docs: Chronik v1.136.7 (Compendus-Siegel-Slots im Footer)
+
 ## 1.136.7 — 2026-12-22
 
 Footer: Compendus-Siegel-Slots vorbereitet (config-gesteuert, selbst-injizierend)
