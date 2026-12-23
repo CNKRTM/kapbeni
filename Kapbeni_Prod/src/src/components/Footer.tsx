@@ -4,7 +4,7 @@
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
 import SurumEtiketi from './kb/SurumEtiketi'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ve } from '../api'
 import { SIRKET, tamAdres, sirketYukle, useSirketSurum, siteMetni } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
@@ -92,23 +92,10 @@ export default function Footer() {
     ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string>; siegel?: { publicId?: string } }>('/auth/yapilandirma')
       .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}); setSiegelId(d?.siegel?.publicId || '') }).catch(() => {})
   }, [])
-  // seal.js setzt seinen iframe direkt vor das eigene <script>. Deshalb kommt das Skript in den Footer-Platz und
-  // nicht ans Ende von <body>. Ein iframe zeigt beide Siegel (Security links, Trusted rechts). Die Sprache liest
-  // seal.js beim Laden aus <html lang>, darum bei Sprachwechsel neu einsetzen.
-  const siegelRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const platz = siegelRef.current
-    if (!siegelId || !platz) return
-    const einsetzen = () => {
-      const s = document.createElement('script')
-      s.src = `https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/seal.js`
-      s.async = true
-      platz.replaceChildren(s)
-    }
-    einsetzen()
-    window.addEventListener(DIL_DEGISTI, einsetzen)
-    return () => { window.removeEventListener(DIL_DEGISTI, einsetzen); platz.replaceChildren() }
-  }, [siegelId])
+  // Siegel als eigener iframe statt über seal.js (Burak 23.12.2026: Siegel stand doppelt). seal.js hängt den iframe ans
+  // Ende von <body>, wenn sein <script> vor der Ausführung entfernt wurde – das passiert hier bei jedem Seiten- oder
+  // Sprachwechsel, der den Footer neu aufbaut. So gibt es das Siegel immer genau einmal. Sprachen des Siegels: TR/DE/EN.
+  const siegelDil = ['de', 'en'].includes(aktifDil()) ? aktifDil() : 'tr'
 
   const linkListe = (liste: { label: string; href: string }[]) => (
     <ul>
@@ -194,6 +181,12 @@ export default function Footer() {
             <div>
               <h5>{t('Kurumsal')}</h5>
               {linkListe(KURUMSAL_LINKS)}
+              {/* Compendus-Siegel (Security + Trusted), nur mit gesetzter publicId; Platz laut Burak 23.12.2026 */}
+              {siegelId && (
+                <iframe className="kb-ft-siegel" data-testid="footer-siegel" title="Compendus Security" loading="lazy" dir="ltr"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  src={`https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/widget?size=220&theme=light&anim=1&lang=${siegelDil}`} />
+              )}
             </div>
 
             <div>
@@ -285,8 +278,6 @@ export default function Footer() {
               </div>
             </div>
           )}
-          {/* Compendus-Siegel (Spur B, 23.12.2026): nur sichtbar, sobald eine publicId gesetzt ist. */}
-          {siegelId && <div ref={siegelRef} className="kb-ft-siegel" data-testid="footer-siegel" />}
           <div className="bot">
             {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
             <span>
