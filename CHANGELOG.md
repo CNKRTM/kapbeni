@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.19 — 2026-12-23
+
+Länder-Baustein zählt Besucher je Land
+
+- Länder-Baustein: Besucher je Land zählen, ohne IP zu speichern
+
 ## 1.136.18 — 2026-12-23
 
 Texte: Sıfır ve ikinci el, 7 Sprachen
