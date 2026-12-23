@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.13 — 2026-12-23
+
+Siegel nebeneinander, Bewertungslasche rechts Mitte
+
+- feat: Siegel nebeneinander, Bewertungslasche rechts Mitte
+- docs: Datum in der Chronik
+
 ## 1.136.12 — 2026-12-23
 
 Compendus-Siegel getrennt: Bewertung unter Kurumsal, Sicherheit unter Yardim
