@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.21 — 2026-12-23
+
+Rechtstexte an Compendus Security und Kimlik-Pflicht angepasst
+
+- Rechtstexte: Compendus Security, Kimlik-Pflicht, Produktsperre; Kontolöschung leert Belegdaten
+
 ## 1.136.20 — 2026-12-23
 
 Portalbewertung: Kontolöschung wird gemeldet
