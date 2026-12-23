@@ -3612,3 +3612,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Kap Beni ist eine İlan-Plattform für neue und gebrauchte Artikel. Seitentitel, Beschreibung, Teilen-Vorschau (`og.js`, `index.html`),
   Fußzeilen-Slogan, Registrierung und zwei Anlass-Banner (Kış, Ramazan Bayramı) in 7 Sprachen angepasst.
   Rechtstexte und reine Produktzustände („Kullanılmış“, „2. el araç ticareti“) unverändert. In der App erst ab dem nächsten Bau.
+
+### 2026-12-23 — Länder-Baustein zählt alle Besucher je Land (v1.136.19, Burak über Security: „erst sammeln woher die Kunden überall kommen“)
+- `lib/compendus-geo.mjs` neu (SHA-256 mit LF `86149ad1…bb9a`): je Gerät und Tag einmal, ohne bekannte Bots. IP und Browserangabe nur als
+  Prüfwert mit täglich neuem Zufallsschlüssel im Arbeitsspeicher, gemeldet wird nur die Zahl je Land. Modus bleibt „watch“, ohne
+  `COMPENDUS_GEO_URL` zählt nichts. Ein API-Prozess. KVKK-Satz im Entwurf `legal-entwurf/kvkk-ek-portal-degerlendirme.md`.
