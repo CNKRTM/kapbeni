@@ -1912,3 +1912,22 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 @keyframes kb-kar{0%{transform:translate3d(0,-40px,0) rotate(0);opacity:0}6%{opacity:var(--o)}50%{transform:translate3d(var(--dx),52vh,0) rotate(calc(var(--r)/2))}94%{opacity:var(--o)}100%{transform:translate3d(0,104vh,0) rotate(var(--r));opacity:0}}
 @media(max-width:760px){.kb-kar i:nth-child(2n){display:none}}
 @media(prefers-reduced-motion:reduce){.kb-kar{display:none}}
+
+/* Burak 23.12.2026: Wechsel zum Firmenkonto (components/kb/FirmaModal.tsx) */
+.kb-firma{max-width:480px}
+.kb-firma h3{padding-inline-end:44px}
+.kb-firma .grund{margin:8px 0 14px;font-size:14px;line-height:1.5;color:var(--ink2)}
+.kb-firma .hediye,.kb-firma .uyari{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.45}
+.kb-firma .hediye{background:#FFF4D6;color:#5c4100}
+.kb-firma .uyari{background:#FDECEA;color:#8a1c12;margin-top:14px}
+.kb-firma .hediye i,.kb-firma .uyari i{font-size:24px;flex:none;line-height:1.1}
+.kb-firma small{display:block;font-size:13px;margin-top:2px;opacity:.9}
+.kb-firma .vorteile{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:12px}
+.kb-firma .vorteile li{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.4;color:var(--ink)}
+.kb-firma .vorteile i{font-size:22px;color:var(--red);flex:none}
+.kb-firma .kn{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.kb-firma .kn .kb-btn{flex:1 1 150px;justify-content:center}
+.kb-firma .incele{display:block;margin:12px auto 0;min-height:44px;font-size:13.5px}
+.kb-firma .feld{margin-top:12px}
+.kb-firma .hata{color:var(--red);font-size:13px;margin:6px 0 0}
+.kb-firma .kb-inp.bad{border-color:var(--red)}

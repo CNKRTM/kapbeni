@@ -86,12 +86,13 @@ async function dogrula(tcRoh /* , { ad, soyad, dogumYili } — für kps/kyc vorg
 
 /**
  * Dublette: dieselbe T.C. in einem anderen Bireysel-Konto (Kurumsal-Konten des Yetkili zählen
- * nicht mit, gelöschte auch nicht). Vergleicht HMAC und den Alt-Hash.
+ * nicht mit, gelöschte auch nicht). Ausnahme (Burak 23.12.2026): aus Privat umgestellte Firmenkonten zählen mit,
+ * sonst gäbe es nach dem Wechsel ein neues Privatkonto derselben Person. Vergleicht HMAC und den Alt-Hash.
  */
 async function dubletteVar(query, sonuc, { haricId = null } = {}) {
   const { rows } = await query(
     `SELECT 1 FROM users WHERE (tc_hmac=$1 OR tc_no_hash=$2) AND ($3::int IS NULL OR id<>$3)
-       AND COALESCE(hesap_tipi,'bireysel')<>'kurumsal' AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`,
+       AND (COALESCE(hesap_tipi,'bireysel')<>'kurumsal' OR kurumsal_gecis_at IS NOT NULL) AND COALESCE(durum,'aktif')<>'silindi' LIMIT 1`,
     [sonuc.kayit.tc_hmac, sonuc.eski_hash, haricId]);
   return !!rows[0];
 }

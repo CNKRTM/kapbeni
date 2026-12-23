@@ -5,7 +5,7 @@ import { ve } from '../../api'
 import { t } from '../../lib/dil'
 import { satildiSorAl, SATILDI_SOR } from '../../lib/satildiSoru'
 
-interface Soru { id: number; rol: 'satici' | 'alici'; anlass: string; cevap: string | null; alici_bildirdi: boolean; otomatik_at: string | null }
+interface Soru { id: number; rol: 'satici' | 'alici'; anlass: string; cevap: string | null; alici_bildirdi: boolean; vazgecti_olur?: boolean }
 
 export default function SatildiSoruKutu({ ilanUuid, onDegisti, cokAdet = false }: { ilanUuid: string; onDegisti?: (durum: string, stok?: number) => void; cokAdet?: boolean }) {
   const [sorular, setSorular] = useState<Soru[]>([])
@@ -34,7 +34,7 @@ export default function SatildiSoruKutu({ ilanUuid, onDegisti, cokAdet = false }
     }
   }, [sorular, bitti])
 
-  const cevap = async (s: Soru, c: 'evet' | 'hayir' | 'satista') => {
+  const cevap = async (s: Soru, c: 'evet' | 'hayir' | 'satista' | 'vazgecti') => {
     setMesgul(true); setHata('')
     try {
       const r = await ve.post<{ ok: boolean; durum: string; stok_adet?: number }>(`/satildi-soru/${s.id}/cevap`, { cevap: c })
@@ -42,6 +42,7 @@ export default function SatildiSoruKutu({ ilanUuid, onDegisti, cokAdet = false }
       setBitti(d === 'satildi' || d === 'zaten_satildi' ? t('İlanın Satıldı olarak işaretlendi.')
         : d === 'stok_dustu' ? t('1 adet satıldı olarak işaretlendi. Kalan {n} adet yayında.', { n: r.stok_adet ?? 0 })
         : d === 'satista' ? t('Teşekkürler! İlanın satışta kalmaya devam ediyor.')
+        : d === 'vazgecti' ? t('Tamam. İlanın yayında kalıyor, bu alıcı seni bu ilan için değerlendiremez.')
         : d === 'alici_bildirdi' ? t('Teşekkürler! Satıcıya bildirdik.')
         : t('Teşekkürler!'))
       setSorular([])
@@ -60,7 +61,7 @@ export default function SatildiSoruKutu({ ilanUuid, onDegisti, cokAdet = false }
     <div ref={ref} className="kb-soru-kutu" data-testid="satildi-soru" role="region" aria-label={satici ? t('Ürününü sattın mı?') : t('Ürünü aldın mı?')}>
       <span className="bas">{satici ? t('Ürününü sattın mı?') : t('Ürünü aldın mı?')}</span>
       {satici && s.alici_bildirdi && (
-        <span className="alt" data-testid="satildi-soru-alici">{t('Alıcı ürünü aldığını bildirdi. İlan 48 saat içinde Satıldı olarak işaretlenecek.')}</span>
+        <span className="alt" data-testid="satildi-soru-alici">{t('Alıcı ürünü aldığını bildirdi. Sen cevap verene kadar ilanın yayında kalır.')}</span>
       )}
       {/* Fix 31 (Punkt 3): Folge von „Evet, sattım“ wie im Dashboard-Dialog */}
       {satici && !s.alici_bildirdi && <span className="alt" data-testid="satildi-soru-not">{cokAdet ? t('1 adet satıldı olarak işaretlenir, kalan adet yayında kalır.') : t('İlan "Satıldı" etiketiyle görünür kalır; artık kimse bu ilan için mesaj veya teklif gönderemez.')}</span>}
@@ -73,6 +74,8 @@ export default function SatildiSoruKutu({ ilanUuid, onDegisti, cokAdet = false }
               <i className="ti ti-circle-check" /> {t('Evet, sattım')}</button>
             <button type="button" className="kb-btn kb-btn-ghost" disabled={mesgul} onClick={() => cevap(s, 'satista')} data-testid="satildi-satista">
               <i className="ti ti-tag" /> {t('Hâlâ satışta')}</button>
+            {s.vazgecti_olur && <button type="button" className="kb-btn kb-btn-ghost" disabled={mesgul} onClick={() => cevap(s, 'vazgecti')} data-testid="satildi-vazgecti">
+              <i className="ti ti-user-x" /> {t('Alıcı vazgeçti')}</button>}
           </>) : (<>
             <button type="button" className="kb-btn kb-btn-red" disabled={mesgul} onClick={() => cevap(s, 'evet')} data-testid="aldim-evet">
               <i className="ti ti-circle-check" /> {t('Evet, aldım')}</button>

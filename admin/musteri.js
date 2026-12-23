@@ -14,7 +14,7 @@ const ASKIDA = ['askida', 'banli', 'banlı', 'parked'];
 const GEHEIM = ['password_hash', 'reset_token', 'reset_token_exp', 'email_dogrulama_token', 'telefon_otp', 'otp_expires_at', 'tc_no_hash', 'tc_hmac', 'tc_dogrulama_referans', 'token_version'];
 const OLAY_TUR = {
   giris: 'giris', giris_basarisiz: 'giris', kayit: 'hesap', ilan_olustur: 'ilan', ilan_duzenle: 'ilan', ilan_sil: 'ilan', ilan_kaldirildi: 'ilan',
-  ilan_reddedildi: 'ilan', ilan_satildi: 'ilan', ilan_pasif: 'ilan', ilan_yeniden: 'ilan', mesaj: 'mesaj', teklif: 'teklif', teklif_alindi: 'teklif', sikayet: 'sikayet', belge: 'belge',
+  ilan_reddedildi: 'ilan', ilan_satildi: 'ilan', ilan_pasif: 'ilan', ilan_yeniden: 'ilan', ilan_satis_geri: 'ilan', kurumsal_gecis: 'hesap', ticari_itiraz: 'hesap', mesaj: 'mesaj', teklif: 'teklif', teklif_alindi: 'teklif', sikayet: 'sikayet', belge: 'belge',
   hesap_silme_talebi: 'hesap', hesap_silme_iptal: 'hesap', hesap_anonim: 'hesap', hesap_askiya: 'hesap', hesap_aktif: 'hesap',
   // E2E2: neuere Ereignisse (v1.51–v1.55) bekamen sonst den Rohschlüssel als Titel
   sifre_sifirlama_talebi: 'hesap', sifre_yenilendi: 'hesap', sifre_degisti: 'hesap', degerlendirme: 'guven', engelle: 'guven', engel_kaldir: 'guven',
@@ -22,7 +22,7 @@ const OLAY_TUR = {
 };
 const OLAY_AD = {
   giris: 'Giriş', giris_basarisiz: 'Başarısız giriş', kayit: 'Kayıt oldu', ilan_olustur: 'İlan oluşturdu', ilan_duzenle: 'İlan düzenledi',
-  ilan_sil: 'İlanı sildi', ilan_kaldirildi: 'İlan kaldırıldı (admin)', ilan_reddedildi: 'İlan reddedildi', ilan_satildi: 'Satıldı olarak işaretledi', ilan_pasif: 'Yayından kaldırdı', ilan_yeniden: 'Yeniden yayınladı', mesaj: 'Mesaj gönderdi',
+  ilan_sil: 'İlanı sildi', ilan_kaldirildi: 'İlan kaldırıldı (admin)', ilan_reddedildi: 'İlan reddedildi', ilan_satildi: 'Satıldı olarak işaretledi', ilan_pasif: 'Yayından kaldırdı', ilan_yeniden: 'Yeniden yayınladı', ilan_satis_geri: 'Satışı geri aldı (alıcı vazgeçti)', kurumsal_gecis: 'Kurumsal hesaba geçti', ticari_itiraz: 'Ticari satış incelemesi istedi', mesaj: 'Mesaj gönderdi',
   teklif: 'Teklif verdi', teklif_alindi: 'Teklif aldı', sikayet: 'Şikayet etti', belge: 'Belge', hesap_silme_talebi: 'Hesap silme talebi',
   hesap_silme_iptal: 'Silme talebi iptal', hesap_anonim: 'Hesap anonimleştirildi', hesap_askiya: 'Hesap askıya alındı', hesap_aktif: 'Askı kaldırıldı',
   sifre_sifirlama_talebi: 'Şifre sıfırlama istedi', sifre_yenilendi: 'Şifreyi bağlantıyla yeniledi', sifre_degisti: 'Şifresini değiştirdi',

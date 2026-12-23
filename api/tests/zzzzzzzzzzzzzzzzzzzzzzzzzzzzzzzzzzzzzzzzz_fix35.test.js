@@ -44,15 +44,15 @@ test.after(async () => {
 
 test('Stückzahl: Grenzen, Teilverkauf, Ändern, letztes Stück schließt, wieder veröffentlichen', async () => {
   const [p, k] = ids;
-  assert.strictEqual((await neu(p, { stok_adet: 11 })).body.kod, 'STOK_COK');
+  assert.strictEqual((await neu(p, { stok_adet: 4 })).body.kod, 'STOK_COK');
   assert.strictEqual((await neu(p, { stok_adet: 0 })).body.kod, 'STOK_GECERSIZ');
   assert.strictEqual((await neu(p, { stok_adet: '2.5' })).status, 400);
-  let r = await neu(p, { stok_adet: 10 }); assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  let r = await neu(p, { stok_adet: 3 }); assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   const u = r.body.ilan.uuid;
-  r = await ruf(p, 'PUT', `/ilanlar/${u}/satildi`, { adet: 3 });
-  assert.deepStrictEqual([r.body.kapandi, r.body.stok_adet, r.body.satilan_adet], [false, 7, 3]);
+  r = await ruf(p, 'PUT', `/ilanlar/${u}/satildi`, { adet: 1 });
+  assert.deepStrictEqual([r.body.kapandi, r.body.stok_adet, r.body.satilan_adet], [false, 2, 1]);
   const oeff = await (await fetch(BASIS + '/ilanlar/' + u)).json();
-  const o = oeff.ilan || oeff; assert.deepStrictEqual([o.stok_adet, o.satilan_adet, o.ilan_durum], [7, 3, 'aktif']);
+  const o = oeff.ilan || oeff; assert.deepStrictEqual([o.stok_adet, o.satilan_adet, o.ilan_durum], [2, 1, 'aktif']);
   assert.strictEqual((await ruf(p, 'PUT', `/ilanlar/${u}/satildi`, { adet: 8 })).status, 409);
   assert.strictEqual((await ruf(k, 'PATCH', `/ilanlar/${u}/stok`, { adet: 2 })).status, 404, 'fremdes İlan');
   assert.strictEqual((await ruf(p, 'PATCH', `/ilanlar/${u}/stok`, { adet: 2 })).body.stok_adet, 2);
@@ -62,7 +62,7 @@ test('Stückzahl: Grenzen, Teilverkauf, Ändern, letztes Stück schließt, wiede
   const par = await Promise.all([1, 2, 3].map(() => ruf(p, 'PUT', `/ilanlar/${u}/satildi`, { adet: 1 })));
   assert.strictEqual(par.filter((x) => x.status === 200).length, 2);
   const z = (await q('SELECT ilan_durum, stok_adet, satilan_adet FROM ilanlar WHERE uuid=$1', [u])).rows[0];
-  assert.deepStrictEqual(z, { ilan_durum: 'satildi', stok_adet: 0, satilan_adet: 5 });
+  assert.deepStrictEqual(z, { ilan_durum: 'satildi', stok_adet: 0, satilan_adet: 3 });
   assert.strictEqual((await ruf(p, 'PUT', `/ilanlar/${u}/yeniden`)).status, 200);
   assert.strictEqual((await q('SELECT stok_adet FROM ilanlar WHERE uuid=$1', [u])).rows[0].stok_adet, 1);
   // alte App ohne adet: alles verkauft
@@ -102,7 +102,7 @@ test('Tempo: parallele Flut → Pause, Markierung; nach Aufhebung wieder möglic
 test('Obergrenze aktiver İlanlar gilt auch für „Yeniden yayınla“; Fehlschlag zählt nicht', async () => {
   const [p] = ids; await leeren(p);
   const s = (await q(`SELECT count(*)::int c FROM ilanlar WHERE user_id=$1 AND ilan_durum='aktif'`, [p])).rows[0].c;
-  await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,ilan_durum,sehir,test_verisi) SELECT $1,$2,'TEST-F35 Menge '||g,'x',1,'aktif','Mersin',true FROM generate_series(1,$3::int) g`, [p, kat, 50 - s]);
+  await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,ilan_durum,sehir,test_verisi) SELECT $1,$2,'TEST-F35 Menge '||g,'x',1,'aktif','Mersin',true FROM generate_series(1,$3::int) g`, [p, kat, 15 - s]);
   assert.strictEqual((await neu(p, {}, 60)).body.kod, 'ILAN_AKTIF_SINIRI');
   const { rows: [x] } = await q(`INSERT INTO ilanlar(user_id,kategori_id,baslik,aciklama,fiyat,ilan_durum,sehir,test_verisi) VALUES($1,$2,'TEST-F35 pasif','x',1,'pasif','Mersin',true) RETURNING uuid`, [p, kat]);
   assert.strictEqual((await ruf(p, 'PUT', `/ilanlar/${x.uuid}/yeniden`)).body.kod, 'ILAN_AKTIF_SINIRI');
@@ -140,5 +140,5 @@ test("Admin: Pause steht in Riskli Hesaplar, „İncelendi“ hebt sie auf; Gren
   assert.strictEqual((await adminApi("PATCH", `/riskli-hesaplar/${k}/cozuldu`, { token: t, body: { sebep: "Test: incelendi" } })).status, 200);
   assert.strictEqual((await neu(k, {}, 70)).status, 201);
   const s = (await adminApi("GET", "/site-ayarlari/sistem", { token: t })).body;
-  assert.ok(s.ilanSinir.some((x) => x.anahtar === "stok_max_bireysel" && x.standart === 10));
+  assert.ok(s.ilanSinir.some((x) => x.anahtar === "stok_max_bireysel" && x.standart === 3));
 });

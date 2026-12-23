@@ -8,7 +8,7 @@ const { sendWhatsApp } = require('../utils/whatsapp');
 // Şikayet oluştur
 // G3: Meldung aus dem Chat: konusma_id statt ilan_uuid → gemeldet wird das Gegenüber (sikayet_edilen_id).
 // Dann zählt die Meldung nicht gegen das İlan des Verkäufers, wenn der Käufer gemeldet wird.
-const SIKAYET_TIPLERI = ['platformda_olmamali', 'yasa_disi', 'dolandiricilik', 'yaniltici_ilan', 'spam', 'diger', 'taciz', 'sahte_hesap', 'mukerrer', 'yaniltici', 'sahte_ilan', 'yanlis_kategori'];
+const SIKAYET_TIPLERI = ['platformda_olmamali', 'yasa_disi', 'dolandiricilik', 'yaniltici_ilan', 'spam', 'diger', 'taciz', 'sahte_hesap', 'mukerrer', 'yaniltici', 'sahte_ilan', 'yanlis_kategori', 'ticari_satis'];
 router.post('/', authenticateToken, async (req, res) => {
   const { sikayet_tipi } = req.body || {};
   let ilan_uuid = req.body?.ilan_uuid;
@@ -43,6 +43,10 @@ router.post('/', authenticateToken, async (req, res) => {
       if (ilan && ilan.sikayet_sayisi === 3) {
         try { await sendWhatsApp(`Ilan 3 sikayete ulasti, inceleyin: "${ilan.baslik}"`); } catch {}
       }
+    }
+    if (sikayet_tipi === 'ticari_satis' && edilen) {   // Händler-Erkennung (lib/ticari.js)
+      const { rows: [eu] } = await pool.query('SELECT id, hesap_tipi, rol FROM users WHERE id=$1', [edilen]);
+      if (eu) require('../lib/ticari').degerlendir(eu);
     }
     res.json({ ok: true });
   } catch (err) { console.error('[sikayet]', err.message); res.status(500).json({ hata: 'Şikayet kaydedilemedi.' }); }

@@ -107,6 +107,8 @@ import OdemeSonucModal from './modals/OdemeSonucModal'
 import Paketler, { type PaketTip } from './pages/Paketler'
 import SuperKasse from './components/SuperKasse'
 import { SUPER_AC, type SuperAcDetay, superUzatLink, superUzatMerke } from './lib/super'
+import { firmaOner, firmaPruefe } from './lib/firma'
+import FirmaModal from './components/kb/FirmaModal'
 import { satildiSorPruefe } from './lib/satildiSoru'   // Fix 29: Link ?satildi=sor
 
 import Hakkimizda from './pages/legal/Hakkimizda'
@@ -599,6 +601,7 @@ export default function App() {
     const uzat = superUzatLink(window.location.hash)
     if (uzat) superUzatMerke(uzat)
     satildiSorPruefe(window.location.hash)   // Fix 29
+    firmaPruefe(window.location.hash)
     if (ziel) {
       letzterSchluessel.current = navSchluessel(ziel)
       // Tab/Kategorie/… stehen dank initialNav schon richtig; nachzuladen ist
@@ -691,6 +694,7 @@ export default function App() {
         const uzat = superUzatLink(window.location.hash)   // Fix 27
         if (uzat) superUzatMerke(uzat)
         satildiSorPruefe(window.location.hash)   // Fix 29
+        firmaPruefe(window.location.hash)
         if (ziel && navSchluessel(ziel) !== letzterSchluessel.current) {
           navIdxRef.current += 1
           window.history.replaceState({ nav: ziel, idx: navIdxRef.current }, '', navZuHash(ziel))
@@ -734,6 +738,7 @@ export default function App() {
       const uzat = superUzatLink(window.location.hash)   // Fix 27
       if (uzat) superUzatMerke(uzat)
       satildiSorPruefe(window.location.hash)   // Fix 29
+      firmaPruefe(window.location.hash)
       const ziel = hashZuNav(window.location.hash)
       if (!ziel || navSchluessel(ziel) === letzterSchluessel.current) return
       navIdxRef.current += 1
@@ -831,6 +836,7 @@ export default function App() {
       }
       if (video) form.append('video', video)
       const sonuc: any = await ilanlarApi.create(form)
+      if (sonuc?.firma_oneri) firmaOner({ kod: 'TICARI_UYARI' })   // 23.12.2026: verkauft wie ein Händler → Hinweis
       // Seit Stufe 3 zeigt die Maske selbst den Erfolg („İlanın yayında!“ mit Link) und bleibt offen.
       // Dieselbe Regel wie beim Loeschen: nur navigieren, wenn die aktuelle
       // Ansicht nicht stehenbleiben kann. Die Erstellmaske ist ein Overlay
@@ -1055,6 +1061,7 @@ export default function App() {
     // Fix 27 (Punkt 1): „Süper İlan süren bitti / yarın bitiyor“ → Detailseite + Kasse für dieses İlan
     const uzat = superUzatLink(link)
     if (uzat) superUzatMerke(uzat)
+    firmaPruefe(link)
     satildiSorPruefe(link)   // Fix 29: „Ürününü sattın mı?“ → Detailseite springt zur Frage
     const ziel = hashZuNav(link.replace(/^\/+/, ''))
     if (!ziel) { window.location.hash = link.replace(/^\/?#?/, ''); return }
@@ -1481,6 +1488,8 @@ export default function App() {
       )}
       {/* Paket 26-K: Hinweis „Kimlik doğrulaması gerekli“ (403 KIMLIK_GEREKLI oder Vorabprüfung) */}
       <KimlikGerekliModal onKimlikSayfasi={() => panelAc('kimlik')} />
+      {/* 23.12.2026: Hinweis und Wechsel zum Firmenkonto */}
+      <FirmaModal />
       {superKasse && <SuperKasse detay={superKasse} onClose={() => setSuperKasse(null)} onGiris={() => setShowAuthModal(true)} />}
       {odemeSonuc && (
         <OdemeSonucModal

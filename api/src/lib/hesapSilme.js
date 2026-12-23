@@ -109,6 +109,7 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
     const { rows: ilan } = await c.query(
       `UPDATE ilanlar SET ilan_durum='pasif', silme_oncesi_durum=NULL, yayin_durum='kaldirildi' WHERE user_id=$1 RETURNING uuid`, [userId]);
     await c.query('DELETE FROM adresler WHERE kullanici_id=$1', [userId]);
+    await c.query('DELETE FROM ticari_inceleme WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [userId]);   // Fix 35: Einstell-Zähler
     const portal = await require('./portalDavet').hesapSilindi(c, userId);   // Portalbewertung: löschen bzw. Widerruf vormerken
     await c.query('DELETE FROM arama_gecmisi WHERE user_id=$1', [userId]);   // Fix 8b: Suchverlauf (K9.3)

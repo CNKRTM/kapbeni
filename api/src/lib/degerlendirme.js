@@ -55,6 +55,9 @@ const ADAY_SQL = `
   )
   SELECT DISTINCT ON (r.ilan_id, r.karsi_id) r.ilan_id, r.karsi_id, r.karsi_rol, r.kaynak
     FROM roh r WHERE r.ilan_id IS NOT NULL AND r.karsi_id IS NOT NULL AND r.karsi_id<>$1
+     -- „Alıcı vazgeçti“ (23.12.2026): kein Kauf → keine Bewertung in beide Richtungen, auch nicht über Teklif/Mesaj
+     AND NOT EXISTS (SELECT 1 FROM satis_kayitlari v WHERE v.ilan_id=r.ilan_id AND v.iptal_at IS NOT NULL
+       AND ((v.alici_id=$1 AND v.satici_id=r.karsi_id) OR (v.satici_id=$1 AND v.alici_id=r.karsi_id)))
    ORDER BY r.ilan_id, r.karsi_id, r.prio`;
 
 /** Name für öffentliche Anzeige – seit Paket A (P3) die zentrale Regel aus lib/gorunenAd.js
@@ -164,7 +167,7 @@ async function gorunurlukIsle() {
 
 // ── Paket B: Satış kaydı + Erinnerungen ─────────────────────────────────────
 /** Verkauf festhalten (idempotent je İlan + Käufer). durum 'onaylandi' setzt onay_at. Kargo-Zeit aus dem Chat übernehmen. */
-async function satisKaydet({ ilanId, saticiId, aliciId, teslim, kaynak, durum = 'onaylandi', konusmaId = null }) {
+async function satisKaydet({ ilanId, saticiId, aliciId, teslim, kaynak, durum = 'onaylandi', konusmaId = null, adet = 1 }) {
   const ts = teslim === 'kargo' ? 'kargo' : 'elden';
   const { rows: k } = await query(
     `SELECT k.id, (SELECT MAX(m.created_at) FROM mesajlar m WHERE m.konusma_id=k.id AND m.tip='kargo') AS kargo_at
@@ -172,15 +175,19 @@ async function satisKaydet({ ilanId, saticiId, aliciId, teslim, kaynak, durum = 
   const kid = konusmaId || (k[0] && k[0].id) || null;
   const kargoAt = (k[0] && k[0].kargo_at) || null;
   const { rows } = await query(
-    `INSERT INTO satis_kayitlari(ilan_id, ilan_baslik, satici_id, alici_id, konusma_id, teslim_sekli, kaynak, durum, onay_at, kargo_at, test_verisi)
-     VALUES($1,(SELECT baslik FROM ilanlar WHERE id=$1),$2,$3,$4,$5,$6,$7::text, CASE WHEN $7::text='onaylandi' THEN NOW() END,$8,
+    `INSERT INTO satis_kayitlari(ilan_id, ilan_baslik, satici_id, alici_id, konusma_id, teslim_sekli, kaynak, durum, onay_at, kargo_at, adet, test_verisi)
+     VALUES($1,(SELECT baslik FROM ilanlar WHERE id=$1),$2,$3,$4,$5,$6,$7::text, CASE WHEN $7::text='onaylandi' THEN NOW() END,$8,$9,
        COALESCE((SELECT test_verisi FROM users WHERE id=$2),false) AND COALESCE((SELECT test_verisi FROM users WHERE id=$3),false))
      ON CONFLICT (ilan_id, alici_id) DO UPDATE SET
        teslim_sekli=EXCLUDED.teslim_sekli, durum=EXCLUDED.durum,
-       onay_at=CASE WHEN EXCLUDED.durum='onaylandi' THEN COALESCE(satis_kayitlari.onay_at, NOW()) ELSE satis_kayitlari.onay_at END,
+       onay_at=CASE WHEN EXCLUDED.durum='onaylandi' THEN CASE WHEN satis_kayitlari.iptal_at IS NULL THEN COALESCE(satis_kayitlari.onay_at, NOW()) ELSE NOW() END ELSE satis_kayitlari.onay_at END,
+       adet=CASE WHEN satis_kayitlari.durum='onaylandi' AND EXCLUDED.durum='onaylandi' THEN satis_kayitlari.adet+EXCLUDED.adet ELSE EXCLUDED.adet END,
+       hatirlatma1_at=CASE WHEN satis_kayitlari.iptal_at IS NOT NULL AND EXCLUDED.durum='onaylandi' THEN NULL ELSE satis_kayitlari.hatirlatma1_at END,
+       hatirlatma2_at=CASE WHEN satis_kayitlari.iptal_at IS NOT NULL AND EXCLUDED.durum='onaylandi' THEN NULL ELSE satis_kayitlari.hatirlatma2_at END,
+       iptal_at=CASE WHEN EXCLUDED.durum='onaylandi' THEN NULL ELSE satis_kayitlari.iptal_at END,
        kargo_at=COALESCE(satis_kayitlari.kargo_at, EXCLUDED.kargo_at),
        konusma_id=COALESCE(satis_kayitlari.konusma_id, EXCLUDED.konusma_id)
-     RETURNING *`, [ilanId, saticiId, aliciId, kid, ts, kaynak, durum, kargoAt]);
+     RETURNING *`, [ilanId, saticiId, aliciId, kid, ts, kaynak, durum, kargoAt, Math.max(1, Number(adet) || 1)]);
   return rows[0];
 }
 

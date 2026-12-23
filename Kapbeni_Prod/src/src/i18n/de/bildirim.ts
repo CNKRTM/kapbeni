@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "„{ilan}“ wird in 48 Stunden als verkauft markiert. Ist der Artikel noch zu haben, wähle „Noch zu haben“.",
   "İlanın Satıldı olarak işaretlendi": "Deine Anzeige wurde als verkauft markiert",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "„{ilan}“: Der Käufer hat den Erhalt gemeldet, und innerhalb von 48 Stunden kam kein Widerspruch.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "Wir warten auf deine Antwort zu „{ilan}“: verkauft, noch zu haben oder Käufer abgesprungen? Bis dahin bleibt deine Anzeige online.",
+  "Satıcı satışı geri aldı": "Verkäufer hat den Verkauf zurückgenommen",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "„{ilan}“: Laut Verkäufer kam dieser Kauf nicht zustande. Hast du den Artikel bekommen, kannst du es unter „Nachrichten“ melden.",
+  "Yeni ilan verme durduruldu": "Neue Anzeigen sind gesperrt",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "Dein Konto wirkt gewerblich. Du kannst zum Firmenkonto wechseln oder eine Prüfung anfordern. Deine bestehenden Anzeigen bleiben online.",
+  "Sana kurumsal hesap uygun olabilir": "Ein Firmenkonto könnte zu dir passen",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "Du verkaufst viele Artikel. Du kannst mit demselben Konto zum Firmenkonto wechseln; Anzeigen, Nachrichten und Bewertungen bleiben.",
+  "Hesabın incelendi": "Dein Konto wurde geprüft",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "Du kannst mit deinem Privatkonto weiter Anzeigen aufgeben.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "Für neue Anzeigen musst du zum Firmenkonto wechseln. Deine bestehenden Anzeigen bleiben online.",
 }
 export default s

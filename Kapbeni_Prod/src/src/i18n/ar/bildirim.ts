@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "سيتم وضع علامة «تم البيع» على \"{ilan}\" خلال 48 ساعة. إذا كان لا يزال معروضًا للبيع فاختر «لا يزال معروضًا للبيع».",
   "İlanın Satıldı olarak işaretlendi": "تم وضع علامة «تم البيع» على إعلانك",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": أبلغ المشتري باستلام المنتج ولم يصل أي اعتراض خلال 48 ساعة.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "ننتظر ردك بشأن «{ilan}»: هل بعته أم لا يزال معروضًا أم تراجع المشتري؟ يبقى إعلانك منشورًا حتى ترد.",
+  "Satıcı satışı geri aldı": "ألغى البائع عملية البيع",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "«{ilan}»: أفاد البائع بأن عملية الشراء لم تتم. إذا استلمت المنتج يمكنك الإبلاغ من قسم الرسائل.",
+  "Yeni ilan verme durduruldu": "أُوقف نشر إعلانات جديدة",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "يبدو أن حسابك يبيع بشكل تجاري. يمكنك الانتقال إلى حساب تجاري أو طلب مراجعة. تبقى إعلاناتك الحالية منشورة.",
+  "Sana kurumsal hesap uygun olabilir": "قد يناسبك حساب تجاري",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "تبيع منتجات كثيرة. يمكنك الانتقال إلى حساب تجاري بالحساب نفسه؛ تبقى إعلاناتك ورسائلك وتقييماتك.",
+  "Hesabın incelendi": "تمت مراجعة حسابك",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "يمكنك مواصلة نشر الإعلانات بحسابك الفردي.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "لنشر إعلانات جديدة يجب الانتقال إلى حساب تجاري. تبقى إعلاناتك الحالية منشورة.",
 }
 export default s

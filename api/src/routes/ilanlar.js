@@ -23,6 +23,7 @@ const videoSuper = require('../lib/videoSuper');   // Fix-Paket 8a (K6): Video n
 const bildLib = require('../lib/bild');
 const olay = require('../lib/olay');
 const ilanSinir = require('../lib/ilanSinir');   // Fix 35: Stückzahl, Doppelt-Sperre, Grenzen
+const ticari = require('../lib/ticari');
 // Einstellungen (Groessen/Qualitaet) und Job-Protokoll der Medien-Engine
 const medyaAyar = require('../lib/medyaAyar');
 const medyaIs = require('../lib/medyaIs');
@@ -560,6 +561,7 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     const farkli = jaNein(req.body.farkli_urun, false);
     if (tekrar && (tekrar.kesin || !farkli)) return res.status(409).json({ kod: 'TEKRAR_ILAN', kesin: tekrar.kesin, ilan: tekrar.ilan,
       hata: 'Bu ürün için zaten bir ilanın var. Yeni ilan açmak yerine adedini artırabilirsin.' });
+    if (ilanSinir.etkin(req)) await ticari.degerlendir(req.user);   // vorher: Hinweis → Sperre, wenn die Wartezeit vorbei ist
     const vorgang = await ilanSinir.rezerve(pool, req, { tekrarOnay: !!tekrar });
     if (vorgang.red) return res.status(vorgang.red.status).json(vorgang.red.govde);
     kayitId = vorgang.id;
@@ -638,8 +640,9 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
     // Paket A (P15): wartendes İlan → Eintrag für Erinnerungen/Löschfrist
     let bekleme = null;
     if (ilan_durum === 'kimlik_bekliyor') bekleme = await kimlikBekleme.kaydet(req.user.id, ilan).catch(() => null);
+    const tic = ilanSinir.etkin(req) ? await ticari.degerlendir(req.user) : null;
     // ai_sonuc geht nicht mehr an den Kunden (interne Markierung)
-    res.status(201).json({ ilan, kimlik_bekliyor: ilan_durum === 'kimlik_bekliyor', silme_tarihi: bekleme?.silme_tarihi || null,
+    res.status(201).json({ ilan, firma_oneri: !!(tic && tic.yeni) || undefined, kimlik_bekliyor: ilan_durum === 'kimlik_bekliyor', silme_tarihi: bekleme?.silme_tarihi || null,
       mesaj: ilan_durum === 'aktif' ? 'İlanınız yayında!' : 'İlanınız kaydedildi. Kimliğiniz doğrulanınca otomatik olarak yayına girer.' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
   finally { if (kayitId && !angelegt) await ilanSinir.serbest(query, kayitId); }
@@ -1105,6 +1108,7 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
     const satis = await require('../lib/satis').satisDus(query, { ilanId: il[0].id, aliciId: alici ? alici.id : null, adet });
     if (!satis) return res.status(409).json({ hata: 'Bu kadar adet kalmadı. Sayfayı yenileyip tekrar dene.', kod: 'STOK_YETERSIZ' });
     const rows = [satis];
+    if (ilanSinir.etkin(req)) ticari.degerlendir(req.user);
     // Fix 29: verkaufte İlanlar bleiben mit Schild „Satıldı“ im Index; offene Satıldı-Fragen zum İlan schließen
     await meiliSync.syncListing(String(rows[0].uuid));
     await require('../lib/satildiSoru').ilanKapat(rows[0].id).catch(() => {});
@@ -1113,7 +1117,7 @@ router.put('/:id/satildi', authMiddleware, async (req, res) => {
     if (alici) {
       // Paket B (P4): Satış kaydı mit Übergabeart → Bewertungsfenster 30 Tage + Erinnerungen (Elden 2 Std., Kargo 3 Tage)
       const teslim = (req.body && req.body.teslim_sekli) === 'kargo' ? 'kargo' : 'elden';
-      await require('../lib/degerlendirme').satisKaydet({ ilanId: rows[0].id, saticiId: req.user.id, aliciId: alici.id, teslim, kaynak: 'satildi', durum: 'onaylandi' })
+      await require('../lib/degerlendirme').satisKaydet({ ilanId: rows[0].id, saticiId: req.user.id, aliciId: alici.id, teslim, kaynak: 'satildi', durum: 'onaylandi', adet: satis.satis_adet })
         .catch((e) => console.warn('[satildi] satis_kaydi:', e.message));
       await require('../lib/bildirim').gonder({ userId: alici.id, tip: 'satis', kaynakTip: 'ilan', kaynakId: rows[0].id,
         baslik: 'Satıcıyı değerlendirebilirsin',
@@ -1136,6 +1140,41 @@ router.patch('/:uuid/stok', authMiddleware, async (req, res) => {
     res.json({ ok: true, stok_adet: r.stok_adet, satilan_adet: r.satilan_adet });
   } catch (e) { console.error('[stok]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
 });
+// „Alıcı vazgeçti“ (Burak 23.12.2026): Verkauf zurücknehmen, Anzeige mit einem Tipp wieder online (lib/satis.js satisGeri)
+async function eigenesIlan(req) {
+  const k = String(req.params.id || '');
+  if (!uuidRe.test(k) && !/^\d{1,9}$/.test(k)) return null;
+  return (await query(`SELECT id, uuid, baslik FROM ilanlar WHERE ${uuidRe.test(k) ? 'uuid' : 'id'}=$1 AND user_id=$2`, [k, req.user.id])).rows[0] || null;
+}
+router.get('/:id/satislar', authMiddleware, async (req, res) => {
+  try {
+    const il = await eigenesIlan(req);
+    if (!il) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const g = await require('../lib/satis').geriAlinabilir({ query }, il.id);
+    const ad = require('../lib/degerlendirme').kisaAd;
+    res.json({ alicilar: g.alicilar.map((a) => ({ id: a.uuid, ad: ad(a), adet: a.adet })), alicisiz: g.alicisiz });
+  } catch (e) { console.error('[satislar]', e.message); res.status(500).json({ hata: 'Yüklenemedi' }); }
+});
+router.put('/:id/alici-vazgecti', authMiddleware, async (req, res) => {
+  try {
+    const il = await eigenesIlan(req);
+    if (!il) return res.status(404).json({ hata: 'İlan bulunamadı' });
+    const satisLib = require('../lib/satis');
+    const g = await satisLib.geriAlinabilir({ query }, il.id);
+    const key = String(req.body?.alici_id || '');
+    // Ohne Angabe: genau ein Käufer und nichts ohne Käufer → der ist gemeint
+    const kisi = key ? g.alicilar.find((a) => a.uuid === key) : (g.alicilar.length === 1 && !g.alicisiz ? g.alicilar[0] : null);
+    if (key && !kisi) return res.status(400).json({ hata: 'Bu alıcı için geri alınacak bir satış yok.', alan: 'alici_id' });
+    const adet = /^\d{1,5}$/.test(String(req.body?.adet ?? '')) ? Number(req.body.adet) : 1;
+    const r = await satisLib.satisGeri(pool, { ilanId: il.id, saticiId: req.user.id, aliciId: kisi ? kisi.alici_id : null, adet });
+    if (!r) return res.status(409).json({ hata: 'Geri alınacak bir satış yok. Sayfayı yenileyip tekrar dene.' });
+    await meiliSync.syncListing(String(r.uuid));
+    if (kisi) await satisLib.aliciyaBildir({ ilanId: r.id, aliciId: kisi.alici_id, baslik: r.baslik });
+    await auditLog('ilan.alici_vazgecti', 'api', { userId: req.user.id, hedefTip: 'ilan', hedefId: r.id, detay: { alici_id: kisi?.alici_id, adet: r.geri_adet } });
+    olay.kaydet(req, { userId: req.user.id, olay: 'ilan_satis_geri', hedefTip: 'ilan', hedefId: r.uuid, detay: { baslik: r.baslik, adet: r.geri_adet, alici: !!kisi } });
+    res.json({ ok: true, ilan_durum: r.ilan_durum, stok_adet: r.stok_adet, satilan_adet: r.satilan_adet });
+  } catch (e) { console.error('[alici-vazgecti]', e.message); res.status(500).json({ hata: 'İşlem yapılamadı' }); }
+});
 // Yeniden yayınla (+30 gün)
 router.put('/:id/yeniden', authMiddleware, async (req, res) => {
   // Stufe B: ungueltige Kennung → 404 statt unbehandeltem Fehler; Suchindex nachziehen
@@ -1148,11 +1187,21 @@ router.put('/:id/yeniden', authMiddleware, async (req, res) => {
     const kimlikBekleme = require('../lib/kimlikBekleme');
     const sinirRed = await ilanSinir.aktifSinir(query, req);   // Fix 35: Obergrenze gilt auch hier
     if (sinirRed) return res.status(sinirRed.status).json(sinirRed.govde);
+    // 23.12.2026: Verkauftes erneut anbieten zählt bei Privatkonten wie eine neue Anzeige (sonst liefe die 12-Monats-Grenze leer).
+    // „Alıcı vazgeçti“ (PUT /:id/alici-vazgecti) zählt nicht.
+    let buchung = null;
+    if (!ilanSinir.kurumsalMi(req.user)) {
+      const { rows: [v] } = await query(`SELECT ilan_durum FROM ilanlar WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2`, [k, req.user.id]);
+      if (v && v.ilan_durum === 'satildi') {
+        buchung = await ilanSinir.rezerve(pool, req);
+        if (buchung.red) return res.status(buchung.red.status).json(buchung.red.govde);
+      }
+    }
     const ziel = kimlikBekleme.dogrulandiMi(req.user) ? 'aktif' : 'kimlik_bekliyor';
     const { rows } = await query(`UPDATE ilanlar SET ilan_durum=$3, stok_adet=GREATEST(stok_adet,1), bitis_tarihi=NOW()+INTERVAL '30 days' WHERE ${istUuid ? 'uuid' : 'id'}=$1 AND user_id=$2 AND ilan_durum IN ('pasif','satildi') RETURNING id, uuid, baslik`,[k, req.user.id, ziel]);
     // Stufe C2: nur pasif/satildi dürfen zurück — vorher konnte der Eigentümer ein vom Admin
     // ausgeblendetes (gizli), abgelehntes oder wartendes İlan selbst wieder freischalten.
-    if(!rows[0]) return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' });
+    if(!rows[0]) { await ilanSinir.serbest(query, buchung?.id); return res.status(404).json({ hata:'İlan bulunamadı veya yeniden yayınlanamaz' }); }
     if (ziel === 'kimlik_bekliyor') {
       const kb = await kimlikBekleme.kaydet(req.user.id, rows[0]);
       return res.json({ ok: true, kimlik_bekliyor: true, silme_tarihi: kb?.silme_tarihi || null,

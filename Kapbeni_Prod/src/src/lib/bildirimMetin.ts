@@ -101,6 +101,17 @@ export const VORLAGEN: string[] = [
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.",
   "İlanın Satıldı olarak işaretlendi",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.",
+  // 23.12.2026: Satıldı nur noch durch den Verkäufer (die 48-Std.-Texte oben bleiben für alte Meldungen), Firmenkonto
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.",
+  "Satıcı satışı geri aldı",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.",
+  "Yeni ilan verme durduruldu",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.",
+  "Sana kurumsal hesap uygun olabilir",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.",
+  "Hesabın incelendi",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.",
 ]
 
 /** Feste Wörter, die das Backend als Wert einsetzt (übersetzbar). */

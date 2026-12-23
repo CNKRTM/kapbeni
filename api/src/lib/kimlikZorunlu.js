@@ -19,7 +19,7 @@ const KURALLAR = [
   // İlan anlegen, bearbeiten, wieder veröffentlichen, verlängern, Preis ändern, KI-Hilfen
   ['POST', /^\/ilanlar\/?$/],
   ['PUT', /^\/ilanlar\/[^/]+\/?$/],
-  ['PUT', /^\/ilanlar\/[^/]+\/(satildi|yeniden)\/?$/],
+  ['PUT', /^\/ilanlar\/[^/]+\/(satildi|yeniden|alici-vazgecti)\/?$/],
   ['POST', /^\/ilanlar\/[^/]+\/uzat\/?$/],
   ['PATCH', /^\/ilanlar\/[^/]+\/(fiyat|stok)\/?$/],
   ['POST', /^\/ilanlar\/ai\//],
@@ -28,6 +28,7 @@ const KURALLAR = [
   ['POST', /^\/yz\/(tani|donustur|ogren|onay)\/?$/],
   ['POST', /^\/users\/avatar\/?$/],
   ['POST', /^\/isletme\/belge\//],
+  ['POST', /^\/firma\/(gecis|itiraz)\/?$/],
   // Mesaj, Teklif
   ['POST', /^\/mesajlar\//],
   ['POST', /^\/teklifler(\/|$)/],

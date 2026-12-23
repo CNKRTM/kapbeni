@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "\"{ilan}\" 48 saat ərzində Satıldı kimi işarələnəcək. Məhsul hələ satışdadırsa, \"Hələ satışdadır\" seç.",
   "İlanın Satıldı olarak işaretlendi": "Elanın Satılıb kimi işarələndi",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": Alıcı məhsulu aldığını bildirdi və 48 saat ərzində etiraz gəlmədi.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "“{ilan}” üçün cavabını gözləyirik: satdın, hələ satışdadır, yoxsa alıcı fikrini dəyişdi? Cavab verənə qədər elanın yayımda qalır.",
+  "Satıcı satışı geri aldı": "Satıcı satışı geri götürdü",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "“{ilan}”: satıcı bu alış-verişin baş tutmadığını bildirdi. Məhsulu almısansa, Mesajlar bölməsindən bildirə bilərsən.",
+  "Yeni ilan verme durduruldu": "Yeni elan vermək dayandırıldı",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "Hesabın kommersiya satışı edir kimi görünür. Korporativ hesaba keçə və ya yoxlama istəyə bilərsən. Mövcud elanların yayımda qalır.",
+  "Sana kurumsal hesap uygun olabilir": "Sənə korporativ hesab uyğun ola bilər",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "Çox sayda məhsul satırsan. Eyni hesabınla korporativ hesaba keçə bilərsən; elanların, mesajların və qiymətləndirmələrin qalır.",
+  "Hesabın incelendi": "Hesabın yoxlanıldı",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "Fərdi hesabınla elan verməyə davam edə bilərsən.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "Yeni elan vermək üçün korporativ hesaba keçməlisən. Mövcud elanların yayımda qalır.",
 }
 export default s

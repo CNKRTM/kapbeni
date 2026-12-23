@@ -1,6 +1,6 @@
 // Fix 29 (Burak 20.12.2026): Rückfrage „Ürününü sattın mı? / Ürünü aldın mı?“ (lib/satildiSoru.js)
 //   GET  /api/satildi-soru/ilan/:uuid   offene Fragen des angemeldeten Nutzers zu diesem İlan
-//   POST /api/satildi-soru/:id/cevap    { cevap: 'evet' | 'hayir' | 'satista' }
+//   POST /api/satildi-soru/:id/cevap    { cevap: 'evet' | 'hayir' | 'satista' | 'vazgecti' }
 const router = require('express').Router();
 const { authMiddleware } = require('../middleware/auth');
 const lib = require('../lib/satildiSoru');

@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "\"{ilan}\" will be marked as sold within 48 hours. If it is still for sale, choose \"Still for sale\".",
   "İlanın Satıldı olarak işaretlendi": "Your listing was marked as sold",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "\"{ilan}\": The buyer reported receiving the item and there was no objection within 48 hours.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "We’re waiting for your answer on “{ilan}”: sold, still for sale, or did the buyer back out? Your listing stays live until you answer.",
+  "Satıcı satışı geri aldı": "The seller undid the sale",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "“{ilan}”: The seller says this purchase didn’t happen. If you did receive the item, you can report it in Messages.",
+  "Yeni ilan verme durduruldu": "New listings are paused",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "Your account looks like a commercial seller. You can switch to a business account or ask for a review. Your current listings stay live.",
+  "Sana kurumsal hesap uygun olabilir": "A business account may suit you",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "You sell a lot of items. You can switch to a business account with the same login; your listings, messages and reviews stay.",
+  "Hesabın incelendi": "Your account was reviewed",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "You can keep posting listings with your individual account.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "To post new listings you need to switch to a business account. Your current listings stay live.",
 }
 export default s

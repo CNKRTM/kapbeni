@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "«{ilan}» будет отмечено как проданное через 48 часов. Если товар ещё продаётся, выберите «Ещё продаётся».",
   "İlanın Satıldı olarak işaretlendi": "Ваше объявление отмечено как проданное",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "«{ilan}»: покупатель сообщил о получении товара, возражений в течение 48 часов не поступило.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "Ждём ответа по «{ilan}»: продано, ещё продаётся или покупатель передумал? До ответа объявление остаётся опубликованным.",
+  "Satıcı satışı geri aldı": "Продавец отменил продажу",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "«{ilan}»: продавец сообщил, что покупка не состоялась. Если вы получили товар, сообщите об этом в разделе «Сообщения».",
+  "Yeni ilan verme durduruldu": "Подача новых объявлений приостановлена",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "Похоже, что вы продаёте на коммерческой основе. Вы можете перейти на бизнес-аккаунт или запросить проверку. Текущие объявления остаются опубликованными.",
+  "Sana kurumsal hesap uygun olabilir": "Вам может подойти бизнес-аккаунт",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "Вы продаёте много товаров. Можно перейти на бизнес-аккаунт с тем же входом; объявления, сообщения и отзывы сохранятся.",
+  "Hesabın incelendi": "Ваш аккаунт проверен",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "Вы можете и дальше подавать объявления с личного аккаунта.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "Чтобы подавать новые объявления, нужно перейти на бизнес-аккаунт. Текущие объявления остаются опубликованными.",
 }
 export default s

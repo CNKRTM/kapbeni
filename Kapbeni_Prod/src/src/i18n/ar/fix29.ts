@@ -7,7 +7,6 @@ const s: Record<string, string> = {
   'Teşekkürler!': 'شكرًا!',
   'Ürününü sattın mı?': 'هل بعت منتجك؟',
   'Ürünü aldın mı?': 'هل استلمت المنتج؟',
-  'Alıcı ürünü aldığını bildirdi. İlan 48 saat içinde Satıldı olarak işaretlenecek.': 'أبلغ المشتري باستلام المنتج. سيتم وضع علامة «تم البيع» على الإعلان خلال 48 ساعة.',
   'Ürünü satıcıdan aldıysan tek dokunuşla bildirebilirsin.': 'إذا استلمت المنتج من البائع يمكنك الإبلاغ بلمسة واحدة.',
   'Evet, sattım': 'نعم، بعته',
   'Hâlâ satışta': 'لا يزال معروضًا للبيع',

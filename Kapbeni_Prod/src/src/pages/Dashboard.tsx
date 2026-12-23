@@ -103,11 +103,13 @@ const DURUM_ROZET: Record<string, [string, string]> = {
   askida: ['Beklemede', ''],
   gizli: ['Yayından kaldırıldı', 'red'],   // Stufe C2: vom Admin ausgeblendet, Grund kommt als Bildirim
 }
+interface GeriSatis { alicilar: { id: string; ad: string; adet: number }[]; alicisiz: number }
 // Fix 31 (Punkt 3): Satıldı-Text – die Anzeige bleibt mit Abzeichen „Satıldı“ sichtbar, niemand kann mehr schreiben
-const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil', { titel: string; text: string; ok: string; icon: string }> = {
+const AKTION_TEXT: Record<'satildi' | 'pasif' | 'yeniden' | 'sil' | 'alici-vazgecti', { titel: string; text: string; ok: string; icon: string }> = {
   satildi: { titel: 'Satıldı olarak işaretle', text: 'İlan "Satıldı" etiketiyle görünür kalır; artık kimse bu ilan için mesaj veya teklif gönderemez. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?', ok: 'Evet, satıldı', icon: 'circle-check' },
   pasif: { titel: 'Yayından kaldır', text: 'İlan aramalarda ve vitrinde görünmez, “Yayında değil” sekmesine taşınır. İstediğin zaman yeniden yayınlayabilirsin.', ok: 'Yayından kaldır', icon: 'eye-off' },
   yeniden: { titel: 'Yeniden yayınla', text: 'İlan 30 gün süreyle yeniden yayına alınır.', ok: 'Yeniden yayınla', icon: 'refresh' },
+  'alici-vazgecti': { titel: 'Alıcı vazgeçti', text: 'Satış geri alınır ve ilanın yeniden yayında olur. Yeni ilan sayılmaz.', ok: 'Yeniden yayına al', icon: 'user-x' },
   sil: { titel: 'İlanı sil', text: 'İlan kalıcı olarak silinir ve Arşiv sekmesinde kaydı kalır. Bu işlem geri alınamaz.', ok: 'Evet, sil', icon: 'trash' },
 }
 const TEKLIF_DURUM: Record<string, [string, string]> = {
@@ -227,12 +229,17 @@ export default function Dashboard({
 
   // İlan-Aktionen mit Bestätigung: Satıldı (v1.34.0), Stufe E zusätzlich Yayından kaldır,
   // Yeniden yayınla und Sil – ein gemeinsames OnayModal statt je eigener Zustände
-  type IlanAktion = 'satildi' | 'pasif' | 'yeniden' | 'sil'
+  type IlanAktion = keyof typeof AKTION_TEXT
   const [aktion, setAktion] = useState<{ art: IlanAktion; id: string } | null>(null)
   const [aktionLaeuft, setAktionLaeuft] = useState(false)
   const [aktionHata, setAktionHata] = useState<string | null>(null)
+  // 23.12.2026: „Alıcı vazgeçti“ – welcher Verkauf wird zurückgenommen?
+  const [geriSatis, setGeriSatis] = useState<GeriSatis | null>(null)
+  const [geriSecim, setGeriSecim] = useState('')
   const oeffneAktion = (art: IlanAktion, id: string) => {
     setAktionHata(null); setAktion({ art, id }); setAliciAdaylar([]); setAliciSecim(''); setSatisTeslim('elden'); setSatisAdet(1)
+    setGeriSatis(null); setGeriSecim('')
+    if (art === 'alici-vazgecti') ve.get<GeriSatis>(`/ilanlar/${id}/satislar`).then((d) => { setGeriSatis(d); setGeriSecim(d?.alicilar?.[0]?.id || '') }).catch(() => {})
     if (art === 'satildi') ve.get<any>(`/ilanlar/${id}/alici-adaylari`).then((d) => setAliciAdaylar(Array.isArray(d?.adaylar) ? d.adaylar : [])).catch(() => {})
   }
 
@@ -422,12 +429,16 @@ export default function Dashboard({
         {l.ilanDurum === 'aktif' && (
           <button onClick={() => oeffneAktion('satildi', l.id)}><i className="ti ti-circle-check" /> {t('Satıldı')}</button>
         )}
+        {l.ilanDurum === 'satildi' && (
+          <button onClick={() => oeffneAktion('alici-vazgecti', l.id)} data-testid="alici-vazgecti"><i className="ti ti-user-x" /> {t('Alıcı vazgeçti')}</button>
+        )}
         {(l.ilanDurum === 'pasif' || l.ilanDurum === 'satildi') && (
           <button onClick={() => oeffneAktion('yeniden', l.id)}><i className="ti ti-refresh" /> {t('Yeniden yayınla')}</button>
         )}
         <details className="mehr">
           <summary aria-label={t('Diğer işlemler')}><i className="ti ti-dots" /></summary>
           <div className="menu">
+            {l.ilanDurum === 'aktif' && (l.satilan ?? 0) > 0 && <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; oeffneAktion('alici-vazgecti', l.id) }}><i className="ti ti-user-x" /> {t('Alıcı vazgeçti')}</button>}
             {l.ilanDurum === 'aktif' && <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; oeffneAktion('pasif', l.id) }}><i className="ti ti-eye-off" /> {t('Yayından kaldır')}</button>}
             <button className="rot" onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; oeffneAktion('sil', l.id) }}><i className="ti ti-trash" /> {t('Sil')}</button>
           </div>
@@ -995,6 +1006,15 @@ export default function Dashboard({
               </span>
             )}
           </label>}
+        </>) : aktion?.art === 'alici-vazgecti' && geriSatis && geriSatis.alicilar.length > 0 ? (<>
+          {(geriSatis.alicilar.length > 1 || geriSatis.alicisiz > 0) && <label className="kb-dg-alici">
+            <span>{t('Hangi alıcı vazgeçti?')}</span>
+            <select className="kb-inp" value={geriSecim} onChange={(e) => setGeriSecim(e.target.value)} data-testid="geri-alici">
+              {geriSatis.alicilar.map((a) => <option key={a.id} value={a.id}>{a.ad}{a.adet > 1 ? ` (${a.adet})` : ''}</option>)}
+              {geriSatis.alicisiz > 0 && <option value="">{t('Listede yok')}</option>}
+            </select>
+          </label>}
+          {geriSecim && <small>{t('Bu alıcı seni bu ilan için artık değerlendiremez. Verilmiş değerlendirmeler kalır.')}</small>}
         </>) : undefined}
         onBestaetigen={async () => {
           if (!aktion) return
@@ -1007,9 +1027,9 @@ export default function Dashboard({
               // Archiv neu laden (gelöschte İlanlar erscheinen dort)
               ve.get<any>('/ilanlar/benim/arsiv').then((d) => setArsiv(Array.isArray(d?.ilanlar) ? d.ilanlar : [])).catch(() => {})
             } else {
-              const r = await ve.put<any>(`/ilanlar/${id}/${art}`, art === 'satildi' ? { adet: aktionStok > 1 ? satisAdet : undefined, ...(aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {}) } : {})
+              const r = await ve.put<any>(`/ilanlar/${id}/${art}`, art === 'alici-vazgecti' ? { alici_id: geriSecim || undefined } : art === 'satildi' ? { adet: aktionStok > 1 ? satisAdet : undefined, ...(aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {}) } : {})
               if (art === 'satildi') teklifNeu()
-              const neu = art === 'yeniden' || (art === 'satildi' && r?.kapandi === false) ? 'aktif' : art
+              const neu: string = art === 'alici-vazgecti' ? r?.ilan_durum || 'aktif' : art === 'yeniden' || (art === 'satildi' && r?.kapandi === false) ? 'aktif' : art
               setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu,
                 stok: art === 'yeniden' ? Math.max(1, x.stok ?? 1) : r?.stok_adet ?? x.stok, satilan: r?.satilan_adet ?? x.satilan } : x)))
             }

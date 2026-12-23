@@ -1,5 +1,5 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte).",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte).",
  "metinler": [
   {
    "slug": "acik-riza",
@@ -69,13 +69,13 @@
   },
   {
    "slug": "ilan-verme-kurallari",
-   "surum": "1.2",
-   "sha256": "f5ad92d1188e0434229f3150a94a7952b13509a848c8e4fc0ac644f9258f90e6",
+   "surum": "1.3",
+   "sha256": "dce201397b451caf017bfd23bf2b1d81407b73b3b92cf0f3068a7097400c68ac",
    "tarih": "23.12.2026",
    "onceki": {
-    "surum": "1.1",
-    "sha256": "f8ee10becd9684357a2f07df46d83fa146143a83f33a813008d4f89781425bb5",
-    "arsiv": "arsiv/ilan-verme-kurallari_v1.1.html"
+    "surum": "1.2",
+    "sha256": "f5ad92d1188e0434229f3150a94a7952b13509a848c8e4fc0ac644f9258f90e6",
+    "arsiv": "arsiv/ilan-verme-kurallari_v1.2.html"
    }
   },
   {
@@ -102,24 +102,24 @@
   },
   {
    "slug": "kurumsal-uyelik-sozlesmesi",
-   "surum": "2.4",
+   "surum": "2.5",
    "tarih": "23.12.2026",
-   "sha256": "6137df5abac97afce250355fb7a5b9dc20656771e2e321b32b29557733e78c10",
+   "sha256": "e1c28811d6c0098d443809f229eadb7941298be78f1e19b4f579e2b4ed896ca5",
    "onceki": {
-    "surum": "2.3",
-    "sha256": "aa59d30460f742d20965be952da2bd4942dc7ae58febb83215d2bc7450f2d957",
-    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.3.html"
+    "surum": "2.4",
+    "sha256": "6137df5abac97afce250355fb7a5b9dc20656771e2e321b32b29557733e78c10",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.4.html"
    }
   },
   {
    "slug": "kvkk",
-   "surum": "2.5",
+   "surum": "2.6",
    "tarih": "23.12.2026",
-   "sha256": "9dcf11c6b4d52ceb0e4545ed7db3cfacd70e4695727935de4c3830f919f6000f",
+   "sha256": "67865c2017aae8c52d848147ccb6608b52389a1fec95f9a8262fcc809abc2c73",
    "onceki": {
-    "surum": "2.4",
-    "sha256": "1721956425c8338a73322d94cdea0bc0a31f9b64308b266505abfb60a17d4886",
-    "arsiv": "arsiv/kvkk_v2.4.html"
+    "surum": "2.5",
+    "sha256": "9dcf11c6b4d52ceb0e4545ed7db3cfacd70e4695727935de4c3830f919f6000f",
+    "arsiv": "arsiv/kvkk_v2.5.html"
    }
   },
   {
@@ -146,13 +146,13 @@
   },
   {
    "slug": "uyelik-sozlesmesi",
-   "surum": "2.2",
+   "surum": "2.3",
    "tarih": "23.12.2026",
-   "sha256": "7d2d72fada8a7a459be407adc9373fddca956c5ffce99adf3254ac8c7371a62c",
+   "sha256": "6c400c6d948ac08826e5c1c7df834cf23bd1ca587cad7d08b74a04b436e0678f",
    "onceki": {
-    "surum": "2.1",
-    "sha256": "a775fa8ebdb56d9de3e0d2b7d40337f350ace7446b98d171666cc44dde49b901",
-    "arsiv": "arsiv/uyelik-sozlesmesi_v2.1.html"
+    "surum": "2.2",
+    "sha256": "7d2d72fada8a7a459be407adc9373fddca956c5ffce99adf3254ac8c7371a62c",
+    "arsiv": "arsiv/uyelik-sozlesmesi_v2.2.html"
    }
   },
   {

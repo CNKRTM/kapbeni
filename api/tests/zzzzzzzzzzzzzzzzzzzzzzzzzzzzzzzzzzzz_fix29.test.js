@@ -180,7 +180,7 @@ test('5: Testdaten zählen nie als echt; Cron ohne Testscope rührt Test-İlanla
   assert.ok((cron.match(/ornek_vitrin/g) || []).length >= 2, 'cronLauf schließt Örnek aus');
 });
 
-test('11–13: angenommenes Teklif → Fragen; Käufer „aldım“ → Verkäufer informiert → nach 48 h Satıldı', async () => {
+test('11–13: angenommenes Teklif → Fragen; Käufer „aldım“ → Verkäufer gefragt, ohne Antwort bleibt online', async () => {
   const L = await ilan({ ad: 'soru teklif' });
   await q(`INSERT INTO teklifler(ilan_id, alici_id, satici_id, teklif_fiyat, status, guncellendi_at)
     VALUES($1,$2,$3,900,'kabul', now() - interval '4 days')`, [L.id, ALICI, SATICI]);
@@ -201,10 +201,11 @@ test('11–13: angenommenes Teklif → Fragen; Käufer „aldım“ → Verkäuf
   const fs1 = (await api('GET', `/satildi-soru/ilan/${L.uuid}`, { token: tS })).body.sorular;
   assert.strictEqual(fs1[0].rol, 'satici'); assert.strictEqual(fs1[0].alici_bildirdi, true);
   assert.ok((await q(`SELECT 1 FROM bildirimler WHERE user_id=$1 AND tip='satildi_alici' AND kaynak_id=$2`, [SATICI, L.id])).rows[0]);
-  // 48 h ohne Widerspruch
+  // 23.12.2026: keine 48-Std.-Automatik mehr – ohne Antwort des Verkäufers bleibt die Anzeige online
   await q(`UPDATE satildi_sorulari SET cevap_at = now() - interval '49 hours' WHERE ilan_id=$1 AND rol='alici'`, [L.id]);
   o = await ss.lauf({ nurIlanIds: [L.id] });
-  assert.strictEqual(o.otomatik, 1);
+  assert.strictEqual((await durumVon(L.id)).ilan_durum, 'aktif', 'nach 49 h weiter online');
+  assert.strictEqual((await api('POST', `/satildi-soru/${fs1[0].id}/cevap`, { token: tS, body: { cevap: 'evet' } })).body.durum, 'satildi');
   const d = await durumVon(L.id);
   assert.strictEqual(d.ilan_durum, 'satildi'); assert.strictEqual(d.alici_id, ALICI);
   assert.strictEqual((await q('SELECT count(*)::int n FROM satildi_sorulari WHERE ilan_id=$1 AND kapandi_at IS NULL', [L.id])).rows[0].n, 0);

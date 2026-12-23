@@ -54,7 +54,7 @@ const UYARI: Record<string, string> = {
   sahte_acele: 'Bu mesaj acele ettirmeye çalışıyor olabilir. Ürünü görmeden karar vermeyin.',
 }
 const SIKAYET_NEDEN: [string, string][] = [
-  ['dolandiricilik', 'Dolandırıcılık şüphesi'], ['taciz', 'Hakaret veya taciz'], ['sahte_hesap', 'Sahte hesap / başkası adına'], ['diger', 'Diğer'],
+  ['dolandiricilik', 'Dolandırıcılık şüphesi'], ['taciz', 'Hakaret veya taciz'], ['sahte_hesap', 'Sahte hesap / başkası adına'], ['ticari_satis', 'Bu satıcı ticari satış yapıyor'], ['diger', 'Diğer'],
 ]
 
 /** Şikayet aus dem Chat: eigenes Fenster (kb-sheet), eigener History-Eintrag. */
@@ -623,7 +623,7 @@ export default function Messages({ initialChatId, onChatChange, onCloseChat, onI
               const s = activeChat.satis
               const alici = benAlici(activeChat)
               const dgAcik = (activeChat.anlasma || s?.durum === 'onaylandi') && !activeChat.dg_yapildi
-              const zeigeAldim = alici && (!s || s.durum === 'reddedildi')
+              const zeigeAldim = alici && (!s || s.durum === 'reddedildi' || s.durum === 'iptal')
               const onayBekliyor = s?.durum === 'bekliyor' && s?.kaynak === 'aldim'
               if (!dgAcik && !zeigeAldim && !onayBekliyor) return null
               return (

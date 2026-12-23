@@ -8,9 +8,10 @@ const moderasyon = require('../lib/moderasyon');
 
 // Paket B (P5/P4): „abgeschlossener Deal“ zwischen Verkäufer und Käufer der Konversation k zu İlan i:
 // angenommener Teklif, Satıldı mit diesem Käufer oder bestätigter Satış kaydı.
-const ANLASMA_SQL = `(EXISTS (SELECT 1 FROM teklifler t WHERE t.ilan_id=k.ilan_id AND t.alici_id=k.alici_id AND t.status='kabul')
+const ANLASMA_SQL = `(NOT EXISTS (SELECT 1 FROM satis_kayitlari v WHERE v.ilan_id=k.ilan_id AND v.alici_id=k.alici_id AND v.iptal_at IS NOT NULL)
+   AND (EXISTS (SELECT 1 FROM teklifler t WHERE t.ilan_id=k.ilan_id AND t.alici_id=k.alici_id AND t.status='kabul')
    OR i.alici_id=k.alici_id
-   OR EXISTS (SELECT 1 FROM satis_kayitlari s WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id AND s.durum='onaylandi'))`;
+   OR EXISTS (SELECT 1 FROM satis_kayitlari s WHERE s.ilan_id=k.ilan_id AND s.alici_id=k.alici_id AND s.durum='onaylandi')))`;
 
 // Konuşma başlat / getir
 router.post('/konusma', authMiddleware, async (req, res) => {

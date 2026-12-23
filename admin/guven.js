@@ -141,13 +141,15 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
         (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='hizli_ilan' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS hizli_ilan,
         -- E2E 23: Moderations-Flags (lib/moderasyon.js, tip kufur|yasakli_urun) – vorher nicht gezählt, Konten ohne Şikayet fehlten
         (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='kufur' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS kufur_oto,
-        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='yasakli_urun' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS yasakli_oto
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='yasakli_urun' AND NOT r.cozuldu AND r.olusturma_tarihi > NOW() - INTERVAL '30 days') AS yasakli_oto,
+        -- 23.12.2026: Händler-Erkennung (api/src/lib/ticari.js)
+        (SELECT count(*)::int FROM risk_bayraklari r WHERE r.kullanici_id=u.id AND r.tip='ticari' AND NOT r.cozuldu) AS ticari
       FROM users u WHERE u.silindi_at IS NULL
     )
-    SELECT s.*, (s.tehlikeli_mesaj*2 + s.dol_sikayet*3 + (s.sikayet - s.dol_sikayet) + s.engelleyen*2 + s.foto_tekrar*3 + s.limit_asimi + s.hizli_ilan*4 + s.kufur_oto*2 + s.yasakli_oto*2 + CASE WHEN s.yeni THEN 1 ELSE 0 END) AS puan,
+    SELECT s.*, (s.tehlikeli_mesaj*2 + s.dol_sikayet*3 + (s.sikayet - s.dol_sikayet) + s.engelleyen*2 + s.foto_tekrar*3 + s.limit_asimi + s.hizli_ilan*4 + s.kufur_oto*2 + s.yasakli_oto*2 + s.ticari*2 + CASE WHEN s.yeni THEN 1 ELSE 0 END) AS puan,
       u.musteri_no, u.cinsiyet, u.hesap_tipi, u.ad, u.soyad, u.firma_adi, u.email, u.created_at, u.durum, u.test_verisi, u.ilan_durak_bitis
     FROM s JOIN users u ON u.id=s.id
-    WHERE (s.tehlikeli_mesaj + s.dol_sikayet + s.sikayet + s.engelleyen + s.foto_tekrar + s.limit_asimi + s.hizli_ilan + s.kufur_oto + s.yasakli_oto) > 0`;
+    WHERE (s.tehlikeli_mesaj + s.dol_sikayet + s.sikayet + s.engelleyen + s.foto_tekrar + s.limit_asimi + s.hizli_ilan + s.kufur_oto + s.yasakli_oto + s.ticari) > 0`;
   app.get('/admin/api/riskli-hesaplar', adminAuth, async (req, res) => {
     try {
       const w = []; if (req.query.test === '0') w.push('test_verisi IS NOT TRUE'); if (req.query.test === '1') w.push('test_verisi IS TRUE');
@@ -167,6 +169,37 @@ module.exports = function guvenKur(app, { db, adminAuth, Y, hataYanit }) {
         q(`SELECT id, sikayet_tipi, aciklama, created_at, konusma_id FROM sikayet WHERE sikayet_edilen_id=$1 ORDER BY id DESC LIMIT 20`, [id]),
       ]);
       res.json({ bayraklar: b.rows, mesajlar: m.rows, sikayetler: k.rows });
+    } catch (e) { hataYanit(res, e); }
+  });
+  // ── TİCARİ SATIŞ ŞÜPHESİ (23.12.2026): Entscheidung trifft immer ein Mensch ──
+  app.get('/admin/api/ticari-inceleme', adminAuth, async (req, res) => {
+    try {
+      const { rows } = await q(`SELECT t.*, (t.serbest_bitis > now()) AS serbest_mi, u.musteri_no, u.cinsiyet, u.hesap_tipi, u.ad, u.soyad, u.firma_adi, u.email, u.test_verisi,
+          (SELECT count(*)::int FROM ilanlar i WHERE i.user_id=u.id AND i.ilan_durum='aktif') AS aktif_ilan,
+          (SELECT count(*)::int FROM ilan_verme_kaydi k WHERE k.user_id=u.id AND k.olusturma > now() - interval '12 months') AS yil_ilan
+        FROM ticari_inceleme t JOIN users u ON u.id=t.user_id WHERE u.silindi_at IS NULL
+        ORDER BY (t.itiraz_at IS NOT NULL AND t.itiraz_at > COALESCE(t.karar_at, 'epoch')) DESC, (t.durum='engelli') DESC, t.updated_at DESC LIMIT 200`);
+      res.json({ liste: rows, isaretler: require('../api/src/lib/ticari').ISARET_AD });
+    } catch (e) { hataYanit(res, e); }
+  });
+  app.patch('/admin/api/ticari-inceleme/:id', adminAuth, async (req, res) => {
+    try {
+      if (!/^\d{1,9}$/.test(req.params.id)) return res.status(404).json({ hata: 'Bulunamadı' });
+      const id = Number(req.params.id), karar = String(req.body?.karar || ''), sebep = String(req.body?.sebep || '').trim().slice(0, 500);
+      if (!['serbest', 'engelli'].includes(karar)) return res.status(400).json({ hata: 'Geçersiz karar.' });
+      if (!sebep) return res.status(400).json({ hata: 'Açıklama zorunludur.' });
+      const a = await require('../api/src/lib/siteAyar').ilanSinirAyar(q);
+      const { rows: [alt] } = await q('SELECT durum FROM ticari_inceleme WHERE user_id=$1', [id]);
+      if (!alt) return res.status(404).json({ hata: 'Bulunamadı' });
+      const { rows: [n] } = await q(`UPDATE ticari_inceleme SET durum=$2, serbest_bitis=CASE WHEN $2='serbest' THEN now()+make_interval(days => $3) END,
+          engel_at=CASE WHEN $2='engelli' THEN now() END, admin_id=$4, admin_not=$5, karar_at=now(), updated_at=now() WHERE user_id=$1 RETURNING durum, serbest_bitis`,
+        [id, karar, a.ticariSerbest, req.admin.id, sebep]);
+      await q(`UPDATE risk_bayraklari SET cozuldu=true, admin_id=$2 WHERE kullanici_id=$1 AND tip='ticari' AND NOT cozuldu`, [id, req.admin.id]);
+      await Y.adminLog(req, { olay: 'ticari.karar', modul: 'mesajlar', aksiyon: 'duzenle', hedefTip: 'user', hedefId: id, onceki: alt, sonraki: { durum: n.durum }, sebep });
+      await require('../api/src/lib/bildirim').gonder({ userId: id, tip: 'firma_oneri', kaynakTip: 'user', kaynakId: id, link: '/#/panel/genel?firma=1',
+        ...(karar === 'serbest' ? { baslik: 'Hesabın incelendi', icerik: 'Bireysel hesabınla ilan vermeye devam edebilirsin.' }
+          : { baslik: 'Hesabın incelendi', icerik: 'Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.' }) }).catch(() => {});
+      res.json({ ok: true, ...n });
     } catch (e) { hataYanit(res, e); }
   });
   // Markierungen (foto_tekrar/limit) als geprüft abhaken – Begründung Pflicht

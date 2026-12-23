@@ -25,6 +25,7 @@ import { Listing, ve, DURUM_SECENEKLERI, DURUM_ETIKET, fiyatTuru } from '../api'
 import { useKategoriAgac, dbIdVonSlug, Category, invalidateKategoriAgac } from '../data/kategoriAgac'
 import Combobox from './Combobox'
 import AdetSec from './kb/AdetSec'
+import { firmaOner } from '../lib/firma'
 import { useStokMax } from '../lib/stok'   // Fix 35
 import IlIlceAlanlari from './IlIlceAlanlari'
 import { illerYukle, ilcelerYukle, tuerkischGleich, tuerkischFalten } from '../data/iller'
@@ -1900,7 +1901,8 @@ function Maske({ vorgabe, onAddListing, onSave, onDelete, kategoriVorwahl, onIla
         <div className="iv-f" style={{ marginTop: 18 }} data-testid="iv-adet">
           {lab(t('Adet'), false)}
           <AdetSec deger={stok} max={Math.max(stokMax, vorgabe?.stok || 1)} onDegis={setStok} />
-          <div className="iv-pnote">{t('Aynı üründen birden fazla varsa ayrı ilan açma, adedini buraya yaz. Satıldıkça İlanlarım sayfasından değiştirebilirsin.')} {t('En fazla {n} adet girebilirsin.', { n: stokMax })}</div>
+          <div className="iv-pnote">{t('Aynı üründen birden fazla varsa ayrı ilan açma, adedini buraya yaz. Satıldıkça İlanlarım sayfasından değiştirebilirsin.')} {t('En fazla {n} adet girebilirsin.', { n: stokMax })}
+            {stok >= stokMax && !!user && (user as any).hesap_tipi !== 'kurumsal' && <> <button type="button" className="kb-lnk" onClick={() => firmaOner({ kod: 'STOK_COK', sinir: stokMax })} data-testid="adet-firma">{t('Daha fazlası için kurumsal hesap')}</button></>}</div>
         </div>
       )}
       {!kiraArt && (

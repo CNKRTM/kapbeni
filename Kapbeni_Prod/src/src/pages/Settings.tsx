@@ -15,6 +15,7 @@ import TelefonInput from '../components/TelefonInput'
 import { useGeriKapat } from '../lib/geriTusu'
 import AuthModal from '../components/AuthModal'
 import { IST_APP } from '../lib/app'
+import { firmaOner } from '../lib/firma'
 import { telefonNormalize, vergiNoGecerli, TELEFON_HATA, VKN_HATA } from '../lib/dogrula'
 import { t, yerel } from '../lib/dil'
 import OnayModal from '../components/OnayModal'
@@ -186,7 +187,7 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
       } catch {}
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!user])
+  }, [!!user, (user as any)?.hesap_tipi])
 
   useEffect(() => {
     if (section === 'adresler') loadAddresses()
@@ -228,7 +229,6 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
         hakkinda: profile.hakkinda.trim(),
         sehir: profile.sehir,
         ilce: profile.ilce,
-        hesap_tipi: profile.hesap_tipi,
         takma_ad: profile.takma_ad.trim(),
         takma_ad_aktif: profile.takma_ad_aktif,
       }
@@ -352,17 +352,14 @@ export default function Settings({ onBack, onOpenGsm, initialSection, onGiris }:
             <div>
               <label className={LABEL_CLS}>{t('Hesap Türü')}</label>
               <div className="flex rounded-xl overflow-hidden border border-gray-200">
-                {(['bireysel', 'kurumsal'] as const).map((ht) => (
-                  <button
-                    key={ht}
-                    type="button"
-                    onClick={() => patchProfile({ hesap_tipi: ht })}
-                    className={`flex-1 py-2.5 text-sm font-bold transition-colors ${profile.hesap_tipi === ht ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                  >
-                    {ht === 'bireysel' ? t('Bireysel') : t('Kurumsal')}
-                  </button>
-                ))}
+                {/* 23.12.2026: Wechsel nur über das Fenster mit Warnung (FirmaModal); vom Firmenkonto gibt es kein Zurück */}
+                <span className="flex-1 py-2.5 px-3.5 text-sm font-bold bg-white text-gray-800" data-testid="hesap-turu">{profile.hesap_tipi === 'kurumsal' ? t('Kurumsal') : t('Bireysel')}</span>
+                {profile.hesap_tipi !== 'kurumsal' && (
+                  <button type="button" onClick={() => firmaOner({ kod: 'AYAR' })} data-testid="firma-gec-ayar"
+                    className="py-2.5 px-3.5 text-sm font-bold bg-primary text-white">{t('Kurumsal hesaba geç')}</button>
+                )}
               </div>
+              {profile.hesap_tipi === 'kurumsal' && <p className="text-xs text-gray-500 mt-1.5">{t('Kurumsal hesap bireysel hesaba geri çevrilemez.')}</p>}
             </div>
 
             {/* Ad / Soyad */}

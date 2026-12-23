@@ -91,14 +91,29 @@ const VITRIN_ALANLAR = [
 
 // Fix 35 (Burak 22.12.2026): dauerhafte Einstell-Grenzen, Stückzahl, automatische Pause (lib/ilanSinir.js)
 const ILAN_SINIR_ALANLAR = [
-  ['stok_max_bireysel', 'İlan başına en fazla adet (bireysel)', 10, 1, 99999],
+  ['stok_max_bireysel', 'İlan başına en fazla adet (bireysel)', 3, 1, 99999],
   ['stok_max_kurumsal', 'İlan başına en fazla adet (kurumsal)', 9999, 1, 99999],
   ['sinir_ilan_saat_bireysel', 'İlan / saat (bireysel, tüm hesaplar)', 10, 1, 1000],
   ['sinir_ilan_saat_kurumsal', 'İlan / saat (kurumsal, tüm hesaplar)', 60, 1, 5000],
   ['sinir_ilan_gun_bireysel', 'İlan / gün (bireysel)', 25, 1, 5000],
   ['sinir_ilan_gun_kurumsal', 'İlan / gün (kurumsal)', 300, 1, 50000],
-  ['sinir_aktif_bireysel', 'Aynı anda yayında en fazla ilan (bireysel)', 50, 1, 100000],
+  ['sinir_aktif_bireysel', 'Aynı anda yayında en fazla ilan (bireysel)', 15, 1, 100000],
   ['sinir_aktif_kurumsal', 'Aynı anda yayında en fazla ilan (kurumsal)', 1000, 1, 100000],
+  // Burak 23.12.2026: Jahresgrenze und Händler-Erkennung für Privatkonten (lib/ticari.js), Geschenk beim Wechsel (routes/firma.js)
+  ['sinir_yil_bireysel', 'Son 12 ayda en fazla yeni ilan (bireysel)', 60, 1, 100000],
+  ['ticari_acik', 'Ticari satış kontrolü (bireysel hesaplar): 1 açık, 0 kapalı', 1, 0, 1],
+  ['ticari_pencere_gun', 'Ticari satış kontrolü: incelenen süre (gün)', 90, 7, 365],
+  ['ticari_esik_sifir', 'Ticari işaret: “Sıfır” durumunda ilan sayısı', 10, 1, 100000],
+  ['ticari_esik_ayni', 'Ticari işaret: aynı ürün için ilan sayısı', 3, 2, 100000],
+  ['ticari_esik_adet', 'Ticari işaret: ilanlardaki toplam adet', 30, 1, 1000000],
+  ['ticari_esik_satis', 'Ticari işaret: satılan toplam adet', 20, 1, 1000000],
+  ['ticari_esik_foto', 'Ticari işaret: başka hesaplarla aynı fotoğrafı kullanan ilan sayısı', 3, 1, 100000],
+  ['ticari_esik_sikayet', 'Ticari işaret: “ticari satış” bildiren farklı kişi sayısı', 3, 1, 100000],
+  ['ticari_uyari_isaret', 'Kaç işarette kurumsal hesap önerilsin', 1, 1, 6],
+  ['ticari_engel_isaret', 'Kaç işarette yeni ilan verme durdurulsun (öneriden sonra)', 2, 1, 6],
+  ['ticari_bekleme_gun', 'Öneri ile durdurma arasında en az süre (gün)', 7, 0, 365],
+  ['ticari_serbest_gun', 'Yönetici “bireysel” kararı verirse kontrol dışı süre (gün)', 365, 1, 3650],
+  ['kurumsal_hediye_acik', 'Kurumsal hesaba geçişte 1 ay “Kurumsal Başlangıç” hediyesi (vergi numarası başına bir kez): 1 açık, 0 kapalı', 1, 0, 1],
   ['sinir_tekrar_gun', 'Benzer ilanı “farklı ürün” diye onaylama / gün', 5, 1, 1000],
   ['hiz_dakika', 'Hız kontrolü: süre (dakika)', 5, 1, 60],
   ['hiz_ilan_bireysel', 'Hız kontrolü: bu sürede ilan sayısı (bireysel) → otomatik duraklatma', 6, 2, 1000],
@@ -206,7 +221,10 @@ async function ilanSinirAyar(query) {
   const w = (k) => { const L = ILAN_SINIR_ALANLAR.find((x) => x[0] === k); const n = parseInt(o[k], 10); return Number.isFinite(n) && n >= L[3] && n <= L[4] ? n : L[2]; };
   return { stokBireysel: w('stok_max_bireysel'), stokKurumsal: w('stok_max_kurumsal'), saatBireysel: w('sinir_ilan_saat_bireysel'), saatKurumsal: w('sinir_ilan_saat_kurumsal'),
     gunBireysel: w('sinir_ilan_gun_bireysel'), gunKurumsal: w('sinir_ilan_gun_kurumsal'), aktifBireysel: w('sinir_aktif_bireysel'), aktifKurumsal: w('sinir_aktif_kurumsal'),
-    tekrarGun: w('sinir_tekrar_gun'), hizDakika: w('hiz_dakika'), hizBireysel: w('hiz_ilan_bireysel'), hizKurumsal: w('hiz_ilan_kurumsal'), durakSaat: w('hiz_durak_saat'), appKanitMod: w('app_kanit_mod') };
+    tekrarGun: w('sinir_tekrar_gun'), hizDakika: w('hiz_dakika'), hizBireysel: w('hiz_ilan_bireysel'), hizKurumsal: w('hiz_ilan_kurumsal'), durakSaat: w('hiz_durak_saat'), appKanitMod: w('app_kanit_mod'),
+    yilBireysel: w('sinir_yil_bireysel'), ticariAcik: w('ticari_acik') === 1, ticariGun: w('ticari_pencere_gun'), ticariUyari: w('ticari_uyari_isaret'), ticariEngel: w('ticari_engel_isaret'),
+    ticariBekleme: w('ticari_bekleme_gun'), ticariSerbest: w('ticari_serbest_gun'), hediyeAcik: w('kurumsal_hediye_acik') === 1,
+    ticariEsik: Object.fromEntries(['sifir', 'ayni', 'adet', 'satis', 'foto', 'sikayet'].map((k) => [k, w('ticari_esik_' + k)])) };
 }
 
 module.exports = { ILAN_SINIR_ALANLAR, ilanSinirAyar, VITRIN_ALANLAR, IPTAL_ALANLAR, iptalAyar, FATURA_ALANLAR, TCKN_GRENZE_STANDART, faturaAyar, DILLER, SIRKET_ALANLAR, SIRKET_ANAHTAR, COK_DILLI, LIMIT_ALANLAR, TUM_ANAHTAR, dogrula, oku, onbellekSil, genel, limitler, jsonOku };

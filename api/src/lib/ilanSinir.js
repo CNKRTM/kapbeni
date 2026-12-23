@@ -3,7 +3,7 @@
 //  - stokOku(): „Adet“ prüfen (privat höchstens stok_max_bireysel, Gewerbliche stok_max_kurumsal).
 //  - rezerve(): zählt JEDEN Einstell-Vorgang in ilan_verme_kaydi unter einer Sperre je Konto. Dadurch
 //    greifen die Grenzen auch bei gleichzeitigen Anfragen und nach „löschen + neu einstellen“.
-//    Reihenfolge: laufende Pause → Tempo (Pause + risk_bayraklari 'hizli_ilan') → Stunde → Tag → Obergrenze.
+//    Reihenfolge: laufende Pause → Tempo (Pause + risk_bayraklari 'hizli_ilan') → Stunde → Händler-Sperre → Stunde → Tag → Obergrenze → 12 Monate (nur privat; der Zähler bleibt deshalb 12 Monate).
 //  - tekrarBul(): gleiches Foto oder gleicher Titel im EIGENEN Konto → Hinweis „Stückzahl erhöhen“.
 //    Foto UND Titel gleich = fest gesperrt; nur eines gleich = Kunde darf „Farklı ürün“ bestätigen.
 //  Grenzen für neue Konten (< 7 Tage) bleiben zusätzlich in lib/dolandiricilik.js. Zahlen: Sistem Ayarları.
@@ -22,10 +22,12 @@ async function stokOku(query, user, wert, standart = 1) {
   const a = await ayar(query);
   const max = kurumsalMi(user) ? a.stokKurumsal : a.stokBireysel;
   if (!/^\d{1,6}$/.test(s) || Number(s) < 1) return { hata: true, govde: { hata: 'Adet en az 1 olmalı.', alan: 'stok_adet', kod: 'STOK_GECERSIZ' } };
-  if (Number(s) > max) return { hata: true, govde: { hata: `En fazla ${max} adet girebilirsin.`, alan: 'stok_adet', kod: 'STOK_COK', max } };
+  if (Number(s) > max) return { hata: true, govde: { hata: `En fazla ${max} adet girebilirsin.`, alan: 'stok_adet', kod: 'STOK_COK', max, ...firmaEk(user) } };
   return { adet: Number(s) };
 }
 
+// Privatkonto an einer Grenze → SPA zeigt das Hinweisfenster zum Firmenkonto (components/kb/FirmaModal.tsx)
+const firmaEk = (user) => (kurumsalMi(user) ? {} : { firma_oneri: true });
 const red = (kod, hata, ek = {}) => ({ status: 429, govde: { hata, kod, ...ek } });
 
 /** Vorgang buchen. → { id } oder { red: {status, govde} }. Schlägt das Einstellen fehl: serbest(id). */
@@ -42,10 +44,12 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
         (SELECT ilan_durak_bitis FROM users WHERE id=$1 AND ilan_durak_bitis > now()) AS durak,
         count(*) FILTER (WHERE olusturma > now() - $2 * interval '1 minute')::int AS hiz,
         count(*) FILTER (WHERE olusturma > now() - interval '1 hour')::int AS saat,
-        count(*)::int AS gun,
-        count(*) FILTER (WHERE tekrar_onay)::int AS onay,
+        count(*) FILTER (WHERE olusturma > now() - interval '24 hours')::int AS gun,
+        count(*)::int AS yil,
+        (SELECT durum FROM ticari_inceleme WHERE user_id=$1 AND (durum='engelli' OR serbest_bitis > now())) AS ticari,
+        count(*) FILTER (WHERE tekrar_onay AND olusturma > now() - interval '24 hours')::int AS onay,
         (SELECT count(*)::int FROM ilanlar WHERE user_id=$1 AND ilan_durum IN ('aktif','kimlik_bekliyor','moderasyonda')) AS aktif
-      FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma > now() - interval '24 hours'`, [user.id, a.hizDakika]);
+      FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma > now() - interval '12 months'`, [user.id, a.hizDakika]);
     const bitti = async (r) => { await c.query('COMMIT'); return { red: r }; };
     if (z.durak) return await bitti(red('ILAN_DURAKLATILDI', 'Hesabında alışılmadık hızda ilan girişi fark ettik. İlan verme geçici olarak durduruldu; ekibimiz inceliyor.', { bitis: z.durak }));
     if (z.hiz >= (k ? a.hizKurumsal : a.hizBireysel)) {
@@ -54,12 +58,14 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
         [user.id, `${a.hizDakika} dakikada ${z.hiz} ilan girişi: ilan verme ${a.durakSaat} saat durduruldu (bot/yapay zekâ şüphesi).`]);
       return await bitti(red('ILAN_DURAKLATILDI', 'Hesabında alışılmadık hızda ilan girişi fark ettik. İlan verme geçici olarak durduruldu; ekibimiz inceliyor.'));
     }
+    if (!k && a.ticariAcik && z.ticari === 'engelli') return await bitti(red('TICARI_ENGEL', 'Hesabın ticari satış yapıyor gibi göründüğü için yeni ilan verme durduruldu. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.', { firma_oneri: true }));
     const saat = k ? a.saatKurumsal : a.saatBireysel, gun = k ? a.gunKurumsal : a.gunBireysel, max = k ? a.aktifKurumsal : a.aktifBireysel;
     if (z.saat >= saat) return await bitti(red('ILAN_SAAT_SINIRI', `Saatte en fazla ${saat} ilan verebilirsin. Lütfen biraz sonra tekrar dene.`, { sinir: saat }));
     if (z.gun >= gun) return await bitti(red('ILAN_GUN_SINIRI', `Günde en fazla ${gun} ilan verebilirsin. Lütfen yarın tekrar dene.`, { sinir: gun }));
-    if (z.aktif >= max) return await bitti(red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max }));
+    if (z.aktif >= max) return await bitti(red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max, ...firmaEk(user) }));
+    if (!k && z.ticari !== 'serbest' && z.yil >= a.yilBireysel) return await bitti(red('ILAN_YIL_SINIRI', `Son 12 ayda ${a.yilBireysel} ilan verdin. Daha fazlası için kurumsal hesaba geçebilir veya inceleme isteyebilirsin.`, { sinir: a.yilBireysel, firma_oneri: true }));
     if (tekrarOnay && z.onay >= a.tekrarGun) return await bitti(red('TEKRAR_SINIRI', 'Bugün çok fazla benzer ilan verdin. Aynı üründen birden fazla varsa ilanda adet gir.'));
-    await c.query("DELETE FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma < now() - interval '30 days'", [user.id]);   // nur so lange wie nötig
+    await c.query("DELETE FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma < now() - interval '12 months'", [user.id]);   // nur so lange wie nötig
     const { rows: [r] } = await c.query('INSERT INTO ilan_verme_kaydi(user_id, tekrar_onay) VALUES($1,$2) RETURNING id', [user.id, !!tekrarOnay]);
     await c.query('COMMIT');
     return { id: r.id };
@@ -73,7 +79,7 @@ async function aktifSinir(query, req) {
   if (!etkin(req)) return null;
   const a = await ayar(query); const max = kurumsalMi(req.user) ? a.aktifKurumsal : a.aktifBireysel;
   const { rows: [z] } = await query(`SELECT count(*)::int c FROM ilanlar WHERE user_id=$1 AND ilan_durum IN ('aktif','kimlik_bekliyor','moderasyonda')`, [req.user.id]);
-  return z.c >= max ? red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max }) : null;
+  return z.c >= max ? red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max, ...firmaEk(req.user) }) : null;
 }
 
 const sade = (s) => falten(s).replace(/[^\p{L}\p{N}]/gu, '');

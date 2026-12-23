@@ -59,16 +59,23 @@ router.patch('/', authenticateToken, async (req, res) => {
     if (body[k] !== undefined) body[k] = body[k] === true || body[k] === 'true';
   if (body.hesap_tipi !== undefined && !['bireysel', 'kurumsal'].includes(body.hesap_tipi))
     return res.status(400).json({ hata: 'Geçersiz hesap türü.', alan: 'hesap_tipi' });
+  // Burak 23.12.2026: Kontoart nie nebenbei ändern. Zum Firmenkonto nur mit Warnung und Zustimmung (POST /api/firma/gecis), zurück gar nicht.
+  if (body.hesap_tipi !== undefined) {
+    const jetzt = req.user.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel';
+    if (body.hesap_tipi !== jetzt) return res.status(409).json(jetzt === 'kurumsal'
+      ? { hata: 'Kurumsal hesap bireysel hesaba geri çevrilemez.', alan: 'hesap_tipi', kod: 'FIRMA_GERI_YOK' }
+      : { hata: 'Kurumsal hesaba Hesabım › Ayarlar bölümündeki “Kurumsal hesaba geç” adımından geçebilirsin. Uygulamada görünmüyorsa uygulamayı güncelle.', alan: 'hesap_tipi', kod: 'FIRMA_GECIS', firma_oneri: true });
+    delete body.hesap_tipi;
+  }
   const kEingabe = {};
   for (const k of kurumsal.ALANLAR) if (body[k] !== undefined) kEingabe[k] = body[k];
   let kWerte = null;
-  if (Object.keys(kEingabe).length || body.hesap_tipi !== undefined) {
+  if (Object.keys(kEingabe).length) {
     const { rows: [alt] } = await pool.query('SELECT hesap_tipi, isletme_turu FROM users WHERE id=$1', [req.user.id]);
-    const hedefTip = body.hesap_tipi || alt?.hesap_tipi || 'bireysel';
-    if (hedefTip === 'kurumsal' || body.hesap_tipi !== undefined) {
-      const r = kurumsal.dogrula(hedefTip === 'kurumsal' ? kEingabe : {}, { tur: alt?.isletme_turu });
+    if (alt?.hesap_tipi === 'kurumsal') {
+      const r = kurumsal.dogrula(kEingabe, { tur: alt?.isletme_turu });
       if (r.hata) return res.status(400).json({ hata: r.hata, alan: r.alan });
-      kWerte = { werte: r.werte, hesapTipi: body.hesap_tipi && body.hesap_tipi !== alt?.hesap_tipi ? body.hesap_tipi : undefined };
+      kWerte = { werte: r.werte };
     }
   }
 
@@ -90,7 +97,7 @@ router.patch('/', authenticateToken, async (req, res) => {
     if (fields.length) await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id=$${fields.length + 1}`, [...vals, req.user.id]);
     let kErg = null, neuIndex = fields.some((f) => NAME_FELDER.includes(f));
     if (kWerte) {
-      kErg = await kurumsal.kaydet(pool, req.user.id, kWerte.werte, { ip: olay.istemciIp(req), hesapTipi: kWerte.hesapTipi });
+      kErg = await kurumsal.kaydet(pool, req.user.id, kWerte.werte, { ip: olay.istemciIp(req) });
       if (kErg.degisen.length) neuIndex = true;
     }
     if (neuIndex) meiliSync.syncNutzer(req.user.id).catch(() => {});

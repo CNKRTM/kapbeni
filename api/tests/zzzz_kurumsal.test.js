@@ -125,11 +125,10 @@ test('Hesabım: falsche VKN 400, Sicil ergänzen → Kayıtlı satıcı, Verlauf
   r = await api('PATCH', '/ayarlar', { token: t, body: { ticari_adres: '' } });
   assert.strictEqual(r.body.kayitli_satici, false);
   await api('PATCH', '/ayarlar', { token: t, body: { ticari_adres: 'Test Mah. Örnek Sok. No 1, Kadıköy/İstanbul' } });
-  // hesap_tipi frei setzen geht nicht mehr ohne Verlauf
+  // 23.12.2026: vom Firmenkonto gibt es kein Zurück
   r = await api('PATCH', '/ayarlar', { token: t, body: { hesap_tipi: 'bireysel' } });
-  assert.strictEqual(r.status, 200);
-  assert.ok((await q("SELECT 1 FROM kurumsal_bilgi_gecmisi WHERE user_id=$1 AND alan='hesap_tipi' AND yeni='bireysel'", [uid])).rows.length);
-  assert.strictEqual((await q('SELECT kayitli_satici FROM users WHERE id=$1', [uid])).rows[0].kayitli_satici, false);
+  assert.strictEqual(r.status, 409); assert.strictEqual(r.body.kod, 'FIRMA_GERI_YOK');
+  assert.strictEqual((await q('SELECT hesap_tipi FROM users WHERE id=$1', [uid])).rows[0].hesap_tipi, 'kurumsal');
   r = await api('PATCH', '/ayarlar', { token: t, body: { hesap_tipi: 'kurumsal' } });
   assert.strictEqual(r.body.kayitli_satici, true);
 });

@@ -5,10 +5,15 @@ import { t } from './dil'
 
 let merk: { konto: string; max: number } | null = null
 
-/** Höchste erlaubte Stückzahl des angemeldeten Kontos (bis die Antwort da ist: 10). */
+/** Nach dem Wechsel zum Firmenkonto: Höchstmenge neu holen */
+export function stokMaxSifirla(): void { merk = null; window.dispatchEvent(new Event('kb-stok-max')) }
+
+/** Höchste erlaubte Stückzahl des angemeldeten Kontos (bis die Antwort da ist: 3). */
 export function useStokMax(konto: string | number | null | undefined): number {
   const k = String(konto || '')
-  const [max, setMax] = useState(merk && merk.konto === k ? merk.max : 10)
+  const [max, setMax] = useState(merk && merk.konto === k ? merk.max : 3)
+  const [neu, setNeu] = useState(0)
+  useEffect(() => { const f = () => setNeu((n) => n + 1); window.addEventListener('kb-stok-max', f); return () => window.removeEventListener('kb-stok-max', f) }, [])
   useEffect(() => {
     if (!k || (merk && merk.konto === k)) { if (merk && merk.konto === k) setMax(merk.max); return }
     let da = true
@@ -18,7 +23,7 @@ export function useStokMax(konto: string | number | null | undefined): number {
       if (da) setMax(d.max)
     }).catch(() => { /* Standard; der Server prüft ohnehin */ })
     return () => { da = false }
-  }, [k])
+  }, [k, neu])
   return max
 }
 

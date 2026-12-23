@@ -44,7 +44,7 @@ const ROUTEN = [
   [/^\/musteriler\/[^/]+\/mesajlar$/, 'mesajlar', 'oku'],
   [/^\/musteriler\/[^/]+\/finans$/, 'finans', 'oku'],   // Fix-Paket 2: Geld-Seite der Kundenakte
   [/^\/musteriler\/[^/]+\/degerlendirmeler$/, 'degerlendirmeler', 'oku'],
-  [/^\/riskli-hesaplar(\/|$)/, 'mesajlar'],
+  [/^\/(riskli-hesaplar|ticari-inceleme)(\/|$)/, 'mesajlar'],
   [/^\/moderasyon(\/|$)/, 'mesajlar'],   // 07.12.2026: Küfür-/Sexartikel-Sperre (Verstöße enthalten Nachrichtentexte)
   [/^\/(musteriler|musteri-no|kurumsal-bekleyenler|kurumsal-onayla|kurumsal-kontrol|belge)(\/|$)/, 'musteriler'],   // belge/dosya: Kurumsal-Belge (v1.63)
   [/^\/(kyc|kimlik)(\/|$)/, 'kimlik'],

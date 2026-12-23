@@ -93,7 +93,7 @@ test('surumler.json: Fassungen und sha256 stimmen, alte Fassungen liegen im Arch
       assert.strictEqual(crypto.createHash('sha256').update(alt, 'utf8').digest('hex'), m.onceki.sha256, m.onceki.arsiv);
     }
   }
-  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.5');
+  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.6');
 });
 
 test('Abzeichen Kurumsal ehrlich in 7 Sprachen, Hızlı İlan ohne „reddeder“', () => {

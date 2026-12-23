@@ -73,6 +73,7 @@ const REPORT_TYPES = [
   { v: 'dolandiricilik', l: 'Dolandırıcılık şüphesi' },
   { v: 'yaniltici_ilan', l: 'Yanıltıcı veya eksik ilan bilgisi' },
   { v: 'spam', l: 'Spam veya tekrarlayan ilan' },
+  { v: 'ticari_satis', l: 'Bu satıcı ticari satış yapıyor' },
   { v: 'diger', l: 'Diğer' },
 ]
 
@@ -876,7 +877,7 @@ export default function Details({ listing, onBack, onToggleFavorite, onStartChat
               <>
                 <h3>{t('İlanı şikayet et')}</h3>
                 <div className="kb-det-radio">
-                  {REPORT_TYPES.map((rt) => (
+                  {REPORT_TYPES.filter((rt) => rt.v !== 'ticari_satis' || !listing.kurumsal).map((rt) => (
                     <label key={rt.v} className={reportType === rt.v ? 'on' : ''}>
                       <input type="radio" name="report" value={rt.v} checked={reportType === rt.v} onChange={() => setReportType(rt.v)} />
                       <span>{t(rt.l)}</span>

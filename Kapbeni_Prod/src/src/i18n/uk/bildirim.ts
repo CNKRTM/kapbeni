@@ -96,5 +96,15 @@ const s: Record<string, string> = {
   "\"{ilan}\" 48 saat içinde Satıldı olarak işaretlenecek. Ürün hâlâ satıştaysa \"Hâlâ satışta\" seç.": "«{ilan}» буде позначено як продане через 48 годин. Якщо товар ще продається, виберіть «Ще продається».",
   "İlanın Satıldı olarak işaretlendi": "Ваше оголошення позначено як продане",
   "\"{ilan}\": Alıcı ürünü aldığını bildirdi ve 48 saat içinde itiraz gelmedi.": "«{ilan}»: покупець повідомив про отримання товару, заперечень протягом 48 годин не надійшло.",
+  "\"{ilan}\" için cevabını bekliyoruz: Sattın mı, hâlâ satışta mı, yoksa alıcı vazgeçti mi? Sen cevap verene kadar ilanın yayında kalır.": "Чекаємо відповіді щодо «{ilan}»: продано, ще продається чи покупець передумав? До відповіді оголошення лишається опублікованим.",
+  "Satıcı satışı geri aldı": "Продавець скасував продаж",
+  "\"{ilan}\": Satıcı, bu alışverişin gerçekleşmediğini bildirdi. Ürünü aldıysan Mesajlar bölümünden bildirebilirsin.": "«{ilan}»: продавець повідомив, що покупка не відбулася. Якщо ви отримали товар, повідомте про це в розділі «Повідомлення».",
+  "Yeni ilan verme durduruldu": "Подання нових оголошень призупинено",
+  "Hesabın ticari satış yapıyor gibi görünüyor. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.": "Схоже, що ви продаєте на комерційній основі. Ви можете перейти на бізнес-акаунт або попросити перевірку. Поточні оголошення лишаються опублікованими.",
+  "Sana kurumsal hesap uygun olabilir": "Вам може підійти бізнес-акаунт",
+  "Çok sayıda ürün satıyorsun. Kurumsal hesaba aynı hesabınla geçebilirsin; ilanların, mesajların ve değerlendirmelerin kalır.": "Ви продаєте багато товарів. Можна перейти на бізнес-акаунт з тим самим входом; оголошення, повідомлення та відгуки збережуться.",
+  "Hesabın incelendi": "Ваш акаунт перевірено",
+  "Bireysel hesabınla ilan vermeye devam edebilirsin.": "Ви можете й далі подавати оголошення з особистого акаунта.",
+  "Yeni ilan vermek için kurumsal hesaba geçmen gerekiyor. Mevcut ilanların yayında kalır.": "Щоб подавати нові оголошення, потрібно перейти на бізнес-акаунт. Поточні оголошення лишаються опублікованими.",
 }
 export default s

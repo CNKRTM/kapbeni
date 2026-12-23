@@ -343,7 +343,7 @@ plan('ornek_vitrin', '*/2 * * * *', async () => {
   try { const o = await require('./ornekVitrin').degisimLauf(); if (o.gezaehlt || o.super_gezaehlt) console.log('[CRON] Örnek vitrin:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Örnek vitrin hatası:', err.message); }
 });
-// Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ – neue Anlässe, Erinnerungen, 48-Std.-Regel (lib/satildiSoru.js)
+// Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ – neue Anlässe, Erinnerungen; nie automatisch „Satıldı“ (lib/satildiSoru.js)
 plan('satildi_soru', '25 * * * *', async () => {
   try { const o = await require('./satildiSoru').lauf(); if (Object.values(o).some(Boolean)) console.log('[CRON] Satıldı sorusu:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Satıldı sorusu hatası:', err.message); }

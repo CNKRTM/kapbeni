@@ -1,3 +1,4 @@
+import { firmaOner } from '../lib/firma'
 import { t, tk, yerel, aktifDil } from '../lib/dil'
 import { smsOtomatikHazirla } from '../lib/smsOtomatik'
 import { IST_APP, mutlakUrl } from '../lib/app'
@@ -73,6 +74,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     if (res.status === 403 && fehler.kod === 'KIMLIK_GEREKLI') {
       window.dispatchEvent(new CustomEvent('kb-kimlik-gerekli', { detail: { mesaj: (err as { mesaj?: string }).mesaj } }))
     }
+    // 23.12.2026: Privatkonto an einer Grenze → Hinweisfenster zum Firmenkonto (components/kb/FirmaModal)
+    if ((err as { firma_oneri?: boolean }).firma_oneri) firmaOner({ kod: fehler.kod, sinir: (err as { sinir?: number; max?: number }).sinir ?? (err as { max?: number }).max })
     // Kupon (08.12.2026): ganze Antwort mitgeben (kupon_hata + Parameter für die Übersetzung)
     ;(fehler as Error & { daten?: unknown; status?: number }).daten = err
     ;(fehler as Error & { status?: number }).status = res.status
@@ -87,6 +90,7 @@ const SAYILI_HATA: Record<string, string> = {
   ILAN_SAAT_SINIRI: 'Saatte en fazla {n} ilan verebilirsin. Lütfen biraz sonra tekrar dene.',
   ILAN_GUN_SINIRI: 'Günde en fazla {n} ilan verebilirsin. Lütfen yarın tekrar dene.',
   ILAN_AKTIF_SINIRI: 'Aynı anda en fazla {n} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.',
+  ILAN_YIL_SINIRI: 'Son 12 ayda {n} ilan verdin. Daha fazlası için kurumsal hesaba geçebilir veya inceleme isteyebilirsin.',
   STOK_COK: 'En fazla {n} adet girebilirsin.',
 }
 function hataMetni(e: { hata?: string; kod?: string; sinir?: number; max?: number }): string {
