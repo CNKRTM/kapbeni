@@ -3567,3 +3567,9 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 ### 2026-12-23 — Siegel getrennt: Bewertung unter Kurumsal, Sicherheit unter Yardım (v1.136.12, Burak 23.12.)
 - `Footer.tsx`: zwei iframes auf `/trusted-security/<publicId>/widget?kind=trusted|security&size=140` (140×180 px), seit
   security.compendus.com v0.95.0 möglich. `siegel_public_id` leeren schaltet beide ab.
+
+### 2026-12-23 — Siegel nebeneinander, Bewertungslasche rechts Mitte (v1.136.13, Burak)
+- Ersetzt die Aufteilung aus v1.136.12: `Footer.tsx` zeigt Security links und Trusted rechts, je 140×213 px, ab 1200 px unter den
+  Linkspalten neben Logo und ETBİS, darunter in voller Breite mittig.
+- Neu `SiegelLasche.tsx` (in `main.tsx`): `/trusted-security/<publicId>/lasche`, 54 px sichtbar, geht mit Maus/Tippen/Tastatur auf.
+  Ebene 35: unter Kopfzeile, Menüs und Fenstern. Nicht in der App. `siegel_public_id` leeren schaltet Siegel und Lasche ab.

@@ -98,7 +98,7 @@ export default function Footer() {
   const siegelDil = ['de', 'en'].includes(aktifDil()) ? aktifDil() : 'tr'
 
   const siegel = (art: 'security' | 'trusted') => siegelId && (
-    <iframe className="kb-ft-siegel" data-testid={`footer-siegel-${art}`} loading="lazy" dir="ltr"
+    <iframe scrolling="no" data-testid={`footer-siegel-${art}`} loading="lazy" dir="ltr"
       title={art === 'security' ? 'Compendus Security' : 'Compendus Trusted'} referrerPolicy="strict-origin-when-cross-origin"
       src={`https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/widget?kind=${art}&size=140&theme=light&anim=1&lang=${siegelDil}`} />
   )
@@ -187,8 +187,6 @@ export default function Footer() {
             <div>
               <h5>{t('Kurumsal')}</h5>
               {linkListe(KURUMSAL_LINKS)}
-              {/* Platz laut Burak 23.12.2026: Bewertungs-Siegel hier, Sicherheits-Siegel unter Yardım */}
-              {siegel('trusted')}
             </div>
 
             <div>
@@ -214,11 +212,13 @@ export default function Footer() {
                 <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
                 <li><a href={SIRKET.telefonHref}><bdi dir="ltr">{SIRKET.telefon}</bdi></a></li>
               </ul>
-              {siegel('security')}
             </div>
 
+            {/* Compendus-Siegel gleich groß nebeneinander: links Security, rechts Trusted (Burak 23.12.2026) */}
+            {siegelId && <div className="kb-ft-siegel" data-testid="footer-siegel">{siegel('security')}{siegel('trusted')}</div>}
+
             {/* İletişim + ETBİS */}
-            <div>
+            <div className="ilet">
               <h5>{t('İletişim')}</h5>
               <ul>
                 <li>

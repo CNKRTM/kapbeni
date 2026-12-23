@@ -11,6 +11,7 @@ import { AuthProvider } from './context/AuthContext'
 import App from './App'
 // Cookie-Banner liegt ausserhalb von App: erscheint auf jeder Ansicht, auch auf Rechtsseiten
 import CerezBanner from './components/CerezBanner'
+import SiegelLasche from './components/SiegelLasche'
 // Android-App (Capacitor): Adressen auf kapbeni.com, Header, html.kb-app, Tastatur – vor dem ersten Render
 import { appBaslat } from './lib/app'
 // Paket D1 (P20): App-Nutzung und Absturzmeldungen (nur in der App)
@@ -40,6 +41,7 @@ function DilKoku() {
   return (
     <div key={surum} style={{ display: 'contents' }}>
       <App />
+      <SiegelLasche />
       <CerezBanner />
     </div>
   )
