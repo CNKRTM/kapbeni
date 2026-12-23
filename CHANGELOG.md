@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.16 — 2026-12-23
+
+Compendus-Siegel auch in der App (ohne Lasche)
+
+- feat(app): Compendus-Siegel unten in der App, ohne Bewertungslasche
+
 ## 1.136.15 — 2026-12-23
 
 Länderfreigabe eingebaut (nur beobachten)
