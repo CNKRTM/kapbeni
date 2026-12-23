@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.137.1 — 2026-12-23
+
+Firmenkonto: Preis inkl. KDV, Verkauftes gleich sichtbar, arabische Ansicht
+
+- Firmenkonto: Preis inkl. KDV, Verkauftes gleich sichtbar, arabische Ansicht
+
 ## 1.137.0 — 2026-12-23
 
 Firmenkonto-Wechsel, Privatgrenzen, Satıldı zurücknehmbar
