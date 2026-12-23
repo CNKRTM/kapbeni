@@ -3621,3 +3621,12 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 ### 2026-12-23 — Portalbewertung: Kontolöschung wird an Compendus Security gemeldet (v1.136.20)
 - Beim Anonymisieren (`hesapSilme`) verschwinden nie gesendete Einträge sofort. War etwas gesendet, bleibt nur die Verkaufsnummer als
   `geri_al` stehen, bis `/reviews/withdraw` mit 200 antwortet; bei Ausfall täglich erneut, nie aufgegeben. Migration `20270110_02`.
+
+### 2026-12-23 — Rechtstexte an Compendus Security und Kimlik-Pflicht angepasst (v1.136.21, Burak)
+- 11 Texte neu (KVKK 2.5, Açık Rıza 2.3, Çerez 2.3, Gizlilik 2.3, Kullanım 2.5, Üyelik 2.2, Kurumsal 2.4, İlan verme 1.2, Yasaklı ürünler 2.2,
+  Hak ihlali 2.3, Künye 1.2); alte Fassungen in `pages/legal/arsiv/`. Neu: Siegel, Portalbewertung mit Zustimmung (Açık Rıza §5), Länderzählung,
+  Cloudflare Web Analytics (Beacon wird im Browser geladen, stand bisher nirgends), Produktsperre, Kargo-Nummer, Satış onayı.
+- Falsch war: „Nachrichten/Käufe ohne Kimlik“ (seit 08.12.2026 Pflicht für alle Aktionen) und „Server erhält nur das Ergebnis“ (Chipdaten gehen
+  zur Prüfung an den Server und werden danach nicht gespeichert; vom Gesicht nur Ergebnis und Ähnlichkeitswert).
+- `hesapSilme`: leert jetzt auch Belegprüfwert, Belegart/-land, Geburtsjahr, bestätigte Telefonnummer, Apple-Id und Bildirim-Schlüssel.
+- „Taslak“-Reste (Übersetzungen, UI-Prüfung) entfernt. Nicht anwaltlich geprüft; Standart sözleşme (KVKK 9) noch nicht unterschrieben.

@@ -96,7 +96,9 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
       `UPDATE users SET
          ad='Silinmiş', soyad='Üye', email='silindi+' || id || '@silindi.kapbeni.invalid',
          phone='silindi-' || id, phone_verified=false, telefon_dogrulandi=false, email_dogrulandi=false,
-         tc_no_hash=NULL, tc_hmac=NULL, tc_maske=NULL, tc_dogrulama_durumu='yok', tc_dogrulandi=false, tc_dogrulama_referans=NULL, kimlik_kontrol_yontemi=NULL, kimlik_kontrol_zamani=NULL, vkn=CASE WHEN length(coalesce(vkn,''))=11 OR hesap_tipi<>'kurumsal' THEN NULL ELSE vkn END,
+         tc_no_hash=NULL, tc_hmac=NULL, tc_maske=NULL, tc_dogrulama_durumu='yok', tc_dogrulandi=false, tc_dogrulama_referans=NULL, kimlik_kontrol_yontemi=NULL, kimlik_kontrol_zamani=NULL,
+         tc_dogrulama_yontemi=NULL, tc_dogrulama_zamani=NULL, kimlik_belge_hmac=NULL, kimlik_belge_turu=NULL, kimlik_belge_ulke=NULL, kimlik_no_turu=NULL,
+         dogum_yili=NULL, cinsiyet=NULL, telefon_dogrulanan=NULL, telefon_dogrulama_zamani=NULL, apple_id=NULL, vkn=CASE WHEN length(coalesce(vkn,''))=11 OR hesap_tipi<>'kurumsal' THEN NULL ELSE vkn END,
          yetkili_kisi=NULL, ticari_adres=NULL, isletme_telefon=NULL, isletme_eposta=NULL, kep_adresi=NULL, kayitli_satici=false, kayitli_satici_at=NULL, iban=NULL, avatar_url=NULL, hakkinda=NULL, hakkimda=NULL,
          takma_ad=NULL, takma_ad_aktif=false, ilce=NULL, google_id=NULL,
          password_hash='!', reset_token=NULL, reset_token_exp=NULL, email_dogrulama_token=NULL,
@@ -110,6 +112,9 @@ async function anonimlestir(userId, { kaynak = 'cron', hemen = false } = {}) {
     await c.query('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [userId]);   // Fix 35: Einstell-Zähler
     const portal = await require('./portalDavet').hesapSilindi(c, userId);   // Portalbewertung: löschen bzw. Widerruf vormerken
     await c.query('DELETE FROM arama_gecmisi WHERE user_id=$1', [userId]);   // Fix 8b: Suchverlauf (K9.3)
+    // Bildirim anahtarları: ein geschlossenes Konto bekommt keine Meldungen mehr
+    await c.query('DELETE FROM push_cihazlari WHERE user_id=$1', [userId]);
+    await c.query('DELETE FROM web_push_abonelik WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM banka_bilgileri WHERE user_id=$1', [userId]); // Paket B (P5): Bankdaten weg
     // Kimlik-Kontrolle (App): Codes und Ergebnisliste gehören zum Konto
     await c.query('DELETE FROM kimlik_app_kodlari WHERE user_id=$1', [userId]);

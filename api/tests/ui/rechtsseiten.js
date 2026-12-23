@@ -43,7 +43,7 @@ const SZENARIEN = {
       const ue = await ueberlauf(page);
       pruefe(h1.length > 3 && hash(page) === `#/${s}`, `${b}: #/${s} lädt („${h1.slice(0, 40)}“)`);
       pruefe(!text.includes('[') && !text.includes('{{'), `${b}: #/${s} ohne rohe Klammer/Token${text.includes('[') ? ' → ' + text.slice(text.indexOf('[') - 30, text.indexOf('[') + 40) : ''}`);
-      pruefe(/Taslak – avukat kontrolünden geçmelidir/.test(text), `${b}: #/${s} Taslak-Hinweis`);
+      pruefe(!/Taslak –|avukat kontrol/i.test(text), `${b}: #/${s} ohne Taslak-Hinweis`);
       pruefe(ue <= 0, `${b}: #/${s} kein waagerechter Überlauf (${ue})`);
     }
     // Künye: Firmendaten aus SIRKET, leere Felder dezent, ETBİS-Platzhalter, kein fremder QR

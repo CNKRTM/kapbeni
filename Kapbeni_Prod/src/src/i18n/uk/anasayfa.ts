@@ -384,8 +384,6 @@ const s: Record<string, string> = {
   'Kaynak': 'Джерело',
   'Lisans ve kaynak': 'Ліцензія та вихідний код',
   'ML Kit Hizmet Şartları': 'Умови використання ML Kit',
-  'Taslak – avukat kontrolünden geçmelidir.': 'Чернетка – потребує перевірки юристом.',
-  'Bu metin henüz bir avukat tarafından incelenmemiştir.': 'Цей текст ще не перевірено юристом.',
   'Bu metin yalnızca Türkçe olarak yayımlanmaktadır.': 'Цей текст публікується лише турецькою мовою.',
   'Metin yüklenemedi. Lütfen sayfayı yenileyin.': 'Не вдалося завантажити текст. Оновіть сторінку.',
   'Yükleniyor': 'Завантаження',

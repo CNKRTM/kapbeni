@@ -73,7 +73,13 @@ test('KVKK: automatische Kontrollen ehrlich (Anthropic, Fotos, Mesajlar), m.9 un
   for (const key of ['sg_token', 'kapbeni_cookie_consent', 'kb_dil', 'kb_il', 'kapbeni_son_aramalar', 'kb-ilan-taslak', 'kb_install_id', 'Cloudflare Turnstile']) {
     assert.ok(c.includes(key), key);
   }
-  assert.match(c, /Şu anda bu kategoride bir araç kullanılmamaktadır/);
+  assert.match(c, /Şu anda böyle bir araç kullanılmamaktadır/);
+  // 23.12.2026: Siegel, Cloudflare Web Analytics, Länderzählung, Portalbewertung, Kimlik-Pflicht
+  assert.match(c, /static\.cloudflareinsights\.com/);
+  for (const s of ['kvkk', 'cerez-politikasi', 'acik-riza', 'gizlilik-politikasi', 'kunye']) assert.match(metin(s), /security\.compendus\.com/, s);
+  assert.match(r, /<h2 id="platform-degerlendirme">5\. /);
+  for (const s of ['kvkk', 'acik-riza', 'kullanim-kosullari', 'uyelik-sozlesmesi'])
+    assert.doesNotMatch(metin(s), /mesajlaşma için kimlik doğrulaması gerekmez|favoriler ve mesajlaşma etkilenmez|Sunucuya yalnızca doğrulamanın sonucu/, s);
 });
 
 test('surumler.json: Fassungen und sha256 stimmen, alte Fassungen liegen im Archiv', () => {
@@ -82,12 +88,12 @@ test('surumler.json: Fassungen und sha256 stimmen, alte Fassungen liegen im Arch
     const h = metin(m.slug);
     assert.strictEqual(crypto.createHash('sha256').update(h, 'utf8').digest('hex'), m.sha256, m.slug);
     assert.ok(h.includes(`Sürüm ${m.surum}`), `${m.slug} Sürüm ${m.surum}`);
-    if (m.tarih === '13.12.2026') {
+    if (['13.12.2026', '23.12.2026'].includes(m.tarih)) {
       const alt = fs.readFileSync(path.join(LEGAL, m.onceki.arsiv), 'utf8');
       assert.strictEqual(crypto.createHash('sha256').update(alt, 'utf8').digest('hex'), m.onceki.sha256, m.onceki.arsiv);
     }
   }
-  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.4');
+  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.5');
 });
 
 test('Abzeichen Kurumsal ehrlich in 7 Sprachen, Hızlı İlan ohne „reddeder“', () => {

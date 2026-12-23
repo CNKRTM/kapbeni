@@ -41,7 +41,7 @@ test('Kontoloeschung End-to-End', async () => {
     assert.strictEqual((await q('SELECT durum FROM users WHERE id=$1', [uid])).rows[0].durum, 'silme_bekliyor');
 
     // 4) Frist abgelaufen -> Cron-Lauf anonymisiert
-    await q("UPDATE users SET silinme_istegi = NOW() - interval '31 days' WHERE id=$1", [uid]);
+    await q("UPDATE users SET silinme_istegi = NOW() - interval '31 days', kimlik_belge_hmac='test-'||id, kimlik_belge_turu='pasaport', kimlik_belge_ulke='TUR', dogum_yili=1990, telefon_dogrulanan='+905550000000', telefon_dogrulama_zamani=NOW() WHERE id=$1", [uid]);
     const lauf = await require('../src/lib/hesapSilme').fristAbgelaufenLauf({ nurIds: [uid] });
     assert.ok(lauf.anonimlestirildi >= 1);
     u = (await q('SELECT * FROM users WHERE id=$1', [uid])).rows[0];
@@ -49,6 +49,8 @@ test('Kontoloeschung End-to-End', async () => {
     assert.strictEqual(u.email, `silindi+${uid}@silindi.kapbeni.invalid`);
     assert.strictEqual(u.phone, `silindi-${uid}`);
     assert.strictEqual(u.ad, 'Silinmiş'); assert.strictEqual(u.tc_no_hash, null); assert.strictEqual(u.tc_hmac, null); assert.strictEqual(u.tc_dogrulama_durumu, 'yok');
+    for (const alan of ['kimlik_belge_hmac', 'kimlik_belge_turu', 'kimlik_belge_ulke', 'kimlik_no_turu', 'dogum_yili', 'telefon_dogrulanan', 'telefon_dogrulama_zamani', 'apple_id'])
+      assert.strictEqual(u[alan], null, `${alan} muss geleert sein (KVKK Bölüm 11)`);
     assert.strictEqual(u.musteri_no, no, 'Kundennummer muss bleiben');
     assert.strictEqual((await q('SELECT ilan_durum FROM ilanlar WHERE id=$1', [ilan])).rows[0].ilan_durum, 'pasif');
     r = await api('POST', '/auth/giris', { testHost: true, body: { email: mail, password: pw } });

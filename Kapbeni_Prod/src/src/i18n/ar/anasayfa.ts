@@ -384,8 +384,6 @@ const s: Record<string, string> = {
   'Kaynak': 'المصدر',
   'Lisans ve kaynak': 'الترخيص والمصدر',
   'ML Kit Hizmet Şartları': 'شروط خدمة ML Kit',
-  'Taslak – avukat kontrolünden geçmelidir.': 'مسودة – يجب أن يراجعها محامٍ.',
-  'Bu metin henüz bir avukat tarafından incelenmemiştir.': 'لم يراجع محامٍ هذا النص بعد.',
   'Bu metin yalnızca Türkçe olarak yayımlanmaktadır.': 'يُنشر هذا النص باللغة التركية فقط.',
   'Metin yüklenemedi. Lütfen sayfayı yenileyin.': 'تعذّر تحميل النص. يُرجى تحديث الصفحة.',
   'Yükleniyor': 'جارٍ التحميل',
