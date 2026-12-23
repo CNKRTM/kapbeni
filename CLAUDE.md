@@ -3563,3 +3563,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Jetzt direkter iframe auf `/trusted-security/<publicId>/widget?size=220&…&lang=tr|de|en` in `Footer.tsx`, **kein seal.js mehr**.
   Nach 8 schnellen Wechseln genau 1 Siegel. Security-Agent (Sitzung 61) gebeten, seal.js für alle Kunden zu reparieren.
 - Offen (Burak): Das Security-Siegel kommt später einzeln in die Lücke unter **Yardım**; braucht eine Einzelausgabe des Widgets.
+
+### 2026-12-24 — Siegel getrennt: Bewertung unter Kurumsal, Sicherheit unter Yardım (v1.136.12, Burak 23.12.)
+- `Footer.tsx`: zwei iframes auf `/trusted-security/<publicId>/widget?kind=trusted|security&size=140` (140×180 px), seit
+  security.compendus.com v0.95.0 möglich. `siegel_public_id` leeren schaltet beide ab.

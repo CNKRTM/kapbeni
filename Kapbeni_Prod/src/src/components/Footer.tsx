@@ -76,7 +76,7 @@ export default function Footer() {
   // Sammelliste 2, Punkt 16: Zahlungsleiste erst, wenn iyzico (aus Cankartim umgeleitet) live ist
   const [odemeLogolar, setOdemeLogolar] = useState(false)
   const [sosyal, setSosyal] = useState<Record<string, string>>({})
-  // Compendus-Siegel (Spur B, 23.12.2026): publicId fürs selbst-injizierende seal.js (security.compendus.com).
+  // Compendus-Siegel (Spur B, 23.12.2026): publicId für die Siegel-iframes (security.compendus.com).
   // Leer => kein Siegel. Nur auf der Website (nicht in der App), Admin ist eine eigene App und bleibt frei.
   const [siegelId, setSiegelId] = useState('')
   // P8: Firmendaten/Footer-Text aus dem Admin; rendert neu, sobald sie da sind (Rueckfall data/sirket.ts)
@@ -96,6 +96,12 @@ export default function Footer() {
   // Ende von <body>, wenn sein <script> vor der Ausführung entfernt wurde – das passiert hier bei jedem Seiten- oder
   // Sprachwechsel, der den Footer neu aufbaut. So gibt es das Siegel immer genau einmal. Sprachen des Siegels: TR/DE/EN.
   const siegelDil = ['de', 'en'].includes(aktifDil()) ? aktifDil() : 'tr'
+
+  const siegel = (art: 'security' | 'trusted') => siegelId && (
+    <iframe className="kb-ft-siegel" data-testid={`footer-siegel-${art}`} loading="lazy" dir="ltr"
+      title={art === 'security' ? 'Compendus Security' : 'Compendus Trusted'} referrerPolicy="strict-origin-when-cross-origin"
+      src={`https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/widget?kind=${art}&size=140&theme=light&anim=1&lang=${siegelDil}`} />
+  )
 
   const linkListe = (liste: { label: string; href: string }[]) => (
     <ul>
@@ -181,12 +187,8 @@ export default function Footer() {
             <div>
               <h5>{t('Kurumsal')}</h5>
               {linkListe(KURUMSAL_LINKS)}
-              {/* Compendus-Siegel (Security + Trusted), nur mit gesetzter publicId; Platz laut Burak 23.12.2026 */}
-              {siegelId && (
-                <iframe className="kb-ft-siegel" data-testid="footer-siegel" title="Compendus Security" loading="lazy" dir="ltr"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  src={`https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/widget?size=220&theme=light&anim=1&lang=${siegelDil}`} />
-              )}
+              {/* Platz laut Burak 23.12.2026: Bewertungs-Siegel hier, Sicherheits-Siegel unter Yardım */}
+              {siegel('trusted')}
             </div>
 
             <div>
@@ -212,6 +214,7 @@ export default function Footer() {
                 <li><a href={`mailto:${SIRKET.destekEposta}`}>{SIRKET.destekEposta}</a></li>
                 <li><a href={SIRKET.telefonHref}><bdi dir="ltr">{SIRKET.telefon}</bdi></a></li>
               </ul>
+              {siegel('security')}
             </div>
 
             {/* İletişim + ETBİS */}
