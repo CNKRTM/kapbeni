@@ -3556,3 +3556,10 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - nginx-Sicherung `/root/kapbeni.com.nginx.bak-20261223-404`. Cloudflare speichert robots.txt bis zu 4 Stunden zwischen.
 - Geprüft: 57 Seitennamen, 25 Einzeladressen, 40 Dateien und ein Foto 200; 13 unbekannte 404; Browser ohne neue Fehler.
 - Offen: `/dogrula?token=` (Link der E-Mail-Bestätigung aus `hesap-dogrulama.js`) hat in der SPA keine Ansicht, bleibt 200.
+
+### 2026-12-23 — Siegel nur einmal, in der Kurumsal-Spalte (v1.136.10/.11, Burak)
+- Fehler: Siegel stand zusätzlich am Seitenende. seal.js hängt den iframe an `<body>`, wenn sein `<script>` vor der Ausführung
+  entfernt wurde (Footer wird bei Seiten-/Sprachwechsel neu aufgebaut). Nachgestellt: bis zu 4 zusätzliche Siegel.
+- Jetzt direkter iframe auf `/trusted-security/<publicId>/widget?size=220&…&lang=tr|de|en` in `Footer.tsx`, **kein seal.js mehr**.
+  Nach 8 schnellen Wechseln genau 1 Siegel. Security-Agent (Sitzung 61) gebeten, seal.js für alle Kunden zu reparieren.
+- Offen (Burak): Das Security-Siegel kommt später einzeln in die Lücke unter **Yardım**; braucht eine Einzelausgabe des Widgets.
