@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.17 — 2026-12-23
+
+Portalbewertung nur mit Zustimmung, ohne Schlüssel aus
+
+- Portalbewertung bei Compendus Security, nur mit Zustimmung (ohne Schlüssel aus)
+- docs: Gerätetest App 0.32.2
+- docs: App 0.32.2 mit Compendus-Siegeln
+
 ## 1.136.16 — 2026-12-23
 
 Compendus-Siegel auch in der App (ohne Lasche)
