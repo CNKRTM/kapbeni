@@ -3593,6 +3593,6 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - **App 0.32.2** (vc 73, `app-v0.32.2`, SPA v1.136.16; SHA-256 test `0bac5525…a93c`, testhost `b6ca6cb8…7adf`), enthält damit auch die
   Sperre verbotener Produkte aus v1.136.4–.6. Geprüft mit der gebündelten Oberfläche in Chrome (TR/DE/AR, 360/412 px): zwei Siegel,
   keine Lasche, kein Überlauf, Tippen öffnet die Prüfseite getrennt, offline ausgeblendet. TEST-App auf Handy 1 installiert,
-  **Gerätetest offen** (Handy war gesperrt). Noch nicht als Test-Download bereitgestellt (`KapBeni-test.apk` zeigt weiter auf 0.32.1).
+  Gerätetest bestanden (Siegel scharf, Tippen öffnet Chrome, Zurück führt in die App; offline nur in Chrome geprüft). Noch nicht als Test-Download bereitgestellt (`KapBeni-test.apk` zeigt weiter auf 0.32.1).
 - nginx-Sicherung vor der Länderfreigabe: `/root/nginx-bak-20261223-geo`. Panel-Adresse trägt Burak per
   `/usr/local/sbin/kapbeni-geo-adresse.sh` ein (verdeckte Eingabe).
