@@ -1156,6 +1156,7 @@ html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(
 .kb-ft-app details[open] summary i{transform:rotate(180deg)}
 .kb-ft-app ul{display:block;padding:0 0 10px;margin:0}.kb-ft-app li{padding:7px 0}
 .kb-ft-app .bot{margin-top:12px;display:block}
+.kb-ft-app .kb-ft-siegel{margin-top:18px}
 
 /* Widerruf der Açık Rıza (Sammelliste 2, Punkt 8) */
 .kb-geri-al { margin-top: 10px; padding: 14px; border-radius: 14px; background: #FFF4F4; border: 1px solid #F6C9C9; font-size: 13px; color: var(--ink2); }

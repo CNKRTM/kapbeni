@@ -77,8 +77,16 @@ export default function Footer() {
   const [odemeLogolar, setOdemeLogolar] = useState(false)
   const [sosyal, setSosyal] = useState<Record<string, string>>({})
   // Compendus-Siegel (Spur B, 23.12.2026): publicId für die Siegel-iframes (security.compendus.com).
-  // Leer => kein Siegel. Nur auf der Website (nicht in der App), Admin ist eine eigene App und bleibt frei.
+  // Leer => kein Siegel. Website und App (Burak 23.12.2026; die Bewertungslasche bleibt nur auf der Website), Admin bleibt frei.
   const [siegelId, setSiegelId] = useState('')
+  // App ohne Netz: Der Rahmen zeigte sonst die Fehlerseite der WebView → Siegel ausblenden, bis das Netz wieder da ist
+  const [netz, setNetz] = useState(() => navigator.onLine !== false)
+  useEffect(() => {
+    if (!IST_APP) return
+    const pruefen = () => setNetz(navigator.onLine !== false)
+    window.addEventListener('online', pruefen); window.addEventListener('offline', pruefen)
+    return () => { window.removeEventListener('online', pruefen); window.removeEventListener('offline', pruefen) }
+  }, [])
   // P8: Firmendaten/Footer-Text aus dem Admin; rendert neu, sobald sie da sind (Rueckfall data/sirket.ts)
   const surum = useSirketSurum()
   useEffect(() => { sirketYukle() }, [])
@@ -88,7 +96,6 @@ export default function Footer() {
     return () => window.removeEventListener(DIL_DEGISTI, seoUygula)
   }, [surum])
   useEffect(() => {
-    if (IST_APP) return
     ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string>; siegel?: { publicId?: string } }>('/auth/yapilandirma')
       .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}); setSiegelId(d?.siegel?.publicId || '') }).catch(() => {})
   }, [])
@@ -140,6 +147,7 @@ export default function Footer() {
               {SIRKET.eposta && <p className="pt-1"><a href={`mailto:${SIRKET.eposta}`}><bdi dir="ltr">{SIRKET.eposta}</bdi></a></p>}
             </address>
           </details>
+          {siegelId && netz && <div className="kb-ft-siegel" data-testid="footer-siegel">{siegel('security')}{siegel('trusted')}</div>}
           <div className="bot">
             {/* Fix 26: Copyright und Version in eigenen Zeilen, ohne „·“ dazwischen. In AR stand der Trenner sonst
                 allein am Zeilenende (Umbruch mitten in der Versionszeile). Die Versionszeile bricht nicht um. */}

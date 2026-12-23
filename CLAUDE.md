@@ -3585,3 +3585,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   `spa-adressen.conf`, Kopien in `/etc/kapbeni/`. Antwortet die API nicht, bleibt die Seite offen. Nie gesperrt: `/robots.txt`,
   `/.well-known/` (compendus-verify.txt!), `/assets/`, `/sw.js`; Zahlungs- und Anmelde-Rückrufe stehen als Ausnahme im Panel.
 - Socket.IO läuft an der Middleware vorbei (nur Live-Zähler, kein Seiteninhalt).
+
+### 2026-12-23 — Compendus-Siegel auch in der App, ohne Lasche (v1.136.16, Burak)
+- `Footer.tsx`: Security und Trusted (140×213) unten im App-Fuß, über der Copyright-Zeile. Ohne Netz ausgeblendet. Die
+  Bewertungslasche gibt es weiter nur auf der Website. `siegel_public_id` leeren schaltet die Siegel auch in der App ab.
+- Erst ab App 0.32.2 sichtbar (die Oberfläche steckt fest im APK).
