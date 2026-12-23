@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.12 — 2026-12-23
+
+Compendus-Siegel getrennt: Bewertung unter Kurumsal, Sicherheit unter Yardim
+
+- feat: Compendus-Siegel getrennt unter Kurumsal und Yardım
+
 ## 1.136.11 — 2026-12-23
 
 Abstand des Compendus-Siegels im Footer
