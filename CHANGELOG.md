@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.14 — 2026-12-23
+
+Bewertungslasche oeffnet zuverlaessig bei Mouseover
+
+- fix: Bewertungslasche öffnet zuverlässig bei Mouseover
+
 ## 1.136.13 — 2026-12-23
 
 Siegel nebeneinander, Bewertungslasche rechts Mitte
