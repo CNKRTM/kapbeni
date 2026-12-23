@@ -3573,3 +3573,5 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   Linkspalten neben Logo und ETBİS, darunter in voller Breite mittig.
 - Neu `SiegelLasche.tsx` (in `main.tsx`): `/trusted-security/<publicId>/lasche`, 54 px sichtbar, geht mit Maus/Tippen/Tastatur auf.
   Ebene 35: unter Kopfzeile, Menüs und Fenstern. Nicht in der App. `siegel_public_id` leeren schaltet Siegel und Lasche ab.
+- v1.136.14: Lasche ging mit der Maus in normalem Chrome nicht auf (Mausereignisse landen im fremden iframe, Seiten-Isolation).
+  Jetzt `pointer-events:none` am iframe und eigener Link darüber. Test dafür nur in echtem Chrome aussagekräftig, nicht in der Vorschau.

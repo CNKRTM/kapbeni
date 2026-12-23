@@ -168,5 +168,6 @@ const s: Record<string, string> = {
   'T.C. kimlik doğrulandı': 'تم التحقق من الهوية التركية (T.C.)',
   'T.C. kimlik doğrulanamadı': 'تعذّر التحقق من الهوية التركية (T.C.)',
   'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum “doğrulama bekliyor” olarak görünür.': 'تم فحص الرقم بواسطة خانات التحقق. ولأن المطابقة مع السجل الرسمي لم تتم بعد، تظهر الحالة „بانتظار التحقق“.',
+  'Müşteri değerlendirmeleri': 'تقييمات العملاء',
 }
 export default s

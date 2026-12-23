@@ -168,5 +168,6 @@ const s: Record<string, string> = {
   'T.C. kimlik doğrulandı': 'Турецкое удостоверение (T.C.) подтверждено',
   'T.C. kimlik doğrulanamadı': 'Не удалось подтвердить турецкое удостоверение (T.C.)',
   'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum “doğrulama bekliyor” olarak görünür.': 'Номер проверен по контрольным цифрам. Поскольку сверка с официальным реестром ещё не проведена, статус отображается как «ожидается проверка».',
+  'Müşteri değerlendirmeleri': 'Отзывы клиентов',
 }
 export default s

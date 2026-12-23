@@ -1211,10 +1211,10 @@ html.kb-app .kb-sugg{max-height:calc(100vh - var(--sugg-top,120px) - 90px - var(
 @media(min-width:1200px){.kb-ft .cols{grid-template-rows:auto 1fr}.kb-ft .brand{grid-row:1/3}.kb-ft .ilet{grid-column:6;grid-row:1/3}.kb-ft-siegel{grid-column:2/6;grid-row:2}}
 /* Bewertungslasche rechts Mitte: über den Seiten, unter Kopfzeile, Menüs und Fenstern. Breite statt Verschiebung, damit nichts überläuft */
 .kb-lasche{position:fixed;top:50%;right:0;width:54px;height:150px;margin-top:-75px;z-index:35;overflow:hidden;cursor:pointer;transition:width .3s ease;border-radius:14px 0 0 14px;box-shadow:0 12px 30px -12px rgba(2,54,82,.5)}
-.kb-lasche iframe{display:block;width:300px;height:150px;max-width:none;border:0;background:transparent;color-scheme:light}
-.kb-lasche.acik,.kb-lasche:focus-within{width:300px}
+.kb-lasche iframe{display:block;width:300px;height:150px;max-width:none;border:0;background:transparent;color-scheme:light;pointer-events:none}
+.kb-lasche a{position:absolute;inset:0;border-radius:14px 0 0 14px}.kb-lasche a:focus-visible{outline:3px solid #2563EB;outline-offset:-3px}
+.kb-lasche.acik,.kb-lasche:has(a:focus-visible){width:300px}
 @media(hover:hover){.kb-lasche:hover{width:300px}}
-@media(hover:none){.kb-lasche:not(.acik):not(:focus-within) iframe{pointer-events:none}}
 @media(prefers-reduced-motion:reduce){.kb-lasche{transition:none}}
 
 /* App: Blöcke kräftiger schattiert und mit grauer Haarlinie, damit sie auch bei Sonnenlicht erkennbar sind

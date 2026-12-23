@@ -168,5 +168,6 @@ const s: Record<string, string> = {
   'T.C. kimlik doğrulandı': 'Turkish ID (T.C.) verified',
   'T.C. kimlik doğrulanamadı': 'Turkish ID (T.C.) could not be verified',
   'Numara kontrol haneleriyle denetlendi. Resmî kayıtla eşleştirme henüz yapılmadığı için durum “doğrulama bekliyor” olarak görünür.': 'The number was checked using its check digits. As it has not yet been matched with the official register, the status shows as “verification pending”.',
+  'Müşteri değerlendirmeleri': 'Customer reviews',
 }
 export default s
