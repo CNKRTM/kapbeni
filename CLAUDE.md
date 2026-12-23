@@ -3575,3 +3575,13 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   Ebene 35: unter Kopfzeile, Menüs und Fenstern. Nicht in der App. `siegel_public_id` leeren schaltet Siegel und Lasche ab.
 - v1.136.14: Lasche ging mit der Maus in normalem Chrome nicht auf (Mausereignisse landen im fremden iframe, Seiten-Isolation).
   Jetzt `pointer-events:none` am iframe und eigener Link darüber. Test dafür nur in echtem Chrome aussagekräftig, nicht in der Vorschau.
+
+### 2026-12-23 — Länderfreigabe eingebaut, nur „beobachten“ (v1.136.15, Burak)
+- API: `lib/ulkeKapisi.js` als erste Middleware, Baustein `lib/compendus-geo.mjs` (unverändert von security.compendus.com). Regel
+  und Modus (off/watch/on) kommen aus dem Security-Panel; **Sperren („on“) schaltet nur Burak dort ein**.
+- Adresse `COMPENDUS_GEO_URL` nur in `/etc/kapbeni.env` (enthält Schlüssel). Fehlt sie, kommt jeder durch. Nach dem Eintragen
+  `pm2 reload kapbeni-api`. Letzte Regel liegt in `/var/lib/kapbeni/compendus-geo.json`.
+- nginx fragt für statische Seiten `/_geo`: `ops/nginx/ulke-kapisi.conf`, `ulke-pruefung.conf`, `ulke-sperre.html` und
+  `spa-adressen.conf`, Kopien in `/etc/kapbeni/`. Antwortet die API nicht, bleibt die Seite offen. Nie gesperrt: `/robots.txt`,
+  `/.well-known/` (compendus-verify.txt!), `/assets/`, `/sw.js`; Zahlungs- und Anmelde-Rückrufe stehen als Ausnahme im Panel.
+- Socket.IO läuft an der Middleware vorbei (nur Live-Zähler, kein Seiteninhalt).

@@ -12,6 +12,10 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
+// Länderfreigabe vor allem anderen; /_geo ist die Rückfrage von nginx (nur intern erreichbar), siehe lib/ulkeKapisi.js
+app.use(require('./lib/ulkeKapisi'));
+app.get('/_geo', (req, res) => res.status(204).end());
+
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 // CORS: wie bisher '*' für alle. Ausnahme Android-App (Capacitor-WebView, Origin https://localhost,
