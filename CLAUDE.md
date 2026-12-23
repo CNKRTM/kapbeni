@@ -3506,3 +3506,29 @@ selbst, zwei optionale Anker-Divs für die festen Footer-Plätze.
   (2) finaler Snippet + publicId (Attributnamen data-cmp-tab/data-cmp-seal evtl. im Feinschliff final); vor dem
   Portal-Scan zusätzlich ein frischer VM-102-Snapshot. Scan läuft readOnly (nur lesende Module), DB sattigitti_db
   als Test-DB bestätigt, Drittdienste passiv (iyzico Sandbox), Lasttest separat Mi 23.12. 21:00 TR.
+
+### 2026-12-23 — Security-Header fürs Compendus-Siegel (Note B→Ziel Grün)
+
+Passiver Portal-Scan (Sitzung „60-🔴 security.compendus.com Agent", Scan #9): **keine kritischen/hohen Funde**,
+aber Note B (70/100); grüner Grenzwert fürs Siegel ist 90. Abzüge rein Header-/Hardening, kein Code. Vier Header
+am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug übernehmen):
+- Zwei neue Snippets: **`/etc/kapbeni/sicherheit-header.conf`** (HSTS `max-age=31536000; includeSubDomains`,
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
+  und **`/etc/kapbeni/csp.conf`** (Content-Security-Policy). Backup `/root/kapbeni.com.nginx.bak-20261223`.
+- nginx vererbt `add_header` NICHT in Locations mit eigenem `add_header`. Deshalb beide Snippets per `include`
+  in **`location = /index.html`** (das ausgelieferte HTML, auch SPA-Deep-Links über `try_files … /index.html`)
+  und in der **og-Location** (`/ilan|/satici`); die Basis-Header zusätzlich auf Server-Ebene. **CSP bewusst NICHT
+  auf `/api/`** — dort setzt helmet schon eine (sonst doppelte CSP = Schnittmenge).
+- **CSP** (auf die SPA zugeschnitten, im Browser getestet): `default-src 'self'`; `script-src` zusätzlich
+  `'wasm-unsafe-eval'` (mediapipe-WASM), `challenges.cloudflare.com` (Turnstile-Login), `security.compendus.com`
+  (seal.js), `static.cloudflareinsights.com` (vom CF-Edge injizierter Analytics-Beacon); `style-src 'unsafe-inline'`
+  (React-Inline/Tabler); `img-src 'self' data: blob: security.compendus.com`; `connect-src` self + challenges +
+  security.compendus + `cloudflareinsights.com`; `frame-src` challenges + security.compendus; `worker-src 'self' blob:`;
+  `media-src 'self' blob:`; `frame-ancestors 'self'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`.
+- Belegt (öffentlich über Cloudflare): alle 4 Header auf Start + Deep-Link, `/api/` genau EINE CSP. Browser-Test
+  (built-in): Start/Kategorien/Slider/Menü/Login-Fenster/Bireysel-Kayıt rendern vollständig, keine CSP-Verstöße
+  außer dem CF-Beacon (jetzt erlaubt). Turnstile im Test-Modus (lädt nicht), aber für Live schon freigegeben;
+  seal.js-Quelle vorbereitet.
+- **Offen (Buraks Seite):** testssl-Docker-Image auf der Scanner-VM fehlt (TLS-Pflichtmodul); Betreiber-Bewilligung
+  im Portal für kapbeni.com (nötig für aktive cms/php-Module + Siegel-`release`). Danach Re-Scan → bei ≥90 →
+  release → publicId → in `site_ayarlari.siegel_public_id` eintragen (kein Redeploy).
