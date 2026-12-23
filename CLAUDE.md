@@ -3544,3 +3544,15 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   und bei Sprachwechsel neu. Das Siegel kann TR/DE/EN, sonst TR.
 - Geprüft: 1280 und 375 px, TR und DE, kein Überlauf, Konsole ohne Fehler.
 - Offen: Die feste Bewertungs-Lasche am Seitenrand gibt es auf security.compendus.com noch nicht; danach hier einbauen.
+
+### 2026-12-23 — robots.txt, ai.txt, echte 404 (v1.136.9)
+- **Unbekannte Pfade liefern Status 404** mit der vorhandenen „Sayfa bulunamadı“-Ansicht (vorher 200 mit Startseite).
+  Gültige Pfade stehen in `ops/nginx/spa-adressen.conf` (Kopie `/etc/kapbeni/spa-adressen.conf`). **Neue Route oder neuer
+  Rechtstext → dort ergänzen und kopieren**, sonst ist der Pfad ohne `#` ein 404. `#/…`-Links sind nicht betroffen.
+- `src/lib/pfadAdresse.ts` (erster Import in `main.tsx`): `/kvkk` → `#/kvkk`, `/kategori/x`, `/arama?q=` usw. öffnen jetzt
+  die richtige Seite. Zwei Cron-Mails verlinkten auf `/ilanim` (führte nur zur Startseite) → jetzt `#/panel/ilanlarim`.
+- `robots.txt` (nginx, weiter alles gesperrt) mit eigenem Block für 7 KI-Bots; `ai.txt` in `public/`.
+  Beim Prod-Start entscheidet Burak neu, welche Bots hinein dürfen.
+- nginx-Sicherung `/root/kapbeni.com.nginx.bak-20261223-404`. Cloudflare speichert robots.txt bis zu 4 Stunden zwischen.
+- Geprüft: 57 Seitennamen, 25 Einzeladressen, 40 Dateien und ein Foto 200; 13 unbekannte 404; Browser ohne neue Fehler.
+- Offen: `/dogrula?token=` (Link der E-Mail-Bestätigung aus `hesap-dogrulama.js`) hat in der SPA keine Ansicht, bleibt 200.
