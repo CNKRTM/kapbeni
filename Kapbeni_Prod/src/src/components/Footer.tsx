@@ -4,7 +4,7 @@
 // Arbeitspaket D: Rechtsseiten in Gruppen Kurumsal / Yasal / Yardım, „Çerez Tercihleri“
 // öffnet den Cookie-Banner erneut, ETBİS nur noch als Platzhalter bis zur eigenen Kayit.
 import SurumEtiketi from './kb/SurumEtiketi'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ve } from '../api'
 import { SIRKET, tamAdres, sirketYukle, useSirketSurum, siteMetni } from '../data/sirket'
 import { cerezTercihleriniAc } from '../lib/cerezOnay'
@@ -92,19 +92,22 @@ export default function Footer() {
     ve.get<{ odeme?: { logolar?: boolean }; sosyal?: Record<string, string>; siegel?: { publicId?: string } }>('/auth/yapilandirma')
       .then((d) => { setOdemeLogolar(!!d?.odeme?.logolar); setSosyal(d?.sosyal || {}); setSiegelId(d?.siegel?.publicId || '') }).catch(() => {})
   }, [])
-  // Selbst-injizierendes seal.js (Trusted-Shops-Stil): füllt die Anker-Divs unten und baut die feste
-  // Bewertungs-Lasche rechts-mittig selbst. Einmal global, gegen Doppel-Einbau gesichert; greift erst,
-  // wenn ein publicId gesetzt ist (Sitzung 60). Attributnamen data-cmp-tab / data-cmp-seal laut Vorgabe.
+  // seal.js setzt seinen iframe direkt vor das eigene <script>. Deshalb kommt das Skript in den Footer-Platz und
+  // nicht ans Ende von <body>. Ein iframe zeigt beide Siegel (Security links, Trusted rechts). Die Sprache liest
+  // seal.js beim Laden aus <html lang>, darum bei Sprachwechsel neu einsetzen.
+  const siegelRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!siegelId) return
-    const id = 'cmp-seal-js'
-    if (document.getElementById(id)) return
-    const s = document.createElement('script')
-    s.id = id
-    s.src = `https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/seal.js`
-    s.async = true
-    s.setAttribute('data-cmp-tab', 'right')
-    document.body.appendChild(s)
+    const platz = siegelRef.current
+    if (!siegelId || !platz) return
+    const einsetzen = () => {
+      const s = document.createElement('script')
+      s.src = `https://security.compendus.com/trusted-security/${encodeURIComponent(siegelId)}/seal.js`
+      s.async = true
+      platz.replaceChildren(s)
+    }
+    einsetzen()
+    window.addEventListener(DIL_DEGISTI, einsetzen)
+    return () => { window.removeEventListener(DIL_DEGISTI, einsetzen); platz.replaceChildren() }
   }, [siegelId])
 
   const linkListe = (liste: { label: string; href: string }[]) => (
@@ -282,14 +285,8 @@ export default function Footer() {
               </div>
             </div>
           )}
-          {/* Compendus-Siegel (Spur B, 23.12.2026): Security links, Trusted rechts. seal.js füllt die Anker
-              per data-cmp-seal; nur sichtbar, sobald ein publicId gesetzt ist (Sitzung 60). */}
-          {siegelId && (
-            <div className="kb-ft-siegel" data-testid="footer-siegel">
-              <div data-cmp-seal="security" className="kb-ft-siegel-x" />
-              <div data-cmp-seal="trusted" className="kb-ft-siegel-x kb-ft-siegel-sag" />
-            </div>
-          )}
+          {/* Compendus-Siegel (Spur B, 23.12.2026): nur sichtbar, sobald eine publicId gesetzt ist. */}
+          {siegelId && <div ref={siegelRef} className="kb-ft-siegel" data-testid="footer-siegel" />}
           <div className="bot">
             {/* Version aus /opt/kapbeni/VERSION, zur Bauzeit eingesetzt (vite.config.ts). */}
             <span>
