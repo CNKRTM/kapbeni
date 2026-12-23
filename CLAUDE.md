@@ -3533,3 +3533,14 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - **Offen (Buraks Seite):** testssl-Docker-Image auf der Scanner-VM fehlt (TLS-Pflichtmodul); Betreiber-Bewilligung
   im Portal für kapbeni.com (nötig für aktive cms/php-Module + Siegel-`release`). Danach Re-Scan → bei ≥90 →
   release → publicId → in `site_ayarlari.siegel_public_id` eintragen (kein Redeploy).
+
+### 2026-12-23 — Compendus-Siegel live (v1.136.8)
+- Die offenen Punkte darüber sind erledigt. Cloudflare-Zone kapbeni.com: Minimum TLS Version 1.0 → **1.2** (auf Buraks
+  Auftrag in seinem Dashboard; Rückweg gleiches Feld). openssl: 1.0/1.1 abgelehnt, 1.2/1.3 ok, auch www.
+- Scan 14: Note A, 92 Punkte, Siegel freigegeben, gültig bis 23.12.2027. publicId steht in
+  `site_ayarlari.siegel_public_id` (leeren = Siegel aus, Cache ca. 10 s, kein Redeploy).
+- **seal.js füllt keine Anker**, anders als bei v1.136.7 angenommen: Es setzt einen iframe (340×226, beide Siegel)
+  direkt vor das eigene `<script>`. Deshalb lädt `Footer.tsx` das Skript in `.kb-ft-siegel` statt ans Ende von `<body>`
+  und bei Sprachwechsel neu. Das Siegel kann TR/DE/EN, sonst TR.
+- Geprüft: 1280 und 375 px, TR und DE, kein Überlauf, Konsole ohne Fehler.
+- Offen: Die feste Bewertungs-Lasche am Seitenrand gibt es auf security.compendus.com noch nicht; danach hier einbauen.
