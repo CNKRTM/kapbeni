@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.10 — 2026-12-23
+
+Compendus-Siegel nur einmal, in der Kurumsal-Spalte im Footer
+
+- fix: Compendus-Siegel nur einmal und in der Kurumsal-Spalte
+- docs: Chronik v1.136.9 (404, ai.txt, robots.txt)
+
 ## 1.136.9 — 2026-12-23
 
 Unbekannte Adressen zeigen die 404-Seite, ai.txt, Mail-Link zu İlanlarım
