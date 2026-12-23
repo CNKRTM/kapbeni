@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.9 — 2026-12-23
+
+Unbekannte Adressen zeigen die 404-Seite, ai.txt, Mail-Link zu İlanlarım
+
+- feat: echte 404 fuer unbekannte Pfade, ai.txt, Mail-Link zu İlanlarım repariert
+- Merge Release v1.136.8
+- docs: Chronik v1.136.8 (Compendus-Siegel live)
+
 ## 1.136.8 — 2026-12-23
 
 Compendus-Siegel sitzt im Footer (ein Fenster mit beiden Siegeln)
