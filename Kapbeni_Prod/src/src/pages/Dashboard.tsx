@@ -1030,6 +1030,9 @@ export default function Dashboard({
               const r = await ve.put<any>(`/ilanlar/${id}/${art}`, art === 'alici-vazgecti' ? { alici_id: geriSecim || undefined } : art === 'satildi' ? { adet: aktionStok > 1 ? satisAdet : undefined, ...(aliciSecim ? { alici_id: aliciSecim, teslim_sekli: satisTeslim } : {}) } : {})
               if (art === 'satildi') teklifNeu()
               const neu: string = art === 'alici-vazgecti' ? r?.ilan_durum || 'aktif' : art === 'yeniden' || (art === 'satildi' && r?.kapandi === false) ? 'aktif' : art
+              // 23.12.2026: mitgehen – sonst verschwindet das Verkaufte in „Yayında değil“ und „Alıcı vazgeçti“ ist nicht zu finden
+              if (art === 'satildi' && neu === 'satildi') setIlanFiltre('pasif')
+              if (art === 'alici-vazgecti' && neu === 'aktif') setIlanFiltre('yayinda')
               setIlanlar((prev) => prev.map((x) => (x.id === id ? { ...x, ilanDurum: neu,
                 stok: art === 'yeniden' ? Math.max(1, x.stok ?? 1) : r?.stok_adet ?? x.stok, satilan: r?.satilan_adet ?? x.satilan } : x)))
             }

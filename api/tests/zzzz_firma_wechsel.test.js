@@ -140,6 +140,7 @@ test('Jahresgrenze 60; Verkauftes erneut veröffentlichen zählt, Rücknahme zä
   assert.strictEqual((await stand(x.id)).d, 'satildi');
   const d = (await ruf('g', 'GET', '/firma/durum')).body;
   assert.deepStrictEqual([d.kurumsal, d.yil, d.yil_sinir, d.aktif_sinir, d.adet_sinir], [false, 60, 60, 15, 3]);
+  assert.strictEqual(d.hediye.fiyat, Number((await q(`SELECT brutto_fiyat b FROM super_fiyatlar WHERE kod='kurumsal_super_5'`)).rows[0].b), 'Preis inkl. KDV');
   await q(`UPDATE ilan_verme_kaydi SET olusturma=now()-interval '13 months' WHERE user_id=$1`, [K.g]);
   assert.strictEqual((await ruf('g', 'PUT', `/ilanlar/${x.uuid}/yeniden`)).status, 200, 'älter als 12 Monate zählt nicht');
 });

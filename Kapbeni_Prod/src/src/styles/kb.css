@@ -1915,7 +1915,9 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 
 /* Burak 23.12.2026: Wechsel zum Firmenkonto (components/kb/FirmaModal.tsx) */
 .kb-firma{max-width:480px}
-.kb-firma h3{padding-inline-end:44px}
+.kb-firma h3{padding-inline-end:44px;margin-bottom:10px}
+.kb-firma .kb-x{right:auto;left:auto;inset-inline-end:14px}
+.kb-firma .kb-f-hint a{color:var(--red);font-weight:700;text-decoration:underline}
 .kb-firma .grund{margin:8px 0 14px;font-size:14px;line-height:1.5;color:var(--ink2)}
 .kb-firma .hediye,.kb-firma .uyari{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.45}
 .kb-firma .hediye{background:#FFF4D6;color:#5c4100}

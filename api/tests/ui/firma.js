@@ -6,8 +6,9 @@ const { chromium } = require('/opt/_pwtest/node_modules/playwright-core');
 const { q, pool, tokenFuer, kimlikSicher, testAdminOturum } = require('../_hilfe');
 const { vknGecerli } = require('../../src/lib/dogrula');
 const BASIS = process.env.UI_BASIS || 'https://kapbeni.com', AUS = '/tmp/kp-ui';
-const CHROME = fs.readdirSync('/root/.cache/ms-playwright').filter((d) => d.startsWith('chromium_headless_shell'))
-  .map((d) => path.join('/root/.cache/ms-playwright', d, 'chrome-linux', 'headless_shell')).find((p) => fs.existsSync(p));
+const PW = '/root/.cache/ms-playwright';   // sonst Chromium des Servers (VM 102)
+const CHROME = (fs.existsSync(PW) ? fs.readdirSync(PW).filter((d) => d.startsWith('chromium_headless_shell')).map((d) => path.join(PW, d, 'chrome-linux', 'headless_shell')) : [])
+  .concat('/snap/bin/chromium', '/usr/bin/chromium-browser').find((p) => fs.existsSync(p));
 const BREITEN = [{ n: 'handy', width: 390, height: 844, mobil: true }, { n: 'desktop', width: 1280, height: 900, mobil: false }];
 const fehler = [], ids = [];
 const pruefe = (b, t) => { if (!b) fehler.push(t); console.log(`${b ? 'OK  ' : 'FEHL'} ${t}`); return !!b; };
@@ -120,12 +121,12 @@ async function lauf(browser, vp) {
   await s.ctx.close(); await a.ctx.close();
 }
 async function admin(browser) {
-  const u = ids[1]; await q(`INSERT INTO ticari_inceleme(user_id,durum,isaretler,uyari_at,engel_at,itiraz_at,itiraz_metin) VALUES($1,'engelli','{"sifir":12,"adet":40}',now(),now(),now(),'Taşınıyorum, kendi eşyalarımı satıyorum.')`, [u]);
+  const u = (await q(`SELECT id FROM users WHERE id=ANY($1) AND hesap_tipi='bireysel' LIMIT 1`, [ids])).rows[0].id; await q(`INSERT INTO ticari_inceleme(user_id,durum,isaretler,uyari_at,engel_at,itiraz_at,itiraz_metin) VALUES($1,'engelli','{"sifir":12,"adet":40}',now(),now(),now(),'Taşınıyorum, kendi eşyalarımı satıyorum.')`, [u]);
   const o = await testAdminOturum('ui-test-admin@test.kapbeni.com', { minuten: 10, ua: 'ui-test' });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript((t) => { try { localStorage.setItem('admin_token', t); localStorage.removeItem('kp_kilitli'); } catch {} }, o.token);
   const page = await ctx.newPage(); page.on('pageerror', (e) => pruefe(false, 'Admin JS-Fehler: ' + e.message));
-  await page.goto(BASIS + '/kapbeniadmin/admin#/riskli'); await page.waitForTimeout(3500);
+  await page.goto((process.env.ADMIN_UI || 'http://127.0.0.1:3002/admin') + '#/riskli'); await page.waitForTimeout(3500);
   pruefe(/Ticari satış şüphesi \(bireysel hesaplar\)/i.test(await page.locator('body').innerText()), 'Admin: Kasten Händler-Verdacht');
   const kn = page.locator(`button[onclick="ticariKarar(${u},'serbest')"]`);
   if (pruefe(await da(kn), 'Admin: Knopf „Bireysel kalsın“')) {

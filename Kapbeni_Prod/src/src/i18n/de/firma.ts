@@ -24,7 +24,7 @@ const s: Record<string, string> = {
   "Düzenli veya ticari satış yapıyorsan kurumsal hesap sana uygun.": "Wenn du regelmäßig oder gewerblich verkaufst, passt ein Firmenkonto zu dir.",
   "Hediye: 1 ay “Kurumsal Başlangıç”": "Geschenk: 1 Monat „Kurumsal Başlangıç“",
   "{n} ilanını {gun} gün boyunca Süper İlan yap. Hakların {sure} gün geçerlidir.": "Mach {n} Anzeigen für je {gun} Tage zur Süper İlan. Dein Guthaben gilt {sure} Tage.",
-  "Normal fiyatı {fiyat} TL.": "Sonst {fiyat} TL.",
+  "Normal fiyatı {fiyat} TL (KDV dahil).": "Sonst {fiyat} TL (inkl. KDV).",
   "Otomatik yenilenmez, vergi numarası başına bir kez verilir.": "Keine automatische Verlängerung, einmal je Steuernummer.",
   "Daha fazla ilan ve adet": "Mehr Anzeigen und Stückzahlen",
   "Bireysel hesap sınırları senin için kalkar, aynı üründen çok sayıda adet girebilirsin.": "Die Grenzen für Privatkonten fallen weg, und du kannst größere Mengen je Artikel eintragen.",

@@ -13,7 +13,7 @@ const HEDIYE_KOD = 'kurumsal_super_5';   // „Kurumsal Başlangıç“
 /** Geschenkpaket aus der Preisliste (nur solange im Admin aktiv) oder null */
 async function hediyePaketi(db, acik) {
   if (!acik) return null;
-  const { rows: [f] } = await db.query(`SELECT id, ad, gun, birim, birim_gun, fiyat FROM super_fiyatlar WHERE kod=$1 AND aktif`, [HEDIYE_KOD]);
+  const { rows: [f] } = await db.query(`SELECT id, ad, gun, birim, birim_gun, brutto_fiyat AS fiyat FROM super_fiyatlar WHERE kod=$1 AND aktif`, [HEDIYE_KOD]);
   return f || null;
 }
 const vergiHmac = (v) => require('../services/tcDogrulama').hmac('vergi:' + v);

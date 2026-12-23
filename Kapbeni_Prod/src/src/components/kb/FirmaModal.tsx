@@ -135,7 +135,7 @@ export default function FirmaModal() {
             <div className="hediye" data-testid="firma-hediye"><i className="ti ti-gift" aria-hidden="true" />
               <span><b>{t('Hediye: 1 ay “Kurumsal Başlangıç”')}</b>
                 <small>{t('{n} ilanını {gun} gün boyunca Süper İlan yap. Hakların {sure} gün geçerlidir.', { n: s.hediye.birim, gun: s.hediye.birim_gun, sure: s.hediye.gun })}
-                  {!IST_APP && <> {t('Normal fiyatı {fiyat} TL.', { fiyat: s.hediye.fiyat.toLocaleString(yerel()) })}</>} {t('Otomatik yenilenmez, vergi numarası başına bir kez verilir.')}</small></span></div>
+                  {!IST_APP && <> {t('Normal fiyatı {fiyat} TL (KDV dahil).', { fiyat: s.hediye.fiyat.toLocaleString(yerel()) })}</>} {t('Otomatik yenilenmez, vergi numarası başına bir kez verilir.')}</small></span></div>
           )}
           <ul className="vorteile">
             {vorteil('stack-2', t('Daha fazla ilan ve adet'), t('Bireysel hesap sınırları senin için kalkar, aynı üründen çok sayıda adet girebilirsin.'))}

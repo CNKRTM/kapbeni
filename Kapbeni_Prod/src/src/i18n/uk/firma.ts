@@ -24,7 +24,7 @@ const s: Record<string, string> = {
   "Düzenli veya ticari satış yapıyorsan kurumsal hesap sana uygun.": "Якщо ви продаєте регулярно або на комерційній основі, вам підійде бізнес-акаунт.",
   "Hediye: 1 ay “Kurumsal Başlangıç”": "Подарунок: 1 місяць «Kurumsal Başlangıç»",
   "{n} ilanını {gun} gün boyunca Süper İlan yap. Hakların {sure} gün geçerlidir.": "Зробіть {n} оголошень Süper İlan на {gun} днів кожне. Ліміт діє {sure} днів.",
-  "Normal fiyatı {fiyat} TL.": "Звичайна ціна {fiyat} TL.",
+  "Normal fiyatı {fiyat} TL (KDV dahil).": "Звичайна ціна {fiyat} TL (з ПДВ).",
   "Otomatik yenilenmez, vergi numarası başına bir kez verilir.": "Не продовжується автоматично, надається один раз на податковий номер.",
   "Daha fazla ilan ve adet": "Більше оголошень і кількості",
   "Bireysel hesap sınırları senin için kalkar, aynı üründen çok sayıda adet girebilirsin.": "Ліміти особистого акаунта більше не діють, можна вказувати велику кількість одного товару.",
