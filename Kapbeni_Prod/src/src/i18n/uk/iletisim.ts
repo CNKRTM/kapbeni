@@ -66,7 +66,7 @@ const s: Record<string, string> = {
   'Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.': 'Продовжте одним дотиком через Google або Apple чи увійдіть електронною поштою.',
   'E-posta adresin ve şifrenle giriş yap.': 'Увійдіть за допомогою адреси електронної пошти та пароля.',
   'Bireysel hesap': 'Акаунт приватної особи',
-  'Evdeki fazlalığı sat, ikinci el al. Ücretsiz.': 'Продавайте непотрібне, купуйте вживане. Безкоштовно.',
+  "Evdeki fazlalığı sat, sıfır veya ikinci el al. Ücretsiz.": "Продавайте непотрібне, купуйте нове або вживане. Безкоштовно.",
   'Şifremi unuttum': 'Забули пароль',
   'Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.': 'Введіть адресу електронної пошти акаунта — ми надішлемо посилання для скидання пароля.',
   'Yeni şifre belirle': 'Встановіть новий пароль',

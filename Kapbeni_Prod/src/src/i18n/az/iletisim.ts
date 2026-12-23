@@ -66,7 +66,7 @@ const s: Record<string, string> = {
   'Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.': 'Google və ya Apple ilə bir toxunuşla davam et, ya da e-poçtunla daxil ol.',
   'E-posta adresin ve şifrenle giriş yap.': 'E-poçt ünvanın və şifrənlə daxil ol.',
   'Bireysel hesap': 'Fərdi hesab',
-  'Evdeki fazlalığı sat, ikinci el al. Ücretsiz.': 'Evdəki artıq əşyaları sat, ikinci əl al. Pulsuz.',
+  "Evdeki fazlalığı sat, sıfır veya ikinci el al. Ücretsiz.": "Evdəki artıq əşyaları sat, yeni və ya ikinci əl al. Pulsuz.",
   'Şifremi unuttum': 'Şifrəmi unutdum',
   'Hesabının e-posta adresini gir; şifre yenileme bağlantısı gönderelim.': 'Hesabının e-poçt ünvanını daxil et; şifrəni yeniləmə linki göndərək.',
   'Yeni şifre belirle': 'Yeni şifrə təyin et',

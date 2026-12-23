@@ -3607,3 +3607,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - **Ausgeschaltet**, bis Burak `COMPENDUS_REVIEWS_KEY` einträgt: `/usr/local/sbin/kapbeni-bewertung-schluessel.sh` (Quelle `ops/`).
   Vorher KVKK-Ergänzung veröffentlichen (`legal-entwurf/kvkk-ek-portal-degerlendirme.md`, Anwalt). Bei Textänderung `METIN_SURUM` hochsetzen.
 - Die App zeigt die Frage erst mit dem nächsten App-Bau nach 0.32.2.
+
+### 2026-12-23 — „Sıfır ve ikinci el“ statt nur „ikinci el“ (v1.136.18, Burak: „Ja, ändern“)
+- Kap Beni ist eine İlan-Plattform für neue und gebrauchte Artikel. Seitentitel, Beschreibung, Teilen-Vorschau (`og.js`, `index.html`),
+  Fußzeilen-Slogan, Registrierung und zwei Anlass-Banner (Kış, Ramazan Bayramı) in 7 Sprachen angepasst.
+  Rechtstexte und reine Produktzustände („Kullanılmış“, „2. el araç ticareti“) unverändert. In der App erst ab dem nächsten Bau.

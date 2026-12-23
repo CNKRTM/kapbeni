@@ -22,7 +22,7 @@ const { anaFotoSql } = require('../lib/bild');
 const INDEX = process.env.KAPBENI_SPA_INDEX || path.join(__dirname, '..', '..', '..', 'Kapbeni_Prod', 'src', 'dist', 'index.html');
 const HOSTS = new Set(['kapbeni.com', 'test.kapbeni.com']);
 const SITE_AD = 'Kap Beni';
-const STANDARD = { baslik: 'Kap Beni – İkinci El Alışveriş', aciklama: "Kap Beni – Türkiye'nin ikinci el alışveriş platformu", resim: '/og-kapbeni.png' };
+const STANDARD = { baslik: 'Kap Beni – Sıfır ve İkinci El İlanlar', aciklama: "Kap Beni – Sıfır ve ikinci el ürünler için ilan platformu", resim: '/og-kapbeni.png' };
 const OG_RE = /<!-- og:start -->[\s\S]*?<!-- og:end -->/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -52,8 +52,8 @@ const SOSYAL: [string, string, JSX.Element][] = [
 ]
 // P8: Seitentitel und Meta-Beschreibung aus Admin › Sistem Ayarları (je Sprache), sonst Standardtext.
 // Nur ueberschreiben, wenn der Titel noch der Standard bzw. unser letzter Wert ist (Rechtsseiten setzen eigene Titel).
-const STANDART_BASLIK = 'Kap Beni – İkinci El Alışveriş'
-const STANDART_ACIKLAMA = "Kap Beni – Türkiye'nin ikinci el alışveriş platformu"
+const STANDART_BASLIK = 'Kap Beni – Sıfır ve İkinci El İlanlar'
+const STANDART_ACIKLAMA = "Kap Beni – Sıfır ve ikinci el ürünler için ilan platformu"
 let sonBaslik = ''
 function seoUygula() {
   try {
@@ -166,7 +166,7 @@ export default function Footer() {
           <div className="cols">
             <div className="brand">
               <img src="/logo-navbar.webp" alt="Kap Beni" />
-              <p>{siteMetni('slogan', aktifDil()) || t("Türkiye'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.")}</p>
+              <p>{siteMetni('slogan', aktifDil()) || t("Sıfır ve ikinci el ürünler için ilan platformu. Beğen, kap, senin olsun.")}</p>
               {/* Betreiber: Compendus */}
               <a href={SIRKET.web} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1.5" title={SIRKET.unvan}>
                 <span className="text-xs text-kb-mute">{t('{marka} bir Compendus ürünüdür', { marka: SIRKET.marka })}</span>

@@ -455,7 +455,7 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
 
           <div ref={bodyRef} className="kb-au-body">
             {istGiris && <><h2 className="kb-au-t">{t('Tekrar hoş geldin')}</h2><p className="kb-au-sub">{IST_APP ? t('Google veya Apple ile tek dokunuşla devam et ya da e-postanla giriş yap.') : t('E-posta adresin ve şifrenle giriş yap.')}</p></>}
-            {tab === 'kayit' && <><h2 className="kb-au-t">{t('Bireysel hesap')}</h2><p className="kb-au-sub">{t('Evdeki fazlalığı sat, ikinci el al. Ücretsiz.')}</p></>}
+            {tab === 'kayit' && <><h2 className="kb-au-t">{t('Bireysel hesap')}</h2><p className="kb-au-sub">{t('Evdeki fazlalığı sat, sıfır veya ikinci el al. Ücretsiz.')}</p></>}
             {tab === 'sifre' && <><h2 className="kb-au-t">{kodAdim ? t('Doğrulama kodu') : t('Şifremi unuttum')}</h2><p className="kb-au-sub">{kodAdim ? t('Şifreni yenilemek için SMS ile gelen kodu gir.') : t('E-posta adresini veya cep telefonu numaranı gir. Türkiye cep numarası kayıtlıysa SMS ile kod, değilse e-postayla bağlantı gönderiyoruz.')}</p></>}
             {tab === 'yeni' && <><h2 className="kb-au-t">{t('Yeni şifre belirle')}</h2><p className="kb-au-sub">{kodToken && !sifirlamaToken ? t('10 dakika içinde yeni şifreni kaydet.') : t('Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.')}</p></>}
             {tab === 'kurumsal' && <><h2 className="kb-au-t">{t('Kurumsal hesap')}</h2><p className="kb-au-sub">{aracEmlakSichtbar

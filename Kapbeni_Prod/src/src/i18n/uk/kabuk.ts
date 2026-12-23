@@ -38,7 +38,7 @@ const s: Record<string, string> = {
   'İletişim': 'Контакти',
   'Çerez Tercihleri': 'Налаштування cookie',
   '{marka} – bir Compendus ürünüdür': '{marka} – продукт Compendus',
-  'Türkiye\'nin ikinci el alışveriş platformu. Beğen, kap, senin olsun.': 'Платформа вживаних речей Туреччини. Сподобалося — забирайте, це ваше.',
+  "Sıfır ve ikinci el ürünler için ilan platformu. Beğen, kap, senin olsun.": "Платформа оголошень про нові та вживані товари. Сподобалося — забирайте, це ваше.",
   '{marka} bir Compendus ürünüdür': '{marka} — продукт Compendus',
   'Google Play’den alın': 'Завантажити з Google Play',
   'Yakında': 'Незабаром',
