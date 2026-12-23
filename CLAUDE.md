@@ -3644,3 +3644,17 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   nicht bei direkter Firmen-Registrierung. Kontoart ändert `PATCH /ayarlar` nicht mehr (409).
 - Rechtstexte Üyelik 2.3, Kurumsal Üyelik 2.5, İlan Verme 1.3, KVKK 2.6; Anwaltsfragen in `genehmigungen.md` Nr. 22. Migration `20270111_01`.
 - **Offen bei Burak:** kostenlose Anzahl und Monatspreise für Firmen. In der App erst ab dem nächsten Bau nach 0.32.2.
+
+### 2026-12-24 — Firmenkonto: Nachbesserungen aus dem Browser-Test (v1.137.1)
+- Geschenkpreis wird inkl. KDV gezeigt (499 TL statt Nettobetrag). Nach „Satıldı“ springt die Liste auf „Yayında değil“, damit
+  „Alıcı vazgeçti“ sofort sichtbar ist. Schließen-Knopf in der arabischen Ansicht (RTL) auf der richtigen Seite.
+- Browser-Test: `node /opt/kapbeni/api/tests/ui/firma.js` (Handy, Desktop, Admin, 7 Sprachen; räumt selbst auf).
+- Länderzählung geprüft (Security, 23.12. 23:31 UTC): Meldungen kommen an, 12 Besuche aus 10 Ländern am ersten Tag, Modus „watch“.
+
+### 2026-12-24 — App 0.33.0 (vc 74, `app-v0.33.0`, SPA v1.137.1)
+- Bringt den Stand v1.137.x in die App. SHA-256 test `ecb508aa…b3ef`, testhost `91b20dc3…09a4`. Handy 1: nur TEST-App aktualisiert,
+  normale App bleibt 0.32.1; nicht als Test-Download bereitgestellt.
+- Am Gerät geprüft (Testkonten 641/642): Anmelden, Anzeige mit Foto, Nachricht hin und zurück, Satıldı mit Käuferwahl, „Alıcı vazgeçti“ (wieder
+  online, Bestand 1), Käufer „Evet, aldım“ (Anzeige bleibt online, Verkäufer wird gefragt), Firmenhinweis, Wechselformular (nicht abgesendet).
+- Nach „Alıcı vazgeçti“ wird derselbe Käufer absichtlich nicht mehr automatisch gefragt (`lib/satildiSoru.js`).
+- Entwürfe von „İlan ver“ liegen je Konto auf dem Gerät. Vor Gerätetests ein Konto ohne fremden Entwurf nehmen.
