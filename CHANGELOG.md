@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.11 — 2026-12-23
+
+Abstand des Compendus-Siegels im Footer
+
+- fix: Abstand des Compendus-Siegels, Chronik
+
 ## 1.136.10 — 2026-12-23
 
 Compendus-Siegel nur einmal, in der Kurumsal-Spalte im Footer
