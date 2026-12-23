@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.20 — 2026-12-23
+
+Portalbewertung: Kontolöschung wird gemeldet
+
+- Portalbewertung: Kontolöschung an Compendus Security melden
+
 ## 1.136.19 — 2026-12-23
 
 Länder-Baustein zählt Besucher je Land
