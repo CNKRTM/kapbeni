@@ -3604,7 +3604,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - `lib/portalDavet.js`, Tabelle `portal_davetleri` (Migration `20270110_01`), `POST /api/degerlendirme/portal-davet`. Cron `portal_davet`
   (alle 10 Min., Wiederholung nur bei Netzfehler/429/5xx, 6 Versuche) und `portal_satici_puani` (04:40, Schnitt und Anzahl der
   sichtbaren Verkäuferbewertungen ohne Testdaten). Kontolöschung entfernt die Einträge.
-- **Ausgeschaltet**, bis Burak `COMPENDUS_REVIEWS_KEY` einträgt: `/usr/local/sbin/kapbeni-bewertung-schluessel.sh` (Quelle `ops/`).
+- **Eingeschaltet seit 23.12.2026** (`COMPENDUS_REVIEWS_KEY` und `COMPENDUS_GEO_URL` sind auf dem Server eingetragen). Neu eintragen: `/usr/local/sbin/kapbeni-bewertung-schluessel.sh` (Quelle `ops/`).
   Vorher KVKK-Ergänzung veröffentlichen (`legal-entwurf/kvkk-ek-portal-degerlendirme.md`, Anwalt). Bei Textänderung `METIN_SURUM` hochsetzen.
 - Die App zeigt die Frage erst mit dem nächsten App-Bau nach 0.32.2.
 
@@ -3630,3 +3630,17 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   zur Prüfung an den Server und werden danach nicht gespeichert; vom Gesicht nur Ergebnis und Ähnlichkeitswert).
 - `hesapSilme`: leert jetzt auch Belegprüfwert, Belegart/-land, Geburtsjahr, bestätigte Telefonnummer, Apple-Id und Bildirim-Schlüssel.
 - „Taslak“-Reste (Übersetzungen, UI-Prüfung) entfernt. Nicht anwaltlich geprüft; Standart sözleşme (KVKK 9) noch nicht unterschrieben.
+
+### 2026-12-24 — Firmenkonto-Wechsel, Privatgrenzen, Satıldı zurücknehmbar (v1.137.0, Burak: „Ja, bauen“)
+- **Satıldı** setzt nur noch der Verkäufer, die 48-Std.-Automatik ist weg. Meldet der Käufer „Evet, aldım“, wird der Verkäufer gefragt
+  (`vazgecti` neu); ohne Antwort bleibt die Anzeige online. „Alıcı vazgeçti“ (`GET /ilanlar/:id/satislar`, `PUT /ilanlar/:id/alici-vazgecti`,
+  `lib/satis.js satisGeri`) stellt sie wieder online, zählt nicht als neue Anzeige. `satis_kayitlari.iptal_at` sperrt Bewertungen in beide
+  Richtungen; abgegebene bleiben (sonst Mittel gegen schlechte Bewertungen). Der Käufer wird informiert und kann erneut melden.
+- **Privatkonten:** 15 aktive, 3 Stück je Anzeige, 60 neue in 12 Monaten (`lib/ilanSinir.js`). Verkauftes per „Yeniden yayınla“ zählt als neu.
+- **Händler-Erkennung** `lib/ticari.js`: 6 Signale → Hinweis → nach 7 Tagen und 2 Signalen Sperre nur für neue Anzeigen → Mensch entscheidet
+  (Admin › Riskli Hesaplar; `POST /firma/itiraz`). Alle Schwellen in Sistem Ayarları, Startwerte sind Annahmen. Meldegrund `ticari_satis`.
+- **Firmenkonto** `routes/firma.js`, `components/kb/FirmaModal.tsx`: Wechsel im selben Konto, kein Zurück, `kurumsal_gecis_at` sperrt ein neues
+  Privatkonto mit derselben Kimlik. Geschenk 30 Tage `kurumsal_super_5` einmal je Steuernummer (`kurumsal_hediye`, nur HMAC), nur beim Wechsel,
+  nicht bei direkter Firmen-Registrierung. Kontoart ändert `PATCH /ayarlar` nicht mehr (409).
+- Rechtstexte Üyelik 2.3, Kurumsal Üyelik 2.5, İlan Verme 1.3, KVKK 2.6; Anwaltsfragen in `genehmigungen.md` Nr. 22. Migration `20270111_01`.
+- **Offen bei Burak:** kostenlose Anzahl und Monatspreise für Firmen. In der App erst ab dem nächsten Bau nach 0.32.2.
