@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.136.15 — 2026-12-23
+
+Länderfreigabe eingebaut (nur beobachten)
+
+- feat(sicherheit): Länderfreigabe eingebaut, Modus aus dem Security-Panel (nur beobachten)
+
 ## 1.136.14 — 2026-12-23
 
 Bewertungslasche oeffnet zuverlaessig bei Mouseover
