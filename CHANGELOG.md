@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.140.1 — 2026-12-24
+
+Rechtstexte: 3-Monats-Aktion im Firmenvertrag, angezeigte Bewertungen aufgenommen
+
+- KVKK: Auswahl und Freigabe der angezeigten Bewertungen, Chronik
+- Rechtstexte: 3-Monats-Aktion im Firmenvertrag, angezeigte Bewertungen in KVKK, Çerez, Gizlilik, Açık Rıza und Künye
+
 ## 1.140.0 — 2026-12-24
 
 Animierter Banner für gewerbliche Verkäufer, 3 Monate bis 5.000 Anzeigen kostenlos, Bewertungsblock vorbereitet
