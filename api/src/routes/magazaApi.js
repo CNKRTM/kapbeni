@@ -49,12 +49,12 @@ router.use(rateLimit({ windowMs: 60000, max: 120, keyGenerator: (req) => 'm' + r
 router.get('/hesap', w(async (req, res) => { const a = await require('../lib/siteAyar').ilanSinirAyar(query);
   res.json({ magaza: req.user.firma_adi, musteri_no: req.user.musteri_no, sinirlar: { saatte_yeni_ilan: a.saatKurumsal, gunde_yeni_ilan: a.gunKurumsal, ayni_anda_yayinda: a.aktifKurumsal, istek_basina_urun: 100 } }); }));
 router.get('/kategoriler', w(async (req, res) => {
-  const K = await require('../lib/yzKategori').katYukle(); const teile = (x) => String(x || '').toLocaleLowerCase('tr').split(/[^\p{L}\p{N}]+/u).map((t) => E.kopf(t)).filter((t) => t.length > 1);
+  const K = await require('../lib/yzKategori').katYukle(); const teile = (x) => String(x || '').toLocaleLowerCase('tr').split(/[^\p{L}\p{N}]+/u).map((t) => ({ r: t, f: E.kopf(t) })).filter((t) => t.f.length > 1);
   const n = teile(String(req.query.ara || '').slice(0, 100)).slice(0, 8), sayfa = Math.max(1, Math.min(100, parseInt(req.query.sayfa, 10) || 1));
-  // Ganzes Wort 3, Wortanfang 2, gebeugte Form („masası“ → Masa) 1; Treffer im eigenen Namen zählen doppelt
-  const punkt = (t, ws) => ws.reduce((m, x) => Math.max(m, x === t ? 3 : t.length > 2 && x.startsWith(t) ? 2 : x.length > 3 && t.startsWith(x) ? 1 : 0), 0);
+  // Ganzes Wort 3 (ohne Sonderzeichen gleich 2, z. B. maşa/masa), gebeugte Form („masası“ → Masa) 2,5, Wortanfang 1,5; kurze Namen mit Treffer zuerst
+  const punkt = (t, ws) => ws.reduce((m, x) => Math.max(m, x.r === t.r ? 3 : x.r.length > 3 && t.r.startsWith(x.r) ? 2.5 : x.f === t.f ? 2 : t.f.length > 2 && x.f.startsWith(t.f) ? 1.5 : 0), 0);
   const offen = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && !k.bereich_gizli);
-  const l = !n.length ? offen.filter((k) => (k.level || 1) === 1) : offen.map((k) => { const ad = teile(k.ad), yol = teile(K.yol(k.id)); let p = 0, wort = 0; for (const t of n) { const a = punkt(t, ad), y = punkt(t, yol); if (y) wort++; p += a + y; } return { k, p: wort * 10 + p, ad: ad.length }; })
+  const l = !n.length ? offen.filter((k) => (k.level || 1) === 1) : offen.map((k) => { const ad = teile(k.ad), yol = teile(K.yol(k.id)); let p = 0, wort = 0; for (const t of n) { const a = punkt(t, ad), y = punkt(t, yol); if (y) wort++; p += a * 2 / Math.sqrt(ad.length || 1) + y / 3; } return { k, p: wort * 3 + p, ad: ad.length }; })
     .filter((x) => x.p).sort((a, b) => b.p - a.p || a.ad - b.ad || a.k.id - b.k.id).map((x) => x.k);
   res.json({ toplam: l.length, sayfa, kategoriler: l.slice((sayfa - 1) * 50, sayfa * 50).map((k) => ({ id: k.id, yol: K.yol(k.id).replace(/ › /g, ' > ') })) });
 }));

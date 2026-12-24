@@ -3673,3 +3673,12 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   (`MAGAZA_DESTEK_EMAIL`), Schlüssel werden geschwärzt, Testkonten lösen keine Mail aus. Zustellung am 24.12. mit einer TEST-Mail geprüft.
 - Migration `20270112_01`. Tests `zzzz_ice_aktarim.test.js` (9), Browser `tests/ui/magaza.js` (über `/root/kp-mgz-ui.sh`), ganze Suite 530/0.
 - **Offen bei Burak:** kostenlose Anzahl und Monatspreise für Firmen, Programm für Fernwartung. KVKK-Text nennt Import, API und Rückruf noch nicht.
+
+### 2026-12-24 — Händler-API nach der Agentenprobe (v1.138.1)
+- Probe auf dem Teststand: ein Claude-Agent (Sonnet) bekam nur den How-to-Text, einen Test-Schlüssel und eine CSV mit 4 Artikeln. 3 online,
+  0 Fehlversuche, der Artikel ohne Preis wurde als offen gemeldet statt geraten. Testkonto samt Anzeigen gelöscht.
+- Daraus: `openapi.json` mit Antwortfeldern, Fehlercodes, Grenzen und Erklärung der Zustände. `GET /kategoriler` sortiert nach Treffergüte,
+  kennt gebeugte Formen („çalışma masası“ → Masa), blättert (`sayfa`, 50 je Seite). `GET /urunler` zeigt Kategorie, Ort, Text, Fotozahl.
+- Nicht erprobt: ChatGPT-Actions (nur Doku geprüft: Schema per Adresse und „Bearer“ gehen; Dateiversand nicht dokumentiert, daher im How-to
+  „Fotos als Internetadresse“) und Exportdateien aus echten fremden Konten (nur nachgebaute Spalten).
+- Hilfe-Mail neu gestaltet: Logo, Anliegen zuerst, Anruf-Knopf, Fehler im Klartext.
