@@ -240,7 +240,7 @@ export default function Paketler({ tip: tipUrl, onTip, onBack }: Props) {
           <article className="kb-card super kb-super-rahmen" aria-hidden="true">
             {/* Fix 27 (Variante A, Burak 20.12.2026): echtes Foto (Unsplash, BILDQUELLEN.md) statt grauer Fläche,
                 Preis/Titel/Ort als Beispiel – alles sichtbar als „Örnek“ gekennzeichnet, keine Zahlen als Fakten */}
-            <div className="ph"><img src="/super/ornek-super-kart.webp" alt="" loading="lazy" width={480} height={480} className="kb-spr-ornek-ph" /><span className="kb-badge sup">★ {t('Süper')}</span><span className="kb-badge orn">{t('Örnek')}</span></div>
+            <div className="ph"><img src="/super/ornek-super-kart.webp" alt="" loading="lazy" width={480} height={480} className="kb-spr-ornek-ph" /><span className="kb-badge sup">★ {t('Süper')}</span><span className="kb-badge rek">{t('Reklam')}</span><span className="kb-badge orn">{t('Örnek')}</span></div>
             <div className="bd">
               <div className="pr">{para(1250)} <small className="kb-spr-ornek-fy">{t('Örnek fiyat')}</small></div>
               <div className="tt">{t('Kablosuz kulaklık, az kullanılmış')}</div>

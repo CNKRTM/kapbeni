@@ -12,6 +12,8 @@ const pruefe = (b, t) => { if (!b) f++; if (!b || process.env.LAUT) console.log(
     const bilder = []; const p = await c.newPage(); p.on('request', (r) => { if (r.url().includes(ORT)) bilder.push(r.url().split('/').pop()); });
     p.on('response', (r) => { if (r.url().includes(ORT)) pruefe(r.status() < 400 && /image/.test(r.headers()['content-type'] || ''), `Bild ${r.url()} ${r.status()}`); });
     p.on('pageerror', (e) => pruefe(false, `${w} ${dil} JS-Fehler ${e.message}`));
+    // Die Security-Werbung hängt am Siegel-Schalter: für die Messung nur in der Antwort einschalten
+    if (CG) await c.route('**/api/auth/yapilandirma*', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...(await a.json()), siegel: { publicId: 'TEST' } } }); });
     await p.goto(BASIS + '/', { waitUntil: 'domcontentloaded' }); await p.locator(`.${K}`).waitFor({ timeout: 20000 }); return { c, p, bilder }; };
   const hin = async (p) => { for (let i = 0; i < (CG ? 7 : 3); i++) { await p.evaluate((K) => document.querySelector('.' + K).scrollIntoView({ block: 'center' }), K); await p.waitForTimeout(500); } };
   const nr = (p) => p.evaluate((K) => [...document.querySelectorAll(`.${K}-s`)].findIndex((e) => e.classList.contains('an')), K);

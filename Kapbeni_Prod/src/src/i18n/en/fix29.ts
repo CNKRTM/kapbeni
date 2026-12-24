@@ -16,7 +16,7 @@ const s: Record<string, string> = {
   'Örnek ilanlar sitenin görünümünü gösterir; satışta değildir. Mesaj, teklif ve satın alma kapalıdır.': 'Sample listings show how the site looks; they are not for sale. Messages, offers and purchases are disabled.',
   'Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez. Önceki mesajlaşmalarına Mesajlar bölümünden ulaşabilirsin.': 'This item has been sold. No new messages or offers can be sent to the seller for this listing. You can find earlier conversations under Messages.',
   'Örnek satıcı': 'Sample seller',
-  'Süper İlanlar öne çıkarılan ilanlardır.': 'Super listings are featured listings.',
+  'Süper İlanlar ücretli reklamlardır.': 'Super listings are paid ads.',
   'Buradaki ilanlar örnektir – sen de ilanını Süper yap.': 'The listings here are samples – make your listing Super too.',
   'Süper İlan nedir? →': 'What is a Super listing? →',
   'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'The listing stays visible with a “Sold” label; new messages and offers are not possible. You can republish it later. Was the item sold?',

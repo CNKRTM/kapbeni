@@ -16,7 +16,7 @@ const s: Record<string, string> = {
   'Örnek ilanlar sitenin görünümünü gösterir; satışta değildir. Mesaj, teklif ve satın alma kapalıdır.': 'Приклади оголошень показують, як виглядає сайт; вони не продаються. Повідомлення, пропозиції та купівля вимкнені.',
   'Bu ürün satıldı. Satıcıya bu ilan için yeni mesaj veya teklif gönderilemez. Önceki mesajlaşmalarına Mesajlar bölümünden ulaşabilirsin.': 'Цей товар продано. За цим оголошенням не можна надіслати продавцю нові повідомлення чи пропозиції. Попередні листування доступні в розділі «Повідомлення».',
   'Örnek satıcı': 'Приклад продавця',
-  'Süper İlanlar öne çıkarılan ilanlardır.': 'Супер-оголошення — це виділені оголошення.',
+  'Süper İlanlar ücretli reklamlardır.': 'Супер-оголошення — це платна реклама.',
   'Buradaki ilanlar örnektir – sen de ilanını Süper yap.': 'Тут показано приклади – зробіть і своє оголошення Супер.',
   'Süper İlan nedir? →': 'Що таке Супер-оголошення? →',
   'İlan "Satıldı" etiketiyle görünür kalır; yeni mesaj ve teklif alınamaz. İstersen sonra yeniden yayınlayabilirsin. Ürün satıldı mı?': 'Оголошення залишається видимим із позначкою «Продано»; нові повідомлення та пропозиції неможливі. Пізніше його можна опублікувати знову. Товар продано?',

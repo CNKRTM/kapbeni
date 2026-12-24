@@ -10,7 +10,7 @@ export default function SuperNot({ ilanlar, style }: { ilanlar: Listing[]; style
     <p className="kb-super-not" style={style} data-testid="super-not">
       <i className="ti ti-star-filled" aria-hidden="true" />
       <span>
-        {t('Süper İlanlar öne çıkarılan ilanlardır.')}
+        {t('Süper İlanlar ücretli reklamlardır.')}
         {ornek && <> {t('Buradaki ilanlar örnektir – sen de ilanını Süper yap.')}</>}
         {' '}<a href="#/paketler">{t('Süper İlan nedir? →')}</a>
       </span>

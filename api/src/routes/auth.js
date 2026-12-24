@@ -55,16 +55,18 @@ router.get('/yapilandirma', async (req, res) => {
   const sosyal = {};
   // Compendus-Siegel (Spur B, 23.12.2026): publicId fürs selbst-injizierende seal.js von security.compendus.com.
   // Leer => kein Siegel/keine Bewertungs-Lasche. Wird gesetzt, sobald Sitzung 60 den publicId für kapbeni.com liefert.
-  let siegel = { publicId: '' };
+  // siegel_sichtbar='0' blendet Siegel, Lasche und Security-Slider aus, ohne die Kennung zu löschen (24.12.2026).
+  let siegel = { publicId: '' }, siegelAus = false;
   try {
     const { rows } = await query("SELECT anahtar, deger FROM site_ayarlari");
     for (const r of rows) {
       if (r.anahtar.startsWith('sosyal_') && /^https:\/\//.test(r.deger)) sosyal[r.anahtar.slice(7)] = r.deger;
       if (r.anahtar === 'odeme_logolari') odeme = { logolar: r.deger === '1' };
       if (r.anahtar === 'siegel_public_id' && r.deger) siegel = { publicId: r.deger };
+      if (r.anahtar === 'siegel_sichtbar' && r.deger === '0') siegelAus = true;
     }
   } catch {}
-  res.json({ turnstile, google, apple, push, odeme, sosyal, siegel });
+  res.json({ turnstile, google, apple, push, odeme, sosyal, siegel: siegelAus ? { publicId: '' } : siegel });
 });
 
 const token = (user) => jwt.sign(

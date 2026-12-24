@@ -110,6 +110,11 @@ const LAUFBAND: [string, string][] = [
 export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct, onToggleFavorite, onOpenSell, onGezgin, onKategori, onKesfet, onPaketler, profilIl, onKurumsalAc, onTopluYukle }: Props) {
   const { kategoriler } = useKategoriAgac()
   const [boosted, setBoosted] = useState<Listing[] | null>(null)
+  // Security-Werbung nur, wenn die Siegel eingeschaltet sind (site_ayarlari siegel_sichtbar; Burak 24.12.2026: aus, bis der Anwalt antwortet)
+  const [siegelAcik, setSiegelAcik] = useState(false)
+  useEffect(() => {
+    ve.get<{ siegel?: { publicId?: string } }>('/auth/yapilandirma').then((d) => setSiegelAcik(!!d?.siegel?.publicId)).catch(() => {})
+  }, [])
   const [filtre, setFiltre] = useState<string>('all')
   const [raster, setRaster] = useState(true)
   const [filtreZaehler, setFiltreZaehler] = useState(0)
@@ -371,7 +376,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       </section>
 
       {/* Burak 24.12.2026: Compendus-Security-Werbung unter Taze ilanlar */}
-      <Suspense fallback={<div style={{ minHeight: 420 }} />}><SecuritySlider /></Suspense>
+      {siegelAcik && <Suspense fallback={<div style={{ minHeight: 420 }} />}><SecuritySlider /></Suspense>}
 
       <section className="kb-sec kb-wrap">
         <div className="kb-sec-h">

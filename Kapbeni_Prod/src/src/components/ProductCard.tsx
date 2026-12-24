@@ -72,6 +72,8 @@ export default function ProductCard({ listing, isGridView, onSelect, onToggleFav
           <span className={`kb-badge${sifir ? ' new' : durumSinifi(listing.durumKod)}`}>{sifir ? '✦ ' + t('Sıfır') : t(listing.condition)}</span>
         )}
         {listing.super && <span className="kb-badge sup">★ {t('Süper')}</span>}
+        {/* Pflicht (Reklam Yönetmeliği m.28/A-2): bezahlte Plätze tragen „Reklam“; hängt am laufenden Süper, kommt und geht von selbst */}
+        {listing.super && <span className="kb-badge rek">{t('Reklam')}</span>}
         {/* D3: Muster-İlan sichtbar kennzeichnen */}
         {listing.ornek && <span className="kb-badge orn" title={t('Örnek ilan (test verisi)')}>{t('Örnek')}</span>}
         {/* Fix-Paket 2 (Punkt 7): Favorit, der nicht mehr veröffentlicht ist – nicht als aktiv zeigen */}
