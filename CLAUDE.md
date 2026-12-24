@@ -3760,4 +3760,4 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Schlüssel nur auf dem Server: `/root/.kapbeni/app-paket.key` (0600). Geht er verloren, braucht es eine neue APK. Store-Bau: eigener Kanal `store`, noch nicht gebaut.
 - Geprüft auf Buraks Handy (Android 16): Update 1.141.0 → 1.142.0 (6 Dateien, 0,3 MB), Start ohne Internet, verfälschtes Manifest abgelehnt,
   absichtlich kaputte Fassung nach 30 s zurückgenommen und nicht erneut geladen, nächste gute Fassung wieder geholt. `--geri` nur an einer Kopie geprüft.
-- **App 0.34.0 (vc 75, `app-v0.34.0`)**: SHA-256 `972832ad…b5de`, nur auf Buraks Handy; `KapBeni-test.apk` auf der Website bleibt 0.32.1, bis Burak es freigibt.
+- **App 0.34.0 (vc 75, `app-v0.34.0`)**: SHA-256 `972832ad…b5de`, auf Buraks Wort („Ja, veröffentlichen“, 24.12.2026) als Test-Download: `KapBeni-test.apk` → 0.34.0, `app_surum` android/test = 0.34.0 (75) mit „Yeni neler var“ in 7 Sprachen (per SQL gesetzt). `KapBeni-testhost.apk` bleibt 0.32.1.
