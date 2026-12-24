@@ -51,12 +51,20 @@ const mit = (wo, f) => w(wo, async (req, res) => { const a = await eigen(req); r
 const SAYI = `(SELECT jsonb_object_agg(d, n) FROM (SELECT s.durum d, count(*)::int n FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id GROUP BY 1) x)`;
 const kurz = (a) => ({ id: a.id, ad: a.ad, kaynak: a.kaynak, durum: a.durum, mesaj: a.mesaj, tekrar_at: a.tekrar_at, created_at: a.created_at, bitis_at: a.bitis_at, sayi: a.sayi || {} });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: DATEI_MAX, files: 1 } }).single('dosya');
-let liest = false;   // eine Datei zur Zeit im Speicher
+// Datei zuerst auf die Platte (langsame Uploads blockieren niemanden), dann eine nach der anderen in den Speicher.
+const EIN = path.join(require('os').tmpdir(), 'kapbeni-aktarim-ein'); fs.mkdirSync(EIN, { recursive: true, mode: 0o700 });
+const upload = multer({ dest: EIN, limits: { fileSize: DATEI_MAX, files: 1 } }).single('dosya');
+let schlange = Promise.resolve();
 router.post('/aktarim', (req, res, next) => {
-  if (liest) return res.status(429).json({ hata: 'Şu anda başka bir dosya okunuyor. Birkaç saniye sonra tekrar dene.', kod: 'MESGUL' });
-  liest = true; res.on('close', () => { liest = false; });
-  upload(req, res, (e) => e ? res.status(400).json({ hata: 'Dosya en fazla 60 MB olabilir.', kod: 'BUYUK' }) : next());
+  let zu = false, frei = () => {}; const weg = () => { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); };
+  res.on('close', () => { zu = true; frei(); weg(); });
+  upload(req, res, (e) => {
+    if (e) return res.headersSent || res.status(400).json({ hata: 'Dosya en fazla 60 MB olabilir.', kod: 'BUYUK' });
+    if (!req.file) return next();
+    const vor = schlange; schlange = new Promise((r) => { frei = r; });
+    vor.then(async () => { if (zu) return frei(); req.file.buffer = await fs.promises.readFile(req.file.path); next(); }).catch(next);
+    if (zu) frei();
+  });
 }, w('aktarim', async (req, res) => {
   if (!req.file) return res.status(400).json({ hata: 'Dosya seçilmedi.', kod: 'BOS' });
   const { rows: [o] } = await query(`SELECT count(*)::int n FROM ice_aktarim WHERE user_id=$1 AND durum IN ('taslak','isleniyor','duraklatildi')`, [req.user.id]);

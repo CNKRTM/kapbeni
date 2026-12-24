@@ -29,7 +29,7 @@ const kodText = (k?: string | null, h?: string | null) => (k && KOD[k] ? t(KOD[k
 const DURUM: Record<string, [string, string]> = { taslak: ['Hazırlanıyor', 'gold'], isleniyor: ['Yükleniyor', 'gold'], duraklatildi: ['Durduruldu', 'red'], bitti: ['Bitti', 'ok'], iptal: ['İptal edildi', ''] }
 const ALAN: [string, string, boolean?][] = [['baslik', 'Başlık', true], ['fiyat', 'Fiyat', true], ['indirimli', 'İndirimli fiyat'], ['aciklama', 'Açıklama'], ['gorsel', 'Fotoğraflar'], ['adet', 'Stok adedi'], ['kategori', 'Kategori'], ['durum', 'Ürün durumu'], ['sku', 'Stok kodu (SKU)'], ['grup', 'Varyant grubu'], ['marka', 'Marka'], ['model', 'Model'], ['sehir', 'Şehir'], ['ilce', 'İlçe']]
 const tl = (n: number | null) => n == null ? '—' : n.toLocaleString(yerel(), { maximumFractionDigits: 2 }) + ' TL'
-const fehlerText = (e: any) => { const k = e?.govde?.kod || e?.kod || e?.data?.kod; return k && KOD[k] ? t(KOD[k]) : t(e?.message || 'İşlem yapılamadı') }
+const fehlerText = (e: any) => { if (e instanceof TypeError) return t('Bağlantı kesildi. İnternetini kontrol edip tekrar dene.'); const k = e?.govde?.kod || e?.kod || e?.data?.kod; return k && KOD[k] ? t(KOD[k]) : t(e?.message || 'İşlem yapılamadı') }
 async function csvLaden(pfad: string, name: string) {
   const r = await fetch('/api' + pfad, { headers: { Authorization: 'Bearer ' + localStorage.getItem('sg_token') } }); if (!r.ok) throw new Error('Dosya indirilemedi.')
   const u = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000)
@@ -177,7 +177,7 @@ function Sonuc({ d, is, tu, yardim }: { d: Detay; is: boolean; tu: (p: string) =
 function Kopya({ text, ad }: { text: string; ad: string }) {
   const [ok, setOk] = useState(false); const ref = useRef<HTMLTextAreaElement>(null)
   const kop = async () => { try { await navigator.clipboard.writeText(text) } catch { ref.current?.select(); document.execCommand('copy') } setOk(true); setTimeout(() => setOk(false), 2000) }
-  return <div className="kb-mgz-kopya"><textarea ref={ref} readOnly value={text} aria-label={ad} rows={Math.min(9, Math.ceil(text.length / 60))} dir="ltr" /><button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={kop}><i className={`ti ${ok ? 'ti-check' : 'ti-copy'}`} /> {ok ? t('Kopyalandı') : t('Kopyala')}</button></div>
+  return <div className="kb-mgz-kopya"><textarea ref={ref} readOnly value={text} aria-label={ad} rows={Math.min(9, Math.max(2, Math.ceil(text.length / 60)))} dir={text.includes('\n') ? 'auto' : 'ltr'} /><button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={kop}><i className={`ti ${ok ? 'ti-check' : 'ti-copy'}`} /> {ok ? t('Kopyalandı') : t('Kopyala')}</button></div>
 }
 function Api({ yardim }: { yardim: () => void }) {
   const [l, setL] = useState<any[]>([]); const [neu, setNeu] = useState(''); const [ad, setAd] = useState(''); const [hata, setHata] = useState(''); const [is, setIs] = useState(false); const [sil, setSil] = useState<number | null>(null)

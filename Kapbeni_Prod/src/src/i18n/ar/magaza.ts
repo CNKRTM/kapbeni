@@ -142,5 +142,6 @@ const s: Record<string, string> = {
   "Şifreli ZIP dosyası okunamaz.": "لا يمكن قراءة ملف ZIP مشفّر.",
   "Şifreni veya API anahtarını yazma. Bunları telefonda da sormayız.": "لا تكتب كلمة مرورك أو مفتاح API. ولن نطلبهما عبر الهاتف أيضًا.",
   "Şu anda başka bir dosya okunuyor. Birkaç saniye sonra tekrar dene.": "يُقرأ ملف آخر الآن. حاول بعد بضع ثوانٍ.",
+  "Bağlantı kesildi. İnternetini kontrol edip tekrar dene.": "انقطع الاتصال. تحقق من الإنترنت وحاول مرة أخرى.",
 }
 export default s

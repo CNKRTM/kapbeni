@@ -1144,9 +1144,9 @@ async function ytSil(id){
 }
 
 async function vYzOneriler(){
-  const {q}=aktuelleRoute(); const durum=q.get('durum')||'', tur=q.get('tur')||'';
+  const {q}=aktuelleRoute(); const durum=q.get('durum')||'', tur=q.get('tur')||'', kaynak=q.get('kaynak')||'';
   Vloading();
-  const p=new URLSearchParams(); if(durum) p.set('durum',durum); if(tur) p.set('tur',tur);
+  const p=new URLSearchParams(); if(durum) p.set('durum',durum); if(tur) p.set('tur',tur); if(kaynak) p.set('kaynak',kaynak);
   const [oz,L]=await Promise.all([api('/yz/ozet').catch(()=>null),api('/yz/oneriler?'+p).catch(()=>null),yzCanli()]);
   if(!oz||!Array.isArray(L)) return;
   const yaz=darf('kategoriler','duzenle'), a=oz.ayarlar, b=oz.bulut, sup=ROL_KOD==='super_admin';
@@ -1163,7 +1163,7 @@ async function vYzOneriler(){
     <td>${yzBadge(...(YZ_DURUM[o.durum]||[o.durum,'gray']))}${o.hedef_ad?`<div style="font-size:11.5px;color:#64748b">→ ${escH(o.hedef_ad)}</div>`:''}</td>
     <td>${o.kategori_id?ceviri(o):''}</td>
     <td style="text-align:center">${o.kategori_id?+o.ilan_sayisi:'—'}</td>
-    <td style="font-size:12px;color:#64748b">${escH(o.kaynak)}${o.musteri_no?`<div><a href="#/musteri/${encodeURIComponent(o.musteri_no)}">${escH(o.musteri_no)}</a></div>`:''}</td>
+    <td style="font-size:12px;color:#64748b">${o.kaynak==='aktarim'?yzBadge('Toplu yükleme','amber'):escH(o.kaynak)}${o.musteri_no?`<div><a href="#/musteri/${encodeURIComponent(o.musteri_no)}">${escH(o.musteri_no)}</a></div>`:''}</td>
     <td style="font-size:12px;color:#64748b;white-space:nowrap">${fmtDateTime(o.olusturma)}</td>
     <td style="white-space:nowrap">${yaz?aktion(o):''}</td></tr>`;
   const kopf='<thead><tr><th>Ad / yol</th><th>Tür</th><th>Durum</th><th>Çeviri</th><th style="text-align:center">İlan</th><th>Kaynak</th><th>Tarih</th><th></th></tr></thead>';
@@ -1207,6 +1207,7 @@ async function vYzOneriler(){
     <div class="card"><div class="card-body"><div class="mf-bar">
       <div><label for="yo-tur">Tür</label><select id="yo-tur" onchange="yoFiltre()">${opt([['','Tümü'],['ana_otomatik','Otomatik ana kategori ('+zahl('ana_otomatik')+')'],['alt_otomatik','Otomatik alt kategori ('+zahl('alt_otomatik')+')'],['alt_oneri','Alt kategori önerisi ('+zahl('alt_oneri')+')'],['ana_oneri','Ana kategori önerisi ('+zahl('ana_oneri')+')']],tur)}</select></div>
       <div><label for="yo-durum">Durum</label><select id="yo-durum" onchange="yoFiltre()">${opt([['','Tümü'],...Object.entries(YZ_DURUM).map(([k,v])=>[k,v[0]+' ('+zahl('',k)+')'])],durum)}</select></div>
+      <div><label for="yo-kaynak">Kaynak</label><select id="yo-kaynak" onchange="yoFiltre()">${opt([['','Tümü'],['aktarim','Toplu yükleme / API']],kaynak)}</select></div>
     </div></div></div>
     <p class="section-title" style="margin:4px 0 0">Bekleyen öneriler (${bekleyen.length})</p>
     ${tabelle(bekleyen,o=>`<button class="btn btn-success btn-sm" onclick="yoKabul(${+o.id})">Kabul</button>
@@ -1226,7 +1227,7 @@ async function vYzOneriler(){
   </div>`);
 }
 function yoFiltre(){
-  const p=new URLSearchParams(); if(el('yo-tur').value) p.set('tur',el('yo-tur').value); if(el('yo-durum').value) p.set('durum',el('yo-durum').value);
+  const p=new URLSearchParams(); if(el('yo-tur').value) p.set('tur',el('yo-tur').value); if(el('yo-durum').value) p.set('durum',el('yo-durum').value); if(el('yo-kaynak').value) p.set('kaynak',el('yo-kaynak').value);
   history.replaceState(null,'','#/yzoneriler'+(p.toString()?'?'+p:'')); vYzOneriler();
 }
 async function yoAyarKaydet(){
@@ -2299,6 +2300,19 @@ async function dgSikayetler(id){
 // P5: Verlauf (Kundennachrichten + Admin-Antworten aus ticket_yanıtlar), neue Kundennachrichten markiert, alles escaped
 const TICKET_DURUM={acik:['amber','Yanıt bekliyor'],cevaplandi:['green','Yanıtlandı'],kapali:['gray','Kapalı'],bekliyor:['amber','Bekliyor']};
 let _ticketFilter='acik';
+// Burak 23.12.2026: Hilfe aus „Mağazam“ – Telefon, Rückruf, Fernwartung und Importprotokoll
+function ticketMagaza(t){
+  if(t.kaynak!=='magaza') return '';
+  const e=t.ek||{}, a=e.aktarim, z=(k,v)=>v?`<div><b>${k}:</b> ${escH(String(v))}</div>`:'';
+  const sayi=a&&a.sayi?Object.entries(a.sayi).map(([k,v])=>k+' '+v).join(' · '):'';
+  return `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#334155;line-height:1.7;overflow-wrap:anywhere">
+    <span class="badge amber">Mağaza</span>
+    ${t.telefon?`<div><b>Telefon:</b> <a href="tel:${escH(t.telefon)}">${escH(t.telefon)}</a></div>`:''}
+    ${z('Geri arama',e.geri_arama?'İstiyor'+(e.zaman?' · '+e.zaman:''):'İstemiyor')}${z('Uzaktan bağlantı',e.uzaktan?'Kabul ediyor (telefonda anlaşarak)':'')}
+    ${a?z('Yükleme','#'+a.id+' '+(a.ad||'')+' · '+(a.kaynak||'')+' · '+(a.durum||''))+z('Sonuç',sayi)+z('Uyarı',a.mesaj)+z('Sütunlar',(a.basliklar||[]).join(', '))+
+      ((a.hatalar||[]).length?`<details style="margin-top:4px"><summary style="cursor:pointer">Tamamlanamayan satırlar (${a.hatalar.length})</summary>${a.hatalar.map(h=>`<div style="font-size:12px">${+h.sira}. ${escH(h.baslik||h.sku||'—')}: ${escH([h.kod,h.hata].filter(Boolean).join(' – '))}</div>`).join('')}</details>`:''):''}
+  </div>`;
+}
 async function vDestekTickets(){
   Vloading();
   const hepsi=await api('/support-tickets').catch(()=>[]);
@@ -2330,6 +2344,7 @@ async function vDestekTickets(){
             </div>
             <p style="font-weight:700;color:#1a2e4a;font-size:15px;margin-bottom:4px" dir="auto">${escH(t.konu||'')}</p>
             <p style="font-size:12.5px;color:#64748b;margin-bottom:10px">${escH(t.isim||'')} · ${escH(t.email||'')} · ${fmtDate(t.created_at)}${t.user_id?' · üye':' · üye değil'}</p>
+            ${ticketMagaza(t)}
             <div style="display:flex;flex-direction:column;gap:8px">${verlauf.map(m=>balon(m,yeniMi(m))).join('')}</div>
           </div>
           ${yetki?`<div style="display:flex;flex-direction:column;gap:8px;min-width:200px">
