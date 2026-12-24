@@ -41,7 +41,7 @@ const SPEICHER_MS = 24 * 60 * 60 * 1000;
 // User-Agent aus Admin → Entegrasyonlar → Nominatim (Standard wie bisher).
 async function nominatimUA() {
   try { const a = await require('../lib/entegrasyon').ayar('nominatim'); if (a.mod === 'disabled') throw Object.assign(new Error('Konum servisi devre dışı'), { devreDisi: true }); return a.degerler.userAgent; }
-  catch (e) { if (e.devreDisi) throw e; return 'KapBeni/1.0 (+https://kapbeni.com; destek@kapbeni.com)'; }
+  catch (e) { if (e.devreDisi) throw e; return 'KapBeni/1.0 (+https://kapbeni.com; destek@compendus.com)'; }
 }
 
 // Nominatim erlaubt hoechstens eine Anfrage je Sekunde.

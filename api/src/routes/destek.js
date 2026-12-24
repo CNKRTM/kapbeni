@@ -12,7 +12,7 @@ const { sendWhatsApp } = require('../utils/whatsapp');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ONCELIK = new Set(['dusuk', 'normal', 'yuksek', 'acil']);
 const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ADMIN_POSTA = () => process.env.ADMIN_EMAIL || 'destek@kapbeni.com';
+const ADMIN_POSTA = () => process.env.ADMIN_EMAIL || 'destek@compendus.com';
 // Testdaten verschicken keine Mails (Testkonten bzw. Testadressen)
 const TEST_ADRES = /@test\.kapbeni\.com$|\.invalid$|\.local$/i;
 

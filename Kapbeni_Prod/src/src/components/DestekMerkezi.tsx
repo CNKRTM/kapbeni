@@ -649,9 +649,9 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
               <i className="ti ti-phone text-sm" />
               <bdi dir="ltr">{SIRKET.telefon}</bdi>
             </a>
-            <a href="mailto:destek@kapbeni.com" className="flex items-center gap-2 text-xs font-semibold text-white/90 min-h-[36px]">
+            <a href="mailto:destek@compendus.com" className="flex items-center gap-2 text-xs font-semibold text-white/90 min-h-[36px]">
               <i className="ti ti-mail text-sm" />
-              destek@kapbeni.com
+              destek@compendus.com
             </a>
           </div>
         </div>
@@ -703,9 +703,9 @@ export default function DestekMerkezi({ onClose, musteriNo, initialTab = 'talepl
               <i className="ti ti-phone" />
               <bdi dir="ltr">{SIRKET.telefon}</bdi>
             </a>
-            <a href="mailto:destek@kapbeni.com" className="kb-lnk" style={{ color: 'var(--ink2)', minHeight: 44, fontSize: 12.5 }}>
+            <a href="mailto:destek@compendus.com" className="kb-lnk" style={{ color: 'var(--ink2)', minHeight: 44, fontSize: 12.5 }}>
               <i className="ti ti-mail" />
-              destek@kapbeni.com
+              destek@compendus.com
             </a>
           </div>
         </div>

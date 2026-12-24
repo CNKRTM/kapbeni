@@ -94,8 +94,8 @@ const SAGLAYICILAR = [
     modlar: ['disabled', 'live'], varsayilanMod: 'disabled',
     alanlar: [
       { key: 'apiKey', label: 'API Key', secret: true, zorunlu: true, env: 'RESEND_API_KEY' },
-      { key: 'from', label: 'Gönderen (From)', zorunlu: true, env: 'RESEND_FROM', placeholder: 'Kap Beni <noreply@kapbeni.com>' },
-      { key: 'replyTo', label: 'Reply-To', env: 'RESEND_REPLY_TO', placeholder: 'destek@kapbeni.com' },
+      { key: 'from', label: 'Gönderen (From)', zorunlu: true, env: 'RESEND_FROM', placeholder: 'Kap Beni <destek@compendus.com>' },
+      { key: 'replyTo', label: 'Reply-To', env: 'RESEND_REPLY_TO', placeholder: 'destek@compendus.com' },
     ] },
   { key: 'turnstile', ad: 'Cloudflare Turnstile', aciklama: 'Bot koruması: admin girişi, şifre sıfırlama, müşteri giriş/kayıt', kategori: 'guvenlik', ikon: '🛡️',
     modlar: ['disabled', 'test', 'live'], varsayilanMod: 'test',
@@ -167,8 +167,8 @@ const SAGLAYICILAR = [
   { key: 'nominatim', ad: 'Nominatim (OSM)', aciklama: '“Konumu Kullan”: koordinattan il/ilçe', kategori: 'harita', ikon: '🗺️',
     modlar: ['disabled', 'live'], varsayilanMod: 'live',
     alanlar: [
-      { key: 'userAgent', label: 'User-Agent', zorunlu: true, varsayilan: 'KapBeni/1.0 (+https://kapbeni.com; destek@kapbeni.com)' },
-      { key: 'email', label: 'İletişim e-postası', varsayilan: 'destek@kapbeni.com' },
+      { key: 'userAgent', label: 'User-Agent', zorunlu: true, varsayilan: 'KapBeni/1.0 (+https://kapbeni.com; destek@compendus.com)' },
+      { key: 'email', label: 'İletişim e-postası', varsayilan: 'destek@compendus.com' },
     ] },
 ];
 const tanim = (key) => SAGLAYICILAR.find((s) => s.key === key);

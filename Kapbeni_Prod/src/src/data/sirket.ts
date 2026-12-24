@@ -33,7 +33,7 @@ export const SIRKET: {
   telefon: '0(324) 606 05 23',
   telefonHref: 'tel:+903246060523',
   eposta: 'info@compendus.com',
-  destekEposta: 'destek@kapbeni.com',
+  destekEposta: 'destek@compendus.com',
   web: 'https://compendus.com',
   kep: 'compendusbilisimteknolojileri@hs01.kep.tr',
   vkn: '2111094303',

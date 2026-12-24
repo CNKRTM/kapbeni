@@ -3736,3 +3736,9 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   12 neueste ohne Sternfilter, Freigabe durch das Unternehmen, IP beim Laden, keine Cookies). Angaben von der Security-Sitzung aus deren Code;
   ändert sich der Block dort, müssen die Texte nachgezogen werden. Alte Fassungen in `arsiv/`. Noch nicht vom Anwalt geprüft.
 - `tests/ui/rechtsseiten.js` läuft auf VM 102 nicht (sucht `~/.cache/ms-playwright`).
+
+### 2026-12-24 — Überall destek@compendus.com (v1.140.2, Burak: „keine Mailadresse mit @kapbeni.com“)
+- Support-Adresse in Website, Rechtstexten (`sirket_destekEposta`), Hilfe (7 Sprachen), Admin und Ticket-Meldungen; Absender und Antwortadresse der
+  automatischen Mails (Resend, Domain compendus.com dort verifiziert): `Kap Beni <destek@compendus.com>`. Migration `20270115_01_destek_eposta.sql`.
+- Bleibt: `@test.kapbeni.com` (Testkonten) und die letzte SMS-Zeile „@kapbeni.com #123456“ (Web-Adresse für das automatische Ausfüllen, kein Postfach).
+- Test `zzzz_eposta_adresi`. Ältere Fassungen in `legal/arsiv` und alte Migrationen unverändert.
