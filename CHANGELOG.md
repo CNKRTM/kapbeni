@@ -2,6 +2,15 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.143.0 — 2026-12-24
+
+Werbeslider von Compendus Security unter Taze ilanlar
+
+- Security-Slider: Typen, 320 px, Doku
+- Werbeslider von Compendus Security unter Taze ilanlar
+- Doku: App 0.34.0 als Test-Download bereitgestellt
+- Doku: Selbst-Aktualisierung der App geprüft
+
 ## 1.142.0 — 2026-12-24
 
 App-Oberfläche aktualisiert sich selbst: neue Seiten und Werbung ohne neue App-Version
