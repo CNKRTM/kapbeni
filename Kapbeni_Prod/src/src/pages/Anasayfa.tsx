@@ -14,7 +14,7 @@
 //   7. Tüm kategoriler        Kacheln mit Icon, Name, ersten 3 Gruppen → Gezgin
 //   8. App-Block              Handy-Animation + Original-Badges   (components/kb/UygulamaBlok)
 // ════════════════════════════════════════════════════════════════════════════
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { ve, ilanZuListing, type Listing } from '../api'
 import { aramaYap, type AramaFiltre } from '../api/arama'
 import { useKategoriAgac, KATEGORI_FOTO } from '../data/kategoriAgac'
@@ -34,6 +34,8 @@ import KbSlider from '../components/kb/KbSlider'
 import SuperNot from '../components/kb/SuperNot'   // Fix 29: Erklärhinweis (Örnek-Teil nur mit Örnek-Karten)
 import { t, yerel } from '../lib/dil'
 import { useIller, tuerkischGleich } from '../data/iller'
+// Eigener Chunk (rund 50 KB Siegelgrafik); lässt er sich nicht laden, fehlt nur die Werbung
+const SecuritySlider = lazy(() => import('../components/kb/SecuritySlider').catch(() => ({ default: () => null })))
 
 // Sammelliste 4 (P24, Burak 06.12.2026): Am Handy (< 700 px, App und Browser) füllen Banner + „Trend Kategoriler“
 // genau den ersten Bildschirm; die nächste Überschrift („Öne çıkan“) beginnt erst beim Scrollen. Kein fester
@@ -368,6 +370,8 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
         )}
       </section>
 
+      {/* Burak 24.12.2026: Compendus-Security-Werbung unter Taze ilanlar */}
+      <Suspense fallback={<div style={{ minHeight: 420 }} />}><SecuritySlider /></Suspense>
 
       <section className="kb-sec kb-wrap">
         <div className="kb-sec-h">

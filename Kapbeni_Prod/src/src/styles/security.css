@@ -1,0 +1,93 @@
+/* Werbeslider Compendus Security (Burak 24.12.2026), Vorlage docs/ui_entwurf/banner-security/banner.css */
+.cg{--rot:#E31E24;--ink:#0F172A;--dauer:6.5s;position:relative;overflow:hidden;isolation:isolate;border-radius:22px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,22,30,.05),0 6px 22px rgba(20,22,30,.1);font-family:var(--kb-font,"Plus Jakarta Sans",system-ui,sans-serif);touch-action:pan-y}
+.cg *{box-sizing:border-box}
+.cg-logo{position:absolute;z-index:4;left:30px;top:22px;width:156px;height:auto}
+.cg-r{position:absolute;z-index:4;right:14px;top:12px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.94);color:#334155;font-size:11.5px;line-height:1.5;font-weight:700}
+.cg-buhne{display:grid;overflow:hidden}
+.cg-s{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) 620px;min-height:304px;background:var(--fl);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+.cg-s.an{opacity:1;visibility:visible;z-index:1;transition:opacity .5s}
+.cg-t{padding:70px 88px 16px 30px;align-self:center}
+.cg-e{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.4;font-weight:800;color:var(--ak)}.cg-e i{font-size:18px}
+.cg h3{margin:5px 0 6px;font-size:27px;line-height:1.16;font-weight:800;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
+.cg p{margin:0;font-size:14.5px;line-height:1.5;color:#334155;text-wrap:pretty}
+.cg-b{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:13px;padding:0 20px;border-radius:999px;background:var(--rot);color:#fff;font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap;transition:background .2s}
+.cg-b:hover{background:#B4131A}.cg-b i{font-size:17px}
+.cg a:focus-visible,.cg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+.cg-m{position:relative}
+.cg-f{position:absolute;inset:0;overflow:hidden;clip-path:polygon(64px 0,100% 0,100% 100%,0 100%)}
+
+.cg-l{display:flex;align-items:stretch;gap:4px;padding:0 14px 0 10px;background:#fff}
+.cg-l button{border:0;background:none;color:#475569;font:inherit;cursor:pointer}
+.cg-p{flex:none;width:44px;font-size:18px!important}
+.cg-tabs{flex:1;display:flex;min-width:0}
+.cg-tabs button{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 4px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.cg-tabs button i{font-size:18px}
+.cg-tabs button:hover,.cg-tabs [aria-current]{color:var(--ak)}
+.cg-tabs button::before,.cg-tabs button::after{content:"";position:absolute;left:5px;right:5px;top:0;height:3px;border-radius:3px;background:#E5E7EB}
+.cg-tabs button::after{background:var(--ak);transform:scaleX(0);transform-origin:0 50%}
+.cg-tabs [aria-current]::after{transform:none}
+
+@media(max-width:1199px){.cg-s{grid-template-columns:minmax(0,1fr) 46%}.cg-t{padding-right:76px}.cg h3{font-size:24px}.cg-tabs button span{display:none}}
+@media(max-width:899px){.cg-t{padding-left:22px;padding-right:66px}.cg-logo{left:22px}.cg h3{font-size:21px}.cg p{font-size:14px}}
+@media(max-width:699px){
+  .cg-logo{left:10px;top:9px;width:122px;padding:5px 8px;border-radius:10px;background:#fff}
+  .cg-r{right:10px;top:10px;font-size:11px;padding:2px 9px}
+  .cg-s{grid-template-columns:minmax(0,1fr);grid-template-rows:172px 1fr;min-height:0}
+  .cg-m{grid-row:1;overflow:hidden}.cg-t{grid-row:2;align-self:start;padding:12px 18px 12px}
+  .cg-f{clip-path:none}
+  .cg h3{font-size:20px;margin:3px 0 4px}.cg p{font-size:13.5px;line-height:1.45}
+  .cg-b{margin-top:10px;width:100%;justify-content:center}
+  .cg-l{padding:0 14px 0 4px}.cg-tabs{align-items:center}
+  .cg-tabs button{flex:1 1 0;min-height:44px;padding:0}.cg-tabs button i{display:none}
+  .cg-tabs button::before,.cg-tabs button::after{left:2px;right:2px;top:20px;height:4px}
+}
+/* Bewegung nur mit .laeuft (setzt banner.js, nicht bei „Bewegung reduzieren“) */
+@media(prefers-reduced-motion:no-preference){
+  .laeuft .cg-tabs [aria-current]::after{animation:cg-zeit var(--dauer) linear both}
+  .cg.halt .cg-tabs [aria-current]::after,.cg.weg *,.cg.weg *::after{animation-play-state:paused!important}
+}
+@keyframes cg-hoch{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+@keyframes cg-meldung{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes cg-zeit{from{transform:scaleX(0)}to{transform:none}}
+
+/* ── Zeichenfläche: Maße in --u, 620 × 304 Einheiten ── */
+.cg{--u:1px;--navy:#023652;--mint:#047857}
+.cg-f{background:radial-gradient(circle at 70% 40%,#0A4C72,var(--navy) 70%)}
+.cg-f::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/28px 28px}
+.cg-z{position:absolute;right:0;top:0;width:calc(var(--u)*620);height:calc(var(--u)*304)}
+.cg-z>*{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*var(--y));width:calc(var(--u)*var(--w));height:auto;max-width:none}
+.cg-tel{filter:drop-shadow(0 10px 20px rgba(0,0,0,.4))}
+.cg-si svg{display:block;width:100%;height:auto;overflow:visible}
+.cg-ka{border-radius:calc(var(--u)*14);background:#fff;color:#0F172A;box-shadow:0 10px 26px rgba(0,0,0,.28);overflow:hidden}
+.cg-kopf{display:flex;align-items:center;gap:.5em;padding:.7em 1em;background:#E8F0F6;color:#023652;font-size:calc(var(--u)*13);font-weight:700}
+.cg-zeile{position:relative;display:flex;align-items:center;gap:.7em;padding:.62em 1em;border-top:1px solid #E5E7EB;font-size:calc(var(--u)*14);line-height:1.4;font-weight:600}
+.cg-zeile i{font-size:1.35em;color:var(--mint)}
+.cg-zeile .cg-warn{color:#B45309}
+.cg-scan{position:absolute;left:0;right:0;top:0;height:calc(var(--u)*40);background:linear-gradient(transparent,rgba(16,185,129,.28));border-bottom:2px solid #10B981;opacity:0}
+.cg-pap{border-radius:calc(var(--u)*6);box-shadow:0 12px 28px rgba(0,0,0,.4);transform:rotate(var(--d))}
+.cg-yo{display:flex;align-items:center;gap:calc(var(--u)*12);padding:calc(var(--u)*12) calc(var(--u)*14)}
+.cg-yo>i{display:grid;place-items:center;flex:none;width:calc(var(--u)*42);height:calc(var(--u)*42);border-radius:50%;background:#E6F8F1;color:var(--mint);font-size:calc(var(--u)*22)}
+.cg-yo span{flex:1;display:grid;gap:calc(var(--u)*6)}.cg-yo b{color:#F59E0B;font-size:calc(var(--u)*19);line-height:1;letter-spacing:.08em}
+.cg-yo em{height:calc(var(--u)*7);border-radius:9px;background:#E5E7EB}.cg-yo em:last-child{width:62%}
+.cg-kreis{display:grid;place-items:center;align-content:center;height:calc(var(--u)*138)!important;border-radius:50%;background:linear-gradient(135deg,#E31E24,#B4131A);color:#fff;box-shadow:0 0 0 calc(var(--u)*14) rgba(255,255,255,.1),0 0 0 calc(var(--u)*30) rgba(255,255,255,.06);font-size:calc(var(--u)*46);font-weight:800;line-height:1}.cg-kreis small{font-size:.3em;margin-top:.4em}
+.cg-chip{display:flex;align-items:center;gap:.45em;width:max-content!important;padding:.55em .9em;border-radius:99px;background:#fff;color:#023652;font-size:calc(var(--u)*14.5);font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.25);white-space:nowrap}.cg-chip i{color:var(--mint);font-size:1.3em}
+.cg-orn{position:absolute;right:14px;bottom:9px;font-size:11px;font-weight:600;color:#fff}
+@media(max-width:1199px){.cg{--u:.78px}.cg-z{top:calc(50% - var(--u)*152)}}
+@media(max-width:899px){.cg{--u:.62px}}
+@media(max-width:699px){
+  .cg{--u:.46px}.cg-z{left:calc(50% - var(--u)*320);right:auto;top:auto;bottom:0;height:calc(var(--u)*290)}
+  #cg-test{--u:.6px}#cg-test .cg-z{left:calc(50% - var(--u)*345);bottom:calc(var(--u)*-64)}
+  #cg-yorum{--u:.54px}#cg-yorum .cg-z{bottom:calc(var(--u)*-44)}
+  .cg-orn{right:6px;bottom:6px;font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(1,30,49,.88)}
+}
+@media(max-width:374px){.cg-r{font-size:10px;padding:2px 7px}.cg-logo{width:108px}}
+@media(prefers-reduced-motion:no-preference){
+  .laeuft .an .cg-z>*{animation:cg-auf .7s cubic-bezier(.2,.8,.25,1) calc(.1s + var(--i,0)*.18s) both}
+  .laeuft .an .cg-zeile i{animation:cg-punkt .35s ease-out calc(.8s + var(--n)*.42s) both}
+  .laeuft .an .cg-scan{animation:cg-scan 2.6s linear .7s both}
+}
+@keyframes cg-auf{from{opacity:0;transform:translateY(calc(var(--u)*60)) rotate(var(--d,0deg))}to{opacity:1;transform:rotate(var(--d,0deg))}}
+@keyframes cg-punkt{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes cg-scan{0%{opacity:1;transform:none}92%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--u)*226))}}
+@media(max-width:340px){.cg-logo{width:78px;left:7px}.cg-r{right:6px;padding:2px 6px}}
