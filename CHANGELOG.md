@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.140.3 — 2026-12-24
+
+KVKK: Anzeige- und Freigaberegeln der Bewertungen genau
+
+- KVKK 2.8: Anzeige- und Freigaberegeln der Bewertungen genau
+
 ## 1.140.2 — 2026-12-24
 
 Überall destek@compendus.com, auch als Absender der Mails
