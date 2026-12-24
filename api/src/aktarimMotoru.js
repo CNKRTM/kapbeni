@@ -6,7 +6,9 @@
 //  GET /saglik → { ok, calisiyor }
 // ════════════════════════════════════════════════════════════════════════════
 const os = require('os');
-try { os.setPriority(0, 10); } catch { /* ohne Recht: normale Priorität */ }   // vor dem Start weiterer Threads
+// Linux: Priorität gilt je Thread. PM2 hat beim Start schon welche angelegt (dort läuft die Bildbearbeitung), daher alle setzen.
+let faeden = [0]; try { faeden = require('fs').readdirSync('/proc/self/task').map(Number); } catch { /* kein Linux */ }
+for (const t of faeden) { try { os.setPriority(t, 10); } catch { /* ohne Recht: normale Priorität */ } }
 require('dotenv').config({ path: '/etc/kapbeni.env' });
 require('sharp').concurrency(1);
 const { pool } = require('./db/pool');
