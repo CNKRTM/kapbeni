@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.140.0 — 2026-12-24
+
+Animierter Banner für gewerbliche Verkäufer, 3 Monate bis 5.000 Anzeigen kostenlos, Bewertungsblock vorbereitet
+
+- Bewertungsblock auf der Startseite zwischen App-Block und Fußbereich
+- Banner: Fensterwechsel, Zahl auf Aserbaidschanisch, Weg zum Sammel-Upload
+- Banner für gewerbliche Verkäufer unter Trend Kategoriler, Startaktion 3 Monate bis 5.000 Anzeigen
+
 ## 1.139.2 — 2026-12-24
 
 Große Fotos werden sofort verkleinert, Originale bleiben nicht auf dem Server
