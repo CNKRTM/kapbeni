@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.144.2 — 2026-12-24
+
+KVKK 2.9: niedriger Schnitt blendet den Bewertungsblock nicht aus
+
+- KVKK 2.9: niedriger Schnitt blendet den Bewertungsblock nicht aus
+
 ## 1.144.1 — 2026-12-24
 
 Kammer in Künye und Footer
