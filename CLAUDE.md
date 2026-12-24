@@ -3767,3 +3767,11 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   Texte `i18n/*/security.ts`; Entwurf `docs/ui_entwurf/banner-security`. Steuerung beider Werbeslider gemeinsam in `lib/werbeSlider.ts` (`ck`/`cg`).
 - „Reklam“, „Örnek görünüm“ und „ÖRNEK“ stehen lassen (erfundene Beispiele). Links mit `?lang=` tr/de/en (az → tr, übrige → en). Siegel und Muster bleiben türkisch.
 - Test `SLIDER=cg … tests/ui/cankartim.js`. „Taze ilanlar“ lädt endlos nach: Der Slider steht erst nach der letzten Anzeige.
+
+### 2026-12-24 — Siegel und Security-Slider ausgeblendet, „Reklam“ auf Süper İlan (v1.144.0, Burak: „Ja, ausblenden“)
+- Schalter `site_ayarlari.siegel_sichtbar` (`0` = aus, `1` = an, Migration `20270116_01`): Bei `0` liefert `/auth/yapilandirma` eine leere
+  `siegel.publicId`; Fußzeilen-Siegel, `SiegelLasche` und `SecuritySlider` erscheinen nicht (Web und App). Erst nach der Anwaltsantwort wieder an
+  (Güven Damgası Tebliği m.12, `genehmigungen.md` #23). Der Bewertungsblock hängt nicht daran und bleibt sichtbar.
+- „Reklam“ (`.kb-badge.rek`, 7 Sprachen, `i18n/*/cankartim.ts`) steht auf jeder Karte mit laufendem Süper direkt über „Süper“; kommt und geht mit
+  `listing.super`, nichts von Hand. Pflicht nach Reklam Yönetmeliği m.28/A-2: nie entfernen. `SuperNot` sagt „ücretli reklamlardır“.
+- Test `tests/ui/siegel_reklam.js`; `SLIDER=cg … cankartim.js` schaltet den Slider nur in der Testantwort ein.
