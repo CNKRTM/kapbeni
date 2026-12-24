@@ -3745,3 +3745,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - v1.140.3, `kvkk` 2.8: Bewertungsblock genauer (Schnitt unter 2,9 oder ungültiges Siegel → Block weg, Prüfseite bleibt; Note aus 12 Monaten; fünf
   Ablehnungsgründe; „Doğrulanmış kullanıcı“ = persönlicher Einladungslink, keine Prüfung des Verkaufs). Nie „nur nach bestätigtem Verkauf“ zusagen,
   solange bei Security der Weg für Bestellseiten für Portale offen ist.
+
+### 2026-12-24 — Cankartım-Werbeslider (v1.141.0, Burak: „darunter“, Platz per Screenshot markiert)
+- Startseite zwischen Kimlik-Band und „Taze ilanlar“: `components/kb/CankartimSlider.tsx`, `styles/cankartim.css`, Bilder `public/cankartim/`, Texte
+  `i18n/*/cankartim.ts` (Übersetzungen von Claude, nicht muttersprachlich geprüft). Zwölf Themen je 6,5 s; Schild „Reklam · cankartim.com“ bleibt.
+- Arabisch: Aufbau bleibt ltr, nur Texte rtl. Handybilder im Slider sind türkisch. Test `tests/ui/cankartim.js`.

@@ -27,6 +27,7 @@ import BewertungsBlock from '../components/kb/BewertungsBlock'
 import KimlikBand from '../components/kb/KimlikBand'
 import DuyuruBandi from '../components/kb/DuyuruBandi'
 import KurumsalBanner from '../components/kb/KurumsalBanner'
+import CankartimSlider from '../components/kb/CankartimSlider'
 import { useIcerik, metin } from '../lib/icerik'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
@@ -288,6 +289,9 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       <section className="kb-sec kb-wrap">
         <KimlikBand />
       </section>
+
+      {/* Burak 24.12.2026: Cankartım-Werbung zwischen Kimlik-Band und Taze ilanlar */}
+      <CankartimSlider />
 
       <section className="kb-sec kb-wrap">
         <div className="kb-sec-h">
