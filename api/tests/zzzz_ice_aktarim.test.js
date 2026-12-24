@@ -68,6 +68,17 @@ test('ZIP-Import: Vorschau, Zuordnung merken, Anzeigen, Fehlerliste, erneuter Im
   assert.strictEqual((await zeilen(u2.body.id))[0].durum, 'guncellendi'); const n2 = (await q('SELECT fiyat, stok_adet FROM ilanlar WHERE id=$1', [il.id])).rows[0]; assert.strictEqual(Number(n2.fiyat), 999); assert.strictEqual(n2.stok_adet, 3);
   assert.strictEqual((await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1', [K.f])).rows[0].n, 2, 'keine Doppelten');
 });
+test('Große Fotos: Original wird gleich verkleinert und gelöscht; fertiger oder abgebrochener Import lässt nichts liegen', async () => {
+  const n = Date.now(), gross = await sharp(await foto()).resize(4000, 3000).jpeg({ quality: 100 }).toBuffer(); assert.ok(gross.length > 1e6);
+  const csv = `sku;baslik;fiyat;durum;sehir;gorseller\nG-${n};TEST-AKT Büyük fotoğraflı roman ${n};70;sıfır;Ankara;g.jpg\n`; const D = '/var/lib/kapbeni/aktarim/';
+  const u = await datei('g', zip({ 'a.csv': csv, 'g.jpg': gross }), 'a.zip'); assert.strictEqual(u.status, 201, u.text); const v = D + u.body.id;
+  let l = []; for (let i = 0; i < 40; i++) { l = fs.readdirSync(v); if (l.length === 1 && !/\./.test(l[0])) break; await new Promise((r) => setTimeout(r, 500)); }
+  assert.strictEqual(l.length, 1); assert.doesNotMatch(l[0], /\./, 'Original noch da'); const m = await sharp(v + '/' + l[0]).metadata(); assert.ok(Math.max(m.width, m.height) <= 1200, `${m.width}`); assert.ok(fs.statSync(v + '/' + l[0]).size < gross.length / 3);
+  assert.strictEqual((await ruf(tok.g, 'POST', `/magaza/aktarim/${u.body.id}/iptal`, {})).status, 200); assert.strictEqual(fs.existsSync(v), false);
+  const u2 = await datei('g', zip({ 'a.csv': csv, 'g.jpg': gross }), 'a.zip'), id = u2.body.id; await ruf(tok.g, 'PUT', `/magaza/aktarim/${id}`, { ayar: { kategori_map: { '': kat } } }); await ruf(tok.g, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true }); await warte(id);
+  const [z] = await zeilen(id); assert.strictEqual(z.durum, 'tamam', z.hata); for (let i = 0; i < 20 && fs.existsSync(D + id); i++) await new Promise((r) => setTimeout(r, 250)); assert.strictEqual(fs.existsSync(D + id), false);
+  const { rows: [b] } = await q('SELECT url FROM ilan_fotograflar WHERE ilan_id=$1', [z.ilan_id]); const mm = await sharp('/var/www/kapbeni' + b.url).metadata(); assert.ok(mm.width <= 1200);
+});
 test('Stundengrenze: Import wartet und macht selbst weiter; keine Tempo-Bremse', async () => {
   const n = Date.now(); const { gunKurumsal, saatKurumsal } = await require('../src/lib/siteAyar').ilanSinirAyar(q); assert.ok(gunKurumsal > saatKurumsal);
   await q('INSERT INTO ilan_verme_kaydi(user_id, toplu, olusturma) SELECT $1, true, now()-interval \'2 minutes\' FROM generate_series(1,$2::int)', [K.p, 1]);

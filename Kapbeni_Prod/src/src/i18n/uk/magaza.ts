@@ -47,7 +47,7 @@ const s: Record<string, string> = {
   "Excel dosyası okunamadı.": "Не вдалося прочитати файл Excel.",
   "Fiyat Türk lirası değil.": "Ціна вказана не в турецьких лірах.",
   "Fiyat eksik veya okunamadı.": "Ціна відсутня або не читається.",
-  "Fotoğraf 10 MB’den büyük.": "Фото більше 10 МБ.",
+  "Fotoğraf 25 MB’den büyük.": "Фото більше 25 МБ.",
   "Fotoğraf adresi geçersiz.": "Неправильна адреса фото.",
   "Fotoğraf indirilemedi.": "Не вдалося завантажити фото.",
   "Fotoğraf sunucusu yanıt vermedi.": "Сервер із фото не відповів.",

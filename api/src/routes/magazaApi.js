@@ -33,7 +33,7 @@ const OPENAPI = { openapi: '3.1.0', info: { title: 'Kap Beni Mağaza API', versi
   paths: {
     '/hesap': { get: { operationId: 'hesapBilgisi', summary: 'Mağaza ve sınırlar', responses: cevap('Mağaza', { magaza: M, musteri_no: M, sinirlar: nesne({ saatte_yeni_ilan: S, gunde_yeni_ilan: S, ayni_anda_yayinda: S, istek_basina_urun: S }) }) } },
     '/kategoriler': { get: { operationId: 'kategoriAra', summary: 'Kategori ara (en uygun önce; ara boşsa ana kategoriler). Uygun kategori yoksa kategori_id gönderme, kategori alanına kendi yolunu yaz.', parameters: [{ name: 'ara', in: 'query', schema: M, description: 'Türkçe bir veya birkaç kelime' }, { name: 'sayfa', in: 'query', schema: { type: 'integer', default: 1 } }], responses: cevap('Kategoriler (sayfa başına 50)', { toplam: S, sayfa: S, kategoriler: { type: 'array', items: nesne({ id: S, yol: M }) } }) } },
-    '/gorseller': { post: { operationId: 'gorselYukle', summary: 'Fotoğraf yükle (JPG, PNG, WebP; en fazla 10 MB). İstek gövdesi dosyanın kendisidir.', requestBody: { required: true, content: { 'image/jpeg': {}, 'image/png': {}, 'image/webp': {} } }, responses: { 201: govde('Kimliği gorseller alanında kullan', { gorsel: { type: 'string', examples: ['kb-gorsel:…'] } }), 400: HATA[400], 401: HATA[401], 429: HATA[429] } } },
+    '/gorseller': { post: { operationId: 'gorselYukle', summary: 'Fotoğraf yükle (JPG, PNG, WebP; en fazla 25 MB; sunucuda küçültülür). İstek gövdesi dosyanın kendisidir.', requestBody: { required: true, content: { 'image/jpeg': {}, 'image/png': {}, 'image/webp': {} } }, responses: { 201: govde('Kimliği gorseller alanında kullan', { gorsel: { type: 'string', examples: ['kb-gorsel:…'] } }), 400: HATA[400], 401: HATA[401], 429: HATA[429] } } },
     '/urunler': { get: { operationId: 'urunListe', summary: 'Mağazanın bu API ile bağlı ürünleri', parameters: [{ name: 'sayfa', in: 'query', schema: { type: 'integer', default: 1 } }], responses: cevap('Ürünler (sayfa başına 100)', { sayfa: S, urunler: { type: 'array', items: nesne({ sku: M, uuid: M, baslik: M, aciklama: MN, fiyat: { type: 'number' }, adet: S, durum: { type: 'string', description: 'İlanın yayın durumu: aktif, pasif, satildi …' }, urun_durumu: MN, kategori: MN, sehir: MN, ilce: MN, gorsel_sayisi: S }) } }) },
       post: { operationId: 'urunGonder', summary: 'Ürünleri yayına gönder (1–100)', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['hak_onayi', 'urunler'], properties: {
         hak_onayi: { type: 'boolean', const: true, description: 'Satıcı metin ve fotoğrafları kullanma hakkı olduğunu onaylar' },
@@ -58,11 +58,11 @@ router.get('/kategoriler', w(async (req, res) => {
     .filter((x) => x.p).sort((a, b) => b.p - a.p || a.ad - b.ad || a.k.id - b.k.id).map((x) => x.k);
   res.json({ toplam: l.length, sayfa, kategoriler: l.slice((sayfa - 1) * 50, sayfa * 50).map((k) => ({ id: k.id, yol: K.yol(k.id).replace(/ › /g, ' > ') })) });
 }));
-router.post('/gorseller', require('express').raw({ type: () => true, limit: '10mb' }), w(async (req, res) => {
+router.post('/gorseller', require('express').raw({ type: () => true, limit: '25mb' }), w(async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !bildTyp(req.body)) return res.status(400).json({ hata: 'JPG, PNG veya WebP dosyası gönder.', kod: 'GORSEL_TUR' });
   const v = motor.gorselDizin(req.user.id); await fs.promises.mkdir(v, { recursive: true });
   if ((await fs.promises.readdir(v)).length >= 3000) return res.status(429).json({ hata: 'Bekleyen fotoğraf sınırına ulaştın.', kod: 'GORSEL_SINIRI' });
-  const id = crypto.randomUUID(); await fs.promises.writeFile(path.join(v, id), req.body); res.status(201).json({ gorsel: 'kb-gorsel:' + id });
+  const id = crypto.randomUUID(); await fs.promises.writeFile(path.join(v, id + '.neu'), req.body); await fs.promises.rename(path.join(v, id + '.neu'), path.join(v, id + motor.HAM)); motor.tik(); res.status(201).json({ gorsel: 'kb-gorsel:' + id });
 }));
 
 async function annehmen(req, ad, ayar, urunler) {

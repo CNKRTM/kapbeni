@@ -25,7 +25,7 @@ const GOREV = {
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     if (d.bilder.size) {
       const v = motor.dizin(id); fs.mkdirSync(v, { recursive: true });
-      for (const [n, f] of d.bilder) { try { const b = f(); if (bildTyp(b)) fs.writeFileSync(path.join(v, motor.dateiName(n)), b); } catch { /* kaputtes Bild: Zeile meldet es */ } }
+      for (const [n, f] of d.bilder) { try { const b = f(); if (bildTyp(b)) { const p = path.join(v, motor.dateiName(n)); fs.writeFileSync(p + '.neu', b); fs.renameSync(p + '.neu', p + motor.HAM); }   /* erst fertig geschrieben, dann sichtbar */ } catch { /* kaputtes Bild: Zeile meldet es */ } }
     }
     return { id, satir: d.satirlar.length, hatirlandi: !!alt };
   },

@@ -1,7 +1,7 @@
 // Händler-Import: Bilder von den Adressen des Händlers holen. SSRF-Schutz: nur http/https auf Port 80/443, jede
-// aufgelöste IP geprüft und genau diese IP verbunden (kein DNS-Rebinding), höchstens 3 Umleitungen, 10 MB, 15 s.
+// aufgelöste IP geprüft und genau diese IP verbunden (kein DNS-Rebinding), höchstens 3 Umleitungen, 25 MB, 15 s.
 const dns = require('dns'); const http = require('http'); const https = require('https'); const net = require('net');
-const MAX = 10 * 1024 * 1024;
+const MAX = 25 * 1024 * 1024;   // Annahme; gespeichert wird nur die verkleinerte Fassung
 const sperre = new net.BlockList();
 for (const [a, b] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) sperre.addSubnet(a, b, 'ipv4');
 const oeffentlicheV6 = new net.BlockList(); oeffentlicheV6.addSubnet('2000::', 3, 'ipv6');
@@ -46,4 +46,4 @@ async function bildHolen(url) {
   for (let i = 0; i < 4; i++) { const r = await einmal(u); if (r.puffer) { if (!bildTyp(r.puffer)) throw fehler('GORSEL_TUR'); return r.puffer; } u = r.weiter; }
   throw fehler('GORSEL_ADRES');
 }
-module.exports = { bildHolen, bildTyp, ipErlaubt };
+module.exports = { MAX, bildHolen, bildTyp, ipErlaubt };

@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  Sammel-Upload: Server schonen (Burak 24.12.2026: „den Server nicht in die Knie gehen lassen“).
 //  Vor jeder Zeile messen: CPU-Last, freier Speicher, freier Plattenplatz. Zu knapp → warten, nicht abbrechen.
-//  Nach jeder Zeile gleich lange ruhen, wie sie gedauert hat – der Import belegt so höchstens die halbe Zeit eines Kerns.
+//  Nach jeder Zeile gleich lange ruhen, wie sie Rechenzeit gebraucht hat – der Import belegt so höchstens einen halben Kern.
 // ════════════════════════════════════════════════════════════════════════════
 const os = require('os'); const fs = require('fs');
 const env = (k, s) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : s; };
@@ -15,6 +15,6 @@ async function messen() {
 }
 const bewerten = (m, g = GRENZEN) => (m.diskMb < g.diskMb ? 'DISK' : m.ramMb < g.ramMb ? 'RAM' : m.last > g.last ? 'LAST' : null);
 const grund = async () => bewerten(await messen());
-const pauseNach = (ms) => Math.min(5000, Math.max(250, Math.round(ms)));
+const pauseNach = (ms, min = 250) => Math.min(5000, Math.max(min, Math.round(ms)));
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 module.exports = { GRENZEN, messen, bewerten, grund, pauseNach, schlaf };

@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 const zlib = require('zlib');
 const MAX_ZEILEN = 5000, MAX_SPALTEN = 200, MAX_ZELLE = 20000;
-const MAX_TEXT = 40 * 1024 * 1024, MAX_BILD = 10 * 1024 * 1024, MAX_ZIP = 200 * 1024 * 1024;
+const MAX_TEXT = 40 * 1024 * 1024, MAX_BILD = 25 * 1024 * 1024, MAX_ZIP = 200 * 1024 * 1024;
 
 class OkuHatasi extends Error { constructor(kod) { super(kod); this.kod = kod; } }
 

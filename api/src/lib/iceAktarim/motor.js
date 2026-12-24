@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const { query, auditLog } = require('../../db/pool');
-const { artikel } = require('./esle'); const { bildHolen, bildTyp } = require('./indir');
+const { artikel } = require('./esle'); const { bildHolen, bildTyp, MAX: BILD_MAX } = require('./indir');
 const schonung = require('./schonung');
 const TEST = process.env.KAPBENI_TEST_INSTANZ === '1';
 const DIZIN = process.env.AKTARIM_DIR || '/var/lib/kapbeni/aktarim';   // bewusst außerhalb von /uploads (nicht öffentlich)
@@ -18,13 +18,41 @@ const dizin = (id) => path.join(DIZIN, String(Number(id)));
 const gorselDizin = (uid) => path.join(DIZIN, 'g' + Number(uid));
 const dateiName = (n) => crypto.createHash('sha1').update(String(n).split(/[\\/]/).pop().toLowerCase()).digest('hex');
 
+// Große Originale bleiben nicht liegen (Burak 24.12.2026): Angenommene Fotos heißen zuerst „<name>.ham“. Der Dienst verkleinert sie
+// gleich auf die Größe, die die Webseite höchstens zeigt (lg_px, Admin › Medya Motoru), und löscht das Original.
+const HAM = '.ham';
+async function verkleinern(b) {
+  const { lg_px } = await require('../medyaAyar').bildAyar();
+  return require('sharp')(b).rotate().resize(lg_px, lg_px, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 90 }).toBuffer();
+}
+async function hamKlein(p) {
+  const ziel = p.slice(0, -HAM.length), tmp = `${ziel}.${process.pid}.tmp`;
+  try { await fs.promises.writeFile(tmp, await verkleinern(await fs.promises.readFile(p))); await fs.promises.rename(tmp, ziel); }
+  catch (e) { await fs.promises.rm(tmp, { force: true }).catch(() => {}); if (e.code === 'ENOENT') return; console.warn('[aktarim] foto unlesbar:', e.message); }   // unlesbar: die Zeile meldet „GORSEL_YOK“
+  await fs.promises.rm(p, { force: true }).catch(() => {});
+}
+/** Bis zu max wartende Originale verkleinern → Anzahl */
+async function originaleKlein(max = 10) {
+  let n = 0;
+  for (const d of await fs.promises.readdir(DIZIN).catch(() => [])) {
+    if (!/^g?\d+$/.test(d)) continue;
+    for (const f of await fs.promises.readdir(path.join(DIZIN, d)).catch(() => [])) {
+      if (!f.endsWith(HAM)) continue; if (n >= max || stopp) return n;
+      const c0 = process.cpuUsage(); await hamKlein(path.join(DIZIN, d, f)); n++; if (!TEST) await schonung.schlaf(schonung.pauseNach(cpuMs(c0), 50));
+    }
+  }
+  return n;
+}
+/** Verbrauchte Rechenzeit in ms; Warten auf KI oder fremde Server belastet uns nicht und zählt daher nicht */
+const cpuMs = (c0) => { const c = process.cpuUsage(c0); return (c.user + c.system) / 1000; };
+
 async function bild(ref, akt) {
   if (/^https?:\/\//i.test(ref)) return bildHolen(ref);
   let m = /^kb-gorsel:([0-9a-f-]{36})$/i.exec(ref);
-  const lies = async (p) => { try { return await fs.promises.readFile(p); } catch { throw fehler('GORSEL_YOK'); } };
+  const lies = async (p) => { await hamKlein(p + HAM); try { return await fs.promises.readFile(p); } catch { throw fehler('GORSEL_YOK'); } };
   if (m) return lies(path.join(gorselDizin(akt.user_id), m[1].toLowerCase()));
   m = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(ref);
-  if (m) { const b = Buffer.from(m[1], 'base64'); if (b.length > 10485760) throw fehler('GORSEL_BUYUK'); if (!bildTyp(b)) throw fehler('GORSEL_TUR'); return b; }
+  if (m) { const b = Buffer.from(m[1], 'base64'); if (b.length > BILD_MAX) throw fehler('GORSEL_BUYUK'); if (!bildTyp(b)) throw fehler('GORSEL_TUR'); return b; }
   if (/\.(jpe?g|png|webp)$/i.test(ref)) { const b = await lies(path.join(dizin(akt.id), dateiName(ref))); if (!bildTyp(b)) throw fehler('GORSEL_TUR'); return b; }
   throw fehler('GORSEL_ADRES');
 }
@@ -120,12 +148,17 @@ async function zeile(akt, s) {
   }
 }
 
+// Fotos, die als Text in der Datei standen (data:…), nicht dauerhaft in der Datenbank lassen
+const OHNE_DATEN = `regexp_replace(ham::text, 'data:image/[^"]{100,}', 'data:', 'g')::jsonb`;
 async function bitir(akt) {
   const { rows: [z] } = await query(`UPDATE ice_aktarim a SET durum='bitti', bitis_at=now(), mesaj=NULL, tekrar_at=NULL WHERE id=$1 AND durum='isleniyor'
       AND NOT EXISTS (SELECT 1 FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id AND s.durum IN ('bekliyor','isleniyor'))
     RETURNING (SELECT count(*) FILTER (WHERE s.durum IN ('tamam','guncellendi'))::int FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id) ok,
-      (SELECT count(*) FILTER (WHERE s.durum IN ('hata','atlandi'))::int FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id) nok`, [akt.id]);
+      (SELECT count(*) FILTER (WHERE s.durum IN ('hata','atlandi'))::int FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id) nok,
+      (SELECT count(*) FILTER (WHERE s.durum='hata')::int FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id) hata`, [akt.id]);
   if (!z) return;
+  await query(`UPDATE ice_aktarim_satir SET ham=${OHNE_DATEN} WHERE aktarim_id=$1 AND durum NOT IN ('hata') AND ham::text LIKE '%data:image/%'`, [akt.id]).catch((e) => console.warn('[aktarim] ham', e.message));
+  if (!z.hata) await fs.promises.rm(dizin(akt.id), { recursive: true, force: true }).catch(() => {});   // alles eingestellt: Zwischenbilder weg, sonst 7 Tage für „tekrar“
   await auditLog('aktarim.bitti', 'api', { userId: akt.user_id, hedefTip: 'aktarim', hedefId: akt.id, detay: z }).catch(() => {});
   if (akt.kaynak === 'dosya') await require('../bildirim').gonder({ userId: akt.user_id, tip: 'ice_aktarim', kaynakTip: 'aktarim', kaynakId: akt.id, link: '/#/panel/magaza',
     baslik: 'Toplu yükleme bitti', icerik: `Yayınlanan veya güncellenen: ${z.ok}. Tamamlanamayan: ${z.nok}.` });
@@ -152,8 +185,9 @@ async function tik() {
     while (!stopp) {
       nochmal = false;
       const { rows: [offen] } = await query(`SELECT 1 FROM ice_aktarim a WHERE ${BEREIT} AND EXISTS (SELECT 1 FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id AND s.durum='bekliyor') LIMIT 1`, [TEST]);
-      if (!offen) { if (nochmal) continue; break; }
+      if (!offen) { await abwarten(); if (await originaleKlein()) continue; if (nochmal) continue; break; }
       await abwarten(); if (stopp) break;
+      await originaleKlein(3);
       // reihum zwischen Händlern: der Import, dessen letzte Zeile am längsten her ist
       const { rows: [s] } = await query(`UPDATE ice_aktarim_satir SET durum='isleniyor', updated_at=now() WHERE id=(
           SELECT s.id FROM ice_aktarim a JOIN LATERAL (SELECT id FROM ice_aktarim_satir WHERE aktarim_id=a.id AND durum='bekliyor' ORDER BY sira LIMIT 1) s ON true
@@ -162,15 +196,16 @@ async function tik() {
       if (!s) { if (nochmal) continue; break; }
       const { rows: [akt] } = await query('SELECT * FROM ice_aktarim WHERE id=$1', [s.aktarim_id]);
       if (akt.mesaj) await query('UPDATE ice_aktarim SET mesaj=NULL, tekrar_at=NULL WHERE id=$1', [akt.id]);
-      const t0 = Date.now(); await zeile(akt, s);
+      const c0 = process.cpuUsage(); await zeile(akt, s);
       await bitir(akt);
-      if (!TEST) await schonung.schlaf(schonung.pauseNach(Date.now() - t0));
+      if (!TEST) await schonung.schlaf(schonung.pauseNach(cpuMs(c0)));
     }
   } catch (e) { console.error('[aktarim] motor', e.message); }
   finally { laeuft = false; }
 }
 /** Alte Dateien (Bilder, 7 Tage) und Entwürfe (Rohzeilen, 30 Tage) entfernen */
 async function aufraeumen() {
+  await query(`UPDATE ice_aktarim_satir s SET ham=${OHNE_DATEN.replace('ham::', 's.ham::')} FROM ice_aktarim a WHERE a.id=s.aktarim_id AND a.durum IN ('bitti','iptal') AND a.created_at < now()-interval '7 days' AND s.ham::text LIKE '%data:image/%'`).catch(() => {});
   await query(`DELETE FROM ice_aktarim WHERE durum='taslak' AND created_at < now()-interval '7 days' AND test_instanz=$1`, [TEST]).catch(() => {});
   await query(`DELETE FROM ice_aktarim WHERE durum IN ('bitti','iptal') AND created_at < now()-interval '180 days'`).catch(() => {});
   for (const d of await fs.promises.readdir(DIZIN).catch(() => [])) { const p = path.join(DIZIN, d); const st = await fs.promises.stat(p).catch(() => null);
@@ -185,4 +220,4 @@ function starten() {
 /** Keine neue Zeile mehr beginnen (Datenbank weg oder Dienst wird beendet) */
 function halt(st = true) { uhren.forEach(clearInterval); uhren = []; stopp = st; }
 async function anhalten(max = 50000) { halt(); const bis = Date.now() + max; while (laeuft && Date.now() < bis) await schonung.schlaf(100); }
-module.exports = { kategori, starten, tik, halt, anhalten, KANAL, dizin, gorselDizin, dateiName, TEST };
+module.exports = { kategori, starten, tik, halt, anhalten, KANAL, dizin, gorselDizin, dateiName, TEST, HAM, originaleKlein };

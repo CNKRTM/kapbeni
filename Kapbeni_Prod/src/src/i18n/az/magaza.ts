@@ -47,7 +47,7 @@ const s: Record<string, string> = {
   "Excel dosyası okunamadı.": "Excel faylı oxuna bilmədi.",
   "Fiyat Türk lirası değil.": "Qiymət türk lirəsi ilə deyil.",
   "Fiyat eksik veya okunamadı.": "Qiymət yoxdur və ya oxunmur.",
-  "Fotoğraf 10 MB’den büyük.": "Foto 10 MB-dan böyükdür.",
+  "Fotoğraf 25 MB’den büyük.": "Foto 25 MB-dan böyükdür.",
   "Fotoğraf adresi geçersiz.": "Foto ünvanı yanlışdır.",
   "Fotoğraf indirilemedi.": "Foto endirilə bilmədi.",
   "Fotoğraf sunucusu yanıt vermedi.": "Foto serveri cavab vermədi.",

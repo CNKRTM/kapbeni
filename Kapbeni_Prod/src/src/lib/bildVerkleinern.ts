@@ -1,6 +1,6 @@
 // Bilder schon im Browser verkleinern, bevor sie hochgeladen werden (v1.64).
 // Ein Handyfoto hat oft 4000×3000 px und 5–12 MB; hochgeladen werden höchstens
-// 2560 px an der langen Kante als WebP (Fallback JPEG, wenn der Browser kein
+// 1920 px (24.12.2026, vorher 2560) an der langen Kante als WebP (Fallback JPEG, wenn der Browser kein
 // WebP kodiert, z. B. ältere Safari). Das spart Datenvolumen beim Kunden und
 // Platz auf dem Server; der Server verkleinert danach trotzdem noch einmal.
 // EXIF-Drehung wird beim Dekodieren übernommen, die Metadaten (GPS!) fallen weg.
@@ -25,7 +25,7 @@ function alsBlob(c: HTMLCanvasElement, typ: string, q: number): Promise<Blob | n
   return new Promise((ok) => c.toBlob(ok, typ, q))
 }
 
-export async function bildVerkleinern(f: File, { kante = 2560, qualitaet = 0.85, abBytes = 400 * 1024 } = {}): Promise<File> {
+export async function bildVerkleinern(f: File, { kante = 1920, qualitaet = 0.85, abBytes = 400 * 1024 } = {}): Promise<File> {
   if (!f.type.startsWith('image/') || OHNE.test(f.type)) return f
   let bild: ImageBitmap | HTMLImageElement
   try { bild = await dekodieren(f) } catch { return f }   // nicht lesbar → Server entscheidet (400)

@@ -70,7 +70,7 @@ router.post('/aktarim', async (req, res, next) => {
   req.aktarimLaeuft = true;   // Datei erst löschen, wenn der Thread fertig ist
   try { res.status(201).json(await arbeiter.calistir('oku', { pfad: req.file.path, name: req.file.originalname, ad, userId: req.user.id })); }
   catch (e) { if (!e.kod) throw e; res.status(400).json({ hata: 'Dosya okunamadı.', kod: e.kod }); }
-  finally { req.aktarimWeg(); }
+  finally { req.aktarimWeg(); motor.tik(); }   // Dienst verkleinert die Fotos gleich
 }));
 router.get('/aktarim', w('liste', async (req, res) => {
   const { rows } = await query(`SELECT a.*, ${SAYI} AS sayi FROM ice_aktarim a WHERE user_id=$1 ORDER BY id DESC LIMIT 30`, [req.user.id]);
@@ -118,6 +118,7 @@ router.post('/aktarim/:id/baslat', mit('baslat', async (req, res, a) => {
 const wechsel = (name, von, nach, extra = '') => router.post(`/aktarim/:id/${name}`, mit(name, async (req, res, a) => {
   const { rowCount } = await query(`UPDATE ice_aktarim SET durum=$3, mesaj=NULL, tekrar_at=NULL ${extra} WHERE id=$1 AND durum=ANY($2::text[])`, [a.id, von, nach]);
   if (!rowCount) return res.status(409).json({ hata: 'Bu işlem şu anda yapılamaz.' });
+  if (nach === 'iptal') await fs.promises.rm(motor.dizin(a.id), { recursive: true, force: true }).catch(() => {});
   if (nach === 'isleniyor') motor.tik(); res.json({ ok: true });
 }));
 wechsel('duraklat', ['isleniyor'], 'duraklatildi');
