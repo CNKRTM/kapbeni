@@ -194,6 +194,8 @@ else
 fi
 
 FERTIG=1
+# App-Oberfläche als Paket (24.12.2026): Apps ab 0.34.0 holen sie sich selbst. Ein Fehler hier nimmt die Website nicht zurück.
+bash "$WURZEL/app-paket.sh" || rot "     App-Paket nicht veröffentlicht — Apps behalten die vorige Fassung (app-paket.sh einzeln wiederholen)"
 rm -f "$CL_SICHERUNG"
 echo
 gruen "══ v$NEU ist draussen ══"

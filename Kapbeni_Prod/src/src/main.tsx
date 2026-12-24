@@ -20,6 +20,7 @@ import { izlemeBaslat } from './lib/uygulamaIzleme'
 import { pushTipDinle } from './lib/push'
 // Mehrsprachigkeit: Sprache wählen und Sprachdateien laden, bevor gerendert wird (lib/dil.ts)
 import { dilYukle, DIL_DEGISTI } from './lib/dil'
+import { paketHazirBildir } from './lib/appPaket'
 
 appBaslat()
 izlemeBaslat()
@@ -54,3 +55,4 @@ dilYukle().catch(() => {}).finally(() => startNachOverlayBereinigung(() => creat
     </AuthProvider>
   </StrictMode>,
 )))
+paketHazirBildir()

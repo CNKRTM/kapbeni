@@ -3750,3 +3750,11 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Startseite zwischen Kimlik-Band und „Taze ilanlar“: `components/kb/CankartimSlider.tsx`, `styles/cankartim.css`, Bilder `public/cankartim/`, Texte
   `i18n/*/cankartim.ts` (Übersetzungen von Claude, nicht muttersprachlich geprüft). Zwölf Themen je 6,5 s; Schild „Reklam · cankartim.com“ bleibt.
 - Arabisch: Aufbau bleibt ltr, nur Texte rtl. Handybilder im Slider sind türkisch. Test `tests/ui/cankartim.js`.
+
+### 2026-12-24 — App-Oberfläche aktualisiert sich selbst (v1.142.0, App 0.34.0, Burak: neue Werbung ohne neue App-Version)
+- `deploy.sh` ruft am Ende `app-paket.sh` auf: baut `dist-app`, `araclar/app-paket.js` veröffentlicht ein signiertes Paket unter
+  `/opt/kapbeni-indir/paket/test/` (Manifest + Dateien nach SHA-256; Apps laden nur Geändertes). Zurück: `./app-paket.sh --geri`.
+- App ab 0.34.0 (`PaketDeposu.kt`): prüft EC-Signatur, startet die neue Fassung beim nächsten Öffnen oder nach 1 h im Hintergrund; ohne „hazir“
+  (`lib/appPaket.ts`) in 30 s zurück zur letzten guten. Nur Web-Dateien, nie nativer Code.
+- **Neue native Funktion zwingend nötig?** Dann `Kapbeni_Prod/src/app-paket.json` `min_kod` auf den neuen versionCode heben, sonst SPA mit Rückfall schreiben.
+- Schlüssel nur auf dem Server: `/root/.kapbeni/app-paket.key` (0600). Geht er verloren, braucht es eine neue APK. Store-Bau: eigener Kanal `store`, noch nicht gebaut.

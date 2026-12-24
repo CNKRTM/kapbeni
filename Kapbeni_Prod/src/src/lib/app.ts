@@ -16,14 +16,18 @@ declare global {
   interface Window {
     Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (n: string) => boolean }
     /** Native JS-Schnittstelle (KapBeniCihazPlugin.load, ab App mit Flavor normal/testhost): Host der App. */
-    KapBeniOrtam?: { apiKok?: () => string; testHost?: () => boolean; testAnahtar?: () => string }
+    KapBeniOrtam?: { apiKok?: () => string; testHost?: () => boolean; testAnahtar?: () => string; appSurum?: () => string }
   }
 }
 
 export const APP_BAU: boolean = import.meta.env.MODE === 'app'
 export const IST_APP: boolean = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.()
 /** Version der App-Oberfläche (Build-Konstante, vite.config.ts → KAPBENI_APP_SURUM). */
-export const APP_SURUM: string = __APP_SURUM__
+export const APP_SURUM: string = (() => {
+  // Ab App 0.34.0 meldet die Hülle ihre Version selbst (dieselbe Oberfläche läuft per Paket in mehreren App-Versionen)
+  try { const v = window.KapBeniOrtam?.appSurum?.(); if (v && /^\d+\.\d+\.\d+/.test(v)) return v } catch { /* ältere App */ }
+  return __APP_SURUM__
+})()
 /** Erlaubte Server der App (27-testapk, 09.12.2026): normale App kapbeni.com, Test-App (Flavor testhost)
  *  test.kapbeni.com. Derselbe SPA-Bau läuft in beiden; den Host meldet die native Seite synchron über
  *  window.KapBeniOrtam.apiKok(). Ältere Apps ohne Schnittstelle oder unbekannte Werte → kapbeni.com. */

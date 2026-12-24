@@ -1,0 +1,1 @@
+{ "min_kod": 75, "hinweis": "Kleinster versionCode der App, der diese Oberfläche versteht. Nur erhöhen, wenn die SPA eine neue native Funktion zwingend braucht." }
