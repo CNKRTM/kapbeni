@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.141.0 — 2026-12-24
+
+Cankartım-Werbeslider auf der Startseite unter dem Kimlik-Band
+
+- Cankartım-Slider: Meldung bricht in längeren Sprachen um
+- Cankartım-Werbeslider auf der Startseite unter dem Kimlik-Band
+
 ## 1.140.3 — 2026-12-24
 
 KVKK: Anzeige- und Freigaberegeln der Bewertungen genau
