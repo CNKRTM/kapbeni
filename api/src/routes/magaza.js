@@ -40,6 +40,11 @@ router.get('/ozet', w('ozet', async (req, res) => {
     sinir: { saat: a.saatKurumsal, gun: a.gunKurumsal, aktif: a.aktifKurumsal, satir: MAX_ZEILEN } });
 }));
 
+router.get('/kategoriler', w('kategoriler', async (req, res) => {
+  const K = await require('../lib/yzKategori').katYukle();
+  res.json({ kategoriler: K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && !k.bereich_gizli).map((k) => ({ id: k.id, yol: K.yol(k.id) })) });
+}));
+
 // ── Import ────────────────────────────────────────────────────────────────
 const eigen = async (req) => /^\d{1,9}$/.test(req.params.id) ? (await query('SELECT * FROM ice_aktarim WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id])).rows[0] : null;
 const mit = (wo, f) => w(wo, async (req, res) => { const a = await eigen(req); return a ? f(req, res, a) : res.status(404).json({ hata: 'Yükleme bulunamadı' }); });

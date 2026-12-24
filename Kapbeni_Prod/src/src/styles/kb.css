@@ -1933,3 +1933,22 @@ button:hover>.kb-ackapat-rund,summary:hover>.kb-ackapat-rund{background:var(--re
 .kb-firma .feld{margin-top:12px}
 .kb-firma .hata{color:var(--red);font-size:13px;margin:6px 0 0}
 .kb-firma .kb-inp.bad{border-color:var(--red)}
+
+/* Burak 23.12.2026: Mağazam (Händler-Dashboard) */
+.kb-mgz-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.kb-mgz-kn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kb-mgz-kn a{text-decoration:none}
+.kb-mgz-kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(min-width:700px){.kb-mgz-kacheln{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kb-mgz-kacheln button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px;background:#fff;border:0;border-radius:var(--r);box-shadow:var(--sh);font:inherit;text-align:start;cursor:pointer;color:var(--ink)}
+.kb-mgz-kacheln i{font-size:20px;color:var(--red)}.kb-mgz-kacheln b{font-size:21px;font-weight:800}.kb-mgz-kacheln span{font-size:12.5px;color:var(--mute)}
+.kb-mgz-ol{margin:0 0 14px;padding-inline-start:20px;font-size:14px;line-height:1.55;color:var(--ink2);list-style:decimal}.kb-mgz-ol li{margin-bottom:6px}
+.kb-mgz-row{width:100%;background:none;border-inline:0;border-bottom:0;font:inherit;text-align:start;cursor:pointer;color:inherit;text-decoration:none}
+[dir=rtl] .kb-mgz-pf{transform:scaleX(-1)}
+.kb-mgz-uyari{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.kb-mgz-on[aria-busy=true]{opacity:.55}
+.kb-mgz-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:8px}@media(min-width:560px){.kb-mgz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kb-mgz-chk{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0;font-size:14px}.kb-mgz-chk label{display:flex;gap:8px;align-items:center;min-height:32px}
+.kb-mgz-kat{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;border-top:1px solid var(--line)}@media(min-width:700px){.kb-mgz-kat{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}}
+.kb-mgz-kat b{display:block;font-size:14px;overflow-wrap:anywhere}.kb-mgz-kat small{color:var(--mute);font-size:12.5px}
+.kb-mgz-bar{height:8px;border-radius:8px;background:var(--bg);overflow:hidden}.kb-mgz-bar i{display:block;height:100%;background:var(--red);transition:width .4s}
+.kb-mgz-kopya{display:grid;gap:8px;margin-top:6px;justify-items:start}.kb-mgz-kopya textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);resize:vertical}
+.kb-mgz-link{background:none;border:0;padding:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer}

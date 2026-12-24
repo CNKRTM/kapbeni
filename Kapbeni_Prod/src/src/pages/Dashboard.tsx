@@ -7,6 +7,7 @@
 //  „Kimlik“ (components/kb/KimlikKart.tsx). Alles mit echten Daten.
 //  Handy: Reiter als Chip-Leiste oben; ab 900 px Seitenleiste links.
 // ════════════════════════════════════════════════════════════════════════════
+import Magaza from '../components/kb/Magaza'
 import { useState, useEffect, useRef } from 'react'
 import FehlerGrenze, { Inhalt } from '../components/FehlerGrenze'
 import { useAuth } from '../context/AuthContext'
@@ -66,8 +67,8 @@ function aramaOzet(a: any): string {
   return teile.join(' · ') || t('Tüm ilanlar')
 }
 
-type Tab = 'genel' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'banka' | 'engellenenler' | 'sikayetlerim' | 'bildirimler'
-const TABS: Tab[] = ['genel', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'banka', 'engellenenler', 'sikayetlerim', 'bildirimler']
+type Tab = 'genel' | 'magaza' | 'ilanlarim' | 'tekliflerim' | 'degerlendirmeler' | 'aramalar' | 'paketler' | 'kimlik' | 'banka' | 'engellenenler' | 'sikayetlerim' | 'bildirimler'
+const TABS: Tab[] = ['genel', 'magaza', 'ilanlarim', 'tekliflerim', 'degerlendirmeler', 'aramalar', 'paketler', 'kimlik', 'banka', 'engellenenler', 'sikayetlerim', 'bildirimler']
 
 interface Props {
   onSelectProduct: (l: Listing) => void
@@ -381,6 +382,7 @@ export default function Dashboard({
   const NAV: { grup: string; items: { key: Tab; label: string; icon: string }[] }[] = [
     { grup: t('Hesabım'), items: [
       { key: 'genel', label: t('Genel bakış'), icon: 'ti-layout-dashboard' },
+      ...((user as any)?.hesap_tipi === 'kurumsal' ? [{ key: 'magaza' as Tab, label: t('Mağazam'), icon: 'ti-building-store' }] : []),   // Burak 23.12.2026: Händler-Dashboard
       { key: 'ilanlarim', label: t('İlanlarım'), icon: 'ti-package' },
       { key: 'tekliflerim', label: t('Tekliflerim'), icon: 'ti-tag' },
       // E-Fix: weiches Trennzeichen (U+00AD), damit die Kachel am Handy an der Silbe umbricht statt mitten im Wort
@@ -726,6 +728,7 @@ export default function Dashboard({
           <p className="kb-hs-not" style={{ marginTop: 8 }}>{t('Kayıtlı aramana uyan yeni ilanlar eklendiğinde günde bir kez bildirim alırsın.')}</p>
         </div>
       )
+      case 'magaza': return <Magaza git={gehe} mesajlar={onNavigateMessages} paketler={onOpenPaketler} ilanVer={onOpenSell} />
       case 'paketler': return (
         <>
           {/* Fix 12 (Option A): nur Süper İlan (Bireysel) bzw. Kurumsal-Süper-Pakete; İlan vermek ücretsiz ve sınırsız */}
