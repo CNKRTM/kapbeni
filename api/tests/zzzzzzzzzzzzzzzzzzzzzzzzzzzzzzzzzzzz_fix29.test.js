@@ -268,7 +268,7 @@ test('14/15: keine Inhaltsanalyse; Texte in 7 Sprachen; UI-Bausteine vorhanden',
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'satildiSoru.js'), 'utf8');
   assert.ok(!/m\.metin|mesajlar\.metin|\bmetin\b.*FROM mesajlar/.test(src), 'Nachrichtentexte werden nicht gelesen');
   const schluessel = ['Ürününü sattın mı?', 'Ürünü aldın mı?', 'Evet, sattım', 'Hâlâ satışta', 'Evet, aldım', 'Bu bir örnek ilandır. Sen de ilan ver!',
-    'Süper İlanlar öne çıkarılan ilanlardır.', 'Buradaki ilanlar örnektir – sen de ilanını Süper yap.'];
+    'Süper İlanlar ücretli reklamlardır.', 'Buradaki ilanlar örnektir – sen de ilanını Süper yap.'];
   for (const d of ['de', 'en', 'ar', 'ru', 'uk', 'az']) {
     const f = fs.readFileSync(path.join(SPA, 'i18n', d, 'fix29.ts'), 'utf8');
     for (const k of schluessel) assert.ok(f.includes(`'${k}':`), `${d}: ${k}`);
