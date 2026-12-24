@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.139.2 — 2026-12-24
+
+Große Fotos werden sofort verkleinert, Originale bleiben nicht auf dem Server
+
+- Chronik: v1.139.2
+- Fotos beim Sammel-Upload und über die API sofort verkleinern, Originale löschen; Browser schickt höchstens 1920 px
+- Chronik: v1.139.1
+
 ## 1.139.1 — 2026-12-24
 
 Sammel-Upload: niedrige Priorität für alle Threads des Dienstes
