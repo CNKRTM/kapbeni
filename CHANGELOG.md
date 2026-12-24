@@ -2,6 +2,19 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.138.0 — 2026-12-24
+
+Mağazam: Händler-Dashboard, Sammel-Import (CSV, Excel, XML, ZIP), Händler-API für KI-Agenten, automatische Kategorien, Hilfe-Ticket
+
+- Hilfe-Mail: übersichtlicher, Anruf-Knopf, Fehler im Klartext
+- Händler-Import: Tests für neue Kategorien und Neustart, How-to ergänzt
+- Mağazam: Admin-Ansicht für Tickets und Import-Kategorien, Upload-Warteschlange, Browser-Test
+- Mağazam: Übersetzungen in 6 Sprachen
+- Mağazam: Oberfläche für Händler-Dashboard und Import (noch ohne Übersetzungen, ungebaut)
+- Händler-Import: Vorschau mit Vorgaben, Test für Stundengrenze
+- Händler-Import: Datei-Import, Händler-API, Hilfe-Ticket (Backend)
+- Chronik: v1.137.1 und App 0.33.0
+
 ## 1.137.1 — 2026-12-23
 
 Firmenkonto: Preis inkl. KDV, Verkauftes gleich sichtbar, arabische Ansicht
