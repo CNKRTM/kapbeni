@@ -195,13 +195,28 @@ router.delete('/anahtar/:id(\\d{1,9})', w('anahtar-iptal', async (req, res) => {
 // ── Hilfe-Ticket: landet als Mail mit allen Angaben bei Compendus ─────────
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const gizle = (s) => String(s || '').replace(/kbm_[\w-]{6,}/g, 'kbm_•••').replace(/((?:şifre|sifre|parola|password|passwort)\S*\s*[:=]\s*)\S+/gi, '$1•••');
+// Fehlercodes im Klartext (Mail und CSV für den Support, Türkisch wie der Admin)
+const KOD_TR = { BASLIK: 'Başlık eksik veya çok kısa', FIYAT: 'Fiyat eksik veya okunamadı', PARA: 'Fiyat Türk lirası değil', DURUM: 'Ürün durumu eksik', SEHIR: 'Şehir eksik', KATEGORI: 'Uygun kategori bulunamadı', YASAKLI: 'Yasaklı ürün', GORSEL: 'Fotoğraf yok', GORSEL_YOK: 'Fotoğraf indirilemedi', GORSEL_ADRES: 'Fotoğraf adresi geçersiz', GORSEL_BUYUK: 'Fotoğraf çok büyük', GORSEL_TUR: 'Fotoğraf türü desteklenmiyor', GORSEL_SURE: 'Fotoğraf sunucusu yanıt vermedi', TEKRAR_ILAN: 'Aynı ürün için ilan zaten var', STOK_YOK: 'Stok 0', SATILDI: 'İlan satıldı', SUNUCU: 'Sunucu hatası',
+  ILAN_SAAT_SINIRI: 'Saatlik ilan sınırı', ILAN_GUN_SINIRI: 'Günlük ilan sınırı', YENI_HESAP: 'Yeni hesap sınırı', TEKRAR_SINIRI: 'Günlük tekrar sınırı', ILAN_AKTIF_SINIRI: 'Yayındaki ilan sınırı', ILAN_DURAKLATILDI: 'İlan verme durduruldu', HESAP: 'Hesap ilan veremiyor' };
+const kodTr = (k) => k ? (KOD_TR[k] ? `${KOD_TR[k]} (${k})` : k) : '';
+const SATIR_TR = { tamam: 'yayınlandı', guncellendi: 'güncellendi', hata: 'hatalı', atlandi: 'atlandı', bekliyor: 'bekliyor', isleniyor: 'işleniyor' };
+const AKT_TR = { taslak: 'hazırlanıyor', isleniyor: 'yükleniyor', duraklatildi: 'durduruldu', bitti: 'bitti', iptal: 'iptal edildi' };
 function postaYaz(t) {
-  const z = (k, v) => v === null || v === undefined || v === '' ? '' : `<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">${esc(k)}</td><td style="padding:4px 0">${esc(v).replace(/\n/g, '<br>')}</td></tr>`;
-  const a = t.aktarim;
-  return `<h2 style="font-family:sans-serif">Kap Beni – Mağaza destek talebi ${esc(t.no)}</h2><table style="font-family:sans-serif;font-size:14px;border-collapse:collapse">
-${z('Firma', t.firma)}${z('Müşteri no', t.musteri_no)}${z('Yetkili', t.isim)}${z('Telefon', t.telefon)}${z('E-posta', t.email)}${z('Geri arama', t.geri_arama ? 'Evet, aranmak istiyor' : 'Hayır')}${z('Uygun zaman', t.zaman)}${z('Uzaktan yardım', t.uzaktan ? 'Kabul ediyor' : 'Hayır')}${z('Konu', t.konu)}${z('Açıklama', t.mesaj)}${z('Cihaz', t.cihaz)}
-${a ? z('Yükleme', `#${a.id} ${a.ad || ''} (${a.bicim || a.kaynak}), durum: ${a.durum}${a.mesaj ? ' / ' + a.mesaj : ''}`) + z('Satırlar', Object.entries(a.sayi || {}).map(([k, v]) => `${k}: ${v}`).join(', ')) + z('Sütunlar', (a.basliklar || []).join(' | ').slice(0, 1500)) + z('Eşleştirme', Object.entries(a.eslestirme || {}).map(([k, v]) => `${k} ← ${v.join(', ')}`).join('\n')) : ''}
-</table>${a && a.hatalar.length ? `<h3 style="font-family:sans-serif">İlk hatalar</h3><ul style="font-family:sans-serif;font-size:13px">${a.hatalar.slice(0, 20).map((h) => `<li>Satır ${h.sira}: ${esc(h.baslik)} – ${esc(h.kod)} ${esc(h.hata)}</li>`).join('')}</ul>` : ''}`;
+  const F = 'font-family:Arial,Helvetica,sans-serif;'; const a = t.aktarim;
+  const zh = (k, h) => h ? `<tr><td style="padding:6px 14px 6px 0;color:#6b7280;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;color:#111827;word-break:break-word">${h}</td></tr>` : '';
+  const z = (k, v) => v === null || v === undefined || v === '' ? '' : zh(k, esc(v).replace(/\n/g, '<br>'));
+  const kasten = (titel, inhalt) => `<h3 style="${F}font-size:15px;color:#111827;margin:22px 0 6px">${titel}</h3><table role="presentation" style="${F}font-size:14px;border-collapse:collapse;width:100%">${inhalt}</table>`;
+  const tel = t.telefon ? esc(t.telefon) : '';
+  return `<div style="background:#f4f5f7;padding:20px 10px"><div style="${F}max-width:640px;margin:0 auto;background:#fff;border-radius:14px;padding:22px 24px">
+<img src="https://kapbeni.com/mail/kapbeni-logo-mail.png" alt="Kap Beni" width="150" height="50" style="display:block;border:0">
+<h2 style="font-size:20px;color:#111827;margin:16px 0 4px">Mağaza destek talebi ${esc(t.no)}</h2>
+<p style="font-size:16px;color:#111827;margin:0 0 12px"><b>${esc(t.konu)}</b></p>
+<div style="background:#f9fafb;border-left:4px solid #E53935;border-radius:8px;padding:12px 14px;font-size:15px;line-height:1.5;color:#111827;word-break:break-word">${esc(t.mesaj).replace(/\n/g, '<br>')}</div>
+${tel ? `<p style="margin:16px 0 0"><a href="tel:${tel}" style="display:inline-block;background:#E53935;color:#fff;text-decoration:none;font-weight:bold;font-size:15px;border-radius:999px;padding:11px 20px">Ara: ${tel}</a></p>` : ''}
+${kasten('Satıcı', z('Firma', t.firma) + z('Yetkili', t.isim) + z('Müşteri no', t.musteri_no) + zh('Telefon', tel && `<a href="tel:${tel}">${tel}</a>`) + z('E-posta', t.email) + z('Geri arama', t.geri_arama ? 'Evet, aranmak istiyor' : 'Hayır') + z('Uygun zaman', t.zaman) + z('Uzaktan yardım', t.uzaktan ? 'Kabul ediyor (telefonda anlaşarak)' : 'Hayır'))}
+${a ? kasten('Yükleme', z('Dosya', `#${a.id} ${a.ad || ''} (${a.bicim || a.kaynak})`) + z('Durum', (AKT_TR[a.durum] || a.durum) + (a.mesaj ? ' – ' + kodTr(a.mesaj) : '')) + z('Satırlar', Object.entries(a.sayi || {}).map(([k, v]) => `${v} ${SATIR_TR[k] || k}`).join(', ')) + z('Sütunlar', (a.basliklar || []).join(' | ').slice(0, 1500)) + z('Eşleştirme', Object.entries(a.eslestirme || {}).map(([k, v]) => `${k} ← ${v.join(', ')}`).join('\n'))) : ''}
+${a && a.hatalar.length ? kasten(`Tamamlanamayan satırlar (${a.hatalar.length})`, a.hatalar.slice(0, 20).map((h) => z(`Satır ${h.sira}`, [h.baslik || h.sku, [kodTr(h.kod), h.hata].filter(Boolean).join(' ')].filter(Boolean).join(' – '))).join('')) + (a.hatalar.length > 20 ? '<p style="font-size:13px;color:#6b7280">Tamamı ekteki dosyada.</p>' : '') : ''}
+${t.cihaz ? `<p style="font-size:12px;color:#9ca3af;margin:20px 0 0;word-break:break-word">Cihaz: ${esc(t.cihaz)}</p>` : ''}</div></div>`;
 }
 router.post('/destek', w('destek', async (req, res) => {
   const b = req.body || {}; const s = (k, n) => gizle(String(b[k] || '').trim()).slice(0, n);
@@ -223,7 +238,7 @@ router.post('/destek', w('destek', async (req, res) => {
   const html = postaYaz({ no: t.ticket_no, firma: u.firma_adi, musteri_no: u.musteri_no, isim, telefon, email: u.email, konu, mesaj, ...ek, aktarim: a });
   if (u.test_verisi) console.log('[magaza/destek] Testkonto, keine Mail:', t.ticket_no);
   else require('../utils/mailer').sendMail({ to: DESTEK_POSTA, subject: `[Kap Beni Mağaza] ${t.ticket_no}: ${konu}`, html,
-    attachments: a && a.hatalar.length ? [{ filename: `yukleme-${a.id}-hatalar.csv`, content: Buffer.from(csv([['satir', 'sku', 'baslik', 'kod', 'aciklama'], ...a.hatalar.map((h) => [h.sira, h.sku, h.baslik, h.kod, h.hata])])).toString('base64') }] : undefined })
+    attachments: a && a.hatalar.length ? [{ filename: `yukleme-${a.id}-hatalar.csv`, content: Buffer.from(csv([['satir', 'sku', 'baslik', 'kod', 'aciklama'], ...a.hatalar.map((h) => [h.sira, h.sku, h.baslik, h.kod, [KOD_TR[h.kod], h.hata].filter(Boolean).join(' ')])])).toString('base64') }] : undefined })
     .then((r) => { if (!r?.gonderildi) console.error('[magaza/destek] Mail nicht gesendet', t.ticket_no, r?.hata || r?.kanal || ''); }, (e) => console.error('[magaza/destek] Mail', t.ticket_no, e.message));
   res.status(201).json({ ok: true, ticket_no: t.ticket_no });
 }));
