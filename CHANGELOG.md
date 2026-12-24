@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.144.0 — 2026-12-24
+
+Siegel und Security-Slider ausgeblendet, Süper İlan trägt „Reklam“
+
+- „Reklam“ sitzt über „Süper“, auch in AR
+- Siegel und Security-Slider per Schalter ausgeblendet, Süper İlan trägt „Reklam“
+
 ## 1.143.0 — 2026-12-24
 
 Werbeslider von Compendus Security unter Taze ilanlar
