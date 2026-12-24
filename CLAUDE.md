@@ -3761,3 +3761,9 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Geprüft auf Buraks Handy (Android 16): Update 1.141.0 → 1.142.0 (6 Dateien, 0,3 MB), Start ohne Internet, verfälschtes Manifest abgelehnt,
   absichtlich kaputte Fassung nach 30 s zurückgenommen und nicht erneut geladen, nächste gute Fassung wieder geholt. `--geri` nur an einer Kopie geprüft.
 - **App 0.34.0 (vc 75, `app-v0.34.0`)**: SHA-256 `972832ad…b5de`, auf Buraks Wort („Ja, veröffentlichen“, 24.12.2026) als Test-Download: `KapBeni-test.apk` → 0.34.0, `app_surum` android/test = 0.34.0 (75) mit „Yeni neler var“ in 7 Sprachen (per SQL gesetzt). `KapBeni-testhost.apk` bleibt 0.32.1.
+
+### 2026-12-24 — Werbeslider Compendus Security unter „Taze ilanlar“ (v1.143.0, Burak)
+- `components/kb/SecuritySlider.tsx` (eigener Chunk, `lazy`), `styles/security.css`, `public/security/*.webp`, Siegel `src/assets/siegel-ornek/*.svg`,
+  Texte `i18n/*/security.ts`; Entwurf `docs/ui_entwurf/banner-security`. Steuerung beider Werbeslider gemeinsam in `lib/werbeSlider.ts` (`ck`/`cg`).
+- „Reklam“, „Örnek görünüm“ und „ÖRNEK“ stehen lassen (erfundene Beispiele). Links mit `?lang=` tr/de/en (az → tr, übrige → en). Siegel und Muster bleiben türkisch.
+- Test `SLIDER=cg … tests/ui/cankartim.js`. „Taze ilanlar“ lädt endlos nach: Der Slider steht erst nach der letzten Anzeige.

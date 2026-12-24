@@ -31,7 +31,7 @@ const s: Record<string, string> = {
   "Ücretsiz ve üyeliksiz test edin: Bir e-posta gönderin, notunuzu saniyeler içinde görün.": "Бесплатно и без регистрации: отправьте письмо и увидьте оценку за секунды.",
   "Bedava test edin": "Проверить бесплатно",
   "notunuz": "ваша оценка",
-  "Spam sinyalleri": "Признаки спама",
+  "Spam sinyalleri": "Спам-сигналы",
   "Kara listeler": "Чёрные списки"
 }
 export default s
