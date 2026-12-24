@@ -3775,3 +3775,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - „Reklam“ (`.kb-badge.rek`, 7 Sprachen, `i18n/*/cankartim.ts`) steht auf jeder Karte mit laufendem Süper direkt über „Süper“; kommt und geht mit
   `listing.super`, nichts von Hand. Pflicht nach Reklam Yönetmeliği m.28/A-2: nie entfernen. `SuperNot` sagt „ücretli reklamlardır“.
 - Test `tests/ui/siegel_reklam.js`; `SLIDER=cg … cankartim.js` schaltet den Slider nur in der Testantwort ein.
+
+### 2026-12-24 — Kammer (Oda) in Künye und Footer (v1.144.1)
+- „Mersin Ticaret ve Sanayi Odası“ laut Faaliyet Belgesi vom 29.01.2026: Migration `20270117_01_oda.sql` (nur wenn leer) und Rückfall in `data/sirket.ts`.
+- Rechtsseiten warteten nicht auf `/api/site/genel` und zeigten beim Direktaufruf den eingebauten Rückfall statt der Admin-Werte:
+  `metniYukle()` wartet jetzt auf `sirketYukle()`, höchstens 2,5 s.

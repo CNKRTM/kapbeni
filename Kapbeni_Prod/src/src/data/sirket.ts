@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react'
 // gleich in site_ayarlari (Migration 20270104_01_fix21_firmendaten.sql). Telefon = Support/Kundenanfragen
 // 0(324) 606 05 23 (zugleich Kundendienst-Nummer). Keine Handynummer, keine 0850-Nummer.
 //
-// OFFEN (vom Betreiber zu liefern): odaAdi (Kammer unbekannt → bleibt leer, nichts erfinden), naceKodu.
+// odaAdi laut Faaliyet Belgesi (24.12.2026). OFFEN (vom Betreiber zu liefern): naceKodu.
 // Solange ein Feld leer ist, blenden Footer und Künye die Zeile aus, statt einen Platzhalter zu zeigen.
 
 export const SIRKET: {
@@ -41,7 +41,7 @@ export const SIRKET: {
   mersis: '0211109430300001',
   ticaretSicilNo: '51048',
   // Bagli olunan meslek kurulusu (Kuenye), z. B. die zustaendige Ticaret Odasi
-  odaAdi: '',
+  odaAdi: 'Mersin Ticaret ve Sanayi Odası',
   // Faaliyet Kodu: 479114 stammte aus dem Code des früheren Betreibers und war für Compendus nie geprüft.
   // Leer = Zeile im Footer ausgeblendet (Burak 06.12.2026). Erst mit Code laut Vergi levhası wieder eintragen.
   naceKodu: '',

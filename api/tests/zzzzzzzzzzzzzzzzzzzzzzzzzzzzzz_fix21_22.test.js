@@ -83,11 +83,11 @@ test.after(async () => {
 });
 
 // ── Fix 21 ──────────────────────────────────────────────────────────────────
-test('Fix 21: Firmendaten in site_ayarlari und /api/site/genel, Oda leer', async () => {
+test('Fix 21: Firmendaten in site_ayarlari und /api/site/genel, Oda (seit 24.12.2026 bekannt)', async () => {
   const soll = {
     unvan: 'COMPENDUS BİLİŞİM TEKNOLOJİLERİ İTHALAT VE İHRACAT LTD. ŞTİ.', adres: 'Akdeniz Konutları 7, C-Blok, Kat 3, Daire 5',
     postaKodu: '33210', ilce: 'Mezitli', il: 'Mersin', mersis: '0211109430300001', vkn: '2111094303', vergiDairesi: 'İstiklal',
-    ticaretSicilNo: '51048', kep: 'compendusbilisimteknolojileri@hs01.kep.tr', eposta: 'info@compendus.com', telefon: '0(324) 606 05 23', odaAdi: '',
+    ticaretSicilNo: '51048', kep: 'compendusbilisimteknolojileri@hs01.kep.tr', eposta: 'info@compendus.com', telefon: '0(324) 606 05 23', odaAdi: 'Mersin Ticaret ve Sanayi Odası',
   };
   const r = await api('GET', '/site/genel');
   assert.strictEqual(r.status, 200);
@@ -98,7 +98,7 @@ test('Fix 21: Firmendaten in site_ayarlari und /api/site/genel, Oda leer', async
 
 test('Fix 21: Rückfall sirket.ts, Footer, Hakkımızda, Künye – keine Handynummer, keine 0850', () => {
   const s = lies('data', 'sirket.ts');
-  for (const w of ['2111094303', 'İstiklal', '0211109430300001', '51048', '33210', "0(324) 606 05 23", 'C-Blok, Kat 3, Daire 5', "odaAdi: ''"]) assert.ok(s.includes(w), 'sirket.ts: ' + w);
+  for (const w of ['2111094303', 'İstiklal', '0211109430300001', '51048', '33210', "0(324) 606 05 23", 'C-Blok, Kat 3, Daire 5', "odaAdi: 'Mersin Ticaret ve Sanayi Odası'"]) assert.ok(s.includes(w), 'sirket.ts: ' + w);
   assert.match(s, /export function telHref/);
   const f = lies('components', 'Footer.tsx');
   for (const w of ['SIRKET.ticaretSicilNo', 'SIRKET.kep', 'SIRKET.mersis', "t('Vergi dairesi')"]) assert.ok(f.includes(w), 'Footer: ' + w);

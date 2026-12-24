@@ -10,7 +10,7 @@
 //  Die Fragmente werden erst beim Öffnen einer Rechtsseite nachgeladen
 //  (import.meta.glob, je Text ein eigener Chunk) — das Hauptbundle bleibt klein.
 // ════════════════════════════════════════════════════════════════════════════
-import { SIRKET, tamAdres } from '../../data/sirket'
+import { SIRKET, sirketYukle, tamAdres } from '../../data/sirket'
 
 export interface HukukMetni {
   slug: string
@@ -136,5 +136,7 @@ const YUKLEYICILER = import.meta.glob('./metinler/*.html', { query: '?raw', impo
 export async function metniYukle(slug: string): Promise<string> {
   const f = YUKLEYICILER[`./metinler/${slug}.html`]
   if (!f) throw new Error('metin yok: ' + slug)
-  return metniHazirla(await f())
+  // Firmendaten aus dem Admin abwarten (höchstens 2,5 s), sonst stünde in der Künye der eingebaute Rückfall
+  const [ham] = await Promise.all([f(), Promise.race([sirketYukle(), new Promise<void>((ok) => setTimeout(ok, 2500))])])
+  return metniHazirla(ham)
 }
