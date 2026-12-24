@@ -14,7 +14,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
   // Netto (2 Stellen) zu einem Brutto, passend zur Kasse (KDV.satirBrutto)
   const nettoVon = (brutto, oran) => KDV.nettoAusBrutto(KDV.kurus(brutto), oran) / 100;
   const zahl = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
-  const SATIR = ['ad', 'brutto_fiyat', 'fiyat', 'kdv_orani', 'gun', 'birim', 'birim_gun', 'aktif', 'sira'];
+  const SATIR = ['ad', 'brutto_fiyat', 'fiyat', 'kdv_orani', 'gun', 'birim', 'birim_gun', 'aktif', 'sira', 'ilan_siniri'];
 
   // Eingaben prüfen; tur entscheidet, ob birim Pflicht ist. → { w } oder { hata }
   function pruefen(b, tur, teil) {
@@ -27,9 +27,11 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
     if (b.sira !== undefined) { const s = zahl(b.sira, -1000, 1000); if (s == null) return { hata: 'Sıra geçersiz' }; w.sira = Math.round(s); }
     if (b.aktif !== undefined) w.aktif = b.aktif === true || b.aktif === 'true';
     if (tur === 'kurumsal' && b.birim !== undefined) { const n = zahl(b.birim, 1, 1000); if (n == null || !Number.isInteger(n)) return { hata: 'Birim 1–1000 arası tam sayı olmalı' }; w.birim = n; }
+    if (tur === 'kurumsal' && b.ilan_siniri !== undefined) { const n = zahl(b.ilan_siniri, 1, 100000); if (n == null || !Number.isInteger(n)) return { hata: 'Aynı anda yayında ilan 1–100.000 arası tam sayı olmalı' }; w.ilan_siniri = n; }
     if (!teil) {
       for (const k of ['ad', 'brutto_fiyat', 'gun']) if (w[k] === undefined) return { hata: `${k === 'brutto_fiyat' ? 'fiyat' : k} zorunlu` };
       if (tur === 'kurumsal' && w.birim === undefined) return { hata: 'Kurumsal pakette birim zorunlu' };
+      if (tur === 'kurumsal' && w.ilan_siniri === undefined) return { hata: 'Kurumsal pakette aynı anda yayında ilan sayısı zorunlu' };
     }
     return { w };
   }
@@ -42,6 +44,10 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
     return null;
   }
 
+  async function firmaSinir() {
+    const SA = require('../api/src/lib/siteAyar'); SA.onbellekSil(); const a = await SA.ilanSinirAyar(q); const FP = require('../api/src/lib/firmaPaket');
+    return { acik: a.paketAcik, baslangic: a.paketBaslangic, basladi: FP.basladi(a), simdi: FP.taban(a), sonra: a.ucretsizKurumsal, bekleme: a.paketBekleme, sure: a.paketSure };
+  }
   app.get('/admin/api/super/fiyatlar', adminAuth, async (req, res) => {
     try {
       const { rows } = await q('SELECT * FROM super_fiyatlar ORDER BY tur DESC, sira, id');
@@ -49,7 +55,7 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
          LEFT JOIN super_kategori_faktor f ON f.kategori_id=k.id WHERE k.ust_id IS NULL ORDER BY k.sira, k.id`);
       // Fix 12: fiyat = Brutto (KDV dahil, so wird gepflegt), netto zur Information
       res.json({ fiyatlar: rows.map((r) => ({ ...r, fiyat: Number(r.brutto_fiyat), netto: Number(r.fiyat), kdv_orani: Number(r.kdv_orani) })),
-        kdv_orani: await KA.kdvOrani(db), kampanya: await kampanyaGorunum(),
+        kdv_orani: await KA.kdvOrani(db), kampanya: await kampanyaGorunum(), firma_sinir: await firmaSinir(),
         faktorler: f.map((r) => ({ ...r, faktor: r.faktor == null ? 1 : Number(r.faktor) })) });
     } catch (e) { hataYanit(res, e, 'super/fiyatlar'); }
   });
@@ -64,9 +70,9 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
       if (tur === 'bireysel' && kod.startsWith('kurumsal_')) return res.status(400).json({ hata: 'Bireysel kod „kurumsal_“ ile başlayamaz' });
       const { w, hata } = pruefen(b, tur, false); if (hata) return res.status(400).json({ hata });
       const bh = await bruttoErgaenzen(w); if (bh) return res.status(400).json({ hata: bh });
-      const { rows: [r] } = await q(`INSERT INTO super_fiyatlar (kod, tur, ad, gun, birim, birim_gun, fiyat, brutto_fiyat, kdv_orani, aktif, sira)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [kod, tur, w.ad, w.gun, tur === 'kurumsal' ? w.birim : null, w.birim_gun ?? 7, w.fiyat, w.brutto_fiyat, w.kdv_orani, w.aktif !== false, w.sira ?? 0]);
+      const { rows: [r] } = await q(`INSERT INTO super_fiyatlar (kod, tur, ad, gun, birim, birim_gun, fiyat, brutto_fiyat, kdv_orani, aktif, sira, ilan_siniri)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [kod, tur, w.ad, w.gun, tur === 'kurumsal' ? w.birim : null, w.birim_gun ?? 7, w.fiyat, w.brutto_fiyat, w.kdv_orani, w.aktif !== false, w.sira ?? 0, w.ilan_siniri ?? null]);
       await Y.adminLog(req, { olay: 'super.fiyat_ekle', hedefTip: 'super_fiyat', hedefId: r.id, hedefOzet: kod, sonraki: w });
 
       res.json({ ok: true, fiyat: r });
@@ -208,23 +214,24 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
         FROM users WHERE ${mno ? 'musteri_no=$1' : 'id=$1'}`, [mno || uid])).rows[0];
       if (!u) return res.status(404).json({ hata: 'Müşteri bulunamadı' });
       if (u.silindi_at || u.durum === 'silindi') return res.status(400).json({ hata: 'Hesap silinmiş' });
-      let birim, gun, bg, fid = null, paket = null;
+      let birim, gun, bg, fid = null, paket = null, ilanS = null;
       if (b.super_fiyat_id != null && b.super_fiyat_id !== '') {
         const f = (await q(`SELECT * FROM super_fiyatlar WHERE id=$1 AND tur='kurumsal'`, [zahl(b.super_fiyat_id, 1, 2147483647)])).rows[0];
         if (!f) return res.status(400).json({ hata: 'Paket bulunamadı' });
-        birim = Number(f.birim); gun = Number(f.gun); bg = Number(f.birim_gun || 7); fid = f.id; paket = f.ad;
+        birim = Number(f.birim); gun = Number(f.gun); bg = Number(f.birim_gun || 7); fid = f.id; paket = f.ad; ilanS = f.ilan_siniri;
       } else {
         birim = zahl(b.birim, 1, 200); gun = zahl(b.gun, 1, 365); bg = zahl(b.birim_gun ?? 7, 1, 60);
         if (![birim, gun, bg].every((x) => x != null && Number.isInteger(x))) return res.status(400).json({ hata: 'Birim 1–200, gün 1–365, birim günü 1–60 tam sayı olmalı' });
       }
       if (!(birim > 0)) return res.status(400).json({ hata: 'Paket birimi geçersiz' });
       const { rows: [k] } = await q(`INSERT INTO super_kontingent (user_id, siparis_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis,
-          test_verisi, kaynak, admin_id, sebep)
-        VALUES ($1, NULL, $2, $3, $3, $4, now() + make_interval(days => $5), $6, 'admin', $7, $8) RETURNING *`,
-      [u.id, fid, birim, bg, gun, !!u.test_verisi, req.admin?.id || null, sebep]);
+          test_verisi, kaynak, admin_id, sebep, ilan_siniri)
+        VALUES ($1, NULL, $2, $3, $3, $4, now() + make_interval(days => $5), $6, 'admin', $7, $8, $9) RETURNING *`,
+      [u.id, fid, birim, bg, gun, !!u.test_verisi, req.admin?.id || null, sebep, ilanS]);
+      require('../api/src/lib/firmaPaket').hemen(u.id);   // pausierte Anzeigen sofort zurück
       await Y.adminLog(req, { olay: 'super.kontingent_tanimla', modul: 'paketler', aksiyon: 'duzenle', hedefTip: 'super_kontingent', hedefId: k.id,
         hedefOzet: `${u.musteri_no} · ${u.hesap_tipi === 'kurumsal' ? 'kurumsal' : 'bireysel'} · ${birim} birim / ${gun} gün${paket ? ' · ' + paket : ''} (ücretsiz)`,
-        sonraki: { user_id: u.id, musteri_no: u.musteri_no, super_fiyat_id: fid, birim_toplam: birim, birim_gun: bg, gun, bitis: k.bitis }, sebep });
+        sonraki: { user_id: u.id, musteri_no: u.musteri_no, super_fiyat_id: fid, birim_toplam: birim, birim_gun: bg, gun, ilan_siniri: ilanS, bitis: k.bitis }, sebep });
       res.status(201).json(k);
     } catch (e) { hataYanit(res, e, 'super/kontingent-tanimla'); }
   });

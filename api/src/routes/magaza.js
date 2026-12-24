@@ -6,9 +6,9 @@ const router = require('express').Router();
 const fs = require('fs'); const path = require('path'); const multer = require('multer');
 const { pool, query, auditLog } = require('../db/pool');
 const { authMiddleware } = require('../middleware/auth');
-const { oku, MAX_ZEILEN } = require('../lib/iceAktarim/oku');
+const { MAX_ZEILEN } = require('../lib/iceAktarim/oku');
 const E = require('../lib/iceAktarim/esle');
-const motor = require('../lib/iceAktarim/motor');
+const motor = require('../lib/iceAktarim/motor'); const arbeiter = require('../lib/iceAktarim/arbeiter'); const schonung = require('../lib/iceAktarim/schonung');
 const anahtar = require('../lib/iceAktarim/anahtar');
 const { bildTyp } = require('../lib/iceAktarim/indir');
 const DATEI_MAX = 60 * 1024 * 1024;
@@ -35,9 +35,9 @@ router.get('/ozet', w('ozet', async (req, res) => {
       (SELECT count(*)::int FROM ilanlar WHERE user_id=$1 AND ilan_durum='aktif' AND stok_adet<=1) AS stok_az,
       (SELECT COALESCE(sum(s.adet),0)::int FROM satis_kayitlari s JOIN ilanlar i ON i.id=s.ilan_id WHERE i.user_id=$1 AND s.durum='onaylandi' AND s.iptal_at IS NULL) AS satis,
       (SELECT COALESCE(sum(birim_kalan),0)::int FROM super_kontingent WHERE user_id=$1 AND birim_kalan>0 AND iptal_at IS NULL AND (bitis IS NULL OR bitis>now())) AS super_hak`, [req.user.id]);
-  const a = await require('../lib/siteAyar').ilanSinirAyar(query);
+  const a = await require('../lib/siteAyar').ilanSinirAyar(query); const paket = await require('../lib/firmaPaket').ozet(query, req.user.id);
   res.json({ ...z, firma: req.user.firma_adi, puan: Number(req.user.satici_puan_ort) || null, puan_adet: req.user.satici_puan_say || 0,
-    sinir: { saat: a.saatKurumsal, gun: a.gunKurumsal, aktif: a.aktifKurumsal, satir: MAX_ZEILEN } });
+    sinir: { saat: a.saatKurumsal, gun: a.gunKurumsal, aktif: paket.max, satir: MAX_ZEILEN }, paket });
 }));
 
 router.get('/kategoriler', w('kategoriler', async (req, res) => {
@@ -51,58 +51,39 @@ const mit = (wo, f) => w(wo, async (req, res) => { const a = await eigen(req); r
 const SAYI = `(SELECT jsonb_object_agg(d, n) FROM (SELECT s.durum d, count(*)::int n FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id GROUP BY 1) x)`;
 const kurz = (a) => ({ id: a.id, ad: a.ad, kaynak: a.kaynak, durum: a.durum, mesaj: a.mesaj, tekrar_at: a.tekrar_at, created_at: a.created_at, bitis_at: a.bitis_at, sayi: a.sayi || {} });
 
-// Datei zuerst auf die Platte (langsame Uploads blockieren niemanden), dann eine nach der anderen in den Speicher.
+// Datei zuerst auf die Platte (langsame Uploads blockieren niemanden), dann liest sie ein eigener Thread (lib/iceAktarim/arbeiter.js).
 const EIN = path.join(require('os').tmpdir(), 'kapbeni-aktarim-ein'); fs.mkdirSync(EIN, { recursive: true, mode: 0o700 });
 const upload = multer({ dest: EIN, limits: { fileSize: DATEI_MAX, files: 1 } }).single('dosya');
-let schlange = Promise.resolve();
-router.post('/aktarim', (req, res, next) => {
-  let zu = false, frei = () => {}; const weg = () => { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); };
-  res.on('close', () => { zu = true; frei(); weg(); });
-  upload(req, res, (e) => {
-    if (e) return res.headersSent || res.status(400).json({ hata: 'Dosya en fazla 60 MB olabilir.', kod: 'BUYUK' });
-    if (!req.file) return next();
-    const vor = schlange; schlange = new Promise((r) => { frei = r; });
-    vor.then(async () => { if (zu) return frei(); req.file.buffer = await fs.promises.readFile(req.file.path); next(); }).catch(next);
-    if (zu) frei();
-  });
+let offen = 0; const OFFEN_MAX = 8;   // so viele Dateien höchstens gleichzeitig annehmen
+const YOGUN = { hata: 'Şu anda çok yoğunuz. Birkaç dakika sonra tekrar dene.', kod: 'YOGUN' };
+router.post('/aktarim', async (req, res, next) => {
+  const g = await schonung.grund().catch(() => null);
+  if (offen >= OFFEN_MAX || g === 'RAM' || g === 'DISK') return res.status(503).json(YOGUN);
+  offen++; let fertig = false; const weg = () => { if (fertig) return; fertig = true; offen--; if (req.file) fs.rm(req.file.path, { force: true }, () => {}); };
+  req.aktarimWeg = weg; res.on('close', () => { if (!req.aktarimLaeuft) weg(); });
+  upload(req, res, (e) => { if (e) return res.headersSent || res.status(400).json({ hata: 'Dosya en fazla 60 MB olabilir.', kod: 'BUYUK' }); if (fertig) { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); return; } next(); });
 }, w('aktarim', async (req, res) => {
   if (!req.file) return res.status(400).json({ hata: 'Dosya seçilmedi.', kod: 'BOS' });
   const { rows: [o] } = await query(`SELECT count(*)::int n FROM ice_aktarim WHERE user_id=$1 AND durum IN ('taslak','isleniyor','duraklatildi')`, [req.user.id]);
   if (o.n >= 10) return res.status(409).json({ hata: 'Önce açık yüklemelerini bitir veya sil.', kod: 'COK_ACIK' });
-  let d; try { d = oku(req.file.buffer, req.file.originalname); } catch (e) { return res.status(400).json({ hata: 'Dosya okunamadı.', kod: typeof e.kod === 'string' ? e.kod : 'BICIM' }); }
-  // gleiche Kopfzeile wie früher → gespeicherte Zuordnung und Vorgaben übernehmen
-  const { rows: [alt] } = await query(`SELECT eslestirme, ayar FROM ice_aktarim WHERE user_id=$1 AND basliklar=$2 AND durum<>'taslak' ORDER BY id DESC LIMIT 1`, [req.user.id, JSON.stringify(d.basliklar)]);
-  const esl = alt ? alt.eslestirme : E.erkenne(d.basliklar);
   const ad = Buffer.from(req.file.originalname || 'dosya', 'latin1').toString('utf8').slice(0, 200);
-  const c = await pool.connect(); let id;
-  try {
-    await c.query('BEGIN');
-    ({ rows: [{ id }] } = await c.query(`INSERT INTO ice_aktarim(user_id, kaynak, ad, bicim, basliklar, eslestirme, ayar, test_instanz) VALUES($1,'dosya',$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [req.user.id, ad, d.bicim, JSON.stringify(d.basliklar), JSON.stringify(esl), JSON.stringify(alt ? alt.ayar : { kargo_var: true }), motor.TEST]));
-    await c.query(`INSERT INTO ice_aktarim_satir(aktarim_id, sira, ham) SELECT $1, t.o, t.j FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY t(j,o)`, [id, JSON.stringify(d.satirlar)]);
-    await c.query('COMMIT');
-  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
-  if (d.bilder.size) {
-    const v = motor.dizin(id); await fs.promises.mkdir(v, { recursive: true });
-    for (const [n, f] of d.bilder) { try { const b = f(); if (bildTyp(b)) await fs.promises.writeFile(path.join(v, motor.dateiName(n)), b); } catch { /* kaputtes Bild: Zeile meldet es */ } }
-  }
-  res.status(201).json({ id, satir: d.satirlar.length, hatirlandi: !!alt });
+  req.aktarimLaeuft = true;   // Datei erst löschen, wenn der Thread fertig ist
+  try { res.status(201).json(await arbeiter.calistir('oku', { pfad: req.file.path, name: req.file.originalname, ad, userId: req.user.id })); }
+  catch (e) { if (!e.kod) throw e; res.status(400).json({ hata: 'Dosya okunamadı.', kod: e.kod }); }
+  finally { req.aktarimWeg(); }
 }));
 router.get('/aktarim', w('liste', async (req, res) => {
   const { rows } = await query(`SELECT a.*, ${SAYI} AS sayi FROM ice_aktarim a WHERE user_id=$1 ORDER BY id DESC LIMIT 30`, [req.user.id]);
   res.json({ aktarimlar: rows.map(kurz) });
 }));
 async function vorschau(a) {
-  const { rows } = await query('SELECT ham FROM ice_aktarim_satir WHERE aktarim_id=$1 ORDER BY sira', [a.id]);
-  const g = E.gruppiere(rows.map((r) => r.ham), a.eslestirme); const art = g.map((x) => ({ ...E.artikel(x.ham, a.eslestirme), varyant: x.n }));
-  const n = (f) => art.filter(f).length; const kat = new Map(); for (const x of art) { const k = x.kategori.join(' > '); kat.set(k, (kat.get(k) || 0) + 1); }
+  const { kat, ...o } = await arbeiter.calistir('ozetle', { id: a.id, eslestirme: a.eslestirme, ayar: a.ayar });
   const yz = require('../lib/yzKategori'); const map = a.ayar.kategori_map || {}; const K = await yz.katYukle(); const kategoriler = [];
-  for (const [ad, adet] of [...kat].sort((x, y) => y[1] - x[1]).slice(0, 60)) {
+  for (const [ad, adet] of kat) {
     let id = map[ad] || null; if (!id && ad) { const v = await yz.vorhandeneSuche([ad.split(' > ').pop()], { esik: 0.9 }).catch(() => null); if (v) id = v.kat.id; }
     kategoriler.push({ ad, adet, id: id ? Number(id) : null, yol: id ? K.yol(Number(id)) : null, secildi: !!map[ad] });
   }
-  return { satir: rows.length, urun: art.length, ornekler: art.slice(0, 8).map((x) => ({ ...x, aciklama: x.aciklama.slice(0, 160), gorseller: x.gorseller.map((u) => u.startsWith('data:') ? 'data:' : u) })),
-    eksik: { baslik: n((x) => x.baslik.length < 3), fiyat: n((x) => !(x.fiyat > 0)), gorsel: n((x) => !x.gorseller.length), durum: n((x) => !(x.durum || a.ayar.durum)), sehir: n((x) => !(x.sehir || a.ayar.sehir)), stok_yok: n((x) => x.adet === 0) }, kategoriler };
+  return { ...o, kategoriler };
 }
 router.get('/aktarim/:id', mit('detay', async (req, res, a) => {
   const { rows: [s] } = await query(`SELECT ${SAYI} AS sayi FROM ice_aktarim a WHERE id=$1`, [a.id]);
@@ -130,21 +111,7 @@ router.post('/aktarim/:id/baslat', mit('baslat', async (req, res, a) => {
   if (req.body?.hak_onayi !== true) return res.status(400).json({ hata: 'Metin ve fotoğrafları kullanma hakkın olduğunu onayla.', kod: 'HAK_ONAYI' });
   if (a.ayar.kargo_var === false && !a.ayar.elden_teslim) return res.status(400).json({ hata: 'En az bir teslim şekli seç.', kod: 'TESLIM' });
   if (!a.eslestirme.baslik || !a.eslestirme.fiyat) return res.status(400).json({ hata: 'Başlık ve fiyat sütununu seç.', kod: 'SUTUN' });
-  const c = await pool.connect();
-  try {
-    await c.query('BEGIN');
-    const { rows: [k] } = await c.query(`UPDATE ice_aktarim SET durum='isleniyor', hak_onay_at=now(), baslama_at=now() WHERE id=$1 AND durum='taslak' RETURNING id`, [a.id]);
-    if (!k) { await c.query('ROLLBACK'); return res.status(409).json({ hata: 'Bu yükleme zaten başladı.' }); }
-    const { rows } = await c.query('SELECT sira, ham FROM ice_aktarim_satir WHERE aktarim_id=$1 ORDER BY sira', [a.id]);
-    const nr = new Map(rows.map((r) => [r.ham, r.sira])); const g = E.gruppiere(rows.map((r) => r.ham), a.eslestirme);
-    // Zeilennummer = erste Zeile der Gruppe (Reihenfolge bleibt erhalten)
-    let i = 0; const gk = a.eslestirme.grup?.[0], sk = a.eslestirme.sku?.[0]; const gesehen = new Set(); const nummern = [];
-    for (const r of rows) { const key = gk ? r.ham[gk] || (sk && r.ham[sk]) || '' : ''; if (key && gesehen.has(key)) continue; if (key) gesehen.add(key); nummern.push(nr.get(r.ham) || ++i); }
-    const neu = g.map((x, j) => { const y = E.artikel(x.ham, a.eslestirme); return { sira: (nummern[j] || j + 1) + 1, ham: x.ham, baslik: y.baslik, sku: y.sku || null }; });
-    await c.query('DELETE FROM ice_aktarim_satir WHERE aktarim_id=$1', [a.id]);
-    await c.query(`INSERT INTO ice_aktarim_satir(aktarim_id, sira, ham, baslik, sku) SELECT $1, x.sira, x.ham, x.baslik, x.sku FROM jsonb_to_recordset($2::jsonb) x(sira int, ham jsonb, baslik text, sku text)`, [a.id, JSON.stringify(neu)]);
-    await c.query('COMMIT');
-  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  if (!(await arbeiter.calistir('baslat', { id: a.id, eslestirme: a.eslestirme })).ok) return res.status(409).json({ hata: 'Bu yükleme zaten başladı.' });
   await auditLog('aktarim.basla', 'api', { userId: req.user.id, hedefTip: 'aktarim', hedefId: a.id });
   motor.tik(); res.json({ ok: true });
 }));

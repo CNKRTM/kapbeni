@@ -204,7 +204,7 @@ const TEST_INSTANZ = process.env.KAPBENI_TEST_INSTANZ === '1';
 if (TEST_INSTANZ) console.log('[TEST-INSTANZ] Cron und Start-Neuindex abgeschaltet');
 
 // overnight5 Phase 1: Cron-Scheduler (Auto-Park, Süper-Ablauf, Teklif-Ablauf)
-require('./lib/iceAktarim/motor').starten();
+if (TEST_INSTANZ) require('./lib/iceAktarim/motor').starten();   // sonst eigener Dienst kapbeni-aktarim (src/aktarimMotoru.js)
 if (!TEST_INSTANZ) { try { require('./lib/cron'); } catch (e) { console.error('[CRON] init skipped:', e.message); } }
 
 // Meilisearch: Initial-Reindex nach Start (fehlertolerant, non-fatal)

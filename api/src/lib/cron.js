@@ -344,6 +344,10 @@ plan('ornek_vitrin', '*/2 * * * *', async () => {
   catch (err) { console.error('[CRON] Örnek vitrin hatası:', err.message); }
 });
 // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ – neue Anlässe, Erinnerungen; nie automatisch „Satıldı“ (lib/satildiSoru.js)
+plan('firma_paket', '10 * * * *', async () => {   // Firmenpakete: Ankündigung, Frist, Pause, Rückkehr (lib/firmaPaket.js)
+  try { const o = await require('./firmaPaket').lauf(); if (Object.values(o).some(Boolean)) console.log('[CRON] Firma paketi:', JSON.stringify(o)); }
+  catch (err) { console.error('[CRON] Firma paketi hatası:', err.message); }
+});
 plan('satildi_soru', '25 * * * *', async () => {
   try { const o = await require('./satildiSoru').lauf(); if (Object.values(o).some(Boolean)) console.log('[CRON] Satıldı sorusu:', JSON.stringify(o)); }
   catch (err) { console.error('[CRON] Satıldı sorusu hatası:', err.message); }

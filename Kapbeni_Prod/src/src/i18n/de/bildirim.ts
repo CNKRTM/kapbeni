@@ -1,6 +1,18 @@
 // Übersetzungen Benachrichtigungen (Fix-Paket 2, 09.12.2026) – Deutsch. Schlüssel = türkische Vorlage aus dem Backend
 // mit {platzhaltern}; lib/bildirimMetin.ts erkennt gespeicherte türkische Texte und setzt sie hier ein (erzeugt).
 const s: Record<string, string> = {
+  // 24.12.2026: Firmenpakete, Sammel-Upload
+  "Kurumsal hesaplarda ilan sınırı değişiyor": "Die Anzeigengrenze für Firmenkonten ändert sich",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "Ab dem {tarih} können ohne Paket {n} Anzeigen gleichzeitig kostenlos online sein. Für mehr kannst du ein Paket wählen. Keine Anzeige wird gelöscht.",
+  "Paketin {tarih} tarihinde bitiyor": "Dein Paket endet am {tarih}",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "Du hast {n} Anzeigen online; ohne Paket sind es höchstens {max}. Wählst du nach Paketende nicht innerhalb von {gun} Tagen ein neues Paket, pausieren deine ältesten Anzeigen. Gelöscht wird nichts.",
+  "İlan sınırını aştın: {n} / {max}": "Du bist über der Anzeigengrenze: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.": "Wählst du bis zum {tarih} kein neues Paket, pausieren deine ältesten {fark} Anzeigen. Keine wird gelöscht.",
+  "{n} ilanın duraklatıldı": "{n} Anzeigen pausiert",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.": "Deine Grenze liegt bei {max} Anzeigen gleichzeitig. Es wurde nichts gelöscht; mit einem größeren Paket sind sie sofort wieder online.",
+  "{n} ilanın yeniden yayında": "{n} Anzeigen wieder online",
+  "Paketinle duraklatılan ilanların yayına döndü.": "Mit deinem Paket sind die pausierten Anzeigen wieder online.",
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.": "Veröffentlicht oder aktualisiert: {ok}. Nicht abgeschlossen: {nok}.",
   "{kim} size mesaj gönderdi": "{kim} hat dir eine Nachricht geschickt",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)": "{ilan}: Neue Nachricht (Achtung: verdächtiger Inhalt)",
   "{kim}, kargonuzu {firma} ile gönderdi": "{kim} hat deine Sendung mit {firma} verschickt",

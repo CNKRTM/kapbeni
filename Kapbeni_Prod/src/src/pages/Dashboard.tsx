@@ -745,7 +745,7 @@ export default function Dashboard({
                 <button type="button" className="kb-btn kb-btn-red kb-btn-sm" style={{ whiteSpace: 'nowrap' }} data-testid="hak-kullan" onClick={() => superKasseAc({ mod: 'bireysel', ucretsiz: true })}>{t('İlan seç')}</button>
               </div>
             )}
-            {(u?.hesap_tipi === 'kurumsal' ? (spFiyat?.kurumsal || []).map((p, k) => ({ kod: p.kod, ad: t(KURUMSAL_AD[k] || 'Kurumsal'), alt: t('{n} Süper hafta', { n: p.birim }) + ' · ' + t('{n} gün', { n: p.gun }), fiyat: p.fiyat }))
+            {(u?.hesap_tipi === 'kurumsal' ? (spFiyat?.kurumsal || []).map((p, k) => ({ kod: p.kod, ad: t(KURUMSAL_AD[k] || 'Kurumsal'), alt: (p.ilan_siniri ? t('Aynı anda {n} ilan', { n: p.ilan_siniri.toLocaleString(yerel()) }) + ' · ' : '') + t('{n} Süper hafta', { n: p.birim }) + ' · ' + t('{n} gün', { n: p.gun }), fiyat: p.fiyat }))
               : (spFiyat?.bireysel || []).map((p) => ({ kod: p.kod, ad: t('Süper {n} gün', { n: p.gun }), alt: t('günlük {tutar}', { tutar: para(p.fiyat / p.gun) }), fiyat: p.fiyat }))).map((p) => (
               <div key={p.kod} className="kb-hs-row">
                 <span className="ic"><i className="ti ti-box" /></span>

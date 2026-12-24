@@ -98,7 +98,12 @@ const ILAN_SINIR_ALANLAR = [
   ['sinir_ilan_gun_bireysel', 'İlan / gün (bireysel)', 25, 1, 5000],
   ['sinir_ilan_gun_kurumsal', 'İlan / gün (kurumsal)', 300, 1, 50000],
   ['sinir_aktif_bireysel', 'Aynı anda yayında en fazla ilan (bireysel)', 15, 1, 100000],
-  ['sinir_aktif_kurumsal', 'Aynı anda yayında en fazla ilan (kurumsal)', 1000, 1, 100000],
+  ['sinir_aktif_kurumsal', 'Aynı anda yayında en fazla ilan (kurumsal, paketsiz, başlangıç dönemi)', 1000, 1, 100000],
+  // Burak 24.12.2026: Firmenpakete (lib/firmaPaket.js); Anzeigen je Paket stehen in Süper İlan › Fiyatlar
+  ['firma_paket_acik', 'Paketsiz kurumsal hesaplar için düşük ilan sınırı: 1 açık, 0 kapalı. Açınca tüm kurumsal hesaplara haber verilir, sınır haber verme süresi sonunda başlar', 0, 0, 1],
+  ['firma_paket_bekleme_gun', 'Düşük sınırdan kaç gün önce haber verilsin (sözleşmede en az 30)', 30, 30, 365],
+  ['sinir_ucretsiz_kurumsal', 'Düşük sınır başlayınca paketsiz aynı anda yayında en fazla ilan (kurumsal)', 50, 1, 100000],
+  ['firma_paket_sure_gun', 'Sınır aşılınca veya paket bitince ilanlar duraklatılmadan önceki süre (gün, sözleşmede en az 14)', 14, 14, 365],
   // Burak 23.12.2026: Jahresgrenze und Händler-Erkennung für Privatkonten (lib/ticari.js), Geschenk beim Wechsel (routes/firma.js)
   ['sinir_yil_bireysel', 'Son 12 ayda en fazla yeni ilan (bireysel)', 60, 1, 100000],
   ['ticari_acik', 'Ticari satış kontrolü (bireysel hesaplar): 1 açık, 0 kapalı', 1, 0, 1],
@@ -123,7 +128,7 @@ const ILAN_SINIR_ALANLAR = [
   ['app_kanit_mod', 'Google Play uygulama doğrulaması: 0 kapalı, 1 izle, 2 zorunlu (yalnızca Play Store yayınından sonra)', 0, 0, 2],
 ];
 
-const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k), ...VITRIN_ALANLAR.map(([k]) => k), ...ILAN_SINIR_ALANLAR.map(([k]) => k)];
+const TUM_ANAHTAR = [...SIRKET_ANAHTAR, ...COK_DILLI.map(([k]) => k), ...LIMIT_ALANLAR.map(([k]) => k), ...FATURA_ALANLAR.map(([k]) => k), ...IPTAL_ALANLAR.map(([k]) => k), ...VITRIN_ALANLAR.map(([k]) => k), ...ILAN_SINIR_ALANLAR.map(([k]) => k), 'firma_paket_baslangic'];
 
 function jsonOku(s) {
   try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
@@ -224,6 +229,7 @@ async function ilanSinirAyar(query) {
     tekrarGun: w('sinir_tekrar_gun'), hizDakika: w('hiz_dakika'), hizBireysel: w('hiz_ilan_bireysel'), hizKurumsal: w('hiz_ilan_kurumsal'), durakSaat: w('hiz_durak_saat'), appKanitMod: w('app_kanit_mod'),
     yilBireysel: w('sinir_yil_bireysel'), ticariAcik: w('ticari_acik') === 1, ticariGun: w('ticari_pencere_gun'), ticariUyari: w('ticari_uyari_isaret'), ticariEngel: w('ticari_engel_isaret'),
     ticariBekleme: w('ticari_bekleme_gun'), ticariSerbest: w('ticari_serbest_gun'), hediyeAcik: w('kurumsal_hediye_acik') === 1,
+    paketAcik: w('firma_paket_acik') === 1, paketBekleme: w('firma_paket_bekleme_gun'), ucretsizKurumsal: w('sinir_ucretsiz_kurumsal'), paketSure: w('firma_paket_sure_gun'), paketBaslangic: o.firma_paket_baslangic || null,
     ticariEsik: Object.fromEntries(['sifir', 'ayni', 'adet', 'satis', 'foto', 'sikayet'].map((k) => [k, w('ticari_esik_' + k)])) };
 }
 

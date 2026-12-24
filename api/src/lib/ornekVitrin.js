@@ -56,7 +56,7 @@ async function yenile() {
   return _laeuft;
 }
 
-const SERVER_DATEI = /(?:[\/]src[\/]index|[\/]admin[\/]server)\.js$/;
+const SERVER_DATEI = /(?:[\/]src[\/](?:index|aktarimMotoru)|[\/]admin[\/]server)\.js$/;
 const SERVER = SERVER_DATEI.test((require.main && require.main.filename) || '') || SERVER_DATEI.test(process.env.pm_exec_path || '');
 if (SERVER) {
   setTimeout(() => yenile(), 1000).unref();

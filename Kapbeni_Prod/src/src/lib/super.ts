@@ -59,10 +59,12 @@ export const SUPER_MAIL_APP: boolean = IST_APP && __KB_SUPER_MAIL__
 
 /** Fix 12: fiyat = BRUTTO (KDV dahil, Anzeige), netto nur zur Information */
 export interface SuperFiyat { kod: string; gun: number; fiyat: number; netto?: number; ad?: string }
-export interface KurumsalFiyat { kod: string; birim: number; gun: number; fiyat: number; netto?: number; ad?: string }
+export interface KurumsalFiyat { kod: string; birim: number; ilan_siniri?: number | null; gun: number; fiyat: number; netto?: number; ad?: string }
 /** Preis einer Laufzeit für eine bestimmte İlan (Faktor eingerechnet, vom Server) */
 export interface IlanSuperFiyat { kod: string; gun: number; netto: number; brutto: number }
 export interface SuperFiyatlar {
+  /** Anzeigen gleichzeitig ohne Paket; baslangic_donemi = Startphase mit hoher Freimenge */
+  firma_ucretsiz?: { sinir: number; baslangic_donemi: boolean }
   bireysel: SuperFiyat[]
   kurumsal: KurumsalFiyat[]
   /** Faktor je Hauptkategorie (z. B. { vasita: 1, emlak: 1 }) – Form laut Vertrag offen, daher tolerant gelesen */

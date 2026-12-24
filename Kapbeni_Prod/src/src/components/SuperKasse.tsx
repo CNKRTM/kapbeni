@@ -27,7 +27,7 @@ import { useAuth } from '../context/AuthContext'
 import { odemeApi } from '../api'
 import { IST_APP } from '../lib/app'
 import { useGeriKapat } from '../lib/geriTusu'
-import { t, aktifDil } from '../lib/dil'
+import { t, aktifDil, yerel } from '../lib/dil'
 import CaymaOnay from './CaymaOnay'   // Fix 24
 import IlIlceAlanlari from './IlIlceAlanlari'
 import KuponAlani from './KuponAlani'
@@ -50,6 +50,15 @@ const gleich = (i: SuperIlan, id: string | number | undefined) =>
   id != null && (String(i.ilan_id) === String(id) || (!!i.uuid && i.uuid === String(id)))
 /** Kennung für Links/Anfragen: UUID bevorzugt */
 const kennung = (i: SuperIlan) => i.uuid || i.ilan_id
+
+/** Anzeigen ohne Paket; in der Startphase ehrlich sagen, dass die Anzeigenzahl des Pakets noch keine Rolle spielt */
+function FirmaUcretsiz({ f }: { f?: { sinir: number; baslangic_donemi: boolean } }) {
+  if (!f) return null
+  const n = f.sinir.toLocaleString(yerel())
+  return <p className="kb-hs-not" data-testid="firma-ucretsiz">{f.baslangic_donemi
+    ? t('Başlangıç döneminde her kurumsal hesap aynı anda {n} ilanı ücretsiz yayınlayabilir. Paketin ilan sayısı bu dönem bitince önem kazanır.', { n })
+    : t('Paketsiz aynı anda {n} ilan ücretsiz.', { n })}</p>
+}
 
 export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAcDetay; onClose: () => void; onGiris: () => void }) {
   const { isLoggedIn, user } = useAuth()
@@ -344,12 +353,13 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
         {(fiyat?.kurumsal || []).map((p, k) => radio(kod === p.kod, () => setKod(p.kod), (
           <>
             <span className="tx"><b>{t(KURUMSAL_AD[k] || 'Kurumsal')}</b>{gizli
-              ? <small>{t('{n} Süper hafta', { n: p.birim })} · <span className="kb-kamp-grau">{t('Kampanya sonrası: {tutar}', { tutar: para(p.fiyat) })} · {t('KDV dahil')}</span></small>
-              : <small>{t('{n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })} · {t('KDV dahil')}</small>}</span>
+              ? <small>{!!p.ilan_siniri && <>{t('Aynı anda {n} ilan', { n: p.ilan_siniri.toLocaleString(yerel()) })} · </>}{t('{n} Süper hafta', { n: p.birim })} · <span className="kb-kamp-grau">{t('Kampanya sonrası: {tutar}', { tutar: para(p.fiyat) })} · {t('KDV dahil')}</span></small>
+              : <small>{!!p.ilan_siniri && <>{t('Aynı anda {n} ilan', { n: p.ilan_siniri.toLocaleString(yerel()) })} · </>}{t('{n} Süper hafta', { n: p.birim })} · {t('Süper hafta başına {tutar}', { tutar: para(p.fiyat / p.birim) })} · {t('KDV dahil')}</small>}</span>
             {gizli ? <span className="fy kb-kamp-frei">{t('Ücretsiz')}</span> : <span className="fy">{para(p.fiyat)}</span>}
           </>
         ), p.kod))}
       </div>
+      <FirmaUcretsiz f={fiyat?.firma_ucretsiz} />
       {/* Fix 8a (K9) */}
       <SuperVorteile />
       <div className="mt-5 pt-4 border-t border-[var(--line)]">
@@ -374,7 +384,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
               ))}
             </>) : kurumsalMod ? (<>
               <tr><td>{t('Paket')}</td><td><b>{t(KURUMSAL_AD[(fiyat?.kurumsal || []).findIndex((p) => p.kod === kod)] || 'Kurumsal')}</b></td></tr>
-              <tr><td>{t('İçerik')}</td><td>{t('{n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
+              <tr><td>{t('İçerik')}</td><td>{!!paket?.ilan_siniri && <>{t('Aynı anda {n} ilan', { n: paket.ilan_siniri.toLocaleString(yerel()) })}<br /></>}{t('{n} Süper hafta', { n: paket?.birim ?? 0 })}</td></tr>
               <tr><td>{t('Süre')}</td><td>{t('{n} gün', { n: paket?.gun ?? 30 })}</td></tr>
             </>) : (<>
               <tr><td>{t('İlan')}</td><td><b>{ilan?.baslik}</b></td></tr>

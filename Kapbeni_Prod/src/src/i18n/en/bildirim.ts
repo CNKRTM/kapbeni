@@ -1,6 +1,18 @@
 // Übersetzungen Benachrichtigungen (Fix-Paket 2, 09.12.2026) – Englisch. Schlüssel = türkische Vorlage aus dem Backend
 // mit {platzhaltern}; lib/bildirimMetin.ts erkennt gespeicherte türkische Texte und setzt sie hier ein (erzeugt).
 const s: Record<string, string> = {
+  // 24.12.2026: Firmenpakete, Sammel-Upload
+  "Kurumsal hesaplarda ilan sınırı değişiyor": "The listing limit for business accounts is changing",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "From {tarih}, {n} listings can be online at the same time for free without a package. For more, you can choose a package. None of your listings will be deleted.",
+  "Paketin {tarih} tarihinde bitiyor": "Your package ends on {tarih}",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "You have {n} listings online; the limit without a package is {max}. If you do not choose a new package within {gun} days after it ends, your oldest listings are paused, not deleted.",
+  "İlan sınırını aştın: {n} / {max}": "You are over the listing limit: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.": "If you do not choose a new package by {tarih}, your {fark} oldest listings will be paused. None will be deleted.",
+  "{n} ilanın duraklatıldı": "{n} listings paused",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.": "Your limit is {max} listings at the same time. Nothing was deleted; with a larger package they are back online right away.",
+  "{n} ilanın yeniden yayında": "{n} listings back online",
+  "Paketinle duraklatılan ilanların yayına döndü.": "With your package, the paused listings are online again.",
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.": "Published or updated: {ok}. Not completed: {nok}.",
   "{kim} size mesaj gönderdi": "{kim} sent you a message",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)": "{ilan}: New message (caution: suspicious content)",
   "{kim}, kargonuzu {firma} ile gönderdi": "{kim} shipped your parcel with {firma}",

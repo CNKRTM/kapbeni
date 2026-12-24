@@ -3174,7 +3174,7 @@ async function vSuperIlan(){
   const satir=f=>`<tr>
     <td><code style="font-size:12px">${escH(f.kod)}</code></td>
     <td style="font-weight:600;color:#1a2e4a">${escH(f.ad)}</td>
-    <td style="text-align:center">${f.tur==='kurumsal'?`${f.birim} × ${f.birim_gun} gün<br><span style="font-size:11.5px;color:#64748b">${f.gun} gün geçerli</span>`:`${f.gun} gün`}</td>
+    <td style="text-align:center">${f.tur==='kurumsal'?`${f.birim} × ${f.birim_gun} gün<br><span style="font-size:11.5px;color:#64748b">aynı anda ${fmt(f.ilan_siniri||0)} ilan · ${f.gun} gün geçerli</span>`:`${f.gun} gün`}</td>
     <td style="text-align:right;font-weight:700">${spTL(f.fiyat)}</td>
     <td style="text-align:right;color:#64748b">${spTL(f.netto)}</td>
     <td style="text-align:center;color:#64748b">%${fmt(f.kdv_orani)}</td>
@@ -3196,6 +3196,7 @@ async function vSuperIlan(){
       <div><label for="sp-gun">${e.tur==='kurumsal'?'Geçerlilik (gün)':'Süre (gün)'}</label><input id="sp-gun" type="number" min="1" max="365" value="${e.gun??''}"></div>
       <div id="sp-birim-k" style="display:${e.tur==='kurumsal'?'contents':'none'}">
         <div><label for="sp-birim">Birim (adet)</label><input id="sp-birim" type="number" min="1" value="${e.birim??''}"></div>
+        <div><label for="sp-ilan">Aynı anda yayında ilan</label><input id="sp-ilan" type="number" min="1" max="100000" value="${e.ilan_siniri??''}"></div>
         <div><label for="sp-bgun">Birim başına gün</label><input id="sp-bgun" type="number" min="1" max="60" value="${e.birim_gun??7}"></div>
       </div>
       <div><label for="sp-sira">Sıra</label><input id="sp-sira" type="number" value="${e.sira??0}"></div>
@@ -3203,7 +3204,7 @@ async function vSuperIlan(){
     </div>
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" onclick="superKaydet()">${_spEdit?'Güncelle':'Ekle'}</button>
       ${_spEdit?`<button class="btn btn-secondary" onclick="_spEdit=null;vSuperIlan()">İptal</button>`:''}</div>
-    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyat her zaman sunucuda hesaplanır: bireysel fiyat × ilanın ana kategorisinin faktörü. Kurumsal: 1 birim = 1 ilan için “birim başına gün” kadar Süper; kullanılmayan birimler geçerlilik sonunda düşer.</p>
+    <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyat her zaman sunucuda hesaplanır: bireysel fiyat × ilanın ana kategorisinin faktörü. Kurumsal: 1 birim = 1 ilan için “birim başına gün” kadar Süper; kullanılmayan birimler geçerlilik sonunda düşer. İlan sayısı değişikliği yalnız yeni alınan paketlere uygulanır.</p>
   </div></div>`:'';
   const faktor=`<div class="card"><div class="card-body" style="padding-bottom:0"><p class="section-title">Kategori faktörü (ana kategoriler)</p>
     <p style="font-size:12.5px;color:#64748b;margin:-4px 0 10px">Bireysel Süper İlan fiyatı bu faktörle çarpılır (ör. Araba/Emlak için 2,0). Başlangıç her yerde 1,0.</p></div>
@@ -3230,8 +3231,13 @@ async function vSuperIlan(){
     ${kampanyaOnizleme(k)}
     <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyatlar KDV dahil girilir ve gösterilir. KDV oranı değişirse KDV dahil fiyat aynı kalır, net tutar yeniden hesaplanır.</p>
   </div></div>`;
-  V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+faktor);
+  V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+firmaSinirKarte(_spData.firma_sinir)+faktor);
 }
+// 24.12.2026: Stand der Anzeigengrenze ohne Paket (Zahlen und Schalter: Site ayarları › İlan sınırları)
+function firmaSinirKarte(s){ if(!s) return ''; const g=s.baslangic?new Date(s.baslangic).toLocaleDateString('tr-TR'):'';
+  const [ad,renk]=!s.acik?['Başlangıç dönemi','gray']:s.basladi?['Düşük sınır uygulanıyor','green']:[g?'Düşük sınır '+g+' tarihinde başlar':'Duyuru en geç 1 saat içinde gönderilir','yellow'];
+  return `<div class="card" style="margin-bottom:16px" id="firma-sinir"><div class="card-body"><p class="section-title">Paketsiz kurumsal hesaplar <span class="badge ${renk}" style="margin-left:6px">${escH(ad)}</span></p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 0">Şu an paketsiz aynı anda <b>${fmt(s.simdi)}</b> ilan ücretsiz. Düşük sınır (<b>${fmt(s.sonra)}</b> ilan) açılınca tüm kurumsal hesaplara haber verilir, sınır <b>${s.bekleme}</b> gün sonra başlar. Sınır aşılırsa veya paket biterse <b>${s.sure}</b> gün sonra en eski ilanlar duraklatılır; hiçbiri silinmez. Değiştirmek için site ayarlarındaki ilan sınırlarını kullan.</p></div></div>`; }
 // Fix 14 (10.12.2026, Burak): Was der Schalter im Frontend bewirkt – Text + statische Vorschau einer Preiskarte
 function kampanyaOnizleme(k){
   const bit=k.bitis?fmtDate(k.bitis):'(bitiş tarihi)';
@@ -3260,7 +3266,7 @@ async function superKaydet(){
   const n=v=>v===''?undefined:Number(v);
   const b={ad:el('sp-ad').value.trim(),fiyat:n(el('sp-fiyat').value),gun:n(el('sp-gun').value),sira:n(el('sp-sira').value),aktif:el('sp-aktif').checked};
   const tur=_spEdit?_spEdit.tur:el('sp-tur').value;
-  if(tur==='kurumsal'){ b.birim=n(el('sp-birim').value); b.birim_gun=n(el('sp-bgun').value); }
+  if(tur==='kurumsal'){ b.birim=n(el('sp-birim').value); b.birim_gun=n(el('sp-bgun').value); b.ilan_siniri=n(el('sp-ilan').value); }
   try{
     if(_spEdit) await apiOk('/super/fiyatlar/'+_spEdit.id,{method:'PUT',body:JSON.stringify(b)});
     else await apiOk('/super/fiyatlar',{method:'POST',body:JSON.stringify({...b,kod:el('sp-kod').value.trim(),tur})});
@@ -3308,7 +3314,7 @@ async function vSuperKontingent(){
     <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;line-height:1.6">Bireysel ve kurumsal tüm hesaplar. Ödeme alınmaz, sipariş/fatura oluşmaz. Gerekçe işlem günlüğüne yazılır.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
       <label style="font-size:12.5px">Müşteri no<input id="kt-mno" placeholder="KP-2026-0000000" autocomplete="off"></label>
-      <label style="font-size:12.5px">Paket<select id="kt-paket">${paketler.map(f=>`<option value="${f.id}">${escH(f.ad)} · ${f.birim} × ${f.birim_gun} gün, ${f.gun} gün geçerli</option>`).join('')}<option value="">Serbest miktar…</option></select></label>
+      <label style="font-size:12.5px">Paket<select id="kt-paket">${paketler.map(f=>`<option value="${f.id}">${escH(f.ad)} · ${f.birim} × ${f.birim_gun} gün, ${fmt(f.ilan_siniri||0)} ilan, ${f.gun} gün geçerli</option>`).join('')}<option value="">Serbest miktar…</option></select></label>
       <label style="font-size:12.5px" class="kt-serbest hidden">Birim (1–200)<input id="kt-birim" type="number" min="1" max="200" value="5"></label>
       <label style="font-size:12.5px" class="kt-serbest hidden">Geçerlilik (gün)<input id="kt-gun" type="number" min="1" max="365" value="30"></label>
       <label style="font-size:12.5px" class="kt-serbest hidden">Birim günü<input id="kt-bg" type="number" min="1" max="60" value="7"></label>

@@ -1,6 +1,18 @@
 // Übersetzungen Benachrichtigungen (Fix-Paket 2, 09.12.2026) – Aserbaidschanisch. Schlüssel = türkische Vorlage aus dem Backend
 // mit {platzhaltern}; lib/bildirimMetin.ts erkennt gespeicherte türkische Texte und setzt sie hier ein (erzeugt).
 const s: Record<string, string> = {
+  // 24.12.2026: Firmenpakete, Sammel-Upload
+  "Kurumsal hesaplarda ilan sınırı değişiyor": "Korporativ hesablarda elan limiti dəyişir",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "{tarih} tarixindən paketsiz eyni anda {n} elan pulsuz yayımda ola bilər. Daha çoxu üçün paket seçə bilərsən. Heç bir elanın silinmir.",
+  "Paketin {tarih} tarihinde bitiyor": "Paketin {tarih} tarixində bitir",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "Yayımda {n} elanın var; paketsiz limit {max}. Paket bitdikdən sonra {gun} gün ərzində yeni paket almasan, ən köhnə elanların dayandırılır, silinmir.",
+  "İlan sınırını aştın: {n} / {max}": "Elan limitini aşdın: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.": "{tarih} tarixinədək yeni paket almasan, ən köhnə {fark} elanın dayandırılır. Heç biri silinmir.",
+  "{n} ilanın duraklatıldı": "{n} elanın dayandırıldı",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.": "Limitin eyni anda {max} elandır. Elanların silinmədi; daha böyük paket alanda dərhal yayıma qayıdır.",
+  "{n} ilanın yeniden yayında": "{n} elanın yenidən yayımda",
+  "Paketinle duraklatılan ilanların yayına döndü.": "Paketinlə dayandırılmış elanların yayıma qayıtdı.",
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.": "Yayımlanan və ya yenilənən: {ok}. Tamamlanmayan: {nok}.",
   "{kim} size mesaj gönderdi": "{kim} sizə mesaj göndərdi",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)": "{ilan}: Yeni mesaj (diqqət: şübhəli məzmun)",
   "{kim}, kargonuzu {firma} ile gönderdi": "{kim} göndərişinizi {firma} ilə göndərdi",

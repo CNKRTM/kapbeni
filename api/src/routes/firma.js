@@ -13,7 +13,7 @@ const HEDIYE_KOD = 'kurumsal_super_5';   // „Kurumsal Başlangıç“
 /** Geschenkpaket aus der Preisliste (nur solange im Admin aktiv) oder null */
 async function hediyePaketi(db, acik) {
   if (!acik) return null;
-  const { rows: [f] } = await db.query(`SELECT id, ad, gun, birim, birim_gun, brutto_fiyat AS fiyat FROM super_fiyatlar WHERE kod=$1 AND aktif`, [HEDIYE_KOD]);
+  const { rows: [f] } = await db.query(`SELECT id, ad, gun, birim, birim_gun, ilan_siniri, brutto_fiyat AS fiyat FROM super_fiyatlar WHERE kod=$1 AND aktif`, [HEDIYE_KOD]);
   return f || null;
 }
 const vergiHmac = (v) => require('../services/tcDogrulama').hmac('vergi:' + v);
@@ -57,8 +57,8 @@ router.post('/gecis', authMiddleware, async (req, res) => {
     if (f) {
       const { rows: [frei] } = await c.query('INSERT INTO kurumsal_hediye(vergi_hmac, user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING vergi_hmac', [vergiHmac(r.werte.vkn), req.user.id]);
       if (frei) {
-        const { rows: [k] } = await c.query(`INSERT INTO super_kontingent(user_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis, test_verisi, kaynak)
-            VALUES($1,$2,$3,$3,$4, now()+make_interval(days => $5), $6, 'hediye') RETURNING id, birim_toplam, birim_gun, bitis`, [req.user.id, f.id, f.birim, f.birim_gun, f.gun, u.test]);
+        const { rows: [k] } = await c.query(`INSERT INTO super_kontingent(user_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis, test_verisi, kaynak, ilan_siniri)
+            VALUES($1,$2,$3,$3,$4, now()+make_interval(days => $5), $6, 'hediye', $7) RETURNING id, birim_toplam, birim_gun, bitis`, [req.user.id, f.id, f.birim, f.birim_gun, f.gun, u.test, f.ilan_siniri]);
         await c.query('UPDATE kurumsal_hediye SET kontingent_id=$2 WHERE vergi_hmac=$1', [frei.vergi_hmac, k.id]);
         hediye = { birim: k.birim_toplam, birim_gun: k.birim_gun, bitis: k.bitis };
       }

@@ -104,7 +104,7 @@ async function yenile() {
 // Alle 5 s nachladen: der Admin läuft in einem eigenen Prozess (:3002) und schaltet über die DB.
 // Nur in den Server-Prozessen (API src/index.js, Admin server.js). In Skripten und Testprozessen hielte der
 // Takt den DB-Pool dauerhaft offen (Prozess endet nie); dort gilt der Standard (alles aus) bzw. yenile().
-const SERVER_DATEI = /(?:[\/]src[\/]index|[\/]admin[\/]server)\.js$/;
+const SERVER_DATEI = /(?:[\/]src[\/](?:index|aktarimMotoru)|[\/]admin[\/]server)\.js$/;
 const SERVER = SERVER_DATEI.test((require.main && require.main.filename) || '') || SERVER_DATEI.test(process.env.pm_exec_path || '');
 if (SERVER) {
   yenile();

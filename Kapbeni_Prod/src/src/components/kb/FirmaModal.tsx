@@ -18,7 +18,7 @@ import { isletmeErteleKey } from './IsletmeTamamla'
 import { SUPER_DEGISTI } from '../../lib/super'
 
 interface Durum { kurumsal: boolean; aktif: number; aktif_sinir: number; yil: number; yil_sinir: number; adet_sinir: number; ticari: string | null; itiraz_at: string | null
-  hediye: { ad: string; birim: number; birim_gun: number; gun: number; fiyat: number } | null }
+  hediye: { ad: string; birim: number; birim_gun: number; gun: number; fiyat: number; ilan_siniri?: number | null } | null }
 type Adim = 'tanitim' | 'form' | 'inceleme' | 'tamam' | 'gonderildi'
 const LEER = { isletme_turu: 'sirket', firma_adi: '', vkn: '', vergi_dairesi: '', ticaret_sicil_no: '', oda_adi: '', ticari_adres: '', isletme_telefon: '', isletme_eposta: '', yetkili_kisi: '' }
 
@@ -134,7 +134,7 @@ export default function FirmaModal() {
           {s?.hediye && (
             <div className="hediye" data-testid="firma-hediye"><i className="ti ti-gift" aria-hidden="true" />
               <span><b>{t('Hediye: 1 ay “Kurumsal Başlangıç”')}</b>
-                <small>{t('{n} ilanını {gun} gün boyunca Süper İlan yap. Hakların {sure} gün geçerlidir.', { n: s.hediye.birim, gun: s.hediye.birim_gun, sure: s.hediye.gun })}
+                <small>{t('{n} ilanını {gun} gün boyunca Süper İlan yap. Hakların {sure} gün geçerlidir.', { n: s.hediye.birim, gun: s.hediye.birim_gun, sure: s.hediye.gun })}{!!s.hediye.ilan_siniri && <> {t('Aynı anda {n} ilan', { n: s.hediye.ilan_siniri.toLocaleString(yerel()) })}.</>}
                   {!IST_APP && <> {t('Normal fiyatı {fiyat} TL (KDV dahil).', { fiyat: s.hediye.fiyat.toLocaleString(yerel()) })}</>} {t('Otomatik yenilenmez, vergi numarası başına bir kez verilir.')}</small></span></div>
           )}
           <ul className="vorteile">

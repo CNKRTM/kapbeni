@@ -30,6 +30,11 @@ async function stokOku(query, user, wert, standart = 1) {
 const firmaEk = (user) => (kurumsalMi(user) ? {} : { firma_oneri: true });
 const red = (kod, hata, ek = {}) => ({ status: 429, govde: { hata, kod, ...ek } });
 
+/** Obergrenze gleichzeitig: Firmen je Paket (lib/firmaPaket.js), Privatkonten fest */
+const aktifMax = async (q, user, a) => (kurumsalMi(user) ? (await require('./firmaPaket').sinir(q, user.id, a)).max : a.aktifBireysel);
+const aktifRed = (user, max) => red('ILAN_AKTIF_SINIRI', kurumsalMi(user) ? `Aynı anda en fazla ${max} ilanın yayında olabilir. Daha fazlası için bir paket seçebilirsin.`
+  : `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max, ...(kurumsalMi(user) ? { firma: true } : firmaEk(user)) });
+
 /** Vorgang buchen. → { id } oder { red: {status, govde} }. Schlägt das Einstellen fehl: serbest(id). */
 async function rezerve(pool, req, { tekrarOnay = false } = {}) {
   const user = req.user;
@@ -60,10 +65,10 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
       return await bitti(red('ILAN_DURAKLATILDI', 'Hesabında alışılmadık hızda ilan girişi fark ettik. İlan verme geçici olarak durduruldu; ekibimiz inceliyor.'));
     }
     if (!k && a.ticariAcik && z.ticari === 'engelli') return await bitti(red('TICARI_ENGEL', 'Hesabın ticari satış yapıyor gibi göründüğü için yeni ilan verme durduruldu. Kurumsal hesaba geçebilir veya inceleme isteyebilirsin. Mevcut ilanların yayında kalır.', { firma_oneri: true }));
-    const saat = k ? a.saatKurumsal : a.saatBireysel, gun = k ? a.gunKurumsal : a.gunBireysel, max = k ? a.aktifKurumsal : a.aktifBireysel;
+    const saat = k ? a.saatKurumsal : a.saatBireysel, gun = k ? a.gunKurumsal : a.gunBireysel, max = await aktifMax((s, p) => c.query(s, p), user, a);
     if (z.saat >= saat) return await bitti(red('ILAN_SAAT_SINIRI', `Saatte en fazla ${saat} ilan verebilirsin. Lütfen biraz sonra tekrar dene.`, { sinir: saat }));
     if (z.gun >= gun) return await bitti(red('ILAN_GUN_SINIRI', `Günde en fazla ${gun} ilan verebilirsin. Lütfen yarın tekrar dene.`, { sinir: gun }));
-    if (z.aktif >= max) return await bitti(red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max, ...firmaEk(user) }));
+    if (z.aktif >= max) return await bitti(aktifRed(user, max));
     if (!k && z.ticari !== 'serbest' && z.yil >= a.yilBireysel) return await bitti(red('ILAN_YIL_SINIRI', `Son 12 ayda ${a.yilBireysel} ilan verdin. Daha fazlası için kurumsal hesaba geçebilir veya inceleme isteyebilirsin.`, { sinir: a.yilBireysel, firma_oneri: true }));
     if (tekrarOnay && z.onay >= a.tekrarGun) return await bitti(red('TEKRAR_SINIRI', 'Bugün çok fazla benzer ilan verdin. Aynı üründen birden fazla varsa ilanda adet gir.'));
     await c.query("DELETE FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma < now() - interval '12 months'", [user.id]);   // nur so lange wie nötig
@@ -78,9 +83,9 @@ const serbest = (query, id) => (id ? query('DELETE FROM ilan_verme_kaydi WHERE i
 /** Obergrenze auch beim Wieder-Veröffentlichen. → null oder { status, govde } */
 async function aktifSinir(query, req) {
   if (!etkin(req)) return null;
-  const a = await ayar(query); const max = kurumsalMi(req.user) ? a.aktifKurumsal : a.aktifBireysel;
+  const a = await ayar(query); const max = await aktifMax(query, req.user, a);
   const { rows: [z] } = await query(`SELECT count(*)::int c FROM ilanlar WHERE user_id=$1 AND ilan_durum IN ('aktif','kimlik_bekliyor','moderasyonda')`, [req.user.id]);
-  return z.c >= max ? red('ILAN_AKTIF_SINIRI', `Aynı anda en fazla ${max} ücretsiz ilanın yayında olabilir. Aynı üründen birden fazla varsa ilanda adet gir.`, { sinir: max, ...firmaEk(req.user) }) : null;
+  return z.c >= max ? aktifRed(req.user, max) : null;
 }
 
 const sade = (s) => falten(s).replace(/[^\p{L}\p{N}]/gu, '');

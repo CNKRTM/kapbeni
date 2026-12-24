@@ -2,11 +2,12 @@
 //  Händler-Import: Abarbeitung im Hintergrund, eine Zeile nach der anderen.
 //  Jede neue Anzeige läuft durch denselben Handler wie „İlan ver“ (routes/ilanlar.js ilanOlustur) – Verbote,
 //  Bildprüfung, Doppelt-Sperre und Grenzen gelten also unverändert. Stunden-/Tagesgrenze erreicht → warten und
-//  selbst weitermachen (tekrar_at). Gleiche Artikelnummer (sku) → Preis und Bestand der vorhandenen Anzeige ändern.
+//  selbst weitermachen (tekrar_at). Läuft im eigenen Dienst src/aktarimMotoru.js (nur die Testinstanz arbeitet in der API). Gleiche Artikelnummer (sku) → Preis und Bestand der vorhandenen Anzeige ändern.
 // ════════════════════════════════════════════════════════════════════════════
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const { query, auditLog } = require('../../db/pool');
 const { artikel } = require('./esle'); const { bildHolen, bildTyp } = require('./indir');
+const schonung = require('./schonung');
 const TEST = process.env.KAPBENI_TEST_INSTANZ === '1';
 const DIZIN = process.env.AKTARIM_DIR || '/var/lib/kapbeni/aktarim';   // bewusst außerhalb von /uploads (nicht öffentlich)
 const fehler = (kod, hata) => Object.assign(new Error(hata || kod), { kod });
@@ -85,7 +86,7 @@ async function zeile(akt, s) {
         if (a.fiyat != null && !(a.fiyat > 0)) throw fehler('FIYAT');
         const p = String(a.para || a.paraFiyat || '').toUpperCase(); if (a.fiyat != null && p && !['TL', 'TRY', '₺', 'TRL'].includes(p)) throw fehler('PARA', p);
         await query(`UPDATE ilanlar SET fiyat=COALESCE($3,fiyat), stok_adet=CASE WHEN $4>0 THEN $4 ELSE stok_adet END,
-            ilan_durum=CASE WHEN $4=0 AND ilan_durum='aktif' THEN 'pasif' ELSE ilan_durum END, updated_at=now() WHERE id=$1 AND user_id=$2`, [v.id, user.id, a.fiyat, Math.min(adet, stokKurumsal)]);
+            ilan_durum=CASE WHEN $4=0 AND ilan_durum='aktif' THEN 'pasif' ELSE ilan_durum END, paket_durak_at=CASE WHEN $4=0 THEN NULL ELSE paket_durak_at END, updated_at=now() WHERE id=$1 AND user_id=$2`, [v.id, user.id, a.fiyat, Math.min(adet, stokKurumsal)]);
         await require('../meiliSync').syncListing(String(v.uuid)).catch(() => {});
         return await fertig('guncellendi', { ilanId: v.id, uyari: adet === 0 ? 'STOK_YOK' : v.ilan_durum === 'pasif' ? 'PASIF' : null });
       }
@@ -130,23 +131,40 @@ async function bitir(akt) {
     baslik: 'Toplu yükleme bitti', icerik: `Yayınlanan veya güncellenen: ${z.ok}. Tamamlanamayan: ${z.nok}.` });
 }
 
-let laeuft = false, nochmal = false;
+let laeuft = false, nochmal = false, aktiv = TEST, stopp = false, uhren = [];
+const KANAL = 'kb_aktarim';
+/** Server zu beschäftigt → Importe warten sichtbar („SUNUCU_YOGUN“). Nur hohe CPU-Last: nach 10 min trotzdem eine Zeile. */
+async function abwarten() {
+  const seit = Date.now();
+  for (;;) {
+    const g = stopp ? null : await schonung.grund(); if (!g || (g === 'LAST' && Date.now() - seit > 6e5)) return;
+    await query(`UPDATE ice_aktarim SET mesaj='SUNUCU_YOGUN' WHERE durum='isleniyor' AND test_instanz=$1 AND mesaj IS NULL`, [TEST]);
+    await schonung.schlaf(TEST ? 1000 : 10000);
+  }
+}
+const BEREIT = `a.durum='isleniyor' AND a.test_instanz=$1 AND (a.tekrar_at IS NULL OR a.tekrar_at<=now())`;
 async function tik() {
+  if (!aktiv) { if (!stopp) query('SELECT pg_notify($1, $2)', [KANAL, '1']).catch(() => {}); return; }   // API: den Dienst wecken
+  if (stopp) return;
   if (laeuft) { nochmal = true; return; }
   laeuft = true;
   try {
-    for (;;) {
+    while (!stopp) {
       nochmal = false;
+      const { rows: [offen] } = await query(`SELECT 1 FROM ice_aktarim a WHERE ${BEREIT} AND EXISTS (SELECT 1 FROM ice_aktarim_satir s WHERE s.aktarim_id=a.id AND s.durum='bekliyor') LIMIT 1`, [TEST]);
+      if (!offen) { if (nochmal) continue; break; }
+      await abwarten(); if (stopp) break;
       // reihum zwischen Händlern: der Import, dessen letzte Zeile am längsten her ist
       const { rows: [s] } = await query(`UPDATE ice_aktarim_satir SET durum='isleniyor', updated_at=now() WHERE id=(
           SELECT s.id FROM ice_aktarim a JOIN LATERAL (SELECT id FROM ice_aktarim_satir WHERE aktarim_id=a.id AND durum='bekliyor' ORDER BY sira LIMIT 1) s ON true
-          WHERE a.durum='isleniyor' AND a.test_instanz=$1 AND (a.tekrar_at IS NULL OR a.tekrar_at<=now())
+          WHERE ${BEREIT}
           ORDER BY (SELECT max(x.updated_at) FROM ice_aktarim_satir x WHERE x.aktarim_id=a.id AND x.durum<>'bekliyor') NULLS FIRST LIMIT 1) RETURNING *`, [TEST]);
       if (!s) { if (nochmal) continue; break; }
       const { rows: [akt] } = await query('SELECT * FROM ice_aktarim WHERE id=$1', [s.aktarim_id]);
       if (akt.mesaj) await query('UPDATE ice_aktarim SET mesaj=NULL, tekrar_at=NULL WHERE id=$1', [akt.id]);
-      await zeile(akt, s);
+      const t0 = Date.now(); await zeile(akt, s);
       await bitir(akt);
+      if (!TEST) await schonung.schlaf(schonung.pauseNach(Date.now() - t0));
     }
   } catch (e) { console.error('[aktarim] motor', e.message); }
   finally { laeuft = false; }
@@ -159,7 +177,12 @@ async function aufraeumen() {
     if (st && Date.now() - st.mtimeMs > 7 * 864e5) await fs.promises.rm(p, { recursive: true, force: true }).catch(() => {}); }
 }
 function starten() {
+  aktiv = true; stopp = false; halt(false);
   query(`UPDATE ice_aktarim_satir s SET durum='bekliyor' FROM ice_aktarim a WHERE a.id=s.aktarim_id AND s.durum='isleniyor' AND a.test_instanz=$1`, [TEST]).catch(() => {}).then(tik);
-  setInterval(tik, TEST ? 3000 : 30000).unref(); if (!TEST) setInterval(aufraeumen, 6 * 36e5).unref();
+  uhren = [setInterval(tik, TEST ? 3000 : 15000)]; if (!TEST) uhren.push(setInterval(aufraeumen, 6 * 36e5));
+  uhren.forEach((u) => u.unref());
 }
-module.exports = { kategori, starten, tik, dizin, gorselDizin, dateiName, TEST };
+/** Keine neue Zeile mehr beginnen (Datenbank weg oder Dienst wird beendet) */
+function halt(st = true) { uhren.forEach(clearInterval); uhren = []; stopp = st; }
+async function anhalten(max = 50000) { halt(); const bis = Date.now() + max; while (laeuft && Date.now() < bis) await schonung.schlaf(100); }
+module.exports = { kategori, starten, tik, halt, anhalten, KANAL, dizin, gorselDizin, dateiName, TEST };

@@ -1,6 +1,18 @@
 // Übersetzungen Benachrichtigungen (Fix-Paket 2, 09.12.2026) – Arabisch. Schlüssel = türkische Vorlage aus dem Backend
 // mit {platzhaltern}; lib/bildirimMetin.ts erkennt gespeicherte türkische Texte und setzt sie hier ein (erzeugt).
 const s: Record<string, string> = {
+  // 24.12.2026: Firmenpakete, Sammel-Upload
+  "Kurumsal hesaplarda ilan sınırı değişiyor": "يتغير حد الإعلانات لحسابات الشركات",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "ابتداءً من {tarih} يمكن نشر {n} إعلانًا مجانًا في الوقت نفسه بدون باقة. للمزيد يمكنك اختيار باقة. لن يُحذف أي إعلان.",
+  "Paketin {tarih} tarihinde bitiyor": "تنتهي باقتك في {tarih}",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "لديك {n} إعلانًا منشورًا، والحد بدون باقة هو {max}. إذا لم تختر باقة جديدة خلال {gun} يومًا بعد انتهائها، تُوقَف أقدم إعلاناتك مؤقتًا ولا تُحذف.",
+  "İlan sınırını aştın: {n} / {max}": "تجاوزت حد الإعلانات: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.": "إذا لم تختر باقة جديدة حتى {tarih}، يُوقَف أقدم {fark} من إعلاناتك مؤقتًا. لن يُحذف أي منها.",
+  "{n} ilanın duraklatıldı": "تم إيقاف {n} من إعلاناتك مؤقتًا",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.": "حدك هو {max} إعلانًا في الوقت نفسه. لم يُحذف شيء، وتعود الإعلانات فورًا عند اختيار باقة أكبر.",
+  "{n} ilanın yeniden yayında": "عاد {n} من إعلاناتك إلى النشر",
+  "Paketinle duraklatılan ilanların yayına döndü.": "بفضل باقتك عادت الإعلانات الموقوفة إلى النشر.",
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.": "المنشورة أو المحدَّثة: {ok}. غير المكتملة: {nok}.",
   "{kim} size mesaj gönderdi": "أرسل لك {kim} رسالة",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)": "{ilan}: رسالة جديدة (تنبيه: محتوى مشبوه)",
   "{kim}, kargonuzu {firma} ile gönderdi": "أرسل {kim} شحنتك عبر {firma}",

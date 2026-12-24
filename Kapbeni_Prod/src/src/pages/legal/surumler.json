@@ -1,5 +1,5 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte).",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte). 24.12.2026: Kurumsal paketlerde ilan sayısı, 30 gün önceden duyuru, 14 gün sonra duraklatma (kurumsal-uyelik-sozlesmesi 2.6).",
  "metinler": [
   {
    "slug": "acik-riza",
@@ -102,13 +102,13 @@
   },
   {
    "slug": "kurumsal-uyelik-sozlesmesi",
-   "surum": "2.5",
-   "tarih": "23.12.2026",
-   "sha256": "e1c28811d6c0098d443809f229eadb7941298be78f1e19b4f579e2b4ed896ca5",
+   "surum": "2.6",
+   "tarih": "24.12.2026",
+   "sha256": "ebbc8e7b08f66f586e85f343071cb11e04de8e3c24ce197c8210a2d050bd5d9f",
    "onceki": {
-    "surum": "2.4",
-    "sha256": "6137df5abac97afce250355fb7a5b9dc20656771e2e321b32b29557733e78c10",
-    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.4.html"
+    "surum": "2.5",
+    "sha256": "e1c28811d6c0098d443809f229eadb7941298be78f1e19b4f579e2b4ed896ca5",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.5.html"
    }
   },
   {

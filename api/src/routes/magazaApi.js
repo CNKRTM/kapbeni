@@ -47,7 +47,7 @@ router.use(require('../lib/iceAktarim/anahtar').schranke);
 router.use(rateLimit({ windowMs: 60000, max: 120, keyGenerator: (req) => 'm' + req.user.id, standardHeaders: true, legacyHeaders: false, message: { hata: 'Çok fazla istek. Bir dakika bekle.', kod: 'COK_ISTEK' } }));
 
 router.get('/hesap', w(async (req, res) => { const a = await require('../lib/siteAyar').ilanSinirAyar(query);
-  res.json({ magaza: req.user.firma_adi, musteri_no: req.user.musteri_no, sinirlar: { saatte_yeni_ilan: a.saatKurumsal, gunde_yeni_ilan: a.gunKurumsal, ayni_anda_yayinda: a.aktifKurumsal, istek_basina_urun: 100 } }); }));
+  res.json({ magaza: req.user.firma_adi, musteri_no: req.user.musteri_no, sinirlar: { saatte_yeni_ilan: a.saatKurumsal, gunde_yeni_ilan: a.gunKurumsal, ayni_anda_yayinda: (await require('../lib/firmaPaket').sinir(query, req.user.id, a)).max, istek_basina_urun: 100 } }); }));
 router.get('/kategoriler', w(async (req, res) => {
   const K = await require('../lib/yzKategori').katYukle(); const teile = (x) => String(x || '').toLocaleLowerCase('tr').split(/[^\p{L}\p{N}]+/u).map((t) => ({ r: t, f: E.kopf(t) })).filter((t) => t.f.length > 1);
   const n = teile(String(req.query.ara || '').slice(0, 100)).slice(0, 8), sayfa = Math.max(1, Math.min(100, parseInt(req.query.sayfa, 10) || 1));

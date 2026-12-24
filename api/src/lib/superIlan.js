@@ -39,13 +39,15 @@ async function fiyatListesi(db = pool) {
   const { rows } = await db.query('SELECT * FROM super_fiyatlar WHERE aktif ORDER BY sira, id');
   const oran = await KA.kdvOrani(db);
   const kamp = await KA.durum(db);
+  const FP = require('./firmaPaket'); const a = await require('./siteAyar').ilanSinirAyar((s, p) => db.query(s, p));
   // fiyat = brutto (Anzeige, immer inkl. KDV), netto nur zur Information
   const p = (r) => { const z = KDV.satirBrutto(r.brutto_fiyat, 1, oran); return { fiyat: z.tutar_kurus / 100, netto: z.netto_kurus / 100, kdv_orani: oran }; };
   const { rows: f } = await db.query(`SELECT k.slug, f.faktor FROM super_kategori_faktor f JOIN kategoriler k ON k.id=f.kategori_id
      WHERE k.ust_id IS NULL ORDER BY k.sira, k.id`);
   return {
     bireysel: rows.filter((r) => r.tur === 'bireysel').map((r) => ({ kod: r.kod, gun: r.gun, ...p(r), ad: r.ad })),
-    kurumsal: rows.filter((r) => r.tur === 'kurumsal').map((r) => ({ kod: r.kod, birim: r.birim, birim_gun: r.birim_gun, gun: r.gun, ...p(r), ad: r.ad })),
+    kurumsal: rows.filter((r) => r.tur === 'kurumsal').map((r) => ({ kod: r.kod, birim: r.birim, birim_gun: r.birim_gun, gun: r.gun, ilan_siniri: r.ilan_siniri, ...p(r), ad: r.ad })),
+    firma_ucretsiz: { sinir: FP.taban(a), baslangic_donemi: !FP.basladi(a) },   // Anzeigen ohne Paket
     kdv_dahil: true,
     kampanya: KA.oeffentlich(kamp),
     kategori_faktor: Object.fromEntries(f.map((x) => [x.slug, Number(x.faktor)])),
@@ -159,7 +161,7 @@ async function hesaplaKurumsal(db, user, { kod, kupon_kodu }, opt = {}) {
     : await kuponUygula(db, user, kupon_kodu, 'super_kurumsal', [{ netto_kurus: z.netto_kurus, urun_kodu: f.kod }], opt);
   return { tur: 'kurumsal', kalem_tipi: 'super_kurumsal', super: f, ilan: null, kupon: k.kupon, kupon_gorunum: k.gorunum, kampanya: kamp.aktif,
     urun_adi: `Kap Beni ${f.ad} (${f.birim} × ${f.birim_gun} gün Süper İlan, ${f.gun} gün geçerli)`,
-    snapshot: { kod: f.kod, ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, fiyat: Number(f.fiyat), brutto: Number(f.brutto_fiyat), netto: z.netto_kurus / 100,
+    snapshot: { kod: f.kod, ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, ilan_siniri: f.ilan_siniri, fiyat: Number(f.fiyat), brutto: Number(f.brutto_fiyat), netto: z.netto_kurus / 100,
       ...(kamp.aktif ? { kampanya: true } : {}) },
     ...(kamp.aktif ? KDV.kopfKampanya([z], oran) : KDV.kopfAusZeilen([z], k.indirimNettoKurus, oran)) };
 }
@@ -248,10 +250,10 @@ async function kontingentAc(c, s) {
   const sn = s.urun_snapshot || {};
   const f = (await c.query('SELECT * FROM super_fiyatlar WHERE id=$1', [s.super_fiyat_id])).rows[0] || {};
   const birim = Number(sn.birim ?? f.birim ?? 0); const gun = Number(sn.gun ?? f.gun ?? 30); const bg = Number(sn.birim_gun ?? f.birim_gun ?? 7);
-  const { rows: [k] } = await c.query(`INSERT INTO super_kontingent (user_id, siparis_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis, test_verisi)
-     VALUES ($1,$2,$3,$4,$4,$5, now() + make_interval(days => $6), $7)
+  const { rows: [k] } = await c.query(`INSERT INTO super_kontingent (user_id, siparis_id, super_fiyat_id, birim_toplam, birim_kalan, birim_gun, bitis, test_verisi, ilan_siniri)
+     VALUES ($1,$2,$3,$4,$4,$5, now() + make_interval(days => $6), $7, $8)
      ON CONFLICT (siparis_id) DO UPDATE SET siparis_id=EXCLUDED.siparis_id RETURNING *`,
-  [s.user_id, s.id, s.super_fiyat_id, birim, bg, gun, !!s.test_verisi]);
+  [s.user_id, s.id, s.super_fiyat_id, birim, bg, gun, !!s.test_verisi, sn.ilan_siniri ?? f.ilan_siniri ?? null]);
   return k;
 }
 

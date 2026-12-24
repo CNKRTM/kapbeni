@@ -23,6 +23,7 @@ const KOD: Record<string, string> = {
   GORSEL_EKSIK: 'Yayınlandı, bazı fotoğraflar alınamadı.', KIMLIK: 'Kimlik doğrulaması bekleniyor.', PASIF: 'Güncellendi, ilan yayında değil.', STOK_YOK: 'Stok 0 olduğu için yayınlanmadı.', SATILDI: 'Bu ilan satıldı.', TEKRAR_ILAN: 'Bu ürün için zaten bir ilanın var.', YASAKLI: 'Bu ürün Kap Beni’de satılamaz.', SUNUCU: 'Bizden kaynaklanan bir hata oluştu. Tekrar dene.',
   ILAN_SAAT_SINIRI: 'Saatlik ilan sınırına ulaşıldı. Yükleme kendiliğinden devam eder.', ILAN_GUN_SINIRI: 'Günlük ilan sınırına ulaşıldı. Yükleme kendiliğinden devam eder.', YENI_HESAP: 'Yeni hesaplarda saatlik sınır var. Yükleme kendiliğinden devam eder.', TEKRAR_SINIRI: 'Günlük ilan sınırına ulaşıldı. Yükleme kendiliğinden devam eder.',
   ILAN_AKTIF_SINIRI: 'Aynı anda yayında olabilecek ilan sayısına ulaştın.', ILAN_DURAKLATILDI: 'İlan verme bir süre durduruldu. Sonra devam edebilirsin.', HESAP: 'Hesabın şu anda ilan veremiyor.',
+  SUNUCU_YOGUN: 'Sunucumuz şu an yoğun. Yükleme kendiliğinden devam eder.', YOGUN: 'Şu anda çok yoğunuz. Birkaç dakika sonra tekrar dene.',
   BOS: 'Dosyada ürün bulunamadı.', BICIM: 'Bu dosya türü okunamıyor. CSV, XLSX, XML veya ZIP yükle.', XLS_ESKI: 'Eski Excel dosyası (.xls). Excel’de .xlsx olarak kaydedip tekrar yükle.', COK_SATIR: 'Dosyada en fazla 5.000 satır olabilir. Dosyayı böl.', XML_DTD: 'Bu XML dosyası güvenlik nedeniyle okunmuyor.', XML_URUN_YOK: 'Dosyada ürün bulunamadı.', ZIP_TABLO_YOK: 'ZIP içinde CSV, XLSX veya XML bulunamadı.', ZIP_BOZUK: 'ZIP dosyası bozuk.', ZIP_SIFRELI: 'Şifreli ZIP dosyası okunamaz.', ZIP_BUYUK: 'Dosya çok büyük.', BUYUK: 'Dosya en fazla 60 MB olabilir.', XLSX_BOZUK: 'Excel dosyası okunamadı.',
 }
 const kodText = (k?: string | null, h?: string | null) => (k && KOD[k] ? t(KOD[k]) : h ? t(h) : k || '')
@@ -68,6 +69,16 @@ function Ozet({ git, mesajlar, paketler, ilanVer, yukle }: Props & { yukle: () =
       <K icon="ti-star" sayi={o?.puan ? o.puan.toLocaleString(yerel(), { maximumFractionDigits: 1 }) + ` (${o.puan_adet})` : '—'} ad={t('Satıcı puanı')} on={() => git('degerlendirmeler')} />
       <K icon="ti-bolt" sayi={o?.super_hak} ad={t('Süper hakkı')} on={() => git('paketler')} />
     </div>
+    {o?.paket && (() => { const p = o.paket, z = (n: number) => n.toLocaleString(yerel()), g = (d: string) => new Date(d).toLocaleDateString(yerel()); return (
+      <div className="kb-hs-kart" data-testid="mgz-paket"><h2>{t('İlan hakkın')}</h2>
+        <p style={{ margin: 0, fontWeight: 700 }}>{t('{n} / {max} ilan yayında', { n: z(p.dolu), max: z(p.max) })}</p>
+        <div className="kb-mgz-bar" role="presentation"><i style={{ width: `${Math.min(100, Math.round(p.dolu * 100 / Math.max(1, p.max)))}%` }} /></div>
+        <p className="kb-hs-not">{p.paket?.ad ? t('Paketin: {ad}. Bitiş: {tarih}', { ad: t(p.paket.ad), tarih: g(p.paket.bitis) }) : t('Paketin yok. Aynı anda {n} ilan ücretsiz.', { n: z(p.taban) })}</p>
+        {p.asim?.bitis && <div className="kb-hs-hata" role="alert">{t('{tarih} tarihine kadar paket almazsan en eski {n} ilan duraklatılır. Hiçbir ilan silinmez.', { tarih: g(p.asim.bitis), n: z(p.asim.adet) })}</div>}
+        {p.duraklatilan > 0 && <div className="kb-hs-hata" role="status">{t('{n} ilanın duraklatıldı. Daha büyük bir paket alınca hemen yayına döner.', { n: z(p.duraklatilan) })}</div>}
+        {p.degisim && <p className="kb-hs-not">{t('{tarih} tarihinden itibaren paketsiz sınır: {n} ilan.', { tarih: g(p.degisim.tarih), n: z(p.degisim.sinir) })}</p>}
+        {(p.asim || p.duraklatilan > 0 || p.degisim) && <button className="kb-btn kb-btn-red kb-btn-sm" onClick={() => paketler ? paketler() : git('paketler')}>{t('Paketleri gör')}</button>}
+      </div>) })()}
     <div className="kb-hs-kart"><h2>{t('Hızlı işlemler')}</h2><div className="kb-mgz-kn">
       <button className="kb-btn kb-btn-red kb-btn-sm" onClick={yukle}><i className="ti ti-upload" /> {t('Toplu ürün yükle')}</button>
       {ilanVer && <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={ilanVer}><i className="ti ti-plus" /> {t('Tek ilan ver')}</button>}
@@ -75,7 +86,7 @@ function Ozet({ git, mesajlar, paketler, ilanVer, yukle }: Props & { yukle: () =
       <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => paketler ? paketler() : git('paketler')}><i className="ti ti-gift" /> {t('Paket satın al')}</button>
       <button className="kb-btn kb-btn-ghost kb-btn-sm" onClick={() => git('paketler')}><i className="ti ti-file-invoice" /> {t('Siparişler ve faturalar')}</button>
     </div>
-    {o && <p className="kb-hs-not" style={{ marginTop: 12 }}>{t('Kurumsal sınırlar: saatte {a}, günde {b} yeni ilan; aynı anda {c} ilan yayında.', { a: o.sinir.saat, b: o.sinir.gun, c: o.sinir.aktif })}</p>}</div>
+    {o && <p className="kb-hs-not" style={{ marginTop: 12 }}>{t('Kurumsal sınırlar: saatte {a}, günde {b} yeni ilan; aynı anda {c} ilan yayında.', { a: o.sinir.saat, b: o.sinir.gun, c: o.sinir.aktif.toLocaleString(yerel()) })}</p>}</div>
   </>)
 }
 
@@ -160,7 +171,7 @@ function Sonuc({ d, is, tu, yardim }: { d: Detay; is: boolean; tu: (p: string) =
   return (<div className="kb-hs-kart"><h2><bdi>{d.ad}</bdi> <span className={`kb-hs-tag ${DURUM[d.durum]?.[1] || ''}`}>{t(DURUM[d.durum]?.[0] || d.durum)}</span></h2>
     <div className="kb-mgz-bar" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={ok + nok}><i style={{ width: `${n ? ((ok + nok) / n) * 100 : 0}%` }} /></div>
     {d.mesaj && <p className="kb-hs-not" style={{ marginTop: 10 }}>{kodText(d.mesaj)}{d.tekrar_at && <> {t('Tahmini devam: {s}', { s: new Date(d.tekrar_at).toLocaleTimeString(yerel(), { hour: '2-digit', minute: '2-digit' }) })}</>}</p>}
-    {d.durum === 'isleniyor' && !d.mesaj && <p className="kb-f-hint">{t('Bu sayfayı kapatabilirsin. Bitince bildirim göndeririz.')}</p>}
+    {d.durum === 'isleniyor' && !d.mesaj && <p className="kb-f-hint">{t('Ürünlerini arka planda sırayla ekliyoruz. Sayfayı kapatabilirsin; bitince bildirim göndeririz.')}</p>}
     <div className="kb-mgz-tabs" style={{ marginTop: 12 }}>{([['sorun', 'Tamamlanamayan', nok], ['tamam', 'Yayınlanan / güncellenen', ok], ['bekliyor', 'Bekleyen', offen]] as const).map(([k, ad, c]) => <button key={k} className={`kb-chip kb-chip-sm${grup === k ? ' on' : ''}`} onClick={() => setGrup(k)}>{t(ad)} ({c})</button>)}</div>
     {z.map((r) => { const m = <><span className="tx"><b><bdi>{r.baslik || r.sku || '—'}</bdi></b><small style={{ whiteSpace: 'normal' }}>{t('Satır {n}', { n: r.sira })}{(r.kod || r.uyari || r.hata) && <> · {kodText(r.kod || r.uyari, r.hata)}</>}</small></span>{r.ilan_uuid && <i className="ti ti-chevron-right kb-mgz-pf" />}</>
       return r.ilan_uuid ? <a key={r.sira} className="kb-hs-row kb-mgz-row" href={`/#/ilan/${r.ilan_uuid}`}>{m}</a> : <div key={r.sira} className="kb-hs-row">{m}</div> })}

@@ -12,6 +12,18 @@ import { t, aktifDil, yerel, rtl } from './dil'
 import { mitWaehrung, ltrIsole, kennungenIsolieren, anfuehrungNormal, wertIsole } from './bidi'
 
 export const VORLAGEN: string[] = [
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.",
+  // Firmenpakete (api/src/lib/firmaPaket.js)
+  "Kurumsal hesaplarda ilan sınırı değişiyor",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.",
+  "Paketin {tarih} tarihinde bitiyor",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.",
+  "İlan sınırını aştın: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.",
+  "{n} ilanın duraklatıldı",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.",
+  "{n} ilanın yeniden yayında",
+  "Paketinle duraklatılan ilanların yayına döndü.",
   "{kim} size mesaj gönderdi",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)",
   "{kim}, kargonuzu {firma} ile gönderdi",

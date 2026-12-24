@@ -1,6 +1,18 @@
 // Übersetzungen Benachrichtigungen (Fix-Paket 2, 09.12.2026) – Ukrainisch. Schlüssel = türkische Vorlage aus dem Backend
 // mit {platzhaltern}; lib/bildirimMetin.ts erkennt gespeicherte türkische Texte und setzt sie hier ein (erzeugt).
 const s: Record<string, string> = {
+  // 24.12.2026: Firmenpakete, Sammel-Upload
+  "Kurumsal hesaplarda ilan sınırı değişiyor": "Змінюється ліміт оголошень для бізнес-акаунтів",
+  "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "З {tarih} без пакета одночасно безкоштовно можуть бути опубліковані оголошення: {n}. Якщо потрібно більше, оберіть пакет. Оголошення не видаляються.",
+  "Paketin {tarih} tarihinde bitiyor": "Ваш пакет закінчується {tarih}",
+  "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "Опубліковано оголошень: {n}; ліміт без пакета: {max}. Якщо після закінчення пакета протягом {gun} дн. не обрати новий, найстаріші оголошення буде призупинено, але не видалено.",
+  "İlan sınırını aştın: {n} / {max}": "Перевищено ліміт оголошень: {n} / {max}",
+  "{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.": "Якщо до {tarih} не обрати новий пакет, найстаріші оголошення ({fark}) буде призупинено. Вони не видаляються.",
+  "{n} ilanın duraklatıldı": "Призупинено оголошень: {n}",
+  "Sınırın aynı anda {max} ilan. İlanların silinmedi; daha büyük bir paket alınca hemen yayına döner.": "Ваш ліміт одночасно: {max}. Нічого не видалено; з більшим пакетом оголошення одразу повернуться.",
+  "{n} ilanın yeniden yayında": "Знову опубліковано оголошень: {n}",
+  "Paketinle duraklatılan ilanların yayına döndü.": "Завдяки пакету призупинені оголошення знову опубліковано.",
+  "Yayınlanan veya güncellenen: {ok}. Tamamlanamayan: {nok}.": "Опубліковано або оновлено: {ok}. Не завершено: {nok}.",
   "{kim} size mesaj gönderdi": "{kim} надіслав(ла) вам повідомлення",
   "{ilan}: Yeni mesaj (dikkat: şüpheli içerik)": "{ilan}: Нове повідомлення (увага: підозрілий вміст)",
   "{kim}, kargonuzu {firma} ile gönderdi": "{kim} відправив(ла) вашу посилку через {firma}",

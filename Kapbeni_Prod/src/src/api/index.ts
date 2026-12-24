@@ -93,8 +93,8 @@ const SAYILI_HATA: Record<string, string> = {
   ILAN_YIL_SINIRI: 'Son 12 ayda {n} ilan verdin. Daha fazlası için kurumsal hesaba geçebilir veya inceleme isteyebilirsin.',
   STOK_COK: 'En fazla {n} adet girebilirsin.',
 }
-function hataMetni(e: { hata?: string; kod?: string; sinir?: number; max?: number }): string {
-  const v = e.kod ? SAYILI_HATA[e.kod] : undefined
+function hataMetni(e: { hata?: string; kod?: string; sinir?: number; max?: number; firma?: boolean }): string {
+  const v = e.firma && e.kod === 'ILAN_AKTIF_SINIRI' ? 'Aynı anda en fazla {n} ilanın yayında olabilir. Daha fazlası için bir paket seçebilirsin.' : e.kod ? SAYILI_HATA[e.kod] : undefined
   const n = e.sinir ?? e.max
   return v && n != null ? t(v, { n }) : t(e.hata as string)
 }

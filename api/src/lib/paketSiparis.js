@@ -291,6 +291,7 @@ async function odendiIsaretle(siparisId, odeme, opt = {}) {
     for (const uu of [superUuid, ...(superDetay.super_uuids || [])].filter(Boolean)) {
       try { await require('./meiliSync').syncListing(uu); } catch (e) { console.error('[siparis] meili', e.message); }
     }
+    if (s.kalem_tipi === 'super_kurumsal') require('./firmaPaket').hemen(s.user_id);   // größere Anzeigengrenze sofort
     if (kampanya) return { art: 'verbucht', siparis: yeni };   // keine Rechnung, keine „Ödemeniz alındı“-Meldung (Ergebnis sieht der Kunde sofort)
     // Etappe 2: Rechnung (KolayBi) entkoppelt anstoßen – wirft nie, blockiert die Zahlung nie; Cron „fatura_kuyruk“ holt nach
     try { require('./fatura').kuyrugaAl(yeni.id); } catch (e) { console.error('[siparis] fatura kuyruk', e.message); }

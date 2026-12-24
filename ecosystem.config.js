@@ -33,6 +33,17 @@ module.exports = {
       kill_timeout: 5000,
     },
     {
+      name: 'kapbeni-aktarim',          // Sammel-Upload im Hintergrund, niedrige Priorität (24.12.2026)
+      script: '/opt/kapbeni/api/src/aktarimMotoru.js',
+      cwd: '/opt/kapbeni/api',
+      exec_mode: 'fork',
+      env_file: '/etc/kapbeni.env',
+      error_file: '/var/log/kapbeni/aktarim-error.log',
+      out_file: '/var/log/kapbeni/aktarim-out.log',
+      max_memory_restart: '700M',
+      kill_timeout: 60000,              // angefangene Anzeige noch fertigstellen
+    },
+    {
       name: 'kapbeni-kyc',
       script: '/opt/kapbeni/kyc/venv/bin/uvicorn',
       args: 'main:app --host 0.0.0.0 --port 8001 --workers 1',
