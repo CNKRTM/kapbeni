@@ -70,7 +70,7 @@ test.after(async () => {
 
 test('Rechtstexte: neue Fassungen mit Cayma/İade-Abschnitt, Haken-Wortlaut identisch, keine verbotenen Wörter', () => {
   const J = JSON.parse(fs.readFileSync(path.join(LEGAL, 'surumler.json'), 'utf8'));
-  const soll = { 'mesafeli-satis': '2.3', 'on-bilgilendirme': '2.3', 'iade-ve-cayma': '2.3', 'kullanim-kosullari': '2.5', 'kurumsal-uyelik-sozlesmesi': '2.6' };
+  const soll = { 'mesafeli-satis': '2.3', 'on-bilgilendirme': '2.3', 'iade-ve-cayma': '2.3', 'kullanim-kosullari': '2.5', 'kurumsal-uyelik-sozlesmesi': '2.7' };
   for (const [slug, sv] of Object.entries(soll)) {
     const m = J.metinler.find((x) => x.slug === slug);
     assert.strictEqual(m.surum, sv, slug);

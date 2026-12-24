@@ -1,15 +1,15 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte). 24.12.2026: Kurumsal paketlerde ilan sayısı, 30 gün önceden duyuru, 14 gün sonra duraklatma (kurumsal-uyelik-sozlesmesi 2.6).",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte). 24.12.2026: Kurumsal paketlerde ilan sayısı, 30 gün önceden duyuru, 14 gün sonra duraklatma (kurumsal-uyelik-sozlesmesi 2.6). 24.12.2026 (2): 3 aylık başlangıç kampanyası (kurumsal-uyelik-sozlesmesi 2.7), ana sayfadaki Kap Beni değerlendirmeleri (kvkk 2.7, cerez-politikasi 2.4, gizlilik-politikasi 2.4, acik-riza 2.4, kunye 1.3).",
  "metinler": [
   {
    "slug": "acik-riza",
-   "surum": "2.3",
-   "tarih": "23.12.2026",
-   "sha256": "df9f40b81fc2829b00f3b78d89e9220ce5055169aea7f85ad40fbd65ca984eaf",
+   "surum": "2.4",
+   "tarih": "24.12.2026",
+   "sha256": "ad73c0a3d291869a1c2057afdd154758f14d74b6d05b9a547c22f4c6c3f89ffa",
    "onceki": {
-    "surum": "2.2",
-    "sha256": "82ea7b8fb5e7792a6dfe9ff118e51e14e336ec4192ea33777a27472b80ed4744",
-    "arsiv": "arsiv/acik-riza_v2.2.html"
+    "surum": "2.3",
+    "sha256": "df9f40b81fc2829b00f3b78d89e9220ce5055169aea7f85ad40fbd65ca984eaf",
+    "arsiv": "arsiv/acik-riza_v2.3.html"
    }
   },
   {
@@ -25,24 +25,24 @@
   },
   {
    "slug": "cerez-politikasi",
-   "surum": "2.3",
-   "tarih": "23.12.2026",
-   "sha256": "820a477107fe15824abf97ed712510fafa44bdc17022d96f23123b23210b71d2",
+   "surum": "2.4",
+   "tarih": "24.12.2026",
+   "sha256": "d0558c3abedaccac170c12f1cd08410366846002bb4476b14af9bb7ade15a791",
    "onceki": {
-    "surum": "2.2",
-    "sha256": "446b4e78d79e39b08549657ad7c7ef0a3999c3a569243e74e8eaa62e9ea93b8e",
-    "arsiv": "arsiv/cerez-politikasi_v2.2.html"
+    "surum": "2.3",
+    "sha256": "820a477107fe15824abf97ed712510fafa44bdc17022d96f23123b23210b71d2",
+    "arsiv": "arsiv/cerez-politikasi_v2.3.html"
    }
   },
   {
    "slug": "gizlilik-politikasi",
-   "surum": "2.3",
-   "tarih": "23.12.2026",
-   "sha256": "0b751cac193b1f1086d018217b0779cd71e95b0d15c0e1170a202be4a24f8483",
+   "surum": "2.4",
+   "tarih": "24.12.2026",
+   "sha256": "12ce5121a45ccd895ed221b8bab728751843eac26ccd4bbdf07457fa2a0eb920",
    "onceki": {
-    "surum": "2.2",
-    "sha256": "13495ed30b474f125bdbb952942b0deb30855a33b80829532c8509e0a39eaf3d",
-    "arsiv": "arsiv/gizlilik-politikasi_v2.2.html"
+    "surum": "2.3",
+    "sha256": "0b751cac193b1f1086d018217b0779cd71e95b0d15c0e1170a202be4a24f8483",
+    "arsiv": "arsiv/gizlilik-politikasi_v2.3.html"
    }
   },
   {
@@ -91,35 +91,35 @@
   },
   {
    "slug": "kunye",
-   "surum": "1.2",
-   "sha256": "a7a2548dc935c5deea0206bf785d1eb81f7482c08c69af26cb3b24471f933843",
-   "tarih": "23.12.2026",
+   "surum": "1.3",
+   "sha256": "df8979d35db0cdc0aba34a52f360cfc857c88e96e899c2477be0d5b7c7aa0ba9",
+   "tarih": "24.12.2026",
    "onceki": {
-    "surum": "1.1",
-    "sha256": "8bb6c3ae7bc93bdd380fdbabea6b81957b9292a3dd59fa672c82b7a18dbe14a8",
-    "arsiv": "arsiv/kunye_v1.1.html"
+    "surum": "1.2",
+    "sha256": "a7a2548dc935c5deea0206bf785d1eb81f7482c08c69af26cb3b24471f933843",
+    "arsiv": "arsiv/kunye_v1.2.html"
    }
   },
   {
    "slug": "kurumsal-uyelik-sozlesmesi",
-   "surum": "2.6",
+   "surum": "2.7",
    "tarih": "24.12.2026",
-   "sha256": "ebbc8e7b08f66f586e85f343071cb11e04de8e3c24ce197c8210a2d050bd5d9f",
+   "sha256": "62ea97c85a73757327fcdf18046a89d11ededece7d8c729a4b1cc921c8847bae",
    "onceki": {
-    "surum": "2.5",
-    "sha256": "e1c28811d6c0098d443809f229eadb7941298be78f1e19b4f579e2b4ed896ca5",
-    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.5.html"
+    "surum": "2.6",
+    "sha256": "ebbc8e7b08f66f586e85f343071cb11e04de8e3c24ce197c8210a2d050bd5d9f",
+    "arsiv": "arsiv/kurumsal-uyelik-sozlesmesi_v2.6.html"
    }
   },
   {
    "slug": "kvkk",
-   "surum": "2.6",
-   "tarih": "23.12.2026",
-   "sha256": "67865c2017aae8c52d848147ccb6608b52389a1fec95f9a8262fcc809abc2c73",
+   "surum": "2.7",
+   "tarih": "24.12.2026",
+   "sha256": "ab7800e38906b62bf483fa86a45ee846acb7fbf123eee4128ada47db0f11a24b",
    "onceki": {
-    "surum": "2.5",
-    "sha256": "9dcf11c6b4d52ceb0e4545ed7db3cfacd70e4695727935de4c3830f919f6000f",
-    "arsiv": "arsiv/kvkk_v2.5.html"
+    "surum": "2.6",
+    "sha256": "67865c2017aae8c52d848147ccb6608b52389a1fec95f9a8262fcc809abc2c73",
+    "arsiv": "arsiv/kvkk_v2.6.html"
    }
   },
   {

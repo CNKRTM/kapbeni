@@ -88,12 +88,12 @@ test('surumler.json: Fassungen und sha256 stimmen, alte Fassungen liegen im Arch
     const h = metin(m.slug);
     assert.strictEqual(crypto.createHash('sha256').update(h, 'utf8').digest('hex'), m.sha256, m.slug);
     assert.ok(h.includes(`Sürüm ${m.surum}`), `${m.slug} Sürüm ${m.surum}`);
-    if (['13.12.2026', '23.12.2026'].includes(m.tarih)) {
+    if (['13.12.2026', '23.12.2026', '24.12.2026'].includes(m.tarih)) {
       const alt = fs.readFileSync(path.join(LEGAL, m.onceki.arsiv), 'utf8');
       assert.strictEqual(crypto.createHash('sha256').update(alt, 'utf8').digest('hex'), m.onceki.sha256, m.onceki.arsiv);
     }
   }
-  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.6');
+  assert.strictEqual(J.metinler.find((m) => m.slug === 'kvkk').surum, '2.7');
 });
 
 test('Abzeichen Kurumsal ehrlich in 7 Sprachen, Hızlı İlan ohne „reddeder“', () => {
