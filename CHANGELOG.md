@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.139.1 — 2026-12-24
+
+Sammel-Upload: niedrige Priorität für alle Threads des Dienstes
+
+- Sammel-Upload: niedrige Priorität für alle Threads des Dienstes
+
 ## 1.139.0 — 2026-12-24
 
 Firmenpakete mit Anzeigenzahl (250, 2.000, 5.000), 14 Tage Frist statt Löschen, Sammel-Upload schont den Server
