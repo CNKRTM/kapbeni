@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.142.0 — 2026-12-24
+
+App-Oberfläche aktualisiert sich selbst: neue Seiten und Werbung ohne neue App-Version
+
+- app-paket.sh ausführbar
+- App-Oberfläche als signiertes Paket, damit neue Seiten ohne neue App-Version ankommen
+
 ## 1.141.0 — 2026-12-24
 
 Cankartım-Werbeslider auf der Startseite unter dem Kimlik-Band
