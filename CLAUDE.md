@@ -3702,3 +3702,12 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Suite schneller: `/root/teil-suite.sh` lässt zwei Teile gleichzeitig laufen (:3911/:3922 und :3931/:3932).
 - **Offen:** Tagesgrenze 300 neue Anzeigen → 5.000 brauchen rund 17 Tage (`Sistem Ayarları`). Die Erstattung zählt nur benutzte Süper-Wochen,
   nicht benutzte Anzeigenplätze.
+
+### 2026-12-24 — Keine großen Originale auf dem Server (v1.139.2, Burak: „die Bilder müssen und dürfen nicht groß sein“)
+- Stand vorher geprüft: „İlan ver“ (Web/App) speichert schon immer nur `_lg` (höchstens 1200 px) und `_sm` (480 px) als WebP, das Original nie.
+  Videos: 720p, höchstens 60 s und 10 MB, Rohdatei nach dem Umrechnen gelöscht (nur nach einem Fehler 7 Tage für „Tekrar dene“).
+- Lücke geschlossen: ZIP-Fotos und `POST /magaza/v1/gorseller` lagen bis zu 7 Tage im Original unter `/var/lib/kapbeni/aktarim`. Jetzt heißen sie
+  kurz `<name>.ham`; `kapbeni-aktarim` verkleinert sie sofort auf `lg_px` und löscht das Original (`motor.originaleKlein`). Fertiger Import ohne
+  Fehler oder abgebrochener Import: Ordner gleich weg. Fotos als `data:`-Text werden nach dem Import aus der Datenbank entfernt.
+- Annahme je Foto beim Import/API 25 MB (vorher 10), damit große Kamerafotos verkleinert statt abgelehnt werden. Browser schickt 1920 statt 2560 px.
+- Pause im Motor richtet sich nach Rechenzeit statt Dauer (Warten auf die KI-Prüfung belastet uns nicht).
