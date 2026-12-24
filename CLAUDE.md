@@ -3780,3 +3780,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - „Mersin Ticaret ve Sanayi Odası“ laut Faaliyet Belgesi vom 29.01.2026: Migration `20270117_01_oda.sql` (nur wenn leer) und Rückfall in `data/sirket.ts`.
 - Rechtsseiten warteten nicht auf `/api/site/genel` und zeigten beim Direktaufruf den eingebauten Rückfall statt der Admin-Werte:
   `metniYukle()` wartet jetzt auf `sirketYukle()`, höchstens 2,5 s.
+
+### 2026-12-24 — KVKK 2.9: niedriger Schnitt blendet den Bewertungsblock nicht mehr aus (v1.144.2, Burak)
+- Compendus Security hat die 2,9-Grenze für den Block von kapbeni.com abgeschaltet (dort v0.114.0, 24.12.2026). KVKK §10 nachgezogen, 2.8 im Archiv.
+- Es bleiben: Block erst ab 4 veröffentlichten Bewertungen und nur mit gültigem Sicherheitssiegel. Grund: Reklam Yönetmeliği m.28/B (`genehmigungen.md` #24).

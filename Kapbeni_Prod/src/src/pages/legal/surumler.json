@@ -1,5 +1,5 @@
 {
- "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte). 24.12.2026: Kurumsal paketlerde ilan sayısı, 30 gün önceden duyuru, 14 gün sonra duraklatma (kurumsal-uyelik-sozlesmesi 2.6). 24.12.2026 (2): 3 aylık başlangıç kampanyası (kurumsal-uyelik-sozlesmesi 2.7), ana sayfadaki Kap Beni değerlendirmeleri (kvkk 2.7, cerez-politikasi 2.4, gizlilik-politikasi 2.4, acik-riza 2.4, kunye 1.3). 24.12.2026 (3): değerlendirme bölümünün gösterim ve yayın kuralları (kvkk 2.8).",
+ "aciklama": "Rechtstext-Fassungen (Fix-Paket 2, 09.12.2026): aktuelle Version + sha256; alte Fassungen unverändert unter arsiv/; Fix 23 (13.12.2026): an den echten Stand angepasst. Fix 24 (13.12.2026): Cayma hakkı / İade für Pakete (mesafeli-satis 2.3, on-bilgilendirme 2.3, iade-ve-cayma 2.3, kullanim-kosullari 2.4, kurumsal-uyelik-sozlesmesi 2.3). 23.12.2026: Compendus Security, Kimlik-Prüfung in der App, Sperre verbotener Produkte, Zugriffsmessung (11 Texte). 23.12.2026 (2): Satıldı geri alma, bireysel sınırlar, ticari satış kontrolü, kurumsal hesaba geçiş (4 Texte). 24.12.2026: Kurumsal paketlerde ilan sayısı, 30 gün önceden duyuru, 14 gün sonra duraklatma (kurumsal-uyelik-sozlesmesi 2.6). 24.12.2026 (2): 3 aylık başlangıç kampanyası (kurumsal-uyelik-sozlesmesi 2.7), ana sayfadaki Kap Beni değerlendirmeleri (kvkk 2.7, cerez-politikasi 2.4, gizlilik-politikasi 2.4, acik-riza 2.4, kunye 1.3). 24.12.2026 (3): değerlendirme bölümünün gösterim ve yayın kuralları (kvkk 2.8). 24.12.2026 (4): düşük ortalama puan bölümü gizlemez (kvkk 2.9).",
  "metinler": [
   {
    "slug": "acik-riza",
@@ -113,13 +113,13 @@
   },
   {
    "slug": "kvkk",
-   "surum": "2.8",
+   "surum": "2.9",
    "tarih": "24.12.2026",
-   "sha256": "724fec8650df6a56e3fc3a33a916296ad665de8a2ec24c8734f85bed0fe4e172",
+   "sha256": "32603eddb1facbc24d1cb0852ce51e7cc42f43134952d761a096c0301b8c227e",
    "onceki": {
-    "surum": "2.7",
-    "sha256": "bbbc23728b66d3ae05d1c3ee59656debaee55223030572cfec0f5078c803361f",
-    "arsiv": "arsiv/kvkk_v2.7.html"
+    "surum": "2.8",
+    "sha256": "724fec8650df6a56e3fc3a33a916296ad665de8a2ec24c8734f85bed0fe4e172",
+    "arsiv": "arsiv/kvkk_v2.8.html"
    }
   },
   {
