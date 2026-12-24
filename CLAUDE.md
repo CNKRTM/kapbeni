@@ -3711,3 +3711,20 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   Fehler oder abgebrochener Import: Ordner gleich weg. Fotos als `data:`-Text werden nach dem Import aus der Datenbank entfernt.
 - Annahme je Foto beim Import/API 25 MB (vorher 10), damit große Kamerafotos verkleinert statt abgelehnt werden. Browser schickt 1920 statt 2560 px.
 - Pause im Motor richtet sich nach Rechenzeit statt Dauer (Warten auf die KI-Prüfung belastet uns nicht).
+
+### 2026-12-24 — Animierter Banner für gewerbliche Verkäufer, 3 Monate bis 5.000 Anzeigen (v1.140.0, GO Burak)
+- **Banner** `components/kb/KurumsalBanner.tsx` (CSS `.kbk` am Ende von `kb.css`, Texte `i18n/*/firmaaktion.ts`) direkt unter „Trend Kategoriler“. Entwurf
+  der UI-Sitzung: `docs/ui_entwurf/banner-kurumsal/animiert/`. Spielt einmal 4,8 s; „Bewegung reduzieren“ = Standbild. Besucher: „Kurumsal hesap aç“
+  (AuthModal, Reiter Kurumsal). Firma mit laufendem Zeitraum: Enddatum und „Toplu yükle“ (Mağazam › Toplu yükleme). Angemeldete Privatkonten und
+  Firmen nach Ablauf sehen ihn nicht. „Nasıl çalışır?“ nennt Tagesgrenze, Grenze danach und Frist.
+- **Aktion** `lib/firmaPaket.js`: Schalter `firma_aktion_acik` (Standard 0, auf dem Teststand an) und `firma_aktion_ilan` (5000). Je Konto wird der
+  Zeitraum in `firma_aktion` festgeschrieben: 3 Monate ab Eröffnung des Firmenkontos (Registrierung oder Wechsel), frühestens ab Start der Aktion
+  (`site_ayarlari.firma_aktion_baslangic`, setzt der stündliche Lauf). Ausschalten nimmt nur den Banner weg, laufende Zeiträume gelten weiter.
+  Grenze = höchster Wert aus Freimenge, Paket und Aktion. 14 Tage vor dem Ende Hinweis (nur wer danach darüber läge), dann wie beim Paket 14 Tage Frist.
+- Admin: Karte „Kurumsal kampanya ve ana sayfa bannerı“ unter Süper İlan › Fiyatlar. Migration `20270114_01_firma_aktion.sql`.
+- Nebenbei behoben: `lib/super.ts` verwarf `ilan_siniri` und `firma_ucretsiz`, deshalb fehlte die Anzeigenzahl der Firmenpakete im Bezahlfenster.
+- `geriTusu`: Aus einem Fenster ein anderes erst öffnen, wenn das eigene zu ist (Muster `danach` im Banner), sonst schließt das Zurück beide.
+- Tests `zzzz_firma_paket` (7), Browser `tests/ui/banner.js`. **Offen:** Vertrag 2.6 nennt die Aktion nicht ausdrücklich (Anwalt); App erst mit dem nächsten Bau.
+- **Bewertungsblock** (GO Burak): `components/kb/BewertungsBlock.tsx` nach `UygulamaBlok`, lädt `block.js` von security.compendus.com. Aussehen, Sprachen und
+  Mindestzahl (4 Bewertungen) steuert die Security-Sitzung; bis dahin leer, ohne Lücke. Zeigt Vorname + Anfangsbuchstabe, Text, Datum, Sterne.
+  **Offen (Anwalt):** Rechtstexte nennen bisher nur die „mühürleri“ von security.compendus.com, nicht die angezeigten Bewertungen.

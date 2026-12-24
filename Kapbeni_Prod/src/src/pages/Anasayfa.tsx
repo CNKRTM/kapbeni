@@ -23,6 +23,7 @@ import KbHero from '../components/kb/KbHero'
 import KatIcon, { KatEtiket } from '../components/kb/KatIcon'
 import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
+import BewertungsBlock from '../components/kb/BewertungsBlock'
 import KimlikBand from '../components/kb/KimlikBand'
 import DuyuruBandi from '../components/kb/DuyuruBandi'
 import KurumsalBanner from '../components/kb/KurumsalBanner'
@@ -400,6 +401,7 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
       {!IST_APP && (
         <section className="kb-sec kb-wrap">
           <UygulamaBlok onIlanVer={onOpenSell} />
+          <BewertungsBlock />
         </section>
       )}
     </div>
