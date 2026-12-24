@@ -3742,3 +3742,6 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   automatischen Mails (Resend, Domain compendus.com dort verifiziert): `Kap Beni <destek@compendus.com>`. Migration `20270115_01_destek_eposta.sql`.
 - Bleibt: `@test.kapbeni.com` (Testkonten) und die letzte SMS-Zeile „@kapbeni.com #123456“ (Web-Adresse für das automatische Ausfüllen, kein Postfach).
 - Test `zzzz_eposta_adresi`. Ältere Fassungen in `legal/arsiv` und alte Migrationen unverändert.
+- v1.140.3, `kvkk` 2.8: Bewertungsblock genauer (Schnitt unter 2,9 oder ungültiges Siegel → Block weg, Prüfseite bleibt; Note aus 12 Monaten; fünf
+  Ablehnungsgründe; „Doğrulanmış kullanıcı“ = persönlicher Einladungslink, keine Prüfung des Verkaufs). Nie „nur nach bestätigtem Verkauf“ zusagen,
+  solange bei Security der Weg für Bestellseiten für Portale offen ist.
