@@ -51,9 +51,9 @@ async function kategori(a, akt) {
 }
 
 /** Handler von „İlan ver“ ohne HTTP aufrufen */
-function anlegen(user, body, puffer) {
+function anlegen(user, body, puffer, sinirTest = false) {
   return new Promise((ok, nein) => {
-    const req = { user, body, toplu: true, headers: {}, get: () => undefined, header: () => undefined, method: 'POST', originalUrl: '/api/ilanlar', ip: null, socket: {}, connection: {}, query: {}, params: {},
+    const req = { user, body, toplu: true, headers: TEST && sinirTest ? { 'x-kapbeni-sinir-test': '1' } : {}, get(k) { return this.headers[String(k).toLowerCase()]; }, header: () => undefined, method: 'POST', originalUrl: '/api/ilanlar', ip: null, socket: {}, connection: {}, query: {}, params: {},
       files: { fotograflar: puffer.map((b, i) => ({ fieldname: 'fotograflar', originalname: `${i}.jpg`, mimetype: bildTyp(b), size: b.length, buffer: b })) } };
     const res = { statusCode: 200, headersSent: false, status(s) { this.statusCode = s; return this; }, set() { return this; }, setHeader() {}, on() {}, once() {}, json(j) { this.headersSent = true; ok({ status: this.statusCode, j: j || {} }); return this; } };
     Promise.resolve(require('../../routes/ilanlar').ilanOlustur(req, res)).then(() => { if (!res.headersSent) nein(new Error('cevap yok')); }, nein);
@@ -100,7 +100,7 @@ async function zeile(akt, s) {
     const oz = {}; if (a.marka || a.model) for (const t of await require('../ozellik').tanimlarGetir(kat).catch(() => [])) if ((t.alan_adi === 'marka' || t.alan_adi === 'model') && a[t.alan_adi]) oz[t.id] = a[t.alan_adi];
     const { stokKurumsal } = await require('../siteAyar').ilanSinirAyar(query);
     const r = await anlegen(user, { baslik: a.baslik, aciklama: a.aciklama || a.baslik, fiyat: a.fiyat, durum: a.durum, kategori_id: kat, sehir: a.sehir, ilce: a.ilce, kargo_var: ay.kargo_var === false ? '0' : '1',
-      elden_teslim: ay.elden_teslim ? '1' : '0', pazarlik: ay.pazarlik ? '1' : '0', stok_adet: Math.min(a.adet || 1, stokKurumsal), ozellikler: Object.keys(oz).length ? JSON.stringify(oz) : undefined }, puffer);
+      elden_teslim: ay.elden_teslim ? '1' : '0', pazarlik: ay.pazarlik ? '1' : '0', stok_adet: Math.min(a.adet || 1, stokKurumsal), ozellikler: Object.keys(oz).length ? JSON.stringify(oz) : undefined }, puffer, ay.sinir_test === true);
     if (r.status === 201) {
       const id = r.j.ilan.id;
       if (a.sku) await query(`INSERT INTO firma_urun_eslesme(user_id, sku, ilan_id) VALUES($1,$2,$3) ON CONFLICT (user_id, sku) DO UPDATE SET ilan_id=$3, updated_at=now()`, [user.id, a.sku, id]);

@@ -89,7 +89,7 @@ async function vorschau(a) {
     kategoriler.push({ ad, adet, id: id ? Number(id) : null, yol: id ? K.yol(Number(id)) : null, secildi: !!map[ad] });
   }
   return { satir: rows.length, urun: art.length, ornekler: art.slice(0, 8).map((x) => ({ ...x, aciklama: x.aciklama.slice(0, 160), gorseller: x.gorseller.map((u) => u.startsWith('data:') ? 'data:' : u) })),
-    eksik: { baslik: n((x) => x.baslik.length < 3), fiyat: n((x) => !(x.fiyat > 0)), gorsel: n((x) => !x.gorseller.length), durum: n((x) => !x.durum), sehir: n((x) => !x.sehir), stok_yok: n((x) => x.adet === 0) }, kategoriler };
+    eksik: { baslik: n((x) => x.baslik.length < 3), fiyat: n((x) => !(x.fiyat > 0)), gorsel: n((x) => !x.gorseller.length), durum: n((x) => !(x.durum || a.ayar.durum)), sehir: n((x) => !(x.sehir || a.ayar.sehir)), stok_yok: n((x) => x.adet === 0) }, kategoriler };
 }
 router.get('/aktarim/:id', mit('detay', async (req, res, a) => {
   const { rows: [s] } = await query(`SELECT ${SAYI} AS sayi FROM ice_aktarim a WHERE id=$1`, [a.id]);

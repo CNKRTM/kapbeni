@@ -57,6 +57,7 @@ test('ZIP-Import: Vorschau, Zuordnung merken, Anzeigen, Fehlerliste, erneuter Im
   const d = await ruf(tok.f, 'GET', `/magaza/aktarim/${id}`); assert.strictEqual(d.body.ad, 'ürünler.zip'); assert.strictEqual(d.body.onizleme.urun, 4); assert.strictEqual(d.body.onizleme.eksik.gorsel, 1); assert.strictEqual(d.body.onizleme.eksik.sehir, 4);
   assert.strictEqual((await ruf(tok.f, 'POST', `/magaza/aktarim/${id}/baslat`, {})).status, 400, 'Rechte nötig');
   const e = await ruf(tok.f, 'PUT', `/magaza/aktarim/${id}`, { ayar: { sehir: 'Ankara', kategori_map: { '': kat } } }); assert.strictEqual(e.body.onizleme.eksik.sehir, 0, e.text);
+  await q(`UPDATE ice_aktarim SET ayar=ayar||'{"sinir_test":true}' WHERE id=$1`, [id]);
   assert.strictEqual((await ruf(tok.f, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true })).status, 200); await warte(id);
   const z = await zeilen(id); assert.deepStrictEqual(z.map((x) => [x.sira, x.durum, x.kod]), [[2, 'tamam', null], [3, 'tamam', null], [4, 'hata', 'GORSEL'], [5, 'atlandi', 'STOK_YOK']], JSON.stringify(z.map((x) => x.hata)));
   const il = (await q('SELECT * FROM ilanlar WHERE id=$1', [z[0].ilan_id])).rows[0]; assert.strictEqual(Number(il.fiyat), 1299.9); assert.strictEqual(il.stok_adet, 7); assert.strictEqual(il.sehir, 'Ankara'); assert.strictEqual(il.aciklama, 'Güzel kitap'); assert.strictEqual(il.kategori_id, kat);
@@ -66,6 +67,16 @@ test('ZIP-Import: Vorschau, Zuordnung merken, Anzeigen, Fehlerliste, erneuter Im
   const u2 = await datei('f', await bau('999', 3), 'ürünler.zip'); assert.strictEqual(u2.body.hatirlandi, true); await ruf(tok.f, 'POST', `/magaza/aktarim/${u2.body.id}/baslat`, { hak_onayi: true }); await warte(u2.body.id);
   assert.strictEqual((await zeilen(u2.body.id))[0].durum, 'guncellendi'); const n2 = (await q('SELECT fiyat, stok_adet FROM ilanlar WHERE id=$1', [il.id])).rows[0]; assert.strictEqual(Number(n2.fiyat), 999); assert.strictEqual(n2.stok_adet, 3);
   assert.strictEqual((await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1', [K.f])).rows[0].n, 2, 'keine Doppelten');
+});
+test('Stundengrenze: Import wartet und macht selbst weiter; keine Tempo-Bremse', async () => {
+  const n = Date.now(); const { gunKurumsal, saatKurumsal } = await require('../src/lib/siteAyar').ilanSinirAyar(q); assert.ok(gunKurumsal > saatKurumsal);
+  await q('INSERT INTO ilan_verme_kaydi(user_id, toplu, olusturma) SELECT $1, true, now()-interval \'2 minutes\' FROM generate_series(1,$2::int)', [K.p, 1]);
+  const { rows: [z] } = await q('SELECT count(*)::int n FROM ilan_verme_kaydi WHERE user_id=$1', [K.f]);
+  await q('INSERT INTO ilan_verme_kaydi(user_id, toplu, olusturma) SELECT $1, true, now()-interval \'2 minutes\' FROM generate_series(1,$2::int)', [K.f, saatKurumsal - z.n]);
+  const u = await datei('f', zip({ 'a.csv': `sku;baslik;fiyat;durum;sehir;gorseller\nW-${n};TEST-AKT Bekleyen roman ${n};70;sıfır;Ankara;w.jpg\n`, 'w.jpg': await foto() }), 'a.zip'); const id = u.body.id;
+  await ruf(tok.f, 'PUT', `/magaza/aktarim/${id}`, { ayar: { kategori_map: { '': kat } } }); await q(`UPDATE ice_aktarim SET ayar=ayar||'{"sinir_test":true}' WHERE id=$1`, [id]);
+  await ruf(tok.f, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true }); const w = await warte(id, ['bitti', 'warten']); assert.strictEqual(w.mesaj, 'ILAN_SAAT_SINIRI'); assert.strictEqual((await zeilen(id))[0].durum, 'bekliyor');
+  await q('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [K.f]); await q(`UPDATE ice_aktarim SET tekrar_at=now() WHERE id=$1`, [id]); await warte(id); assert.strictEqual((await zeilen(id))[0].durum, 'tamam');
 });
 test('API mit Schlüssel: Agentenweg, Prüfung, Preis/Stok, Widerruf', async () => {
   const k = await ruf(tok.g, 'POST', '/magaza/anahtar', { ad: 'Test' }); assert.strictEqual(k.status, 201); const s = k.body.anahtar; assert.match(s, /^kbm_/);
