@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.144.1 — 2026-12-24
+
+Kammer in Künye und Footer
+
+- Kammer in Künye und Footer, Rechtsseiten warten auf Firmendaten
+- Test fix29: neuer Hinweistext zu Süper İlan
+- Chronik v1.144.0
+
 ## 1.144.0 — 2026-12-24
 
 Siegel und Security-Slider ausgeblendet, Süper İlan trägt „Reklam“
