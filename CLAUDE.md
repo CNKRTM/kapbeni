@@ -3758,3 +3758,6 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   (`lib/appPaket.ts`) in 30 s zurück zur letzten guten. Nur Web-Dateien, nie nativer Code.
 - **Neue native Funktion zwingend nötig?** Dann `Kapbeni_Prod/src/app-paket.json` `min_kod` auf den neuen versionCode heben, sonst SPA mit Rückfall schreiben.
 - Schlüssel nur auf dem Server: `/root/.kapbeni/app-paket.key` (0600). Geht er verloren, braucht es eine neue APK. Store-Bau: eigener Kanal `store`, noch nicht gebaut.
+- Geprüft auf Buraks Handy (Android 16): Update 1.141.0 → 1.142.0 (6 Dateien, 0,3 MB), Start ohne Internet, verfälschtes Manifest abgelehnt,
+  absichtlich kaputte Fassung nach 30 s zurückgenommen und nicht erneut geladen, nächste gute Fassung wieder geholt. `--geri` nur an einer Kopie geprüft.
+- **App 0.34.0 (vc 75, `app-v0.34.0`)**: SHA-256 `972832ad…b5de`, nur auf Buraks Handy; `KapBeni-test.apk` auf der Website bleibt 0.32.1, bis Burak es freigibt.
