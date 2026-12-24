@@ -31,7 +31,7 @@ test('Grenze: Startphase 1.000, danach 50, laufendes Paket gewinnt, abgelaufenes
   const an = { ...A, paketAcik: true }; assert.strictEqual((await FP.sinir(q, uid, A)).max, 1000);
   assert.strictEqual((await FP.sinir(q, uid, { ...an, paketBaslangic: new Date(Date.now() + GUN).toISOString() })).max, 1000, 'Ankündigung läuft');
   const los = { ...an, paketBaslangic: new Date(Date.now() - 1000).toISOString() }; assert.strictEqual((await FP.sinir(q, uid, los)).max, 50);
-  const { rows: [k] } = await q(`INSERT INTO super_kontingent(user_id,birim_toplam,birim_kalan,birim_gun,bitis,test_verisi,kaynak,ilan_siniri) VALUES($1,15,0,7,now()+interval '9 days',true,'admin',2000) RETURNING id`, [uid]);
+  const { rows: [k] } = await q(`INSERT INTO super_kontingent(user_id,birim_toplam,birim_kalan,birim_gun,bitis,test_verisi,kaynak,ilan_siniri) VALUES($1,15,0,7,now()+interval '9 days',true,'hediye',2000) RETURNING id`, [uid]);
   assert.strictEqual((await FP.sinir(q, uid, los)).max, 2000, 'auch ohne übrige Süper-Wochen'); await q("UPDATE super_kontingent SET iptal_at=now() WHERE id=$1", [k.id]); assert.strictEqual((await FP.sinir(q, uid, los)).max, 50);
   await q("UPDATE super_kontingent SET iptal_at=NULL, bitis=now()-interval '1 minute' WHERE id=$1", [k.id]); assert.strictEqual((await FP.sinir(q, uid, los)).max, 50); await q('DELETE FROM super_kontingent WHERE id=$1', [k.id]);
 });
@@ -47,7 +47,7 @@ test('Ankündigung genau einmal; Frist; älteste pausieren zuerst, Süper zuletz
   await lauf(los); assert.strictEqual(await sicht(), '145'); assert.strictEqual((await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1', [uid])).rows[0].n, 5, 'nichts gelöscht');
   await q("UPDATE ilanlar SET ilan_durum='satildi' WHERE user_id=$1 AND baslik LIKE '% 5'", [uid]); await lauf(los); assert.strictEqual(await sicht(), '14', 'Verkauf holt nichts ungefragt zurück');
   await q("UPDATE ilanlar SET ilan_durum='pasif' WHERE user_id=$1 AND baslik LIKE '% 5'", [uid]);   // vom Händler selbst pausiert
-  await q(`INSERT INTO super_kontingent(user_id,birim_toplam,birim_kalan,birim_gun,bitis,test_verisi,kaynak,ilan_siniri) VALUES($1,5,5,7,now()+interval '30 days',true,'admin',250)`, [uid]);
+  await q(`INSERT INTO super_kontingent(user_id,birim_toplam,birim_kalan,birim_gun,bitis,test_verisi,kaynak,ilan_siniri) VALUES($1,5,5,7,now()+interval '30 days',true,'hediye',250)`, [uid]);
   await q(`INSERT INTO ice_aktarim(user_id,kaynak,ad,bicim,basliklar,eslestirme,ayar,durum,mesaj,test_instanz) VALUES($1,'dosya','t','csv','[]','{}','{}','duraklatildi','ILAN_AKTIF_SINIRI',true)`, [uid]);
   await lauf(los); assert.strictEqual(await sicht(), '1234', 'nur automatisch pausierte kommen zurück'); assert.strictEqual(await meld('2 ilanın yeniden yayında'), 1);
   assert.notStrictEqual((await q('SELECT durum FROM ice_aktarim WHERE user_id=$1', [uid])).rows[0].durum, 'duraklatildi', 'Sammel-Upload läuft weiter');

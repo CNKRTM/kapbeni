@@ -31,7 +31,7 @@ async function lauf(browser, vp) {
   const { ctx, page } = await seite(browser, vp, F); await page.goto(BASIS + '/#/panel/genel');
   pruefe(await da(page.locator('text=Mağazam >> visible=true')), `${vp.n}: Firmenkonto sieht „Mağazam“`);
   await page.goto('about:blank'); await page.goto(BASIS + '/#/panel/magaza');
-  pruefe(await da(page.locator('.kb-mgz-kacheln b', { hasText: /^0$/ })), `${vp.n}: Kennzahlen geladen`); await foto(page, vp, '1-ozet'); pruefe(await breit(page), `${vp.n}: Übersicht ohne Querrollen`);
+  pruefe(await da(page.locator('.kb-mgz-kacheln b', { hasText: /^0$/ })), `${vp.n}: Kennzahlen geladen`); pruefe(await da(page.locator('[data-testid=mgz-paket]', { hasText: '0 / 1.000 ilan yayında' })), `${vp.n}: Paket-Karte zeigt belegt/erlaubt`); await foto(page, vp, '1-ozet'); pruefe(await breit(page), `${vp.n}: Übersicht ohne Querrollen`);
 
   // Import: falsche Datei, dann ZIP mit CSV + Bildern
   await reiter(page, 'ti-upload'); await page.setInputFiles('#mgz-dosya', { name: 'yanlis.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 x') });

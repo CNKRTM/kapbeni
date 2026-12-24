@@ -18,6 +18,7 @@ nginx. Backend: drei Node-Dienste unter PM2 plus Postgres, Redis und Meilisearch
 | Express-Admin | 3002 | `/opt/kapbeni/admin` | `kapbeni-admin` |
 | KYC (FastAPI) | 8001 | `/opt/kapbeni/kyc` | `kapbeni-kyc` |
 | Medya Motoru (seit v1.28) | 3901 (nur 127.0.0.1) | `/opt/kapbeni/api/src/medyaMotoru.js` | `kapbeni-media` |
+| Sammel-Upload (seit v1.139) | 3903 (nur 127.0.0.1) | `/opt/kapbeni/api/src/aktarimMotoru.js` | `kapbeni-aktarim` |
 | Postgres | 5432 (nur localhost) | DB `sattigitti_db` | — |
 | Redis | 6379 (nur localhost) | — | — |
 | Meilisearch | 7700 (nur localhost) | `/opt/meilisearch` | — |
@@ -3682,3 +3683,21 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Nicht erprobt: ChatGPT-Actions (nur Doku geprüft: Schema per Adresse und „Bearer“ gehen; Dateiversand nicht dokumentiert, daher im How-to
   „Fotos als Internetadresse“) und Exportdateien aus echten fremden Konten (nur nachgebaute Spalten).
 - Hilfe-Mail neu gestaltet: Logo, Anliegen zuerst, Anruf-Knopf, Fehler im Klartext.
+
+### 2026-12-24 — Firmenpakete mit Anzeigenzahl, schonender Sammel-Upload (v1.139.0, Burak „Ja, einbauen“)
+- **Pakete** (`super_fiyatlar.ilan_siniri`, im Admin änderbar): Başlangıç 499 TL/250, Pro 1.299 TL/2.000, Mağaza+ 2.999 TL/5.000 Anzeigen
+  gleichzeitig; Süper-Wochen unverändert 5/15/40. Der Wert wird beim Kauf in `super_kontingent.ilan_siniri` festgehalten. Stückzahl zählt nicht.
+- **Grenze** zentral `lib/firmaPaket.js sinir()` = höherer Wert aus Freimenge und laufendem Paket. Startphase: 1.000 frei
+  (`sinir_aktif_kurumsal`). Schalter `firma_paket_acik` (**Standard 0**) → Meldung an alle Firmen, nach `firma_paket_bekleme_gun` (30) gelten
+  `sinir_ucretsiz_kurumsal` (50). Der Starttag steht in `site_ayarlari.firma_paket_baslangic`; Ausschalten löscht ihn beim nächsten Lauf.
+- **Ablauf** (Cron stündlich `firma_paket`, Zustand `firma_sinir_durum`): 3 Tage vor Paketende Hinweis, über der Grenze `firma_paket_sure_gun`
+  (14) Tage Frist, dann pausieren die ältesten (Süper zuletzt; `ilanlar.paket_durak_at`). Nichts wird gelöscht. Größeres Paket holt sie sofort
+  zurück (`hemen()` nach Kauf, Geschenk, Admin-Kontingent). Selbst pausierte Anzeigen kommen nicht ungefragt zurück (DB-Trigger).
+- **Sammel-Upload** (Burak: „den Server nicht in die Knie gehen lassen“): eigener Dienst `kapbeni-aktarim`, niedrige Priorität, geweckt per
+  NOTIFY `kb_aktarim`; `lib/iceAktarim/schonung.js` wartet bei Last > 0,7 je Kern, < 700 MB RAM oder < 3 GB Platte und ruht nach jeder Zeile so
+  lange, wie sie gedauert hat. Lesen, Vorschau und Start laufen in Threads (`arbeiter.js`, höchstens 2, 768 MB). Ab 8 Dateien gleichzeitig 503.
+  In der Testinstanz arbeitet der Motor weiter in der API.
+- Kurumsal Üyelik Sözleşmesi 2.6 (Anzeigenzahl, 30 Tage Vorlauf, 14 Tage Frist). Migration `20270113_01`. Test `zzzz_firma_paket.test.js` (6).
+- Suite schneller: `/root/teil-suite.sh` lässt zwei Teile gleichzeitig laufen (:3911/:3922 und :3931/:3932).
+- **Offen:** Tagesgrenze 300 neue Anzeigen → 5.000 brauchen rund 17 Tage (`Sistem Ayarları`). Die Erstattung zählt nur benutzte Süper-Wochen,
+  nicht benutzte Anzeigenplätze.
