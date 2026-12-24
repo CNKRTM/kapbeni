@@ -31,7 +31,7 @@ const s: Record<string, string> = {
   "Dosya en fazla 60 MB olabilir.": "Размер файла — не более 60 МБ.",
   "Dosya indirilemedi.": "Не удалось скачать файл.",
   "Dosya okunuyor…": "Чтение файла…",
-  "Dosya okuyabilen ve internete istek gönderebilen bir ajan seç. Önerimiz: Claude Code ile Claude Sonnet 5.6; karmaşık listelerde Claude Opus 5.6. ChatGPT kullanıyorsan özel GPT’nin “Actions” bölümüne aşağıdaki API tanımı adresini ekle ve kimlik doğrulamada “Bearer” seç.": "Выбери агента, который умеет читать файлы и отправлять запросы в интернет. Рекомендуем Claude Code с Claude Sonnet 5.6, а для сложных списков — Claude Opus 5.6. Если используешь ChatGPT, добавь адрес описания API ниже в раздел «Actions» своего GPT и выбери «Bearer» для авторизации.",
+  "Dosya okuyabilen ve internete istek gönderebilen bir ajan seç. Önerimiz: Claude Code ile Claude Sonnet 5.6; karmaşık listelerde Claude Opus 5.6. ChatGPT kullanıyorsan özel GPT’nin “Actions” bölümüne aşağıdaki API tanımı adresini ekle ve kimlik doğrulamada “Bearer” seç. Bu yolda fotoğraflar internet adresi olarak verilmelidir.": "Выбери агента, который умеет читать файлы и отправлять запросы в интернет. Рекомендуем Claude Code с Claude Sonnet 5.6, а для сложных списков — Claude Opus 5.6. Если используешь ChatGPT, добавь адрес описания API ниже в раздел «Actions» своего GPT и выбери «Bearer» для авторизации. В этом случае фото нужно указывать ссылками.",
   "Dosya çok büyük.": "Файл слишком большой.",
   "Dosyada en fazla 5.000 satır olabilir. Dosyayı böl.": "В файле может быть не более 5 000 строк. Раздели файл.",
   "Dosyada yazan bilgi önceliklidir; boş olanlar buradan tamamlanır.": "Данные из файла имеют приоритет; пустые поля заполняются отсюда.",

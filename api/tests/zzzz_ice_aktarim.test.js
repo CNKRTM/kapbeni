@@ -78,6 +78,30 @@ test('Stundengrenze: Import wartet und macht selbst weiter; keine Tempo-Bremse',
   await ruf(tok.f, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true }); const w = await warte(id, ['bitti', 'warten']); assert.strictEqual(w.mesaj, 'ILAN_SAAT_SINIRI'); assert.strictEqual((await zeilen(id))[0].durum, 'bekliyor');
   await q('DELETE FROM ilan_verme_kaydi WHERE user_id=$1', [K.f]); await q(`UPDATE ice_aktarim SET tekrar_at=now() WHERE id=$1`, [id]); await warte(id); assert.strictEqual((await zeilen(id))[0].durum, 'tamam');
 });
+test('Fehlende Kategorie wird angelegt, in 7 Sprachen, und nur einmal', async () => {
+  const n = Array.from({ length: 6 }, () => 'abcdefghijklmnop'[Math.floor(Math.random() * 16)]).join(''), ad = 'Qxakt' + n, C = Object.fromEntries(['de', 'en', 'ar', 'ru', 'uk', 'az'].map((d) => [d, ad + ' ' + d])); const yzk = require('../src/lib/yzKategori'), motor = require('../src/lib/iceAktarim/motor');
+  const ust = (await q('SELECT COALESCE(parent_id, ust_id) i FROM kategoriler WHERE id=$1', [kat])).rows[0].i; let rufe = 0;
+  yzk.attrappeSetzen(async ({ asama }) => { rufe++; return asama === 1 ? { urun_turu: ad, urun_ceviri: C, kanit: 'başlık', urun_guven: 0.95, baslik: ad, marka: '', model: '', adaylar: [], eksik_ust_id: ust, eksik_ana_ad: '', eksik_alt_ad: ad, eksik_guven: 0.95, yasakli: false, yasakli_grup: '' }
+    : { ana_ayni_id: 0, alt_ayni_id: 0, ana_uygun: true, alt_uygun: true, ana_ceviri: C, alt_ceviri: C }; });
+  try {
+    const { rows: [akt] } = await q(`INSERT INTO ice_aktarim(user_id, ad, kaynak, durum, basliklar, eslestirme, ayar, test_instanz) VALUES($1,'TEST-Kategorie','dosya','taslak','[]','{}','{}',true) RETURNING *`, [K.g]);
+    const a = (i) => ({ baslik: `${ad} ürünü ${i}`, aciklama: ad, marka: '', model: '', kategori: ['Özel', ad] });
+    const eins = await motor.kategori(a(1), akt), nach = rufe, zwei = await motor.kategori(a(2), akt); akt.ayar = {}; const drei = await motor.kategori(a(3), akt);
+    assert.ok(eins); assert.strictEqual(zwei, eins); assert.strictEqual(drei, eins, 'vorhandener Name wird wiedergefunden'); assert.strictEqual(rufe, nach, 'keine weiteren KI-Aufrufe');
+    const k = (await q('SELECT id, COALESCE(parent_id, ust_id) ust, ceviriler c FROM kategoriler WHERE ad=$1', [ad])).rows; assert.strictEqual(k.length, 1); assert.strictEqual(k[0].ust, ust); for (const d of Object.keys(C)) assert.ok(k[0].c[d], 'Übersetzung ' + d);
+    assert.strictEqual((await q("SELECT count(*)::int n FROM yz_kategori_onerileri WHERE kategori_id=$1 AND kaynak='aktarim'", [eins])).rows[0].n, 1);
+  } finally {
+    yzk.attrappeSetzen(null); const i = (await q("SELECT id FROM kategoriler WHERE ad=$1 AND ad LIKE 'Qxakt%'", [ad])).rows.map((r) => r.id);
+    await q("DELETE FROM yz_taksonomi WHERE kaynak='yz' AND canli_kategori_id=ANY($1)", [i]); await q('DELETE FROM yz_kategori_onerileri WHERE kategori_id=ANY($1) OR ad=$2', [i, ad]); await q('DELETE FROM kategoriler WHERE id=ANY($1)', [i]);
+  }
+});
+test('Neustart mitten im Import: angefangene Zeile läuft weiter, keine doppelte Anzeige', async () => {
+  const n = Date.now(), u = await datei('g', zip({ 'a.csv': `sku;baslik;fiyat;durum;sehir;gorseller\nN-${n};TEST-AKT Yarım kalan roman ${n};70;sıfır;Ankara;n.jpg\n`, 'n.jpg': await foto() }), 'a.zip'); const id = u.body.id;
+  await ruf(tok.g, 'PUT', `/magaza/aktarim/${id}`, { ayar: { kategori_map: { '': kat } } }); await ruf(tok.g, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true }); await warte(id); assert.strictEqual((await zeilen(id))[0].durum, 'tamam');
+  // Absturz nach dem Anlegen, vor dem Vermerk: Zeile noch einmal offen
+  await q("UPDATE ice_aktarim_satir SET durum='bekliyor', ilan_id=NULL WHERE aktarim_id=$1", [id]); await q("UPDATE ice_aktarim SET durum='isleniyor', bitis_at=NULL WHERE id=$1", [id]); await warte(id);
+  assert.strictEqual((await q('SELECT count(*)::int n FROM ilanlar WHERE user_id=$1 AND baslik LIKE $2', [K.g, `%${n}%`])).rows[0].n, 1);
+});
 test('API mit Schlüssel: Agentenweg, Prüfung, Preis/Stok, Widerruf', async () => {
   const k = await ruf(tok.g, 'POST', '/magaza/anahtar', { ad: 'Test' }); assert.strictEqual(k.status, 201); const s = k.body.anahtar; assert.match(s, /^kbm_/);
   assert.strictEqual((await q('SELECT count(*)::int n FROM firma_api_anahtar WHERE hash=$1 OR onek=$1', [s])).rows[0].n, 0, 'nie im Klartext'); assert.ok(!(await ruf(tok.g, 'GET', '/magaza/anahtar')).text.includes(s));

@@ -162,4 +162,4 @@ function starten() {
   query(`UPDATE ice_aktarim_satir s SET durum='bekliyor' FROM ice_aktarim a WHERE a.id=s.aktarim_id AND s.durum='isleniyor' AND a.test_instanz=$1`, [TEST]).catch(() => {}).then(tik);
   setInterval(tik, TEST ? 3000 : 30000).unref(); if (!TEST) setInterval(aufraeumen, 6 * 36e5).unref();
 }
-module.exports = { starten, tik, dizin, gorselDizin, dateiName, TEST };
+module.exports = { kategori, starten, tik, dizin, gorselDizin, dateiName, TEST };

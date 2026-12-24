@@ -31,7 +31,7 @@ const s: Record<string, string> = {
   "Dosya en fazla 60 MB olabilir.": "الحد الأقصى لحجم الملف 60 ميغابايت.",
   "Dosya indirilemedi.": "تعذّر تنزيل الملف.",
   "Dosya okunuyor…": "جارٍ قراءة الملف…",
-  "Dosya okuyabilen ve internete istek gönderebilen bir ajan seç. Önerimiz: Claude Code ile Claude Sonnet 5.6; karmaşık listelerde Claude Opus 5.6. ChatGPT kullanıyorsan özel GPT’nin “Actions” bölümüne aşağıdaki API tanımı adresini ekle ve kimlik doğrulamada “Bearer” seç.": "اختر وكيلًا يستطيع قراءة الملفات وإرسال الطلبات إلى الإنترنت. نوصي بـ Claude Code مع Claude Sonnet 5.6، وللقوائم المعقدة Claude Opus 5.6. إذا كنت تستخدم ChatGPT فأضف عنوان وصف API أدناه في قسم «Actions» في GPT الخاص بك واختر «Bearer» للمصادقة.",
+  "Dosya okuyabilen ve internete istek gönderebilen bir ajan seç. Önerimiz: Claude Code ile Claude Sonnet 5.6; karmaşık listelerde Claude Opus 5.6. ChatGPT kullanıyorsan özel GPT’nin “Actions” bölümüne aşağıdaki API tanımı adresini ekle ve kimlik doğrulamada “Bearer” seç. Bu yolda fotoğraflar internet adresi olarak verilmelidir.": "اختر وكيلًا يستطيع قراءة الملفات وإرسال الطلبات إلى الإنترنت. نوصي بـ Claude Code مع Claude Sonnet 5.6، وللقوائم المعقدة Claude Opus 5.6. إذا كنت تستخدم ChatGPT فأضف عنوان وصف API أدناه في قسم «Actions» في GPT الخاص بك واختر «Bearer» للمصادقة. في هذه الطريقة يجب تقديم الصور كروابط إنترنت.",
   "Dosya çok büyük.": "الملف كبير جدًا.",
   "Dosyada en fazla 5.000 satır olabilir. Dosyayı böl.": "الحد الأقصى 5,000 صف في الملف. قسّم الملف.",
   "Dosyada yazan bilgi önceliklidir; boş olanlar buradan tamamlanır.": "المعلومات المكتوبة في الملف لها الأولوية، وتُكمَل الحقول الفارغة من هنا.",
