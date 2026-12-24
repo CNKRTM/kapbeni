@@ -4,7 +4,7 @@
 // keine SMS-/Firmenprüfung, kein „ayrıca incelenir“. Paket A (P14, 06.12.2026): Die Kayıt hat KEIN T.C.-Feld
 // mehr (auch kein Doğum yılı). Die Kimlik wird erst zum Verkaufen in der App per Chip geprüft.
 // Login-Effekte nach Santral (v1.36) bleiben: Glaskarte, Lichtstreifen, Schütteln, Einklappen beim Login.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { KbMehrHinweis } from './kb/KbScrollHint'
 import { useAuth } from '../context/AuthContext'
 import { ve } from '../api'
@@ -75,6 +75,12 @@ export default function AuthModal({ isOpen, onClose: onCloseProp, initialTab, si
   const { kategoriler } = useKategoriAgac()
   const aracEmlakSichtbar = kategoriler.some((k) => k.id === 'araba' || k.id === 'emlak')
   const [tab, setTab] = useState<Tab>(initialTab || 'giris')
+  // Banner der Startseite öffnet direkt „Kurumsal“; nach dem Schließen startet das Fenster wieder mit Giriş
+  useEffect(() => {
+    if (!isOpen || initialTab !== 'kurumsal') return
+    setTab('kurumsal')
+    return () => setTab('giris')
+  }, [isOpen, initialTab])
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(startHata || '')

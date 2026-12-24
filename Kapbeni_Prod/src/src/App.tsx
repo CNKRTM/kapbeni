@@ -36,6 +36,7 @@ import Favoriler from './pages/Favoriler'
 
 import SellModal from './components/SellModal'
 import type { IlanVorgabe, IlanAenderung, IlanEkstra } from './components/SellModal'
+import { MGZ_YUKLE } from './components/kb/Magaza'
 import AuthModal from './components/AuthModal'
 import IsletmeTamamla, { isletmeErteleKey } from './components/kb/IsletmeTamamla'
 
@@ -170,6 +171,7 @@ export default function App() {
   // (Dashboard) laden daraufhin neu.
   const [listenSignal, setListenSignal] = useState(0)
   const [showAuthModal, setShowAuthModal] = useState(!!SIFRE_TOKEN || !!GOOGLE_DONUS.hata)
+  const [authKurumsal, setAuthKurumsal] = useState(false)   // Banner „Kurumsal hesap aç“: Fenster startet im Reiter Kurumsal
   // Destek Merkezi und Paketler haben seit v1.30 eine eigene Route (#/destek, #/paketler)
   const [ekRoute, setEkRoute] = useState<'destek' | 'paketler' | null>(initialNav?.ek ?? null)
   // Paket P3: Adresse der unbekannten Route (tab 'bulunamadi') und İlan-ID, die die API nicht kennt
@@ -1242,6 +1244,8 @@ export default function App() {
                 onKategori={kategoriSec}
                 onKesfet={() => { setSelectedCategory(null); setActiveTab('discover'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
                 onPaketler={() => setShowPackages(true)}
+                onKurumsalAc={() => { setAuthKurumsal(true); setShowAuthModal(true) }}
+                onTopluYukle={() => { try { sessionStorage.setItem(MGZ_YUKLE, '1') } catch { /* privat */ } panelAc('magaza') }}
                 profilIl={(user as any)?.sehir || undefined}
               />
             </motion.div>
@@ -1474,7 +1478,7 @@ export default function App() {
         />
       )}
       <IsletmeTamamla acik={showIsletme && !!isLoggedIn} onKapat={() => setShowIsletme(false)} onKimlik={() => panelAc('kimlik')} />
-      <AuthModal key={authSchluessel} isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} initialTab={SIFRE_TOKEN ? 'yeni' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
+      <AuthModal key={authSchluessel} isOpen={showAuthModal} onClose={() => { setShowAuthModal(false); setAuthKurumsal(false) }} initialTab={SIFRE_TOKEN ? 'yeni' : authKurumsal ? 'kurumsal' : undefined} sifirlamaToken={SIFRE_TOKEN} startHata={GOOGLE_DONUS.hata ? t(GOOGLE_DONUS.hata) : GOOGLE_DONUS.hata} />
       {showGSMModal && !gsmIstek && <GSMModal onClose={() => setShowGSMModal(false)} />}
       {gsmIstek && <GSMModal kimlik onClose={(ok) => { const i = gsmIstek; setGsmIstek(null); i.bitti(!!ok) }} />}
       {showEditProfile && (

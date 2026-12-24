@@ -25,6 +25,7 @@ import NasilCalisirAkis from '../components/kb/NasilCalisirAkis'
 import UygulamaBlok from '../components/kb/UygulamaBlok'
 import KimlikBand from '../components/kb/KimlikBand'
 import DuyuruBandi from '../components/kb/DuyuruBandi'
+import KurumsalBanner from '../components/kb/KurumsalBanner'
 import { useIcerik, metin } from '../lib/icerik'
 import { IST_APP } from '../lib/app'
 import KbSlider from '../components/kb/KbSlider'
@@ -85,6 +86,9 @@ interface Props {
   onKategori: (slug: string) => void
   onKesfet: () => void
   onPaketler: () => void
+  /** Banner: Firmenkonto eröffnen bzw. Sammel-Upload in Mağazam */
+  onKurumsalAc: () => void
+  onTopluYukle: () => void
   /** İl aus dem Profil (users.sehir), Vorschlag für „İlinizdeki ilanlar“ */
   profilIl?: string
 }
@@ -99,7 +103,7 @@ const LAUFBAND: [string, string][] = [
   ['ti-map-pin', 'Türkiye’nin her yerinden ilanlar'],
 ]
 
-export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct, onToggleFavorite, onOpenSell, onGezgin, onKategori, onKesfet, onPaketler, profilIl }: Props) {
+export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct, onToggleFavorite, onOpenSell, onGezgin, onKategori, onKesfet, onPaketler, profilIl, onKurumsalAc, onTopluYukle }: Props) {
   const { kategoriler } = useKategoriAgac()
   const [boosted, setBoosted] = useState<Listing[] | null>(null)
   const [filtre, setFiltre] = useState<string>('all')
@@ -251,6 +255,9 @@ export default function Anasayfa({ listings, favIds: favIdsProp, onSelectProduct
           </KbSlider>
         </section>
       )}
+
+      {/* Burak 24.12.2026: Banner für gewerbliche Verkäufer direkt unter Trend Kategoriler */}
+      <KurumsalBanner onHesapAc={onKurumsalAc} onYukle={onTopluYukle} />
 
       {supers.length > 0 && (
       <section className="kb-wrap" style={{ paddingBottom: 20 }}>

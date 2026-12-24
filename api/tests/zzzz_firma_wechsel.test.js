@@ -204,6 +204,12 @@ test('Wechsel zum Firmenkonto: Warnung Pflicht, Geschenk einmal je Steuernummer,
   assert.strictEqual((await q('SELECT count(*)::int c FROM super_kontingent WHERE user_id=$1', [K.b])).rows[0].c, 0);
 });
 
+test('Banner für gewerbliche Verkäufer: alle Texte in 6 Sprachen', () => {
+  const m = fs.readFileSync(path.join(SPA, 'components', 'kb', 'KurumsalBanner.tsx'), 'utf8'); const keys = [...m.matchAll(/\bt\('((?:[^'\\]|\\.)+)'/g)].map((x) => x[1]); assert.ok(keys.length > 15);
+  for (const d of ['de', 'en', 'ar', 'ru', 'uk', 'az']) { const dir = path.join(SPA, 'i18n', d); const alle = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+    for (const k of keys) assert.ok(alle.includes(`'${k}':`) || alle.includes(`"${k}":`), `${d}: ${k}`); }
+  for (const v of ['güvence', 'güvenli ödeme', 'kargo takibi', 'ilan incelenir', 'online mağaza']) assert.ok(!m.toLowerCase().includes(v), v);
+});
 test('Texte in 6 Sprachen; Fenster ohne unzulässige Zusagen', () => {
   const m = fs.readFileSync(path.join(SPA, 'components', 'kb', 'FirmaModal.tsx'), 'utf8');
   const keys = [...m.matchAll(/\bt\('((?:[^'\\]|\\.)+)'/g)].map((x) => x[1]);

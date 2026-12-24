@@ -48,6 +48,8 @@ async function fiyatListesi(db = pool) {
     bireysel: rows.filter((r) => r.tur === 'bireysel').map((r) => ({ kod: r.kod, gun: r.gun, ...p(r), ad: r.ad })),
     kurumsal: rows.filter((r) => r.tur === 'kurumsal').map((r) => ({ kod: r.kod, birim: r.birim, birim_gun: r.birim_gun, gun: r.gun, ilan_siniri: r.ilan_siniri, ...p(r), ad: r.ad })),
     firma_ucretsiz: { sinir: FP.taban(a), baslangic_donemi: !FP.basladi(a) },   // Anzeigen ohne Paket
+    // Startaktion: Banner auf der Startseite und Hinweis bei den Paketen
+    firma_aktion: a.aktionAcik ? { ilan: a.aktionIlan, gun: a.gunKurumsal, sonra: FP.taban(a), sure: a.paketSure } : null,
     kdv_dahil: true,
     kampanya: KA.oeffentlich(kamp),
     kategori_faktor: Object.fromEntries(f.map((x) => [x.slug, Number(x.faktor)])),

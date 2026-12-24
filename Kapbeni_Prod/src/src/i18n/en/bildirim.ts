@@ -4,6 +4,8 @@ const s: Record<string, string> = {
   // 24.12.2026: Firmenpakete, Sammel-Upload
   "Kurumsal hesaplarda ilan sınırı değişiyor": "The listing limit for business accounts is changing",
   "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "From {tarih}, {n} listings can be online at the same time for free without a package. For more, you can choose a package. None of your listings will be deleted.",
+  "Ücretsiz dönemin {tarih} tarihinde bitiyor": "Your free period ends on {tarih}",
+  "Yayında {n} ilanın var; sonraki sınır {max}. Dönem bittikten sonra {gun} gün içinde paket almazsan en eski ilanların duraklatılır, silinmez.": "You have {n} listings online; the limit after that is {max}. If you do not choose a package within {gun} days after the period ends, your oldest listings are paused, not deleted.",
   "Paketin {tarih} tarihinde bitiyor": "Your package ends on {tarih}",
   "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "You have {n} listings online; the limit without a package is {max}. If you do not choose a new package within {gun} days after it ends, your oldest listings are paused, not deleted.",
   "İlan sınırını aştın: {n} / {max}": "You are over the listing limit: {n} / {max}",

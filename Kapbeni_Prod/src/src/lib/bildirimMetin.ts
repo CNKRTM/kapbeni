@@ -16,6 +16,8 @@ export const VORLAGEN: string[] = [
   // Firmenpakete (api/src/lib/firmaPaket.js)
   "Kurumsal hesaplarda ilan sınırı değişiyor",
   "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.",
+  "Ücretsiz dönemin {tarih} tarihinde bitiyor",
+  "Yayında {n} ilanın var; sonraki sınır {max}. Dönem bittikten sonra {gun} gün içinde paket almazsan en eski ilanların duraklatılır, silinmez.",
   "Paketin {tarih} tarihinde bitiyor",
   "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.",
   "İlan sınırını aştın: {n} / {max}",

@@ -52,8 +52,9 @@ const gleich = (i: SuperIlan, id: string | number | undefined) =>
 const kennung = (i: SuperIlan) => i.uuid || i.ilan_id
 
 /** Anzeigen ohne Paket; in der Startphase ehrlich sagen, dass die Anzeigenzahl des Pakets noch keine Rolle spielt */
-function FirmaUcretsiz({ f }: { f?: { sinir: number; baslangic_donemi: boolean } }) {
+function FirmaUcretsiz({ f, aktion }: { f?: { sinir: number; baslangic_donemi: boolean }; aktion?: { ilan: number } | null }) {
   if (!f) return null
+  if (aktion && aktion.ilan > f.sinir) return <p className="kb-hs-not" data-testid="firma-ucretsiz">{t('Kurumsal hesaplar 3 ay boyunca aynı anda {n} ilanı ücretsiz yayınlayabilir. Paketin ilan sayısı bu dönem bitince önem kazanır.', { n: aktion.ilan.toLocaleString(yerel()) })}</p>
   const n = f.sinir.toLocaleString(yerel())
   return <p className="kb-hs-not" data-testid="firma-ucretsiz">{f.baslangic_donemi
     ? t('Başlangıç döneminde her kurumsal hesap aynı anda {n} ilanı ücretsiz yayınlayabilir. Paketin ilan sayısı bu dönem bitince önem kazanır.', { n })
@@ -359,7 +360,7 @@ export default function SuperKasse({ detay, onClose, onGiris }: { detay: SuperAc
           </>
         ), p.kod))}
       </div>
-      <FirmaUcretsiz f={fiyat?.firma_ucretsiz} />
+      <FirmaUcretsiz f={fiyat?.firma_ucretsiz} aktion={fiyat?.firma_aktion} />
       {/* Fix 8a (K9) */}
       <SuperVorteile />
       <div className="mt-5 pt-4 border-t border-[var(--line)]">

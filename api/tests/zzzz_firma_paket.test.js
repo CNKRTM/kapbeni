@@ -9,7 +9,7 @@ const meld = async (t) => (await q("SELECT count(*)::int n FROM bildirimler WHER
 const lauf = (ek) => FP.lauf({ ids: [uid], ayar: { ...A, ...ek } });
 
 test.before(async () => {
-  A = { ...(await SA.ilanSinirAyar(q)), aktifKurumsal: 1000, ucretsizKurumsal: 50, paketAcik: false, paketBaslangic: null, paketSure: 14, paketBekleme: 30 };
+  A = { ...(await SA.ilanSinirAyar(q)), aktifKurumsal: 1000, ucretsizKurumsal: 50, aktionAcik: false, aktionBaslangic: null, aktionIlan: 5000, paketAcik: false, paketBaslangic: null, paketSure: 14, paketBekleme: 30 };
   kat = (await q("SELECT id FROM kategoriler WHERE slug='basili-kitap'")).rows[0].id;
   uid = (await q(`INSERT INTO users(email,password_hash,ad,soyad,test_verisi,hesap_tipi,firma_adi,created_at) VALUES($1,'!','Test','Paket',true,'kurumsal','TEST Paket',now()-interval '60 days') RETURNING id`, [`paket-${Date.now()}@test.kapbeni.com`])).rows[0].id;
   zurueck = await kimlikSicher([uid]); tok = await tokenFuer(uid);
@@ -57,8 +57,30 @@ test('Paket endet bald: eine Meldung', async () => {
   await lauf(los); await lauf(los); assert.strictEqual(await meld('Paketin % tarihinde bitiyor'), 1);
 });
 test('Übersicht zeigt Paket und Belegung; gekaufter Wert bleibt am Paket', async () => {
-  const r = await ruf('GET', '/magaza/ozet'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.paket.dolu, 4); assert.strictEqual(r.body.paket.max, 1000); assert.strictEqual(r.body.paket.paket.ilan, 250);
+  const r = await ruf('GET', '/magaza/ozet'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.paket.dolu, 4); assert.strictEqual(r.body.paket.max, r.body.paket.aktion ? r.body.paket.aktion.ilan : 1000); assert.strictEqual(r.body.paket.paket.ilan, 250);
   assert.match(String(superIlan.kontingentAc), /ilan_siniri/);
+});
+test('Startaktion: 3 Monate 5.000, Zeitraum je Konto fest, Hinweis vorher, danach normale Grenze', async () => {
+  await q('DELETE FROM super_kontingent WHERE user_id=$1', [uid]); await q('DELETE FROM firma_aktion WHERE user_id=$1', [uid]);
+  const start = new Date(Date.now() - 2 * GUN).toISOString(), an = { ...A, aktionAcik: true, aktionBaslangic: start };
+  assert.strictEqual((await FP.sinir(q, uid, A)).max, 1000, 'Aktion aus');
+  const s = await FP.sinir(q, uid, an); assert.strictEqual(s.max, 5000); assert.strictEqual(s.taban, 1000);
+  const zeile = async () => (await q('SELECT ilan, baslangic, bitis, uyari_at, (bitis = baslangic + interval \'3 months\') AS drei FROM firma_aktion WHERE user_id=$1', [uid])).rows[0];
+  let z = await zeile(); assert.ok(z.drei); assert.strictEqual(new Date(z.baslangic).toISOString(), start, 'altes Konto: ab Aktionsstart');
+  assert.strictEqual((await FP.sinir(q, uid, A)).max, 5000, 'Ausschalten nimmt nichts weg'); assert.strictEqual((await FP.sinir(q, uid, { ...an, aktionIlan: 10 })).max, 5000);
+  // Wechsel zum Firmenkonto nach dem Start → ab dem Wechsel; ein zweites Mal gibt es nichts
+  await q('DELETE FROM firma_aktion WHERE user_id=$1', [uid]); await q("UPDATE users SET kurumsal_gecis_at=now()-interval '1 day' WHERE id=$1", [uid]);
+  await FP.aktionVer(q, an, [uid]); await FP.aktionVer(q, an, [uid]); z = await zeile(); assert.ok(Math.abs(new Date(z.baslangic) - Date.now() + GUN) < 60000);
+  const r = await ruf('GET', '/firma/durum'); assert.strictEqual(r.body.aktion.ilan, 5000); assert.strictEqual((await ruf('GET', '/magaza/ozet')).body.paket.max, 5000);
+  // Ende naht: Hinweis genau einmal und nur, wenn das Konto danach über der Grenze liegt
+  const eng = { aktionAcik: true, aktionBaslangic: start, aktifKurumsal: 2 }; const m = () => meld('Ücretsiz dönemin % tarihinde bitiyor');
+  await lauf(eng); assert.strictEqual(await m(), 0, 'noch lange hin');
+  await q("UPDATE firma_aktion SET bitis=now()+interval '10 days' WHERE user_id=$1", [uid]); await lauf({ ...eng, aktifKurumsal: 1000 }); assert.strictEqual(await m(), 0, 'nicht betroffen');
+  await lauf(eng); await lauf(eng); assert.strictEqual(await m(), 1);
+  const vorher = await sicht(); await q("UPDATE firma_aktion SET bitis=now()-interval '1 minute' WHERE user_id=$1", [uid]); await lauf(eng);
+  assert.strictEqual((await FP.sinir(q, uid, { ...A, ...eng })).max, 2, 'kein zweiter Zeitraum'); assert.strictEqual(await sicht(), vorher, 'erst 14 Tage Frist');
+  assert.ok((await q('SELECT bitis_at FROM firma_sinir_durum WHERE user_id=$1', [uid])).rows[0].bitis_at);
+  const alan = Object.fromEntries(SA.ILAN_SINIR_ALANLAR.map((x) => [x[0], x])); assert.strictEqual(alan.firma_aktion_acik[2], 0); assert.strictEqual(alan.firma_aktion_ilan[2], 5000);
 });
 test('Schonung: Schwellen und Pausen', async () => {
   const g = { last: 0.7, ramMb: 700, diskMb: 3000 }; const m = { last: 0.1, ramMb: 5000, diskMb: 20000 };

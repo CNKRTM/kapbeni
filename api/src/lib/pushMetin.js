@@ -82,6 +82,15 @@ const M = {
     uk: ['Ваш пакет закінчується {tarih}', 'Опубліковано оголошень: {n}; ліміт без пакета: {max}. Якщо після закінчення пакета протягом {gun} дн. не обрати новий, найстаріші оголошення буде призупинено, але не видалено.'],
     az: ['Paketin {tarih} tarixində bitir', 'Yayımda {n} elanın var; paketsiz limit {max}. Paket bitdikdən sonra {gun} gün ərzində yeni paket almasan, ən köhnə elanların dayandırılır, silinmir.'],
   },
+  firma_aktion_bitiyor: {
+    tr: ['Ücretsiz dönemin {tarih} tarihinde bitiyor', 'Yayında {n} ilanın var; sonraki sınır {max}. Dönem bittikten sonra {gun} gün içinde paket almazsan en eski ilanların duraklatılır, silinmez.'],
+    de: ['Dein kostenloser Zeitraum endet am {tarih}', 'Du hast {n} Anzeigen online; danach liegt die Grenze bei {max}. Wählst du nach dem Ende nicht innerhalb von {gun} Tagen ein Paket, pausieren deine ältesten Anzeigen. Gelöscht wird nichts.'],
+    en: ['Your free period ends on {tarih}', 'You have {n} listings online; the limit after that is {max}. If you do not choose a package within {gun} days after the period ends, your oldest listings are paused, not deleted.'],
+    ar: ['تنتهي فترتك المجانية في {tarih}', 'لديك {n} إعلانًا منشورًا، والحد بعد ذلك هو {max}. إذا لم تختر باقة خلال {gun} يومًا بعد انتهاء الفترة، تُوقَف أقدم إعلاناتك مؤقتًا ولا تُحذف.'],
+    ru: ['Ваш бесплатный период заканчивается {tarih}', 'Опубликовано объявлений: {n}; лимит после этого: {max}. Если после окончания периода в течение {gun} дн. не выбрать пакет, самые старые объявления будут приостановлены, но не удалены.'],
+    uk: ['Ваш безкоштовний період закінчується {tarih}', 'Опубліковано оголошень: {n}; ліміт після цього: {max}. Якщо після закінчення періоду протягом {gun} дн. не обрати пакет, найстаріші оголошення буде призупинено, але не видалено.'],
+    az: ['Pulsuz dövrün {tarih} tarixində bitir', 'Yayımda {n} elanın var; sonrakı limit {max}. Dövr bitdikdən sonra {gun} gün ərzində paket almasan, ən köhnə elanların dayandırılır, silinmir.'],
+  },
   firma_paket_asim: {
     tr: ['İlan sınırını aştın: {n} / {max}', '{tarih} tarihine kadar yeni paket almazsan en eski {fark} ilanın duraklatılır. Hiçbiri silinmez.'],
     de: ['Du bist über der Anzeigengrenze: {n} / {max}', 'Wählst du bis zum {tarih} kein neues Paket, pausieren deine ältesten {fark} Anzeigen. Keine wird gelöscht.'],

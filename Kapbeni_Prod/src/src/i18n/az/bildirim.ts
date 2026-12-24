@@ -4,6 +4,8 @@ const s: Record<string, string> = {
   // 24.12.2026: Firmenpakete, Sammel-Upload
   "Kurumsal hesaplarda ilan sınırı değişiyor": "Korporativ hesablarda elan limiti dəyişir",
   "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "{tarih} tarixindən paketsiz eyni anda {n} elan pulsuz yayımda ola bilər. Daha çoxu üçün paket seçə bilərsən. Heç bir elanın silinmir.",
+  "Ücretsiz dönemin {tarih} tarihinde bitiyor": "Pulsuz dövrün {tarih} tarixində bitir",
+  "Yayında {n} ilanın var; sonraki sınır {max}. Dönem bittikten sonra {gun} gün içinde paket almazsan en eski ilanların duraklatılır, silinmez.": "Yayımda {n} elanın var; sonrakı limit {max}. Dövr bitdikdən sonra {gun} gün ərzində paket almasan, ən köhnə elanların dayandırılır, silinmir.",
   "Paketin {tarih} tarihinde bitiyor": "Paketin {tarih} tarixində bitir",
   "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "Yayımda {n} elanın var; paketsiz limit {max}. Paket bitdikdən sonra {gun} gün ərzində yeni paket almasan, ən köhnə elanların dayandırılır, silinmir.",
   "İlan sınırını aştın: {n} / {max}": "Elan limitini aşdın: {n} / {max}",

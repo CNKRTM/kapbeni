@@ -4,11 +4,15 @@
 //  verbraucht sind). Freimenge: sinir_aktif_kurumsal (Startphase), nach dem Schalter firma_paket_acik + Ankündigungs-
 //  frist sinir_ucretsiz_kurumsal. Über der Grenze: firma_paket_sure_gun Tage Zeit, dann pausieren die ältesten
 //  Anzeigen (Süper zuletzt). Gelöscht wird nie; ein größeres Paket holt sie sofort zurück.
+//  Startaktion (firma_aktion_acik): je Firmenkonto AKTION_AY Monate lang firma_aktion_ilan Anzeigen gleichzeitig kostenlos.
+//  Der Zeitraum wird je Konto in firma_aktion festgeschrieben und gilt weiter, wenn die Aktion ausgeschaltet wird.
 //  Aufrufe: sinir() überall, wo die Grenze zählt; lauf() stündlich (lib/cron.js); hemen(uid) nach Kauf/Geschenk.
 // ════════════════════════════════════════════════════════════════════════════
 const { pool, query } = require('../db/pool');
 const siteAyar = require('./siteAyar');
 const START_KEY = 'firma_paket_baslangic';
+const AKTION_KEY = 'firma_aktion_baslangic';
+const AKTION_AY = 3;   // steht so auch in den Bannertexten
 const AKTIF = `('aktif','kimlik_bekliyor','moderasyonda')`;
 const KONT = `k.iptal_at IS NULL AND k.bitis > now() AND k.ilan_siniri > 0`;
 const GUN = 864e5;
@@ -18,13 +22,25 @@ const basladi = (a, simdi = Date.now()) => !!(a.paketAcik && a.paketBaslangic &&
 /** Anzeigen ohne Paket */
 const taban = (a, simdi) => (basladi(a, simdi) ? Math.min(a.ucretsizKurumsal, a.aktifKurumsal) : a.aktifKurumsal);
 
-/** Grenze eines Firmenkontos → { max, taban, paket: { ad, ilan, bitis } | null } */
+/** Aktionszeitraum festschreiben: Beginn = Eröffnung des Firmenkontos, frühestens Start der Aktion. ids=null: alle Firmen */
+const aktionVer = (q, a, ids) => q(`INSERT INTO firma_aktion(user_id, ilan, baslangic, bitis)
+    SELECT id, $2, s, s + make_interval(months => $4) FROM (SELECT id, GREATEST(COALESCE(kurumsal_gecis_at, created_at)::timestamptz, COALESCE($3::timestamptz, now())) AS s
+      FROM users WHERE hesap_tipi='kurumsal' AND silindi_at IS NULL AND ($1::int[] IS NULL OR id = ANY($1))) x ON CONFLICT (user_id) DO NOTHING`, [ids, a.aktionIlan, a.aktionBaslangic, AKTION_AY]);
+/** Laufender Aktionszeitraum → { ilan, bitis, uyari_at } oder null */
+async function aktion(q, userId, a) {
+  const lies = async () => (await q('SELECT ilan, bitis, uyari_at FROM firma_aktion WHERE user_id=$1', [userId])).rows[0];
+  let r = await lies();
+  if (!r && a.aktionAcik) { await aktionVer(q, a, [userId]); r = await lies(); }
+  return r && new Date(r.bitis).getTime() > Date.now() ? r : null;
+}
+
+/** Grenze eines Firmenkontos → { max, taban, paket: { ad, ilan, bitis } | null, aktion: { ilan, bitis } | null } */
 async function sinir(q, userId, a) {
   a = a || await siteAyar.ilanSinirAyar(q);
   const { rows: [k] } = await q(`SELECT k.ilan_siniri AS ilan, k.bitis, f.ad FROM super_kontingent k LEFT JOIN super_fiyatlar f ON f.id=k.super_fiyat_id
      WHERE k.user_id=$1 AND ${KONT} ORDER BY k.ilan_siniri DESC, k.bitis DESC LIMIT 1`, [userId]);
-  const t = taban(a);
-  return { max: Math.max(t, k ? k.ilan : 0), taban: t, paket: k || null };
+  const t = taban(a); const ak = await aktion(q, userId, a);
+  return { max: Math.max(t, k ? k.ilan : 0, ak ? ak.ilan : 0), taban: t, paket: k || null, aktion: ak };
 }
 
 /** Alles für die Mağazam-Übersicht */
@@ -46,6 +62,14 @@ async function bildir(userId, anahtar, p, olay) {
 
 /** Schalter: beim Einschalten Starttag festlegen, beim Ausschalten vergessen. */
 async function schalter(a) {
+  if (a.aktionAcik && !a.aktionBaslangic) {
+    await query('INSERT INTO site_ayarlari(anahtar,deger,guncelleme) VALUES($1,$2,now()) ON CONFLICT (anahtar) DO NOTHING', [AKTION_KEY, new Date().toISOString()]);
+    siteAyar.onbellekSil(); a = await siteAyar.ilanSinirAyar(query);
+  } else if (!a.aktionAcik && a.aktionBaslangic) {
+    await aktionVer(query, a, null);   // wer sein Firmenkonto während der Aktion eröffnet hat, behält die Zusage
+    await query('DELETE FROM site_ayarlari WHERE anahtar=$1', [AKTION_KEY]);
+    siteAyar.onbellekSil(); a = await siteAyar.ilanSinirAyar(query);
+  }
   if (!a.paketAcik && a.paketBaslangic) await query('DELETE FROM site_ayarlari WHERE anahtar=$1', [START_KEY]);
   else if (a.paketAcik && !a.paketBaslangic) await query(`INSERT INTO site_ayarlari(anahtar,deger,guncelleme) VALUES($1,$2,now()) ON CONFLICT (anahtar) DO NOTHING`, [START_KEY, new Date(Date.now() + a.paketBekleme * GUN).toISOString()]);
   else return a;
@@ -76,9 +100,17 @@ async function konto(userId, a, o) {
       }
     }
     // 2) Paket endet in höchstens 3 Tagen und danach wäre das Konto über der Freimenge
-    if (s.paket && dolu > s.taban && new Date(s.paket.bitis).getTime() - Date.now() < 3 * GUN) {
+    const paketEnde = s.paket ? new Date(s.paket.bitis).getTime() : 0, aktionEnde = s.aktion ? new Date(s.aktion.bitis).getTime() : 0;
+    const nachPaket = Math.max(s.taban, aktionEnde > paketEnde ? s.aktion.ilan : 0);
+    if (s.paket && dolu > nachPaket && paketEnde - Date.now() < 3 * GUN) {
       const { rowCount } = await q(`UPDATE super_kontingent k SET bitis_uyari_at=now() WHERE k.user_id=$1 AND ${KONT} AND k.ilan_siniri=$2 AND k.bitis_uyari_at IS NULL`, [userId, s.paket.ilan]);
-      if (rowCount) { melden.push(['firma_paket_bitiyor', { tarih: tarih(s.paket.bitis), n: dolu, max: s.taban, gun: a.paketSure }, new Date(s.paket.bitis).getTime()]); o.bitiyor++; }
+      if (rowCount) { melden.push(['firma_paket_bitiyor', { tarih: tarih(s.paket.bitis), n: dolu, max: nachPaket, gun: a.paketSure }, paketEnde]); o.bitiyor++; }
+    }
+    // 2b) Aktionszeitraum endet in höchstens 14 Tagen und danach wäre das Konto über der Grenze
+    const nachAktion = Math.max(s.taban, paketEnde > aktionEnde ? s.paket.ilan : 0);
+    if (s.aktion && !s.aktion.uyari_at && dolu > nachAktion && aktionEnde - Date.now() < 14 * GUN) {
+      await q('UPDATE firma_aktion SET uyari_at=now() WHERE user_id=$1', [userId]);
+      melden.push(['firma_aktion_bitiyor', { tarih: tarih(s.aktion.bitis), n: dolu, max: nachAktion, gun: a.paketSure }, aktionEnde]); o.bitiyor++;
     }
 
     if (dolu > s.max) {
@@ -126,4 +158,4 @@ async function lauf({ ids = null, ayar = null } = {}) {
 }
 /** Nach Kauf, Geschenk oder Admin-Kontingent: sofort prüfen, wirft nie */
 const hemen = (userId) => lauf({ ids: [Number(userId)] }).catch((e) => console.error('[firmaPaket] hemen', e.message));
-module.exports = { sinir, ozet, lauf, hemen, taban, basladi, START_KEY };
+module.exports = { sinir, ozet, aktionVer, AKTION_AY, AKTION_KEY, lauf, hemen, taban, basladi, START_KEY };

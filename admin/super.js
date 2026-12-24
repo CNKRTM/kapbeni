@@ -46,7 +46,8 @@ module.exports = function superKur(app, { db, adminAuth, Y, hataYanit }) {
 
   async function firmaSinir() {
     const SA = require('../api/src/lib/siteAyar'); SA.onbellekSil(); const a = await SA.ilanSinirAyar(q); const FP = require('../api/src/lib/firmaPaket');
-    return { acik: a.paketAcik, baslangic: a.paketBaslangic, basladi: FP.basladi(a), simdi: FP.taban(a), sonra: a.ucretsizKurumsal, bekleme: a.paketBekleme, sure: a.paketSure };
+    const { rows: [z] } = await q('SELECT count(*) FILTER (WHERE bitis>now())::int AS suren, count(*)::int AS toplam FROM firma_aktion');
+    return { aktion: { acik: a.aktionAcik, ilan: a.aktionIlan, ay: FP.AKTION_AY, baslangic: a.aktionBaslangic, ...z }, acik: a.paketAcik, baslangic: a.paketBaslangic, basladi: FP.basladi(a), simdi: FP.taban(a), sonra: a.ucretsizKurumsal, bekleme: a.paketBekleme, sure: a.paketSure };
   }
   app.get('/admin/api/super/fiyatlar', adminAuth, async (req, res) => {
     try {

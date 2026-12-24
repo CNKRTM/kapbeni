@@ -25,7 +25,8 @@ router.get('/durum', authMiddleware, async (req, res) => {
     const { rows: [z] } = await query(`SELECT (SELECT count(*)::int FROM ilanlar WHERE user_id=$1 AND ilan_durum IN ('aktif','kimlik_bekliyor','moderasyonda')) AS aktif,
         (SELECT count(*)::int FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma > now() - interval '12 months') AS yil`, [req.user.id]);
     const t = await ticari.oku(req.user.id);
-    res.json({ kurumsal: req.user.hesap_tipi === 'kurumsal', aktif: z.aktif, aktif_sinir: a.aktifBireysel, yil: z.yil, yil_sinir: a.yilBireysel, adet_sinir: a.stokBireysel,
+    const ak = req.user.hesap_tipi === 'kurumsal' ? (await require('../lib/firmaPaket').sinir(query, req.user.id, a)).aktion : null;
+    res.json({ kurumsal: req.user.hesap_tipi === 'kurumsal', aktion: ak ? { ilan: ak.ilan, bitis: ak.bitis } : null, aktif: z.aktif, aktif_sinir: a.aktifBireysel, yil: z.yil, yil_sinir: a.yilBireysel, adet_sinir: a.stokBireysel,
       ticari: t && !(t.durum === 'serbest' && !t.serbest_mi) ? t.durum : null, itiraz_at: t?.itiraz_at || null,
       hediye: f ? { ad: f.ad, birim: f.birim, birim_gun: f.birim_gun, gun: f.gun, fiyat: Number(f.fiyat) } : null });
   } catch (e) { console.error('[firma/durum]', e.message); res.status(500).json({ hata: 'Yüklenemedi' }); }

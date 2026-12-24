@@ -65,6 +65,8 @@ export interface IlanSuperFiyat { kod: string; gun: number; netto: number; brutt
 export interface SuperFiyatlar {
   /** Anzeigen gleichzeitig ohne Paket; baslangic_donemi = Startphase mit hoher Freimenge */
   firma_ucretsiz?: { sinir: number; baslangic_donemi: boolean }
+  /** Startaktion für Firmenkonten (Banner); null = aus. gun = neue Anzeigen pro Tag, sonra = Freimenge danach, sure = Frist in Tagen */
+  firma_aktion?: { ilan: number; gun: number; sonra: number; sure: number } | null
   bireysel: SuperFiyat[]
   kurumsal: KurumsalFiyat[]
   /** Faktor je Hauptkategorie (z. B. { vasita: 1, emlak: 1 }) – Form laut Vertrag offen, daher tolerant gelesen */
@@ -156,9 +158,11 @@ function fiyatLaden(): Promise<SuperFiyatlar> {
         .filter((x: SuperFiyat) => x.kod && x.gun > 0 && x.fiyat > 0)
         .sort((a: SuperFiyat, b: SuperFiyat) => a.gun - b.gun),
       kurumsal: (Array.isArray(d?.kurumsal) ? d.kurumsal : [])
-        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.fiyat), netto: sayi(x.netto), ad: x.ad || undefined }))
+        .map((x: any) => ({ kod: String(x.kod), birim: sayi(x.birim), gun: sayi(x.gun) || 30, fiyat: sayi(x.fiyat), netto: sayi(x.netto), ad: x.ad || undefined, ilan_siniri: sayi(x.ilan_siniri) || undefined }))
         .filter((x: KurumsalFiyat) => x.kod && x.birim > 0 && x.fiyat > 0)
         .sort((a: KurumsalFiyat, b: KurumsalFiyat) => a.birim - b.birim),
+      firma_ucretsiz: d?.firma_ucretsiz ? { sinir: sayi(d.firma_ucretsiz.sinir), baslangic_donemi: !!d.firma_ucretsiz.baslangic_donemi } : undefined,
+      firma_aktion: d?.firma_aktion ? { ilan: sayi(d.firma_aktion.ilan), gun: sayi(d.firma_aktion.gun), sonra: sayi(d.firma_aktion.sonra), sure: sayi(d.firma_aktion.sure) } : null,
       kategori_faktor: d?.kategori_faktor ?? null,
       kampanya: { aktif: !!d?.kampanya?.aktif, bitis: d?.kampanya?.bitis || null,
         // Fix 14: Anzeige-Flags vom Server (fehlen sie, gilt aktiv = ausgegraut)

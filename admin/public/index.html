@@ -3231,7 +3231,16 @@ async function vSuperIlan(){
     ${kampanyaOnizleme(k)}
     <p style="font-size:12px;color:#64748b;margin:10px 0 0">Fiyatlar KDV dahil girilir ve gösterilir. KDV oranı değişirse KDV dahil fiyat aynı kalır, net tutar yeniden hesaplanır.</p>
   </div></div>`;
-  V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+firmaSinirKarte(_spData.firma_sinir)+faktor);
+  V(superKopf('fiyatlar')+kampanya+form+tablo('bireysel','Bireysel Süper İlan')+tablo('kurumsal','Kurumsal Süper paketleri (aylık kontenjan)')+firmaAktionKarte(_spData.firma_sinir?.aktion)+firmaSinirKarte(_spData.firma_sinir)+faktor);
+}
+// 24.12.2026: Startaktion für Firmenkonten samt Banner auf der Startseite (Schalter; Zahl unter Site ayarları › İlan sınırları)
+function firmaAktionKarte(a){ if(!a) return '';
+  return `<div class="card" style="margin-bottom:16px" id="firma-aktion"><div class="card-body"><p class="section-title">Kurumsal kampanya ve ana sayfa bannerı <span class="badge ${a.acik?'green':'gray'}" style="margin-left:6px">${a.acik?'Açık':'Kapalı'}</span></p>
+    <p style="font-size:12.5px;color:#64748b;line-height:1.6;margin:-4px 0 10px">Her kurumsal hesap <b>${a.ay}</b> ay boyunca aynı anda <b>${fmt(a.ilan)}</b> ilana kadar ücretsiz yayınlar. Süre hesabın açıldığı gün, mevcut hesaplarda kampanyanın açıldığı gün başlar. Şu an <b>${fmt(a.suren)}</b> hesabın dönemi sürüyor. Kapatınca banner kalkar, başlamış dönemler sonuna kadar geçerli kalır.</p>
+    <button class="btn ${a.acik?'btn-ghost':'btn-primary'}" id="firma-aktion-btn" onclick="firmaAktionAyarla(${a.acik?0:1})">${a.acik?'Kampanyayı kapat':'Kampanyayı aç'}</button></div></div>`; }
+async function firmaAktionAyarla(v){
+  if(!confirm(v?'Kampanya ve ana sayfa bannerı açılsın mı? Mevcut kurumsal hesapların 3 aylık dönemi bugün başlar.':'Kampanya ve banner kapatılsın mı? Başlamış dönemler sürer.')) return;
+  try{ await apiOk('/site-ayarlari/sistem',{method:'PATCH',body:JSON.stringify({firma_aktion_acik:String(v)})}); showToast('Kaydedildi ✓'); vSuperIlan(); }catch{}
 }
 // 24.12.2026: Stand der Anzeigengrenze ohne Paket (Zahlen und Schalter: Site ayarları › İlan sınırları)
 function firmaSinirKarte(s){ if(!s) return ''; const g=s.baslangic?new Date(s.baslangic).toLocaleDateString('tr-TR'):'';

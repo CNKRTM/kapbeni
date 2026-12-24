@@ -4,6 +4,8 @@ const s: Record<string, string> = {
   // 24.12.2026: Firmenpakete, Sammel-Upload
   "Kurumsal hesaplarda ilan sınırı değişiyor": "يتغير حد الإعلانات لحسابات الشركات",
   "{tarih} tarihinden itibaren paketsiz aynı anda {n} ilan ücretsiz yayında olabilir. Daha fazlası için bir paket seçebilirsin. Hiçbir ilanın silinmez.": "ابتداءً من {tarih} يمكن نشر {n} إعلانًا مجانًا في الوقت نفسه بدون باقة. للمزيد يمكنك اختيار باقة. لن يُحذف أي إعلان.",
+  "Ücretsiz dönemin {tarih} tarihinde bitiyor": "تنتهي فترتك المجانية في {tarih}",
+  "Yayında {n} ilanın var; sonraki sınır {max}. Dönem bittikten sonra {gun} gün içinde paket almazsan en eski ilanların duraklatılır, silinmez.": "لديك {n} إعلانًا منشورًا، والحد بعد ذلك هو {max}. إذا لم تختر باقة خلال {gun} يومًا بعد انتهاء الفترة، تُوقَف أقدم إعلاناتك مؤقتًا ولا تُحذف.",
   "Paketin {tarih} tarihinde bitiyor": "تنتهي باقتك في {tarih}",
   "Yayında {n} ilanın var; paketsiz sınır {max}. Paket bittikten sonra {gun} gün içinde yeni paket almazsan en eski ilanların duraklatılır, silinmez.": "لديك {n} إعلانًا منشورًا، والحد بدون باقة هو {max}. إذا لم تختر باقة جديدة خلال {gun} يومًا بعد انتهائها، تُوقَف أقدم إعلاناتك مؤقتًا ولا تُحذف.",
   "İlan sınırını aştın: {n} / {max}": "تجاوزت حد الإعلانات: {n} / {max}",
