@@ -2,6 +2,14 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.138.1 — 2026-12-24
+
+Händler-API: vollständige Beschreibung und bessere Kategoriesuche, übersichtliche Hilfe-Mail
+
+- Händler-API: Kategoriesuche nach Treffergüte, Chronik v1.138.1
+- Händler-API: Beschreibung vollständig, bessere Kategoriesuche, Artikelliste mit Kategorie und Ort
+- Chronik: v1.138.0
+
 ## 1.138.0 — 2026-12-24
 
 Mağazam: Händler-Dashboard, Sammel-Import (CSV, Excel, XML, ZIP), Händler-API für KI-Agenten, automatische Kategorien, Hilfe-Ticket
