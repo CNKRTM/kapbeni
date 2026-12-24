@@ -2,6 +2,12 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.140.2 — 2026-12-24
+
+Überall destek@compendus.com, auch als Absender der Mails
+
+- Überall destek@compendus.com statt @kapbeni.com, auch als Absender der Mails
+
 ## 1.140.1 — 2026-12-24
 
 Rechtstexte: 3-Monats-Aktion im Firmenvertrag, angezeigte Bewertungen aufgenommen
