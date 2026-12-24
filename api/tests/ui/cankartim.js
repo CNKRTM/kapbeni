@@ -26,7 +26,7 @@ const pruefe = (b, t) => { if (!b) f++; if (!b || process.env.LAUT) console.log(
         if (tabs.some((t) => t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > l.right + 1)) aus.push('Reiter zu breit');
         return { h: Math.round(r().height), aus, platz: !!sec.previousElementSibling && /kb-sec/.test(sec.previousElementSibling.className), danach: sec.nextElementSibling.querySelector('h2')?.textContent, voll: document.documentElement.scrollWidth <= innerWidth + 1, schild: k.querySelector('.ck-r').textContent }; });
       console.log(w, dil, m.h, m.danach, m.schild);
-      pruefe(!m.aus.length, `${w} ${dil} passt nicht: ${m.aus.join(' | ')}`); pruefe(m.voll && m.platz, `${w} ${dil} Platz/Breite`); pruefe(m.h <= (w < 700 ? 440 : 380), `${w} ${dil} Höhe ${m.h}`);
+      pruefe(!m.aus.length, `${w} ${dil} passt nicht: ${m.aus.join(' | ')}`); pruefe(m.voll && m.platz, `${w} ${dil} Platz/Breite`); pruefe(m.h <= (w < 350 ? 450 : w < 700 ? 425 : 380), `${w} ${dil} Höhe ${m.h}`);
       await p.evaluate(() => document.querySelectorAll('.ck-tabs button')[10].click()); await p.waitForTimeout(900);
       await p.locator('.ck').screenshot({ path: `${AUS}/ck-${w}-${dil}.jpg`, type: 'jpeg', quality: 80 }); await c.close(); };
     const D = ['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az'];

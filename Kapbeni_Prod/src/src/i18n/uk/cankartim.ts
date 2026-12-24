@@ -2,7 +2,7 @@
 const s: Record<string, string> = {
   "Demans": "Деменція",
   "Alzheimer ve demans": "Альцгеймер і деменція",
-  "Yolunu kaybederse, bulan kişi size ulaşır.": "Якщо близька людина заблукає, той, хто її знайде, зв’яжеться з вами.",
+  "Yolunu kaybederse, bulan kişi size ulaşır.": "Заблукає близька людина — з вами зв’яжуться.",
   "Bilekliği veya kartı okutan kişi, sizin hazırladığınız acil profili görür. Size anında bildirim gelir.": "Хто відсканує браслет або картку, побачить створений вами екстрений профіль. Ви одразу отримаєте сповіщення.",
   "Bileklik okutuldu": "Браслет відскановано",
   "Çocuklar": "Діти",

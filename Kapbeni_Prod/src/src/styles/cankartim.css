@@ -63,3 +63,7 @@
 @keyframes ck-zeit{from{transform:scaleX(0)}to{transform:none}}
 /* Arabisch: Aufbau bleibt (Text links, Bild rechts), nur die Texte laufen von rechts nach links */
 [dir=rtl] .ck .ck-t,[dir=rtl] .ck .ck-n span{direction:rtl;text-align:right}
+/* Längere Sprachen: Meldung bricht um, statt ins Handybild oder über den Rand zu laufen */
+.ck-n{max-width:calc(100% - 146px)}.ck-n b,.ck-n small{white-space:normal;overflow-wrap:break-word}
+@media(max-width:899px){.ck-n{max-width:calc(100% - 114px)}}
+@media(max-width:699px){.ck-n{max-width:calc(100% - 130px)}}
