@@ -3684,7 +3684,7 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   „Fotos als Internetadresse“) und Exportdateien aus echten fremden Konten (nur nachgebaute Spalten).
 - Hilfe-Mail neu gestaltet: Logo, Anliegen zuerst, Anruf-Knopf, Fehler im Klartext.
 
-### 2026-12-24 — Firmenpakete mit Anzeigenzahl, schonender Sammel-Upload (v1.139.0, Burak „Ja, einbauen“)
+### 2026-12-24 — Firmenpakete mit Anzeigenzahl, schonender Sammel-Upload (v1.139.1, Burak „Ja, einbauen“)
 - **Pakete** (`super_fiyatlar.ilan_siniri`, im Admin änderbar): Başlangıç 499 TL/250, Pro 1.299 TL/2.000, Mağaza+ 2.999 TL/5.000 Anzeigen
   gleichzeitig; Süper-Wochen unverändert 5/15/40. Der Wert wird beim Kauf in `super_kontingent.ilan_siniri` festgehalten. Stückzahl zählt nicht.
 - **Grenze** zentral `lib/firmaPaket.js sinir()` = höherer Wert aus Freimenge und laufendem Paket. Startphase: 1.000 frei
@@ -3696,7 +3696,8 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - **Sammel-Upload** (Burak: „den Server nicht in die Knie gehen lassen“): eigener Dienst `kapbeni-aktarim`, niedrige Priorität, geweckt per
   NOTIFY `kb_aktarim`; `lib/iceAktarim/schonung.js` wartet bei Last > 0,7 je Kern, < 700 MB RAM oder < 3 GB Platte und ruht nach jeder Zeile so
   lange, wie sie gedauert hat. Lesen, Vorschau und Start laufen in Threads (`arbeiter.js`, höchstens 2, 768 MB). Ab 8 Dateien gleichzeitig 503.
-  In der Testinstanz arbeitet der Motor weiter in der API.
+  In der Testinstanz arbeitet der Motor weiter in der API. Gemessen: 5.000 Zeilen lesen 1,9 s, API dabei 3,5 ms wie in Ruhe; echter Import mit
+  12-MP-Fotos rund 10 Artikel je Minute, `/api/kategoriler` 65 ms (Ruhe 83 ms), Last höchstens 0,9 von 4 Kernen.
 - Kurumsal Üyelik Sözleşmesi 2.6 (Anzeigenzahl, 30 Tage Vorlauf, 14 Tage Frist). Migration `20270113_01`. Test `zzzz_firma_paket.test.js` (6).
 - Suite schneller: `/root/teil-suite.sh` lässt zwei Teile gleichzeitig laufen (:3911/:3922 und :3931/:3932).
 - **Offen:** Tagesgrenze 300 neue Anzeigen → 5.000 brauchen rund 17 Tage (`Sistem Ayarları`). Die Erstattung zählt nur benutzte Süper-Wochen,
