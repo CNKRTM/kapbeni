@@ -3724,7 +3724,15 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
 - Admin: Karte „Kurumsal kampanya ve ana sayfa bannerı“ unter Süper İlan › Fiyatlar. Migration `20270114_01_firma_aktion.sql`.
 - Nebenbei behoben: `lib/super.ts` verwarf `ilan_siniri` und `firma_ucretsiz`, deshalb fehlte die Anzeigenzahl der Firmenpakete im Bezahlfenster.
 - `geriTusu`: Aus einem Fenster ein anderes erst öffnen, wenn das eigene zu ist (Muster `danach` im Banner), sonst schließt das Zurück beide.
-- Tests `zzzz_firma_paket` (7), Browser `tests/ui/banner.js`. **Offen:** Vertrag 2.6 nennt die Aktion nicht ausdrücklich (Anwalt); App erst mit dem nächsten Bau.
+- Tests `zzzz_firma_paket` (7), Browser `tests/ui/banner.js`. Vertrag: siehe v1.140.1. **Offen:** App erst mit dem nächsten Bau.
 - **Bewertungsblock** (GO Burak): `components/kb/BewertungsBlock.tsx` nach `UygulamaBlok`, lädt `block.js` von security.compendus.com. Aussehen, Sprachen und
   Mindestzahl (4 Bewertungen) steuert die Security-Sitzung; bis dahin leer, ohne Lücke. Zeigt Vorname + Anfangsbuchstabe, Text, Datum, Sterne.
-  **Offen (Anwalt):** Rechtstexte nennen bisher nur die „mühürleri“ von security.compendus.com, nicht die angezeigten Bewertungen.
+  Rechtstexte: siehe v1.140.1.
+
+### 2026-12-24 — Rechtstexte zur 3-Monats-Aktion und zu den angezeigten Bewertungen (v1.140.1, Auftrag Burak)
+- `kurumsal-uyelik-sozlesmesi` 2.7, Bölüm 8 „Başlangıç kampanyası“ (Anker `#kampanya`): Beginn, einmal je Konto, 5.000 gleichzeitig, Tagesgrenze, Ende,
+  Hinweis 14 Tage vorher, keine Löschung. **Ändert sich `firma_aktion_ilan`, `sinir_aktif_kurumsal` oder `AKTION_AY`, muss dieser Text mit.**
+- `kvkk` 2.7, `cerez-politikasi` 2.4, `gizlilik-politikasi` 2.4, `acik-riza` 2.4, `kunye` 1.3: Bewertungsblock auf der Startseite (was gezeigt wird, ab 4,
+  12 neueste ohne Sternfilter, Freigabe durch das Unternehmen, IP beim Laden, keine Cookies). Angaben von der Security-Sitzung aus deren Code;
+  ändert sich der Block dort, müssen die Texte nachgezogen werden. Alte Fassungen in `arsiv/`. Noch nicht vom Anwalt geprüft.
+- `tests/ui/rechtsseiten.js` läuft auf VM 102 nicht (sucht `~/.cache/ms-playwright`).
