@@ -11,28 +11,36 @@ const rateLimit = require('express-rate-limit');
 const w = (f) => async (req, res) => { try { await f(req, res); } catch (e) { console.error('[magazaApi]', e.message); if (!res.headersSent) res.status(500).json({ hata: 'Sunucu hatası', kod: 'SUNUCU' }); } };
 const DURUM = ['sifir', 'yeni_gibi', 'az_kullanilmis', 'kullanilmis'];
 
-const urunSema = { type: 'object', required: ['sku', 'baslik', 'fiyat', 'durum', 'gorseller'], properties: {
+const DURUM_ACIK = 'sifir: hiç kullanılmamış; yeni_gibi: kullanım izi yok; az_kullanilmis: az kullanılmış, hafif izler; kullanilmis: belirgin kullanım izi. Emin değilsen satıcıya sor.';
+const nesne = (properties) => ({ type: 'object', properties }); const M = { type: 'string' }, S = { type: 'integer' }, MN = { type: ['string', 'null'] };
+const govde = (description, properties) => ({ description, content: { 'application/json': { schema: nesne(properties) } } });
+const HATA = { 400: govde('Eksik veya hatalı alan; hiçbir ürün kaydedilmedi', { hata: M, kod: M, hatalar: { type: 'array', items: nesne({ sira: S, sku: MN, alan: M, hata: M }) } }), 401: govde('Anahtar yok, yanlış veya iptal edilmiş', { hata: M, kod: M }), 429: govde('Çok fazla istek (dakikada en fazla 120) veya bekleyen ürün sınırı; bir dakika sonra tekrar dene', { hata: M, kod: M }) };
+const KABUL = { 202: govde('Sıraya alındı', { aktarim_id: S, urun: S, izle: M }), ...HATA };
+const DURUM_SEMA = { aktarim: nesne({ id: S, durum: { type: 'string', enum: ['isleniyor', 'duraklatildi', 'bitti', 'iptal'] }, mesaj: { ...MN, description: 'Bekleme nedeni, ör. ILAN_SAAT_SINIRI veya ILAN_GUN_SINIRI' }, tekrar_at: { ...MN, format: 'date-time', description: 'Sınır dolduysa sistemin kendiliğinden devam edeceği zaman. Yeniden gönderme.' },
+  satirlar: { type: 'array', items: nesne({ sira: S, sku: MN, durum: { type: 'string', enum: ['bekliyor', 'isleniyor', 'tamam', 'guncellendi', 'hata', 'atlandi'], description: 'tamam: ilan yayında; guncellendi: fiyat/stok güncellendi; hata, atlandi: kod ve hata alanına bak' },
+    kod: { ...MN, description: 'Ör. FIYAT, KATEGORI, YASAKLI, GORSEL_YOK, GORSEL_TUR, TEKRAR_ILAN, STOK_YOK' }, hata: MN, uyari: { ...MN, description: 'GORSEL_EKSIK: bazı fotoğraflar alınamadı; STOK_YOK: stok 0; PASIF: ilan yayında değil; KIMLIK: satıcının kimlik doğrulaması bekleniyor' }, ilan: { ...MN, description: 'İlan numarası (uuid)' } }) } }) };
+const urunSema = { type: 'object', required: ['sku', 'baslik', 'fiyat', 'gorseller'], properties: {
   sku: { type: 'string', maxLength: 120, description: 'Mağazanın kendi ürün kodu. Aynı sku tekrar gönderilirse yeni ilan açılmaz, fiyat ve stok güncellenir.' },
   baslik: { type: 'string', minLength: 3, maxLength: 100 }, aciklama: { type: 'string', maxLength: 2000 }, fiyat: { type: 'number', description: 'TL, KDV dahil' },
-  adet: { type: 'integer', minimum: 0, default: 1 }, durum: { type: 'string', enum: DURUM }, kategori: { type: 'string', description: 'Yol, ör. "Ev & Yaşam > Mutfak > Kupa". Yoksa sistem uygun kategoriyi bulur veya ekler.' },
+  adet: { type: 'integer', minimum: 0, default: 1 }, durum: { type: 'string', enum: DURUM, description: DURUM_ACIK + ' Boşsa varsayilan.durum kullanılır; ikisinden biri zorunludur.' }, kategori: { type: 'string', description: 'Yol, ör. "Ev & Yaşam > Mutfak > Kupa". Yoksa sistem uygun kategoriyi bulur veya ekler.' },
   kategori_id: { type: 'integer', description: 'GET /kategoriler sonucundan (isteğe bağlı)' }, marka: { type: 'string' }, model: { type: 'string' },
   gorseller: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'string' }, description: 'https adresi veya POST /gorseller ile alınan "kb-gorsel:…" kimliği' },
   sehir: { type: 'string', description: 'Boşsa varsayilan.sehir kullanılır' }, ilce: { type: 'string' } } };
-const cevap = (d) => ({ 200: { description: d } });
-const OPENAPI = { openapi: '3.1.0', info: { title: 'Kap Beni Mağaza API', version: '1.0.0', description: 'Kurumsal satıcıların ürünlerini Kap Beni\'ye toplu yüklemesi için. Yalnızca kullanma hakkına sahip olduğunuz metin ve fotoğrafları gönderin. Akış: 1) POST /urunler (en fazla 100 ürün) 2) GET /aktarim/{id} ile sonucu izle 3) hatalı satırları düzeltip aynı sku ile yeniden gönder.' },
+const cevap = (d, p) => ({ 200: govde(d, p), 401: HATA[401], 429: HATA[429] });
+const OPENAPI = { openapi: '3.1.0', info: { title: 'Kap Beni Mağaza API', version: '1.0.0', description: 'Kurumsal satıcıların ürünlerini Kap Beni\'ye toplu yüklemesi için. Yalnızca kullanma hakkına sahip olduğunuz metin ve fotoğrafları gönderin. Akış: 1) POST /urunler (en fazla 100 ürün) 2) GET /aktarim/{id} ile sonucu 5–10 saniyede bir izle 3) hatalı satırları düzeltip aynı sku ile yeniden gönder. Saatlik ve günlük yeni ilan sınırı vardır (GET /hesap); sınır dolunca kalan ürünler sırada bekler ve kendiliğinden yayınlanır, yeniden göndermek gerekmez.' },
   servers: [{ url: '/api/magaza/v1' }], security: [{ anahtar: [] }],
   components: { securitySchemes: { anahtar: { type: 'http', scheme: 'bearer' } }, schemas: { Urun: urunSema } },
   paths: {
-    '/hesap': { get: { operationId: 'hesapBilgisi', summary: 'Mağaza ve sınırlar', responses: cevap('Mağaza') } },
-    '/kategoriler': { get: { operationId: 'kategoriAra', summary: 'Kategori ara', parameters: [{ name: 'ara', in: 'query', schema: { type: 'string' } }], responses: cevap('Kategoriler') } },
-    '/gorseller': { post: { operationId: 'gorselYukle', summary: 'Fotoğraf yükle (JPG, PNG, WebP; en fazla 10 MB). İstek gövdesi dosyanın kendisidir.', requestBody: { required: true, content: { 'image/jpeg': {}, 'image/png': {}, 'image/webp': {} } }, responses: { 201: { description: '{ gorsel: "kb-gorsel:…" }' } } } },
-    '/urunler': { get: { operationId: 'urunListe', summary: 'Mağazanın bu API ile bağlı ürünleri', parameters: [{ name: 'sayfa', in: 'query', schema: { type: 'integer', default: 1 } }], responses: cevap('Ürünler') },
+    '/hesap': { get: { operationId: 'hesapBilgisi', summary: 'Mağaza ve sınırlar', responses: cevap('Mağaza', { magaza: M, musteri_no: M, sinirlar: nesne({ saatte_yeni_ilan: S, gunde_yeni_ilan: S, ayni_anda_yayinda: S, istek_basina_urun: S }) }) } },
+    '/kategoriler': { get: { operationId: 'kategoriAra', summary: 'Kategori ara (en uygun önce; ara boşsa ana kategoriler). Uygun kategori yoksa kategori_id gönderme, kategori alanına kendi yolunu yaz.', parameters: [{ name: 'ara', in: 'query', schema: M, description: 'Türkçe bir veya birkaç kelime' }, { name: 'sayfa', in: 'query', schema: { type: 'integer', default: 1 } }], responses: cevap('Kategoriler (sayfa başına 50)', { toplam: S, sayfa: S, kategoriler: { type: 'array', items: nesne({ id: S, yol: M }) } }) } },
+    '/gorseller': { post: { operationId: 'gorselYukle', summary: 'Fotoğraf yükle (JPG, PNG, WebP; en fazla 10 MB). İstek gövdesi dosyanın kendisidir.', requestBody: { required: true, content: { 'image/jpeg': {}, 'image/png': {}, 'image/webp': {} } }, responses: { 201: govde('Kimliği gorseller alanında kullan', { gorsel: { type: 'string', examples: ['kb-gorsel:…'] } }), 400: HATA[400], 401: HATA[401], 429: HATA[429] } } },
+    '/urunler': { get: { operationId: 'urunListe', summary: 'Mağazanın bu API ile bağlı ürünleri', parameters: [{ name: 'sayfa', in: 'query', schema: { type: 'integer', default: 1 } }], responses: cevap('Ürünler (sayfa başına 100)', { sayfa: S, urunler: { type: 'array', items: nesne({ sku: M, uuid: M, baslik: M, aciklama: MN, fiyat: { type: 'number' }, adet: S, durum: { type: 'string', description: 'İlanın yayın durumu: aktif, pasif, satildi …' }, urun_durumu: MN, kategori: MN, sehir: MN, ilce: MN, gorsel_sayisi: S }) } }) },
       post: { operationId: 'urunGonder', summary: 'Ürünleri yayına gönder (1–100)', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['hak_onayi', 'urunler'], properties: {
         hak_onayi: { type: 'boolean', const: true, description: 'Satıcı metin ve fotoğrafları kullanma hakkı olduğunu onaylar' },
         varsayilan: { type: 'object', properties: { sehir: { type: 'string' }, ilce: { type: 'string' }, durum: { type: 'string', enum: DURUM }, kargo_var: { type: 'boolean', default: true }, elden_teslim: { type: 'boolean', default: false }, pazarlik: { type: 'boolean', default: false } } },
-        urunler: { type: 'array', minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/Urun' } } } } } } }, responses: { 202: { description: '{ aktarim_id }' }, 400: { description: 'Eksik veya hatalı alanlar' } } } },
-    '/urunler/{sku}': { patch: { operationId: 'fiyatStokGuncelle', summary: 'Fiyat veya stok güncelle (adet 0: ilan yayından kalkar)', parameters: [{ name: 'sku', in: 'path', required: true, schema: { type: 'string' } }], requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { fiyat: { type: 'number' }, adet: { type: 'integer' } } } } } }, responses: { 202: { description: '{ aktarim_id }' } } } },
-    '/aktarim/{id}': { get: { operationId: 'aktarimDurumu', summary: 'Gönderimin durumu ve satır sonuçları', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: cevap('Durum') } } } };
+        urunler: { type: 'array', minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/Urun' } } } } } } }, responses: KABUL } },
+    '/urunler/{sku}': { patch: { operationId: 'fiyatStokGuncelle', summary: 'Fiyat veya stok güncelle (adet 0: ilan yayından kalkar)', parameters: [{ name: 'sku', in: 'path', required: true, schema: { type: 'string' } }], requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { fiyat: { type: 'number' }, adet: { type: 'integer' } } } } } }, responses: { ...KABUL, 404: govde('Bu sku ile ürün yok', { hata: M, kod: M }) } } },
+    '/aktarim/{id}': { get: { operationId: 'aktarimDurumu', summary: 'Gönderimin durumu ve satır sonuçları', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { ...cevap('Durum', DURUM_SEMA.aktarim.properties), 404: govde('Bulunamadı', { hata: M, kod: M }) } } } } };
 router.get('/openapi.json', (req, res) => { const h = String(req.get('host') || ''); const host = /^(test\.|www\.)?kapbeni\.com$/.test(h) ? h : 'kapbeni.com'; res.json({ ...OPENAPI, servers: [{ url: `https://${host}/api/magaza/v1` }] }); });
 
 router.use(require('../lib/iceAktarim/anahtar').schranke);
@@ -41,9 +49,14 @@ router.use(rateLimit({ windowMs: 60000, max: 120, keyGenerator: (req) => 'm' + r
 router.get('/hesap', w(async (req, res) => { const a = await require('../lib/siteAyar').ilanSinirAyar(query);
   res.json({ magaza: req.user.firma_adi, musteri_no: req.user.musteri_no, sinirlar: { saatte_yeni_ilan: a.saatKurumsal, gunde_yeni_ilan: a.gunKurumsal, ayni_anda_yayinda: a.aktifKurumsal, istek_basina_urun: 100 } }); }));
 router.get('/kategoriler', w(async (req, res) => {
-  const K = await require('../lib/yzKategori').katYukle(); const n = E.kopf(req.query.ara || '');
-  const l = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && !k.bereich_gizli && (n ? E.kopf(K.yol(k.id)).includes(n) : (k.level || 1) === 1)).slice(0, 50);
-  res.json({ kategoriler: l.map((k) => ({ id: k.id, yol: K.yol(k.id).replace(/ › /g, ' > ') })) });
+  const K = await require('../lib/yzKategori').katYukle(); const teile = (x) => String(x || '').toLocaleLowerCase('tr').split(/[^\p{L}\p{N}]+/u).map((t) => E.kopf(t)).filter((t) => t.length > 1);
+  const n = teile(String(req.query.ara || '').slice(0, 100)).slice(0, 8), sayfa = Math.max(1, Math.min(100, parseInt(req.query.sayfa, 10) || 1));
+  // Ganzes Wort 3, Wortanfang 2, gebeugte Form („masası“ → Masa) 1; Treffer im eigenen Namen zählen doppelt
+  const punkt = (t, ws) => ws.reduce((m, x) => Math.max(m, x === t ? 3 : t.length > 2 && x.startsWith(t) ? 2 : x.length > 3 && t.startsWith(x) ? 1 : 0), 0);
+  const offen = K.rows.filter((k) => k.aktif !== false && K.aktivKette(k) && !k.bereich_gizli);
+  const l = !n.length ? offen.filter((k) => (k.level || 1) === 1) : offen.map((k) => { const ad = teile(k.ad), yol = teile(K.yol(k.id)); let p = 0, wort = 0; for (const t of n) { const a = punkt(t, ad), y = punkt(t, yol); if (y) wort++; p += a + y; } return { k, p: wort * 10 + p, ad: ad.length }; })
+    .filter((x) => x.p).sort((a, b) => b.p - a.p || a.ad - b.ad || a.k.id - b.k.id).map((x) => x.k);
+  res.json({ toplam: l.length, sayfa, kategoriler: l.slice((sayfa - 1) * 50, sayfa * 50).map((k) => ({ id: k.id, yol: K.yol(k.id).replace(/ › /g, ' > ') })) });
 }));
 router.post('/gorseller', require('express').raw({ type: () => true, limit: '10mb' }), w(async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !bildTyp(req.body)) return res.status(400).json({ hata: 'JPG, PNG veya WebP dosyası gönder.', kod: 'GORSEL_TUR' });
@@ -97,8 +110,9 @@ router.patch('/urunler/:sku', w(async (req, res) => {
 }));
 router.get('/urunler', w(async (req, res) => {
   const s = Math.max(1, Math.min(1000, parseInt(req.query.sayfa, 10) || 1));
-  const { rows } = await query(`SELECT e.sku, i.uuid, i.baslik, i.fiyat::float, i.stok_adet AS adet, i.ilan_durum AS durum FROM firma_urun_eslesme e JOIN ilanlar i ON i.id=e.ilan_id WHERE e.user_id=$1 ORDER BY e.sku LIMIT 100 OFFSET $2`, [req.user.id, (s - 1) * 100]);
-  res.json({ sayfa: s, urunler: rows });
+  const { rows } = await query(`SELECT e.sku, i.uuid, i.baslik, i.fiyat::float, i.stok_adet AS adet, i.ilan_durum AS durum, i.aciklama, i.durum AS urun_durumu, i.kategori_id, i.sehir, i.ilce, (SELECT count(*)::int FROM ilan_fotograflar f WHERE f.ilan_id=i.id) AS gorsel_sayisi FROM firma_urun_eslesme e JOIN ilanlar i ON i.id=e.ilan_id WHERE e.user_id=$1 ORDER BY e.sku LIMIT 100 OFFSET $2`, [req.user.id, (s - 1) * 100]);
+  const K = await require('../lib/yzKategori').katYukle();
+  res.json({ sayfa: s, urunler: rows.map(({ kategori_id: k, ...u }) => ({ ...u, kategori: k ? K.yol(k).replace(/ › /g, ' > ') : null })) });
 }));
 router.get('/aktarim/:id(\\d{1,9})', w(async (req, res) => {
   const { rows: [a] } = await query('SELECT id, durum, mesaj, tekrar_at FROM ice_aktarim WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);

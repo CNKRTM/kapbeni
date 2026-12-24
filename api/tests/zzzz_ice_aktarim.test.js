@@ -95,6 +95,12 @@ test('Fehlende Kategorie wird angelegt, in 7 Sprachen, und nur einmal', async ()
     await q("DELETE FROM yz_taksonomi WHERE kaynak='yz' AND canli_kategori_id=ANY($1)", [i]); await q('DELETE FROM yz_kategori_onerileri WHERE kategori_id=ANY($1) OR ad=$2', [i, ad]); await q('DELETE FROM kategoriler WHERE id=ANY($1)', [i]);
   }
 });
+test('Kategoriesuche der Händler-API: passende zuerst, gebeugte Wörter, Seiten', async () => {
+  const k = await require('../src/lib/iceAktarim/anahtar').anlegen(K.g, 'TEST-Suche'); const h = { Authorization: 'Bearer ' + (k.anahtar || k) };
+  const ara = async (x) => { const r = await fetch(`${BASIS}/magaza/v1/kategoriler?${new URLSearchParams(x)}`, { headers: h }); assert.strictEqual(r.status, 200); return r.json(); };
+  assert.ok((await ara({ ara: 'çalışma masası' })).kategoriler.slice(0, 5).some((x) => /Masa/.test(x.yol))); assert.ok(/Perde/.test((await ara({ ara: 'perde' })).kategoriler[0].yol));
+  assert.strictEqual((await ara({ ara: 'zzqqxx' })).toplam, 0); const a = await ara({ ara: 'aksesuar' }); assert.ok(a.toplam >= a.kategoriler.length && a.kategoriler.length <= 50);
+});
 test('Neustart mitten im Import: angefangene Zeile läuft weiter, keine doppelte Anzeige', async () => {
   const n = Date.now(), u = await datei('g', zip({ 'a.csv': `sku;baslik;fiyat;durum;sehir;gorseller\nN-${n};TEST-AKT Yarım kalan roman ${n};70;sıfır;Ankara;n.jpg\n`, 'n.jpg': await foto() }), 'a.zip'); const id = u.body.id;
   await ruf(tok.g, 'PUT', `/magaza/aktarim/${id}`, { ayar: { kategori_map: { '': kat } } }); await ruf(tok.g, 'POST', `/magaza/aktarim/${id}/baslat`, { hak_onayi: true }); await warte(id); assert.strictEqual((await zeilen(id))[0].durum, 'tamam');
