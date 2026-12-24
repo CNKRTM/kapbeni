@@ -6,7 +6,7 @@ const pruefe = (b, t) => { if (!b) { f++; console.log('FEHL ' + t); } };
 (async () => {
   fs.mkdirSync(AUS, { recursive: true }); const b = await chromium.launch({ executablePath: '/snap/bin/chromium', args: ['--no-sandbox'] });
   const lauf = async (w, dil) => { const c = await b.newContext({ viewport: { width: w, height: 850 }, reducedMotion: 'reduce' });
-    await c.addInitScript((d) => { localStorage.setItem('kb_dil', d); localStorage.setItem('kapbeni_cookie_consent', JSON.stringify({ v: '1.0', zorunlu: true, analitik: false, pazarlama: false, zaman: new Date().toISOString() })); }, dil);
+    await c.addInitScript((d) => { if (location.protocol === 'about:') return; localStorage.setItem('kb_dil', d); localStorage.setItem('kapbeni_cookie_consent', JSON.stringify({ v: '1.0', zorunlu: true, analitik: false, pazarlama: false, zaman: new Date().toISOString() })); }, dil);
     const p = await c.newPage(); p.on('pageerror', (e) => pruefe(false, `${w} ${dil} JS ${e.message}`));
     p.on('request', (r) => pruefe(!/trusted-security|\/security\//.test(r.url()), `${w} ${dil} lädt ${r.url()}`));
     for (const [n, h] of [['start', '/'], ['kesfet', '/#/arama?q='], ['paketler', '/#/paketler']]) {
@@ -19,7 +19,7 @@ const pruefe = (b, t) => { if (!b) { f++; console.log('FEHL ' + t); } };
           for (const e of k.querySelectorAll('.ph .kb-badge:not(.rek),.ph .kb-fav')) { const y = e.getBoundingClientRect(); if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) r.enge.push(e.textContent || 'Herz'); } }
         return { ...r, siegel: document.querySelectorAll('[data-testid="footer-siegel"],[data-testid="siegel-lasche"],[data-testid="security-slider"]').length, breit: document.documentElement.scrollWidth - innerWidth }; }, W[dil]);
       pruefe(m.sup > 0 && !m.ohne && !m.falsch && !m.enge.length && !m.siegel && m.breit <= 0, `${w} ${dil} ${n} ${JSON.stringify(m)}`); if (dil === 'tr') console.log(w, n, m.sup, 'Süper');
-      if (['tr', 'ru'].includes(dil)) { await p.locator('.kb-card:has(.sup)').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${AUS}/rek-${w}-${dil}-${n}.jpg`, type: 'jpeg', quality: 75 }); } }
+      if (['tr', 'ru', 'ar'].includes(dil)) { await p.locator('.kb-card:has(.sup)').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${AUS}/rek-${w}-${dil}-${n}.jpg`, type: 'jpeg', quality: 75 }); } }
     await c.close(); };
   try { const L = Object.keys(W); for (let i = 0; i < L.length; i += 3) await Promise.all(L.slice(i, i + 3).flatMap((d) => [lauf(375, d)])); await Promise.all([lauf(1280, 'tr'), lauf(320, 'ru'), lauf(768, 'de')]); }
   catch (e) { pruefe(false, e.message); } finally { await b.close(); }
