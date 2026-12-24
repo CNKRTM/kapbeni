@@ -1245,7 +1245,7 @@ export default function App() {
                 onKesfet={() => { setSelectedCategory(null); setActiveTab('discover'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
                 onPaketler={() => setShowPackages(true)}
                 onKurumsalAc={() => { setAuthKurumsal(true); setShowAuthModal(true) }}
-                onTopluYukle={() => { try { sessionStorage.setItem(MGZ_YUKLE, '1') } catch { /* privat */ } panelAc('magaza') }}
+                onTopluYukle={() => { try { sessionStorage.setItem(MGZ_YUKLE, String(Date.now())) } catch { /* privat */ } panelAc('magaza') }}
                 profilIl={(user as any)?.sehir || undefined}
               />
             </motion.div>

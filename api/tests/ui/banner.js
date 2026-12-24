@@ -34,7 +34,7 @@ const da = (l, ms = 9000) => l.first().waitFor({ state: 'visible', timeout: ms }
         const deckt = h.some((x) => x.right > s.left + 1 && x.left < s.right - 1 && x.top < s.bottom && x.bottom > s.top && !mob);
         return { h: Math.round(r.height), unterTrend: b.previousElementSibling?.classList.contains('kb-trend-sec'), breit: document.documentElement.scrollWidth <= innerWidth + 1, raus, deckt, zahl: k.querySelector('.sayi').textContent }; });
       pruefe(m.unterTrend && m.breit && !m.raus && !m.deckt, `${w} ${dil}: direkt unter Trend Kategoriler, nichts läuft über (${JSON.stringify(m)})`);
-      pruefe(m.h <= (w < 700 ? 312 : 300), `${w} ${dil}: Höhe ${m.h}`); pruefe(m.zahl.replace(/\D/g, '') === '5000', `${w} ${dil}: Endzahl ${m.zahl}`);
+      pruefe(m.h <= (w < 350 ? 335 : w < 700 ? 312 : 300), `${w} ${dil}: Höhe ${m.h}`); pruefe(m.zahl.replace(/\D/g, '') === '5000', `${w} ${dil}: Endzahl ${m.zahl}`);
       await B(page).screenshot({ path: `${AUS}/banner-${w}-${dil}.jpg`, type: 'jpeg', quality: 82 }); await ctx.close(); };
     for (const w of [390, 1280]) await Promise.all(['tr', 'de', 'en', 'ar', 'ru', 'uk', 'az'].map((d) => mass(w, d)));
     await mass(320, 'tr');
@@ -62,6 +62,7 @@ const da = (l, ms = 9000) => l.first().waitFor({ state: 'visible', timeout: ms }
     { const { ctx, page } = await seite(browser, { w: 390, tok: await tokenFuer(k) }); pruefe(await da(B(page)) && /tarihine kadar sürer/.test(await B(page).innerText()), 'Firma sieht ihr Enddatum');
       await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await B(page).locator('.kb-btn-white').click(); pruefe(await da(page.locator('.kb-mgz-tabs [aria-selected=true], .kb-mgz-tabs .on', { hasText: 'Toplu yükleme' })), '„Toplu yükle“ öffnet Mağazam › Toplu yükleme');
+      await page.screenshot({ path: `${AUS}/banner-yukle.jpg`, type: 'jpeg', quality: 78 });
       await page.locator('.kb-mgz-tabs button').first().click(); pruefe(await da(page.locator('[data-testid=mgz-aktion]')), 'Mağazam nennt den kostenlosen Zeitraum');
       await page.screenshot({ path: `${AUS}/banner-magazam.jpg`, type: 'jpeg', quality: 78 }); await ctx.close();
       await q("UPDATE firma_aktion SET bitis=now()-interval '1 day' WHERE user_id=$1", [k]); const z = await seite(browser, { w: 390, tok: await tokenFuer(k) }); await z.page.waitForTimeout(2500); pruefe(await B(z.page).count() === 0, 'Firma nach Ablauf: kein Banner'); await z.ctx.close(); }

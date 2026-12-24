@@ -36,12 +36,11 @@ async function csvLaden(pfad: string, name: string) {
   const u = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000)
 }
 
-/** Gesetzt vom Banner der Startseite: Mağazam direkt mit „Toplu yükleme“ öffnen */
+/** Gesetzt vom Banner der Startseite: Mağazam direkt mit „Toplu yükleme“ öffnen (Zeitpunkt; gilt kurz, übersteht erneutes Einhängen) */
 export const MGZ_YUKLE = 'kb_mgz_yukle'
 export default function Magaza({ git, mesajlar, paketler, ilanVer }: Props) {
   const { user } = useAuth()
-  const [bolum, setBolum] = useState<Bolum>(() => { try { return sessionStorage.getItem(MGZ_YUKLE) ? 'yukle' : 'ozet' } catch { return 'ozet' } })
-  useEffect(() => { try { sessionStorage.removeItem(MGZ_YUKLE) } catch { /* privat */ } }, [])
+  const [bolum, setBolum] = useState<Bolum>(() => { try { return Date.now() - Number(sessionStorage.getItem(MGZ_YUKLE)) < 8000 ? 'yukle' : 'ozet' } catch { return 'ozet' } })
   const [destekId, setDestekId] = useState<number | null>(null)
   if ((user as any)?.hesap_tipi !== 'kurumsal') return <div className="kb-hs-kart"><p>{t('Bu bölüm kurumsal hesaplar içindir.')}</p></div>
   const yardim = (id: number | null) => { setDestekId(id); setBolum('yardim'); window.scrollTo({ top: 0 }) }
@@ -76,7 +75,7 @@ function Ozet({ git, mesajlar, paketler, ilanVer, yukle }: Props & { yukle: () =
       <div className="kb-hs-kart" data-testid="mgz-paket"><h2>{t('İlan hakkın')}</h2>
         <p style={{ margin: 0, fontWeight: 700 }}>{t('{n} / {max} ilan yayında', { n: z(p.dolu), max: z(p.max) })}</p>
         <div className="kb-mgz-bar" role="presentation"><i style={{ width: `${Math.min(100, Math.round(p.dolu * 100 / Math.max(1, p.max)))}%` }} /></div>
-        <p className="kb-hs-not">{p.paket?.ad ? t('Paketin: {ad}. Bitiş: {tarih}', { ad: t(p.paket.ad), tarih: g(p.paket.bitis) }) : p.aktion ? null : t('Paketin yok. Aynı anda {n} ilan ücretsiz.', { n: z(p.taban) })}</p>
+        {(p.paket?.ad || !p.aktion) && <p className="kb-hs-not">{p.paket?.ad ? t('Paketin: {ad}. Bitiş: {tarih}', { ad: t(p.paket.ad), tarih: g(p.paket.bitis) }) : t('Paketin yok. Aynı anda {n} ilan ücretsiz.', { n: z(p.taban) })}</p>}
         {p.aktion && <p className="kb-hs-not" data-testid="mgz-aktion">{t('Ücretsiz dönemin {tarih} tarihine kadar sürer. Aynı anda en fazla {n} ilan yayında olabilir.', { tarih: g(p.aktion.bitis), n: z(p.max) })}</p>}
         {p.asim?.bitis && <div className="kb-hs-hata" role="alert">{t('{tarih} tarihine kadar paket almazsan en eski {n} ilan duraklatılır. Hiçbir ilan silinmez.', { tarih: g(p.asim.bitis), n: z(p.asim.adet) })}</div>}
         {p.duraklatilan > 0 && <div className="kb-hs-hata" role="status">{t('{n} ilanın duraklatıldı. Daha büyük bir paket alınca hemen yayına döner.', { n: z(p.duraklatilan) })}</div>}

@@ -11,7 +11,8 @@ import { aktifDil, t, yerel } from '../../lib/dil'
 import { useGeriKapat } from '../../lib/geriTusu'
 import { useSuperFiyatlar } from '../../lib/super'
 
-const zahl = (n: number) => n.toLocaleString(yerel() + '-u-nu-latn')   // Ziffern 0–9 auch auf Arabisch (Zählwerk)
+// Ziffern 0–9 auch auf Arabisch (Zählwerk); Chrome kennt Aserbaidschanisch nicht → Schreibweise wie Türkisch
+const zahl = (n: number) => n.toLocaleString(aktifDil() === 'az' ? 'tr-TR' : yerel() + '-u-nu-latn')
 const KARTEN: [number, number, string, boolean?][] = [[3, 1, 'bike'], [2, 0, 'headphones'], [2, 2, 'book'], [1, 1, 'armchair'], [3, 0, 'camera', true], [0, 0, 'device-mobile'],
   [3, 2, 'music', true], [1, 2, 'ball-football', true], [2, 1, 'shirt', true], [0, 2, 'plant-2'], [1, 0, 'lamp', true], [0, 1, 'device-laptop', true]]
 const ZEILEN: [number, number][] = [[42, 34], [51.2, 26], [60.4, 31], [69.6, 24], [78.8, 34], [88, 28]]
@@ -54,6 +55,9 @@ export default function KurumsalBanner({ onHesapAc, onYukle }: { onHesapAc: () =
   const [nasil, setNasil] = useState(false)
   const zu = useGeriKapat(nasil, () => setNasil(false), { escape: true })
   const kok = useRef<HTMLDivElement>(null)
+  // Nächstes Fenster erst öffnen, wenn der History-Eintrag der Erklärung weg ist (sonst schließt es das Zurück mit)
+  const danach = useRef<(() => void) | null>(null)
+  useEffect(() => { const f = danach.current; if (!nasil && f) { danach.current = null; setTimeout(f, 0) } }, [nasil])
   const dil = aktifDil()
   useEffect(() => {
     setBenim(null)
@@ -117,7 +121,7 @@ export default function KurumsalBanner({ onHesapAc, onYukle }: { onHesapAc: () =
               {schritt('calendar', t('3 ay ücretsiz yayınla'), dauer)}
               {schritt('bell', t('3 ay dolunca'), t('Ücretsiz sınır şu anki kurala göre aynı anda {n} ilan olur. Fazlası için paket seçebilirsin. Önceden haber veririz ve {gun} gün süre tanırız; hiçbir ilan silinmez.', { n: zahl(aktion.sonra), gun: aktion.sure }))}
             </ul>
-            <button type="button" className="kb-btn kb-btn-red" style={{ width: '100%' }} onClick={() => { setNasil(false); los() }}>{losText}</button>
+            <button type="button" className="kb-btn kb-btn-red" style={{ width: '100%' }} onClick={() => { danach.current = los; zu() }}>{losText}</button>
           </div>
         </div>, document.body)}
     </section>
