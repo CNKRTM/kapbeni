@@ -3658,3 +3658,18 @@ am Edge/Origin ergänzt (nginx auf VM 102, **nicht im Repo** — beim Prod-Umzug
   online, Bestand 1), Käufer „Evet, aldım“ (Anzeige bleibt online, Verkäufer wird gefragt), Firmenhinweis, Wechselformular (nicht abgesendet).
 - Nach „Alıcı vazgeçti“ wird derselbe Käufer absichtlich nicht mehr automatisch gefragt (`lib/satildiSoru.js`).
 - Entwürfe von „İlan ver“ liegen je Konto auf dem Gerät. Vor Gerätetests ein Konto ohne fremden Entwurf nehmen.
+
+### 2026-12-24 — Mağazam: Händler-Dashboard, Sammel-Import, Händler-API, Hilfe-Ticket (v1.138.0, Burak 23.12.2026)
+- **Oberfläche** `components/kb/Magaza.tsx`, Reiter `#/panel/magaza`, nur `hesap_tipi='kurumsal'`: Übersicht (Anzeigen, Bestand, Verkäufe,
+  Bewertung, Süper-Guthaben), Sammel-Upload, API/KI-Agent mit How-to, Hilfe. Texte `i18n/*/magaza.ts`. Pakete/Rechnungen bleiben im Reiter `paketler`.
+- **Import** `routes/magaza.js` + `lib/iceAktarim/` (`oku` CSV/XLSX/XML/ZIP bis 5.000 Zeilen, `esle` Spalten erkennen, `indir` Bilder mit
+  SSRF-Schutz, `motor` Hintergrundarbeiter, `anahtar`). Der Motor ruft `ilanlar.ilanOlustur` auf: Sperrware, Bildprüfung, Doppelt-Sperre und
+  Grenzen gelten auch hier; an der Stunden-/Tagesgrenze wartet er und macht selbst weiter. Gleiche SKU = nur Preis und Bestand.
+  Dateien `/var/lib/kapbeni/aktarim` (nicht öffentlich). Formate werden an den Spalten erkannt; fremde Plattformen nie beim Namen nennen.
+- **Händler-API** `/api/magaza/v1` (`routes/magazaApi.js`, `openapi.json` offen), Bearer `kbm_…`, nur als Hash, höchstens 5, widerrufbar.
+- **Fehlende Kategorien** legt `lib/yzKategori` an (Dubletten-Abgleich, 7 Sprachen), je Firma höchstens `yz_kategori_kurumsal_gunluk`=20 am Tag;
+  Admin › YZ Kategori Önerileri, Filter „Toplu yükleme / API“, dort zusammenführen.
+- **Hilfe-Ticket** `support_tickets.kaynak='magaza'` (Telefon, Rückruf, Fernwartung, Importprotokoll in `ek`), Mail an info@compendus.com
+  (`MAGAZA_DESTEK_EMAIL`), Schlüssel werden geschwärzt, Testkonten lösen keine Mail aus. Zustellung am 24.12. mit einer TEST-Mail geprüft.
+- Migration `20270112_01`. Tests `zzzz_ice_aktarim.test.js` (9), Browser `tests/ui/magaza.js` (über `/root/kp-mgz-ui.sh`), ganze Suite 530/0.
+- **Offen bei Burak:** kostenlose Anzahl und Monatspreise für Firmen, Programm für Fernwartung. KVKK-Text nennt Import, API und Rückruf noch nicht.
