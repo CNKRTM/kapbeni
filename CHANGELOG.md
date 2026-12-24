@@ -2,6 +2,13 @@
 
 Alle Versionen, neueste zuerst. Gepflegt von `deploy.sh`.
 
+## 1.139.0 — 2026-12-24
+
+Firmenpakete mit Anzeigenzahl (250, 2.000, 5.000), 14 Tage Frist statt Löschen, Sammel-Upload schont den Server
+
+- Firmenpakete: Tests und Chronik
+- Firmenpakete mit Anzeigenzahl, Frist und Pause; Sammel-Upload als eigener schonender Dienst
+
 ## 1.138.1 — 2026-12-24
 
 Händler-API: vollständige Beschreibung und bessere Kategoriesuche, übersichtliche Hilfe-Mail
