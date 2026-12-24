@@ -514,7 +514,7 @@ async function eksikIsle(r, { userId, kaynak, metin, model }) {
   // Bremsen: je Nutzer und gesamt pro Tag
   const { rows: [z] } = await query(`SELECT count(*) FILTER (WHERE user_id=$1)::int benim, count(*)::int hepsi FROM yz_kategori_onerileri
       WHERE tur IN ('ana_otomatik','alt_otomatik') AND olusturma >= CURRENT_DATE`, [userId]);
-  if (z.benim >= Math.max(0, parseInt(a.yz_kategori_kullanici_gunluk || '2', 10) || 0)) return { sebep: 'kullanici_limit' };
+  if (z.benim >= Math.max(0, parseInt((kaynak === 'aktarim' ? a.yz_kategori_kurumsal_gunluk || '20' : a.yz_kategori_kullanici_gunluk) || '2', 10) || 0)) return { sebep: 'kullanici_limit' };
   if (z.hepsi >= Math.max(0, parseInt(a.yz_otomatik_alt_gunluk || '20', 10) || 0)) return { sebep: 'gunluk_limit' };
   // Aufruf 2: Modellurteil + Übersetzungen
   let u;

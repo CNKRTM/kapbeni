@@ -26,14 +26,14 @@ const TERCIH = {
 // 'mesaj' und 'kimlik' schicken ihre Push weiter selbst (eigener Text) → hier nicht automatisch.
 const PUSH_OTOMATIK = new Set(['teklif_yeni', 'teklif_kabul', 'teklif_red', 'teklif_karsi', 'degerlendirme',
   'degerlendirme_hatirlatma', 'satis',
-  'firma_oneri', 'satildi_soru', 'satildi_alici']);   // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ (lib/satildiSoru.js)
+  'firma_oneri', 'ice_aktarim', 'satildi_soru', 'satildi_alici']);   // Fix 29: „Ürününü sattın mı? / Ürünü aldın mı?“ (lib/satildiSoru.js)
 // Paket D1: Art der Push (Schalter unter Hesabım › Bildirimler + Android-Kanal, lib/push.js TURLER)
 const pushTur = (tip) => {
   const t = String(tip);
   if (t.startsWith('teklif')) return 'teklifler';
   if (t.startsWith('degerlendirme')) return 'degerlendirme';
   if (t.startsWith('fiyat')) return 'fiyat';
-  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya', 'odeme', 'iade'].includes(t) || t.startsWith('kimlik') || t.startsWith('firma') || t.startsWith('super')) return 'hesap';
+  if (['kimlik', 'ilan_onay', 'ilan_red', 'admin_uyari', 'medya', 'odeme', 'iade'].includes(t) || t.startsWith('kimlik') || t.startsWith('firma') || t === 'ice_aktarim' || t.startsWith('super')) return 'hesap';
   return 'mesajlar';
 };
 

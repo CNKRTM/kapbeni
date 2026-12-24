@@ -42,7 +42,7 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
     await c.query('SELECT pg_advisory_xact_lock(35, $1)', [user.id]);
     const { rows: [z] } = await c.query(`SELECT
         (SELECT ilan_durak_bitis FROM users WHERE id=$1 AND ilan_durak_bitis > now()) AS durak,
-        count(*) FILTER (WHERE olusturma > now() - $2 * interval '1 minute')::int AS hiz,
+        count(*) FILTER (WHERE NOT toplu AND olusturma > now() - $2 * interval '1 minute')::int AS hiz,
         count(*) FILTER (WHERE olusturma > now() - interval '1 hour')::int AS saat,
         count(*) FILTER (WHERE olusturma > now() - interval '24 hours')::int AS gun,
         count(*)::int AS yil,
@@ -52,7 +52,8 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
       FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma > now() - interval '12 months'`, [user.id, a.hizDakika]);
     const bitti = async (r) => { await c.query('COMMIT'); return { red: r }; };
     if (z.durak) return await bitti(red('ILAN_DURAKLATILDI', 'Hesabında alışılmadık hızda ilan girişi fark ettik. İlan verme geçici olarak durduruldu; ekibimiz inceliyor.', { bitis: z.durak }));
-    if (z.hiz >= (k ? a.hizKurumsal : a.hizBireysel)) {
+    const toplu = k && req.toplu === true;   // Händler-Import: keine Tempo-Bremse, Stunde/Tag/aktiv gelten
+    if (!toplu && z.hiz >= (k ? a.hizKurumsal : a.hizBireysel)) {
       await c.query(`UPDATE users SET ilan_durak_bitis = now() + $2 * interval '1 hour' WHERE id=$1`, [user.id, a.durakSaat]);
       await c.query(`INSERT INTO risk_bayraklari(kullanici_id, tip, aciklama, kaynak) VALUES($1,'hizli_ilan',$2,'ilan')`,
         [user.id, `${a.hizDakika} dakikada ${z.hiz} ilan girişi: ilan verme ${a.durakSaat} saat durduruldu (bot/yapay zekâ şüphesi).`]);
@@ -66,7 +67,7 @@ async function rezerve(pool, req, { tekrarOnay = false } = {}) {
     if (!k && z.ticari !== 'serbest' && z.yil >= a.yilBireysel) return await bitti(red('ILAN_YIL_SINIRI', `Son 12 ayda ${a.yilBireysel} ilan verdin. Daha fazlası için kurumsal hesaba geçebilir veya inceleme isteyebilirsin.`, { sinir: a.yilBireysel, firma_oneri: true }));
     if (tekrarOnay && z.onay >= a.tekrarGun) return await bitti(red('TEKRAR_SINIRI', 'Bugün çok fazla benzer ilan verdin. Aynı üründen birden fazla varsa ilanda adet gir.'));
     await c.query("DELETE FROM ilan_verme_kaydi WHERE user_id=$1 AND olusturma < now() - interval '12 months'", [user.id]);   // nur so lange wie nötig
-    const { rows: [r] } = await c.query('INSERT INTO ilan_verme_kaydi(user_id, tekrar_onay) VALUES($1,$2) RETURNING id', [user.id, !!tekrarOnay]);
+    const { rows: [r] } = await c.query('INSERT INTO ilan_verme_kaydi(user_id, tekrar_onay, toplu) VALUES($1,$2,$3) RETURNING id', [user.id, !!tekrarOnay, toplu]);
     await c.query('COMMIT');
     return { id: r.id };
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }

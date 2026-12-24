@@ -498,7 +498,8 @@ router.get('/:uuid/benzer', async (req, res) => {
 // (vorher kycGerekli = Selfie-KYC, sobald KYC_ENABLED gesetzt war).
 // Paket A (P15): keine T.C.-Sperre mehr beim Speichern (die Nummer kommt nur noch aus dem Chip).
 // Ohne geprüfte Kimlik wird das İlan als 'kimlik_bekliyor' gespeichert und erst nach der Prüfung veröffentlicht.
-router.post('/', authMiddleware, ilanUpload, async (req, res) => {
+// Auch der Händler-Import ruft genau diesen Handler auf (lib/iceAktarim/motor.js, req.toplu=true)
+const ilanOlustur = async (req, res) => {
   if (require('./auth').appIstemci(req) && !(await require('../lib/appKanit').izin(query, req, res))) return;   // Fix 35
   let kayitId = null, angelegt = false;   // Fix 35: Zählung des Vorgangs, wird bei Fehlschlag zurückgenommen
   try {
@@ -646,7 +647,9 @@ router.post('/', authMiddleware, ilanUpload, async (req, res) => {
       mesaj: ilan_durum === 'aktif' ? 'İlanınız yayında!' : 'İlanınız kaydedildi. Kimliğiniz doğrulanınca otomatik olarak yayına girer.' });
   } catch(e) { res.status(500).json({ hata: e.message }); }
   finally { if (kayitId && !angelegt) await ilanSinir.serbest(query, kayitId); }
-});
+};
+router.post('/', authMiddleware, ilanUpload, ilanOlustur);
+router.ilanOlustur = ilanOlustur;
 
 // İlanı güncelle (sahip) — Titel, Beschreibung, Preis, Kategorie, Zustand,
 // Ort sowie Fotos und Video.

@@ -153,6 +153,8 @@ app.use('/api/engel',         require('./routes/engel'));
 app.use('/api/banka',         require('./routes/banka'));   // Paket B (P5): Banka bilgilerim
 app.use('/api/ayarlar',       require('./routes/ayarlar'));
 app.use('/api/firma',         require('./routes/firma'));     // Burak 23.12.2026: Wechsel zum Firmenkonto
+app.use('/api/magaza/v1',     require('./routes/magazaApi'));   // Burak 23.12.2026: Händler-API und KI-Agenten (eigener Schlüssel)
+app.use('/api/magaza',        require('./routes/magaza'));      // Händler-Dashboard, Import, Schlüssel, Hilfe-Ticket
 app.use('/api/isletme',       require('./routes/isletme'));   // v1.60 Kurumsal: Adres, Belgen
 app.use('/api/adresler',      require('./routes/adresler'));
 app.use('/api/abonelik',      require('./routes/abonelik'));
@@ -202,6 +204,7 @@ const TEST_INSTANZ = process.env.KAPBENI_TEST_INSTANZ === '1';
 if (TEST_INSTANZ) console.log('[TEST-INSTANZ] Cron und Start-Neuindex abgeschaltet');
 
 // overnight5 Phase 1: Cron-Scheduler (Auto-Park, Süper-Ablauf, Teklif-Ablauf)
+require('./lib/iceAktarim/motor').starten();
 if (!TEST_INSTANZ) { try { require('./lib/cron'); } catch (e) { console.error('[CRON] init skipped:', e.message); } }
 
 // Meilisearch: Initial-Reindex nach Start (fehlertolerant, non-fatal)

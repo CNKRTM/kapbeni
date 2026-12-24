@@ -29,6 +29,7 @@ const KURALLAR = [
   ['POST', /^\/users\/avatar\/?$/],
   ['POST', /^\/isletme\/belge\//],
   ['POST', /^\/firma\/(gecis|itiraz)\/?$/],
+  ['POST', /^\/magaza\/(aktarim|anahtar)(\/|$)/],
   // Mesaj, Teklif
   ['POST', /^\/mesajlar\//],
   ['POST', /^\/teklifler(\/|$)/],
